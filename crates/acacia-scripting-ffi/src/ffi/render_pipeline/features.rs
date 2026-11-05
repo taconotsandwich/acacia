@@ -1,7 +1,7 @@
 use acacia_render::RenderPipeline;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 /// Get the number of features in the render pipeline.
 #[unsafe(no_mangle)]
@@ -84,11 +84,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
         if idx >= info.len() {
             return 0;
         }
-        if info[idx].enabled {
-            1
-        } else {
-            0
-        }
+        if info[idx].enabled { 1 } else { 0 }
     })
     .unwrap_or(0)
 }

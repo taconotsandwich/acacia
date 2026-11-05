@@ -10,19 +10,19 @@ use acacia_scripting_core::reference_table::{
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
 use acacia_scripting_core::script_packet::wire::{
-    read_u32, DynamicEncoding, DynamicFieldRecord, FetchQuery, OwnerKey, OwnerKind, OwnerSnapshot,
-    PacketStatus, PacketView, ReferenceRole, ResolvedReferenceRecord, WireRange,
-    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL,
-    FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB, FETCH_FLAG_METADATA_ONLY,
-    FETCH_FLAG_RESOLVE_REFERENCES, PACKET_FLAG_UNCHANGED, RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT,
-    RESOLVED_REFERENCE_FLAG_NAME_PRESENT, RESOLVED_REFERENCE_FLAG_NULL,
+    DYNAMIC_FIELD_FLAG_CONTAINS_REFERENCES, DYNAMIC_FIELD_FLAG_IS_NULL, DynamicEncoding,
+    DynamicFieldRecord, FETCH_FLAG_ALL_DYNAMIC_FIELDS, FETCH_FLAG_FIXED_BLOB,
+    FETCH_FLAG_METADATA_ONLY, FETCH_FLAG_RESOLVE_REFERENCES, FetchQuery, OwnerKey, OwnerKind,
+    OwnerSnapshot, PACKET_FLAG_UNCHANGED, PacketStatus, PacketView,
+    RESOLVED_REFERENCE_FLAG_HANDLE_PRESENT, RESOLVED_REFERENCE_FLAG_NAME_PRESENT,
+    RESOLVED_REFERENCE_FLAG_NULL, ReferenceRole, ResolvedReferenceRecord, WireRange, read_u32,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
-use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
+use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::owner::{
-    entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+    ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment,
 };
 
 struct DynamicValue {

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::FrameExecution;
-use acacia_ecs::world::World;
 use acacia_ecs::Phase;
+use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Arc, Mutex};

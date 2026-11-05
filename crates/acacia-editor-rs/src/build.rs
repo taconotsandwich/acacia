@@ -1,7 +1,7 @@
-use serde::de::DeserializeOwned;
 #[cfg(feature = "plugin")]
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
 
 use crate::EditorContext;
 pub use acacia_editor_protocol::build::{

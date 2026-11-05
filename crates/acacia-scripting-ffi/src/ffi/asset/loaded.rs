@@ -8,6 +8,8 @@ use acacia_image::Texture;
 use acacia_material::{DiffusionProfile, LitMaterial, PbrMaterial, UnlitMaterial};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_mesh::Mesh;
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_scripting_core::StatusCode;
 #[cfg(any(
     feature = "acacia-animation3d",
     feature = "acacia-audio",
@@ -17,8 +19,6 @@ use acacia_mesh::Mesh;
 use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "acacia-rendering3d")]
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_failed, copy_utf8};
 
@@ -265,15 +265,18 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
         return StatusCode::InvalidArgument;
     }
 
-    let color = if let Some(asset) = loaded_asset::<UnlitMaterial>(handle) {
-        asset.base_color
-    } else if let Some(asset) = loaded_asset::<LitMaterial>(handle) {
-        asset.base_color
-    } else if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
-        asset.base_color
-    } else {
-        set_last_error("handle is not a loaded MaterialAsset");
-        return StatusCode::InvalidArgument;
+    let color = match loaded_asset::<UnlitMaterial>(handle) {
+        Some(asset) => asset.base_color,
+        _ => match loaded_asset::<LitMaterial>(handle) {
+            Some(asset) => asset.base_color,
+            _ => match loaded_asset::<PbrMaterial>(handle) {
+                Some(asset) => asset.base_color,
+                _ => {
+                    set_last_error("handle is not a loaded MaterialAsset");
+                    return StatusCode::InvalidArgument;
+                }
+            },
+        },
     };
 
     unsafe {
@@ -285,30 +288,36 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
-    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
-        asset.metallic
-    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
-        || loaded_asset::<LitMaterial>(handle).is_some()
-    {
-        0.0
-    } else {
-        set_last_error("handle is not a loaded MaterialAsset");
-        -1.0
+    match loaded_asset::<PbrMaterial>(handle) {
+        Some(asset) => asset.metallic,
+        _ => {
+            if loaded_asset::<UnlitMaterial>(handle).is_some()
+                || loaded_asset::<LitMaterial>(handle).is_some()
+            {
+                0.0
+            } else {
+                set_last_error("handle is not a loaded MaterialAsset");
+                -1.0
+            }
+        }
     }
 }
 
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
-    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
-        asset.roughness
-    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
-        || loaded_asset::<LitMaterial>(handle).is_some()
-    {
-        0.0
-    } else {
-        set_last_error("handle is not a loaded MaterialAsset");
-        -1.0
+    match loaded_asset::<PbrMaterial>(handle) {
+        Some(asset) => asset.roughness,
+        _ => {
+            if loaded_asset::<UnlitMaterial>(handle).is_some()
+                || loaded_asset::<LitMaterial>(handle).is_some()
+            {
+                0.0
+            } else {
+                set_last_error("handle is not a loaded MaterialAsset");
+                -1.0
+            }
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::{
-    native::{HostRequest, PresentationOperation},
     EditorContext, EditorWindow, WindowHandle,
+    native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionEvent, UiCommandCanvas, UiCommandError,

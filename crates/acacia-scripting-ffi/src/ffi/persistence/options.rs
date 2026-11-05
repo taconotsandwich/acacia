@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_data, write_output};

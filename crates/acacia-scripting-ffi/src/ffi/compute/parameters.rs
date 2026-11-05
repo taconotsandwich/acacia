@@ -1,8 +1,8 @@
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_gpu::handle::Handle;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 /// Set a scalar float parameter by name.
 ///

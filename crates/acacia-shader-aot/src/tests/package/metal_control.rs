@@ -72,8 +72,10 @@ fn player_shader_preparation_observes_control_before_composition() {
 #[test]
 fn metallib_uses_the_remaining_budget_after_air_compilation() {
     let directory = tempfile::tempdir().unwrap();
-    let executable = tool(directory.path(),
-        "if [ \"$3\" = metal ]; then\nfor last do :; done\nprintf compiled > \"$last\"\nelse\necho $$ > \"$0.pid\"\nsleep 30 &\necho $! > \"$0.child\"\nwait\nfi");
+    let executable = tool(
+        directory.path(),
+        "if [ \"$3\" = metal ]; then\nfor last do :; done\nprintf compiled > \"$last\"\nelse\necho $$ > \"$0.pid\"\nsleep 30 &\necho $! > \"$0.child\"\nwait\nfi",
+    );
     let source = directory.path().join("source.metal");
     let air = directory.path().join("compiled.air");
     let deadline = Instant::now() + Duration::from_secs(3);

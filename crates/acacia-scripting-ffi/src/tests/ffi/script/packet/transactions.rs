@@ -9,10 +9,12 @@ fn absent_table_transactions_lock_the_entity_across_script_types() {
     let first = exchange(prepare_packet(fixture.owner_a, 1, 1, 512));
     assert_eq!(first.header().status, PacketStatus::Ok);
     assert_ne!(first.header().transaction_id, 0);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 
     let second = exchange(prepare_packet(fixture.owner_b.unwrap(), 1, 2, 512));
     assert_eq!(second.header().status, PacketStatus::TransactionState);
@@ -50,10 +52,12 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     assert_eq!(receipt.fetch_prepared_required_bytes, 96);
     assert_eq!(receipt.expiry_dispatch_serial, DISPATCH_SERIAL);
     assert_eq!(fixture.fixed_a(), initial_fixed);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 
     let too_small = exchange(transaction_header(
         Opcode::FetchPrepared,
@@ -133,10 +137,12 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     assert_eq!(commit.retired_count, 0);
     assert_eq!(committed.header().storage_epoch, initial_epoch);
     assert_eq!(fixture.fixed_a(), initial_fixed);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 }
 
 #[test]

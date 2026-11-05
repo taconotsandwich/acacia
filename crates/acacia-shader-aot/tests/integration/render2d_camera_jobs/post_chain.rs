@@ -6,14 +6,14 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_render::{
-    drive_render_pipeline, CameraClearMode, RenderOutputDescriptor, RenderPipeline,
+    CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline,
 };
 use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
 use acacia_shader_aot::CrateRegistry;
 use glam::Vec2;
 
 use super::super::render2d_frame::{
-    atlas, loaded, render2d_app, spawn_tile, RENDER2D_REGISTRIES, SIZE,
+    RENDER2D_REGISTRIES, SIZE, atlas, loaded, render2d_app, spawn_tile,
 };
 use super::{assert_pixels, camera, camera_app_from, render, spawn_camera, window_app};
 

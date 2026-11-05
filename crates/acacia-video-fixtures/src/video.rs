@@ -187,10 +187,7 @@ fn svt_parameters(spec: &VideoSpec) -> Result<String, String> {
         ));
     }
     Ok(match spec.prediction {
-        Prediction::LowDelay => format!(
-            "keyint={}:irefresh-type=2:pred-struct=1",
-            spec.gop
-        ),
+        Prediction::LowDelay => format!("keyint={}:irefresh-type=2:pred-struct=1", spec.gop),
         Prediction::ShowExistingFrames => format!(
             "keyint={}:irefresh-type=2:pred-struct=2:hierarchical-levels=2:enable-tf=1:enable-overlays=1",
             spec.gop
@@ -325,7 +322,7 @@ fn receive_dimensions(
                 return Err(format!(
                     "receive decoded frame from {}: {error}",
                     path.display()
-                ))
+                ));
             }
         }
     }

@@ -17,19 +17,19 @@ use acacia_gpu::{
     TextureFormat, TextureStore,
 };
 use acacia_light3d::{
-    luminous_intensity, AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig,
-    SpotLight3D,
+    AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D,
+    luminous_intensity,
 };
 use acacia_material::{CameraUniformBuffer, GpuLight3D, LightBuffer3D, LightClustersFeature};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
 use acacia_shader::{ShaderVariantCache, VariantKey};
 use acacia_shader_aot::{
-    build_player_shader_library, build_shader_library, ProjectShaderSource, LIGHTING_SHADER_IMPORT,
+    LIGHTING_SHADER_IMPORT, ProjectShaderSource, build_player_shader_library, build_shader_library,
 };
 use glam::{Quat, Vec3};
 
-use super::render2d_frame::{shader_backend, SIZE};
+use super::render2d_frame::{SIZE, shader_backend};
 
 #[derive(Default)]
 struct OutputShadows(Vec<(acacia_core::Entity, acacia_light3d::shadow::ShadowBuffer)>);

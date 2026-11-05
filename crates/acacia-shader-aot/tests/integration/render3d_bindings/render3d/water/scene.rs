@@ -7,7 +7,7 @@ use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_water::WaterSurface;
 use glam::Vec3;
 
-use super::{reddish, spawn_box, Scene, WIDTH};
+use super::{Scene, WIDTH, reddish, spawn_box};
 
 /// Where the sunk box waits, behind the camera, while a check draws its own.
 const AWAY: Vec3 = Vec3::new(0.0, 0.0, -10_000.0);

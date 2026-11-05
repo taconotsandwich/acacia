@@ -1,5 +1,5 @@
 use super::helpers::write_str_to_buffer;
-use super::provider_state::{lock, Providers};
+use super::provider_state::{Providers, lock};
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };

@@ -66,12 +66,14 @@ fn deferred_collection_advances_epoch_before_sweep_and_retirement_dispatch() {
     );
 
     assert_retirement_epoch_advanced(&fixture, before);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .unwrap()
-        .get(reference_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(reference_id)
+            .is_none()
+    );
 }
 
 #[test]
@@ -112,8 +114,10 @@ fn entity_reference_teardown_advances_epoch_before_retirement_dispatch() {
     .unwrap();
 
     assert_retirement_epoch_advanced(&fixture, before);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 }

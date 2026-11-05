@@ -1,9 +1,9 @@
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{CALLS, TEST_GATE};
-use crate::{native::HostRequest, LinkedEditorSession, LinkedEditors};
+use crate::{LinkedEditorSession, LinkedEditors, native::HostRequest};
 
 /// The plugin name the extensions declared by this crate's tests carry.
 const PLUGIN: &str = "acacia_editor_rs";
@@ -137,11 +137,13 @@ fn linked_declarations_cover_only_the_chosen_plugins() {
     let own = LinkedEditorSession::default()
         .declarations(&plugins(&[PLUGIN]))
         .unwrap();
-    assert!(own["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|tool| tool["id"] == "fixture.paint"));
+    assert!(
+        own["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tool| tool["id"] == "fixture.paint")
+    );
     // Linked crates are package editors: a project's component editor or
     // field drawer for the same target replaces theirs.
     for kind in ["componentEditors", "fieldDrawers"] {
@@ -153,11 +155,13 @@ fn linked_declarations_cover_only_the_chosen_plugins() {
         );
     }
     let image: Value = serde_json::from_str(&crate::declarations().unwrap()).unwrap();
-    assert!(image["componentEditors"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|entry| entry["level"] == "project"));
+    assert!(
+        image["componentEditors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["level"] == "project")
+    );
 }
 
 #[acacia_script_rs::editor::linkme::distributed_slice(crate::__private::EDITOR_PACKAGE_ASSETS)]

@@ -9,8 +9,8 @@ use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderSt
 use acacia_shader::{ComputeShaderMetadata, Shader};
 use sha2::{Digest, Sha256};
 
-use crate::emit::backends::parse_and_validate;
 use crate::CrateRegistry;
+use crate::emit::backends::parse_and_validate;
 
 pub(crate) struct PreparedVariant {
     pub key: acacia_shader::VariantKey,

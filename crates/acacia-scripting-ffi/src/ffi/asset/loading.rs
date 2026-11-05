@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{load_by_id, load_by_key, reload_from_bytes};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_id_from_ptr, asset_op, asset_status, required_str};
 

@@ -12,8 +12,8 @@ use acacia_post::SsaoConfig;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
-use super::super::{loaded, pixel, render, world_space_app, Extra, NO_EXTRA};
-use super::{author, white, FACE, FORWARD};
+use super::super::{Extra, NO_EXTRA, loaded, pixel, render, world_space_app};
+use super::{FACE, FORWARD, author, white};
 
 /// The screen-space ambient occlusion alone, its radius 1 unit, which
 /// reaches up the wall from the crease but not from the open.
@@ -219,8 +219,10 @@ fn local_shadow_arrays_occlude_on_both_rendering_paths() {
                     };
                     let lit = scene(false);
                     let shadowed = scene(true);
-                    assert!(lit[1] >= shadowed[1].saturating_add(64),
-                        "samples={samples}, scale={render_scale} spot={spot} layered={layered}: lit={lit:?}, shadowed={shadowed:?}");
+                    assert!(
+                        lit[1] >= shadowed[1].saturating_add(64),
+                        "samples={samples}, scale={render_scale} spot={spot} layered={layered}: lit={lit:?}, shadowed={shadowed:?}"
+                    );
                 }
             }
         }
@@ -325,8 +327,10 @@ fn directional_pcss_keeps_an_unobstructed_plane_lit() {
                 let soft =
                     directional_shadow_pixel(&gpu, samples, render_scale, extra, diameter, None);
                 assert_eq!(soft[3], 255);
-                assert!(sharp[1].abs_diff(soft[1]) <= 8,
-                    "samples={samples}, scale={render_scale}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}");
+                assert!(
+                    sharp[1].abs_diff(soft[1]) <= 8,
+                    "samples={samples}, scale={render_scale}, diameter={diameter}: unobstructed sharp={sharp:?}, soft={soft:?}"
+                );
             }
         }
     }
@@ -387,18 +391,24 @@ fn local_pcss_uses_source_size_and_blocker_separation() {
                     for rgba in [sharp, soft, close] {
                         assert_eq!(rgba[3], 255, "the receiver must draw");
                     }
-                    assert!(soft[1] >= sharp[1].saturating_add(32),
-                        "samples={samples} scale={scale} spot={spot} layered={layered}: sharp={sharp:?}, soft={soft:?}");
-                    assert!(soft[1] >= close[1].saturating_add(16),
-                        "samples={samples} scale={scale} spot={spot} layered={layered}: close={close:?}, far={soft:?}");
+                    assert!(
+                        soft[1] >= sharp[1].saturating_add(32),
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: sharp={sharp:?}, soft={soft:?}"
+                    );
+                    assert!(
+                        soft[1] >= close[1].saturating_add(16),
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: close={close:?}, far={soft:?}"
+                    );
                     let lit = scene(0.0, None);
                     let broad_lit = scene(3.0, None);
                     assert!(
                         lit[1] >= 128,
                         "the unobstructed receiver must be lit: {lit:?}"
                     );
-                    assert!(lit[1].abs_diff(broad_lit[1]) <= 8,
-                        "samples={samples} scale={scale} spot={spot} layered={layered}: unobstructed sharp={lit:?}, soft={broad_lit:?}");
+                    assert!(
+                        lit[1].abs_diff(broad_lit[1]) <= 8,
+                        "samples={samples} scale={scale} spot={spot} layered={layered}: unobstructed sharp={lit:?}, soft={broad_lit:?}"
+                    );
                 }
             }
         }
@@ -450,10 +460,14 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
                 .unwrap()
                 .set_skin_matrices(vec![glam::Mat4::IDENTITY]);
             let returned = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
-            assert!(lit[1] >= shadowed[1].saturating_add(64),
-                "spot={spot}: current deformation must uncover the receiver: {shadowed:?} -> {lit:?}");
-            assert!(near(returned, shadowed, 2),
-                "spot={spot}: the current deformation must restore its shadow: {returned:?}, initial={shadowed:?}");
+            assert!(
+                lit[1] >= shadowed[1].saturating_add(64),
+                "spot={spot}: current deformation must uncover the receiver: {shadowed:?} -> {lit:?}"
+            );
+            assert!(
+                near(returned, shadowed, 2),
+                "spot={spot}: the current deformation must restore its shadow: {returned:?}, initial={shadowed:?}"
+            );
         }
     }
 }

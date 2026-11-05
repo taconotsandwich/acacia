@@ -1,13 +1,13 @@
 use acacia_gpu::TextureFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FrameTarget, FrameTargetKind, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderPipeline};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::{UiOverlayTargetFeature, UiWorldSpaceFeature};
 use acacia_ui_paint::{UiLayerEffect, UiRectInstance};
 
-use super::{assert_pixel, configured_world, render_prepared, scene, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
 /// A 2D renderer draws world UI into its LDR target and the overlay into the
 /// frame target, and a window's frame target is often BGRA where LDR is RGBA.

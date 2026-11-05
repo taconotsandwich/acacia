@@ -2,7 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleEmitParams, StatusCode};
 use acacia_vfx::{EmitParams, StopBehavior};
 
-use super::access::{null_pointer, with_particle_system, FfiVector};
+use super::access::{FfiVector, null_pointer, with_particle_system};
 
 /// `FfiParticleEmitParams::flags` bits.
 const EMIT_POSITION: u32 = 1;

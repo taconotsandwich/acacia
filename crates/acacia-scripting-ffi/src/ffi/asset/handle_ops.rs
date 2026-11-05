@@ -1,8 +1,8 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{
     add_asset_ref, handle_error_message, handle_progress, handle_state, release_asset_handle,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_failed, asset_status, copy_utf8};
 

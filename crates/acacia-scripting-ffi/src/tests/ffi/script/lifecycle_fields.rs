@@ -225,9 +225,11 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         StatusCode::InternalError
     );
     let tid = ScriptTypeId::from(TYPE_ID);
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity_id, tid));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity_id, tid)
+    );
 
     world
         .get_component_mut::<PendingScriptFields>(entity_id)
@@ -237,9 +239,11 @@ fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity_id, tid));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity_id, tid)
+    );
 
     clear_world_ptr();
 }
@@ -290,9 +294,11 @@ fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
             acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
             StatusCode::InvalidArgument
         );
-        assert!(!world
-            .resource::<ManagedScriptStore>()
-            .contains(entity_id, tid));
+        assert!(
+            !world
+                .resource::<ManagedScriptStore>()
+                .contains(entity_id, tid)
+        );
         retry_entity = Some((entity, entity_id));
     }
 

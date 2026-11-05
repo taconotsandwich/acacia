@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, HashMap};
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::Arc;
 
 use acacia_ecs::{PhaseExecutor, World};
+use acacia_scripting_core::ScriptTypeMap;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls_unflushed, flush_deferred_controls, DispatchControlBatch,
+    DispatchControlBatch, dispatch_controls_unflushed, flush_deferred_controls,
 };
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
@@ -15,7 +16,6 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{
     DispatchLifecycleEntry, ScriptDispatchControl, ScriptStorageEpoch,
 };
-use acacia_scripting_core::ScriptTypeMap;
 
 use super::dispatch_scope::with_dispatch_scope;
 use super::event::{ManagedLifecycleEvent, ManagedLifecycleEventWave};

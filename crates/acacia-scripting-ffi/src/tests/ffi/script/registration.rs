@@ -154,9 +154,11 @@ fn register_type_refuses_an_id_a_rust_script_already_claims() {
     // reaches the staged set the commit would promote.
     assert_eq!(acacia_script_registration_begin(), StatusCode::Ok);
     assert_eq!(register_type(TYPE_ID), StatusCode::InvalidArgument);
-    assert!(!world
-        .resource::<ScriptTypeMap>()
-        .is_registration_registered(ScriptTypeId::from(TYPE_ID)));
+    assert!(
+        !world
+            .resource::<ScriptTypeMap>()
+            .is_registration_registered(ScriptTypeId::from(TYPE_ID))
+    );
 
     clear_world_ptr();
 }
@@ -171,9 +173,11 @@ fn register_type_accepts_an_id_no_rust_script_claims() {
 
     let unclaimed = FfiScriptTypeId(TYPE_ID.0 + 1);
     assert_eq!(register_type(unclaimed), StatusCode::Ok);
-    assert!(world
-        .resource::<ScriptTypeMap>()
-        .is_registration_registered(ScriptTypeId::from(unclaimed)));
+    assert!(
+        world
+            .resource::<ScriptTypeMap>()
+            .is_registration_registered(ScriptTypeId::from(unclaimed))
+    );
 
     clear_world_ptr();
 }
@@ -276,10 +280,12 @@ fn field_map_load_after_register_updates_layout() {
     let map = world.resource::<ScriptTypeMap>();
     assert_eq!(map.user_field_size(tid), 32);
     assert_eq!(map.field_blob_size(tid), expected_total);
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_name("TestScript")
-        .is_some());
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_name("TestScript")
+            .is_some()
+    );
 
     clear_world_ptr();
 }

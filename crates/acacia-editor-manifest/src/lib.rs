@@ -17,10 +17,10 @@
 
 pub mod native_manifest;
 mod native_refresh;
-pub use native_refresh::{refresh_native_script_manifest, NativeScriptManifestRefresh};
+pub use native_refresh::{NativeScriptManifestRefresh, refresh_native_script_manifest};
 
 mod settings;
-pub use settings::{project_settings_metadata, ProjectSettingsMetadata};
+pub use settings::{ProjectSettingsMetadata, project_settings_metadata};
 
 #[cfg(feature = "editor-package-acacia-animation2d")]
 use acacia_animation2d::AnimationPlugin2D;
@@ -35,7 +35,7 @@ use acacia_app::{App, MinimalPlugins};
 use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
-use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
+use acacia_engine_packages::{REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages};
 #[cfg(feature = "editor-package-acacia-environment3d")]
 use acacia_environment::EnvironmentPlugin;
 #[cfg(feature = "editor-package-acacia-lighting2d")]
@@ -55,10 +55,10 @@ use acacia_render2d::SpritePlugin;
 use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain3d")]
 use acacia_terrain::TerrainPlugin3D;
-#[cfg(feature = "editor-package-acacia-tilemap3d")]
-use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
+use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::UiPlugin;
 #[cfg(any(

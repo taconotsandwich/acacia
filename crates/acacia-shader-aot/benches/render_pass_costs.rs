@@ -4,10 +4,10 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use acacia_app::App;
-use acacia_benchmark_support::{criterion_case, BenchmarkSamples};
+use acacia_benchmark_support::{BenchmarkSamples, criterion_case};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::GpuProfiler;
-use criterion::{criterion_group, criterion_main, Bencher, Criterion, SamplingMode};
+use criterion::{Bencher, Criterion, SamplingMode, criterion_group, criterion_main};
 
 mod render_pass_scenes;
 

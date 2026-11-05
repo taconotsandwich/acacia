@@ -1,8 +1,8 @@
 use acacia_input::provider::DeviceInfo;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::FfiInputTouch;
+use acacia_scripting_core::ffi::access::read_resource;
 
 fn device(input: &InputResource) -> Option<&DeviceInfo> {
     input

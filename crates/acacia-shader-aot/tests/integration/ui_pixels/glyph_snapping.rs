@@ -1,4 +1,4 @@
-use super::{gallery, render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, gallery, render_configured};
 use acacia_ui::systems::*;
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
 

@@ -2,13 +2,13 @@
 //! meets a face clear of its edges shows that face, for a camera turned off
 //! every axis and kilometres from the origin.
 
-use acacia_gpu::{api, GpuDevice};
+use acacia_gpu::{GpuDevice, api};
 use acacia_material::SkyboxPipelineRes;
 use acacia_render::RenderTargetSettings;
 use glam::{DVec2, DVec3, Vec3};
 
 use super::{
-    camera_group, colored_cube, cube_face, Fixture, VisibleTarget, FACE_COLORS, SOURCE_SIZE,
+    FACE_COLORS, Fixture, SOURCE_SIZE, VisibleTarget, camera_group, colored_cube, cube_face,
 };
 
 /// Pixels whose ray meets a face within one texel of its edge, in the face's

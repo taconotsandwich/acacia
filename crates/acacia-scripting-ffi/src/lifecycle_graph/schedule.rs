@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_app::App;
 use acacia_ecs::{ExecutionPlacement, Phase, Resource, ScheduleNodeKey};
+use acacia_scripting_core::ScriptTypeMap;
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
@@ -11,7 +12,6 @@ use acacia_scripting_core::schedule_sets::{
     NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
 };
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-use acacia_scripting_core::ScriptTypeMap;
 
 use super::frame::ManagedLifecycleStage;
 use super::run::{

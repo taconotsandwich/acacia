@@ -34,12 +34,12 @@ mod sh;
 
 pub use backend::{CpuBackend, Hit, Ray, TraceBackend};
 pub use control::{BakeCancelled, BakeControl, BakeProgress};
-pub use integrator::{bake_probes, BakeSettings};
+pub use integrator::{BakeSettings, bake_probes};
 pub use light::BakeLight;
 pub use scene::{BakeMaterial, BakeScene, BakeSceneError, MaterialId};
 #[cfg(feature = "scene")]
 pub use scene_bake::{
-    bake_scene_lighting, lightmap_density, parse_lighting_bake_profile, BakedLightmap,
-    BakedProbeVolume, LightmapDensity, SceneBake, SceneBakeError,
+    BakedLightmap, BakedProbeVolume, LightmapDensity, SceneBake, SceneBakeError,
+    bake_scene_lighting, lightmap_density, parse_lighting_bake_profile,
 };
 pub use sh::ShL1;

@@ -18,7 +18,7 @@ use acacia_render3d::{
 };
 use glam::{Quat, Vec3};
 
-use super::{composed_mixed_app, loaded, pixel, render, unlit_blue, Pixel, SIZE};
+use super::{Pixel, SIZE, composed_mixed_app, loaded, pixel, render, unlit_blue};
 
 /// The columns of the middle row the test reads: far left of the plane's
 /// edge, either side of it, and far right of it.

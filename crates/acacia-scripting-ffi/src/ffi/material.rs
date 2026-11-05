@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
-use acacia_scripting_core::StatusCode;
 
 use acacia_material::{MaterialStore, PbrMaterial};
 

@@ -92,8 +92,10 @@ pub fn diffusion_spreads_incident_light(gpu: &GpuDevice) {
         let darkest = columns.iter().copied().fold(f32::INFINITY, f32::min);
         let brightest = columns.iter().copied().fold(0.0, f32::max);
         eprintln!("SSS fixture interior {samples}x: {columns:?}");
-        assert!(darkest > 20.0 && brightest - darkest >= 5.0,
-            "fixture setup must show a lit interior face and normal-induced irradiance contrast before testing diffusion: {columns:?}");
+        assert!(
+            darkest > 20.0 && brightest - darkest >= 5.0,
+            "fixture setup must show a lit interior face and normal-induced irradiance contrast before testing diffusion: {columns:?}"
+        );
         let changed = narrow
             .as_chunks::<4>()
             .0
@@ -107,7 +109,9 @@ pub fn diffusion_spreads_incident_light(gpu: &GpuDevice) {
             .map(|(a, b)| u32::from(a.abs_diff(*b)))
             .sum();
         eprintln!("SSS {samples}x: profile-dependent pixels={changed}, total difference={total}");
-        assert!(changed >= 16 && total >= 100,
-            "a physically wider profile must spread incident light across the normal boundary; changed={changed}, difference={total}");
+        assert!(
+            changed >= 16 && total >= 100,
+            "a physically wider profile must spread incident light across the normal boundary; changed={changed}, difference={total}"
+        );
     }
 }

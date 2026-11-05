@@ -1,14 +1,14 @@
 mod clock;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::{
-    ManagedLifecycleDescriptor, ManagedLifecycleRegistry, MANAGED_SCRIPT_STATE_DOMAIN,
+    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
 use acacia_scripting_core::schedule_sets::{
     NATIVE_SCRIPTS_DECLARED_LATE_SET, NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
@@ -16,9 +16,9 @@ use acacia_scripting_core::schedule_sets::{
 };
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchPhase, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
+    DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchPhase, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
@@ -280,9 +280,11 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
         .iter()
         .position(|(_, flags, _)| flags & PHASE_ENTRY_FLAG_INVOKE != 0)
         .unwrap();
-    assert!(calls[..first_update]
-        .iter()
-        .all(|(_, flags, _)| flags & PHASE_ENTRY_FLAG_START != 0));
+    assert!(
+        calls[..first_update]
+            .iter()
+            .all(|(_, flags, _)| flags & PHASE_ENTRY_FLAG_START != 0)
+    );
     assert_eq!(
         calls
             .iter()
@@ -290,20 +292,25 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
             .count(),
         3
     );
-    assert!(calls
-        .iter()
-        .filter(|(type_id, _, _)| *type_id <= 2)
-        .all(|(_, _, world_available)| !world_available));
-    assert!(calls
-        .iter()
-        .filter(|(type_id, _, _)| *type_id == 3)
-        .all(|(_, _, world_available)| *world_available));
+    assert!(
+        calls
+            .iter()
+            .filter(|(type_id, _, _)| *type_id <= 2)
+            .all(|(_, _, world_available)| !world_available)
+    );
+    assert!(
+        calls
+            .iter()
+            .filter(|(type_id, _, _)| *type_id == 3)
+            .all(|(_, _, world_available)| *world_available)
+    );
     assert!(MAX_ACTIVE.load(Ordering::Acquire) >= 2);
-    assert!(app
-        .world
-        .resource::<ManagedScriptStore>()
-        .iter()
-        .all(|(_, _, entry)| entry.slot().is_started()));
+    assert!(
+        app.world
+            .resource::<ManagedScriptStore>()
+            .iter()
+            .all(|(_, _, entry)| entry.slot().is_started())
+    );
 }
 
 #[test]

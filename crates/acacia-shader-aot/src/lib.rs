@@ -37,25 +37,24 @@ mod water_registry;
 use std::collections::BTreeSet;
 use std::fmt;
 
-use acacia_shader::{validate_variant_set, ShaderVariantSet, VariantValidationError};
+use acacia_shader::{ShaderVariantSet, VariantValidationError, validate_variant_set};
 
 pub use acacia_shader::ComposedVariant;
 pub use emit::{
-    emit_corpus, emit_registries, write_artifact_tree, BindingArraySize, BindingType,
-    EmissionError, EmissionFailure, EmissionReport, EmitTarget, EmittedArtifact, EmittedEntryPoint,
-    EntryPointStage, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
-    TextureSampleType, TextureViewDimension, VariantReflection,
+    BindingArraySize, BindingType, EmissionError, EmissionFailure, EmissionReport, EmitTarget,
+    EmittedArtifact, EmittedEntryPoint, EntryPointStage, ReflectedBinding, ReflectedEntryPoint,
+    ReflectedGroup, StorageTextureAccess, TextureSampleType, TextureViewDimension,
+    VariantReflection, emit_corpus, emit_registries, write_artifact_tree,
 };
 pub use material_instance::compile_material_instance_descriptor;
 pub use material_shader::compile_material_shader_descriptor;
 pub use package::{
-    build_engine_shader_library, build_player_shader_library, build_shader_library,
-    BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError,
+    BuiltProjectShader, ShaderBackend, ShaderLibraryBuildError, build_engine_shader_library,
+    build_player_shader_library, build_shader_library,
 };
 pub use project::{
-    compose_project_shader, project_shader_abi_digest, validate_wgsl_source, ProjectShaderSource,
-    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX,
-    SURFACE_SHADER_IMPORT,
+    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource,
+    SURFACE_SHADER_IMPORT, compose_project_shader, project_shader_abi_digest, validate_wgsl_source,
 };
 pub use selection::player_shader_registries;
 

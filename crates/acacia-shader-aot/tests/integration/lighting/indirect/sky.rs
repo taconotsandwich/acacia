@@ -1,9 +1,9 @@
-use acacia_gpu::{api, BufferUsages, GpuDevice};
+use acacia_gpu::{BufferUsages, GpuDevice, api};
 use acacia_light3d::EnvironmentLighting;
 use acacia_material::PbrMaterial;
 use glam::Vec3;
 
-use crate::lighting::direct::scene::{configs, shader_library, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library};
 
 fn check_sky(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);

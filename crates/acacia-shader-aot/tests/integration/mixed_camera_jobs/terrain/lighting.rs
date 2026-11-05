@@ -147,8 +147,10 @@ fn forward_terrain_receives_shared_directional_and_local_shadows() {
         for source in [Source::Directional, Source::Point, Source::Spot] {
             let lit = parity(&gpu, path, source, Control::Lit);
             let shadowed = parity(&gpu, path, source, Control::Blocked);
-            assert!(lit[1] >= 64 && lit[1] >= shadowed[1].saturating_add(64),
-                "path={path}, {source:?}: positive receiver/shadow required: {lit:?} -> {shadowed:?}");
+            assert!(
+                lit[1] >= 64 && lit[1] >= shadowed[1].saturating_add(64),
+                "path={path}, {source:?}: positive receiver/shadow required: {lit:?} -> {shadowed:?}"
+            );
         }
     }
 }
@@ -184,8 +186,10 @@ fn forward_terrain_uses_clusters_and_rect_disc_ltc() {
         for source in [Source::Rect, Source::Disc] {
             let front = parity(&gpu, path, source, Control::Lit);
             let away = parity(&gpu, path, source, Control::Away);
-            assert!(front[1] >= 64 && away[..3].iter().all(|value| *value <= 3),
-                "path={path}, {source:?}: positive LTC/front and dark back required: {front:?} -> {away:?}");
+            assert!(
+                front[1] >= 64 && away[..3].iter().all(|value| *value <= 3),
+                "path={path}, {source:?}: positive LTC/front and dark back required: {front:?} -> {away:?}"
+            );
         }
     }
 }

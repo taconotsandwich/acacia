@@ -39,10 +39,12 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
     assert!(ensure_dispatch_index(&mut world));
     let adopted = slot(early, 10, mask);
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    assert!(world
-        .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(early, script_type, adopted, 0)
-        .unwrap());
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .adopt_neutralized(early, script_type, adopted, 0)
+            .unwrap()
+    );
     index_attached_script(&mut world, early, script_type, revisions_before);
     assert!(ensure_dispatch_index(&mut world));
     let hot_order = world

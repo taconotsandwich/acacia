@@ -6,9 +6,9 @@
 use acacia_light3d::PointLight3D;
 use glam::{Quat, Vec3};
 
-use super::lamps::{lamps, placed, turned_away, FINISHES};
+use super::lamps::{FINISHES, lamps, placed, turned_away};
 use super::probe::{ClusterGrid, Frame};
-use super::scene::{configs, eye, shader_library, view_ray, wall_point, Config, LitScene};
+use super::scene::{Config, LitScene, configs, eye, shader_library, view_ray, wall_point};
 
 /// How far inside a light's reach, as a fraction of its range, a point
 /// must lie for the clusters to have to list the light, and how far

@@ -1,8 +1,8 @@
 use super::common::{action_id_to_ffi, custom_payload_required, write_custom_payload};
 use super::user_access::read_user;
 use acacia_input::{
-    snapshot::{FrameActionState, FrameInput},
     ActionPhase,
+    snapshot::{FrameActionState, FrameInput},
 };
 use acacia_scripting_core::FfiActionEvent;
 

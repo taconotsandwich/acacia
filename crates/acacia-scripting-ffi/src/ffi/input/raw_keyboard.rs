@@ -1,7 +1,7 @@
 use super::helpers::{control_id_for, decode_str, write_str_to_buffer};
 use acacia_input::InputResource;
-use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiBool;
+use acacia_scripting_core::ffi::access::read_world as with_world;
 
 // ---------------------------------------------------------------------------
 // Raw keyboard queries

@@ -1,7 +1,7 @@
 use crate::{
+    EditorContext, EditorGui, UiAction,
     gui::{GuiOwner, GuiState, Surface},
     session::catch_callback,
-    EditorContext, EditorGui, UiAction,
 };
 use acacia_script_rs::editor::EditorDeclaration;
 use std::{cell::RefCell, rc::Rc};

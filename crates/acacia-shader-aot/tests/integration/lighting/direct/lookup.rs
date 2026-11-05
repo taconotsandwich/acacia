@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api, BindGroupStore, GpuDevice};
+use acacia_gpu::{BindGroupStore, GpuDevice, api};
 use acacia_light3d::BRDF_LUT_SIZE;
 use acacia_material::LightingGroup;
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};

@@ -1,26 +1,27 @@
 use std::cell::Cell;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_core::{Entity, Resource};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls, dispatch_or_defer_controls, ActiveManagedDispatchSerial,
-    DispatchControlBatch, ManagedDispatchState,
+    ActiveManagedDispatchSerial, DispatchControlBatch, ManagedDispatchState, dispatch_controls,
+    dispatch_or_defer_controls,
 };
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_RESPONSE,
+    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 use super::*;
-use crate::systems::index::{ensure_dispatch_index, ScriptDispatchIndex};
+use crate::systems::index::{ScriptDispatchIndex, ensure_dispatch_index};
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x98ef_6c84_043d_8621;
 const ROOT_FATAL_MESSAGE: &str = "despawn teardown root fatal";
@@ -209,18 +210,22 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
         0,
         "a poisoned dispatcher must not receive cleanup notifications"
     );
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type)
+    );
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.rebuild_count(), rebuilds);
     assert_eq!(index.ordered().count(), 0);
     drop(index);
     assert_ne!(world.resource::<ScriptStorageEpoch>().get(), epoch_before);
-    assert!(world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none()
+    );
     assert_eq!(
         world.resource::<ManagedDispatchState>().crossing_count(),
         1,

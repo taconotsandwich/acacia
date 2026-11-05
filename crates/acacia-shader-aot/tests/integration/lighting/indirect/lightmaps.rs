@@ -4,7 +4,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, LightmapData, ProbeVolumeSample};
 use acacia_material::{AlphaMode, PbrMaterial};
-use acacia_mesh::{primitives::cube_mesh, BoundingBox};
+use acacia_mesh::{BoundingBox, primitives::cube_mesh};
 use acacia_node::NodeInstanceSource;
 use acacia_render::RenderingPath;
 use acacia_render3d::{
@@ -14,7 +14,7 @@ use acacia_render3d::{
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 
-use crate::lighting::direct::scene::{configs, shader_library, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library};
 use crate::render2d_frame::loaded;
 
 const UV: [f32; 2] = [0.375, 0.625];
@@ -195,7 +195,9 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             recovery.pre_exposure,
             "missing asset recovery",
         );
-        println!("li41 {role} {config}: SH, fractional coverage, world normal, exposure, GI-mode and missing recovery reached");
+        println!(
+            "li41 {role} {config}: SH, fractional coverage, world normal, exposure, GI-mode and missing recovery reached"
+        );
 
         let right_node = "133bc101-4553-4f56-a6bc-cb4dd3497ed3".parse().unwrap();
         let right_key = LightmapData::baked_path(Path::new(source_path), right_node)
@@ -312,17 +314,21 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 .material = blended_material;
             let saved_indirect = scene.world_mut().remove_resource::<IndirectDrawBuffer>();
             let blended = scene.render();
-            assert!(scene
-                .world_mut()
-                .remove_resource::<IndirectDrawBuffer>()
-                .is_none());
+            assert!(
+                scene
+                    .world_mut()
+                    .remove_resource::<IndirectDrawBuffer>()
+                    .is_none()
+            );
             {
                 let lists = scene.world_mut().resource::<acacia_material::DrawLists>();
                 assert_eq!(lists.transparent.len(), 2);
-                assert!(lists
-                    .transparent
-                    .iter()
-                    .all(|draw| draw.indirect_args_offset.is_none()));
+                assert!(
+                    lists
+                        .transparent
+                        .iter()
+                        .all(|draw| draw.indirect_args_offset.is_none())
+                );
             }
             if let Some(indirect) = saved_indirect {
                 scene.world_mut().insert_resource(indirect);
@@ -346,7 +352,9 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                     .unwrap()
                     .material = renderer.material;
             }
-            println!("li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached");
+            println!(
+                "li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached"
+            );
         }
         let static_mesh = scene
             .world_mut()
@@ -429,7 +437,9 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 .max_element()
                 < 0.0001
         );
-        println!("li41 {role} {config}: actual static range, per-record GI and same-buffer refresh reached");
+        println!(
+            "li41 {role} {config}: actual static range, per-record GI and same-buffer refresh reached"
+        );
     }
 }
 

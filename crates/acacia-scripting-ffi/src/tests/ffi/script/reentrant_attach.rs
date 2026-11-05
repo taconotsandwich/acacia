@@ -60,13 +60,15 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
         REENTRANT_ATTACH_ERROR.with(|error| error.borrow().clone()),
         Some("script attach cannot run during a managed callback dispatch".to_owned())
     );
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .get(
-            acacia_core::Entity::from(target),
-            ScriptTypeId::from(TYPE_ID)
-        )
-        .is_none());
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .get(
+                acacia_core::Entity::from(target),
+                ScriptTypeId::from(TYPE_ID)
+            )
+            .is_none()
+    );
     assert_eq!(
         world
             .resource::<crate::systems::ScriptDispatchIndex>()
@@ -100,13 +102,15 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
     assert_eq!(acacia_script_detach(target, TYPE_ID), StatusCode::Ok);
     assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
     assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .get(
-            acacia_core::Entity::from(target),
-            ScriptTypeId::from(TYPE_ID)
-        )
-        .is_none());
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .get(
+                acacia_core::Entity::from(target),
+                ScriptTypeId::from(TYPE_ID)
+            )
+            .is_none()
+    );
     assert_eq!(
         world
             .resource::<crate::systems::ScriptDispatchIndex>()

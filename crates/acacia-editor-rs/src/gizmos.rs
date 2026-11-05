@@ -1,11 +1,11 @@
 use std::cell::{Cell, RefCell};
 
 use acacia_script_rs::{
-    __private::{encode_fields, AuthoredScriptFields, AuthoredValue},
-    editor::{EditorDeclarationKind, GizmoInput, GizmoType, EDITOR_GIZMO_CALLBACKS},
+    __private::{AuthoredScriptFields, AuthoredValue, encode_fields},
+    editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 pub use acacia_script_rs::editor::GizmoTarget;
 

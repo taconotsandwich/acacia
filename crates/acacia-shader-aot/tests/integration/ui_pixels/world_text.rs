@@ -1,4 +1,4 @@
-use super::{render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::TextureFormat;

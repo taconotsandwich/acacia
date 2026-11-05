@@ -9,7 +9,7 @@ use acacia_scripting_core::{
 };
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
-use super::video_abi::{require_video_abi, VIDEO_ABI_V1};
+use super::video_abi::{VIDEO_ABI_V1, require_video_abi};
 
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);

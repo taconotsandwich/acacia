@@ -1,8 +1,8 @@
-use crate::{json, EditorPluginSession};
 use crate::{
     EditorContext, EditorGui, EditorOverlay, EditorOverlayDescriptor, EditorOverlayRegistry,
     SettingsPage, Value,
 };
+use crate::{EditorPluginSession, json};
 use std::{cell::RefCell, rc::Rc};
 
 #[test]
@@ -113,20 +113,26 @@ fn settings_pages_reuse_values_with_a_fresh_gui_and_ignore_old_showings() {
 #[test]
 fn failed_settings_gui_deactivates_and_drops_actions_before_retrying() {
     let (session, log) = session(true);
-    assert!(session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .unwrap_err()
-        .contains("page GUI failed"));
-    assert!(session
-        .call("settingsSnapshot", &Value::Null)
-        .unwrap()
-        .is_null());
+    assert!(
+        session
+            .call("settingsShow", &json!("Tests/Retained"))
+            .unwrap_err()
+            .contains("page GUI failed")
+    );
+    assert!(
+        session
+            .call("settingsSnapshot", &Value::Null)
+            .unwrap()
+            .is_null()
+    );
     session
         .call("command", &json!("menu:Tests/Retired Page GUI"))
         .unwrap();
-    assert!(session
-        .call("settingsShow", &json!("Tests/Retained"))
-        .is_err());
+    assert!(
+        session
+            .call("settingsShow", &json!("Tests/Retained"))
+            .is_err()
+    );
     assert_eq!(
         *log.borrow(),
         [
@@ -179,10 +185,12 @@ fn overlay_panels_construct_in_order_keep_successes_and_destroy_in_reverse() {
     session
         .call("command", &json!("menu:Tests/Register Panels"))
         .unwrap();
-    assert!(session
-        .call("overlayOpen", &json!("viewport"))
-        .unwrap_err()
-        .contains("broken overlay GUI"));
+    assert!(
+        session
+            .call("overlayOpen", &json!("viewport"))
+            .unwrap_err()
+            .contains("broken overlay GUI")
+    );
     assert_eq!(
         session
             .call("overlaySnapshot", &Value::Null)
@@ -232,7 +240,7 @@ impl SettingsPage for DuplicateSecond {
 #[test]
 fn duplicate_settings_paths_use_the_first_declaration_and_its_exact_factory() {
     use acacia_script_rs::editor::{
-        document::ordered_declarations, EditorDeclarationKind, EDITOR_DECLARATIONS,
+        EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations,
     };
     let expected = ordered_declarations(&EDITOR_DECLARATIONS)
         .iter()

@@ -24,7 +24,7 @@ pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
 /// kind an `Enabled` property from its bindgen flag, so the build fails when
 /// that flag and `$ty`'s own enablement declaration disagree.
 macro_rules! gated_component_exists {
-    ($kind:literal, $cfg:meta, $ty:ty, $expr:expr) => {{
+    ($kind:literal, $cfg:meta, $ty:ty, $expr:expr_2021) => {{
         #[cfg($cfg)]
         {
             const _: () = assert!(

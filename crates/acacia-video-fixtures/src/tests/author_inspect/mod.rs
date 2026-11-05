@@ -128,7 +128,7 @@ fn receive_frames(
                 return Err(format!(
                     "receive decoded video frame from {}: {error}",
                     path.display()
-                ))
+                ));
             }
         }
     }

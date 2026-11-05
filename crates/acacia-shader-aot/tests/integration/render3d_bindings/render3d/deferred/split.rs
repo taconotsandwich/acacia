@@ -169,8 +169,10 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
                         let reconstructed = f32::from(specular[channel])
                             + f32::from(irradiance[channel]) * f32::from(colors[0][channel])
                                 / 255.0;
-                        assert!((reconstructed.min(255.0) - f32::from(full[channel])).abs() <= 2.0,
-                            "samples={samples}, area={area}, model={model:?}, metallic={metallic}: full={full:?}, sharp={specular:?}, diffuse={irradiance:?}");
+                        assert!(
+                            (reconstructed.min(255.0) - f32::from(full[channel])).abs() <= 2.0,
+                            "samples={samples}, area={area}, model={model:?}, metallic={metallic}: full={full:?}, sharp={specular:?}, diffuse={irradiance:?}"
+                        );
                         assert!(
                             specular[channel] >= colors[3][channel],
                             "emission remains sharp"

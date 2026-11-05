@@ -1,19 +1,19 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use acacia_ecs::{Phase, Resource, World};
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchPhaseEntry, ScriptDispatchPhase, ScriptStorageEpoch, PHASE_ENTRY_FLAG_INVOKE,
-    PHASE_ENTRY_FLAG_START,
+    DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, ScriptDispatchPhase,
+    ScriptStorageEpoch,
 };
 use acacia_scripting_core::time::TimeResource;
 
 use crate::systems::index::{
-    ensure_dispatch_index, refresh_indexed_phase_activity, DispatchAttachmentKey, DispatchIndexKey,
-    ScriptDispatchIndex,
+    DispatchAttachmentKey, DispatchIndexKey, ScriptDispatchIndex, ensure_dispatch_index,
+    refresh_indexed_phase_activity,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

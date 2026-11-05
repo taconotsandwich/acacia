@@ -1,8 +1,8 @@
 use crate::{
-    gui::{GuiOwner, GuiState, Surface},
     EditorGui, UiAction,
+    gui::{GuiOwner, GuiState, Surface},
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{cell::Cell, rc::Rc};
 
 mod gui;

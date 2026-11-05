@@ -4,8 +4,8 @@ use crate::ui::{
     UiSliceRef,
 };
 use crate::{
-    component_editor, json, ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation,
-    Value,
+    ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation, Value, component_editor,
+    json,
 };
 use std::cell::{Cell, RefCell};
 
@@ -50,25 +50,27 @@ fn remember_presentation() {
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Remounted")]
 fn remounted_presentation() {
     PRESENTATION.with(|held| {
-        assert!(held
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .is_mounted()
-            .unwrap_err()
-            .contains("remounted"))
+        assert!(
+            held.borrow()
+                .as_ref()
+                .unwrap()
+                .is_mounted()
+                .unwrap_err()
+                .contains("remounted")
+        )
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Retired")]
 fn retired_gui() {
     KEPT.with(|kept| {
-        assert!(kept
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .request_repaint()
-            .unwrap_err()
-            .contains("retired"))
+        assert!(
+            kept.borrow()
+                .as_ref()
+                .unwrap()
+                .request_repaint()
+                .unwrap_err()
+                .contains("retired")
+        )
     });
 }
 #[test]

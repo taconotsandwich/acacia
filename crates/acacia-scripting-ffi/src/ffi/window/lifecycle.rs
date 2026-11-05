@@ -1,13 +1,13 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 use acacia_window::{
-    PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows,
 };
 
 use super::{
-    bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8, read_string,
-    FFI_ERROR_BOOL,
+    FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8,
+    read_string,
 };
 
 #[repr(C)]

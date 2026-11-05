@@ -6,7 +6,7 @@ use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{BoundingBox, Mesh};
-use acacia_render::{camera::CameraClearMode, FrameTarget, FrameTargetDescriptor};
+use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{
     Camera3D, InstanceData, InstanceRange, MaterialId, Projection, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner,
@@ -119,20 +119,24 @@ fn removing_an_uploaded_batch_stops_drawing() {
     scene.insert(0.0);
     assert!(pixel(&scene.render(&gpu), 48)[0] > 64);
     let model = scene.app.world.resource::<DrawLists>().unlit[0].model_bind_group;
-    assert!(scene
-        .app
-        .world
-        .resource_mut::<StaticInstanceBatches>()
-        .remove(scene.owner));
+    assert!(
+        scene
+            .app
+            .world
+            .resource_mut::<StaticInstanceBatches>()
+            .remove(scene.owner)
+    );
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
-    assert!(scene
-        .app
-        .world
-        .resource::<acacia_gpu::BindGroupStore>()
-        .get_group(model)
-        .is_err());
+    assert!(
+        scene
+            .app
+            .world
+            .resource::<acacia_gpu::BindGroupStore>()
+            .get_group(model)
+            .is_err()
+    );
 }
 
 #[test]
@@ -328,13 +332,15 @@ fn static_batch_fills_the_gbuffer() {
     scene.insert(0.0);
     let pixels = scene.render(&gpu);
     assert_eq!(scene.app.world.resource::<DrawLists>().gbuffer.len(), 1);
-    assert!(scene
-        .app
-        .world
-        .resource::<acacia_render::RenderPipeline>()
-        .feature_info()
-        .iter()
-        .any(|feature| feature.id == "acacia::gbuffer" && feature.enabled));
+    assert!(
+        scene
+            .app
+            .world
+            .resource::<acacia_render::RenderPipeline>()
+            .feature_info()
+            .iter()
+            .any(|feature| feature.id == "acacia::gbuffer" && feature.enabled)
+    );
     assert_colored_pixels(&pixels, &[16, 48, 80], 0);
 }
 
@@ -585,5 +591,8 @@ fn static_batch_casts_a_shadow() {
                 && u16::from(before[0]) > u16::from(ordinary[0]) + 24
         })
         .count();
-    assert!(overlap * 10 >= static_dark * 9 && overlap * 10 >= ordinary_dark * 9, "static and ordinary casters at the same world transform must have the same shadow footprint");
+    assert!(
+        overlap * 10 >= static_dark * 9 && overlap * 10 >= ordinary_dark * 9,
+        "static and ordinary casters at the same world transform must have the same shadow footprint"
+    );
 }

@@ -4,7 +4,7 @@ use glam::{DVec3, Vec2, Vec3};
 use super::super::half_neighbors;
 use super::area_reference::Emitter;
 use super::case::{Case, Light, State};
-use super::{reference, render, Probe, RawProbe};
+use super::{Probe, RawProbe, reference, render};
 
 fn vector(frame: &super::Frame, x: usize, y: usize, at: usize) -> DVec3 {
     DVec3::new(
@@ -102,8 +102,11 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
                     off.record(x, y, 4 + c),
                     "thin light is sharp; never spatially diffused a second time"
                 );
-                assert!((measured - predicted).abs() <= error,
-                    "{} pixel{x},{y} channel{c}: measured{measured},expected{predicted},budget{error}", case.label);
+                assert!(
+                    (measured - predicted).abs() <= error,
+                    "{} pixel{x},{y} channel{c}: measured{measured},expected{predicted},budget{error}",
+                    case.label
+                );
                 observed[c] += measured;
                 expected[c] += predicted;
                 budget[c] += error;
@@ -120,7 +123,10 @@ fn compare(front: &super::Frame, off: &super::Frame, back: &super::Frame, case: 
             assert!(observed[c].abs() <= budget[c]);
         }
     }
-    eprintln!("thin {} {:?}:frames3,64 independent calibrated witnesses; RGB{observed:?},expected{expected:?},budget{budget:?}", case.label, case.light);
+    eprintln!(
+        "thin {} {:?}:frames3,64 independent calibrated witnesses; RGB{observed:?},expected{expected:?},budget{budget:?}",
+        case.label, case.light
+    );
 }
 
 pub(super) fn profiles(gpu: &GpuDevice) {

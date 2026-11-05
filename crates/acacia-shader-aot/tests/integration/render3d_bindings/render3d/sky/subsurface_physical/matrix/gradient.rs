@@ -4,8 +4,8 @@ use acacia_gpu::GpuDevice;
 use acacia_material::ShadingModel;
 
 use super::super::probe::Probe;
-use super::super::{storage_interval, Frame};
-use super::scene::{self, Scene, SIZE};
+use super::super::{Frame, storage_interval};
+use super::scene::{self, SIZE, Scene};
 
 #[derive(Clone, Copy, Debug)]
 enum Mode {
@@ -102,7 +102,10 @@ fn check(frame: &Frame, mode: Mode) -> (usize, usize, usize) {
         diffuse >= n,
         "eligible gradient must actually diffuse beyond storage/arithmetic"
     );
-    eprintln!("SSS {mode:?} gradient n{n}: zero={zero},full={full},levels={},diffused_components={diffuse},incident_range={minimum}..{maximum}",levels.len());
+    eprintln!(
+        "SSS {mode:?} gradient n{n}: zero={zero},full={full},levels={},diffused_components={diffuse},incident_range={minimum}..{maximum}",
+        levels.len()
+    );
     (zero, full, diffuse)
 }
 
@@ -196,7 +199,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     }
                 }
                 rows += 1;
-                eprintln!("SSS gradient completed row{rows}: {mode:?},samples{samples},scale{scale},real_frames3");
+                eprintln!(
+                    "SSS gradient completed row{rows}: {mode:?},samples{samples},scale{scale},real_frames3"
+                );
             }
         }
     }

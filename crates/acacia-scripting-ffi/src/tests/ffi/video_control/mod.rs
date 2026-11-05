@@ -372,11 +372,13 @@ fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
     assert_eq!(empty, StatusCode::InvalidArgument);
     assert_eq!(negative, StatusCode::InvalidArgument);
     assert_eq!(not_utf8, StatusCode::InvalidArgument);
-    assert!(world
-        .get_resource::<VideoState>()
-        .unwrap()
-        .source_request(&id)
-        .is_none());
+    assert!(
+        world
+            .get_resource::<VideoState>()
+            .unwrap()
+            .source_request(&id)
+            .is_none()
+    );
 }
 
 /// Two spellings of one contract are only worth having while they agree.

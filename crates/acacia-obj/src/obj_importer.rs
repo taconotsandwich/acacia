@@ -21,12 +21,12 @@ use acacia_asset::{
     ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_model_import::{
-    canonical_model_source_input, canonical_model_texture_reference, decode_model_import_settings,
-    emit_model, ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
-    ResolvedModelImportSettings, TextureEncoder,
+    ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
+    ResolvedModelImportSettings, TextureEncoder, canonical_model_source_input,
+    canonical_model_texture_reference, decode_model_import_settings, emit_model,
 };
 
-use acacia_ufbx::{build_document, resolve_relative, ExternalTexture, ExternalTextures};
+use acacia_ufbx::{ExternalTexture, ExternalTextures, build_document, resolve_relative};
 
 /// Typed-payload importer algorithm identity for OBJ.
 pub const OBJ_IMPORTER_ALGORITHM: &str = concat!(

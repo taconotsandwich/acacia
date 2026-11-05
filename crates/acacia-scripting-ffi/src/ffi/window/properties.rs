@@ -1,11 +1,11 @@
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_window::{WindowCommand, WindowId};
 
 use super::{
-    bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8, fullscreen_from_u8, fullscreen_to_u8,
-    read_string, update_state_and_queue_by_id, with_window_state_by_id, write_string,
-    FFI_ERROR_BOOL, FFI_ERROR_ENUM,
+    FFI_ERROR_BOOL, FFI_ERROR_ENUM, bool_from_u8, cursor_lock_from_u8, cursor_lock_to_u8,
+    fullscreen_from_u8, fullscreen_to_u8, read_string, update_state_and_queue_by_id,
+    with_window_state_by_id, write_string,
 };
 
 #[unsafe(no_mangle)]

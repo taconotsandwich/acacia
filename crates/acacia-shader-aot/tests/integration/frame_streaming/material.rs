@@ -12,8 +12,8 @@ use acacia_material::{
 use acacia_render3d::{Decal, DecalChannels, MaterialId};
 use glam::{Quat, Vec3};
 
-use super::{counting_device_with, frame_writes, BufferWrites};
-use crate::mixed_camera_jobs::{world_space_app, Extra};
+use super::{BufferWrites, counting_device_with, frame_writes};
+use crate::mixed_camera_jobs::{Extra, world_space_app};
 
 const FRAMES: usize = 8;
 /// Frames before this one may still make the copies they write into: a

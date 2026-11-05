@@ -1,7 +1,7 @@
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderStage};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet};
 
-use crate::{build_shader_library, ShaderBackend};
+use crate::{ShaderBackend, build_shader_library};
 
 use super::SPIRV_MAGIC;
 

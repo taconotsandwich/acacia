@@ -1,9 +1,9 @@
 use acacia_material::{AlphaMode, MaterialStore};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_resource, read_resource_optional, write_resource_optional,
 };
-use acacia_scripting_core::StatusCode;
 
 use super::helpers::{
     material_base_color, material_id_from_halves, pipeline_kind_to_u8, set_material_alpha_mode,

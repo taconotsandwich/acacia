@@ -1,10 +1,10 @@
 use super::*;
 use acacia_ecs::world::World;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_scripting_core::FfiParticleEmitParams;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-#[cfg(feature = "acacia-particles3d")]
-use acacia_scripting_core::FfiParticleEmitParams;
 use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode,
 };
@@ -489,9 +489,11 @@ fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
         acacia_scripting_core::script_commands::flush_core_commands(&mut world),
         StatusCode::Ok
     );
-    assert!(world
-        .get_component::<CpuParticleSystem3D>(acacia_core::Entity::from(bare))
-        .is_none());
+    assert!(
+        world
+            .get_component::<CpuParticleSystem3D>(acacia_core::Entity::from(bare))
+            .is_none()
+    );
 
     clear_world_ptr();
 }

@@ -109,8 +109,10 @@ fn area_bias_keeps_thin_oblique_receivers_lit() {
                             lit[1] >= 128,
                             "unobstructed receiver must draw lit: {lit:?}"
                         );
-                        assert!(lit.iter().zip(shadow).all(|(a,b)| a.abs_diff(b) <= 4),
-                            "thin receiver self-shadow {shape:?} {filter:?} layered={layered} pixel={index}: lit={lit:?}, mapped={shadow:?}");
+                        assert!(
+                            lit.iter().zip(shadow).all(|(a, b)| a.abs_diff(b) <= 4),
+                            "thin receiver self-shadow {shape:?} {filter:?} layered={layered} pixel={index}: lit={lit:?}, mapped={shadow:?}"
+                        );
                     }
                 }
             }
@@ -256,8 +258,10 @@ fn mixed_spot_area_windows_preserve_each_light_shadow() {
                 let spot = mixed_pixel(&gpu, extra, layered, true, false, blocked);
                 let area = mixed_pixel(&gpu, extra, layered, false, true, blocked);
                 let both = mixed_pixel(&gpu, extra, layered, true, true, blocked);
-                assert!(both[0].abs_diff(spot[0]) <= 4 && both[1].abs_diff(area[1]) <= 4,
-                    "mixed window changed a light layered={layered} blocked={blocked}: spot={spot:?}, area={area:?}, both={both:?}");
+                assert!(
+                    both[0].abs_diff(spot[0]) <= 4 && both[1].abs_diff(area[1]) <= 4,
+                    "mixed window changed a light layered={layered} blocked={blocked}: spot={spot:?}, area={area:?}, both={both:?}"
+                );
                 if blocked {
                     assert!(
                         lit[0] >= both[0].saturating_add(64)

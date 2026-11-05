@@ -371,18 +371,22 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
             .x,
         0.0
     );
-    assert!(world
-        .resource::<acacia_ecs::TransformMotionResets>()
-        .get(entity)
-        .is_none());
+    assert!(
+        world
+            .resource::<acacia_ecs::TransformMotionResets>()
+            .get(entity)
+            .is_none()
+    );
     assert!(script_commands::take_commands().is_empty());
     assert!(crate::domain_commands::take_domain_commands().is_empty());
     assert!(script_commands::overlay_get(entity).is_none());
     assert!(!script_commands::is_deferred());
     assert!(world_ptr::with_world(|_| ()).is_none());
-    assert!(world
-        .get_resource::<acacia_render3d::CameraOverlayStack>()
-        .is_none_or(|stack| stack.overlays(entity).is_empty()));
+    assert!(
+        world
+            .get_resource::<acacia_render3d::CameraOverlayStack>()
+            .is_none_or(|stack| stack.overlays(entity).is_empty())
+    );
     discard_script_commands();
     clear_world_ptr();
     acacia_scripting_core::script_fatal::clear();

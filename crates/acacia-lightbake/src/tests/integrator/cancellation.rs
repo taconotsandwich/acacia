@@ -62,7 +62,9 @@ fn progress_reaches_the_actual_probe_count_and_observation_preserves_every_resul
     let progress: Vec<_> = receiver.try_iter().collect();
     assert_eq!(progress.first().map(|value| value.completed), Some(0));
     assert_eq!(progress.iter().map(|value| value.completed).max(), Some(33));
-    assert!(progress
-        .iter()
-        .all(|value| value.total == 33 && value.phase == "Probe volumes"));
+    assert!(
+        progress
+            .iter()
+            .all(|value| value.total == 33 && value.phase == "Probe volumes")
+    );
 }

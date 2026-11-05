@@ -3,9 +3,9 @@ use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, Comp
 use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::{ReadbackRegistry, ReadbackRequest};
 use acacia_gpu::{BufferStore, GpuDevice};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 fn sync_compute_buffer_to_cpu_in_world(
     world: &mut World,

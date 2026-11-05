@@ -1,7 +1,7 @@
 use std::panic;
 
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 /// Read a required UTF-8 name from a pointer+length pair.
 unsafe fn read_required_str<'a>(ptr: *const u8, len: u32) -> Result<&'a str, StatusCode> {

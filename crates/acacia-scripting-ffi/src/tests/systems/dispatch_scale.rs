@@ -175,10 +175,12 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
         for entity in &wave_entities {
             let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-            assert!(world
-                .resource_mut::<ManagedScriptStore>()
-                .remove(*entity, wave_type)
-                .is_some());
+            assert!(
+                world
+                    .resource_mut::<ManagedScriptStore>()
+                    .remove(*entity, wave_type)
+                    .is_some()
+            );
             remove_indexed_script(&mut world, *entity, wave_type, revisions_before);
         }
         assert_eq!(

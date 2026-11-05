@@ -132,9 +132,11 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
     map.commit_registration_set();
     assert!(ensure_dispatch_index(&mut world));
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type)
+    );
 
     let map = world.resource_mut::<ScriptTypeMap>();
     map.begin_registration_set();

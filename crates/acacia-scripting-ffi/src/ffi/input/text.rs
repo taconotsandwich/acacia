@@ -11,9 +11,9 @@
 use super::helpers::write_str_to_buffer;
 use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::StatusCode;
 
 /// One open text session.
 struct TextSession {

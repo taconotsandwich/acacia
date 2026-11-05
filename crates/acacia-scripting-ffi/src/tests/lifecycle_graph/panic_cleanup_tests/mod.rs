@@ -1,17 +1,17 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, Phase, Resource};
 use acacia_scripting_core::ffi::world_ptr;
-use acacia_scripting_core::managed_dispatch::{dispatch_or_defer_controls, DispatchControlBatch};
+use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_or_defer_controls};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{

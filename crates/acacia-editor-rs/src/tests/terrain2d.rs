@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::*;
-use crate::{json, native::HostRequest, EditorEvent};
+use crate::{EditorEvent, json, native::HostRequest};
 
 #[test]
 fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
@@ -30,15 +30,16 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
         let tool = Terrain2DShapeTool::active().unwrap().unwrap();
         assert_eq!(tool.selected_points().unwrap(), [1, 3]);
         tool.set_selected_point(3, point).unwrap();
-        assert!(tool
-            .set_selected_point(
+        assert!(
+            tool.set_selected_point(
                 3,
                 ShapePoint {
                     height: -1.0,
                     ..point
                 }
             )
-            .is_err());
+            .is_err()
+        );
         tool
     });
     let requests = requests.borrow();

@@ -1,7 +1,7 @@
 //! All encoded controls traverse actual R16Float storage and the shared decoder.
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api::*, GpuDevice};
+use acacia_gpu::{GpuDevice, api::*};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 

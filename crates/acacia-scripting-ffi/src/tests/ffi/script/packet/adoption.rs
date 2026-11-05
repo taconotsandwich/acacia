@@ -35,10 +35,12 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert_eq!(receipt.adoption_count, 1);
     assert_eq!(receipt.retirement_count, 0);
     assert_eq!(fixture.fixed_a(), vec![0; 8]);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
     assert_eq!(
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         initial_epoch
@@ -71,10 +73,12 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     assert_eq!(adoption.layout_id, reference_layout);
     assert_ne!(adoption.table_owner_id, 0);
     assert_ne!(adoption.final_reference_id, 0);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 
     let retirement_digest = fixture
         .world
@@ -262,12 +266,14 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         u64::from_le_bytes(fixture.fixed_a().try_into().unwrap()),
         adoption.final_reference_id
     );
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .unwrap()
-        .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+            .is_some()
+    );
 
     let retirement_plan = exchange(transaction_header(
         Opcode::FetchPrepared,

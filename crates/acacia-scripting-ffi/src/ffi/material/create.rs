@@ -1,7 +1,7 @@
 use acacia_material::{LitMaterial, MaterialStore, StylizedMaterial, UnlitMaterial};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::StatusCode;
 
 use super::helpers::material_id_from_halves;
 

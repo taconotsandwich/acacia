@@ -43,7 +43,7 @@ use emissive::glowing_blue;
 pub(super) use pixels::Pixel;
 
 use super::render2d_frame::{
-    loaded, shader_backend, spawn_white_tile, white_atlas, RENDER2D_REGISTRIES, SIZE,
+    RENDER2D_REGISTRIES, SIZE, loaded, shader_backend, spawn_white_tile, white_atlas,
 };
 
 pub(super) const TEAL: [f32; 4] = [0.0, 128.0 / 255.0, 1.0, 1.0];
@@ -152,10 +152,11 @@ pub(super) fn composed_mixed_app(
     app.add_plugin(TilemapRenderPlugin);
     // Pixel fixtures choose unjittered rendering. Temporal tests opt in to
     // one resolve explicitly; the real default is covered by host captures.
-    assert!(app
-        .world
-        .resource_mut::<RenderPipeline>()
-        .remove_feature("acacia::temporal_aa"));
+    assert!(
+        app.world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa")
+    );
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);
     }

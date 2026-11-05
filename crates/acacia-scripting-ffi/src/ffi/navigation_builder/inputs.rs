@@ -1,9 +1,9 @@
+use acacia_navigation_core::AreaModifierShape;
 use acacia_navigation_core::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
 use acacia_navigation_core::obstacle::ObstacleShape3D;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_navigation_core::AreaModifierShape;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::error_buffer::set_last_error;
 use glam::{Quat, Vec3};
 
 use super::registry;

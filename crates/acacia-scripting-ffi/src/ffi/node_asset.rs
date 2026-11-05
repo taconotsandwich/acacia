@@ -1,11 +1,11 @@
 use acacia_core::AssetId;
-use acacia_loader::handle::UntypedHandle;
 use acacia_loader::AssetServer;
+use acacia_loader::handle::UntypedHandle;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
-    flush_core_commands, is_deferred, DeferredWorldScope,
+    DeferredWorldScope, flush_core_commands, is_deferred,
 };
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode};
@@ -19,27 +19,29 @@ use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> u64 {
-    if asset_id_ptr.is_null() {
-        set_last_error("null node asset id pointer");
-        return 0;
-    }
-
-    let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
-
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let handle = server.load::<acacia_node::NodeAsset>(id);
-        let untyped = UntypedHandle::from_typed(&handle);
-        acacia_scripting_core::assets::alloc_asset_handle(untyped)
-    }) {
-        Some(Some(handle)) => handle,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            0
+    unsafe {
+        if asset_id_ptr.is_null() {
+            set_last_error("null node asset id pointer");
+            return 0;
         }
-        None => {
-            set_last_error("no world pointer set");
-            0
+
+        let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
+        let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+
+        match read_resource_optional::<AssetServer, _>(|server| {
+            let handle = server.load::<acacia_node::NodeAsset>(id);
+            let untyped = UntypedHandle::from_typed(&handle);
+            acacia_scripting_core::assets::alloc_asset_handle(untyped)
+        }) {
+            Some(Some(handle)) => handle,
+            Some(None) => {
+                set_last_error("AssetServer not found");
+                0
+            }
+            None => {
+                set_last_error("no world pointer set");
+                0
+            }
         }
     }
 }

@@ -11,7 +11,7 @@ use acacia_vfx::{
 };
 use glam::{Vec3, Vec4};
 
-use crate::mixed_camera_jobs::{bare_mixed_app_with, pixel, render, Pixel};
+use crate::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
 
 #[test]
 fn a_gpu_emitter_draws_its_billboards_into_the_frame() {

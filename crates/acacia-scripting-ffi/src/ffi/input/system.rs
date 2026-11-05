@@ -1,6 +1,6 @@
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiBool;
+use acacia_scripting_core::ffi::access::read_world as with_world;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_has_keyboard() -> FfiBool {

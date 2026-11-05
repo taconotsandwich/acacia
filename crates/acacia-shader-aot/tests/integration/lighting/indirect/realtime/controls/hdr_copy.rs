@@ -134,9 +134,13 @@ fn check_rgba32_sky_copy(gpu: &GpuDevice) {
                 .resource::<FrameTarget>()
                 .render_result()
                 .unwrap();
-            assert!(green.is_finite() && green.x < 0.01 && green.z < 0.01
-                && (green.y - expected).abs() < 0.03 + expected * 0.03,
-                "{config}/{roughness}: shared Rgba32-to-fixed16 sky0 copy: {green:?}, expected green {expected}");
+            assert!(
+                green.is_finite()
+                    && green.x < 0.01
+                    && green.z < 0.01
+                    && (green.y - expected).abs() < 0.03 + expected * 0.03,
+                "{config}/{roughness}: shared Rgba32-to-fixed16 sky0 copy: {green:?}, expected green {expected}"
+            );
         }
         let texture = scene
             .world_mut()

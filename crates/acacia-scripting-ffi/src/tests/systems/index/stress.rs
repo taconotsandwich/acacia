@@ -57,10 +57,12 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     drop(index);
     for entity in entities {
         let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-        assert!(world
-            .resource_mut::<ManagedScriptStore>()
-            .remove(entity, script_type)
-            .is_some());
+        assert!(
+            world
+                .resource_mut::<ManagedScriptStore>()
+                .remove(entity, script_type)
+                .is_some()
+        );
         remove_indexed_script(&mut world, entity, script_type, revisions_before);
     }
     let index = world.resource::<ScriptDispatchIndex>();
@@ -180,10 +182,12 @@ fn activity_and_slot_changes_update_only_the_affected_entity() {
     );
 
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    assert!(world
-        .resource_mut::<ManagedScriptStore>()
-        .remove(entity, script_type)
-        .is_some());
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .remove(entity, script_type)
+            .is_some()
+    );
     remove_indexed_script(&mut world, entity, script_type, revisions_before);
     assert!(world.resource::<ScriptDispatchIndex>().is_empty());
 }

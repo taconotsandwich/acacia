@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use acacia_shader_aot::{
-    emit_corpus, validate_engine_corpus, write_artifact_tree, BindingArraySize, BindingType,
-    EmissionReport, EmitTarget, EntryPointStage, ReflectedBinding, TextureSampleType,
-    TextureViewDimension, VariantReflection, ENGINE_SHADER_REGISTRIES,
+    BindingArraySize, BindingType, ENGINE_SHADER_REGISTRIES, EmissionReport, EmitTarget,
+    EntryPointStage, ReflectedBinding, TextureSampleType, TextureViewDimension, VariantReflection,
+    emit_corpus, validate_engine_corpus, write_artifact_tree,
 };
 
 fn find_reflection<'a>(
@@ -164,10 +164,12 @@ fn color_grading_msl_contains_its_entry_points() {
         BTreeSet::from(["vs_main", "fs_grade", "fs_copy"]),
         "color_grading WGSL entry points"
     );
-    assert!(artifact
-        .entry_points
-        .iter()
-        .any(|ep| ep.stage == EntryPointStage::Vertex));
+    assert!(
+        artifact
+            .entry_points
+            .iter()
+            .any(|ep| ep.stage == EntryPointStage::Vertex)
+    );
 
     let source = std::str::from_utf8(&artifact.bytes).expect("MSL must be UTF-8");
     for ep in &artifact.entry_points {

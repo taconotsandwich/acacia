@@ -21,14 +21,14 @@ use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{
-    build_player_shader_library, compile_material_instance_descriptor,
-    compile_material_shader_descriptor, ProjectShaderSource, SURFACE_SHADER_IMPORT,
+    ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library,
+    compile_material_instance_descriptor, compile_material_shader_descriptor,
 };
 use glam::{Quat, Vec3};
 
 use super::{
-    fill_green, glowing_blue, loaded, pixel, render, shader_backend, unlit_blue, world_space_app,
-    world_space_pixels, Extra, Pixel, NO_EXTRA,
+    Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, shader_backend,
+    unlit_blue, world_space_app, world_space_pixels,
 };
 
 /// The features an unshadowed forward path draws without.

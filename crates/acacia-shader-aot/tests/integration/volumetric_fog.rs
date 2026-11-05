@@ -15,9 +15,9 @@ use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    drive_render_pipeline, CameraSourceKind, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
+    CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind,
+    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor,
+    RenderPipeline, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -30,7 +30,7 @@ mod builds;
 mod lighting;
 mod pipelines;
 mod shadows;
-use pipelines::{fog_pipelines, FogPipelines, TEST_SHADERS};
+use pipelines::{FogPipelines, TEST_SHADERS, fog_pipelines};
 
 const SIZE: u32 = 64;
 const NEAR: f32 = 0.5;

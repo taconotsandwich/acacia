@@ -23,7 +23,7 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Quat, Vec3};
 
-use super::probe::{ClusterProbe, Frame, PixelProbe, Probe, PROBE_SHADERS};
+use super::probe::{ClusterProbe, Frame, PROBE_SHADERS, PixelProbe, Probe};
 use crate::render2d_frame::{loaded, shader_backend};
 
 /// The game view's width and height; `hdr` is this times the render scale.

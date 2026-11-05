@@ -187,9 +187,11 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let routed_after_capture = routed_default(&mut scene, visible);
 
         // Save actual default pixels/storage before proving this capture published.
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<MeshRenderer3D>(visible, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<MeshRenderer3D>(visible, false)
+        );
         reflective_receiver(&mut scene, camera);
         let published = center(&mut scene);
         scene
@@ -218,9 +220,11 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         );
 
         camera_type(&mut scene, camera, CameraRenderType::Overlay);
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<MeshRenderer3D>(visible, true));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<MeshRenderer3D>(visible, true)
+        );
         let (red, _, _) = default_samples(&mut scene, gpu, &instances);
         unchanged(
             red,
@@ -260,10 +264,12 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
             routed_default(&mut scene, visible),
             "{config}: error restores actual GPU-driven route"
         );
-        assert!(scene
-            .world_mut()
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("test::li26_capture_error"));
+        assert!(
+            scene
+                .world_mut()
+                .resource_mut::<RenderPipeline>()
+                .remove_feature("test::li26_capture_error")
+        );
         foreground_color(&mut scene, material, Vec3::new(0.0, 1.0, 1.0));
         generic_color(&mut scene, generic_material, Vec3::Y);
         let (recovered, recovered_generic, recovered_records) =

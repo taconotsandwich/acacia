@@ -16,7 +16,7 @@ use acacia_video::{
     VideoError, VideoFrame, VideoSource, Yuv420Planes,
 };
 
-use super::{record_rav1d_reference, ConformanceFixture};
+use super::{ConformanceFixture, record_rav1d_reference};
 
 /// What a scripted decoder does once its frames run out.
 #[derive(Clone, Debug)]

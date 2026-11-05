@@ -10,8 +10,8 @@
 //! contiguous `u64` slots; that work lives in the managed wrapper.
 
 use acacia_collections::Aabb3D;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::FfiAabb3D;
+use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
 // ---------------------------------------------------------------------------

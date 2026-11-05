@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_gpu::{
-    api::*, BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
-    TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
+    TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore, api::*,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};

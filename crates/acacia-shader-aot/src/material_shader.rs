@@ -1,14 +1,14 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_material::{
-    MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialShader,
-    MaterialShaderDescriptor, MATERIAL_SHADER_SCHEMA,
+    MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
+    MaterialShader, MaterialShaderDescriptor,
 };
 use acacia_rhi::{ShaderStage, ShaderStages};
 use sha2::{Digest, Sha256};
 
-use crate::package::{prepare_variant, PreparedVariant};
-use crate::{compose_project_shader, project_shader_abi_digest, ProjectShaderSource};
+use crate::package::{PreparedVariant, prepare_variant};
+use crate::{ProjectShaderSource, compose_project_shader, project_shader_abi_digest};
 
 mod passes;
 mod visibility;

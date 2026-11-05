@@ -76,13 +76,15 @@ impl Windows {
                 self.present(arguments)?;
                 Ok(Value::Null)
             }
-            "windowOwns" => Ok(json!(arguments["id"]
-                .as_str()
-                .and_then(|id| self.get(id))
-                .is_some_and(|entry| arguments["instance"].as_u64()
-                    == Some(entry.handle.instance())
-                    && arguments["canvas"].as_u64() == Some(entry.gui.canvas.get())
-                    && entry.gui.canvas.get() != 0))),
+            "windowOwns" => Ok(json!(
+                arguments["id"]
+                    .as_str()
+                    .and_then(|id| self.get(id))
+                    .is_some_and(|entry| arguments["instance"].as_u64()
+                        == Some(entry.handle.instance())
+                        && arguments["canvas"].as_u64() == Some(entry.gui.canvas.get())
+                        && entry.gui.canvas.get() != 0)
+            )),
             "windowCapture" => self.capture(),
             "windowRestore" => {
                 self.restoration_ready.set(true);
@@ -180,13 +182,9 @@ impl Windows {
                 fields,
                 title: properties.title.clone(),
                 min_size: properties.min_size,
-                max_size: properties.max_size.map(|value| {
-                    if value.is_finite() {
-                        Some(value)
-                    } else {
-                        None
-                    }
-                }),
+                max_size: properties
+                    .max_size
+                    .map(|value| if value.is_finite() { Some(value) } else { None }),
                 unsaved: properties.has_unsaved_changes,
                 update_interval: properties.update_interval(),
             };

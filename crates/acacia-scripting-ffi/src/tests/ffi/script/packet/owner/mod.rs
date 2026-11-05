@@ -1,11 +1,11 @@
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    seal_script_layout_fingerprint, FieldBlobEntry, FieldMapResource,
+    FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 use acacia_scripting_core::{
-    begin_script_storage_mutation_publication, publish_script_storage_mutations,
-    ScriptMutationJournal, ScriptStorageMutation,
+    ScriptMutationJournal, ScriptStorageMutation, begin_script_storage_mutation_publication,
+    publish_script_storage_mutations,
 };
 
 use super::*;
@@ -90,9 +90,11 @@ fn exhaustion_leaves_observation_and_commit_state_unchanged() {
     assert!(store.observe(identity, Some(&[2]), &[(3, 10)]).is_err());
     assert_eq!(store.owners.get(&identity), Some(&initial));
 
-    assert!(store
-        .commit_patch(identity, Some((vec![2], true)), &[(3, 11, true)], true,)
-        .is_err());
+    assert!(
+        store
+            .commit_patch(identity, Some((vec![2], true)), &[(3, 11, true)], true,)
+            .is_err()
+    );
     assert_eq!(store.owners.get(&identity), Some(&initial));
 }
 
@@ -135,8 +137,8 @@ fn storage_mutation_observer_evicts_only_removed_script_owners() {
 
 #[test]
 fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner() {
-    let fields =
-        FieldMapResource::from_entries(vec![seal_script_layout_fingerprint(FieldBlobEntry {
+    let fields = FieldMapResource::from_entries(vec![
+        seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
             type_id: 10,
             layout_fingerprint: 0,
@@ -147,7 +149,8 @@ fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner()
             default_blob: Vec::new(),
             dynamic_defaults: Vec::new(),
         })
-        .unwrap()]);
+        .unwrap(),
+    ]);
     let layout_id = fields.script_packet_layout_id(10).unwrap();
     let stale = owner_with_attachment(1, 10, layout_id, 30);
     let current = owner_with_attachment(1, 10, layout_id, 40);
@@ -205,13 +208,17 @@ fn entity_removals_join_an_active_storage_publication() {
         super::super::script_entity_removed(&mut world, 2).unwrap(),
         revision
     );
-    assert!(world
-        .resource::<ScriptPacketRevisionStore>()
-        .owners
-        .is_empty());
-    assert!(world
-        .resource::<ScriptMutationJournal>()
-        .full_resync_required());
+    assert!(
+        world
+            .resource::<ScriptPacketRevisionStore>()
+            .owners
+            .is_empty()
+    );
+    assert!(
+        world
+            .resource::<ScriptMutationJournal>()
+            .full_resync_required()
+    );
 
     publication.finish(&mut world, &[]);
 }

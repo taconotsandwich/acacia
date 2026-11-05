@@ -1,11 +1,11 @@
 use acacia_loader::catalog::GroupId;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{
-    dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
-    group_is_complete, group_loaded_count, group_total_count, load_group, load_label,
-    preload_label, AssetOpError,
+    AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count,
+    group_has_failed, group_is_complete, group_loaded_count, group_total_count, load_group,
+    load_label, preload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_op, asset_sentinel, asset_status, required_str};
 

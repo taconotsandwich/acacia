@@ -1,13 +1,13 @@
 pub(super) mod vertex_uv;
 use std::sync::Arc;
 
-use acacia_gpu::{api, BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore};
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureStore, api};
 use acacia_material::{
-    init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit, LightingSources,
-    LightingVariant,
+    GpuPipelineConfig, GpuPipelineInit, LightingSources, LightingVariant,
+    init_gpu_pipeline_resources,
 };
 use acacia_render::RenderTargetSettings;
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
 
 mod clusters;
 mod culling;

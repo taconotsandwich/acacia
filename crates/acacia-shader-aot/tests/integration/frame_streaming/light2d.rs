@@ -1,7 +1,7 @@
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_light2d::{PointLight2D, ShadowCaster2D};
 use acacia_render::{CameraClearMode, FrameTarget};
 use acacia_render2d::Camera2D;

@@ -2,8 +2,8 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 /// FFI-safe mesh filter component.
 #[repr(C)]
@@ -107,7 +107,9 @@ pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), Statu
         || !data.lightmap_scale.is_finite()
         || data.lightmap_scale <= 0.0
     {
-        set_last_error("global_illumination must be ProbeVolumes or Lightmap and lightmap_scale must be finite and positive");
+        set_last_error(
+            "global_illumination must be ProbeVolumes or Lightmap and lightmap_scale must be finite and positive",
+        );
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())

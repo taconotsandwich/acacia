@@ -5,7 +5,7 @@ use acacia_gpu::GpuDevice;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, Material};
 use acacia_post::SsrConfig;
 
-use super::{glowing_blue, world_space_pixels, Extra, Pixel};
+use super::{Extra, Pixel, glowing_blue, world_space_pixels};
 
 /// Screen space reflections, which composite over "hdr" after the deferred
 /// lighting.

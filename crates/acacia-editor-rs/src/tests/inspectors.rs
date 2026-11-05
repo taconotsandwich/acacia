@@ -1,8 +1,8 @@
-use crate::{json, EditorPluginSession};
 use crate::{
     ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, FrameBounds, InspectorGui,
     InspectorTarget, ValidationResult, Value,
 };
+use crate::{EditorPluginSession, json};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,

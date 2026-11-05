@@ -8,10 +8,10 @@ use acacia_render::{FrameTargetDescriptor, RenderPipeline, RenderTargetSettings,
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
 use glam::Vec3;
 
-use super::super::probe::{Capture, Probe};
 use super::super::Frame;
+use super::super::probe::{Capture, Probe};
 use super::{DISTANCES, SIZE};
-use crate::mixed_camera_jobs::{world_space_app, Extra};
+use crate::mixed_camera_jobs::{Extra, world_space_app};
 use crate::render2d_frame::loaded;
 
 pub(super) struct Scene {
@@ -131,10 +131,12 @@ impl Scene {
         self.app.run_frame(FrameExecution::UpdateAndRender);
         gpu.poll_wait().unwrap();
         let table = self.app.world.resource::<DiffusionProfileTable>();
-        assert!(table
-            .gpu_profiles()
-            .iter()
-            .any(|p| p.scatter[..3] == DISTANCES));
+        assert!(
+            table
+                .gpu_profiles()
+                .iter()
+                .any(|p| p.scatter[..3] == DISTANCES)
+        );
         Frame::new(self.capture.read(&self.app, gpu), SIZE)
     }
 }

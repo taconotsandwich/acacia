@@ -38,7 +38,7 @@ pub use window_state::WindowStateValue;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{draw_gizmo, GizmoType};
+pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
 pub use build::{
     BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId,
     BuildReport, BuildResultKind, BuildTarget,
@@ -58,7 +58,7 @@ mod viewport;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{asset_postprocessor, build_processor, editor_tool};
 pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
-pub use serde_json::{json, Value};
+pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
@@ -108,19 +108,20 @@ pub mod __private {
     pub use crate::gui::Surface;
     #[cfg(feature = "plugin")]
     pub use crate::inspectors::{
-        create_component_editor, create_field_drawer, FieldDrawerAttributeKey, InspectorFactory,
-        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, EDITOR_INSPECTOR_FACTORIES,
+        EDITOR_INSPECTOR_FACTORIES, FieldDrawerAttributeKey, InspectorFactory,
+        InspectorFactoryKind, OneFieldDrawerPerAttributeAtThisLevel, create_component_editor,
+        create_field_drawer,
     };
     #[cfg(feature = "plugin")]
-    pub use crate::package_assets::{PackageAsset, EDITOR_PACKAGE_ASSETS};
+    pub use crate::package_assets::{EDITOR_PACKAGE_ASSETS, PackageAsset};
     #[cfg(feature = "plugin")]
     pub use crate::panels::{
-        create_overlay, create_settings_page, PanelFactory, EDITOR_PANEL_FACTORIES,
+        EDITOR_PANEL_FACTORIES, PanelFactory, create_overlay, create_settings_page,
     };
     #[cfg(feature = "plugin")]
-    pub use crate::tool::{ToolFactory, EDITOR_TOOL_FACTORIES};
+    pub use crate::tool::{EDITOR_TOOL_FACTORIES, ToolFactory};
     #[cfg(feature = "plugin")]
-    pub use crate::window::{create_window, WindowFactory, EDITOR_WINDOW_FACTORIES};
+    pub use crate::window::{EDITOR_WINDOW_FACTORIES, WindowFactory, create_window};
     pub use crate::window_state::{WindowFieldsReader, WindowFieldsWriter};
     pub use serde_json;
 }

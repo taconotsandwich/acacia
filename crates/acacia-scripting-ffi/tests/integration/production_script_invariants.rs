@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
-    PacketHeader, PacketStatus, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,
 };
 use acacia_scripting_core::{
     FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, StatusCode,
@@ -12,7 +12,7 @@ use acacia_scripting_core::{
 use acacia_scripting_ffi::ffi::script::{
     acacia_script_attach, acacia_script_detach, acacia_script_register_type,
 };
-use acacia_scripting_ffi::systems::{script_update, ScriptDispatchIndex};
+use acacia_scripting_ffi::systems::{ScriptDispatchIndex, script_update};
 
 const SCRIPT_COUNT: usize = 256;
 const SCRIPT_TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(0x7072_6f64_7563_7469);
@@ -121,10 +121,12 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
         initial_crossings + SCRIPT_COUNT as u64 + 1,
         "all script instances must share one Update crossing"
     );
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .iter()
-        .all(|(_, _, entry)| entry.slot().is_started()));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .iter()
+            .all(|(_, _, entry)| entry.slot().is_started())
+    );
 
     {
         let _world = enter_world_ptr(&mut world as *mut World)

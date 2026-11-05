@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    element_fixed_size, validate_dynamic_field_payload, DynamicFieldEntry, FieldBlobEntry,
-    FieldMapResource, FIELD_TAG_REFERENCE_RID,
+    DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldMapResource,
+    element_fixed_size, validate_dynamic_field_payload,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
@@ -14,11 +14,11 @@ use acacia_scripting_core::{
     DynamicFieldValue, DynamicScriptFields, ManagedScriptStore, ScriptReferenceTable,
 };
 
-use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
+use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::fetch::copy_fixed;
 use super::owner::{
-    entity_from_bits, validate_script_attachment, ObservedOwnerRevisions,
-    PreparedOwnerRevisionCommit, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+    ObservedOwnerRevisions, PreparedOwnerRevisionCommit, ScriptOwnerIdentity,
+    ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment,
 };
 use super::transaction::PreparedTransactionRegistry;
 

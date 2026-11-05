@@ -1,8 +1,8 @@
 use super::bindings::{intern, resolve};
 use super::names::name;
 use acacia_input::{DeviceId, InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::FfiInputBindingKey;
+use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
 pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &str) -> String {
     device

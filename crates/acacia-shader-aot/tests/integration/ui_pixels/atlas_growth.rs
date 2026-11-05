@@ -1,4 +1,4 @@
-use super::{render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::{GpuDevice, TextureFormat};
@@ -7,7 +7,7 @@ use acacia_ui::systems::*;
 use acacia_ui::{TextRenderer, UiDocumentStore, UiPlugin};
 use acacia_ui_paint::UiDrawList;
 use acacia_ui_text::GlyphAtlas;
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
     render_configured(

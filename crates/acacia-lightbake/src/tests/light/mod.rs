@@ -45,9 +45,11 @@ fn point_and_spot_lights_shine_with_the_renderers_falloff() {
     let normal = Vec3::new(0.6, 0.8, 0.0);
     let sample = point.sample(Vec3::ZERO, normal, [0.3, 0.7]).unwrap();
     let expected = 100.0 * distance_attenuation(2.0, 10.0) * 0.8;
-    assert!(sample
-        .irradiance
-        .abs_diff_eq(Vec3::new(1.0, 0.5, 0.25) * expected, 1e-4));
+    assert!(
+        sample
+            .irradiance
+            .abs_diff_eq(Vec3::new(1.0, 0.5, 0.25) * expected, 1e-4)
+    );
     // A source radius only moves the shadow ray's target over the source.
     assert!((sample.distance - 2.0).abs() < 0.1 + 1e-4);
     assert!(sample.direction.dot(Vec3::Y) > 0.99);
@@ -67,9 +69,11 @@ fn point_and_spot_lights_shine_with_the_renderers_falloff() {
         .sample(Vec3::ZERO, Vec3::Y, [0.5, 0.5])
         .unwrap();
     assert!(below.irradiance.abs_diff_eq(Vec3::splat(100.0), 1e-4));
-    assert!(spot(Vec3::new(2.0, 2.0, 0.0))
-        .sample(Vec3::ZERO, Vec3::Y, [0.5, 0.5])
-        .is_none());
+    assert!(
+        spot(Vec3::new(2.0, 2.0, 0.0))
+            .sample(Vec3::ZERO, Vec3::Y, [0.5, 0.5])
+            .is_none()
+    );
 }
 
 #[test]
@@ -122,9 +126,10 @@ fn a_disc_light_converges_to_its_analytic_irradiance() {
         "{estimate} against {expected}"
     );
     // One-sided: nothing behind the disc.
-    assert!(disc
-        .sample(Vec3::new(0.0, 3.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
-        .is_none());
+    assert!(
+        disc.sample(Vec3::new(0.0, 3.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
+            .is_none()
+    );
 }
 
 #[test]
@@ -148,7 +153,8 @@ fn a_rect_light_converges_to_its_analytic_irradiance() {
         "{estimate} against {expected}"
     );
     // Emits along half_u x half_v (here -Y) only.
-    assert!(rect
-        .sample(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
-        .is_none());
+    assert!(
+        rect.sample(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, [0.5, 0.5])
+            .is_none()
+    );
 }

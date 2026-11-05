@@ -1,7 +1,7 @@
 use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode};
 use acacia_vfx::Particle;
 
-use super::access::{null_pointer, with_cpu_particle_system, FfiVector};
+use super::access::{FfiVector, null_pointer, with_cpu_particle_system};
 
 fn encode<V: FfiVector>(particle: &Particle<V>) -> FfiParticle {
     let color = particle.color;

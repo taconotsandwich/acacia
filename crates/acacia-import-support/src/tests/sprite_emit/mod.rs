@@ -101,9 +101,11 @@ fn emitter_uses_the_explicit_atlas_fragment() {
         outputs[1].subasset.as_deref(),
         Some("atlas/page_0.acaciadata")
     );
-    assert!(outputs
-        .iter()
-        .all(|output| Path::new(&output.output_path).is_file()));
+    assert!(
+        outputs
+            .iter()
+            .all(|output| Path::new(&output.output_path).is_file())
+    );
     let atlas_bytes = fs::read(&outputs[1].output_path).expect("read atlas");
     let stored: StoredTextureAtlas = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"),

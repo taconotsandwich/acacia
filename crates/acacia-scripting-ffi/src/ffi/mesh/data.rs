@@ -1,7 +1,7 @@
 use acacia_loader::AssetServer;
-use acacia_mesh::{encode_mesh, generate_tangents, BoundingBox, Mesh, VertexFormat};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_mesh::{BoundingBox, Mesh, VertexFormat, encode_mesh, generate_tangents};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 use super::{asset_id_from_ptr, read_resource_optional};
 

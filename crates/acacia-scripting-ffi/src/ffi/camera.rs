@@ -1,9 +1,9 @@
 use acacia_render::camera::ExposureMode;
 use acacia_render3d::{ExposureMetering, ExposureSettings};
-use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(test)]
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 /// Default perspective FoV (60 degrees) used when the real value is unavailable.
 const DEFAULT_FOV: f32 = std::f32::consts::FRAC_PI_3;

@@ -6,8 +6,8 @@ use acacia_light3d::{DiscLight, RectLight, ShadowConfig, ShadowFilter};
 use acacia_material::shadow_feature::ShadowDepthPipelineRes;
 use glam::{Quat, Vec2, Vec3};
 
-use super::super::{pixel, render, world_space_app, Extra, NO_EXTRA, SIZE};
-use super::{face_view, shadow_occluder, white, FACE, FORWARD};
+use super::super::{Extra, NO_EXTRA, SIZE, pixel, render, world_space_app};
+use super::{FACE, FORWARD, face_view, shadow_occluder, white};
 
 mod bias;
 mod lifetime;
@@ -136,10 +136,14 @@ fn rect_and_disc_maps_occlude_and_obey_casts_shadows() {
                     ..blocked
                 },
             );
-            assert!(lit[1] >= shadow[1].saturating_add(64),
-                "samples={samples} scale={scale} layered={layered} {shape:?}: lit={lit:?}, shadow={shadow:?}");
-            assert!(lit[1].abs_diff(disabled[1]) <= 4,
-                "disabling map casting restores the lit receiver: lit={lit:?}, disabled={disabled:?}");
+            assert!(
+                lit[1] >= shadow[1].saturating_add(64),
+                "samples={samples} scale={scale} layered={layered} {shape:?}: lit={lit:?}, shadow={shadow:?}"
+            );
+            assert!(
+                lit[1].abs_diff(disabled[1]) <= 4,
+                "disabling map casting restores the lit receiver: lit={lit:?}, disabled={disabled:?}"
+            );
         }
     }
 }
@@ -208,10 +212,14 @@ fn area_pcss_uses_both_rect_dimensions_and_disc_radius() {
             );
             let visibility =
                 |pixel: [u8; 4], lit: [u8; 4]| f32::from(pixel[1]) / f32::from(lit[1].max(1));
-            assert!(visibility(soft, broad_lit) >= visibility(sharp, sharp_lit) + 0.15,
-                "samples={samples} scale={scale} layered={layered} {small:?}->{large:?}: sharp={sharp:?}/{sharp_lit:?}, soft={soft:?}/{broad_lit:?}");
-            assert!(soft[1] >= close[1].saturating_add(8),
-                "samples={samples} scale={scale} layered={layered} {large:?}: close={close:?}, far={soft:?}");
+            assert!(
+                visibility(soft, broad_lit) >= visibility(sharp, sharp_lit) + 0.15,
+                "samples={samples} scale={scale} layered={layered} {small:?}->{large:?}: sharp={sharp:?}/{sharp_lit:?}, soft={soft:?}/{broad_lit:?}"
+            );
+            assert!(
+                soft[1] >= close[1].saturating_add(8),
+                "samples={samples} scale={scale} layered={layered} {large:?}: close={close:?}, far={soft:?}"
+            );
             assert!(
                 sharp_lit[1] >= 128 && broad_lit[1] >= 128,
                 "unobstructed receivers stay lit: {sharp_lit:?}, {broad_lit:?}"
@@ -425,8 +433,13 @@ fn area_shadow_cone_shadows_inside_and_preserves_outside_emission() {
                         ..outside
                     },
                 );
-                assert!(mapped.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
-                    "outside cone {shape:?} {filter:?}: mapped={mapped:?}, unshadowed={unshadowed:?}");
+                assert!(
+                    mapped
+                        .iter()
+                        .zip(unshadowed)
+                        .all(|(a, b)| a.abs_diff(b) <= 4),
+                    "outside cone {shape:?} {filter:?}: mapped={mapped:?}, unshadowed={unshadowed:?}"
+                );
             }
         }
     }
@@ -466,10 +479,14 @@ fn area_filter_taps_crossing_coverage_are_lit_instead_of_clamped() {
             );
             for filter in [ShadowFilter::Pcf, ShadowFilter::Pcss] {
                 let filtered = area_pixel(&gpu, 1, 1.0, extra, Scene { filter, ..scene });
-                assert!(filtered[1] >= hard[1].saturating_add(8),
-                    "unmapped taps must add visibility {shape:?} {filter:?}: hard={hard:?}, filtered={filtered:?}");
-                assert!(filtered[1] <= lit[1].saturating_add(4),
-                    "unmapped taps cannot exceed unshadowed radiance: filtered={filtered:?}, lit={lit:?}");
+                assert!(
+                    filtered[1] >= hard[1].saturating_add(8),
+                    "unmapped taps must add visibility {shape:?} {filter:?}: hard={hard:?}, filtered={filtered:?}"
+                );
+                assert!(
+                    filtered[1] <= lit[1].saturating_add(4),
+                    "unmapped taps cannot exceed unshadowed radiance: filtered={filtered:?}, lit={lit:?}"
+                );
             }
         }
     }

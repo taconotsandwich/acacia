@@ -265,25 +265,31 @@ fn assert_hardware_profile(fixture: &spec::FixtureSpec, inspection: &MediaInspec
     let video = &fixture.video;
     assert_eq!((video.width, video.height), (256, 256));
     assert_eq!(video.frames.len(), 6);
-    assert!(video
-        .frames
-        .iter()
-        .enumerate()
-        .all(|(index, frame)| frame.pts_ms == index as i64 * 40 && frame.duration_ms == 40));
+    assert!(
+        video
+            .frames
+            .iter()
+            .enumerate()
+            .all(|(index, frame)| frame.pts_ms == index as i64 * 40 && frame.duration_ms == 40)
+    );
     let audio = fixture
         .audio
         .expect("hardware fixture carries an Opus track");
     assert_eq!(audio.channels, 2);
     assert_eq!(audio.start_ms, 0);
     assert_eq!(audio.duration_ms, 240);
-    assert!(inspection
-        .video_packets
-        .iter()
-        .any(|packet| packet.shows_existing_frame));
-    assert!(inspection
-        .video_frames
-        .iter()
-        .all(|frame| frame.dimensions == (256, 256)));
+    assert!(
+        inspection
+            .video_packets
+            .iter()
+            .any(|packet| packet.shows_existing_frame)
+    );
+    assert!(
+        inspection
+            .video_frames
+            .iter()
+            .all(|frame| frame.dimensions == (256, 256))
+    );
 }
 
 fn assert_dimensions(fixture: &spec::FixtureSpec, inspection: &MediaInspection) {
@@ -409,9 +415,11 @@ fn assert_mutation_stays_inside_a_video_packet(fixture: &GeneratedFixture) {
             assert_eq!(bytes.len(), mutation.original_file_bytes);
             let packets = crate::ebml::video_packet_payloads(&bytes)
                 .expect("damaged fixture retains its Matroska structure");
-            assert!(packets
-                .iter()
-                .any(|packet| packet.range.contains(&mutation.byte_offset)));
+            assert!(
+                packets
+                    .iter()
+                    .any(|packet| packet.range.contains(&mutation.byte_offset))
+            );
         }
     }
 }

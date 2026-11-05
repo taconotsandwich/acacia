@@ -1,7 +1,7 @@
 use super::helpers::decode_str;
 use super::names::name;
 use super::provider_session::{PanelCallback, Session, SessionState};
-use super::provider_state::{lock, ManagedDevice, Metadata, Providers, Shared, Stream};
+use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};

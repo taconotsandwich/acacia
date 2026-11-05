@@ -1,11 +1,11 @@
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 use acacia_window::{
-    PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState, Windows,
-    PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommand, WindowCommands, WindowId, WindowState,
+    Windows,
 };
 
 pub(super) const FFI_ERROR_BOOL: u8 = 255;
@@ -40,10 +40,9 @@ pub(super) fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F
             return None;
         }
         if id == PRIMARY_WINDOW_ID {
-            if let Some(state) = world.get_resource::<WindowState>() {
-                Some(f(&state))
-            } else {
-                Some(f(&WindowState::default()))
+            match world.get_resource::<WindowState>() {
+                Some(state) => Some(f(&state)),
+                _ => Some(f(&WindowState::default())),
             }
         } else {
             None
@@ -196,8 +195,8 @@ pub(super) unsafe fn write_string(value: &str, out_buf: *mut u8, buf_len: i32) -
 
 mod lifecycle;
 pub use lifecycle::{
-    acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count,
-    acacia_windows_get_ids, FfiWindowDescriptor,
+    FfiWindowDescriptor, acacia_window_create, acacia_window_exists, acacia_window_primary_id,
+    acacia_windows_count, acacia_windows_get_ids,
 };
 
 mod properties;

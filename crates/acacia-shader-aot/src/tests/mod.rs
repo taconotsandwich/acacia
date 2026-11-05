@@ -93,10 +93,11 @@ fn doctored_bad_variants_aggregate_with_context() {
         .expect_err("doctored registry must fail");
 
     assert_eq!(err.failures.len(), 2, "both broken sets must be reported");
-    assert!(err
-        .failures
-        .iter()
-        .all(|f| f.crate_name == "doctored-crate"));
+    assert!(
+        err.failures
+            .iter()
+            .all(|f| f.crate_name == "doctored-crate")
+    );
 
     let syntax = &err.failures[0];
     assert_eq!(syntax.error.set_name, "broken_syntax");
@@ -120,12 +121,12 @@ fn doctored_bad_variants_aggregate_with_context() {
 #[test]
 fn report_counts_composed_variants_per_define_set() {
     const SMALL: &[ShaderVariantSet] = &[ShaderVariantSet {
-            name: "flagged",
-            root_path: "flagged.wgsl",
-            root_source: "#ifdef FLAG\nfn a() -> f32 { return 1.0; }\n#else\nfn b() -> f32 { return 2.0; }\n#endif\n",
-            includes: &[],
-            define_sets: &[&[], &["FLAG"]],
-        }];
+        name: "flagged",
+        root_path: "flagged.wgsl",
+        root_source: "#ifdef FLAG\nfn a() -> f32 { return 1.0; }\n#else\nfn b() -> f32 { return 2.0; }\n#endif\n",
+        includes: &[],
+        define_sets: &[&[], &["FLAG"]],
+    }];
 
     let report = validate_registries(&[("small", SMALL)]).unwrap();
     assert_eq!(report.total_sets, 1);

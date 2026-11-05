@@ -1,7 +1,7 @@
 use acacia_navigation_core::NavigationWorld;
+use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::FfiVec3;
 
 use super::FfiNavMeshStats;
 

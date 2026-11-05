@@ -103,10 +103,12 @@ fn qualify(gpu: &GpuDevice) {
                 error.contains("li26_capture_orphan"),
                 "{config} ({label}): {error}"
             );
-            assert!(scene
-                .world_mut()
-                .resource_mut::<RenderPipeline>()
-                .remove_feature("test::li26_capture_error"));
+            assert!(
+                scene
+                    .world_mut()
+                    .resource_mut::<RenderPipeline>()
+                    .remove_feature("test::li26_capture_error")
+            );
 
             // The failed attempt consumed no face or publication. Its OnDemand
             // request remains pending, so retry needs no second request.

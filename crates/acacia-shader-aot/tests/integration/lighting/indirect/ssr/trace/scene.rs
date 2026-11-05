@@ -307,8 +307,10 @@ impl Samples {
                 near.point.z > origin.point.z && reflected.z < 0.0,
                 "the near object is behind the departing reflected ray"
             );
-            assert!(origin.point.z + reflected.z * tile_entry < near.point.z - 0.1,
-                "the coarse tile must not skip all siblings merely because its nearest sample is in front");
+            assert!(
+                origin.point.z + reflected.z * tile_entry < near.point.z - 0.1,
+                "the coarse tile must not skip all siblings merely because its nearest sample is in front"
+            );
         }
         if matches!(case, Case::FrontOnly) {
             let end = origin.point + reflected * f64::from(max_distance);

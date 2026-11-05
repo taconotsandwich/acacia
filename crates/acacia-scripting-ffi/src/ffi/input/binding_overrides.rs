@@ -1,7 +1,7 @@
 use super::bindings::{intern, status};
 use super::helpers::decode_str;
-use acacia_input::rebind::BindingOverrides;
 use acacia_input::InputResource;
+use acacia_input::rebind::BindingOverrides;
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{FfiInputBindingOverrideIssue, FfiInputOverrideSummary, StatusCode};
 

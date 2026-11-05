@@ -15,9 +15,9 @@ use acacia_gpu::{
     TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
 };
 use acacia_render::{
-    drive_render_pipeline, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
     RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderResources, RenderTargetSettings, ResourceSizing, FRAME_TARGET_GRAPH_OUTPUT,
+    RenderResources, RenderTargetSettings, ResourceSizing, drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;

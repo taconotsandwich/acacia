@@ -103,9 +103,11 @@ fn post_package_selects_the_shared_effects_without_the_3d_passes() {
         "fullscreen_tonemap",
         "post_composite",
     ])));
-    assert!(names
-        .iter()
-        .all(|name| !name.starts_with("ssao") && !name.starts_with("ssr")));
+    assert!(
+        names
+            .iter()
+            .all(|name| !name.starts_with("ssao") && !name.starts_with("ssr"))
+    );
 }
 
 #[test]

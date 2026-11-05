@@ -1,4 +1,4 @@
-use crate::{native::HostRequest, EditorContext};
+use crate::{EditorContext, native::HostRequest};
 use acacia_editor_protocol::routes::api;
 use serde_json::json;
 use std::rc::Rc;

@@ -2,12 +2,12 @@
 
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_render::config::{
-    apply_authored_pipeline, compile_authored_renderer, RenderFeatureConstructorRegistry,
-};
 use acacia_render::RenderingPath;
+use acacia_render::config::{
+    RenderFeatureConstructorRegistry, apply_authored_pipeline, compile_authored_renderer,
+};
 
-use super::{unlit_blue, world_space_pixels, Extra, Pixel};
+use super::{Extra, Pixel, unlit_blue, world_space_pixels};
 
 /// The feature assets of a forward 3D renderer, in order.
 const FEATURES: [&str; 4] = [

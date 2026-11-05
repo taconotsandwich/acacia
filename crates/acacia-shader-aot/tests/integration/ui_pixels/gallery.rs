@@ -1,12 +1,12 @@
-use super::{assert_pixel, render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, render_configured};
 use acacia_ecs::World;
 use acacia_ui::systems::*;
 use acacia_ui::{
-    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
     UiDocumentStore,
+    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 const RED: [u8; 32] = [
     255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255,
@@ -169,13 +169,48 @@ fn authored_static_and_dynamic_images_share_fit_transform_clip_mask_and_filter_p
         return;
     };
     let cases = [
-        ("#image { object-fit: contain; object-position: center; }", [24,24], [255,0,0,255], [24,10]),
-        ("#image { object-fit: cover; translate: 8px 4px; }", [24,24], [255,0,0,255], [10,10]),
-        ("#image { clip-path: circle(40%); }", [24,24], [255,0,0,255], [9,9]),
-        ("#image { mask-image: url(mask.png); mask-mode: alpha; }", [24,24], [128,0,0,255], [4,4]),
-        ("#image { filter: brightness(50%); }", [24,24], [128,0,0,255], [4,4]),
-        ("#image { mask-image: url(mask.png); clip-path: circle(40%); filter: brightness(50%); translate: 4px; }", [28,24], [64,0,0,255], [13,9]),
-        ("@keyframes fade { from { opacity: 1; } to { opacity: 0; } } #image { animation: fade 1s linear -0.5s both; }", [24,24], [128,0,0,255], [4,4]),
+        (
+            "#image { object-fit: contain; object-position: center; }",
+            [24, 24],
+            [255, 0, 0, 255],
+            [24, 10],
+        ),
+        (
+            "#image { object-fit: cover; translate: 8px 4px; }",
+            [24, 24],
+            [255, 0, 0, 255],
+            [10, 10],
+        ),
+        (
+            "#image { clip-path: circle(40%); }",
+            [24, 24],
+            [255, 0, 0, 255],
+            [9, 9],
+        ),
+        (
+            "#image { mask-image: url(mask.png); mask-mode: alpha; }",
+            [24, 24],
+            [128, 0, 0, 255],
+            [4, 4],
+        ),
+        (
+            "#image { filter: brightness(50%); }",
+            [24, 24],
+            [128, 0, 0, 255],
+            [4, 4],
+        ),
+        (
+            "#image { mask-image: url(mask.png); clip-path: circle(40%); filter: brightness(50%); translate: 4px; }",
+            [28, 24],
+            [64, 0, 0, 255],
+            [13, 9],
+        ),
+        (
+            "@keyframes fade { from { opacity: 1; } to { opacity: 0; } } #image { animation: fade 1s linear -0.5s both; }",
+            [24, 24],
+            [128, 0, 0, 255],
+            [4, 4],
+        ),
     ];
     for (css, inside, expected, outside) in cases {
         let mut static_world = authored(css, "", false, SIZE);
@@ -321,18 +356,22 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
                 Some(2)
             );
             assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
-            assert!(world
-                .resource::<UiGpuBuffers>()
-                .has_image_source(&UiImageSource::Asset("mask.png".into())));
+            assert!(
+                world
+                    .resource::<UiGpuBuffers>()
+                    .has_image_source(&UiImageSource::Asset("mask.png".into()))
+            );
             world
                 .resource_mut::<UiDynamicImageSources>()
                 .unregister(source);
             ui_gpu_upload_system(world);
             assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 0);
             assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
-            assert!(world
-                .resource::<UiGpuBuffers>()
-                .has_image_source(&UiImageSource::Asset("mask.png".into())));
+            assert!(
+                world
+                    .resource::<UiGpuBuffers>()
+                    .has_image_source(&UiImageSource::Asset("mask.png".into()))
+            );
             let mut replacement = source;
             replacement.element.generation += 1;
             world

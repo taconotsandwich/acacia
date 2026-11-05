@@ -189,8 +189,10 @@ fn fog_samples_persistent_shadow_arrays_and_the_selected_layers() {
                     lit > 0.005,
                     "kind={kind}, clustered={clustered}, samples={samples}: no light {lit}"
                 );
-                assert!(dark < lit * 0.1,
-                    "kind={kind}, clustered={clustered}, samples={samples}: shadow {dark} versus lit {lit}");
+                assert!(
+                    dark < lit * 0.1,
+                    "kind={kind}, clustered={clustered}, samples={samples}: shadow {dark} versus lit {lit}"
+                );
             }
         }
     }

@@ -5,7 +5,7 @@ use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
@@ -159,15 +159,19 @@ fn configured_world(
     world.insert_resource(list);
     configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
-    assert!(world
-        .get_resource::<acacia_ui_paint::UiPipelines>()
-        .is_some());
+    assert!(
+        world
+            .get_resource::<acacia_ui_paint::UiPipelines>()
+            .is_some()
+    );
     if !world.resource::<UiDrawList>().batches.is_empty() {
-        assert!(world
-            .resource::<UiGpuBuffers>()
-            .frame()
-            .view_buffer
-            .is_some());
+        assert!(
+            world
+                .resource::<UiGpuBuffers>()
+                .frame()
+                .view_buffer
+                .is_some()
+        );
     }
     (world, feature)
 }

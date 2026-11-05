@@ -11,16 +11,16 @@
 //! [`ScriptingPlugin`]: crate::ScriptingPlugin
 
 use std::any::Any;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr;
-use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
+use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::{
-    collect_entity_script_teardown, fire_entity_reference_teardown, is_script_entity_retiring,
-    with_script_entity_retiring, ScriptTeardownObserverInstalled,
+    ScriptTeardownObserverInstalled, collect_entity_script_teardown,
+    fire_entity_reference_teardown, is_script_entity_retiring, with_script_entity_retiring,
 };
 
 use super::guards::DeferredDispatchGuard;

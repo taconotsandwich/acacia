@@ -3,16 +3,16 @@ use acacia_core::Asset;
 use acacia_loader::binary_catalog::BinaryCatalog;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
     id_for_key, resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{
-    asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status, copy_utf8,
-    required_str, FFI_ERROR_I32,
+    FFI_ERROR_I32, asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status,
+    copy_utf8, required_str,
 };
 
 /// The one request that is not a catalog id.

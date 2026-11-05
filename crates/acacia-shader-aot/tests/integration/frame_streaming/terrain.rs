@@ -1,12 +1,12 @@
 use acacia_app::FrameExecution;
-use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_material::PbrMaterial;
 use acacia_terrain::TerrainRenderPlugin3D;
 
-use super::{counting_device, frame_writes, BufferWrites};
+use super::{BufferWrites, counting_device, frame_writes};
 use crate::mixed_camera_jobs::terrain::TERRAIN;
-use crate::mixed_camera_jobs::{world_space_app, Extra};
+use crate::mixed_camera_jobs::{Extra, world_space_app};
 
 const FRAMES: usize = 8;
 /// Frames before this one may still upload the terrain, or make the copies

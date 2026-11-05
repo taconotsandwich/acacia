@@ -15,7 +15,7 @@ use acacia_render::RenderPipeline;
 use acacia_render3d::{Camera3D, Decal, DecalChannels, ExposureSettings, MaterialId};
 use glam::{Quat, Vec3};
 
-use super::{fill_green, loaded, pixel, render, world_space_app, Extra};
+use super::{Extra, fill_green, loaded, pixel, render, world_space_app};
 
 /// Deferred decals, and the depth copy they project from.
 const DECALS: Extra = Extra {

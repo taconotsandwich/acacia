@@ -3,10 +3,10 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::encode_mesh;
 use acacia_mesh::{Mesh, MeshLoader, VertexFormat};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
-use super::data::{build_mesh_from_channels, MeshChannels};
+use super::data::{MeshChannels, build_mesh_from_channels};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -436,11 +436,13 @@ fn create_from_data_rejects_out_of_range_index() {
         )
     };
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert!(world
-        .get_resource::<AssetServer>()
-        .unwrap()
-        .get_handle::<Mesh>(AssetId::from_uuid(id))
-        .is_none());
+    assert!(
+        world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .get_handle::<Mesh>(AssetId::from_uuid(id))
+            .is_none()
+    );
 
     clear_world_ptr();
 }

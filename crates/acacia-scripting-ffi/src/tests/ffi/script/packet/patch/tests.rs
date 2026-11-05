@@ -1,11 +1,11 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::ManagedScriptEntry;
 use acacia_scripting_core::field_map::{
-    DynamicFieldDefault, DynamicFieldKind, FieldEntry, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldKind, FieldEntry,
 };
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle};
 use acacia_scripting_core::script_packet::wire::{Opcode, PacketHeader, WireRecord};
 use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::ManagedScriptEntry;
 
 use super::*;
 use crate::ffi::script::fields::register_field_blob_layout;

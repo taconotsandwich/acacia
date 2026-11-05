@@ -5,9 +5,9 @@ use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
-use acacia_scripting_core::StatusCode;
 
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 
@@ -282,8 +282,10 @@ fn current_packaged_desktop_layout() -> PackagedDesktopLayout {
 }
 
 unsafe fn write_path(path: Option<&Path>, out_buf: *mut u8, out_capacity: i32) -> i32 {
-    let value = path.map(Path::to_string_lossy).unwrap_or_default();
-    write_utf8(&value, out_buf, out_capacity)
+    unsafe {
+        let value = path.map(Path::to_string_lossy).unwrap_or_default();
+        write_utf8(&value, out_buf, out_capacity)
+    }
 }
 
 unsafe fn write_utf8(value: &str, out_buf: *mut u8, out_capacity: i32) -> i32 {

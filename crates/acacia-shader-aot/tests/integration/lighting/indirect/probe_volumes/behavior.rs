@@ -162,10 +162,12 @@ fn check_blending(gpu: &GpuDevice, role: &str) {
             .unwrap();
         expect_diffuse(&mut scene, Vec3::ZERO, "zero validity without sky is black");
         change_data(&mut scene, a, 0);
-        assert!(scene
-            .world_mut()
-            .get_resource::<EnvironmentLighting>()
-            .is_none());
+        assert!(
+            scene
+                .world_mut()
+                .get_resource::<EnvironmentLighting>()
+                .is_none()
+        );
         expect_diffuse(&mut scene, red, "standalone volume without an environment");
         scene.world_mut().insert_resource(environment);
         change_data(&mut scene, a, 7);
@@ -476,9 +478,14 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
             if (got - expected).abs().max_element() < 0.012 {
                 break;
             }
-            assert!(std::time::Instant::now() < deadline, "{role} {config}: cold load never published baked diffuse, got {got:?}, expected {expected:?}");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{role} {config}: cold load never published baked diffuse, got {got:?}, expected {expected:?}"
+            );
         }
-        println!("li33 cold {role} {config}: actual runtime load arrived after {frames} frames without a test-held typed handle");
+        println!(
+            "li33 cold {role} {config}: actual runtime load arrived after {frames} frames without a test-held typed handle"
+        );
         scene.despawn(entity);
         expect_diffuse(&mut scene, sky, "cold-loaded volume removal returns to sky");
     }

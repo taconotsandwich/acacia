@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_gpu::{api::TextureFormat, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureFormat};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialPipelineKind,
@@ -450,7 +450,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
         sum(&region(&fine_blocked)) + 4 * 3 * 5 < fine_energy,
         "fine real blocker reduces transmitted radiance"
     );
-    eprintln!("thin real contact9frames:clear={clear_energy},tilted={tilted_energy},blocked={blocked_energy},off={visible_energy};ordinaryHair16exactRGB");
+    eprintln!(
+        "thin real contact9frames:clear={clear_energy},tilted={tilted_energy},blocked={blocked_energy},off={visible_energy};ordinaryHair16exactRGB"
+    );
 }
 
 #[test]

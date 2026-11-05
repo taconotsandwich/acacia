@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use glam::Vec3;
 
 use crate::backend::{Hit, Ray, TraceBackend};
-use crate::rng::{mix, Pcg32};
+use crate::rng::{Pcg32, mix};
 use crate::sampling::cosine_hemisphere;
 use crate::scene::BakeScene;
 use crate::sh::ShL1;

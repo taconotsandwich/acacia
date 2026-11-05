@@ -3,16 +3,16 @@ use acacia_ecs::{Disabled, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    PacketHeader, PacketStatus, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use acacia_scripting_ffi::systems::{
-    script_active_transitions, script_fixed_update, script_late_update, script_update,
-    ScriptDispatchIndex,
+    ScriptDispatchIndex, script_active_transitions, script_fixed_update, script_late_update,
+    script_update,
 };
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 
 const LAYOUT_FINGERPRINT: u64 = 0x4e94_468a_bdc2_fba1;
 

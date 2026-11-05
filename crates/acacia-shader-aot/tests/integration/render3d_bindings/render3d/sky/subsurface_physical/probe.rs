@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_gpu::{api::*, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};

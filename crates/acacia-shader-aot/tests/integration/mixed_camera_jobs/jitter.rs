@@ -14,7 +14,7 @@ use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use glam::{Quat, Vec2, Vec3};
 
-use super::{bare_mixed_app_with, loaded, render, SIZE};
+use super::{SIZE, bare_mixed_app_with, loaded, render};
 
 /// Where the blue quad's left and top edges fall on the game view, in pixels
 /// from its top left corner: just left of the centre of column 20 and just

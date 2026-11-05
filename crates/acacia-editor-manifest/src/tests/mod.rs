@@ -124,9 +124,9 @@ fn builtin_manifest_contains_2d_components() {
             descriptor.category
         );
         assert!(
-                descriptor.classification.authoring,
-                "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
-            );
+            descriptor.classification.authoring,
+            "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
+        );
     }
 }
 
@@ -383,10 +383,12 @@ fn particle_systems_carry_their_parent_group_into_the_manifest() {
         assert_eq!(groups, [group], "{name}");
     }
     // A group is not a component of its own.
-    assert!(!manifest
-        .components
-        .iter()
-        .any(|descriptor| descriptor.key.as_str() == "acacia.particles3d.ParticleSystem3D"));
+    assert!(
+        !manifest
+            .components
+            .iter()
+            .any(|descriptor| descriptor.key.as_str() == "acacia.particles3d.ParticleSystem3D")
+    );
 }
 
 /// Drift guard: walk every builtin descriptor and prove its package

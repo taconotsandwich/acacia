@@ -3,15 +3,15 @@ use acacia_gpu::{
     GpuDevice, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
 };
 use acacia_render::{
-    drive_render_pipeline, CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView,
-    RenderOutputDescriptor, RenderPipeline,
+    CameraSourceKind, CameraViewport, FrameRenderViews, PlannedRenderView, RenderOutputDescriptor,
+    RenderPipeline, drive_render_pipeline,
 };
-use acacia_render3d::{current_render_view_from_camera3d, Camera3D};
+use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
 use half::f16;
 
-use super::super::probe::Probe;
 use super::super::Frame;
-use super::scene::{self, Scene, SIZE};
+use super::super::probe::Probe;
+use super::scene::{self, SIZE, Scene};
 
 fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
     let camera = scene
@@ -177,7 +177,10 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     "capture does not modify the post-jitter game-view target",
                 );
                 previous = Some(pixels);
-                eprintln!("SSS still capture samples{samples},scale{scale},repeat{repeat}: viewport24x24,source={}x{},jitter=0,published=sss_hdr",frame.size,frame.size);
+                eprintln!(
+                    "SSS still capture samples{samples},scale{scale},repeat{repeat}: viewport24x24,source={}x{},jitter=0,published=sss_hdr",
+                    frame.size, frame.size
+                );
             }
             assert_eq!(copied, 2 * 24 * 24);
             assert_eq!(outside, 2 * 8 * 24);
@@ -208,7 +211,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 }
             }
             rows += 1;
-            eprintln!("SSS capture row{rows}: samples{samples},scale{scale},3Appframes+2capture_outputs,copied={copied},outside={outside},diffused={diffused}");
+            eprintln!(
+                "SSS capture row{rows}: samples{samples},scale{scale},3Appframes+2capture_outputs,copied={copied},outside={outside},diffused={diffused}"
+            );
         }
     }
     assert_eq!(rows, 4);

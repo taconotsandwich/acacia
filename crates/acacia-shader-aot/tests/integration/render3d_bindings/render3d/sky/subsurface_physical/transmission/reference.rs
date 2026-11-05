@@ -84,5 +84,7 @@ fn thin_slab_reference_preserves_units_and_interfaces() {
     for c in 0..3 {
         assert!(value[c] < tint[c]);
     }
-    eprintln!("thin slab independent numerical15, unit15, endpoint/interface controls; throughput={value:?}");
+    eprintln!(
+        "thin slab independent numerical15, unit15, endpoint/interface controls; throughput={value:?}"
+    );
 }

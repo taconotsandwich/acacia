@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
-use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 use acacia_scripting_core::ScriptTypeId;
+use acacia_scripting_core::script_teardown::is_script_entity_retiring;
 
 #[derive(Default)]
 struct ScriptTeardownState {

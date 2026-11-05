@@ -4,7 +4,7 @@ use acacia_ui_paint::{
     ClipId, ClipShape, UiDrawEntryId, UiFilterOp, UiLayerEffect, UiLayerId, UiOverlayDrawList,
 };
 
-use super::{configured_world, render_prepared, scene, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, configured_world, render_prepared, scene};
 
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const TARGETS: [[u32; 2]; 3] = [[128, 96], [64, 48], [160, 112]];
@@ -66,7 +66,9 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
             let (mut world, feature) = configured_world(&gpu, list, FORMAT, mode, |_| {});
             let mut previous = TARGETS[0];
             for target in TARGETS {
-                eprintln!("UI resize: {mode:?}, isolated={isolated}, metrics={previous:?}, attachment={target:?}");
+                eprintln!(
+                    "UI resize: {mode:?}, isolated={isolated}, metrics={previous:?}, attachment={target:?}"
+                );
                 world.insert_resource(ScreenSize {
                     width: previous[0],
                     height: previous[1],

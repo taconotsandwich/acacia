@@ -12,10 +12,10 @@ use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_material::{Anisotropy, PbrMaterial};
 use glam::{DVec3, Quat, Vec3};
 
-use super::compare::{probes, Allowance, Tally};
-use super::cone::{reflected, Source};
-use super::lamps::{placed, Finish, FINISHES, POLISHED_METAL};
-use super::scene::{configs, eye, shader_library, wall_point, LitScene};
+use super::compare::{Allowance, Tally, probes};
+use super::cone::{Source, reflected};
+use super::lamps::{FINISHES, Finish, POLISHED_METAL, placed};
+use super::scene::{LitScene, configs, eye, shader_library, wall_point};
 
 /// How far the GPU may stray from the light over a source's disc. The
 /// shader averages GGX over the slopes the disc covers around the centre's
@@ -330,7 +330,9 @@ fn very_glossy_point_highlights_match_the_unclipped_reference() {
             let want = reflected(&bulb.source(point), &surface, DVec3::Z, view);
             let got = super::compare::direct(&lit, &unlit, x, y).as_dvec3();
             let relative = ((got - want) / want).abs().max_element();
-            println!("{config}, roughness {roughness:.6}: peak {got}, reference {want}, relative {relative:.6}");
+            println!(
+                "{config}, roughness {roughness:.6}: peak {got}, reference {want}, relative {relative:.6}"
+            );
             if !got.is_finite() || relative > 0.02 {
                 failures.push(format!(
                     "{config}, roughness {roughness}: {got}, want {want}"
@@ -379,7 +381,10 @@ fn point_highlights_saturate_only_after_camera_pre_exposure() {
                 let finite =
                     (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
                 let relative = ((got - want) / want).abs().max_element();
-                println!("{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}", lit.pre_exposure);
+                println!(
+                    "{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}",
+                    lit.pre_exposure
+                );
                 if !finite || !got.is_finite() || relative > 0.02 {
                     failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
                 }
@@ -437,7 +442,9 @@ fn very_glossy_anisotropic_highlights_match_the_unclipped_reference() {
                 let want = brushed_peak(&bulb, roughness, strength, lit.width, lit.height);
                 let got = super::compare::direct(&lit, &unlit, x, y).as_dvec3();
                 let relative = ((got - want) / want).abs().max_element();
-                println!("{config}, roughness {roughness:.6}, strength {strength}: peak {got}, reference {want}, relative {relative:.6}");
+                println!(
+                    "{config}, roughness {roughness:.6}, strength {strength}: peak {got}, reference {want}, relative {relative:.6}"
+                );
                 if !got.is_finite() || relative > 0.02 {
                     failures.push(format!(
                         "{config}, roughness {roughness}, strength {strength}: {got}, want {want}"
@@ -482,7 +489,10 @@ fn anisotropic_highlights_saturate_only_after_camera_pre_exposure() {
                 let finite =
                     (0..lit.height).all(|y| (0..lit.width).all(|x| lit.pixel(x, y).is_finite()));
                 let relative = ((got - want) / want).abs().max_element();
-                println!("{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}", lit.pre_exposure);
+                println!(
+                    "{config}, roughness {roughness}, EV {ev100}, pre-exposure {}: HDR {got}, reference {want}, all finite {finite}",
+                    lit.pre_exposure
+                );
                 if !finite || !got.is_finite() || relative > 0.02 {
                     failures.push(format!("{config}, roughness {roughness}, EV {ev100}: {got}, want {want}, finite {finite}"));
                 }

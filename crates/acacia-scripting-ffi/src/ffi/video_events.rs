@@ -7,7 +7,7 @@ use acacia_scripting_core::{
 };
 use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
-use super::video_abi::{require_video_abi, VIDEO_ABI_V1};
+use super::video_abi::{VIDEO_ABI_V1, require_video_abi};
 
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoEvent>() == 32);

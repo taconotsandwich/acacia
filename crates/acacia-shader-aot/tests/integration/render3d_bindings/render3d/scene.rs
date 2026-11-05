@@ -1,5 +1,5 @@
 use super::*;
-use geometry::{Target, SIZE};
+use geometry::{SIZE, Target};
 
 pub fn sampled_texture(gpu: &GpuDevice, rgba: [u8; 4]) -> api::Texture {
     let texture = gpu
@@ -176,7 +176,7 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
 }
 
 pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
-    use acacia_material::{material::*, PbrMaterial};
+    use acacia_material::{PbrMaterial, material::*};
     let gpu = &fixture.gpu;
     let source = PbrMaterial::gbuffer_shader_source();
     assert!(

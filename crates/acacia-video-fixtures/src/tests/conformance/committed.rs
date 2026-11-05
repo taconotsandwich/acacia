@@ -6,11 +6,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_video::{default_registry, BackendId};
+use acacia_video::{BackendId, default_registry};
 
 use crate::conformance::{
-    committed_fixtures, run_every_backend, BackendTolerance, ConformanceVerdict,
-    BACKEND_TOLERANCES, RAV1D_BACKEND_NAME,
+    BACKEND_TOLERANCES, BackendTolerance, ConformanceVerdict, RAV1D_BACKEND_NAME,
+    committed_fixtures, run_every_backend,
 };
 
 const MANIFEST: &[u8] =

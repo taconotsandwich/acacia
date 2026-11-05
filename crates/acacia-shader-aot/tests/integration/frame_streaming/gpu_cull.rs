@@ -14,7 +14,7 @@ use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use bytemuck::Zeroable;
 
-use super::{counting_device, frame_writes, Frames};
+use super::{Frames, counting_device, frame_writes};
 use crate::render2d_frame::shader_backend;
 
 const SIZE: u32 = 16;

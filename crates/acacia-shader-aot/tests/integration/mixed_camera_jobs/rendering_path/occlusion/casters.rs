@@ -209,8 +209,10 @@ fn local_shadows_include_casters_outside_the_primary_view() {
                             spot,
                             layered,
                         );
-                        assert!(lit[1] >= shadowed[1].saturating_add(64),
-                            "samples={samples} scale={scale} spot={spot} layered={layered}: secondary output lit={lit:?}, shadowed={shadowed:?}");
+                        assert!(
+                            lit[1] >= shadowed[1].saturating_add(64),
+                            "samples={samples} scale={scale} spot={spot} layered={layered}: secondary output lit={lit:?}, shadowed={shadowed:?}"
+                        );
                     }
                 }
             }
@@ -287,10 +289,11 @@ fn directional_shadows_include_casters_behind_the_camera() {
             },
         );
         let caster = caster.expect("off-camera caster exists");
-        assert!(!app
-            .world
-            .resource::<acacia_render3d::VisibilityBitset3D>()
-            .test(caster.index()));
+        assert!(
+            !app.world
+                .resource::<acacia_render3d::VisibilityBitset3D>()
+                .test(caster.index())
+        );
         app.world
             .get_component_mut::<MeshRenderer3D>(caster)
             .unwrap()

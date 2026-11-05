@@ -1,9 +1,9 @@
 use acacia_app::{App, FrameExecution};
-use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_render::ImmediateDrawQueue;
 
-use super::{counting_device, frame_writes, BufferWrites};
+use super::{BufferWrites, counting_device, frame_writes};
 use crate::mixed_camera_jobs::bare_mixed_app_with;
 
 const FRAMES: usize = 8;

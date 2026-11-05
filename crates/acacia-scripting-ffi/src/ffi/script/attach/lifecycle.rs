@@ -11,7 +11,7 @@ use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, ScriptTypeMap, StatusCode,
 };
 
-use crate::lifecycle_graph::{dispatch_lifecycle_transition, ManagedLifecycleEventWave};
+use crate::lifecycle_graph::{ManagedLifecycleEventWave, dispatch_lifecycle_transition};
 
 mod detach;
 

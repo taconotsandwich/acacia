@@ -3,9 +3,9 @@ use acacia_gpu::handle::Handle;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_gpu::{Extent3d, TexelCopyBufferLayout, TextureFormat};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 use super::gpu_resources::RemovedTextureGpuResources;
 

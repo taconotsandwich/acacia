@@ -1,6 +1,6 @@
 use super::Fixture;
 
-use acacia_gpu::{api, GpuDevice};
+use acacia_gpu::{GpuDevice, api};
 use acacia_material::{CameraUniforms, SkyboxPipelineRes};
 use acacia_render::RenderTargetSettings;
 use glam::camera::rh::proj::directx::perspective;

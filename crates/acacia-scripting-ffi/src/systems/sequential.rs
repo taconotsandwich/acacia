@@ -2,7 +2,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{
-    bail_if_managed_dispatch_failed, dispatch_controls, dispatch_phase, DispatchControlBatch,
+    DispatchControlBatch, bail_if_managed_dispatch_failed, dispatch_controls, dispatch_phase,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::CallbackMask;
@@ -11,7 +11,7 @@ use acacia_scripting_core::script_packet::{ScriptDispatchControl, ScriptDispatch
 use super::active::dispatch_active_transitions;
 use super::batch::{build_signal_batch, build_tick_batch, build_update_batch, mark_started};
 use super::guards::{DeferredDispatchGuard, ScriptCommandCommitGuard};
-use super::index::{ensure_dispatch_index, refresh_indexed_phase_activity, ScriptDispatchIndex};
+use super::index::{ScriptDispatchIndex, ensure_dispatch_index, refresh_indexed_phase_activity};
 use super::slots::ScriptDispatchScratch;
 
 /// Run the script update dispatch with exclusive World access.

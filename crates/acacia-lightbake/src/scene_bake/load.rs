@@ -13,8 +13,8 @@ use acacia_ecs::Entity;
 use acacia_light3d::LightPlugin3D;
 use acacia_material::MaterialStore;
 use acacia_node::{
-    canonicalize_node_components, expand_all_instances, load_node_file_into_world_with_sources,
     NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin,
+    canonicalize_node_components, expand_all_instances, load_node_file_into_world_with_sources,
 };
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use uuid::Uuid;

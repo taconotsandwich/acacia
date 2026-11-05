@@ -11,7 +11,7 @@ use acacia_ui_paint::{
 };
 
 use super::mixed_camera_jobs::{
-    composed_mixed_app, look_at_z0_from_z111, pixel, render, Pixel, FULL, TEAL, TEAL_PIXEL,
+    FULL, Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render,
 };
 
 mod formats;

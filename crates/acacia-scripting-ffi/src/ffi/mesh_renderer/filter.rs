@@ -1,4 +1,4 @@
-use super::common::{write_mesh_filter, FfiMeshFilter};
+use super::common::{FfiMeshFilter, write_mesh_filter};
 use acacia_render3d::MeshFilter3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};

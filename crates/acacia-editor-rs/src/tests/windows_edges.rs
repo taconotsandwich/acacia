@@ -1,7 +1,7 @@
 use crate::window::{EditorWindowDescriptor, EditorWindowInstances};
 use crate::{
-    editor_window, json, EditorContext, EditorGui, EditorPluginSession, EditorWindow,
-    EditorWindowRegistry, EditorWindows, Value, WindowHandle,
+    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindowRegistry,
+    EditorWindows, Value, WindowHandle, editor_window, json,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -215,13 +215,14 @@ fn remember_presentation() {
 #[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
 fn stale_presentation() {
     PRESENTATION.with(|held| {
-        assert!(held
-            .borrow()
-            .as_ref()
-            .unwrap()
-            .is_mounted()
-            .unwrap_err()
-            .contains("remounted"))
+        assert!(
+            held.borrow()
+                .as_ref()
+                .unwrap()
+                .is_mounted()
+                .unwrap_err()
+                .contains("remounted")
+        )
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Retired Gui")]
@@ -318,10 +319,14 @@ fn retiring_breaks_gui_cycles_and_isolates_failing_destructors() {
     assert_eq!(DROPPED_ACTIONS.load(Ordering::Relaxed), 1);
     assert_eq!(DROPPED_WINDOWS.load(Ordering::Relaxed), 1);
     let failures = snapshot["failures"].as_array().unwrap();
-    assert!(failures
-        .iter()
-        .any(|failure| failure.as_str().unwrap().contains("action drop failed")));
-    assert!(failures
-        .iter()
-        .any(|failure| failure.as_str().unwrap().contains("window drop failed")));
+    assert!(
+        failures
+            .iter()
+            .any(|failure| failure.as_str().unwrap().contains("action drop failed"))
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|failure| failure.as_str().unwrap().contains("window drop failed"))
+    );
 }

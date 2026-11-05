@@ -261,10 +261,12 @@ fn collect_handles_skips_raw_removed_script_before_phase_refresh() {
         1
     );
 
-    assert!(world
-        .resource_mut::<ManagedScriptStore>()
-        .remove(acacia_core::Entity::from(entity), ScriptTypeId(TYPE_ID.0),)
-        .is_some());
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .remove(acacia_core::Entity::from(entity), ScriptTypeId(TYPE_ID.0),)
+            .is_some()
+    );
 
     let (status, handles) = collect_handles(entity);
     assert_eq!(status, StatusCode::Ok);

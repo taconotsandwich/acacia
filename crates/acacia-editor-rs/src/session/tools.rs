@@ -1,12 +1,12 @@
 use std::{cell::RefCell, rc::Rc};
 
 use acacia_script_rs::editor::EditorDeclarationKind;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::catch_callback;
 use crate::{
-    plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES, EditorTool, ToolDrawContext, ToolKeyEvent,
-    ToolPointerEvent, ToolResponse,
+    EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
+    plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES,
 };
 
 #[derive(Clone)]

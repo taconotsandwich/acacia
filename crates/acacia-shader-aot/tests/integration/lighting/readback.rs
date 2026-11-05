@@ -1,6 +1,6 @@
 //! Row-packed bytes from a texture region, without GPU row padding.
 
-use acacia_gpu::{api, GpuDevice, COPY_BYTES_PER_ROW_ALIGNMENT};
+use acacia_gpu::{COPY_BYTES_PER_ROW_ALIGNMENT, GpuDevice, api};
 
 pub(crate) fn texture_bytes(
     gpu: &GpuDevice,

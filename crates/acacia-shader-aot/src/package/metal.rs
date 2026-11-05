@@ -5,15 +5,15 @@ use std::time::Instant;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_metal::{
-    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement,
-    MetalEntryPointExtension, MetalSizedBinding, MetalTarget, MetalTargetEnvironment,
-    MetalTargetPlatform,
+    MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension,
+    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+    encode_metal_backend_abi,
 };
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
 
-use super::metadata::{needs_array_length, PreparedVariant};
 use super::ShaderLibraryBuildError;
+use super::metadata::{PreparedVariant, needs_array_length};
 
 pub(super) struct MetalVariantArtifact {
     pub payload: Arc<[u8]>,
@@ -150,7 +150,7 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
             let sampler = match target.sampler {
                 Some(naga::back::msl::BindSamplerTarget::Resource(slot)) => Some(u16::from(slot)),
                 Some(naga::back::msl::BindSamplerTarget::Inline(_)) => {
-                    return Err("engine shaders do not use inline Metal samplers".to_string())
+                    return Err("engine shaders do not use inline Metal samplers".to_string());
                 }
                 None => None,
             };

@@ -24,7 +24,7 @@ use std::sync::Arc;
 use acacia_video::{BackendId, DecodeRequest, VideoSource};
 
 pub use catalog::committed_fixtures;
-pub use suite::{record_rav1d_reference, run_every_backend, BackendRun, ConformanceSuite};
+pub use suite::{BackendRun, ConformanceSuite, record_rav1d_reference, run_every_backend};
 
 /// The canonical registry name of the backend that defines stored references.
 pub const RAV1D_BACKEND_NAME: &str = "av1-software";

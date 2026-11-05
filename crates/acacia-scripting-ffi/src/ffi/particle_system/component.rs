@@ -61,7 +61,7 @@ impl Authored {
             _ => {
                 return Err(invalid(
                     "finished_action must be 0 (None), 1 (Disable) or 2 (Destroy)",
-                ))
+                ));
             }
         };
         let auto_play = match data.auto_play {
@@ -87,7 +87,7 @@ impl Authored {
 
 /// Copy the authored fields of a particle system (any of the four).
 macro_rules! encode_system {
-    ($system:expr) => {
+    ($system:expr_2021) => {
         FfiParticleSystem {
             effect: $system.effect.to_bytes(),
             seed: $system.seed,

@@ -31,114 +31,118 @@ pub unsafe extern "C" fn acacia_node_load(
     out_root_entity: *mut FfiEntity,
     out_node_id: *mut u8,
 ) -> StatusCode {
-    if path_ptr.is_null() || path_len < 0 || out_root_entity.is_null() || out_node_id.is_null() {
-        set_last_error("invalid path, out_root_entity, or out_node_id");
-        return StatusCode::InvalidArgument;
-    }
-
-    let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
-    let path_str = match std::str::from_utf8(path_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("path is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    if path_str.trim().is_empty() {
-        set_last_error("path cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
-
-    let node_file = match std::fs::read(path_str)
-        .map_err(acacia_node::NodeError::from)
-        .and_then(|bytes| acacia_node::binary::read_binary(&bytes))
-    {
-        Ok(node_file) => node_file,
-        Err(e) => {
-            set_last_error(&format!("failed to read node file: {e}"));
-            return StatusCode::InternalError;
-        }
-    };
-
-    match with_world_mut(|world| {
-        let tree_id = node_file.header.id;
-        let manager = match world.get_resource::<acacia_node::LoadedNodeRegistry>() {
-            Some(manager) => manager,
-            None => {
-                set_last_error("loaded node registry not found");
-                return StatusCode::InternalError;
-            }
-        };
-        let already_loaded = manager.is_loaded(tree_id);
-        drop(manager);
-        if already_loaded {
-            set_last_error(&format!("duplicate node ID: {tree_id}"));
+    unsafe {
+        if path_ptr.is_null() || path_len < 0 || out_root_entity.is_null() || out_node_id.is_null()
+        {
+            set_last_error("invalid path, out_root_entity, or out_node_id");
             return StatusCode::InvalidArgument;
         }
 
-        let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
-            Some(r) => r,
-            None => {
-                set_last_error("NodeComponentRegistry not found");
-                return StatusCode::InternalError;
-            }
-        };
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::load_node_file_into_world(world, &node_file)
-        }));
-        world.insert_resource(registry);
-        let result = match result {
-            Ok(result) => result,
+        let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
+        let path_str = match std::str::from_utf8(path_slice) {
+            Ok(s) => s,
             Err(_) => {
-                set_last_error("node load panicked");
+                set_last_error("path is not valid UTF-8");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        if path_str.trim().is_empty() {
+            set_last_error("path cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
+
+        let node_file = match std::fs::read(path_str)
+            .map_err(acacia_node::NodeError::from)
+            .and_then(|bytes| acacia_node::binary::read_binary(&bytes))
+        {
+            Ok(node_file) => node_file,
+            Err(e) => {
+                set_last_error(&format!("failed to read node file: {e}"));
                 return StatusCode::InternalError;
             }
         };
-        match result {
-            Ok(load_result) => {
-                let Some(&root) = load_result.root_entities.first() else {
-                    set_last_error("loaded node has no root entity");
+
+        match with_world_mut(|world| {
+            let tree_id = node_file.header.id;
+            let manager = match world.get_resource::<acacia_node::LoadedNodeRegistry>() {
+                Some(manager) => manager,
+                None => {
+                    set_last_error("loaded node registry not found");
                     return StatusCode::InternalError;
-                };
-
-                acacia_node::mark_node_entities(world, &load_result.all_entities);
-                world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
-                for &entity in &load_result.all_entities {
-                    world.add_component(entity, LoadedNodeOwner(load_result.node_id));
                 }
-
-                let mut manager = match world.remove_resource::<acacia_node::LoadedNodeRegistry>() {
-                    Some(m) => m,
-                    None => {
-                        set_last_error("loaded node registry not found");
-                        return StatusCode::InternalError;
-                    }
-                };
-
-                manager.register_node(acacia_node::LoadedNode {
-                    node_id: load_result.node_id,
-                    name: load_result.node_name,
-                    path: path_str.to_string(),
-                    root_entities: load_result.root_entities,
-                });
-                world.insert_resource(manager);
-
-                *out_root_entity = FfiEntity::from(root);
-                let uuid_bytes = load_result.node_id.as_bytes();
-                std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_node_id, 16);
-
-                StatusCode::Ok
+            };
+            let already_loaded = manager.is_loaded(tree_id);
+            drop(manager);
+            if already_loaded {
+                set_last_error(&format!("duplicate node ID: {tree_id}"));
+                return StatusCode::InvalidArgument;
             }
-            Err(e) => {
-                set_last_error(&format!("node load failed: {e}"));
+
+            let registry = match world.remove_resource::<acacia_node::NodeComponentRegistry>() {
+                Some(r) => r,
+                None => {
+                    set_last_error("NodeComponentRegistry not found");
+                    return StatusCode::InternalError;
+                }
+            };
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                acacia_node::load_node_file_into_world(world, &node_file)
+            }));
+            world.insert_resource(registry);
+            let result = match result {
+                Ok(result) => result,
+                Err(_) => {
+                    set_last_error("node load panicked");
+                    return StatusCode::InternalError;
+                }
+            };
+            match result {
+                Ok(load_result) => {
+                    let Some(&root) = load_result.root_entities.first() else {
+                        set_last_error("loaded node has no root entity");
+                        return StatusCode::InternalError;
+                    };
+
+                    acacia_node::mark_node_entities(world, &load_result.all_entities);
+                    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
+                    for &entity in &load_result.all_entities {
+                        world.add_component(entity, LoadedNodeOwner(load_result.node_id));
+                    }
+
+                    let mut manager =
+                        match world.remove_resource::<acacia_node::LoadedNodeRegistry>() {
+                            Some(m) => m,
+                            None => {
+                                set_last_error("loaded node registry not found");
+                                return StatusCode::InternalError;
+                            }
+                        };
+
+                    manager.register_node(acacia_node::LoadedNode {
+                        node_id: load_result.node_id,
+                        name: load_result.node_name,
+                        path: path_str.to_string(),
+                        root_entities: load_result.root_entities,
+                    });
+                    world.insert_resource(manager);
+
+                    *out_root_entity = FfiEntity::from(root);
+                    let uuid_bytes = load_result.node_id.as_bytes();
+                    std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_node_id, 16);
+
+                    StatusCode::Ok
+                }
+                Err(e) => {
+                    set_last_error(&format!("node load failed: {e}"));
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
         }
     }
 }
@@ -153,32 +157,34 @@ pub unsafe extern "C" fn acacia_node_load(
 /// `path_len` must be non-negative.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
-    if path_ptr.is_null() || path_len < 0 {
-        set_last_error("invalid path pointer or length");
-        return 0;
-    }
-
-    let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
-    let path_str = match std::str::from_utf8(path_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("path is not valid UTF-8");
+    unsafe {
+        if path_ptr.is_null() || path_len < 0 {
+            set_last_error("invalid path pointer or length");
             return 0;
         }
-    };
-    if path_str.trim().is_empty() {
-        set_last_error("path cannot be empty");
-        return 0;
+
+        let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
+        let path_str = match std::str::from_utf8(path_slice) {
+            Ok(s) => s,
+            Err(_) => {
+                set_last_error("path is not valid UTF-8");
+                return 0;
+            }
+        };
+        if path_str.trim().is_empty() {
+            set_last_error("path cannot be empty");
+            return 0;
+        }
+
+        let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
+            Some(op) => op,
+            None => return 0,
+        };
+
+        let handle = acacia_scripting_core::handle_ids::alloc_handle();
+        node_load_ops().insert(handle, op);
+        handle
     }
-
-    let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
-        Some(op) => op,
-        None => return 0,
-    };
-
-    let handle = acacia_scripting_core::handle_ids::alloc_handle();
-    node_load_ops().insert(handle, op);
-    handle
 }
 
 /// Unload a loaded node by its 16-byte UUID.
@@ -188,30 +194,32 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
 /// `node_id_ptr` must point to 16 valid bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCode {
-    if node_id_ptr.is_null() {
-        set_last_error("null node_id pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
-    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
-    if node_id.is_nil() {
-        set_last_error("node id cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world_mut(|world| {
-        if acacia_node::unload_node(world, node_id) {
-            StatusCode::Ok
-        } else {
-            set_last_error("node is not loaded or unload is already pending");
-            StatusCode::InvalidArgument
+    unsafe {
+        if node_id_ptr.is_null() {
+            set_last_error("null node_id pointer");
+            return StatusCode::InvalidArgument;
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+
+        let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
+        let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+        if node_id.is_nil() {
+            set_last_error("node id cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
+
+        match with_world_mut(|world| {
+            if acacia_node::unload_node(world, node_id) {
+                StatusCode::Ok
+            } else {
+                set_last_error("node is not loaded or unload is already pending");
+                StatusCode::InvalidArgument
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
     }
 }
@@ -235,29 +243,31 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 /// `out_buf` must point to a buffer of at least `buf_capacity` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
-    if out_buf.is_null() || buf_capacity < 0 {
-        return -1;
-    }
-
-    with_world_mut(|world| {
-        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        let nodes = manager.loaded_nodes();
-        let max_ids = buf_capacity as usize / 16;
-        let mut written = 0;
-
-        for node in nodes.values() {
-            if written >= max_ids {
-                break;
-            }
-            let uuid_bytes = node.node_id.as_bytes();
-            let offset = written * 16;
-            std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_buf.add(offset), 16);
-            written += 1;
+    unsafe {
+        if out_buf.is_null() || buf_capacity < 0 {
+            return -1;
         }
 
-        written as i32
-    })
-    .unwrap_or(-1)
+        with_world_mut(|world| {
+            let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+            let nodes = manager.loaded_nodes();
+            let max_ids = buf_capacity as usize / 16;
+            let mut written = 0;
+
+            for node in nodes.values() {
+                if written >= max_ids {
+                    break;
+                }
+                let uuid_bytes = node.node_id.as_bytes();
+                let offset = written * 16;
+                std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_buf.add(offset), 16);
+                written += 1;
+            }
+
+            written as i32
+        })
+        .unwrap_or(-1)
+    }
 }
 
 /// Get the node ID of a node load operation.
@@ -269,26 +279,28 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 /// `out` must point to a 16-byte buffer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    unsafe {
+        if out.is_null() {
+            set_last_error("null output pointer");
+            return StatusCode::InvalidArgument;
+        }
 
-    match node_load_ops().get(&handle) {
-        Some(op) => match op.node_id() {
-            Some(id) => {
-                let bytes = id.as_bytes();
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, 16);
-                StatusCode::Ok
-            }
+        match node_load_ops().get(&handle) {
+            Some(op) => match op.node_id() {
+                Some(id) => {
+                    let bytes = id.as_bytes();
+                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, 16);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("node ID not yet available");
+                    StatusCode::ComponentNotFound
+                }
+            },
             None => {
-                set_last_error("node ID not yet available");
-                StatusCode::ComponentNotFound
+                set_last_error("invalid node load operation handle");
+                StatusCode::InvalidArgument
             }
-        },
-        None => {
-            set_last_error("invalid node load operation handle");
-            StatusCode::InvalidArgument
         }
     }
 }
@@ -304,35 +316,37 @@ pub unsafe extern "C" fn acacia_node_load_get_root(
     node_id_ptr: *const u8,
     out_root_entity: *mut FfiEntity,
 ) -> StatusCode {
-    if node_id_ptr.is_null() || out_root_entity.is_null() {
-        set_last_error("null node_id or out_root_entity pointer");
-        return StatusCode::InvalidArgument;
-    }
+    unsafe {
+        if node_id_ptr.is_null() || out_root_entity.is_null() {
+            set_last_error("null node_id or out_root_entity pointer");
+            return StatusCode::InvalidArgument;
+        }
 
-    let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
-    let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
-    if node_id.is_nil() {
-        set_last_error("node id cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
+        let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
+        let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+        if node_id.is_nil() {
+            set_last_error("node id cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
 
-    match with_world_mut(|world| {
-        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        let Some(loaded) = manager.get_node(node_id) else {
-            set_last_error("node not loaded");
-            return StatusCode::ComponentNotFound;
-        };
-        let Some(&root) = loaded.root_entities.first() else {
-            set_last_error("loaded node has no root");
-            return StatusCode::ComponentNotFound;
-        };
-        *out_root_entity = FfiEntity::from(root);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        match with_world_mut(|world| {
+            let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+            let Some(loaded) = manager.get_node(node_id) else {
+                set_last_error("node not loaded");
+                return StatusCode::ComponentNotFound;
+            };
+            let Some(&root) = loaded.root_entities.first() else {
+                set_last_error("loaded node has no root");
+                return StatusCode::ComponentNotFound;
+            };
+            *out_root_entity = FfiEntity::from(root);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
     }
 }

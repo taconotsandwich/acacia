@@ -2,10 +2,10 @@
 //! same on the forward paths as on the deferred one.
 
 use acacia_gpu::GpuDevice;
-use acacia_material::{AlphaMode, PbrMaterial, MATERIAL_FLAG_TRANSMISSION};
+use acacia_material::{AlphaMode, MATERIAL_FLAG_TRANSMISSION, PbrMaterial};
 use acacia_render3d::Camera3D;
 
-use super::{world_space_pixels, Pixel, NO_EXTRA};
+use super::{NO_EXTRA, Pixel, world_space_pixels};
 
 /// The black PBR the deferred path draws the box of
 /// [`world_space_app`](super::world_space_app) in, glowing blue as bright as

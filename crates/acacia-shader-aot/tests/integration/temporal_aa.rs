@@ -21,7 +21,7 @@ use glam::{Quat, Vec3};
 
 use super::mixed_camera_jobs::jitter::look_orthographically;
 use super::mixed_camera_jobs::{composed_mixed_app, render};
-use super::render2d_frame::{loaded, SIZE};
+use super::render2d_frame::{SIZE, loaded};
 
 /// The samples per pixel and the render scales each check draws at.
 const CONFIGS: [(u32, f32); 4] = [(1, 1.0), (4, 1.0), (1, 0.5), (4, 0.5)];

@@ -1,13 +1,13 @@
-use super::{assert_pixel, pixel, render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, pixel, render_configured};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_ui::systems::*;
 use acacia_ui::{
-    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
     UiDocumentStore,
+    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 const COLORS: [[u8; 4]; 3] = [[16, 18, 23, 255], [128, 128, 128, 255], [230, 185, 93, 255]];
 

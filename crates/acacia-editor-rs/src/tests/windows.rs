@@ -1,6 +1,6 @@
 use crate::{
-    editor_window, json, EditorContext, EditorGui, EditorPluginSession, EditorWindow,
-    EditorWindows, Value, WindowHandle,
+    EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindows, Value,
+    WindowHandle, editor_window, json,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -270,10 +270,12 @@ fn unsaved_close_has_instance_request_tokens_and_failed_save_preserves_the_windo
     );
     let mut answer = prompt.clone();
     answer["decision"] = json!("save");
-    assert!(session
-        .call("windowCompleteClose", &answer)
-        .unwrap_err()
-        .contains("fixture save failed"));
+    assert!(
+        session
+            .call("windowCompleteClose", &answer)
+            .unwrap_err()
+            .contains("fixture save failed")
+    );
     assert_eq!(snapshot(&session)["closePrompts"], json!([]));
     assert!(snapshot(&session)["open"].get("test.palette").is_some());
     session.call("windowClose", &json!("test.palette")).unwrap();
@@ -334,10 +336,12 @@ fn closing_on_enable_skips_gui_and_failed_gui_disables_the_instance() {
     let session = session(&calls, &Rc::new(Cell::new(false)));
     session.call("windowOpen", &json!("test.close")).unwrap();
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
-    assert!(session
-        .call("windowOpen", &json!("test.broken"))
-        .unwrap_err()
-        .contains("fixture GUI failed"));
+    assert!(
+        session
+            .call("windowOpen", &json!("test.broken"))
+            .unwrap_err()
+            .contains("fixture GUI failed")
+    );
     assert_eq!(names(&calls), ["broken.disabled"]);
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
 }

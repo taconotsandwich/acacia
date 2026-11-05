@@ -1,6 +1,6 @@
 use super::user_access::write_user;
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_rumble(

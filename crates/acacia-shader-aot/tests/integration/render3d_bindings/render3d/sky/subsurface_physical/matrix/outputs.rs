@@ -6,9 +6,9 @@ use acacia_render::{CameraClearMode, CameraViewport};
 use acacia_render3d::Camera3D;
 use glam::Vec3;
 
-use super::super::probe::Probe;
 use super::super::Frame;
-use super::scene::{self, Observation, Scene, SIZE};
+use super::super::probe::Probe;
+use super::scene::{self, Observation, SIZE, Scene};
 
 fn region(a: &[[u8; 4]], b: &[[u8; 4]], left: usize, width: usize, label: &str) {
     assert_eq!(a.len(), b.len());
@@ -311,9 +311,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             observations(&scene.trace.take(), a, b, true);
             scene::exact(&last, &retained, "DontClear non-TAA repeat");
             rows += 1;
-            eprintln!("SSS outputs row{rows}: samples{samples},scale{scale},8Appframes/14camera_outputs,ordinary_and_sss_isolated=true,uncovered={background},covered={foreground},stable_background={stable},diffused_interior={modified}");
+            eprintln!(
+                "SSS outputs row{rows}: samples{samples},scale{scale},8Appframes/14camera_outputs,ordinary_and_sss_isolated=true,uncovered={background},covered={foreground},stable_background={stable},diffused_interior={modified}"
+            );
         }
     }
     assert_eq!(rows, 4);
-    eprintln!("SSS output matrix completed4rows/32Appframes/56camera_outputs plus ordinary no-SSS baseline4Appframes/4outputs");
+    eprintln!(
+        "SSS output matrix completed4rows/32Appframes/56camera_outputs plus ordinary no-SSS baseline4Appframes/4outputs"
+    );
 }

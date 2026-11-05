@@ -221,7 +221,9 @@ fn thin_profile_fragment_resources_stay_within_limits() {
         6,
         "each forward/transmissive/deferred shadow variant was reflected"
     );
-    eprintln!("thin actual fragment profile entries{profile_entries};all-group [images,samplers,storage,uniform] maxima{footprints:?}");
+    eprintln!(
+        "thin actual fragment profile entries{profile_entries};all-group [images,samplers,storage,uniform] maxima{footprints:?}"
+    );
 }
 
 #[test]
@@ -328,7 +330,10 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                 if !shadowed {
                     assert!(layout_budget <= 16);
                 }
-                println!("LI28 budget {} {:?} {name}: selected [images,samplers,storage,uniform]={counts:?}, group1={lighting:?}, reached lighting images={lighting_images_used:?}, layout image budget={layout_budget}", set.name, variant.defines);
+                println!(
+                    "LI28 budget {} {:?} {name}: selected [images,samplers,storage,uniform]={counts:?}, group1={lighting:?}, reached lighting images={lighting_images_used:?}, layout image budget={layout_budget}",
+                    set.name, variant.defines
+                );
                 entries += 1;
             }
         }
@@ -410,7 +415,10 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                         entry.name
                     );
                 }
-                println!("lookup-budget {} {:?} {}: {sampled} images/{samplers} samplers; lighting declarations {declared:?}", set.name, variant.defines, entry.name);
+                println!(
+                    "lookup-budget {} {:?} {}: {sampled} images/{samplers} samplers; lighting declarations {declared:?}",
+                    set.name, variant.defines, entry.name
+                );
             }
         }
     }

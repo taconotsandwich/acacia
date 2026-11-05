@@ -1,7 +1,7 @@
 use acacia_loader::AssetServer;
-use acacia_mesh::{capsule_mesh, cube_mesh, encode_mesh, plane_mesh, sphere_mesh, Mesh};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_mesh::{Mesh, capsule_mesh, cube_mesh, encode_mesh, plane_mesh, sphere_mesh};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 use super::asset_id_from_ptr;
 

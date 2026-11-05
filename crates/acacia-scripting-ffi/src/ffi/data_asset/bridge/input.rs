@@ -1,6 +1,6 @@
 use acacia_ecs::World;
-use acacia_input::plugin::PreparedAssetMaps;
 use acacia_input::InputResource;
+use acacia_input::plugin::PreparedAssetMaps;
 use acacia_scripting_core::data_store::DataAssetStore;
 
 use super::INPUT_ACTION_MAP_ASSET_TYPE;
@@ -13,10 +13,9 @@ pub(super) fn prepare(
 ) -> Result<Option<PreparedAssetMaps>, String> {
     if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
         let config = super::super::input_config_from_binary(payload)?;
-        let prepared = if let Some(input) = world.get_resource::<InputResource>() {
-            input.prepare_asset_maps(asset_id, &config)
-        } else {
-            InputResource::new().prepare_asset_maps(asset_id, &config)
+        let prepared = match world.get_resource::<InputResource>() {
+            Some(input) => input.prepare_asset_maps(asset_id, &config),
+            _ => InputResource::new().prepare_asset_maps(asset_id, &config),
         };
         return prepared
             .map(Some)

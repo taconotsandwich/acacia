@@ -106,9 +106,11 @@ fn a_uniform_environment_projects_to_pi_times_its_radiance() {
     // Band 0 is exact; band 1 cancels over the evenly spread directions.
     assert!(probe.coefficients[0].abs_diff_eq(scene.environment * (4.0 * PI * 0.282_094_8), 1e-4));
     for normal in [Vec3::X, Vec3::NEG_Y, Vec3::Z] {
-        assert!(probe
-            .irradiance(normal)
-            .abs_diff_eq(scene.environment * PI, 0.05));
+        assert!(
+            probe
+                .irradiance(normal)
+                .abs_diff_eq(scene.environment * PI, 0.05)
+        );
     }
 }
 

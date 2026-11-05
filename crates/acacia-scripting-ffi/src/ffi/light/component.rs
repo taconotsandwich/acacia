@@ -1,6 +1,6 @@
+use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::{FfiLight, FfiLightType, StatusCode};
 
 fn invalid_light<T>(message: &str) -> Result<T, StatusCode> {

@@ -1,5 +1,5 @@
 use super::reflection_assets::{cube, fill_sky, packed_probes, sky, solid};
-use crate::lighting::direct::scene::{configs, shader_library, wall_point, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library, wall_point};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, ReflectionProbe, ReflectionProbeInfluence};
@@ -59,17 +59,23 @@ fn check_reflections(gpu: &GpuDevice) {
             got,
             "moving the influence back restores its reflection",
         );
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(probe, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(probe, false)
+        );
         near(center(&mut scene), Vec3::ZERO, "disabled probes are absent");
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(probe, true));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(probe, true)
+        );
         near(center(&mut scene), got, "enabled probes return");
-        assert!(probes[0]
-            .handle
-            .reload_with(solid(Vec3::new(4.0, 0.0, 0.0))));
+        assert!(
+            probes[0]
+                .handle
+                .reload_with(solid(Vec3::new(4.0, 0.0, 0.0)))
+        );
         let reloaded = center(&mut scene);
         near(
             reloaded,

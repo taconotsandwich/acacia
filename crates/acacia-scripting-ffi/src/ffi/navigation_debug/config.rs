@@ -1,7 +1,7 @@
 use acacia_navigation_core::{NavDebugConfig, NavDebugFlags};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
-use acacia_scripting_core::StatusCode;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {

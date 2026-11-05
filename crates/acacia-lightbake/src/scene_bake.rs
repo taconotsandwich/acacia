@@ -10,7 +10,7 @@
 mod gather;
 mod lightmap_denoise;
 mod lightmap_raster;
-pub use lightmap_raster::{lightmap_density, LightmapDensity};
+pub use lightmap_raster::{LightmapDensity, lightmap_density};
 mod lightmaps;
 mod load;
 mod placement;
@@ -21,13 +21,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use acacia_light3d::{
-    LightingBakeProfile, LightmapData, ProbeVolumeData, ProbeVolumeSample, MAX_PROBE_VOLUMES,
+    LightingBakeProfile, LightmapData, MAX_PROBE_VOLUMES, ProbeVolumeData, ProbeVolumeSample,
 };
 use glam::Vec3;
 use uuid::Uuid;
 
 use crate::{
-    bake_probes, BakeCancelled, BakeControl, BakeSceneError, BakeSettings, CpuBackend, ShL1,
+    BakeCancelled, BakeControl, BakeSceneError, BakeSettings, CpuBackend, ShL1, bake_probes,
 };
 
 /// One probe volume's baked probes and where they belong.
@@ -140,7 +140,7 @@ pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, 
             return Err(format!(
                 "a lighting bake profile needs `type = \"{}\"`",
                 LightingBakeProfile::DATA_TYPE
-            ))
+            ));
         }
     }
     let profile: LightingBakeProfile = toml::Value::Table(document)

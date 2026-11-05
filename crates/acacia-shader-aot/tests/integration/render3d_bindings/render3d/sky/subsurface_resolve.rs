@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_gpu::{
-    api::*, BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
-    TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
+    TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore, api::*,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
@@ -303,5 +303,7 @@ pub fn qualify(gpu: &GpuDevice) {
             "pixel{pixel}: nativeRGB, nearestalpha/model, retainedMSAAsamples errors"
         );
     }
-    eprintln!("nativeRGB exact; nearestalpha/model select same strictmin/firsttie sample in both depth orders; all4 source samples retained, including uncovered sample");
+    eprintln!(
+        "nativeRGB exact; nearestalpha/model select same strictmin/firsttie sample in both depth orders; all4 source samples retained, including uncovered sample"
+    );
 }

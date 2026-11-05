@@ -104,10 +104,12 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             scene.world_mut().add_component(entity, skin);
         } else {
             scene.world_mut().remove_component::<MeshRenderer3D>(entity);
-            assert!(scene
-                .world_mut()
-                .get_component::<MeshRenderer3D>(entity)
-                .is_none());
+            assert!(
+                scene
+                    .world_mut()
+                    .get_component::<MeshRenderer3D>(entity)
+                    .is_none()
+            );
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
         assert!(measured(&mut scene).max_element() < 0.0001);
@@ -122,11 +124,13 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             "{config} skinned={skinned}: hidden geometry capture: {blue:?}"
         );
         if skinned {
-            assert!(scene
-                .world_mut()
-                .resource::<SkinnedMeshGpuStore>()
-                .get(entity)
-                .is_some());
+            assert!(
+                scene
+                    .world_mut()
+                    .resource::<SkinnedMeshGpuStore>()
+                    .get(entity)
+                    .is_some()
+            );
             scene
                 .world_mut()
                 .get_component_mut::<SkinnedMeshRenderer3D>(entity)
@@ -234,9 +238,11 @@ fn check_shared_atlas(gpu: &GpuDevice) {
         broad_influence(&mut scene, baked_entity);
         let blue = measured(&mut scene);
         assert!(blue.z > 2.0 && blue.x < 0.01 && blue.y < 0.01);
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(baked_entity, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(baked_entity, false)
+        );
         assert!(measured(&mut scene).max_element() < 0.0001);
         let runtime = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
         broad_influence(&mut scene, runtime);
@@ -250,9 +256,11 @@ fn check_shared_atlas(gpu: &GpuDevice) {
             "{config}: previous opposite face must contain radiance before exclusion control: {opposite:?}"
         );
         scene.orient_receiver(Quat::IDENTITY, 1);
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(baked_entity, true));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(baked_entity, true)
+        );
         unchanged(
             measured(&mut scene),
             (blue + red) * 0.5,
@@ -266,9 +274,11 @@ fn check_shared_atlas(gpu: &GpuDevice) {
             (blue + expected_green) * 0.5,
             "complete runtime replacement preserves the baked atlas layer",
         );
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(baked_entity, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(baked_entity, false)
+        );
         let green = measured(&mut scene);
         assert!(
             green.y > 1.0 && green.x < 0.01 && green.z < 0.01,
@@ -281,9 +291,11 @@ fn check_shared_atlas(gpu: &GpuDevice) {
         );
         scene.despawn(runtime);
         assert!(measured(&mut scene).max_element() < 0.0001);
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(baked_entity, true));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(baked_entity, true)
+        );
         unchanged(
             measured(&mut scene),
             blue,

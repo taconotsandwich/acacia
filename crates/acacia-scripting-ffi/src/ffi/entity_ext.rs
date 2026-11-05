@@ -1,10 +1,10 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component, read_world as with_world, write_world as with_world_mut,
 };
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
 
 const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
 

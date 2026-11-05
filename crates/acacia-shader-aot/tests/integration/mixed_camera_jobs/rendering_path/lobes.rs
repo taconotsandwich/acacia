@@ -20,8 +20,8 @@ use glam::{Quat, Vec3};
 
 use super::super::NO_EXTRA;
 use super::{
-    face_pixel, glossy_black, lamp, loaded, pixel, render, sun, world_space_app, Extra, FACE,
-    FORWARD, SIZE,
+    Extra, FACE, FORWARD, SIZE, face_pixel, glossy_black, lamp, loaded, pixel, render, sun,
+    world_space_app,
 };
 
 /// Check that the lobe or shading model of `material`, which brightens or

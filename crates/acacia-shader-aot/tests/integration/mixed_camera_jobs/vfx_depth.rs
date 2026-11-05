@@ -74,7 +74,10 @@ fn assert_scaled_depth(on_gpu: bool) {
                         .zip(reference)
                         .all(|(got, want)| got.abs_diff(want) <= 2)
                 };
-                assert!(matches, "GPU particles {on_gpu}, scale {scale}, samples {samples}, front {in_front}: got {got:?}, want particles depth-tested against the scaled scene");
+                assert!(
+                    matches,
+                    "GPU particles {on_gpu}, scale {scale}, samples {samples}, front {in_front}: got {got:?}, want particles depth-tested against the scaled scene"
+                );
                 assert!(
                     Pixel::ToneMappedWhite.matches(pixel(&pixels, 40)),
                     "VFX must preserve the scene outside the particle"

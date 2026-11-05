@@ -13,15 +13,15 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
-use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 use acacia_render::RenderPipeline;
+use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
 use super::{
-    glowing_blue, loaded, pixel, render, world_space_app, world_space_pixels, Extra, Pixel,
-    NO_EXTRA, SIZE,
+    Extra, NO_EXTRA, Pixel, SIZE, glowing_blue, loaded, pixel, render, world_space_app,
+    world_space_pixels,
 };
 
 mod area_shadows;

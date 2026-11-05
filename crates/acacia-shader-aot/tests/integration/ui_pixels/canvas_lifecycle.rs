@@ -1,7 +1,7 @@
 use acacia_gpu::TextureFormat;
 use acacia_ui_paint::{UiFilterOp, UiLayerEffect, UiOverlayDrawList};
 
-use super::{assert_pixel, configured_world, render_prepared, scene, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
 #[test]
 fn remounted_canvas_restores_a_view_slot_used_by_an_effect_layer() {

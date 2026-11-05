@@ -1,4 +1,4 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_ecs::{Phase, World};
 use acacia_scripting_core::managed_dispatch::{
@@ -9,7 +9,7 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 
 use super::dispatch_scope::with_dispatch_scope;
-use super::frame::{prepare_lifecycle_frame, ManagedLifecycleFrame, ManagedLifecycleStage};
+use super::frame::{ManagedLifecycleFrame, ManagedLifecycleStage, prepare_lifecycle_frame};
 
 pub(crate) fn prepare_update(world: &mut World) {
     prepare_lifecycle_frame(world, Phase::Update);

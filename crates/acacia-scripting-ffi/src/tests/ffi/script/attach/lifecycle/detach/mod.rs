@@ -1,6 +1,6 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 #[cfg(feature = "acacia-behavior")]
 use acacia_behavior::{
@@ -12,13 +12,13 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr, with
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    ScriptStorageEpoch, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
-    script_commands, FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore,
-    ScriptTypeMap, StatusCode,
+    FfiEntity, FfiScriptTypeId, ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap, StatusCode,
+    script_commands,
 };
 
 use super::{detach_from_bound_world, detach_from_world};
@@ -68,9 +68,11 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
     if QUEUE_POST_CLEANUP_CHECK.swap(false, Ordering::AcqRel) {
         let entity = acacia_core::Entity::from(FfiEntity(TEST_ENTITY_BITS.load(Ordering::Acquire)));
         script_commands::push_world_command(move |world| {
-            assert!(!world
-                .resource::<ManagedScriptStore>()
-                .contains(entity, TYPE_ID));
+            assert!(
+                !world
+                    .resource::<ManagedScriptStore>()
+                    .contains(entity, TYPE_ID)
+            );
             world.insert_resource(PostCleanupCommandApplied);
         });
     }
@@ -193,9 +195,11 @@ fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_de
     );
     crate::systems::end_managed_play_teardown(&mut world);
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, TYPE_ID));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, TYPE_ID)
+    );
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }
 
@@ -267,9 +271,11 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     assert!(result.is_err());
     assert!(clear_world_ptr());
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, TYPE_ID));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, TYPE_ID)
+    );
     assert_eq!(
         crate::systems::indexed_handles_for_entity(&world, entity, false),
         Some(Vec::new())
@@ -392,9 +398,11 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     world.remove_resource::<ActiveManagedDispatchSerial>();
     acacia_scripting_core::managed_dispatch::flush_deferred_controls(&mut world);
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, TYPE_ID));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, TYPE_ID)
+    );
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }
 

@@ -1,11 +1,11 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
-    PACKET_HEADER_BYTES,
+    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE,
+    PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
+    ScriptStorageEpoch,
 };
 use acacia_scripting_core::{
     CallbackMask, FfiEntity, FfiGCHandle, FfiScriptTypeId, ManagedScriptStore, ScriptDispatcher,
@@ -14,7 +14,7 @@ use acacia_scripting_core::{
 
 use crate::ffi::script::packet;
 
-use super::{attach_script_requests, AttachPanicCleanup};
+use super::{AttachPanicCleanup, attach_script_requests};
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 static FAIL_AWAKE: AtomicBool = AtomicBool::new(false);
@@ -158,9 +158,11 @@ fn active_dispatch_rejects_nonempty_batch_before_staging() {
         "script attach cannot run during a managed callback dispatch"
     );
     assert!(world.get_resource::<ManagedScriptStore>().is_none());
-    assert!(world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
     assert!(!packet::script_owner_revision_exists_for_test(
         &world,
         FfiEntity::from(entity).0,
@@ -296,9 +298,11 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
     }));
 
     assert!(result.is_err());
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(TYPE_A)));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, ScriptTypeId(TYPE_A))
+    );
     assert_eq!(
         world
             .resource::<crate::systems::ScriptDispatchIndex>()

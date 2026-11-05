@@ -33,10 +33,12 @@ fn registration_commit_uses_preinstalled_paired_metadata() {
     assert!(!script_types.registration_set_active());
     assert!(script_types.get(type_id).is_some());
     assert_eq!(script_types.user_field_size(type_id), 4);
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_id(entry.type_id)
-        .is_some());
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_id(entry.type_id)
+            .is_some()
+    );
 
     clear_world_ptr();
 }

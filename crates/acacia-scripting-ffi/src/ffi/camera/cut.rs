@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use acacia_render::ViewHistoryStore;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::{script_commands, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
 
 /// Restart this camera's temporal history on all of its outputs.
 #[unsafe(no_mangle)]

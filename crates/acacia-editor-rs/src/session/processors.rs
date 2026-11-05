@@ -1,6 +1,6 @@
-use super::{catch_callback, EditorPluginSession};
+use super::{EditorPluginSession, catch_callback};
 use acacia_script_rs::editor::EditorDeclarationKind;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 impl EditorPluginSession {
     pub(super) fn build_processors(&self, arguments: &Value) -> Result<Value, String> {

@@ -2,8 +2,8 @@ mod pose;
 
 use super::{enabled, near};
 use crate::lighting::direct::probe::Frame;
-use crate::lighting::direct::scene::{shader_library, Config, LitScene};
-use crate::lighting::indirect::reflection_assets::{packed_probes, solid, ProbeAsset};
+use crate::lighting::direct::scene::{Config, LitScene, shader_library};
+use crate::lighting::indirect::reflection_assets::{ProbeAsset, packed_probes, solid};
 use crate::render2d_frame::loaded;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
@@ -120,8 +120,11 @@ pub(super) fn read_texture_center(
 fn single_weight_oracle(fixture: &mut HitScene, gpu: &GpuDevice, frame: &Frame, actual: Vec3) {
     let history = history_center(fixture, gpu, frame);
     let radiance = history.truncate() / frame.pre_exposure;
-    assert!((radiance.z - 8.0).abs() < 0.02 && radiance.y.abs() < 0.01,
-        "the prior blue emitter is unweighted incoming radiance, not confidence-premultiplied: {history:?}, exposure={}", frame.pre_exposure);
+    assert!(
+        (radiance.z - 8.0).abs() < 0.02 && radiance.y.abs() < 0.01,
+        "the prior blue emitter is unweighted incoming radiance, not confidence-premultiplied: {history:?}, exposure={}",
+        frame.pre_exposure
+    );
     let confidence = history.w;
     assert!(
         confidence > 0.2 && confidence < 0.95,
@@ -136,7 +139,9 @@ fn single_weight_oracle(fixture: &mut HitScene, gpu: &GpuDevice, frame: &Frame, 
         expected,
         "incoming SSR radiance receives confidence and the shared BRDF exactly once",
     );
-    println!("independent SSR history radiance/confidence oracle completed: {history:?}, expected={expected:?}, actual={actual:?}");
+    println!(
+        "independent SSR history radiance/confidence oracle completed: {history:?}, expected={expected:?}, actual={actual:?}"
+    );
 }
 
 fn emissive(color: Vec3) -> PbrMaterial {
@@ -403,11 +408,13 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
         source_pixels(&empty, 1) >= 8,
         "the green emissive source remains actually visible"
     );
-    assert!(fixture
-        .scene
-        .world_mut()
-        .get_resource::<acacia_light3d::EnvironmentLighting>()
-        .is_none());
+    assert!(
+        fixture
+            .scene
+            .world_mut()
+            .get_resource::<acacia_light3d::EnvironmentLighting>()
+            .is_none()
+    );
     assert_eq!(
         fixture
             .scene
@@ -435,7 +442,10 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
     let actual = physical_center(&frame);
     let history = history_center(fixture, gpu, &frame);
     let radiance = history.truncate() / frame.pre_exposure;
-    println!("standalone SSR no-sky/no-probe graph/history completed: incoming={radiance:?}, confidence={}, output={actual:?}", history.w);
+    println!(
+        "standalone SSR no-sky/no-probe graph/history completed: incoming={radiance:?}, confidence={}, output={actual:?}",
+        history.w
+    );
     assert!(
         (radiance.y - 8.0).abs() < 0.02 && history.w > 0.2 && history.w < 0.95,
         "the real trace must first witness the unweighted prior green source: {history:?}"

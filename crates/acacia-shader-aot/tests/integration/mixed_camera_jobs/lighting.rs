@@ -156,9 +156,13 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                 let pixels = render(&mut app, &target, &gpu);
                 let got = pixel(&pixels, 32);
                 let channel = if point { 2 } else { 0 };
-                assert!(got[channel] > 150 && got[(channel + 1) % 3] <= 2
-                    && got[(channel + 2) % 3] <= 2 && got[3] == 255,
-                    "{samples} samples, prior 2D {prior_camera2d}, point {point}: got {got:?}, want the project 2D light on the world sprite");
+                assert!(
+                    got[channel] > 150
+                        && got[(channel + 1) % 3] <= 2
+                        && got[(channel + 2) % 3] <= 2
+                        && got[3] == 255,
+                    "{samples} samples, prior 2D {prior_camera2d}, point {point}: got {got:?}, want the project 2D light on the world sprite"
+                );
                 if point {
                     let outside = pixel(&pixels, 24);
                     assert!(

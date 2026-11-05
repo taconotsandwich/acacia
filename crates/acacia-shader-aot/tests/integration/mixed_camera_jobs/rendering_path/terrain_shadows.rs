@@ -1,11 +1,11 @@
 //! Terrain contributes to the same maps sampled by mesh receivers.
 use super::*;
-use acacia_light3d::shadow::{LocalShadowKind, POINT_SHADOW_FACE_COUNT};
 use acacia_light3d::ShadowState;
+use acacia_light3d::shadow::{LocalShadowKind, POINT_SHADOW_FACE_COUNT};
 use acacia_render::FrameTarget;
 use glam::Vec2;
 
-use super::super::terrain::{add_terrain, TERRAIN_REGISTRIES};
+use super::super::terrain::{TERRAIN_REGISTRIES, add_terrain};
 
 const ABOVE: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
@@ -221,16 +221,20 @@ fn sample(
             .expect("the actual local light owns shadow slots");
         let shadows =
             &state.local_shadows[slots.start as usize..(slots.start + slots.count) as usize];
-        assert!(shadows
-            .iter()
-            .all(|shadow| shadow.world_position == position));
+        assert!(
+            shadows
+                .iter()
+                .all(|shadow| shadow.world_position == position)
+        );
         match map {
             Map::Point { .. } => {
                 assert_eq!(slots.count, POINT_SHADOW_FACE_COUNT);
-                assert!(shadows
-                    .iter()
-                    .all(|shadow| shadow.kind == LocalShadowKind::PointFace
-                        && shadow.point_cube_index > 0));
+                assert!(
+                    shadows
+                        .iter()
+                        .all(|shadow| shadow.kind == LocalShadowKind::PointFace
+                            && shadow.point_cube_index > 0)
+                );
                 assert_eq!(
                     shadows
                         .iter()
@@ -329,7 +333,10 @@ fn retains_mesh(gpu: &GpuDevice, map: Map) {
     terrain_shadows(&mut app, true);
     let combined = sample(&mut app, &target, gpu, map, light);
     assert!(
-        combined.iter().zip(mesh_shadow).all(|(a, b)| a.abs_diff(b) <= 8),
+        combined
+            .iter()
+            .zip(mesh_shadow)
+            .all(|(a, b)| a.abs_diff(b) <= 8),
         "{map:?}: terrain below the receiver must preserve mesh depth: {mesh_shadow:?} -> {combined:?}"
     );
 }

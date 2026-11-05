@@ -4,7 +4,7 @@ use std::process::Command;
 
 #[cfg(test)]
 use crate::capability::MissingCapability;
-use crate::capability::{missing_capabilities_reason, ExecutableFfmpegCapabilities};
+use crate::capability::{ExecutableFfmpegCapabilities, missing_capabilities_reason};
 use crate::spec::{AuthorMediaKind, AuthorMediaSpec};
 
 const VIDEO_SOURCE: &str = "testsrc2=size=64x64:rate=5:duration=0.4";

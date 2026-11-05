@@ -5,7 +5,7 @@ use super::*;
 use acacia_gpu::BindGroupHandle;
 use acacia_material::material::MATERIAL_FLAG_TRANSMISSION;
 use acacia_material::{Environment, GpuLight3D, PbrMaterial, SceneColorTarget};
-use geometry::{Target, SIZE};
+use geometry::{SIZE, Target};
 
 /// The model and material groups drawing `material` on the fixture triangle.
 fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [BindGroupHandle; 2] {

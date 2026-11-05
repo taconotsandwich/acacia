@@ -7,8 +7,8 @@
 //! runtime.
 
 use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 use acacia_scripting_core::assets::loaded_asset;
 

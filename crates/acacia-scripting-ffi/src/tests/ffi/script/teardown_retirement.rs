@@ -68,9 +68,11 @@ fn destroy_callback_cannot_mutate_or_detach_retiring_attachment() {
     );
     let attachment_identity = script_attachment_identity(&world, entity, TYPE_ID);
     crate::systems::script_update(&mut world, 0.0);
-    assert!(world
-        .get_resource::<crate::systems::ScriptDispatchIndex>()
-        .is_some());
+    assert!(
+        world
+            .get_resource::<crate::systems::ScriptDispatchIndex>()
+            .is_some()
+    );
     reset_retirement_state();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_mutates_retiring_owner)));
 

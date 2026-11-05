@@ -12,7 +12,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshLoader};
-use acacia_render::{camera::CameraClearMode, FrameTarget, FrameTargetDescriptor};
+use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::ShaderBackend;

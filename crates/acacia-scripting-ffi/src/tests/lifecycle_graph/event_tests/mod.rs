@@ -8,7 +8,7 @@ use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
 use super::event_test_support::*;
 use super::{
-    dispatch_lifecycle_event_waves, dispatch_lifecycle_transition, ManagedLifecycleEventWave,
+    ManagedLifecycleEventWave, dispatch_lifecycle_event_waves, dispatch_lifecycle_transition,
 };
 
 #[test]
@@ -56,14 +56,18 @@ fn lifecycle_event_graph_enforces_waves_orders_and_access_modes() {
         .min()
         .expect("enable calls");
     assert!(last_awake < first_enable);
-    assert!(calls
-        .iter()
-        .filter(|call| call.script_type_id <= 3)
-        .all(|call| !call.world_available));
-    assert!(calls
-        .iter()
-        .filter(|call| call.script_type_id == 4)
-        .all(|call| call.world_available));
+    assert!(
+        calls
+            .iter()
+            .filter(|call| call.script_type_id <= 3)
+            .all(|call| !call.world_available)
+    );
+    assert!(
+        calls
+            .iter()
+            .filter(|call| call.script_type_id == 4)
+            .all(|call| call.world_available)
+    );
     assert!(MAX_ACTIVE.load(Ordering::Acquire) >= 2);
 }
 

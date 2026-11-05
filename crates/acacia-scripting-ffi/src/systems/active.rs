@@ -1,13 +1,13 @@
-use acacia_ecs::world::World;
 use acacia_ecs::Resource;
+use acacia_ecs::world::World;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 
 use crate::lifecycle_graph::{
-    dispatch_lifecycle_event_waves, ManagedLifecycleEvent, ManagedLifecycleEventWave,
+    ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves,
 };
 
-use super::index::{ensure_dispatch_index, ScriptDispatchIndex};
+use super::index::{ScriptDispatchIndex, ensure_dispatch_index};
 use super::sequential::run_script_dispatch_scope;
 use super::slots::ScriptDispatchScratch;
 

@@ -24,8 +24,8 @@ use acacia_core::AssetId;
 
 mod primitive;
 pub use primitive::{
-    acacia_mesh_create_primitive, PRIMITIVE_KIND_CAPSULE, PRIMITIVE_KIND_CUBE,
-    PRIMITIVE_KIND_PLANE, PRIMITIVE_KIND_SPHERE,
+    PRIMITIVE_KIND_CAPSULE, PRIMITIVE_KIND_CUBE, PRIMITIVE_KIND_PLANE, PRIMITIVE_KIND_SPHERE,
+    acacia_mesh_create_primitive,
 };
 
 mod data;
