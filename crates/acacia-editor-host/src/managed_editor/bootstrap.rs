@@ -8,6 +8,7 @@ use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
 pub(super) type FreeStartupDeclarationsFn = extern "C" fn();
+type StopStartupSessionFn = extern "C" fn() -> i32;
 type CommitStartupDeclarationsFn = StartupResultFn;
 /// A call that writes a pinned UTF-8 result the managed side keeps until the
 /// next call of its kind.
@@ -41,29 +42,32 @@ pub fn load_startup_declarations(
 /// session from the new assemblies' declaration tables without running their
 /// code. The shared decoder validates those before commit retires the previous
 /// session, so a failed candidate leaves its declarations and callbacks intact.
-/// Commit then runs the reload in its fixed order (the old code's
+/// The reload then runs in its fixed order. Stop runs the old code's
 /// `[OnCodeDeinitializing]`, window OnDisable and field capture,
-/// `[OnCodeUnloading]` and unload; the new code's `[OnCodeLoaded]`, field
-/// restore, `[OnCodeInitializing]` and window OnEnable) and returns the full
+/// `[OnCodeUnloading]` and unload. `replace_native_plugins` runs next, while no
+/// editor code is running. Commit runs the new code's `[OnCodeLoaded]`, field
+/// restore, `[OnCodeInitializing]` and window OnEnable, and returns the full
 /// document, which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
     window_state: Option<&super::EditorWindowStateLocation>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn(),
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(extra_plugin_assembly);
     paths.state = window_state.cloned();
-    coreclr_declarations(&paths, validate)
+    coreclr_declarations(&paths, validate, replace_native_plugins)
 }
 
 pub(super) fn coreclr_builtin_declarations()
 -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()))
+    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()), &|| {})
 }
 
 pub(super) fn coreclr_declarations(
     plugin_paths: &EditorPluginPaths,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+    replace_native_plugins: &dyn Fn(),
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE
         .lock()
@@ -85,6 +89,9 @@ pub(super) fn coreclr_declarations(
     let free: FreeStartupDeclarationsFn = unsafe {
         runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeStartupDeclarations")
     }?;
+    // SAFETY: as above.
+    let stop: StopStartupSessionFn =
+        unsafe { runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "StopStartupSession") }?;
     // SAFETY: as above.
     let commit: CommitStartupDeclarationsFn = unsafe {
         runtime.get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "CommitStartupDeclarations")
@@ -111,6 +118,16 @@ pub(super) fn coreclr_declarations(
         // commit or free below.
         let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
         validate(&candidate)?;
+        let code = stop();
+        if code != 0 {
+            return Err(ManagedEditorLoadError::BootstrapFailed {
+                code,
+                detail: read_error(host.runtime(), &editor_dll),
+            });
+        }
+        // The old code is gone and the new code has not started, so a plugin
+        // never sees editor code that outlives it or that came before it.
+        replace_native_plugins();
         let mut committed_ptr: *mut u8 = std::ptr::null_mut();
         let mut committed_len: i32 = 0;
         // SAFETY: both out-parameters point to live locals.

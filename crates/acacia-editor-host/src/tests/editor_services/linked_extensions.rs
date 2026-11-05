@@ -93,6 +93,7 @@ fn install(services: &Rc<EditorServices>, project: &std::path::Path, linked: &[&
         None,
         &linked,
         &|| services.retire_rust_editor_for_reload(),
+        &|| {},
     )
     .unwrap();
     services.install_extensions(loaded).unwrap();

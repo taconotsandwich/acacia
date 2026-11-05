@@ -37,6 +37,7 @@ fn broken_validator() -> bool {{ panic!("broken Rust validator") }}
             None,
             &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
+            &|| {},
         )
         .unwrap();
         services.install_extensions(loaded).unwrap();

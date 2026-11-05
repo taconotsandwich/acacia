@@ -69,6 +69,7 @@ impl EditorServices {
                     user_paths.as_ref(),
                     &linked,
                     &|| self.retire_rust_editor_for_reload(),
+                    &|| self.replace_native_plugins(),
                 ),
                 None => load_builtin_editor_declarations(&linked),
             });
@@ -139,6 +140,7 @@ impl EditorServices {
             user_paths.as_ref(),
             &linked,
             &|| self.retire_rust_editor_for_reload(),
+            &|| self.replace_native_plugins(),
         )?;
         self.install_extensions(declarations)
             .map_err(ManagedEditorLoadError::Project)?;
@@ -304,6 +306,7 @@ impl EditorServices {
         {
             self.shutdown_managed_session();
         }
+        self.stop_native_plugins();
     }
 
     #[cfg(all(

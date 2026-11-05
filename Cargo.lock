@@ -948,6 +948,7 @@ dependencies = [
  "acacia-binary",
  "acacia-console",
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-manifest",

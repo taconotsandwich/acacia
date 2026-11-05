@@ -40,6 +40,64 @@ public sealed class ReloadWindow : EditorWindow {{ }}
     )
 }
 
+/// Native plugins change while no editor code is running, so old code never calls
+/// a plugin that went away and new code never starts without its plugin.
+#[test]
+fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting() {
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("order.txt");
+    let literal = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    let source = |generation: &str| {
+        let hook = |attribute: &str, name: &str, stage: &str| {
+            format!(
+                "[{attribute}] private static void {name}() => System.IO.File.AppendAllText({literal}, \"{generation} {stage}\\n\");\n"
+            )
+        };
+        format!(
+            "using Acacia.Editor;\npublic static class OrderFixture {{\n{}{}{}{}}}\n",
+            hook("OnCodeLoaded", "Loaded", "loaded"),
+            hook("OnCodeInitializing", "Initializing", "initializing"),
+            hook("OnCodeDeinitializing", "Deinitializing", "deinitializing"),
+            hook("OnCodeUnloading", "Unloading", "unloading"),
+        )
+    };
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source("old"));
+    let producer = CoreClrDeclarationProducer;
+    producer
+        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .unwrap();
+
+    write(&fixture.path().join("FixturePlugin.cs"), &source("new"));
+    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
+    producer
+        .reload_declarations(Some(&assembly), None, &|_| Ok(()), &|| {
+            let order = std::fs::read_to_string(&marker).unwrap();
+            std::fs::write(&marker, format!("{order}plugins replaced\n")).unwrap();
+        })
+        .unwrap();
+
+    let order = std::fs::read_to_string(&marker).unwrap();
+    assert_eq!(
+        order.lines().collect::<Vec<_>>(),
+        [
+            "old loaded",
+            "old initializing",
+            "old deinitializing",
+            "old unloading",
+            "plugins replaced",
+            "new loaded",
+            "new initializing",
+        ]
+    );
+    producer
+        .startup_declarations(None, None, &|_| Ok(()))
+        .unwrap();
+}
+
 #[test]
 fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() {
     let _lock = MANAGED_TEST_LOCK
