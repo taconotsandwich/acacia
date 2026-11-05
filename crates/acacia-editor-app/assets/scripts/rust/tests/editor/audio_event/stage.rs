@@ -4,6 +4,7 @@
 //! whose samples say what is being heard.
 
 use std::f32::consts::FRAC_1_SQRT_2;
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -173,9 +174,24 @@ impl Stage {
         self.reference(name)
     }
 
+    /// A sound that holds one level for as long as it matters.
+    pub(in crate::audio_authoring) fn tone_clip(&self, name: &str, level: f32) -> String {
+        self.sound(name, &tone(level, LONG))
+    }
+
     /// An event of its own that holds one level for as long as it matters.
     pub(in crate::audio_authoring) fn tone_event(&self, name: &str, level: f32) -> String {
-        let clip = self.sound(&format!("{name}-clip"), &tone(level, LONG));
+        self.tone_event_of(name, level, LONG)
+    }
+
+    /// An event of its own that holds one level for this many frames.
+    pub(in crate::audio_authoring) fn tone_event_of(
+        &self,
+        name: &str,
+        level: f32,
+        frames: u32,
+    ) -> String {
+        let clip = self.sound(&format!("{name}-clip"), &tone(level, frames));
         self.event(name, &event_of(&clip, "Master"))
     }
 
@@ -249,4 +265,18 @@ pub(in crate::audio_authoring) fn assert_level(heard: f32, wanted: f32, what: &s
         near(heard, wanted),
         "{what}: heard {heard}, wanted {wanted}"
     );
+}
+
+/// Every frame of `frames` holds `wanted`.
+#[track_caller]
+pub(in crate::audio_authoring) fn assert_holds(
+    heard: &[f32],
+    frames: Range<usize>,
+    wanted: f32,
+    what: &str,
+) {
+    assert!(frames.start < frames.end, "{what}: no frames");
+    for frame in frames {
+        assert_level(heard[frame], wanted, &format!("{what}, frame {frame}"));
+    }
 }

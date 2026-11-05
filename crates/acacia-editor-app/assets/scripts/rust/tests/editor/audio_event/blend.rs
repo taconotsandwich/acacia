@@ -8,7 +8,7 @@ use acacia_ui_api::UiBindingId;
 
 const NAME: &str = "blend-layer-name";
 const POINT: &str = "blend-point-1";
-const LAYERED: &str = r#"# Two layers over the mix.
+pub(super) const LAYERED: &str = r#"# Two layers over the mix.
 type = "acacia.audio.audioevent"
 name = "blend"
 bus = "Master"
@@ -42,11 +42,11 @@ fade_out = 0.25
 clip = "project://assets/step.wav"
 "#;
 
-fn label(editor: &Documents) -> String {
+pub(super) fn label(editor: &Documents) -> String {
     editor.thread.handle().read().snapshot.undo_label.clone()
 }
 
-fn line(editor: &Documents) -> String {
+pub(super) fn line(editor: &Documents) -> String {
     let Some(canvas) = editor.canvas(POINT) else {
         return String::new();
     };
@@ -58,13 +58,13 @@ fn line(editor: &Documents) -> String {
     }
 }
 
-fn pointer(editor: &mut Documents, at: [f32; 2], pressed: bool) {
+pub(super) fn pointer(editor: &mut Documents, at: [f32; 2], pressed: bool) {
     pointer_frame(&mut editor.app, at, pressed);
     run_until_idle(&mut editor.app);
 }
 
 /// Press on `id`, travel `by` in five moves, and stay pressed.
-fn drag(editor: &mut Documents, id: &str, by: [f32; 2]) -> [f32; 2] {
+pub(super) fn drag(editor: &mut Documents, id: &str, by: [f32; 2]) -> [f32; 2] {
     let from = editor.center(id);
     pointer(editor, from, true);
     for step in 1..=5 {
