@@ -14,6 +14,8 @@ mod following;
 mod importing;
 mod job_records;
 mod off_thread;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+mod offscreen;
 pub(super) use abandoning::Stubbed;
 
 #[agentic_tool(
@@ -149,13 +151,13 @@ fn headless_discovery_omits_window_routes_and_rejects_them() {
     assert!(!invoke(
         &services,
         "agentic.list",
-        json!({"operation":routes::api::VIEWPORT_RENDER_FRAME})
+        json!({"operation":routes::api::DOCK_SELECT_PANEL})
     )
     .is_success());
     assert!(!invoke(
         &services,
         "agentic.run",
-        json!({"operation":routes::api::VIEWPORT_RENDER_FRAME})
+        json!({"operation":routes::api::DOCK_SELECT_PANEL})
     )
     .is_success());
     services.shutdown_with_host();

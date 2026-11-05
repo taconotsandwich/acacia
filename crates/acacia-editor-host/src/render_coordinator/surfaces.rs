@@ -101,6 +101,15 @@ pub struct VisibleSurfaceTick {
 }
 
 impl RenderCoordinator {
+    /// Take over from renderers that drew nothing, keeping everything else.
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) fn replace_renderers(&self, renderers: super::VisibleRenderers) {
+        let mut state = self.state_mut();
+        state.viewport = renderers.viewport;
+        state.asset_preview = renderers.asset_preview;
+        state.game_view = renderers.game_view;
+    }
+
     pub fn drive_visible_surfaces(&self, input: VisibleSurfaceDrive<'_>) -> VisibleSurfaceTick {
         let VisibleSurfaceDrive {
             world: world_input,

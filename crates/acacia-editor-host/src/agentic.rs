@@ -170,7 +170,17 @@ fn descriptors(
     services: &EditorServices,
 ) -> Result<Vec<(AgenticToolDescriptor, Option<ExtensionProvider>)>, AgenticError> {
     let mut tools: Vec<_> = routes::route_specs()
-        .filter(|spec| !services.agentic_board.headless() || spec.binding.host().is_some())
+        .filter(|spec| {
+            !services.agentic_board.headless()
+                || spec.binding.host().is_some()
+                || matches!(
+                    spec.binding.live(),
+                    Some(
+                        routes::LiveRoute::ViewportRenderFrame
+                            | routes::LiveRoute::GameViewRenderFrame
+                    )
+                )
+        })
         .map(|spec| (route_descriptor(spec), None))
         .collect();
     tools.push((jobs::cancel_descriptor(), None));

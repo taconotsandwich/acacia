@@ -28,6 +28,8 @@ mod component_guis;
 mod extensions;
 mod native_plugins;
 mod navigation_bake;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+mod offscreen;
 mod overlays;
 mod panel_providers;
 mod player_build;
@@ -60,6 +62,8 @@ pub struct EditorServices {
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
     pub(crate) agentic_stop: Cell<bool>,
     pub(crate) agentic_atomic: Cell<bool>,
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
@@ -189,6 +193,8 @@ impl EditorServices {
             agentic_project: RefCell::default(),
             agentic_stop: Cell::new(false),
             agentic_atomic: Cell::new(false),
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
+            offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
             project_windows,

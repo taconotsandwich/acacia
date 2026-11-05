@@ -52,13 +52,13 @@ pub fn dispatch_request(
     metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> RequestOutcome {
-    if let Some(target) = &request.target {
-        if let Err(error) = crate::agentic::validate_target(services, target) {
-            return RequestOutcome {
-                response: EditorHostResponse::error(EditorHostErrorKind::State, error),
-                dock_changed: false,
-            };
-        }
+    if let Some(target) = &request.target
+        && let Err(error) = crate::agentic::validate_target(services, target)
+    {
+        return RequestOutcome {
+            response: EditorHostResponse::error(EditorHostErrorKind::State, error),
+            dock_changed: false,
+        };
     }
     if let Some(response) = crate::agentic::dispatch(services, metrics, request) {
         return RequestOutcome {
@@ -276,6 +276,10 @@ fn capture(
     width: Option<u32>,
     height: Option<u32>,
 ) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    if let Err(message) = services.ensure_offscreen_renderers() {
+        return EditorHostResponse::error(EditorHostErrorKind::State, message);
+    }
     render_frame(
         &mut services.session().borrow_mut(),
         services.render(),
