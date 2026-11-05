@@ -6,6 +6,8 @@ use acacia_editor_rs::{
 };
 use std::rc::Rc;
 
+mod following;
+
 #[agentic_tool(
     "fixture.agentic.create",
     description = "Create through the owning authoring session"
@@ -29,6 +31,10 @@ fn fail() -> Result<(), AgenticError> {
 fn fixture() -> Rc<EditorServices> {
     let mut state = EditorState::default();
     state.new_world("assets/worlds/main.acacia");
+    fixture_with(state)
+}
+
+fn fixture_with(state: EditorState) -> Rc<EditorServices> {
     let linked = Rc::new(LinkedEditorSession::default());
     let services = Rc::new(
         EditorServices::headless(EditorSession::from_state(state))

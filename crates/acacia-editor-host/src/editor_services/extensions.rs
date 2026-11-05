@@ -115,7 +115,7 @@ impl EditorServices {
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
     ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
-        self.agentic_jobs.borrow_mut().cancel_all();
+        self.agentic_jobs.borrow_mut().cancel_handlers();
         if self.extension_reload_blocked() {
             *self.pending_extension_reload.borrow_mut() =
                 Some(crate::builds::EditorExtensionReload {
@@ -152,7 +152,7 @@ impl EditorServices {
         self.background.is_building()
             || self.editor_events.build_pending()
             || self.agentic_pumping.get()
-            || self.agentic_jobs.borrow().pending()
+            || self.agentic_jobs.borrow().handlers_pending()
     }
 
     pub(crate) fn take_pending_extension_reload(
@@ -165,7 +165,7 @@ impl EditorServices {
     }
 
     pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), String> {
-        if self.agentic_pumping.get() || self.agentic_jobs.borrow().pending() {
+        if self.agentic_pumping.get() || self.agentic_jobs.borrow().handlers_pending() {
             return Err("Agentic invocations must settle before replacing extensions".into());
         }
         self.add_native_commands(&mut loaded);

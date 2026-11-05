@@ -87,6 +87,11 @@ impl SessionState {
             .is_some_and(|services| services.agentic_jobs.borrow().pending())
     }
 
+    pub fn agentic_handlers_pending(&self) -> bool {
+        self.services()
+            .is_some_and(|services| services.agentic_jobs.borrow().handlers_pending())
+    }
+
     pub fn services(&self) -> Option<&std::rc::Rc<EditorServices>> {
         match self {
             Self::Session(_) => None,

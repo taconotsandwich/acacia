@@ -523,7 +523,9 @@ fn serve<F>(
     }
     loop {
         if stopping {
-            if !session.agentic_pending() {
+            // Nothing ticks background work from here on, so only extension code
+            // can still finish. Dropping the session stops the jobs runs follow.
+            if !session.agentic_handlers_pending() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));

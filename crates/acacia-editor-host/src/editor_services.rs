@@ -105,9 +105,13 @@ pub struct EditorServices {
 
 impl EditorServices {
     pub(crate) fn accepting_agentic(&self) -> bool {
-        !self.shut_down.get()
-            && !self.agentic_stop.get()
-            && self.pending_extension_reload.borrow().is_none()
+        !self.agentic_stopping() && !self.extension_reload_pending()
+    }
+    pub(crate) fn agentic_stopping(&self) -> bool {
+        self.shut_down.get() || self.agentic_stop.get()
+    }
+    pub(crate) fn extension_reload_pending(&self) -> bool {
+        self.pending_extension_reload.borrow().is_some()
     }
     pub fn stop_requested(&self) -> bool {
         self.agentic_stop.get() && !self.agentic_jobs.borrow().pending()

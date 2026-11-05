@@ -33,6 +33,10 @@ struct Run {
     project: Option<PathBuf>,
     calls: VecDeque<Call>,
     pending: Option<Call>,
+    /// The job a [`routes::RouteKind::Job`] step started. The step lasts as
+    /// long as the job does.
+    following: Option<EditorJobId>,
+    following_cancelled: bool,
     results: Vec<Value>,
     batch: bool,
     max_bytes: usize,
@@ -65,8 +69,20 @@ impl Jobs {
         self.runs.values().any(|run| !run.terminal())
     }
 
+    /// Whether editor extension code is in flight. A run between steps, or
+    /// following a job, holds no extension code, so it blocks no reload.
+    pub(crate) fn handlers_pending(&self) -> bool {
+        self.runs.values().any(|run| run.pending.is_some())
+    }
+
     pub(crate) fn cancel_all(&mut self) {
         for run in self.runs.values_mut().filter(|run| !run.terminal()) {
+            run.cancel = true;
+        }
+    }
+
+    pub(crate) fn cancel_handlers(&mut self) {
+        for run in self.runs.values_mut().filter(|run| run.pending.is_some()) {
             run.cancel = true;
         }
     }
@@ -200,6 +216,8 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         project: services.project_root(),
         calls,
         pending: None,
+        following: None,
+        following_cancelled: false,
         results: Vec::new(),
         batch,
         max_bytes,
@@ -257,7 +275,7 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
 }
 
 fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) {
-    if !services.accepting_agentic() {
+    if services.agentic_stopping() {
         run.cancel = true;
     }
     let panel = services
@@ -273,8 +291,24 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     if !same_project {
         run.cancel = true;
     }
+    if services.extension_reload_pending() {
+        // A reload waits only for handlers in flight, so those are told to stop
+        // and a run between steps holds still: its next step may need the
+        // reloaded code.
+        if run.pending.is_some() {
+            run.cancel = true;
+        } else if run.following.is_none() && !run.cancel {
+            return;
+        }
+    }
     run.status = AgenticJobStatus::Running;
-    let result = if let Some(call) = run.pending.take() {
+    let result = if let Some(job) = run.following {
+        let Some(outcome) = follow_job(services, run, job) else {
+            return;
+        };
+        run.following = None;
+        outcome
+    } else if let Some(call) = run.pending.take() {
         let result = poll_provider(services, run, &call, false);
         match result {
             Ok(AgenticInvocation::Pending) => {
@@ -292,8 +326,16 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let outcome = if call.provider.is_some() {
             poll_provider(services, run, &call, true)
         } else {
+            let result = native_call(services, metrics, &call.call);
+            run.following = result
+                .as_ref()
+                .ok()
+                .and_then(|value| started_job(&call.call.operation, value));
+            if run.following.is_some() {
+                return;
+            }
             Ok(AgenticInvocation::Complete {
-                outcome: AgenticOutcome::from(native_call(services, metrics, &call.call)),
+                outcome: AgenticOutcome::from(result),
             })
         };
         match outcome {
@@ -392,6 +434,52 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         );
     }
     services.session().borrow_mut().publish_snapshot();
+}
+
+/// The job a step of `operation` left running, when its route answers with one.
+/// A null id means the work is already over.
+fn started_job(operation: &str, value: &Value) -> Option<EditorJobId> {
+    let spec = routes::route_spec(operation)?;
+    if spec.kind != routes::RouteKind::Job {
+        return None;
+    }
+    value["jobId"].as_u64().map(EditorJobId::from_u64)
+}
+
+/// How the followed job ended, once it has. A cancelled run cancels the job
+/// once and then waits for it like any other: it may take time to stop.
+fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Option<AgenticOutcome> {
+    let Some(job) = services.session().borrow().job(id) else {
+        return Some(AgenticOutcome::Failure {
+            error: AgenticError::new(
+                "job_lost",
+                "The session no longer holds the job this step started",
+            ),
+        });
+    };
+    match job.status {
+        EditorJobStatus::Queued | EditorJobStatus::Running => {
+            if run.cancel && !std::mem::replace(&mut run.following_cancelled, true) {
+                let mut session = services.session().borrow_mut();
+                services.background().cancel_job(&mut session, id);
+                session.publish_snapshot();
+            }
+            None
+        }
+        EditorJobStatus::Succeeded => Some(AgenticOutcome::Success {
+            value: json!({"jobId":id.as_u64(),"message":job.message}),
+        }),
+        EditorJobStatus::Failed => Some(AgenticOutcome::Failure {
+            error: AgenticError::new(
+                job.error_kind
+                    .map_or_else(|| "Failed".into(), |kind| format!("{kind:?}")),
+                job.message,
+            ),
+        }),
+        EditorJobStatus::Cancelled => Some(AgenticOutcome::Failure {
+            error: AgenticError::new("cancelled", job.message),
+        }),
+    }
 }
 
 fn poll_provider(
