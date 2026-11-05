@@ -89,14 +89,15 @@ include ":app"
 
 android {{
     namespace = "com.acacia.{id}"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 2
     buildToolsVersion = "{build_tools}"
     enableKotlin = false
 
     defaultConfig {{
         applicationId = "com.acacia.{id}"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
     }}

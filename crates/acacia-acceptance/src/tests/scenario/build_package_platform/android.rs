@@ -407,7 +407,7 @@ fn validate_generated_project(
     workspace_root: &Path,
     artifact: &PlatformBuildArtifact,
 ) -> Result<(), String> {
-    let (compile_sdk, build_tools) = android_tool_pins()?;
+    let (compile_sdk, compile_sdk_minor, build_tools) = android_tool_pins()?;
 
     let required = |path: String, needles: &[&str]| -> Result<(), String> {
         let observed = read_utf8(workspace_root, file(&artifact.bundle_files, &path)?)?;
@@ -431,6 +431,7 @@ fn validate_generated_project(
             "namespace = \"com.acacia.c11_platform_probe\"\n",
             "applicationId = \"com.acacia.c11_platform_probe\"\n",
             &format!("compileSdk = {compile_sdk}\n"),
+            &format!("compileSdkMinor = {compile_sdk_minor}\n"),
             &format!("buildToolsVersion = \"{build_tools}\"\n"),
             "enableKotlin = false\n",
             "minSdk = ",
@@ -533,9 +534,10 @@ fn assert_exact_text(
     Ok(())
 }
 
-/// The compile SDK and build tools `.config/dev-tools.toml` pins. A scenario's
-/// `workspace_root` is its own project, so the pins come from this checkout.
-fn android_tool_pins() -> Result<(String, String), String> {
+/// The compile SDK's API level and minor API level and the build tools
+/// `.config/dev-tools.toml` pins. A scenario's `workspace_root` is its own
+/// project, so the pins come from this checkout.
+fn android_tool_pins() -> Result<(String, String, String), String> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/dev-tools.toml");
     let pins = std::fs::read_to_string(&path)
         .map_err(|error| format!("read {}: {error}", path.display()))?;
@@ -549,10 +551,15 @@ fn android_tool_pins() -> Result<(String, String), String> {
     };
     let build_tools = pin("android-build-tools")?;
     let platform = pin("android-platform")?;
-    let compile_sdk = platform
+    let (compile_sdk, compile_sdk_minor) = platform
         .strip_prefix("android-")
-        .ok_or_else(|| format!("`{platform}` does not name an Android API level"))?;
-    Ok((compile_sdk.to_owned(), build_tools.to_owned()))
+        .and_then(|level| level.split_once('.'))
+        .ok_or_else(|| format!("`{platform}` does not name an Android API and minor level"))?;
+    Ok((
+        compile_sdk.to_owned(),
+        compile_sdk_minor.to_owned(),
+        build_tools.to_owned(),
+    ))
 }
 
 fn require_text(path: &str, observed: &str, needles: &[&str]) -> Result<(), String> {

@@ -257,7 +257,11 @@ fn android_projector_publishes_build_and_artifact_failures_as_mismatches() {
 
 #[test]
 fn android_tool_pins_resolve_from_this_checkout() {
-    let (compile_sdk, build_tools) = android_tool_pins().unwrap();
+    let (compile_sdk, compile_sdk_minor, build_tools) = android_tool_pins().unwrap();
     assert!(compile_sdk.parse::<u32>().is_ok(), "{compile_sdk}");
+    assert!(
+        compile_sdk_minor.parse::<u32>().is_ok(),
+        "{compile_sdk_minor}"
+    );
     assert!(!build_tools.is_empty());
 }
