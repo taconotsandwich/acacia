@@ -1,16 +1,25 @@
 use serde_json::{json, Value};
 
+/// Keeps the whole of a result that does not fit, answering with where it went.
+pub(super) type Spill<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
+
 // Images have a separate bounded allowance so the normal text budget does not
 // turn a screenshot into an unusable prefix of base64.
-pub(super) fn bounded(value: Value, max_bytes: usize) -> Value {
+fn bounded(value: Value, max_bytes: usize, spill: Spill) -> Value {
     bounded_to(
         value,
         max_bytes,
         acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES - 4096,
+        spill,
     )
 }
 
-pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize) -> Value {
+pub(super) fn bounded_to(
+    mut value: Value,
+    max_bytes: usize,
+    total_bytes: usize,
+    spill: Spill,
+) -> Value {
     let mut images = Vec::new();
     let mut remaining = total_bytes
         .saturating_sub(256)
@@ -29,6 +38,9 @@ pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize)
         // A JSON-escaped character takes at most six bytes per input byte.
         let end = encoded.floor_char_boundary(max_bytes.saturating_sub(256) / 6);
         value = json!({"truncated":true,"originalBytes":encoded.len(),"preview":&encoded[..end],"failed":value["failed"] == true});
+        if let Some(artifact) = spill(&encoded) {
+            value["artifact"] = json!(artifact);
+        }
     }
     if !images.is_empty() {
         value["images"] = json!(images);
@@ -46,7 +58,7 @@ pub(super) fn text_bytes(value: &Value) -> usize {
 
 // Batch steps already have their own image references. Keep them intact when
 // the combined text fits; if it does not, return one preview and its images.
-pub(super) fn batch(value: Value, max_bytes: usize) -> Value {
+pub(super) fn batch(value: Value, max_bytes: usize, spill: Spill) -> Value {
     let mut text = value.clone();
     let mut images = Vec::new();
     let mut remaining = acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096;
@@ -54,7 +66,7 @@ pub(super) fn batch(value: Value, max_bytes: usize) -> Value {
     if text.to_string().len() <= max_bytes {
         return value;
     }
-    let mut text = bounded(text, max_bytes);
+    let mut text = bounded(text, max_bytes, spill);
     if !images.is_empty() {
         text["images"] = json!(images);
     }
@@ -107,6 +119,7 @@ mod tests {
         let value = bounded(
             json!({"value":{"pngBase64":image,"text":"\u{0}\"\\é".repeat(2000)}}),
             1024,
+            &mut |_| None,
         );
         assert_eq!(value["truncated"], true);
         assert_eq!(value["images"][0]["pngBase64"], image);
@@ -120,6 +133,7 @@ mod tests {
         let value = bounded(
             json!({"value":{"pngBase64":"a".repeat(9 * 1024 * 1024)}}),
             1024,
+            &mut |_| None,
         );
         assert_eq!(value["value"]["imageTruncated"], true);
         assert!(value.to_string().len() <= 1024);
@@ -130,13 +144,33 @@ mod tests {
         let step = bounded(
             json!({"value":{"text":"x".repeat(800),"pngBase64":"AAAA"}}),
             1024,
+            &mut |_| None,
         );
-        let value = batch(json!({"results":vec![step; 8]}), 1024);
+        let value = batch(json!({"results":vec![step; 8]}), 1024, &mut |_| None);
         assert_eq!(value["truncated"], true);
         assert_eq!(value["images"].as_array().unwrap().len(), 8);
         let mut text = value;
         text.as_object_mut().unwrap().remove("images");
         assert!(text.to_string().len() <= 1024);
+    }
+
+    #[test]
+    fn a_spilled_result_names_where_the_whole_of_it_went_and_stays_in_budget() {
+        let mut spilled = String::new();
+        let value = bounded(json!({"value":"x".repeat(4000)}), 1024, &mut |text| {
+            spilled = text.to_owned();
+            Some("session:1:1".into())
+        });
+        assert_eq!(value["artifact"], "session:1:1");
+        assert_eq!(value["originalBytes"], spilled.len());
+        assert_eq!(
+            serde_json::from_str::<Value>(&spilled).unwrap()["value"]
+                .as_str()
+                .unwrap()
+                .len(),
+            4000
+        );
+        assert!(value.to_string().len() <= 1024);
     }
 
     #[test]
@@ -146,6 +180,7 @@ mod tests {
             json!({"value":{"pngBase64":image,"text":"x".repeat(4000)}}),
             4096,
             1024,
+            &mut |_| None,
         );
         assert_eq!(value["images"][0]["pngBase64"], image);
         assert!(value.to_string().len() <= 1024);

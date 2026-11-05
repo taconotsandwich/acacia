@@ -93,24 +93,46 @@ impl Board {
         }
     }
 
+    /// Run `use_store` on the store serving `project`, opening it when needed.
+    fn with_store<T>(
+        &self,
+        project: &Path,
+        use_store: impl FnOnce(&JobStore) -> std::io::Result<T>,
+    ) -> std::io::Result<T> {
+        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(store) = store.as_ref().filter(|store| store.serves(project)) {
+            return use_store(store);
+        }
+        let opened = JobStore::open(project, self.events().id())?;
+        let answer = use_store(&opened);
+        *store = Some(opened);
+        answer
+    }
+
     /// Losing a record costs a later reader the answer, and no more, so the work
     /// carries on whatever the disk says.
     fn record(&self, job: &AgenticJob, project: Option<&Path>) {
         let Some(project) = project else {
             return;
         };
-        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
-        let result = match store.as_ref().filter(|store| store.serves(project)) {
-            Some(store) => store.write(job),
-            None => JobStore::open(project, self.events().id()).and_then(|opened| {
-                opened.write(job)?;
-                *store = Some(opened);
-                Ok(())
-            }),
-        };
-        if let Err(error) = result {
+        if let Err(error) = self.with_store(project, |store| store.write(job)) {
             tracing::warn!(%error, job = job.job_id, "Cannot record an editor job");
         }
+    }
+
+    /// Keep the whole of a result too large to hand back, when the project can.
+    pub(super) fn spill(
+        &self,
+        job: &str,
+        part: u64,
+        text: &str,
+        project: Option<&Path>,
+    ) -> Option<String> {
+        self.with_store(project?, |store| store.write_artifact(job, part, text))
+            .inspect_err(|error| {
+                tracing::warn!(%error, job, "Cannot keep the whole of an editor job's result");
+            })
+            .ok()
     }
 
     pub(super) fn forget(&self, id: &str) {

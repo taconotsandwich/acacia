@@ -1,5 +1,7 @@
 use acacia_editor_protocol::agentic::{AgenticJob, AgenticJobStatus};
 use acacia_file_lock::FileLock;
+use acacia_scripting_tools::AgenticError;
+use serde_json::{Value, json};
 use std::{
     fs::{self, File},
     io,
@@ -19,17 +21,86 @@ fn jobs_root(project: &Path) -> PathBuf {
     project.join(".acacia/editor/jobs")
 }
 
-/// Where a job id's record lives. A job id comes from a client and names a path
-/// here, so it must be exactly what a session makes: `<session uuid>:<sequence>`.
-fn record_path(project: &Path, id: &str) -> Option<PathBuf> {
+/// How much of a result a project will keep. A tool's answer has already fit in
+/// memory; this stops one from filling a disk as well.
+const MAX_ARTIFACT_BYTES: usize = 64 * 1024 * 1024;
+
+const DEFAULT_PAGE_BYTES: usize = 64 * 1024;
+
+/// A page must fit in one message once JSON escapes it, at six bytes to a byte.
+const MAX_PAGE_BYTES: usize = 1024 * 1024;
+
+/// A job id's session directory and sequence. A job id comes from a client and
+/// names a path here, so it must be exactly what a session makes:
+/// `<session uuid>:<sequence>`.
+fn job_location(project: &Path, id: &str) -> Option<(PathBuf, u64)> {
     let (session, sequence) = id.rsplit_once(':')?;
     let session = uuid::Uuid::parse_str(session).ok()?;
-    let sequence: u64 = sequence.parse().ok()?;
-    Some(
-        jobs_root(project)
-            .join(session.to_string())
-            .join(format!("{sequence}.json")),
-    )
+    Some((
+        jobs_root(project).join(session.to_string()),
+        sequence.parse().ok()?,
+    ))
+}
+
+fn record_path(project: &Path, id: &str) -> Option<PathBuf> {
+    let (session, sequence) = job_location(project, id)?;
+    Some(session.join(format!("{sequence}.json")))
+}
+
+/// Where an artifact id's text lives: `<session uuid>:<sequence>:<part>`.
+fn artifact_path(project: &Path, id: &str) -> Option<PathBuf> {
+    let (job, part) = id.rsplit_once(':')?;
+    let part: u64 = part.parse().ok()?;
+    let (session, sequence) = job_location(project, job)?;
+    Some(session.join(format!("{sequence}-{part}.artifact")))
+}
+
+/// One page of a result too large to hand back whole.
+pub(super) fn read_artifact(project: Option<&Path>, args: Value) -> Result<Value, AgenticError> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Page {
+        artifact: String,
+        #[serde(default)]
+        offset: usize,
+        max_bytes: Option<usize>,
+    }
+    let page: Page = serde_json::from_value(args)
+        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+    let max_bytes = page.max_bytes.unwrap_or(DEFAULT_PAGE_BYTES);
+    if !(1..=MAX_PAGE_BYTES).contains(&max_bytes) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            format!("maxBytes must be 1-{MAX_PAGE_BYTES}"),
+        ));
+    }
+    let text = project
+        .and_then(|project| artifact_path(project, &page.artifact))
+        .and_then(|path| fs::read_to_string(path).ok())
+        .ok_or_else(|| {
+            AgenticError::new(
+                "missing_artifact",
+                "This project no longer holds that artifact",
+            )
+        })?;
+    if !text.is_char_boundary(page.offset) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            "offset must be 0 or a nextOffset this artifact returned",
+        ));
+    }
+    let end = page.offset.saturating_add(max_bytes).min(text.len());
+    // A page always moves forward, even when one character outweighs maxBytes.
+    let end = match text.floor_char_boundary(end) {
+        end if end > page.offset => end,
+        _ => text.ceil_char_boundary(end.max(page.offset + 1).min(text.len())),
+    };
+    Ok(json!({
+        "text":&text[page.offset..end],
+        "offset":page.offset,
+        "nextOffset":(end < text.len()).then_some(end),
+        "totalBytes":text.len()
+    }))
 }
 
 fn session_ended(session: &Path) -> bool {
@@ -81,9 +152,28 @@ impl JobStore {
         fs::rename(partial, path)
     }
 
+    /// Keep the whole of a result, answering with the artifact id that reads it.
+    pub(super) fn write_artifact(&self, job: &str, part: u64, text: &str) -> io::Result<String> {
+        if text.len() > MAX_ARTIFACT_BYTES {
+            return Err(io::Error::other("The result is too large to keep"));
+        }
+        let id = format!("{job}:{part}");
+        let path = artifact_path(&self.project, &id)
+            .ok_or_else(|| io::Error::other("Malformed job id"))?;
+        fs::write(path, text)?;
+        Ok(id)
+    }
+
     pub(super) fn remove(&self, id: &str) {
-        if let Some(path) = record_path(&self.project, id) {
-            let _ = fs::remove_file(path);
+        let Some((session, sequence)) = job_location(&self.project, id) else {
+            return;
+        };
+        let _ = fs::remove_file(session.join(format!("{sequence}.json")));
+        let parts = format!("{sequence}-");
+        for entry in fs::read_dir(session).into_iter().flatten().flatten() {
+            if entry.file_name().to_string_lossy().starts_with(&parts) {
+                let _ = fs::remove_file(entry.path());
+            }
         }
     }
 }

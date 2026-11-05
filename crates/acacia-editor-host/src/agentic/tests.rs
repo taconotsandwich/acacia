@@ -7,6 +7,7 @@ use acacia_editor_rs::{
 use std::rc::Rc;
 
 mod abandoning;
+mod artifacts;
 mod baking;
 mod following;
 mod importing;

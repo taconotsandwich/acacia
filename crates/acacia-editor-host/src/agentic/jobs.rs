@@ -166,6 +166,16 @@ pub(super) fn cancel_descriptor() -> AgenticToolDescriptor {
     }
 }
 
+pub(super) fn artifact_descriptor() -> AgenticToolDescriptor {
+    AgenticToolDescriptor {
+        name: "jobs.artifact".into(),
+        description: "Read one page of a result too large to return whole. A truncated result names its artifact; follow nextOffset until it is null. Works after the session that ran the job has ended.".into(),
+        kind: AgenticToolKind::Query,
+        input_schema: json!({"type":"object","properties":{"artifact":{"type":"string"},"offset":{"type":"integer","minimum":0},"maxBytes":{"type":"integer","minimum":1,"maximum":1048576}},"required":["artifact"],"additionalProperties":false}),
+        output_schema: json!({"type":"object","properties":{"text":{"type":"string"},"offset":{"type":"integer"},"nextOffset":{"type":["integer","null"]},"totalBytes":{"type":"integer"}}}),
+    }
+}
+
 pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, AgenticError> {
     if !services.accepting_agentic() {
         return Err(AgenticError::new(
@@ -399,10 +409,16 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         .saturating_sub(other_bytes + run.retained_bytes)
         .min(MAX_RESULT_BYTES.saturating_sub(run.retained_bytes))
         .max(256);
+    let part = run.results.len() as u64 + 1;
     let value = super::output::bounded_to(
         value,
         run.max_bytes.saturating_sub(run.text_bytes).max(128),
         available,
+        &mut |text| {
+            services
+                .agentic_board
+                .spill(&run.id, part, text, run.project.as_deref())
+        },
     );
     run.text_bytes += super::output::text_bytes(&value);
     run.retained_bytes += value.to_string().len();
@@ -432,6 +448,12 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
             super::output::batch(
                 json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),
                 run.max_bytes,
+                // Part 0 is the batch as a whole; its steps count from 1.
+                &mut |text| {
+                    services
+                        .agentic_board
+                        .spill(&run.id, 0, text, run.project.as_deref())
+                },
             )
         } else {
             run.results.pop().unwrap_or(Value::Null)
@@ -579,6 +601,12 @@ fn native_call(
             &services.agentic_board,
             call.args.clone(),
             services.project_root().as_deref(),
+        );
+    }
+    if call.operation == "jobs.artifact" {
+        return super::job_store::read_artifact(
+            services.project_root().as_deref(),
+            call.args.clone(),
         );
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())

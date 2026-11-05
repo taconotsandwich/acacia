@@ -33,13 +33,11 @@ pub(crate) fn answer_off_thread(
     project: Option<PathBuf>,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    let cancels = request.api == "agentic.run"
-        && request
-            .arguments
-            .get("operation")
-            .and_then(EditorHostValue::as_str)
-            == Some("jobs.cancel");
-    if !cancels && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
+    let operation = (request.api == "agentic.run")
+        .then(|| request.arguments.get("operation")?.as_str())
+        .flatten();
+    let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact"));
+    if !direct && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
         return None;
     }
     if let Some(target) = &request.target {
@@ -53,7 +51,21 @@ pub(crate) fn answer_off_thread(
         }
         "agentic.session" => Ok(board.session(project)),
         _ => decode::<RunArguments>(request).and_then(|args| {
-            jobs::cancel_call(board, args.args.unwrap_or(Value::Null), project.as_deref())
+            let call = args.args.unwrap_or(Value::Null);
+            if operation == Some("jobs.cancel") {
+                return jobs::cancel_call(board, call, project.as_deref());
+            }
+            // A page is already bounded and belongs to no run, so it answers as a
+            // job that is already over.
+            let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
+            job_store::read_artifact(project.as_deref(), call).map(|page| {
+                json!(AgenticJob {
+                    job_id: artifact,
+                    status: AgenticJobStatus::Succeeded,
+                    cancellation_requested: false,
+                    result: Some(json!({"value":page})),
+                })
+            })
         }),
     }))
 }
@@ -149,6 +161,7 @@ fn descriptors(
         .map(|spec| (route_descriptor(spec), None))
         .collect();
     tools.push((jobs::cancel_descriptor(), None));
+    tools.push((jobs::artifact_descriptor(), None));
     let mut owners = services.rust_providers();
     if services.uses_managed_extensions() {
         owners.push(ExtensionProvider::CoreClr);
