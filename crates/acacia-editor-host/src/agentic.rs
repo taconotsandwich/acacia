@@ -10,10 +10,13 @@ use acacia_scripting_tools::{
 };
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 
+mod board;
 mod events;
 pub(crate) mod jobs;
 mod output;
+pub(crate) use board::Board;
 pub(crate) use events::Events;
 
 fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, AgenticError> {
@@ -22,37 +25,59 @@ fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, Agentic
         .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))
 }
 
+/// The requests any thread can answer from the board, however busy the session
+/// thread is. Nothing else is answered here.
+pub(crate) fn answer_off_thread(
+    board: &Board,
+    project: Option<PathBuf>,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    let cancels = request.api == "agentic.run"
+        && request
+            .arguments
+            .get("operation")
+            .and_then(EditorHostValue::as_str)
+            == Some("jobs.cancel");
+    if !cancels && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
+        return None;
+    }
+    if let Some(target) = &request.target {
+        if let Err(error) = board.validate_target(project.as_deref(), target) {
+            return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
+        }
+    }
+    Some(response(match request.api.as_str() {
+        "agentic.observe" => decode(request).and_then(|args| board.observe(args)),
+        "agentic.session" => Ok(board.session(project)),
+        _ => decode::<RunArguments>(request)
+            .and_then(|args| jobs::cancel_call(board, args.args.unwrap_or(Value::Null))),
+    }))
+}
+
 pub(crate) fn dispatch(
     services: &EditorServices,
     _metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    let result = match request.api.as_str() {
+    if let Some(response) =
+        answer_off_thread(&services.agentic_board, services.project_root(), request)
+    {
+        return Some(response);
+    }
+    Some(response(match request.api.as_str() {
         "agentic.list" => decode(request).and_then(|args| list(services, args)),
         "agentic.run" => decode(request).and_then(|args| jobs::submit(services, args)),
-        "agentic.observe" => decode::<ObserveArguments>(request).and_then(|args| {
-            let job = args
-                .job_id
-                .as_deref()
-                .map(|id| services.agentic_jobs.borrow().observe(id))
-                .transpose()?;
-            let mut value = services.agentic_events.borrow().observe(args)?;
-            if let Some(job) = job {
-                value["job"] = job;
-            }
-            Ok(value)
-        }),
-        "agentic.session" => Ok(
-            json!({"mode":if services.headless {"headless"} else {"live"},"project":services.project_root(),"session":services.agentic_events.borrow().id(),"pid":std::process::id()}),
-        ),
-        "agentic.stop" if services.headless => {
+        "agentic.stop" if services.agentic_board.headless() => {
             services.agentic_jobs.borrow_mut().cancel_all();
             services.agentic_stop.set(true);
             Ok(json!({"stopping":true}))
         }
         _ => return None,
-    };
-    Some(match result {
+    }))
+}
+
+fn response(result: Result<Value, AgenticError>) -> EditorHostResponse {
+    match result {
         Ok(value) => {
             let failed = value["failed"] == true;
             let mut response = EditorHostResponse::success(Some(EditorHostValue::from_json(value)));
@@ -70,7 +95,7 @@ pub(crate) fn dispatch(
             response.value = Some(EditorHostValue::from_json(json!({"error":error})));
             response
         }
-    })
+    }
 }
 
 /// C# tools, reached through the managed startup session.
@@ -112,7 +137,7 @@ fn descriptors(
     services: &EditorServices,
 ) -> Result<Vec<(AgenticToolDescriptor, Option<ExtensionProvider>)>, AgenticError> {
     let mut tools: Vec<_> = routes::route_specs()
-        .filter(|spec| !services.headless || spec.binding.host().is_some())
+        .filter(|spec| !services.agentic_board.headless() || spec.binding.host().is_some())
         .map(|spec| (route_descriptor(spec), None))
         .collect();
     tools.push((jobs::cancel_descriptor(), None));
@@ -185,23 +210,7 @@ pub(crate) fn validate_target(
     services: &EditorServices,
     target: &SessionTarget,
 ) -> Result<(), String> {
-    let mode = if services.headless {
-        "headless"
-    } else {
-        "live"
-    };
-    if target.session != services.agentic_events.borrow().id() || target.mode != mode {
-        return Err("The selected editor session changed; reconnect explicitly".into());
-    }
-    if let Some(expected) = &target.project {
-        let actual = services
-            .project_root()
-            .ok_or("The selected session has no open project")?;
-        if expected.canonicalize().map_err(|error| error.to_string())?
-            != actual.canonicalize().map_err(|error| error.to_string())?
-        {
-            return Err("The selected editor session has a different project open".into());
-        }
-    }
-    Ok(())
+    services
+        .agentic_board
+        .validate_target(services.project_root().as_deref(), target)
 }

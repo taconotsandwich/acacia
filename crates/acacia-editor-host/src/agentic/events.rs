@@ -3,6 +3,7 @@ use acacia_scripting_tools::AgenticError;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 
+#[derive(Debug)]
 pub(crate) struct Events {
     id: String,
     sequence: u64,

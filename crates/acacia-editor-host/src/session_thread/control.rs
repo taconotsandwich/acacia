@@ -8,8 +8,9 @@ impl SessionHandle {
     ///
     /// A host query is answered from the published snapshot on the connection's
     /// own thread, as [`Self::dispatch`] answers it, so it never waits behind a
-    /// command the session thread is busy with. Everything else, live queries
-    /// such as a rendered frame included, runs on the session thread.
+    /// command the session thread is busy with, and so are observing and
+    /// cancelling invocations. Everything else, live queries such as a rendered
+    /// frame included, runs on the session thread.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
         let mut control = crate::control::spawn(path, move |line, stop| {
@@ -41,6 +42,11 @@ impl SessionHandle {
     /// for a host-bound query.
     fn answer_snapshot_query(&self, line: &str) -> Option<String> {
         let request = acacia_editor_protocol::decode_request(line).ok()?;
+        if let Some(response) = self.answer_off_thread(&request) {
+            return Some(acacia_editor_protocol::encode_response_or_fallback(
+                &response,
+            ));
+        }
         let spec = route_spec(&request.api)?;
         if spec.kind != RouteKind::Query || !matches!(spec.binding, RouteBinding::Host(_)) {
             return None;
@@ -49,6 +55,19 @@ impl SessionHandle {
         Some(acacia_editor_protocol::encode_response_or_fallback(
             &response,
         ))
+    }
+
+    /// The reply to an invocation request any thread can answer.
+    pub(super) fn answer_off_thread(
+        &self,
+        request: &EditorHostRequest,
+    ) -> Option<EditorHostResponse> {
+        let project = self.read().snapshot.project_path.clone();
+        crate::agentic::answer_off_thread(
+            self.board.as_ref()?,
+            (!project.is_empty()).then(|| PathBuf::from(project)),
+            request,
+        )
     }
 
     fn post_control(&self, request: QueuedRequest) -> Result<(), String> {

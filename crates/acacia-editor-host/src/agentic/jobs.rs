@@ -51,13 +51,14 @@ impl Run {
     fn terminal(&self) -> bool {
         self.status.is_terminal()
     }
-    fn snapshot(&self) -> Value {
-        json!(AgenticJob {
+    /// The run as it stands now, handing over its result: the board keeps it.
+    fn posted(&mut self) -> AgenticJob {
+        AgenticJob {
             job_id: self.id.clone(),
             status: self.status,
             cancellation_requested: self.cancel,
-            result: self.result.clone()
-        })
+            result: self.result.take(),
+        }
     }
 }
 
@@ -113,38 +114,23 @@ impl Jobs {
         }
         Ok(forgotten)
     }
+}
 
-    pub(super) fn observe(&self, id: &str) -> Result<Value, AgenticError> {
-        self.runs
-            .values()
-            .find(|run| run.id == id)
-            .map(Run::snapshot)
-            .ok_or_else(|| {
-                AgenticError::new(
-                    "missing_job",
-                    "This session no longer retains that job; it may have expired",
-                )
-            })
+/// The job a `jobs.cancel` call names, stopped. Answers with that job's state.
+pub(super) fn cancel_call(board: &Board, args: Value) -> Result<Value, AgenticError> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct Cancel {
+        job_id: String,
     }
-
-    fn cancel(&mut self, id: &str) -> Result<Value, AgenticError> {
-        let run = self
-            .runs
-            .values_mut()
-            .find(|run| run.id == id)
-            .ok_or_else(|| {
-                AgenticError::new("missing_job", "This session no longer retains that job")
-            })?;
-        if !run.terminal() {
-            run.cancel = true;
-        }
-        Ok(run.snapshot())
-    }
+    let args: Cancel = serde_json::from_value(args)
+        .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+    board.cancel(&args.job_id)
 }
 
 pub(super) fn cancel_descriptor() -> AgenticToolDescriptor {
     AgenticToolDescriptor {
-        name: "jobs.cancel".into(), description: "Request cooperative cancellation of an invocation. Completed edits are retained; observe the job until terminal.".into(), kind: AgenticToolKind::Mutation,
+        name: "jobs.cancel".into(), description: "Request cooperative cancellation of an invocation, answering with that invocation's state. Completed edits are retained; observe the job until terminal.".into(), kind: AgenticToolKind::Mutation,
         input_schema: json!({"type":"object","properties":{"jobId":{"type":"string"}},"required":["jobId"],"additionalProperties":false}),
         output_schema: json!({"type":"object"}),
     }
@@ -197,6 +183,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         ));
     }
     for (id, label) in jobs.trim(1)? {
+        services.agentic_board.forget(&label);
         services
             .session()
             .borrow_mut()
@@ -204,13 +191,13 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     jobs.next += 1;
     let sequence = jobs.next;
-    let id = format!("{}:{sequence}", services.agentic_events.borrow().id());
+    let id = format!("{}:{sequence}", services.agentic_board.events().id());
     let panel_id = services.session().borrow_mut().enqueue_job_request(
         EditorJobRequest::new(EditorJobKind::Custom("Agentic".into()), &id)
             .with_operation(EditorJobOperation::Background),
     );
     services.session().borrow_mut().start_job(panel_id);
-    let run = Run {
+    let mut run = Run {
         id,
         panel_id,
         project: services.project_root(),
@@ -227,7 +214,9 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         cancel: false,
         result: None,
     };
-    let value = run.snapshot();
+    let posted = run.posted();
+    let value = json!(posted);
+    services.agentic_board.post(posted);
     jobs.runs.insert(sequence, run);
     Ok(value)
 }
@@ -261,12 +250,14 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
             .borrow_mut()
             .clone_from(&run.project);
         advance(services, metrics, &mut run);
+        services.agentic_board.post(run.posted());
         services.agentic_jobs.borrow_mut().runs.insert(key, run);
     }
     if let Ok(forgotten) = services.agentic_jobs.borrow_mut().trim(0) {
         if !forgotten.is_empty() {
             let mut session = services.session().borrow_mut();
             for (id, label) in forgotten {
+                services.agentic_board.forget(&label);
                 session.forget_finished_job(id, &label);
             }
             session.publish_snapshot();
@@ -275,7 +266,7 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
 }
 
 fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) {
-    if services.agentic_stopping() {
+    if services.agentic_stopping() || services.agentic_board.cancel_requested(&run.id) {
         run.cancel = true;
     }
     let panel = services
@@ -376,7 +367,7 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     run.text_bytes += super::output::text_bytes(&value);
     run.retained_bytes += value.to_string().len();
     run.results.push(value);
-    services.agentic_events.borrow_mut().push(
+    services.agentic_board.events().push(
         "operation.completed",
         json!({"jobId":run.id,"step":run.results.len(),"success":error.is_none()}),
     );
@@ -422,8 +413,8 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
             }
         }
         services
-            .agentic_events
-            .borrow_mut()
+            .agentic_board
+            .events()
             .push("job.completed", json!({"jobId":run.id,"status":run.status}));
     } else if same_project {
         let total = run.results.len() + run.calls.len();
@@ -515,14 +506,7 @@ fn native_call(
     call: &AgenticCall,
 ) -> Result<Value, AgenticError> {
     if call.operation == "jobs.cancel" {
-        #[derive(serde::Deserialize)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        struct Cancel {
-            job_id: String,
-        }
-        let args: Cancel = serde_json::from_value(call.args.clone())
-            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
-        return services.agentic_jobs.borrow_mut().cancel(&args.job_id);
+        return cancel_call(&services.agentic_board, call.args.clone());
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| AgenticError::new("invalid_arguments", error))?;

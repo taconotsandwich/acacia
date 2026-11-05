@@ -140,6 +140,8 @@ enum SessionMessage {
 #[derive(Clone, Debug)]
 pub struct SessionHandle {
     queries: SnapshotQueryRouter,
+    /// Where a session with services shows its invocations to any thread.
+    board: Option<Arc<crate::agentic::Board>>,
     commands: Arc<Mutex<Sender<SessionMessage>>>,
     feed: Arc<SessionFeed>,
     #[cfg(feature = "test-support")]
@@ -161,6 +163,9 @@ impl SessionHandle {
 
     /// [`Self::dispatch`], keeping the refresh hints the answer carries.
     pub fn dispatch_reply(&self, request: EditorHostRequest) -> SessionReply {
+        if let Some(response) = self.answer_off_thread(&request) {
+            return SessionReply::new(response);
+        }
         match self.queries.dispatch(&request) {
             Some(response) => SessionReply::new(response),
             None => self.run_state(move |state| state.dispatch(request)),
@@ -449,13 +454,13 @@ impl SessionThread {
         let thread = std::thread::Builder::new()
             .name(SESSION_THREAD_NAME.to_string())
             .spawn(move || serve(constructor, ready, messages, served))?;
-        let Ok(snapshots) = started.recv() else {
+        let Ok(started) = started.recv() else {
             // The only way the handshake fails is an unwind in `constructor`.
             let _ = thread.join();
             return Err(SessionThreadError::Construction);
         };
-        let snapshots = match snapshots {
-            Ok(snapshots) => snapshots,
+        let (snapshots, board) = match started {
+            Ok(started) => started,
             Err(error) => {
                 let _ = thread.join();
                 return Err(SessionThreadError::Initialization(error));
@@ -464,6 +469,7 @@ impl SessionThread {
         Ok(Self {
             handle: SessionHandle {
                 queries: SnapshotQueryRouter::new(snapshots),
+                board,
                 commands: Arc::new(Mutex::new(commands)),
                 feed,
                 #[cfg(feature = "test-support")]
@@ -498,11 +504,15 @@ impl Drop for SessionThread {
     }
 }
 
+/// What the spawner waits on: the snapshots to read, and the board of a session
+/// with services.
+type SessionReady = (SnapshotHandle, Option<Arc<crate::agentic::Board>>);
+
 /// The session thread's whole life: build the session, publish the handle the
 /// spawner waits on, serve messages and tick, drop the session here.
 fn serve<F>(
     constructor: F,
-    ready: Sender<Result<SnapshotHandle, String>>,
+    ready: Sender<Result<SessionReady, String>>,
     messages: Receiver<SessionMessage>,
     feed: Arc<SessionFeed>,
 ) where
@@ -518,7 +528,10 @@ fn serve<F>(
     let snapshots = session.with_session(|session| session.snapshot_handle());
     let mut pump = Pump::new(feed, snapshots.clone());
     let mut stopping = false;
-    if ready.send(Ok(snapshots.clone())).is_err() {
+    let board = session
+        .services()
+        .map(|services| services.agentic_board.clone());
+    if ready.send(Ok((snapshots.clone(), board))).is_err() {
         return;
     }
     loop {

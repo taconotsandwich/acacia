@@ -9,6 +9,7 @@ use std::rc::Rc;
 mod baking;
 mod following;
 mod importing;
+mod off_thread;
 
 #[agentic_tool(
     "fixture.agentic.create",
@@ -177,8 +178,8 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
         SessionThread::spawn_services(move || {
             let mut state = EditorState::default();
             state.new_world("assets/worlds/main.acacia");
-            let mut services = EditorServices::headless(EditorSession::from_state(state))?;
-            services.headless = headless;
+            let services = EditorServices::headless(EditorSession::from_state(state))?;
+            services.agentic_board.set_headless(headless);
             Ok(services)
         })
         .unwrap()
@@ -333,7 +334,8 @@ fn cancellation_and_reload_stop_pending_work_without_applying_later_batch_steps(
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
     assert_eq!(
         finish(&services, serde_json::to_value(cancel.value).unwrap())["status"],
-        "succeeded"
+        "cancelled",
+        "cancelling answers with the job it cancelled"
     );
     let pending = invoke(
         &services,
@@ -455,12 +457,19 @@ fn async_work_advances_without_frames_or_an_outstanding_client_request() {
         assert!(std::time::Instant::now() < deadline);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let response = handle.dispatch(
-        acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id})).unwrap(),
-    );
-    assert_eq!(
-        serde_json::to_value(response.value).unwrap()["job"]["status"],
-        "succeeded"
-    );
+    // The job is posted just after the step that made the node.
+    loop {
+        let response = handle.dispatch(
+            acacia_editor_protocol::agentic::request("agentic.observe", json!({"jobId":id}))
+                .unwrap(),
+        );
+        let job = serde_json::to_value(response.value).unwrap()["job"].clone();
+        if job["status"] == "succeeded" {
+            break;
+        }
+        assert_eq!(job["status"], "running", "{job}");
+        assert!(std::time::Instant::now() < deadline, "{job}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
     owner.stop().unwrap();
 }

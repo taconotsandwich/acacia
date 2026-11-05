@@ -51,11 +51,10 @@ pub struct EditorServiceInputs {
 }
 
 pub struct EditorServices {
-    pub(crate) agentic_events: RefCell<crate::agentic::Events>,
+    pub(crate) agentic_board: std::sync::Arc<crate::agentic::Board>,
     pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
     pub(crate) agentic_pumping: Cell<bool>,
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
-    pub(crate) headless: bool,
     pub(crate) agentic_stop: Cell<bool>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
@@ -134,7 +133,7 @@ impl EditorServices {
                 ViewportRenderer::new(1, 1)
             }
         };
-        let mut services = Self::new(EditorServiceInputs {
+        let services = Self::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(session)),
             managed_editor: Rc::default(),
             dock: DockState::new(),
@@ -146,7 +145,7 @@ impl EditorServices {
             thumbnail_renderer: renderer(),
             logs,
         })?;
-        services.headless = true;
+        services.agentic_board.set_headless(true);
         Ok(services)
     }
 
@@ -178,11 +177,10 @@ impl EditorServices {
         let play_presentation =
             PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
-            agentic_events: RefCell::default(),
+            agentic_board: Default::default(),
             agentic_jobs: RefCell::default(),
             agentic_pumping: Cell::new(false),
             agentic_project: RefCell::default(),
-            headless: false,
             agentic_stop: Cell::new(false),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
@@ -248,8 +246,8 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
-        self.agentic_events
-            .borrow_mut()
+        self.agentic_board
+            .events()
             .sample(&self.session.borrow().snapshot());
     }
 
