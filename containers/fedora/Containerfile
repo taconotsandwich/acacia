@@ -1,4 +1,4 @@
-# The acacia development image: Fedora 44 on x86_64, where the workspace's
+# The acacia development image: Fedora 45 on x86_64, where the workspace's
 # Linux side builds and tests. It holds the package list next to this file,
 # the Rust toolchain rust-toolchain.toml pins with every target, the dotnet
 # SDK global.json pins, and every tool .config/nextest.toml and
@@ -48,7 +48,7 @@
 # a pin change leaves every other stage cached. packages.list is packages.txt
 # without its comments and blank lines, so a comment edit leaves the package
 # layer cached. image.env records every version for /etc/acacia-image.env.
-FROM docker.io/library/fedora:44 AS pins
+FROM docker.io/library/fedora:45 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN if [ "$(uname -m)" != x86_64 ]; then echo "this image is x86_64 only, not $(uname -m)" >&2; exit 1; fi
 COPY .config/dev-tools.toml .config/nextest.toml containers/fedora/packages.txt \
@@ -171,7 +171,7 @@ RUN set -eu \
 
 # What the tool stages need beyond the base image: gcc links cargo install's
 # builds, and unzip opens the Android and browser zips.
-FROM docker.io/library/fedora:44 AS base
+FROM docker.io/library/fedora:45 AS base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False gcc unzip
@@ -437,7 +437,7 @@ RUN --mount=type=cache,id=acacia-cargo-registry,target=/opt/cargo/registry,shari
     && cp -a "$kani_rustup/update-hashes/$name" /out/rustup/update-hashes/ \
     && rm -rf /tmp/acacia
 
-FROM docker.io/library/fedora:44
+FROM docker.io/library/fedora:45
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
