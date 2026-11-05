@@ -17,10 +17,11 @@ use super::super::instrument_edit::{
     KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS,
     apply_click, apply_text, dependency_rows, instrument_kind,
 };
-use super::super::programmer::{Audition, AuditionPlan, AuditionState, AuditionWorker, Output};
+use super::super::programmer::{Audition, AuditionPlan, AuditionState, AuditionWorker};
 use super::super::references::{reference_problem, started_references};
 use super::super::variants::*;
 use super::{EVENT, Runtime, SEED, authored, parse, wav};
+use crate::preview::PreviewOutput;
 
 const CYCLE: &str = "event reference cycle";
 
@@ -489,7 +490,13 @@ fn pump_until(audition: &mut Audition, done: impl Fn(&AuditionState) -> bool) ->
 }
 
 fn audition(clip: Option<&Path>) -> Audition {
-    Audition::start(programmer(), AudioConfig::default(), clip, Output::Manual).unwrap()
+    Audition::start(
+        programmer(),
+        AudioConfig::default(),
+        clip,
+        PreviewOutput::Manual,
+    )
+    .unwrap()
 }
 
 fn sound_file(folder: &tempfile::TempDir, frames: u32) -> std::path::PathBuf {
@@ -563,7 +570,7 @@ fn a_clip_that_is_no_sound_fails_before_anything_plays() {
         programmer(),
         AudioConfig::default(),
         Some(Path::new("line.txt")),
-        Output::Manual,
+        PreviewOutput::Manual,
     )
     .err()
     .unwrap();
@@ -575,7 +582,7 @@ fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
         definition: programmer(),
         config: AudioConfig::default(),
         clip,
-        output: Output::Manual,
+        output: PreviewOutput::Manual,
     }
 }
 

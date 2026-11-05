@@ -10,6 +10,8 @@ mod blend;
 mod instrument;
 #[path = "audio_event/played_layers.rs"]
 mod played_layers;
+#[path = "audio_event/played_programmer.rs"]
+mod played_programmer;
 #[path = "audio_event/played_sequence.rs"]
 mod played_sequence;
 #[path = "audio_event/played_switch.rs"]

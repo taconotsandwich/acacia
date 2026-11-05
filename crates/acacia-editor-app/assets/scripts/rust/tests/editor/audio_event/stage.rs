@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio_editor::audio::{
-    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlugin,
-    AudioState, AudioVoiceInspection, Quantization,
+    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec,
+    AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer,
+    AudioNotice, AudioPlugin, AudioState, AudioVoiceInspection, Quantization,
 };
 use acacia_audio_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
@@ -222,6 +222,37 @@ impl Stage {
             self.voices().len() == voices
         });
         assert!(held, "wanted {voices} voices, have {:?}", self.voices());
+    }
+
+    /// Run frames until the programmer instrument `id` has asked for its sound.
+    pub(in crate::audio_authoring) fn await_programmer_request(&mut self, id: AudioEventId) {
+        let asked = (0..1000).any(|_| {
+            self.app.update();
+            std::thread::sleep(Duration::from_millis(1));
+            self.app
+                .world
+                .read_events::<AudioNotice>()
+                .is_some_and(|notices| {
+                    notices.iter().any(|notice| {
+                        matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if *event == id)
+                    })
+                })
+        });
+        assert!(asked, "the instrument never asked for its sound");
+    }
+
+    /// Answer the request of `id` with the bank's sound `name`.
+    pub(in crate::audio_authoring) fn answer_programmer(&mut self, id: AudioEventId, name: &str) {
+        let clip = self
+            .app
+            .world
+            .resource::<AudioState>()
+            .banks()
+            .asset::<AudioClip>(self.bank, name)
+            .unwrap()
+            .get()
+            .unwrap();
+        self.events().set_programmer_clip(id, &clip).unwrap();
     }
 
     pub(in crate::audio_authoring) fn voices(&self) -> Vec<AudioVoiceInspection> {

@@ -17,15 +17,13 @@ use acacia_app::App;
 use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition,
-    AudioEventId, AudioEvents, AudioNotice, AudioOutputMode, AudioPlugin, AudioState, EventState,
-    Fade, Quantization, switch_audio_output_mode,
+    AudioEventId, AudioEvents, AudioNotice, AudioState, EventState, Fade, Quantization,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
-use acacia_loader::AssetLoaderPlugin;
 
 use crate::document::MIXER_SETTINGS_PATH;
-use crate::preview::codec_of;
+use crate::preview::{PreviewOutput, codec_of, preview_output};
 
 use super::references::referenced_asset;
 
@@ -35,14 +33,6 @@ const TICK: Duration = Duration::from_millis(20);
 const STOP_WAIT: Duration = Duration::from_secs(2);
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
-
-/// Where an audition renders once it has a sound.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Output {
-    Device,
-    /// No device: the engine renders at the pace of one and drops the result.
-    Manual,
-}
 
 /// What an audition has come to.
 #[derive(Clone, Debug, PartialEq)]
@@ -122,21 +112,16 @@ impl Audition {
         definition: AudioEventDefinition,
         config: AudioConfig,
         clip: Option<&Path>,
-        output: Output,
+        output: PreviewOutput,
     ) -> Result<Self, String> {
-        let mut app = App::new();
-        app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(config);
-        app.add_plugin(AudioPlugin::without_output());
+        let mut app = output.engine(config);
         let clip = clip.map(|file| load_clip(&app, file)).transpose()?;
         // A request nothing can answer has nothing to play, so no device opens.
         let mut silent = None;
-        if clip.is_some() && output == Output::Device {
-            silent = switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)
-                .err()
-                .map(|error| error.to_string());
+        if clip.is_some() {
+            silent = output.open(&mut app).err().map(|error| error.to_string());
         }
-        let manual = clip.is_none() || output == Output::Manual || silent.is_some();
+        let manual = clip.is_none() || output == PreviewOutput::Manual || silent.is_some();
         let event = {
             let events = app.world.resource_mut::<AudioEvents>();
             let event = events
@@ -248,7 +233,7 @@ pub(super) struct AuditionPlan {
     pub(super) definition: AudioEventDefinition,
     pub(super) config: AudioConfig,
     pub(super) clip: Option<PathBuf>,
-    pub(super) output: Output,
+    pub(super) output: PreviewOutput,
 }
 
 /// The thread of one audition, from the panel's side. Dropping it ends the
@@ -397,7 +382,7 @@ impl ProgrammerPreview {
             definition,
             config,
             clip,
-            output: Output::Device,
+            output: preview_output(),
         };
         match AuditionWorker::spawn(plan, playing) {
             Ok(worker) => Ok(Self {
