@@ -10,7 +10,9 @@ use acacia_editor_rs::{CurveEdit, UiAction};
 use crate::document::{AudioPanel, CurveOutcome, Diagnostic, PanelHost, action_text, audio_panel};
 use crate::event::{EVENT_DATA_TYPE, instrument_kind};
 
-use super::fields::{edit_event, error, holds_voices, number, refusal, show_part};
+use super::fields::{
+    edit_event, error, holds_voices, may_hold_timeline, number, refusal, show_part,
+};
 use super::marker_strip::{MarkerStrip, marker_curve, write_points};
 use super::timeline_rows::{
     actions_text, loop_text, markers_text, parse_actions, parse_loop, parse_markers, parse_regions,
@@ -56,20 +58,6 @@ audio_panel! {
     make: || Box::new(TimelinePanel::default()),
 }
 
-/// An event without voices of its own holds no timeline: the runtime refuses one.
-fn may_edit(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
-    if holds_voices(&event.instrument) {
-        return Ok(());
-    }
-    Err(error(
-        "timeline",
-        format!(
-            "A {} instrument holds no timeline of its own.",
-            instrument_kind(&event.instrument)
-        ),
-    ))
-}
-
 /// Whether the instrument has audio to play at a tempo.
 fn stretches(instrument: &Instrument) -> bool {
     !matches!(
@@ -99,19 +87,19 @@ pub(super) fn apply_text(
 ) -> Result<(), Diagnostic> {
     match id {
         MARKERS => {
-            may_edit(event)?;
+            may_hold_timeline(event)?;
             event.timeline.markers = parse_markers(text)?;
         }
         REGIONS => {
-            may_edit(event)?;
+            may_hold_timeline(event)?;
             event.timeline.regions = parse_regions(text)?;
         }
         LOOP => {
-            may_edit(event)?;
+            may_hold_timeline(event)?;
             event.timeline.loop_region = parse_loop(text)?;
         }
         ACTIONS => {
-            may_edit(event)?;
+            may_hold_timeline(event)?;
             event.timeline.actions = parse_actions(text)?;
         }
         TEMPO => {
@@ -140,7 +128,7 @@ fn quality_of(id: &str) -> Option<TimeStretchQuality> {
 /// The press of a button. Processing quality belongs to the leaf events.
 pub(super) fn apply_click(event: &mut AudioEventDefinition, id: &str) -> Result<(), Diagnostic> {
     if let Some(quality) = quality_of(id) {
-        may_edit(event)?;
+        may_hold_timeline(event)?;
         event.time_stretch.quality = quality;
     }
     Ok(())
@@ -158,7 +146,9 @@ fn quality_text(quality: TimeStretchQuality) -> &'static str {
 /// refuse, and why the strip is.
 fn note_text(event: &AudioEventDefinition, strip: Option<String>) -> String {
     let lines = [
-        may_edit(event).err().map(|refused| refused.message),
+        may_hold_timeline(event)
+            .err()
+            .map(|refused| refused.message),
         Some(refusal(event)).filter(|reason| !reason.is_empty()),
         strip.map(|reason| format!("These markers stay in their rows: {reason}.")),
     ];

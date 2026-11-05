@@ -1,0 +1,52 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      .music-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+      .music-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
+      .music-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .music-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
+      .music-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-music-segment" class="music-scroll">
+      <div class="music-body">
+        <div id="audio-doc-chrome" class="music-row">
+          <label id="audio-doc-title"></label>
+          <label id="audio-doc-status"></label>
+          <button id="audio-doc-save">Save</button>
+          <button id="audio-doc-reload">Reload</button>
+          <button id="audio-doc-undo">Undo</button>
+          <button id="audio-doc-redo">Redo</button>
+          <button id="audio-doc-next-panel">Next Panel</button>
+          <button id="audio-doc-close">Close</button>
+          <label id="audio-doc-diagnostics" class="music-text"></label>
+        </div>
+        <label>Segment</label>
+        <label id="segment-note" class="music-text"></label>
+        <div id="segment-part-fields" class="music-part">
+          <label>Cues: seconds, or on the local grid: bar n, beat n, or bar n beat m, each counted from one</label>
+          <label>Entry: where a transition into this event lands</label>
+          <input id="segment-entry" />
+          <label>Exit: where an exit-synced transition leaves. Empty is the end of the loop or the clip</label>
+          <input id="segment-exit" />
+          <label>Local grid</label>
+          <label id="segment-grid" class="music-text"></label>
+          <button id="segment-grid-on">Use a local grid</button>
+          <div id="segment-part-tempo" class="music-part">
+            <label>Beats per minute</label>
+            <input id="segment-bpm" />
+            <label>Beats per bar</label>
+            <input id="segment-beats-per-bar" />
+            <label>Beat unit</label>
+            <input id="segment-beat-unit" />
+            <label>Seconds from the clip start to the first beat</label>
+            <input id="segment-offset" />
+            <button id="segment-grid-off">Follow the shared beat clock</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -157,7 +157,7 @@ fn a_saved_transition_fires_only_where_its_region_and_conditions_allow() {
 }
 
 /// Every instrument, with what the runtime reads about each.
-fn every_instrument() -> Vec<Instrument> {
+pub(super) fn every_instrument() -> Vec<Instrument> {
     let clips = || vec!["one".to_owned()];
     let continuous = Some(SequenceSettings {
         mode: SequenceMode::Continuous,

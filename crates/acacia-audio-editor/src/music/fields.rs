@@ -8,6 +8,7 @@ use acacia_audio::{
 };
 
 use crate::document::{Diagnostic, PanelHost};
+use crate::event::instrument_kind;
 
 pub(super) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(Some(field), message)
@@ -172,6 +173,20 @@ pub(super) fn holds_voices(instrument: &Instrument) -> bool {
             | Instrument::Layered { .. }
             | Instrument::Programmer { .. }
     )
+}
+
+/// An event without voices of its own holds no timeline: the runtime refuses one.
+pub(super) fn may_hold_timeline(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
+    if holds_voices(&event.instrument) {
+        return Ok(());
+    }
+    Err(error(
+        "timeline",
+        format!(
+            "A {} instrument holds no timeline of its own.",
+            instrument_kind(&event.instrument)
+        ),
+    ))
 }
 
 /// Whether the event plays a clip timeline of its own to transition within, as

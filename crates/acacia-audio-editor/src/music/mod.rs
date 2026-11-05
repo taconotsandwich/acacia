@@ -2,6 +2,7 @@
 
 mod fields;
 mod marker_strip;
+mod segment;
 mod timeline;
 mod timeline_rows;
 mod transition_rows;
