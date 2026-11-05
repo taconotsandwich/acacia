@@ -150,10 +150,12 @@ impl WgpuDevice {
             .buffers
             .iter()
             .zip(&vertex_attributes)
-            .map(|(buffer, attributes)| wgpu::VertexBufferLayout {
-                array_stride: buffer.array_stride,
-                step_mode: vertex_step_mode(buffer.step_mode),
-                attributes,
+            .map(|(buffer, attributes)| {
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: buffer.array_stride,
+                    step_mode: vertex_step_mode(buffer.step_mode),
+                    attributes,
+                })
             })
             .collect();
         let vertex_constants = vertex_stage.constants();

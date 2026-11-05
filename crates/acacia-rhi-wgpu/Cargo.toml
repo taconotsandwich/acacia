@@ -11,7 +11,7 @@ submit-validation = []
 
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
-naga = { version = "=29.0.4", features = ["wgsl-in"] }
+naga = { version = "=30.0.1", features = ["wgsl-in"] }
 parking_lot.workspace = true
 unicode-ident = "=1.0.27"
 
