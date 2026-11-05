@@ -6,6 +6,8 @@ pub(crate) use crate::test_support::{
     catalog_step, fixture_inventory, fixture_target, fixture_test, gated_module, owned,
 };
 
+#[path = "animation_gate.rs"]
+mod animation_gate;
 #[path = "behavior_gate.rs"]
 mod behavior_gate;
 #[path = "bin_uplift/mod.rs"]
