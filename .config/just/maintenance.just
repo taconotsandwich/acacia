@@ -6,9 +6,10 @@ fmt:
 deny *args:
     @env -u CARGO_PKG_NAME cargo deny check "$@"
 
-# Find unused Cargo dependencies.
+# Find unused Cargo dependencies. Named paths keep the scan out of nested
+# worktrees, whose manifests are not part of this checkout.
 machete:
-    @env -u CARGO_PKG_NAME cargo machete
+    @env -u CARGO_PKG_NAME cargo machete ./Cargo.toml crates samples
 
 # Check that every committed Cargo.lock still matches its manifest. Cargo
 # resolves each one offline from the local index under --locked, so a lock
