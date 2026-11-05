@@ -75,13 +75,16 @@ pub enum AgenticJobStatus {
     /// Cancelled, but it ignored that past its grace period. Its work may still
     /// be running; the session no longer waits for it.
     Abandoned,
+    /// Its session ended before it did. Nothing resumes it, so the edits it made
+    /// are all it will ever make; check them before running it again.
+    Interrupted,
 }
 
 impl AgenticJobStatus {
     pub fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Succeeded | Self::Failed | Self::Cancelled | Self::Abandoned
+            Self::Succeeded | Self::Failed | Self::Cancelled | Self::Abandoned | Self::Interrupted
         )
     }
 }

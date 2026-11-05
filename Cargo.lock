@@ -1288,6 +1288,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-engine-packages",
  "acacia-environment",
+ "acacia-file-lock",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",

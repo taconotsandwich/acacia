@@ -14,6 +14,7 @@ use std::path::PathBuf;
 
 mod board;
 mod events;
+mod job_store;
 pub(crate) mod jobs;
 mod output;
 pub(crate) use board::Board;
@@ -47,10 +48,13 @@ pub(crate) fn answer_off_thread(
         }
     }
     Some(response(match request.api.as_str() {
-        "agentic.observe" => decode(request).and_then(|args| board.observe(args)),
+        "agentic.observe" => {
+            decode(request).and_then(|args| board.observe(args, project.as_deref()))
+        }
         "agentic.session" => Ok(board.session(project)),
-        _ => decode::<RunArguments>(request)
-            .and_then(|args| jobs::cancel_call(board, args.args.unwrap_or(Value::Null))),
+        _ => decode::<RunArguments>(request).and_then(|args| {
+            jobs::cancel_call(board, args.args.unwrap_or(Value::Null), project.as_deref())
+        }),
     }))
 }
 

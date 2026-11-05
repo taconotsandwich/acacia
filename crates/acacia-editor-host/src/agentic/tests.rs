@@ -10,6 +10,7 @@ mod abandoning;
 mod baking;
 mod following;
 mod importing;
+mod job_records;
 mod off_thread;
 pub(super) use abandoning::Stubbed;
 

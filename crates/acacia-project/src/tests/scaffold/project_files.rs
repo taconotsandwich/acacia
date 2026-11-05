@@ -84,6 +84,10 @@ fn default_template_copies_only_the_3d_minimal_project() {
         "scaffold must ignore the one tree every import byproduct lands in"
     );
     assert!(
+        ignore.lines().any(|line| line == "/.acacia/"),
+        "scaffold must ignore the running editor's sessions and job records"
+    );
+    assert!(
         !ignore.lines().any(|line| line.contains("imports")),
         "the tracked import baseline must stay committable in full"
     );

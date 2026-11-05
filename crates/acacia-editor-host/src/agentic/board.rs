@@ -1,4 +1,4 @@
-use super::Events;
+use super::{job_store, job_store::JobStore, Events};
 use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionTarget};
 use acacia_scripting_tools::AgenticError;
 use serde_json::{json, Value};
@@ -25,6 +25,7 @@ pub(crate) struct Board {
     headless: AtomicBool,
     events: Mutex<Events>,
     jobs: Mutex<BTreeMap<String, AgenticJob>>,
+    store: Mutex<Option<JobStore>>,
 }
 
 impl Board {
@@ -65,25 +66,63 @@ impl Board {
     }
 
     /// Show `job` as it stands now, keeping a cancellation another thread set
-    /// and a result posted earlier.
-    pub(super) fn post(&self, job: AgenticJob) {
-        let mut jobs = self.jobs();
-        match jobs.get_mut(&job.job_id) {
-            Some(posted) => {
-                posted.status = job.status;
-                posted.cancellation_requested |= job.cancellation_requested;
-                if job.result.is_some() {
-                    posted.result = job.result;
+    /// and a result posted earlier, and record it in `project` when it changed.
+    pub(super) fn post(&self, job: AgenticJob, project: Option<&Path>) {
+        let changed = {
+            let mut jobs = self.jobs();
+            match jobs.get_mut(&job.job_id) {
+                Some(posted) => {
+                    let changed = posted.status != job.status
+                        || job.result.is_some()
+                        || (job.cancellation_requested && !posted.cancellation_requested);
+                    posted.status = job.status;
+                    posted.cancellation_requested |= job.cancellation_requested;
+                    if job.result.is_some() {
+                        posted.result = job.result;
+                    }
+                    changed.then(|| posted.clone())
+                }
+                None => {
+                    jobs.insert(job.job_id.clone(), job.clone());
+                    Some(job)
                 }
             }
-            None => {
-                jobs.insert(job.job_id.clone(), job);
-            }
+        };
+        if let Some(job) = changed {
+            self.record(&job, project);
+        }
+    }
+
+    /// Losing a record costs a later reader the answer, and no more, so the work
+    /// carries on whatever the disk says.
+    fn record(&self, job: &AgenticJob, project: Option<&Path>) {
+        let Some(project) = project else {
+            return;
+        };
+        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
+        let result = match store.as_ref().filter(|store| store.serves(project)) {
+            Some(store) => store.write(job),
+            None => JobStore::open(project, self.events().id()).and_then(|opened| {
+                opened.write(job)?;
+                *store = Some(opened);
+                Ok(())
+            }),
+        };
+        if let Err(error) = result {
+            tracing::warn!(%error, job = job.job_id, "Cannot record an editor job");
         }
     }
 
     pub(super) fn forget(&self, id: &str) {
         self.jobs().remove(id);
+        if let Some(store) = self
+            .store
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            store.remove(id);
+        }
     }
 
     pub(super) fn cancel_requested(&self, id: &str) -> bool {
@@ -93,29 +132,53 @@ impl Board {
     }
 
     /// Ask for a job to stop. Answers with the job's state: it stops at its next
-    /// step, so a caller observes it until terminal.
-    pub(super) fn cancel(&self, id: &str) -> Result<Value, AgenticError> {
-        let mut jobs = self.jobs();
-        let job = jobs.get_mut(id).ok_or_else(|| {
-            AgenticError::new("missing_job", "This session no longer retains that job")
-        })?;
-        if !job.status.is_terminal() {
-            job.cancellation_requested = true;
+    /// step, so a caller observes it until terminal. A job another session left
+    /// in `project` is only reported.
+    pub(super) fn cancel(&self, id: &str, project: Option<&Path>) -> Result<Value, AgenticError> {
+        let cancelled = {
+            let mut jobs = self.jobs();
+            jobs.get_mut(id).map(|job| {
+                let cancels = !job.status.is_terminal() && !job.cancellation_requested;
+                job.cancellation_requested |= !job.status.is_terminal();
+                (job.clone(), cancels)
+            })
+        };
+        match cancelled {
+            Some((job, cancels)) => {
+                if cancels {
+                    self.record(&job, project);
+                }
+                Ok(json!(job))
+            }
+            None => project
+                .and_then(|project| job_store::read(project, id))
+                .map(|job| json!(job))
+                .ok_or_else(|| {
+                    AgenticError::new("missing_job", "This session no longer retains that job")
+                }),
         }
-        Ok(json!(job))
     }
 
-    pub(super) fn observe(&self, args: ObserveArguments) -> Result<Value, AgenticError> {
+    pub(super) fn observe(
+        &self,
+        args: ObserveArguments,
+        project: Option<&Path>,
+    ) -> Result<Value, AgenticError> {
         let job = args
             .job_id
             .as_deref()
             .map(|id| {
-                self.jobs().get(id).map(|job| json!(job)).ok_or_else(|| {
-                    AgenticError::new(
-                        "missing_job",
-                        "This session no longer retains that job; it may have expired",
-                    )
-                })
+                self.jobs()
+                    .get(id)
+                    .cloned()
+                    .or_else(|| project.and_then(|project| job_store::read(project, id)))
+                    .map(|job| json!(job))
+                    .ok_or_else(|| {
+                        AgenticError::new(
+                            "missing_job",
+                            "This session no longer retains that job; it may have expired",
+                        )
+                    })
             })
             .transpose()?;
         let mut value = self.events().observe(args)?;

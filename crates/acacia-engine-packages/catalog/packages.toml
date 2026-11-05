@@ -59,7 +59,7 @@ editor_runtime_features = ["editor-package-acacia-editor"]
 editor_app_features = ["editor-package-acacia-editor"]
 editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/editor-host", "acacia-editor?/editor-package-acacia-editor", "acacia-editor-manifest?/editor-package-acacia-editor", "acacia-editor-host?/editor-package-acacia-editor"]
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs"]
-editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
+editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-file-lock", "dep:acacia-scripting-tools", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
 
 [[packages]]
 id = "acacia-input"

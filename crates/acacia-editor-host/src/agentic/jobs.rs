@@ -143,7 +143,11 @@ impl Jobs {
 }
 
 /// The job a `jobs.cancel` call names, stopped. Answers with that job's state.
-pub(super) fn cancel_call(board: &Board, args: Value) -> Result<Value, AgenticError> {
+pub(super) fn cancel_call(
+    board: &Board,
+    args: Value,
+    project: Option<&std::path::Path>,
+) -> Result<Value, AgenticError> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
     struct Cancel {
@@ -151,7 +155,7 @@ pub(super) fn cancel_call(board: &Board, args: Value) -> Result<Value, AgenticEr
     }
     let args: Cancel = serde_json::from_value(args)
         .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
-    board.cancel(&args.job_id)
+    board.cancel(&args.job_id, project)
 }
 
 pub(super) fn cancel_descriptor() -> AgenticToolDescriptor {
@@ -244,7 +248,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     };
     let posted = run.posted();
     let value = json!(posted);
-    services.agentic_board.post(posted);
+    services.agentic_board.post(posted, run.project.as_deref());
     jobs.runs.insert(sequence, run);
     Ok(value)
 }
@@ -278,7 +282,8 @@ pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
             .borrow_mut()
             .clone_from(&run.project);
         advance(services, metrics, &mut run);
-        services.agentic_board.post(run.posted());
+        let posted = run.posted();
+        services.agentic_board.post(posted, run.project.as_deref());
         services.agentic_jobs.borrow_mut().runs.insert(key, run);
     }
     if let Ok(forgotten) = services.agentic_jobs.borrow_mut().trim(0) {
@@ -570,7 +575,11 @@ fn native_call(
     call: &AgenticCall,
 ) -> Result<Value, AgenticError> {
     if call.operation == "jobs.cancel" {
-        return cancel_call(&services.agentic_board, call.args.clone());
+        return cancel_call(
+            &services.agentic_board,
+            call.args.clone(),
+            services.project_root().as_deref(),
+        );
     }
     let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
         .map_err(|error| AgenticError::new("invalid_arguments", error))?;
