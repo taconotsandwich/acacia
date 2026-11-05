@@ -413,7 +413,7 @@ fn visit_items(items: &[SynItem], at: &Place<'_>, unit: &mut Unit) -> Result<(),
             }
             SynItem::Impl(block) => {
                 let mut owners = type_name(&block.self_ty).into_iter().collect::<Vec<_>>();
-                if let Some((_, path, _)) = &block.trait_ {
+                if let Some((path, _)) = &block.trait_ {
                     owners.extend(path.segments.last().map(|last| last.ident.to_string()));
                 }
                 for member in &block.items {

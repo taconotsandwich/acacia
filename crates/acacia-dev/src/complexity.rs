@@ -316,7 +316,7 @@ impl<'ast> Visit<'ast> for ComplexityCounter {
         self.complexity += expression
             .arms
             .iter()
-            .filter(|arm| arm.guard.is_some())
+            .filter(|arm| matches!(arm.pat, syn::Pat::Guard(_)))
             .count();
         visit::visit_expr_match(self, expression);
     }
