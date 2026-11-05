@@ -26,6 +26,7 @@ acacia-audio = { path = "../acacia-audio", features = [
     "qoa",
 ] }
 acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-timeline"] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"] }
 acacia-graph = { path = "../acacia-graph" }

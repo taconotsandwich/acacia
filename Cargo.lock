@@ -333,6 +333,7 @@ dependencies = [
  "acacia-app",
  "acacia-audio",
  "acacia-bindgen",
+ "acacia-editor",
  "acacia-editor-build",
  "acacia-editor-protocol",
  "acacia-editor-rs",
