@@ -30,7 +30,7 @@ serde_json = { workspace = true, optional = true }
 serde_with = { workspace = true, optional = true }
 thiserror = { version = "=2.0.21", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

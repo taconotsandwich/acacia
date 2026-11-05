@@ -49,6 +49,7 @@ pub struct RapierBackend3D {
     pub(crate) collider_set: ColliderSet,
     pub(crate) impulse_joint_set: ImpulseJointSet,
     pub(crate) multibody_joint_set: MultibodyJointSet,
+    pub(crate) soft_body_set: SoftBodySet,
     pub(crate) island_manager: IslandManager,
     pub(crate) broad_phase: DefaultBroadPhase,
     pub(crate) narrow_phase: NarrowPhase,
@@ -83,6 +84,7 @@ impl RapierBackend3D {
             collider_set: ColliderSet::new(),
             impulse_joint_set: ImpulseJointSet::new(),
             multibody_joint_set: MultibodyJointSet::new(),
+            soft_body_set: SoftBodySet::new(),
             island_manager: IslandManager::new(),
             broad_phase: DefaultBroadPhase::new(),
             narrow_phase: NarrowPhase::new(),
@@ -147,6 +149,7 @@ impl RapierBackend3D {
                 collider_handle,
                 &mut self.island_manager,
                 &mut self.rigid_body_set,
+                &mut self.soft_body_set,
                 true,
             );
             self.collider_to_entity.remove(&collider_handle);
@@ -267,6 +270,7 @@ impl RapierBackend3D {
             &mut self.collider_set,
             &mut self.impulse_joint_set,
             &mut self.multibody_joint_set,
+            &mut self.soft_body_set,
             &mut self.ccd_solver,
             &(),
             &(),

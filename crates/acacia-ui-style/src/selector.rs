@@ -14,7 +14,7 @@ pub use authored::{PseudoClass, PseudoElement, SelectorParser};
 pub use canonical::CanonicalSelector;
 pub(crate) use canonical::SelectorKey;
 pub(crate) use compile::parse_selectors;
-use cssparser::{Parser, ParserInput};
+use cssparser::Parser;
 pub use matching::StateReach;
 
 /// Trait providing read-only DOM tree access for CSS selector matching.
@@ -134,8 +134,7 @@ pub struct SelectorMatchError {
 pub fn parse_selector_list(
     selector_text: &str,
 ) -> Result<Vec<CanonicalSelector>, SelectorMatchError> {
-    let mut input = ParserInput::new(selector_text);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(selector_text);
     let selectors = parse_selectors(&mut parser).map_err(|_| SelectorMatchError {
         selector: selector_text.to_owned(),
     })?;

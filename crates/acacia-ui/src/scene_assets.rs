@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_node::NodeFile;
-use cssparser::{Parser, ParserInput, Token};
+use cssparser::{Parser, Token};
 
 use crate::{CascadingStyleSheets, CompiledUiDocument};
 
@@ -98,17 +98,16 @@ pub(crate) fn collect(
 
 fn declarations(values: &[acacia_ui_style::Declaration], references: &mut Vec<String>) {
     for declaration in values {
-        let mut input = ParserInput::new(declaration.value.css());
-        urls(&mut Parser::new(&mut input), references);
+        urls(&mut Parser::new(declaration.value.css()), references);
     }
 }
 
-fn urls(parser: &mut Parser<'_, '_>, references: &mut Vec<String>) {
+fn urls(parser: &mut Parser<'_>, references: &mut Vec<String>) {
     while let Ok(token) = parser.next().cloned() {
         match token {
             Token::UnquotedUrl(url) => references.push(url.to_string()),
             Token::Function(name) if name.eq_ignore_ascii_case("url") => {
-                let _: Result<(), cssparser::ParseError<'_, ()>> =
+                let _: Result<(), cssparser::ParseError<()>> =
                     parser.parse_nested_block(|parser| {
                         references.push(parser.expect_string()?.to_string());
                         Ok(())
@@ -118,7 +117,7 @@ fn urls(parser: &mut Parser<'_, '_>, references: &mut Vec<String>) {
             | Token::ParenthesisBlock
             | Token::SquareBracketBlock
             | Token::CurlyBracketBlock => {
-                let _: Result<(), cssparser::ParseError<'_, ()>> =
+                let _: Result<(), cssparser::ParseError<()>> =
                     parser.parse_nested_block(|parser| {
                         urls(parser, references);
                         Ok(())

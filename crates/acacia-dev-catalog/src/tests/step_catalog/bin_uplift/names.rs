@@ -159,6 +159,14 @@ fn literal_pattern(pattern: &Pat) -> Option<Vec<String>> {
     }
 }
 
+/// A match arm's pattern and, apart from it, the guard syn parses into it.
+fn arm_pattern(arm: &syn::Arm) -> (&Pat, Option<&syn::Expr>) {
+    match &arm.pat {
+        Pat::Guard(guarded) => (&guarded.pat, Some(&guarded.guard)),
+        pattern => (pattern, None),
+    }
+}
+
 impl<'ast> Visit<'ast> for Collector {
     fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
         self.names.method_syntax_unknown = true;
@@ -377,18 +385,19 @@ impl<'ast> Visit<'ast> for Collector {
         if !expr
             .arms
             .iter()
-            .any(|arm| literal_pattern(&arm.pat).is_some() || !arm.attrs.is_empty())
+            .any(|arm| literal_pattern(arm_pattern(arm).0).is_some() || !arm.attrs.is_empty())
         {
             visit::visit_expr_match(self, expr);
             return;
         }
         let first_argument = self.first_argument(&expr.expr).filter(|_| {
             expr.arms.iter().enumerate().all(|(at, arm)| {
-                arm.guard.is_none()
-                    && (literal_pattern(&arm.pat).is_some()
+                let (pattern, guard) = arm_pattern(arm);
+                guard.is_none()
+                    && (literal_pattern(pattern).is_some()
                         || (at + 1 == expr.arms.len()
                             && matches!(
-                                &arm.pat,
+                                pattern,
                                 Pat::Wild(_) | Pat::Ident(syn::PatIdent { subpat: None, .. })
                             )))
             })
@@ -396,6 +405,7 @@ impl<'ast> Visit<'ast> for Collector {
         self.visit_expr(&expr.expr);
         let mut arms = Vec::new();
         for arm in &expr.arms {
+            let (pattern, guard) = arm_pattern(arm);
             let names = Names::of(|collector| {
                 collector.names.feature_conditional = !arm.attrs.is_empty();
                 for attribute in &arm.attrs {
@@ -416,15 +426,15 @@ impl<'ast> Visit<'ast> for Collector {
                 }
                 collector
                     .names
-                    .take_bindings(Names::of(|bindings| bindings.visit_pat(&arm.pat)));
+                    .take_bindings(Names::of(|bindings| bindings.visit_pat(pattern)));
                 collector.vectors = self.vectors.clone();
                 collector.bindings = self.bindings.clone();
-                if let Some((_, guard)) = &arm.guard {
+                if let Some(guard) = guard {
                     collector.visit_expr(guard);
                 }
                 collector.visit_expr(&arm.body);
             });
-            arms.push((literal_pattern(&arm.pat).unwrap_or_default(), names));
+            arms.push((literal_pattern(pattern).unwrap_or_default(), names));
         }
         self.names.matches.push(StringMatch {
             first_argument,

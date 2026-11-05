@@ -23,7 +23,7 @@ sha2.workspace = true
 tar = "=0.4.46"
 toml = { workspace = true, features = ["parse"] }
 ureq.workspace = true
-zip = { version = "=9.0.5", default-features = false, features = ["deflate"] }
+zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile.workspace = true

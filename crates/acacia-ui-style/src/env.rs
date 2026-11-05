@@ -15,7 +15,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use cssparser::{ParseError, Parser, ParserInput, Token};
+use cssparser::{ParseError, Parser, Token};
 
 use crate::units::{SafeArea, Side};
 
@@ -94,14 +94,13 @@ struct EnvValue {
 /// another's fallback is not listed: answering the outer one replaces the
 /// fallback with what it says.
 fn scan(css: &str) -> Result<Vec<EnvValue>, EnvError> {
-    let mut input = ParserInput::new(css);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(css);
     let mut found = Vec::new();
     scan_block(&mut parser, &mut found)?;
     Ok(found)
 }
 
-fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<EnvValue>) -> Result<(), EnvError> {
+fn scan_block(input: &mut Parser<'_>, found: &mut Vec<EnvValue>) -> Result<(), EnvError> {
     loop {
         let start = input.position().byte_index();
         let Ok(token) = input.next_including_whitespace_and_comments().cloned() else {
@@ -110,7 +109,7 @@ fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<EnvValue>) -> Result<(
         match token {
             Token::Function(ref name) if name.eq_ignore_ascii_case("env") => {
                 let read = input
-                    .parse_nested_block(|arguments| -> Result<_, ParseError<'_, ()>> {
+                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> {
                         Ok(read_env(arguments))
                     })
                     .unwrap_or(Err(EnvError::Malformed))?;
@@ -126,7 +125,7 @@ fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<EnvValue>) -> Result<(
             | Token::SquareBracketBlock
             | Token::CurlyBracketBlock => {
                 input
-                    .parse_nested_block(|nested| -> Result<_, ParseError<'_, ()>> {
+                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> {
                         Ok(scan_block(nested, found))
                     })
                     .unwrap_or(Ok(()))?;
@@ -138,7 +137,7 @@ fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<EnvValue>) -> Result<(
 
 /// Read the arguments of one `env()`: the value it names, and the fallback it
 /// gives for when nothing is reported under that name.
-fn read_env(arguments: &mut Parser<'_, '_>) -> Result<(String, Option<String>), EnvError> {
+fn read_env(arguments: &mut Parser<'_>) -> Result<(String, Option<String>), EnvError> {
     let Ok(name) = arguments
         .expect_ident()
         .map(|name| name.to_ascii_lowercase())

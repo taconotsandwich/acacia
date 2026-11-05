@@ -9,6 +9,6 @@ proc-macro = true
 
 [dependencies]
 darling = { version = "=0.24.1", default-features = false }
-syn = { version = "=3.0.5", features = ["derive", "parsing", "full"] }
+syn = { version = "=3.0.9", features = ["derive", "parsing", "full"] }
 quote = "=1.0.47"
 proc-macro2 = "=1.0.107"

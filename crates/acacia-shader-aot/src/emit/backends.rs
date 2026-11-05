@@ -94,14 +94,20 @@ pub(crate) fn emit_msl(
         bounds_check_policies: msl_bounds_checks(),
         zero_initialize_workgroup_memory: true,
         force_loop_bounding: true,
+        task_dispatch_limits: None,
+        mesh_shader_primitive_indices_clamp: true,
+        emit_int_div_checks: true,
+        ray_query_initialization_tracking: true,
     };
     // All entry points in one translation unit; no point-size injection and
     // no vertex pulling (both are per-pipeline decisions owned by backends).
+    // No pipeline layout exists here, so binding arrays size from the shader.
     let pipeline_options = msl::PipelineOptions {
         entry_point: None,
         allow_and_force_point_size: false,
         vertex_pulling_transform: false,
         vertex_buffer_mappings: Vec::new(),
+        binding_array_length_map: naga::FastHashMap::default(),
     };
 
     let (source, translation) =
@@ -237,10 +243,12 @@ pub(crate) fn emit_spirv(
         zero_initialize_workgroup_memory: spv::ZeroInitializeWorkgroupMemoryMode::Polyfill,
         force_loop_bounding: true,
         ray_query_initialization_tracking: true,
+        trace_ray_argument_validation: true,
         use_storage_input_output_16: false,
         debug_info: None,
         task_dispatch_limits: None,
         mesh_shader_primitive_indices_clamp: true,
+        emit_int_div_checks: true,
     };
 
     // One module carrying all entry points under their WGSL names.

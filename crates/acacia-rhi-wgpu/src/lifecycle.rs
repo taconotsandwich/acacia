@@ -235,7 +235,15 @@ impl WgpuDevice {
                 code: "buffer_map".into(),
                 message: error.to_string(),
             })?;
-            visit(&slice.get_mapped_range());
+            let mapped = slice
+                .get_mapped_range()
+                .map_err(|error| RhiError::Backend {
+                    backend: acacia_rhi::BackendId::WGPU,
+                    code: "buffer_map".into(),
+                    message: error.to_string(),
+                })?;
+            visit(&mapped);
+            drop(mapped);
             lease.finish();
             Ok(())
         })

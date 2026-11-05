@@ -13,7 +13,7 @@ acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["authoring"] }
 cargo_metadata = { workspace = true }
 serde.workspace = true
-serde-saphyr = { version = "=2.1.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "=2.1.1", default-features = false, features = ["deserialize"] }
 serde_json.workspace = true
 
 [dev-dependencies]

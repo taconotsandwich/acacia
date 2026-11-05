@@ -95,7 +95,7 @@ impl WgpuDevice {
             usage |= wgpu::TextureUsages::STORAGE_ATOMIC;
         }
         if descriptor.memory == MemoryIntent::TransientAttachment {
-            usage |= wgpu::TextureUsages::TRANSIENT;
+            usage |= wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
         }
         let view_formats: Vec<_> = descriptor
             .view_formats

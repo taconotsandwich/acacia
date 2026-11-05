@@ -5,7 +5,7 @@ use super::*;
 /// Omitting the second line leaves the end edge `auto`, which CSS reads as one
 /// track from the start edge, and lets `grid-column: auto` say the whole axis
 /// is up to automatic placement.
-pub(crate) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridLine, ()> {
+pub(crate) fn parse_grid_line<'i>(input: &mut Parser<'i>) -> Result<GridLine, ()> {
     let start = parse_grid_line_value(input)?;
     let end = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         parse_grid_line_value(input)?
@@ -20,7 +20,7 @@ pub(crate) fn parse_grid_line<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Grid
 /// Grid lines are numbered from 1 at the start of the explicit grid and -1 at
 /// its end, so there is no line 0 and no fractional line: both are refused
 /// rather than silently rounded into a line the author did not write.
-pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<i16>, ()> {
+pub(crate) fn parse_grid_line_value<'i>(input: &mut Parser<'i>) -> Result<Option<i16>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(None);
     }
@@ -36,7 +36,7 @@ pub(crate) fn parse_grid_line_value<'i, 't>(input: &mut Parser<'i, 't>) -> Resul
 ///
 /// `dense` alone is row-dense: CSS states the axis and the packing separately,
 /// and an omitted axis is the initial `row`.
-pub(crate) fn parse_grid_auto_flow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GridAutoFlow, ()> {
+pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAutoFlow, ()> {
     let column = {
         let ident = input.expect_ident().map_err(|_| ())?;
         match ident.as_ref() {
@@ -62,7 +62,7 @@ pub(crate) fn parse_grid_auto_flow<'i, 't>(input: &mut Parser<'i, 't>) -> Result
 /// the accepted set exactly the ten spellings the row publishes: `pan-y pan-x`
 /// names the same permissions as `pan-x pan-y` and is refused rather than
 /// silently normalized into it.
-pub(crate) fn parse_touch_action<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TouchAction, ()> {
+pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchAction, ()> {
     let mut next = {
         let ident = input.expect_ident().map_err(|_| ())?;
         match ident.as_ref() {
@@ -112,7 +112,7 @@ pub(crate) fn parse_touch_action<'i, 't>(input: &mut Parser<'i, 't>) -> Result<T
 /// `background-image`. It is deliberately not the whole of `background-image`:
 /// a border image cannot be a gradient here, so offering it the gradient
 /// grammar would accept CSS the paint path has nowhere to draw.
-pub(crate) fn parse_image_url<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_image_url<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(String::new());
     }
@@ -127,7 +127,7 @@ pub(crate) fn parse_image_url<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Stri
                 .map(|u| u.as_ref().to_owned())
                 .map_err(|e| e.into())
         })
-        .map_err(|_: ParseError<'i, ()>| ())
+        .map_err(|_: ParseError<()>| ())
 }
 
 /// `none | <string> | attr(<ident>)`: what a derived box holds.
@@ -139,7 +139,7 @@ pub(crate) fn parse_image_url<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Stri
 /// no element. Anything else -- a counter, an image, a list of pieces -- is
 /// refused, so a rule asking for one is dropped with a diagnostic instead of
 /// deriving a box that shows something other than what was asked for.
-pub(crate) fn parse_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GeneratedContent, ()> {
+pub(crate) fn parse_content<'i>(input: &mut Parser<'i>) -> Result<GeneratedContent, ()> {
     if let Ok(text) = input.try_parse(|i| i.expect_string().map(|text| text.as_ref().to_owned())) {
         return Ok(GeneratedContent::Text(text));
     }
@@ -154,7 +154,7 @@ pub(crate) fn parse_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Genera
                     .map(|name| name.as_ref().to_owned())
                     .map_err(|error| error.into())
             })
-            .map_err(|_: ParseError<'i, ()>| ())?;
+            .map_err(|_: ParseError<()>| ())?;
         return Ok(GeneratedContent::Attr(name));
     }
     input
@@ -163,9 +163,7 @@ pub(crate) fn parse_content<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Genera
         .map_err(|_| ())
 }
 
-pub(crate) fn parse_background_size<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BackgroundSize, ()> {
+pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
     let size = if input
         .try_parse(|i| i.expect_ident_matching("cover"))
         .is_ok()
@@ -186,9 +184,7 @@ pub(crate) fn parse_background_size<'i, 't>(
     background_value_complete(input).then_some(size).ok_or(())
 }
 
-fn parse_background_size_value<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BackgroundSizeValue, ()> {
+fn parse_background_size_value<'i>(input: &mut Parser<'i>) -> Result<BackgroundSizeValue, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(BackgroundSizeValue::Auto);
     }
@@ -219,8 +215,8 @@ impl BackgroundPositionToken {
     }
 }
 
-pub(crate) fn parse_background_position<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_background_position<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
     background_value_complete(input)
@@ -234,7 +230,7 @@ pub(crate) fn parse_background_position<'i, 't>(
 /// The property stands alone and so may check that nothing follows it; a
 /// radial gradient's `at <position>` is followed by the rest of the gradient,
 /// so the check is the property's rather than the grammar's.
-pub(crate) fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BackgroundPosition, ()> {
+pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let mut tokens = Vec::with_capacity(4);
     while tokens.len() < 5 {
         let Ok(token) = input.try_parse(parse_background_position_token) else {
@@ -251,8 +247,8 @@ pub(crate) fn parse_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Backg
     }
 }
 
-fn parse_background_position_token<'i, 't>(
-    input: &mut Parser<'i, 't>,
+fn parse_background_position_token<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<BackgroundPositionToken, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned()))
     {
@@ -401,9 +397,7 @@ fn parse_edge_offset_background_position(
     })
 }
 
-pub(crate) fn parse_background_repeat<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BackgroundRepeat, ()> {
+pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
     let repeat = if input
         .try_parse(|i| i.expect_ident_matching("repeat-x"))
         .is_ok()
@@ -428,9 +422,7 @@ pub(crate) fn parse_background_repeat<'i, 't>(
     background_value_complete(input).then_some(repeat).ok_or(())
 }
 
-fn parse_background_repeat_style<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BackgroundRepeatStyle, ()> {
+fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeatStyle, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "repeat" => Ok(BackgroundRepeatStyle::Repeat),
@@ -441,7 +433,7 @@ fn parse_background_repeat_style<'i, 't>(
     }
 }
 
-fn background_value_complete<'i, 't>(input: &mut Parser<'i, 't>) -> bool {
+fn background_value_complete<'i>(input: &mut Parser<'i>) -> bool {
     if input.is_exhausted() {
         return true;
     }
@@ -452,7 +444,7 @@ fn background_value_complete<'i, 't>(input: &mut Parser<'i, 't>) -> bool {
     only_important
 }
 
-pub(crate) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<BoxShadow>, ()> {
+pub(crate) fn parse_box_shadow<'i>(input: &mut Parser<'i>) -> Result<Vec<BoxShadow>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
@@ -467,7 +459,7 @@ pub(crate) fn parse_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec
     Ok(shadows)
 }
 
-pub(crate) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BoxShadow, ()> {
+pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxShadow, ()> {
     let inset = input
         .try_parse(|i| i.expect_ident_matching("inset"))
         .is_ok();
@@ -488,7 +480,7 @@ pub(crate) fn parse_single_box_shadow<'i, 't>(input: &mut Parser<'i, 't>) -> Res
     })
 }
 
-pub(crate) fn parse_px_value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {

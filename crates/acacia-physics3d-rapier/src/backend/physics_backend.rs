@@ -190,6 +190,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                 &mut self.collider_set,
                 &mut self.impulse_joint_set,
                 &mut self.multibody_joint_set,
+                &mut self.soft_body_set,
                 true,
             );
             self.body_to_entity.remove(&body_handle);

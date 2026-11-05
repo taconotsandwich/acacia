@@ -16,8 +16,8 @@ worklet = ["acacia-audio/web-worklet"]
 acacia-app = { path = "../../../../acacia-app" }
 acacia-audio = { path = "../../.." }
 acacia-loader = { path = "../../../../acacia-loader", default-features = false, features = ["std"] }
-wasm-bindgen = "=0.2.129"
-web-sys = { version = "=0.3.106", features = ["console"] }
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "=0.3.107", features = ["console"] }
 
 [profile.dev]
 opt-level = 3

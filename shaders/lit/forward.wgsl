@@ -1,4 +1,7 @@
 // lit/forward.wgsl - Blinn-Phong forward lit material shader
+#ifdef BINDLESS
+enable wgpu_binding_array;
+#endif
 #import "../common/math.wgsl"
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"

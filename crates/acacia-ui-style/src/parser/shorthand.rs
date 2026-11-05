@@ -1,8 +1,7 @@
 use super::*;
 
 /// Expands one shorthand declaration into the canonical longhands it sets.
-pub(crate) type ShorthandExpander =
-    for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()>;
+pub(crate) type ShorthandExpander = for<'i> fn(&mut Parser<'i>) -> Result<Vec<CssProperty>, ()>;
 
 /// One shorthand: its authored name, the expansion that replaces it, and the
 /// longhands that expansion writes.
@@ -146,7 +145,7 @@ pub(crate) fn shorthand_expander(name: &str) -> Option<ShorthandExpander> {
         .map(|shorthand| shorthand.expand)
 }
 
-fn expand_flex<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_flex<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (grow, shrink, basis) = parse_flex_components(input)?;
     Ok(vec![
         CssProperty::FlexGrow(grow),
@@ -156,7 +155,7 @@ fn expand_flex<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, (
 }
 
 /// `gap: <row-gap> <column-gap>?`. One value sets both axes.
-fn expand_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_gap<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let row = parse_gap(input)?;
     let column = input.try_parse(parse_gap).unwrap_or(row);
     Ok(vec![
@@ -169,7 +168,7 @@ fn expand_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()
 ///
 /// The shorthand writes all four lists, so a component no entry mentions is
 /// written as its own initial value instead of being left as it was.
-fn expand_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_transition<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let lists = parse_transition_shorthand(input)?;
     Ok(vec![
         CssProperty::TransitionProperty(lists.targets),
@@ -183,7 +182,7 @@ fn expand_transition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProper
 ///
 /// The shorthand writes all eight lists, so a component no entry mentions is
 /// written as its own initial value instead of being left as it was.
-fn expand_animation<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_animation<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let lists = parse_animation_shorthand(input)?;
     Ok(vec![
         CssProperty::AnimationName(lists.names),
@@ -198,13 +197,13 @@ fn expand_animation<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssPropert
 }
 
 /// `overflow: <overflow-x> <overflow-y>?`. One value sets both axes.
-fn expand_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_overflow<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let x = parse_overflow(input)?;
     let y = input.try_parse(parse_overflow).unwrap_or(x);
     Ok(vec![CssProperty::OverflowX(x), CssProperty::OverflowY(y)])
 }
 
-fn expand_overscroll_behavior<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_overscroll_behavior<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let x = parse_overscroll(input)?;
     let y = input.try_parse(parse_overscroll).unwrap_or(x);
     Ok(vec![
@@ -213,7 +212,7 @@ fn expand_overscroll_behavior<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<
     ])
 }
 
-fn expand_margin<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_margin<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lpa(input)?)?;
     Ok(vec![
         CssProperty::MarginTop(t),
@@ -223,7 +222,7 @@ fn expand_margin<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>,
     ])
 }
 
-fn expand_padding<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_padding<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lp(input)?)?;
     Ok(vec![
         CssProperty::PaddingTop(t),
@@ -233,7 +232,7 @@ fn expand_padding<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>
     ])
 }
 
-fn expand_border_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_border_width<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lp(input)?)?;
     Ok(vec![
         CssProperty::BorderTopWidth(t),
@@ -243,7 +242,7 @@ fn expand_border_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProp
     ])
 }
 
-fn expand_border_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_border_radius<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (tl, tr, br, bl) = expand_four(parse_shorthand_lp(input)?)?;
     Ok(vec![
         CssProperty::BorderTopLeftRadius(tl),
@@ -253,7 +252,7 @@ fn expand_border_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssPro
     ])
 }
 
-fn expand_border_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_border_color<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
         match input.try_parse(parse_color) {
@@ -277,8 +276,8 @@ fn expand_border_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProp
 // border-image (nine-slice)
 // ---------------------------------------------------------------------------
 
-pub(crate) fn parse_border_image_slice_value<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_border_image_slice_value<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<BorderImageSliceValue, ()> {
     if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
         return Ok(BorderImageSliceValue::Percent(pct * 100.0));
@@ -298,8 +297,8 @@ pub(crate) fn sides_from_four<T>((t, r, b, l): (T, T, T, T)) -> Sides<T> {
 
 /// `border-image-slice`: 1-4 numbers/percentages plus an optional `fill` keyword
 /// (which may appear before or after the values).
-pub(crate) fn parse_border_image_slice<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_border_image_slice<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<(Sides<BorderImageSliceValue>, bool), ()> {
     let mut fill = input.try_parse(|i| i.expect_ident_matching("fill")).is_ok();
     let mut values = Vec::with_capacity(4);
@@ -318,8 +317,8 @@ pub(crate) fn parse_border_image_slice<'i, 't>(
     Ok((sides_from_four(expand_four(values)?), fill))
 }
 
-pub(crate) fn parse_border_image_width_value<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_border_image_width_value<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<BorderImageWidthValue, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(BorderImageWidthValue::Auto);
@@ -336,8 +335,8 @@ pub(crate) fn parse_border_image_width_value<'i, 't>(
 
 /// `border-image-width`: 1-4 of `<length-px> | <number> | auto`. Percentages are
 /// not honored in v1.
-pub(crate) fn parse_border_image_width<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_border_image_width<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Sides<BorderImageWidthValue>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
@@ -354,7 +353,7 @@ pub(crate) fn parse_border_image_width<'i, 't>(
 
 /// The shorthand's `border-image-repeat` component is the longhand's own
 /// grammar, so the keywords it accepts are written down once.
-fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+fn parse_border_image_repeat<'i>(input: &mut Parser<'i>) -> Result<CssProperty, ()> {
     crate::property::registry::descriptor_by_name("border-image-repeat")
         .expect("border-image-repeat is a longhand")
         .parse(input)
@@ -362,9 +361,7 @@ fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssPr
 }
 
 /// `border-image-outset` is parsed and ignored because it has no stored value.
-pub(crate) fn parse_border_image_outset_ignore<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<(), ()> {
+pub(crate) fn parse_border_image_outset_ignore<'i>(input: &mut Parser<'i>) -> Result<(), ()> {
     let mut count = 0;
     for _ in 0..4 {
         let ok = input
@@ -393,8 +390,8 @@ pub(crate) fn parse_border_image_outset_ignore<'i, 't>(
 /// The slice component of the `border-image` shorthand, plus an optional
 /// `/ <width> [/ <outset>]` tail. The outset is parsed and discarded.
 #[allow(clippy::type_complexity)]
-pub(crate) fn parse_border_image_slice_group<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_border_image_slice_group<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<
     (
         (Sides<BorderImageSliceValue>, bool),
@@ -417,7 +414,7 @@ pub(crate) fn parse_border_image_slice_group<'i, 't>(
 /// <repeat>`, components in any order. Unspecified sub-properties reset to their
 /// initial values, per CSS shorthand semantics, so the expansion always writes
 /// every border-image longhand.
-fn expand_border_image<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_border_image<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut source: Option<String> = None;
     let mut slice: Option<(Sides<BorderImageSliceValue>, bool)> = None;
     let mut width: Option<Sides<BorderImageWidthValue>> = None;
@@ -474,8 +471,8 @@ pub(crate) fn expand_four<T: Copy>(values: Vec<T>) -> Result<(T, T, T, T), ()> {
     }
 }
 
-pub(crate) fn parse_shorthand_lpa<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_shorthand_lpa<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<LengthPercentageAuto>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
@@ -491,9 +488,7 @@ pub(crate) fn parse_shorthand_lpa<'i, 't>(
     }
 }
 
-pub(crate) fn parse_shorthand_lp<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<LengthPercentage>, ()> {
+pub(crate) fn parse_shorthand_lp<'i>(input: &mut Parser<'i>) -> Result<Vec<LengthPercentage>, ()> {
     let mut values = Vec::with_capacity(4);
     for _ in 0..4 {
         match input.try_parse(parse_length_percentage) {
@@ -511,7 +506,7 @@ pub(crate) fn parse_shorthand_lp<'i, 't>(
 /// `text-decoration: <line> || <style> || <color> || <thickness>`. Each part may
 /// appear once, in any order; the parts left out reset to their initial values,
 /// as a CSS shorthand does.
-fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_text_decoration<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut line = None;
     let mut color = None;
     let mut thickness = None;
@@ -562,7 +557,7 @@ fn expand_text_decoration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssP
 /// resets every longhand it names. Anything the declaration leaves out is reset
 /// to its own initial value, so `outline: red` draws nothing until a style asks
 /// for one.
-fn expand_outline<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<CssProperty>, ()> {
+fn expand_outline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut width = None;
     let mut style = None;
     let mut color = None;

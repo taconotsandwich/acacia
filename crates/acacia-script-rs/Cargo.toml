@@ -79,10 +79,10 @@ acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-uuid = { version = "=1.28.0", default-features = false }
+uuid = { version = "=1.29.0", default-features = false }
 
 [dev-dependencies]
-trybuild = "=1.0.121"
+trybuild = "=1.0.122"
 acacia-binary = { path = "../acacia-binary" }
 # The `AssetState` mirror is pinned against the real `acacia_loader::HandleState`
 # it stands for. As a dev-dependency the loader is nameable in every

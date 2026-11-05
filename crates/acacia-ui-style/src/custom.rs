@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::{Arc, LazyLock};
 
-use cssparser::{ParseError, Parser, ParserInput, Token};
+use cssparser::{ParseError, Parser, Token};
 
 use crate::specified::SpecifiedValue;
 
@@ -302,17 +302,13 @@ struct Reference {
 /// inside another one's fallback is not listed: substituting the outer one
 /// replaces the fallback with it.
 fn scan(css: &str) -> Result<Vec<Reference>, SubstitutionError> {
-    let mut input = ParserInput::new(css);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(css);
     let mut found = Vec::new();
     scan_block(&mut parser, &mut found)?;
     Ok(found)
 }
 
-fn scan_block(
-    input: &mut Parser<'_, '_>,
-    found: &mut Vec<Reference>,
-) -> Result<(), SubstitutionError> {
+fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Reference>) -> Result<(), SubstitutionError> {
     loop {
         let start = input.position().byte_index();
         let Ok(token) = input.next_including_whitespace_and_comments().cloned() else {
@@ -321,7 +317,7 @@ fn scan_block(
         match token {
             Token::Function(ref name) if name.eq_ignore_ascii_case("var") => {
                 let read = input
-                    .parse_nested_block(|arguments| -> Result<_, ParseError<'_, ()>> {
+                    .parse_nested_block(|arguments| -> Result<_, ParseError<()>> {
                         Ok(read_var(arguments))
                     })
                     .unwrap_or(Err(SubstitutionError::Malformed))?;
@@ -337,7 +333,7 @@ fn scan_block(
             | Token::SquareBracketBlock
             | Token::CurlyBracketBlock => {
                 input
-                    .parse_nested_block(|nested| -> Result<_, ParseError<'_, ()>> {
+                    .parse_nested_block(|nested| -> Result<_, ParseError<()>> {
                         Ok(scan_block(nested, found))
                     })
                     .unwrap_or(Ok(()))?;
@@ -349,7 +345,7 @@ fn scan_block(
 
 /// Read the arguments of one `var()`: the custom property it names, and the
 /// fallback it gives for when that name stands for nothing.
-fn read_var(arguments: &mut Parser<'_, '_>) -> Result<(String, Option<String>), SubstitutionError> {
+fn read_var(arguments: &mut Parser<'_>) -> Result<(String, Option<String>), SubstitutionError> {
     let Ok(name) = arguments
         .expect_ident()
         .map(|name| name.as_ref().to_owned())

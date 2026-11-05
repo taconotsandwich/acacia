@@ -505,8 +505,7 @@ fn a_complete_value_rejects_trailing_input() {
         row.parse_value("10px /* accepted trailing comment */"),
         row.parse_value("10px")
     );
-    let mut input = cssparser::ParserInput::new("10px junk");
-    let mut parser = cssparser::Parser::new(&mut input);
+    let mut parser = cssparser::Parser::new("10px junk");
     assert_eq!(row.parse(&mut parser), row.parse_value("10px"));
     assert!(parser.expect_ident_matching("junk").is_ok());
 }

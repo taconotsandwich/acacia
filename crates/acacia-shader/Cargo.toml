@@ -18,7 +18,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
-naga = { version = "=29.0.4", features = ["wgsl-in"], optional = true }
+naga = { version = "=30.0.1", features = ["wgsl-in"], optional = true }
 lz4_flex = { workspace = true }
 xxhash-rust = { workspace = true, optional = true }
 thiserror.workspace = true

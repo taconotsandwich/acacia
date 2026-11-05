@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-// wgpu 29.0.4 implements external textures on Metal and DX12 and leaves
+// wgpu 30.0.1 implements external textures on Metal and DX12 and leaves
 // `BindingType::ExternalTexture` as `unimplemented!()` -- a panic when the bind
 // group layout is created, not a fallback -- on Vulkan and GLES. Vulkan is the
 // primary backend on Linux and the surface Vulkan Video decodes into, so the
@@ -53,7 +53,7 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
             match unrelated_index(&relative, &identifier) {
                 Some(index) => seen[index] = true,
                 None => violations.push(format!(
-                    "{}:{line}: `{identifier}` -- wgpu 29.0.4 leaves external textures \
+                    "{}:{line}: `{identifier}` -- wgpu 30.0.1 leaves external textures \
                      `unimplemented!()` on Vulkan and GLES; the planar video path converts YUV \
                      in the shader instead",
                     relative.display()

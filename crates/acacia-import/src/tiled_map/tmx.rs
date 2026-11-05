@@ -28,7 +28,7 @@ pub(super) fn parse_tmx_map(xml: &str) -> Result<TiledMap, TiledParseError> {
 
     loop {
         match reader.read_event() {
-            Ok(Event::Start(ref e)) if e.name().as_ref() == b"map" => {
+            Ok(Event::Start(ref e)) if e.name().as_ref() == "map" => {
                 map_opt = Some(parse_tmx_map_element(&mut reader, e)?);
                 break;
             }
@@ -60,14 +60,14 @@ fn parse_tmx_map_element(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"version" => version = Some(val.into_owned()),
-            b"orientation" => orientation = parse_orientation(&val)?,
-            b"renderorder" => render_order = parse_render_order(&val)?,
-            b"width" => width = Some(parse_u32("map.width", &val)?),
-            b"height" => height = Some(parse_u32("map.height", &val)?),
-            b"tilewidth" => tile_width = Some(parse_u32("map.tilewidth", &val)?),
-            b"tileheight" => tile_height = Some(parse_u32("map.tileheight", &val)?),
-            b"infinite" => infinite = parse_xml_bool("map.infinite", &val)?,
+            "version" => version = Some(val.into_owned()),
+            "orientation" => orientation = parse_orientation(&val)?,
+            "renderorder" => render_order = parse_render_order(&val)?,
+            "width" => width = Some(parse_u32("map.width", &val)?),
+            "height" => height = Some(parse_u32("map.height", &val)?),
+            "tilewidth" => tile_width = Some(parse_u32("map.tilewidth", &val)?),
+            "tileheight" => tile_height = Some(parse_u32("map.tileheight", &val)?),
+            "infinite" => infinite = parse_xml_bool("map.infinite", &val)?,
             _ => {}
         }
     }
@@ -90,25 +90,21 @@ fn parse_tmx_map_element(
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                b"tileset" => tilesets.push(parse_tmx_tileset_ref(reader, e)?),
-                b"layer" => layers.push(Layer::Tile(parse_tmx_tile_layer(reader, e)?)),
-                b"objectgroup" => layers.push(Layer::Object(parse_tmx_object_layer(reader, e)?)),
-                b"properties" => properties = parse_properties(reader)?,
-                b"imagelayer" => {
-                    return Err(TiledParseError::Unsupported("imagelayer".to_string()))
-                }
-                b"group" => return Err(TiledParseError::Unsupported("group".to_string())),
+                "tileset" => tilesets.push(parse_tmx_tileset_ref(reader, e)?),
+                "layer" => layers.push(Layer::Tile(parse_tmx_tile_layer(reader, e)?)),
+                "objectgroup" => layers.push(Layer::Object(parse_tmx_object_layer(reader, e)?)),
+                "properties" => properties = parse_properties(reader)?,
+                "imagelayer" => return Err(TiledParseError::Unsupported("imagelayer".to_string())),
+                "group" => return Err(TiledParseError::Unsupported("group".to_string())),
                 _ => skip_element(reader)?,
             },
             Ok(Event::Empty(ref e)) => match e.name().as_ref() {
-                b"tileset" => tilesets.push(parse_tmx_tileset_ref_empty(e)?),
-                b"imagelayer" => {
-                    return Err(TiledParseError::Unsupported("imagelayer".to_string()))
-                }
-                b"group" => return Err(TiledParseError::Unsupported("group".to_string())),
+                "tileset" => tilesets.push(parse_tmx_tileset_ref_empty(e)?),
+                "imagelayer" => return Err(TiledParseError::Unsupported("imagelayer".to_string())),
+                "group" => return Err(TiledParseError::Unsupported("group".to_string())),
                 _ => {}
             },
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"map" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "map" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}
@@ -142,8 +138,8 @@ fn parse_tmx_tileset_ref_empty(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &val)?),
-            b"source" => source_opt = Some(val.into_owned()),
+            "firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &val)?),
+            "source" => source_opt = Some(val.into_owned()),
             _ => {}
         }
     }
@@ -172,8 +168,8 @@ fn parse_tmx_tileset_ref(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &value)?),
-            b"source" => source = Some(value.into_owned()),
+            "firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &value)?),
+            "source" => source = Some(value.into_owned()),
             _ => {}
         }
     }
@@ -210,19 +206,19 @@ fn parse_tmx_tile_layer(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => {
+            "id" => {
                 id = Some(val.parse().map_err(|_| TiledParseError::InvalidValue {
                     field: "layer.id".to_string(),
                     value: val.to_string(),
                 })?)
             }
-            b"name" => name = val.into_owned(),
-            b"width" => width = Some(parse_u32("layer.width", &val)?),
-            b"height" => height = Some(parse_u32("layer.height", &val)?),
-            b"offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
-            b"offsety" => offset_y = parse_f64("layer.offsety", &val)?,
-            b"opacity" => opacity = parse_f64("layer.opacity", &val)?,
-            b"visible" => visible = parse_xml_bool("layer.visible", &val)?,
+            "name" => name = val.into_owned(),
+            "width" => width = Some(parse_u32("layer.width", &val)?),
+            "height" => height = Some(parse_u32("layer.height", &val)?),
+            "offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
+            "offsety" => offset_y = parse_f64("layer.offsety", &val)?,
+            "opacity" => opacity = parse_f64("layer.opacity", &val)?,
+            "visible" => visible = parse_xml_bool("layer.visible", &val)?,
             _ => {}
         }
     }
@@ -236,15 +232,15 @@ fn parse_tmx_tile_layer(
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                b"data" => {
+                "data" => {
                     data = parse_tmx_data(reader, e, width, height)?;
                 }
-                b"properties" => {
+                "properties" => {
                     properties = parse_properties(reader)?;
                 }
                 _ => skip_element(reader)?,
             },
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"layer" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "layer" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}
@@ -287,8 +283,8 @@ fn parse_tmx_data(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"encoding" => encoding = val.into_owned(),
-            b"compression" => compression = val.into_owned(),
+            "encoding" => encoding = val.into_owned(),
+            "compression" => compression = val.into_owned(),
             _ => {}
         }
     }
@@ -298,7 +294,7 @@ fn parse_tmx_data(
 
     match encoding.as_str() {
         "csv" => {
-            let content = read_text_content(reader, b"data")?;
+            let content = read_text_content(reader, "data")?;
             for tok in content.split(',') {
                 let t = tok.trim();
                 if !t.is_empty() {
@@ -312,7 +308,7 @@ fn parse_tmx_data(
         }
         "" => return Err(TiledParseError::MissingField("layer.encoding".to_string())),
         "base64" => {
-            let content = read_text_content(reader, b"data")?;
+            let content = read_text_content(reader, "data")?;
             gids = decode_base64_tile_data(content.trim(), "base64", &compression)?;
         }
         enc => {
@@ -348,17 +344,17 @@ fn parse_tmx_object_layer(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => {
+            "id" => {
                 id = Some(val.parse().map_err(|_| TiledParseError::InvalidValue {
                     field: "layer.id".to_string(),
                     value: val.to_string(),
                 })?)
             }
-            b"name" => name = val.into_owned(),
-            b"offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
-            b"offsety" => offset_y = parse_f64("layer.offsety", &val)?,
-            b"opacity" => opacity = parse_f64("layer.opacity", &val)?,
-            b"visible" => visible = parse_xml_bool("layer.visible", &val)?,
+            "name" => name = val.into_owned(),
+            "offsetx" => offset_x = parse_f64("layer.offsetx", &val)?,
+            "offsety" => offset_y = parse_f64("layer.offsety", &val)?,
+            "opacity" => opacity = parse_f64("layer.opacity", &val)?,
+            "visible" => visible = parse_xml_bool("layer.visible", &val)?,
             _ => {}
         }
     }
@@ -370,14 +366,14 @@ fn parse_tmx_object_layer(
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                b"object" => objects.push(parse_object(reader, e)?),
-                b"properties" => properties = parse_properties(reader)?,
+                "object" => objects.push(parse_object(reader, e)?),
+                "properties" => properties = parse_properties(reader)?,
                 _ => skip_element(reader)?,
             },
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"object" => {
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == "object" => {
                 objects.push(parse_object_empty(e)?)
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"objectgroup" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "objectgroup" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}

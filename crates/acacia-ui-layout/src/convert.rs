@@ -74,31 +74,31 @@ fn convert_flex_direction(dir: &FlexDirection) -> taffy::FlexDirection {
     }
 }
 
-fn convert_justify_content(jc: &JustifyContent) -> Option<taffy::JustifyContent> {
-    Some(match jc {
+fn convert_justify_content(jc: &JustifyContent) -> taffy::JustifyContent {
+    match jc {
         JustifyContent::FlexStart => taffy::JustifyContent::FLEX_START,
         JustifyContent::FlexEnd => taffy::JustifyContent::FLEX_END,
         JustifyContent::Center => taffy::JustifyContent::CENTER,
         JustifyContent::SpaceBetween => taffy::JustifyContent::SPACE_BETWEEN,
         JustifyContent::SpaceAround => taffy::JustifyContent::SPACE_AROUND,
         JustifyContent::SpaceEvenly => taffy::JustifyContent::SPACE_EVENLY,
-    })
+    }
 }
 
-fn convert_align_items(ai: &AlignItems) -> Option<taffy::AlignItems> {
-    Some(match ai {
+fn convert_align_items(ai: &AlignItems) -> taffy::AlignItems {
+    match ai {
         AlignItems::FlexStart => taffy::AlignItems::FLEX_START,
         AlignItems::FlexEnd => taffy::AlignItems::FLEX_END,
         AlignItems::Center => taffy::AlignItems::CENTER,
         AlignItems::Stretch => taffy::AlignItems::STRETCH,
         AlignItems::Baseline => taffy::AlignItems::BASELINE,
-    })
+    }
 }
 
-/// Taffy treats a missing `align_content` as `stretch`, so the initial computed
-/// value maps to the same distribution the default would have produced.
-fn convert_align_content(ac: &AlignContent) -> Option<taffy::AlignContent> {
-    Some(match ac {
+/// Taffy treats `normal` as `stretch` in flex and grid containers, so the initial
+/// computed value maps to the same distribution the default would have produced.
+fn convert_align_content(ac: &AlignContent) -> taffy::AlignContent {
+    match ac {
         AlignContent::FlexStart => taffy::AlignContent::FLEX_START,
         AlignContent::FlexEnd => taffy::AlignContent::FLEX_END,
         AlignContent::Center => taffy::AlignContent::CENTER,
@@ -106,7 +106,7 @@ fn convert_align_content(ac: &AlignContent) -> Option<taffy::AlignContent> {
         AlignContent::SpaceAround => taffy::AlignContent::SPACE_AROUND,
         AlignContent::SpaceEvenly => taffy::AlignContent::SPACE_EVENLY,
         AlignContent::Stretch => taffy::AlignContent::STRETCH,
-    })
+    }
 }
 
 /// Taffy defaults to `border-box`, so the CSS initial `content-box` has to be
@@ -234,7 +234,7 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> taffy::Style {
         flex_wrap: convert_flex_wrap(&style.flex_wrap),
         justify_content: convert_justify_content(&style.justify_content),
         align_items: convert_align_items(&style.align_items),
-        align_self: style.align_self.as_ref().and_then(convert_align_items),
+        align_self: style.align_self.as_ref().map(convert_align_items),
         align_content: convert_align_content(&style.align_content),
 
         flex_grow: style.flex_grow,

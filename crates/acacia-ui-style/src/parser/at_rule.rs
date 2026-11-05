@@ -7,7 +7,7 @@
 //! heads no rules at all - it names a set of keys elements may run - so it is
 //! read here and kept beside them.
 
-use cssparser::{AtRuleParser, BasicParseErrorKind, CowRcStr, Parser};
+use cssparser::{AtRuleParser, BasicParseErrorKind, CowRcStr, ParseError, Parser};
 
 use super::keyframes::{keyframe_blocks, keyframes_name};
 use super::{diagnostic_from, CssParseError, DropPayload, StyleRule, TopLevelParser};
@@ -36,11 +36,11 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
     /// implements. A prelude is all of what was written or none of it: a
     /// condition the reader stopped short of is not honored as far as it got,
     /// and half a name finds no animation.
-    fn parse_prelude<'t>(
+    fn parse_prelude(
         &mut self,
         name: CowRcStr<'i>,
-        input: &mut Parser<'i, 't>,
-    ) -> Result<Self::Prelude, CssParseError<'i>> {
+        input: &mut Parser<'i>,
+    ) -> Result<Self::Prelude, CssParseError> {
         let prelude = if name.eq_ignore_ascii_case("media") {
             whole(input, media_condition).map(Prelude::Media)
         } else if name.eq_ignore_ascii_case("container") {
@@ -50,17 +50,17 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
         } else {
             Err(())
         };
-        prelude.map_err(|()| input.new_error(BasicParseErrorKind::AtRuleInvalid(name)))
+        prelude.map_err(|()| ParseError::from_basic_kind(BasicParseErrorKind::AtRuleInvalid))
     }
 
     /// The rules the block heads, each carrying the condition it was written
     /// under. A block nested inside another asks both conditions.
-    fn parse_block<'t>(
+    fn parse_block(
         &mut self,
         prelude: Self::Prelude,
         _start: &cssparser::ParserState,
-        input: &mut Parser<'i, 't>,
-    ) -> Result<Self::AtRule, CssParseError<'i>> {
+        input: &mut Parser<'i>,
+    ) -> Result<Self::AtRule, CssParseError> {
         if let Prelude::Keyframes(name) = prelude {
             let mut dropped = Vec::new();
             let blocks = keyframe_blocks(input, &mut dropped);
@@ -78,7 +78,9 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
             for result in iter {
                 match result {
                     Ok(nested) => rules.extend(nested),
-                    Err((err, slice)) => dropped.push(diagnostic_from(err, slice)),
+                    Err((err, slice, location)) => {
+                        dropped.push(diagnostic_from(err, slice, location))
+                    }
                 }
             }
         }
@@ -106,9 +108,9 @@ impl<'i> AtRuleParser<'i> for TopLevelParser {
 
 /// Read `prelude` from `input`, and take it only if it used up the whole of
 /// what was written.
-fn whole<'i, 't, T>(
-    input: &mut Parser<'i, 't>,
-    prelude: impl FnOnce(&mut Parser<'i, 't>) -> Result<T, ()>,
+fn whole<'i, T>(
+    input: &mut Parser<'i>,
+    prelude: impl FnOnce(&mut Parser<'i>) -> Result<T, ()>,
 ) -> Result<T, ()> {
     input.try_parse(|input| {
         let value = prelude(input)?;

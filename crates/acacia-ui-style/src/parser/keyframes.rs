@@ -7,8 +7,8 @@
 //! keyframe from being able to say anything a rule could not.
 
 use cssparser::{
-    AtRuleParser, DeclarationParser, ParseError, ParseErrorKind, Parser, QualifiedRuleParser,
-    RuleBodyItemParser, RuleBodyParser,
+    AtRuleParser, DeclarationParser, ParseError, Parser, QualifiedRuleParser, RuleBodyItemParser,
+    RuleBodyParser,
 };
 
 use super::{diagnostic_from, CssDiagnostic, CssParseError, DropPayload, PropertyParser};
@@ -19,8 +19,8 @@ use crate::keyframes::KeyframeBlock;
 /// A block whose offsets cannot be read is dropped with a diagnostic rather
 /// than guessed at: an offset is where in the run the block applies, and a run
 /// that applied it somewhere else would be worse than one that never ran.
-pub(super) fn keyframe_blocks<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(super) fn keyframe_blocks<'i>(
+    input: &mut Parser<'i>,
     diagnostics: &mut Vec<CssDiagnostic>,
 ) -> Vec<KeyframeBlock> {
     let mut parser = BlockParser {
@@ -32,7 +32,9 @@ pub(super) fn keyframe_blocks<'i, 't>(
         for result in iter {
             match result {
                 Ok(block) => blocks.push(block),
-                Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
+                Err((err, slice, location)) => {
+                    diagnostics.push(diagnostic_from(err, slice, location))
+                }
             }
         }
     }
@@ -55,23 +57,16 @@ impl<'i> QualifiedRuleParser<'i> for BlockParser {
     type QualifiedRule = KeyframeBlock;
     type Error = DropPayload;
 
-    fn parse_prelude<'t>(
-        &mut self,
-        input: &mut Parser<'i, 't>,
-    ) -> Result<Self::Prelude, CssParseError<'i>> {
-        let location = input.current_source_location();
-        keyframe_offsets(input).map_err(|()| ParseError {
-            kind: ParseErrorKind::Custom(DropPayload::UnsupportedSelector),
-            location,
-        })
+    fn parse_prelude(&mut self, input: &mut Parser<'i>) -> Result<Self::Prelude, CssParseError> {
+        keyframe_offsets(input).map_err(|()| ParseError::custom(DropPayload::UnsupportedSelector))
     }
 
-    fn parse_block<'t>(
+    fn parse_block(
         &mut self,
         prelude: Self::Prelude,
         _start: &cssparser::ParserState,
-        input: &mut Parser<'i, 't>,
-    ) -> Result<Self::QualifiedRule, CssParseError<'i>> {
+        input: &mut Parser<'i>,
+    ) -> Result<Self::QualifiedRule, CssParseError> {
         let mut properties = PropertyParser;
         let mut declarations = Vec::new();
         let iter = RuleBodyParser::new(input, &mut properties);
@@ -81,7 +76,9 @@ impl<'i> QualifiedRuleParser<'i> for BlockParser {
             // stands: what it says elsewhere is not in doubt.
             match result {
                 Ok(expanded) => declarations.extend(expanded),
-                Err((err, slice)) => self.dropped.push(diagnostic_from(err, slice)),
+                Err((err, slice, location)) => {
+                    self.dropped.push(diagnostic_from(err, slice, location))
+                }
             }
         }
         Ok(KeyframeBlock {
@@ -112,7 +109,7 @@ impl<'i> RuleBodyItemParser<'i, KeyframeBlock, DropPayload> for BlockParser {
 }
 
 /// `<keyframe-selector>#`: the offsets one block was written at.
-fn keyframe_offsets<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<f32>, ()> {
+fn keyframe_offsets<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
     let mut offsets = vec![keyframe_offset(input)?];
     while input.try_parse(|i| i.expect_comma()).is_ok() {
         offsets.push(keyframe_offset(input)?);
@@ -124,7 +121,7 @@ fn keyframe_offsets<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<f32>, ()> 
 ///
 /// An offset outside the run is refused rather than clamped: a key at 150% is
 /// not a key at the end, it is a key the author did not mean to write there.
-fn keyframe_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+fn keyframe_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     if let Ok(fraction) = input.try_parse(|i| i.expect_percentage()) {
         return (0.0..=1.0)
             .contains(&fraction)
@@ -144,7 +141,7 @@ fn keyframe_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
 /// It is a custom identifier or a string, and the CSS-wide keywords are not
 /// among them: a rule an `animation-name` could never match is a rule the
 /// author did not mean to write.
-pub(super) fn keyframes_name<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(super) fn keyframes_name<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let name = match input.try_parse(|i| i.expect_string().map(|s| s.as_ref().to_owned())) {
         Ok(quoted) => quoted,
         Err(_) => input.expect_ident().map_err(|_| ())?.as_ref().to_owned(),

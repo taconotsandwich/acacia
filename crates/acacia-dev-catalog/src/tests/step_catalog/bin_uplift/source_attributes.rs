@@ -70,7 +70,7 @@ pub(super) fn literal_build_script(file: &syn::File) -> bool {
         && main.sig.generics.where_clause.is_none()
         && main.sig.asyncness.is_none()
         && main.sig.constness.is_none()
-        && main.sig.unsafety.is_none()
+        && matches!(main.sig.safety, syn::Safety::Default)
         && main.sig.abi.is_none()
         && main.sig.variadic.is_none()
         && matches!(main.sig.output, syn::ReturnType::Default)

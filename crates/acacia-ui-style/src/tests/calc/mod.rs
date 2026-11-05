@@ -1,10 +1,8 @@
 use super::*;
-use cssparser::ParserInput;
 
 /// The tree `css` parses to, when the whole of `css` is one math function.
 fn expression(css: &str) -> Option<Expression> {
-    let mut input = ParserInput::new(css);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(css);
     let expression = parse_expression(&mut parser).ok()?;
     parser.is_exhausted().then_some(expression)
 }

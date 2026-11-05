@@ -14,8 +14,8 @@ use crate::property::{ScrollbarMotion, ScrollbarTransition, TimingFunction};
 /// in any order, the part required, the first time the duration and the
 /// second the delay. A part named twice takes its last entry; a part named by
 /// none jumps.
-pub(crate) fn parse_scrollbar_transition<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_scrollbar_transition<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<ScrollbarTransition, ()> {
     let mut transition = ScrollbarTransition::default();
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
@@ -49,7 +49,7 @@ fn slot(transition: &mut ScrollbarTransition, part: Part) -> &mut Option<Scrollb
     }
 }
 
-fn part<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Part, ()> {
+fn part<'i>(input: &mut Parser<'i>) -> Result<Part, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "thumb-size" => Ok(Part::ThumbSize),
@@ -61,7 +61,7 @@ fn part<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Part, ()> {
     }
 }
 
-fn entry<'i, 't>(input: &mut Parser<'i, 't>) -> Result<(Part, ScrollbarMotion), ()> {
+fn entry<'i>(input: &mut Parser<'i>) -> Result<(Part, ScrollbarMotion), ()> {
     let mut named = None;
     let mut duration = None;
     let mut delay = None;

@@ -1,7 +1,7 @@
 use super::*;
 use crate::calc;
 
-pub(crate) fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_number<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     // A math function stands wherever a number does, and carries the dimension
     // it works out to: `calc(1px * 2)` is a length, so it is no number here.
     let math = input.try_parse(|input| match calc::parse(input)? {
@@ -14,8 +14,8 @@ pub(crate) fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()
     input.expect_number().map_err(|_| ())
 }
 
-pub(crate) fn parse_length_percentage_auto<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_length_percentage_auto<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<LengthPercentageAuto, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(LengthPercentageAuto::Auto);
@@ -26,9 +26,7 @@ pub(crate) fn parse_length_percentage_auto<'i, 't>(
     }
 }
 
-pub(crate) fn parse_length_percentage<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<LengthPercentage, ()> {
+pub(crate) fn parse_length_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
     let math = input.try_parse(|input| match calc::parse(input)? {
         calc::Value::Px(value) => Ok(LengthPercentage::Px(value)),
         calc::Value::Percent(value) => Ok(LengthPercentage::Percent(value)),
@@ -56,7 +54,7 @@ pub(crate) fn parse_length_percentage<'i, 't>(
 /// nonzero meaning in multi-column layout, which does not exist here. Storing
 /// it as zero keeps one computed value per axis, so the layout mapping never
 /// re-decides what the keyword meant.
-pub(crate) fn parse_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LengthPercentage, ()> {
+pub(crate) fn parse_gap<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("normal"))
         .is_ok()
@@ -81,7 +79,7 @@ pub(crate) fn parse_gap<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LengthPerc
 /// CSS also allows `auto && <ratio>` for replaced elements, which layout here
 /// cannot express: it is one optional ratio per box, so that form is refused
 /// instead of being accepted and half-applied.
-pub(crate) fn parse_aspect_ratio<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<f32>, ()> {
+pub(crate) fn parse_aspect_ratio<'i>(input: &mut Parser<'i>) -> Result<Option<f32>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(None);
     }
@@ -97,7 +95,7 @@ pub(crate) fn parse_aspect_ratio<'i, 't>(input: &mut Parser<'i, 't>) -> Result<O
         .ok_or(())
 }
 
-pub(crate) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_nonnegative_number<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let value = parse_number(input)?;
     (value >= 0.0).then_some(value).ok_or(())
 }
@@ -105,8 +103,8 @@ pub(crate) fn parse_nonnegative_number<'i, 't>(input: &mut Parser<'i, 't>) -> Re
 /// The `flex` shorthand's components: `(grow, shrink, basis)`. The caller
 /// expands them into the three longhands; `flex` itself never survives
 /// parsing.
-pub(crate) fn parse_flex_components<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_flex_components<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<(f32, f32, LengthPercentageAuto), ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok((0.0, 0.0, LengthPercentageAuto::Auto));
@@ -141,7 +139,7 @@ pub(crate) fn parse_flex_components<'i, 't>(
     Ok((1.0, 1.0, basis))
 }
 
-pub(crate) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LineHeight, ()> {
+pub(crate) fn parse_line_height<'i>(input: &mut Parser<'i>) -> Result<LineHeight, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("normal"))
         .is_ok()
@@ -158,7 +156,7 @@ pub(crate) fn parse_line_height<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Li
     }
 }
 
-pub(crate) fn parse_text_spacing<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TextSpacing, ()> {
+pub(crate) fn parse_text_spacing<'i>(input: &mut Parser<'i>) -> Result<TextSpacing, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("normal"))
         .is_ok()
@@ -173,13 +171,13 @@ pub(crate) fn parse_text_spacing<'i, 't>(input: &mut Parser<'i, 't>) -> Result<T
     }
 }
 
-pub(crate) fn parse_integer<'i, 't>(input: &mut Parser<'i, 't>) -> Result<i32, ()> {
+pub(crate) fn parse_integer<'i>(input: &mut Parser<'i>) -> Result<i32, ()> {
     input.expect_integer().map_err(|_| ())
 }
 
 /// One axis of `overflow`. Both longhands and the shorthand parse through
 /// here, so the axes accept exactly the same keywords.
-pub(crate) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overflow, ()> {
+pub(crate) fn parse_overflow<'i>(input: &mut Parser<'i>) -> Result<Overflow, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "visible" => Ok(Overflow::Visible),
@@ -193,7 +191,7 @@ pub(crate) fn parse_overflow<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overf
 
 /// One axis of `overscroll-behavior`. Both longhands and the shorthand parse
 /// through here, so the axes accept exactly the same keywords.
-pub(crate) fn parse_overscroll<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Overscroll, ()> {
+pub(crate) fn parse_overscroll<'i>(input: &mut Parser<'i>) -> Result<Overscroll, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "auto" => Ok(Overscroll::Auto),
@@ -208,9 +206,7 @@ pub(crate) fn parse_overscroll<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Ove
 /// The name is kept with the letters the author wrote, because a `@container`
 /// rule calls a box by the name it was given. The words a query is itself
 /// written with cannot be names, or a rule could not tell the two apart.
-pub(crate) fn parse_container_name<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Option<String>, ()> {
+pub(crate) fn parse_container_name<'i>(input: &mut Parser<'i>) -> Result<Option<String>, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     if ident.eq_ignore_ascii_case("none") {
         return Ok(None);
@@ -221,14 +217,14 @@ pub(crate) fn parse_container_name<'i, 't>(
     Ok(Some(ident.as_ref().to_owned()))
 }
 
-pub(crate) fn parse_z_index<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ZIndex, ()> {
+pub(crate) fn parse_z_index<'i>(input: &mut Parser<'i>) -> Result<ZIndex, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ZIndex::Auto);
     }
     input.expect_integer().map(ZIndex::Integer).map_err(|_| ())
 }
 
-pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, ()> {
+pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
     let token = input.next().map_err(|_| ())?;
     match token {
         Token::Hash(ref value) | Token::IDHash(ref value) => {
@@ -277,7 +273,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                         a,
                     })
                 })
-                .map_err(|_: ParseError<'i, ()>| ())
+                .map_err(|_: ParseError<()>| ())
         }
         Token::Function(ref name)
             if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") =>
@@ -299,7 +295,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
                     let (r, g, b) = hsl_to_rgb(h, s, l);
                     Ok(Color { r, g, b, a })
                 })
-                .map_err(|_: ParseError<'i, ()>| ())
+                .map_err(|_: ParseError<()>| ())
         }
         _ => Err(()),
     }
@@ -307,7 +303,7 @@ pub(crate) fn parse_color<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Color, (
 
 /// A colour's alpha after its `,` or `/`: a number, or a percentage of
 /// opaque, as CSS Color 4 allows both.
-fn parse_alpha_value(input: &mut Parser<'_, '_>) -> f32 {
+fn parse_alpha_value(input: &mut Parser<'_>) -> f32 {
     input
         .try_parse(|i| i.expect_percentage())
         .or_else(|_| input.expect_number())
@@ -344,7 +340,7 @@ pub(crate) fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
     (r1 + m, g1 + m, b1 + m)
 }
 
-pub(crate) fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_font_family<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let mut families = Vec::new();
 
     loop {
@@ -361,7 +357,7 @@ pub(crate) fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<St
     }
 }
 
-pub(crate) fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+pub(crate) fn parse_single_font_family<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     if let Ok(s) = input.try_parse(|i| i.expect_string_cloned()) {
         return Ok(s.as_ref().to_owned());
     }
@@ -374,7 +370,7 @@ pub(crate) fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Re
     Ok(parts.join(" "))
 }
 
-pub(crate) fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u16, ()> {
+pub(crate) fn parse_font_weight<'i>(input: &mut Parser<'i>) -> Result<u16, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
         return match ident.as_ref() {
             "normal" => Ok(400),
@@ -399,7 +395,7 @@ enum DecorationKeyword {
     LineThrough,
 }
 
-fn parse_decoration_keyword<'i, 't>(input: &mut Parser<'i, 't>) -> Result<DecorationKeyword, ()> {
+fn parse_decoration_keyword<'i>(input: &mut Parser<'i>) -> Result<DecorationKeyword, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.as_ref() {
         "underline" => Ok(DecorationKeyword::Underline),
@@ -413,8 +409,8 @@ fn parse_decoration_keyword<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Decora
 ///
 /// The three rules combine in any order and none may repeat, which is what CSS's
 /// `||` means. `none` stands alone.
-pub(crate) fn parse_text_decoration_line<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_text_decoration_line<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<TextDecorationLine, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(TextDecorationLine::NONE);
@@ -440,9 +436,7 @@ pub(crate) fn parse_text_decoration_line<'i, 't>(
 /// `currentcolor | <color>`, the grammar of every property whose colour may
 /// defer to the element's own `color`: `text-decoration-color` and
 /// `outline-color` both read it.
-pub(crate) fn parse_color_or_current<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<ColorOrCurrent, ()> {
+pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<ColorOrCurrent, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("currentcolor"))
         .is_ok()
@@ -457,7 +451,7 @@ pub(crate) fn parse_color_or_current<'i, 't>(
 /// An outline is drawn outside the border box, where a percentage has no box
 /// edge to resolve against, so this is a plain length and a percentage is
 /// refused rather than silently resolved against the border box.
-pub(crate) fn parse_outline_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_outline_width<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
         LengthPercentage::Px(px) if px >= 0.0 => Ok(px),
         _ => Err(()),
@@ -468,7 +462,7 @@ pub(crate) fn parse_outline_width<'i, 't>(input: &mut Parser<'i, 't>) -> Result<
 ///
 /// Signed: a negative offset pulls the outline back towards the border box, and
 /// far enough in it is drawn over the box's own edge.
-pub(crate) fn parse_outline_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_outline_offset<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
         LengthPercentage::Px(px) => Ok(px),
         LengthPercentage::Percent(_) => Err(()),
@@ -479,9 +473,7 @@ pub(crate) fn parse_outline_offset<'i, 't>(input: &mut Parser<'i, 't>) -> Result
 ///
 /// A bar is no box, so a percentage has nothing to resolve against and is
 /// refused.
-pub(crate) fn parse_scrollbar_length<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<ScrollbarLength, ()> {
+pub(crate) fn parse_scrollbar_length<'i>(input: &mut Parser<'i>) -> Result<ScrollbarLength, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ScrollbarLength::Auto);
     }
@@ -492,9 +484,7 @@ pub(crate) fn parse_scrollbar_length<'i, 't>(
 }
 
 /// The engine's `scrollbar-*` colours: `auto | <color>`.
-pub(crate) fn parse_scrollbar_color<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<ScrollbarColor, ()> {
+pub(crate) fn parse_scrollbar_color<'i>(input: &mut Parser<'i>) -> Result<ScrollbarColor, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(ScrollbarColor::Auto);
     }
@@ -502,9 +492,7 @@ pub(crate) fn parse_scrollbar_color<'i, 't>(
 }
 
 /// `placeholder-color`: `auto | <color>`.
-pub(crate) fn parse_placeholder_color<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<PlaceholderColor, ()> {
+pub(crate) fn parse_placeholder_color<'i>(input: &mut Parser<'i>) -> Result<PlaceholderColor, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(PlaceholderColor::Auto);
     }
@@ -516,7 +504,7 @@ pub(crate) fn parse_placeholder_color<'i, 't>(
 /// The registry row publishes the same spellings for the editor; this is the
 /// one place they are mapped to values, and the form the `outline` shorthand
 /// reads, which needs a parser it can rewind past.
-pub(crate) fn parse_outline_style<'i, 't>(input: &mut Parser<'i, 't>) -> Result<OutlineStyle, ()> {
+pub(crate) fn parse_outline_style<'i>(input: &mut Parser<'i>) -> Result<OutlineStyle, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.as_ref() {
         "none" => Ok(OutlineStyle::None),
@@ -531,8 +519,8 @@ pub(crate) fn parse_outline_style<'i, 't>(input: &mut Parser<'i, 't>) -> Result<
 ///
 /// The registry row parses the same list; this is the form the `text-decoration`
 /// shorthand reads, which needs a parser it can rewind past.
-pub(crate) fn parse_text_decoration_style<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_text_decoration_style<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<TextDecorationStyle, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.as_ref() {
@@ -549,8 +537,8 @@ pub(crate) fn parse_text_decoration_style<'i, 't>(
 ///
 /// A percentage has no form here: CSS resolves one against the font size, which
 /// `auto` already follows through the font's own thickness.
-pub(crate) fn parse_text_decoration_thickness<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_text_decoration_thickness<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<TextDecorationThickness, ()> {
     if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
         return Ok(TextDecorationThickness::Auto);

@@ -19,7 +19,7 @@ fn registration(attr: TokenStream, item: &TokenStream, overlay: bool) -> syn::Re
     } else {
         "SettingsPage"
     };
-    if !input.trait_.as_ref().is_some_and(|(_, path, _)| {
+    if !input.trait_.as_ref().is_some_and(|(path, _)| {
         path.segments
             .last()
             .is_some_and(|part| part.ident == expected)

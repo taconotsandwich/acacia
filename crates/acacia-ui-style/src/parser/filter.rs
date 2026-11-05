@@ -9,7 +9,7 @@ use super::*;
 use crate::property::{FilterList, FilterOp};
 
 /// `none | <filter-function>+`: what a box's drawn subtree is passed through.
-pub(crate) fn parse_filter<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FilterList, ()> {
+pub(crate) fn parse_filter<'i>(input: &mut Parser<'i>) -> Result<FilterList, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(FilterList::NONE);
     }
@@ -29,28 +29,28 @@ pub(crate) fn parse_filter<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FilterL
 /// `invert()`, `sepia()`, a URL filter -- is refused rather than dropped from
 /// the list, so a rule asking for one is dropped whole with a diagnostic
 /// instead of quietly applying the part that was understood.
-fn parse_filter_function<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FilterOp, ()> {
+fn parse_filter_function<'i>(input: &mut Parser<'i>) -> Result<FilterOp, ()> {
     let name = input
         .expect_function()
         .map_err(|_| ())?
         .as_ref()
         .to_ascii_lowercase();
     input
-        .parse_nested_block(|inner| -> Result<FilterOp, ParseError<'_, ()>> {
+        .parse_nested_block(|inner| -> Result<FilterOp, ParseError<()>> {
             let op = read_filter_function(&name, inner)?;
             if inner.is_exhausted() {
                 Ok(op)
             } else {
-                Err(inner.new_custom_error(()))
+                Err(ParseError::custom(()))
             }
         })
-        .map_err(|_: ParseError<'i, ()>| ())
+        .map_err(|_: ParseError<()>| ())
 }
 
-fn read_filter_function<'i, 't>(
+fn read_filter_function<'i>(
     name: &str,
-    input: &mut Parser<'i, 't>,
-) -> Result<FilterOp, ParseError<'i, ()>> {
+    input: &mut Parser<'i>,
+) -> Result<FilterOp, ParseError<()>> {
     let op = match name {
         "blur" => FilterOp::Blur(blur_radius(input)?),
         "brightness" => FilterOp::Brightness(amount(input, 1.0)?),
@@ -58,37 +58,37 @@ fn read_filter_function<'i, 't>(
         "grayscale" => FilterOp::Grayscale(amount(input, 1.0)?.min(1.0)),
         "opacity" => FilterOp::Opacity(amount(input, 1.0)?.min(1.0)),
         "saturate" => FilterOp::Saturate(amount(input, 1.0)?),
-        _ => return Err(input.new_custom_error(())),
+        _ => return Err(ParseError::custom(())),
     };
     Ok(op)
 }
 
 /// `<length>?`: a blur's standard deviation, in pixels. Percentages are not a
 /// blur radius in CSS, because there is nothing for one to be a percentage of.
-fn blur_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ParseError<'i, ()>> {
+fn blur_radius<'i>(input: &mut Parser<'i>) -> Result<f32, ParseError<()>> {
     if input.is_exhausted() {
         return Ok(0.0);
     }
     match parse_length_percentage(input) {
         Ok(LengthPercentage::Px(px)) if px >= 0.0 => Ok(px),
-        Ok(_) | Err(()) => Err(input.new_custom_error(())),
+        Ok(_) | Err(()) => Err(ParseError::custom(())),
     }
 }
 
 /// `<number-percentage>?`: how much of the operation to apply, as the
 /// multiplier it stands for. A negative amount is refused rather than clamped,
 /// because CSS has no meaning for one.
-fn amount<'i, 't>(input: &mut Parser<'i, 't>, omitted: f32) -> Result<f32, ParseError<'i, ()>> {
+fn amount<'i>(input: &mut Parser<'i>, omitted: f32) -> Result<f32, ParseError<()>> {
     if input.is_exhausted() {
         return Ok(omitted);
     }
     let value = if let Ok(percent) = input.try_parse(|i| i.expect_percentage()) {
         percent
     } else {
-        parse_number(input).map_err(|()| input.new_custom_error(()))?
+        parse_number(input).map_err(|()| ParseError::custom(()))?
     };
     if value < 0.0 {
-        return Err(input.new_custom_error(()));
+        return Err(ParseError::custom(()));
     }
     Ok(value)
 }

@@ -16,7 +16,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use cssparser::{ParseError, Parser, ParserInput, Token};
+use cssparser::{ParseError, Parser, Token};
 
 /// The font size an element has before any declaration sets one.
 pub const INITIAL_FONT_SIZE: f32 = 16.0;
@@ -353,14 +353,13 @@ struct Length {
 
 /// Every element-dependent length in `css`, at any depth, in source order.
 fn lengths(css: &str) -> Vec<Length> {
-    let mut input = ParserInput::new(css);
-    let mut parser = Parser::new(&mut input);
+    let mut parser = Parser::new(css);
     let mut found = Vec::new();
     scan_block(&mut parser, &mut found);
     found
 }
 
-fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<Length>) {
+fn scan_block(input: &mut Parser<'_>, found: &mut Vec<Length>) {
     loop {
         let start = input.position().byte_index();
         let Ok(token) = input.next_including_whitespace_and_comments().cloned() else {
@@ -382,7 +381,7 @@ fn scan_block(input: &mut Parser<'_, '_>, found: &mut Vec<Length>) {
             | Token::ParenthesisBlock
             | Token::SquareBracketBlock
             | Token::CurlyBracketBlock => {
-                let _ = input.parse_nested_block(|nested| -> Result<(), ParseError<'_, ()>> {
+                let _ = input.parse_nested_block(|nested| -> Result<(), ParseError<()>> {
                     scan_block(nested, found);
                     Ok(())
                 });

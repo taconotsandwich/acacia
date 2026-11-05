@@ -349,7 +349,7 @@ fn arguments(
 
 pub(in super::super) fn function(signature: &syn::Signature, body: &syn::Block) -> Function {
     if signature.receiver().is_some()
-        || signature.unsafety.is_some()
+        || matches!(signature.safety, syn::Safety::Unsafe(_))
         || !signature.generics.params.is_empty()
         || signature.inputs.iter().any(|input| match input {
             FnArg::Typed(input) => !input.attrs.is_empty(),

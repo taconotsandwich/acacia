@@ -39,10 +39,10 @@ dimension-3d = []
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-derive = { path = "../acacia-derive" }
-uuid = { version = "=1.28.0", default-features = false, features = ["serde"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["serde"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 smallvec.workspace = true
-glam = { version = "=0.33.7", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 rayon = { workspace = true, optional = true }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }
 
