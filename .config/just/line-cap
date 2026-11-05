@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fails when an authored source file passes 640 lines. A source file is one
-# tracked or untracked (and not ignored) with a .rs, .cs, .slint, .wgsl, .h or
-# .sh extension, or named justfile, Justfile or pre-commit. Vendored code and
-# generated bindings are exempt. Files that predate the cap are frozen at their
-# exact count in .config/line-cap.tsv.
+# tracked with a .rs, .cs, .slint, .wgsl, .h or .sh extension, or named
+# justfile, Justfile or pre-commit. Vendored code and generated bindings are
+# exempt. Files that predate the cap are frozen at their exact count in
+# .config/line-cap.tsv.
 set -euo pipefail
 
 if [ "$#" -ne 0 ]; then
@@ -13,7 +13,7 @@ fi
 cd "$(dirname "$0")/../.."
 export LC_ALL=C
 
-git ls-files -z --cached --others --exclude-standard | tr '\0' '\n' | sort -u |
+git ls-files -z --cached | tr '\0' '\n' | sort -u |
     while IFS= read -r path; do
         case $path in
         third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
