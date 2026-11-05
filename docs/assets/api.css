@@ -106,4 +106,9 @@
   .menu-title {
     display: none;
   }
+
+  /* Four tabs at full width push the search button onto a second row. */
+  .api-tabs a {
+    padding-inline: 0.6rem;
+  }
 }

@@ -1,16 +1,21 @@
 // Gives each language its own sidebar and a tab to reach it. The URL decides
-// which one shows. Without this script both languages share one sidebar, so
+// which one shows. Without this script every language shares one sidebar, so
 // every page stays reachable.
 (() => {
   const LANGUAGES = [
     ['csharp', 'C#'],
     ['rust', 'Rust'],
+    ['html', 'HTML'],
+    ['css', 'CSS'],
   ];
-  const current = /\/api\/rust(\/|\.html)/.test(location.pathname) ? 'rust' : 'csharp';
+  const folders = LANGUAGES.map(([language]) => language).join('|');
+  const onPage = new RegExp(`/api/(${folders})(/|\\.html)`);
+  const inLink = new RegExp(`\\bapi/(${folders})/`);
+  const current = location.pathname.match(onPage)?.[1] ?? LANGUAGES[0][0];
 
   const languageOf = (item) => {
     const link = item?.querySelector(':scope > .chapter-link-wrapper > a');
-    return link?.getAttribute('href').match(/\bapi\/(csharp|rust)\//)?.[1];
+    return link?.getAttribute('href').match(inLink)?.[1];
   };
 
   // Parts and groups are siblings, so a part takes the language of the group
