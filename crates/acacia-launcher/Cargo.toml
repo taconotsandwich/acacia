@@ -20,7 +20,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 objc2-foundation = { version = "=0.3.2", features = ["NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-trash = "=5.2.8"
+trash = "=5.3.0"
 
 [dev-dependencies]
 tempfile = { workspace = true }

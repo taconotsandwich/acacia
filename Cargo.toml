@@ -288,7 +288,7 @@ unicode-linebreak = "=0.1.5"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 webpki-root-certs = "=1.0.11"
-ureq = "=3.5.0"
+ureq = "=3.5.1"
 wiremock = "=0.6.5"
 half = "=2.7.1"
 meshopt = "=0.6.2"
@@ -300,7 +300,7 @@ http = "=1.5.0"
 http-body-util = "=0.1.5"
 hyper = "=1.12.0"
 hyper-util = "=0.1.21"
-rmcp = { version = "=3.6.0", default-features = false, features = ["server", "transport-io"] }
+rmcp = { version = "=3.8.0", default-features = false, features = ["server", "transport-io"] }
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "=0.4.80"
 js-sys = "=0.3.107"
