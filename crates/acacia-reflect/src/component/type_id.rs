@@ -2,7 +2,7 @@
 use alloc::vec::Vec;
 use core::any::TypeId;
 #[cfg(feature = "std")]
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 use core::cmp::Ordering as CmpOrdering;
 use core::fmt;
 use core::hash::{Hash, Hasher};
@@ -38,6 +38,9 @@ std::thread_local! {
     static THREAD_TYPE_ID_CACHE: RefCell<Vec<(TypeId, ComponentTypeId)>> = const {
         RefCell::new(Vec::new())
     };
+    /// The type asked for last. Hot loops ask for the same one over and over, and
+    /// this answers them with no scan and no destructor registered for the thread.
+    static LAST_TYPE_ID: Cell<Option<(TypeId, ComponentTypeId)>> = const { Cell::new(None) };
 }
 
 #[cfg(feature = "std")]
@@ -51,8 +54,25 @@ fn type_id_map() -> &'static spin::Mutex<HashMap<TypeId, ComponentTypeId>> {
 }
 
 #[cfg(feature = "std")]
+#[inline(always)]
 fn component_type_id<T: 'static>() -> ComponentTypeId {
     let key = TypeId::of::<T>();
+    match LAST_TYPE_ID.get() {
+        Some((last, id)) if last == key => id,
+        _ => remember_type_id(key),
+    }
+}
+
+#[cfg(feature = "std")]
+#[cold]
+fn remember_type_id(key: TypeId) -> ComponentTypeId {
+    let id = cached_type_id(key);
+    LAST_TYPE_ID.set(Some((key, id)));
+    id
+}
+
+#[cfg(feature = "std")]
+fn cached_type_id(key: TypeId) -> ComponentTypeId {
     if let Some(id) = THREAD_TYPE_ID_CACHE.with(|cache| {
         cache
             .borrow()
