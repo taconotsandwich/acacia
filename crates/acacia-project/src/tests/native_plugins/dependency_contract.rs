@@ -25,7 +25,7 @@ fn importer_with_private_search_path_is_rejected_before_publication() {
     assert!(error.to_string().contains("$ORIGIN"));
     assert!(
         !acacia_paths::project_cache_dir(project.path())
-            .join("native-importers/sample/artifacts")
+            .join("native-host/sample/artifacts")
             .exists()
     );
 }

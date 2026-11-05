@@ -143,28 +143,38 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
             });
         }
     }
-    if manifest
+    let rust_scripts = manifest
         .resolve_engine_packages()
-        .is_ok_and(|packages| packages.contains("acacia-script-rs"))
+        .is_ok_and(|packages| packages.contains("acacia-script-rs"));
+    for plugin in manifest
+        .native_plugins
+        .values()
+        .filter(|plugin| rust_scripts || plugin.editor)
     {
-        for plugin in manifest.native_plugins.values() {
-            let root = project.join(&plugin.path);
-            walk(&root, &mut |path| {
-                if path.extension().is_some_and(|ext| ext == "rs") || is_cargo_manifest(path) {
-                    note_native_source(&mut sources, path);
-                }
-            });
-            let mut ancestor = root.parent();
-            while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project))
-            {
-                for name in ["Cargo.toml", "Cargo.lock"] {
-                    note_native_source(&mut sources, &directory.join(name));
-                }
-                ancestor = directory.parent();
+        let root = project.join(&plugin.path);
+        walk(&root, &mut |path| {
+            if is_native_source(path) || is_cargo_manifest(path) {
+                note_native_source(&mut sources, path);
             }
+        });
+        let mut ancestor = root.parent();
+        while let Some(directory) = ancestor.filter(|directory| directory.starts_with(project)) {
+            for name in ["Cargo.toml", "Cargo.lock"] {
+                note_native_source(&mut sources, &directory.join(name));
+            }
+            ancestor = directory.parent();
         }
     }
     Some(sources)
+}
+
+fn is_native_source(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension == "rs"
+                || acacia_project::native_plugins::C_SOURCE_EXTENSIONS.contains(&extension)
+        })
 }
 
 fn is_cargo_manifest(path: &Path) -> bool {
@@ -211,3 +221,7 @@ fn walk(root: &Path, visit: &mut impl FnMut(&Path)) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/import_watcher/script_refresh.rs"]
+mod tests;

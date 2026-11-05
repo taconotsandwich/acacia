@@ -8,7 +8,8 @@ use crate::manifest::ProjectManifest;
 
 use super::{NativePluginError, open_build_lock, resolve_native_plugins, resolve_project_dir};
 
-/// Build native extensions and one executable linking the project's Rust scripts.
+/// Build native extensions, one executable linking the project's Rust scripts, and
+/// the libraries of plugins opted in to the editor. Returns what Play runs.
 /// Cancellation stops the active build; published images remain available until
 /// a complete replacement has compiled and emitted its metadata.
 pub fn build_runtime_plugins(
@@ -116,6 +117,12 @@ pub fn build_runtime_plugins(
             .map_err(play_image_failure)?;
         artifacts.push(image.executable);
     }
+    super::editor_native::build(&project_dir, manifest, should_cancel).map_err(
+        |error| match error {
+            NativePluginError::Process(error) => process_failure("editor-native", error),
+            other => other,
+        },
+    )?;
     Ok(artifacts)
 }
 

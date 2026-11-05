@@ -164,6 +164,10 @@ pub struct BundleIosSection {
 pub struct NativePluginDep {
     pub path: String,
     pub importers: bool,
+    /// Load this plugin in the editor process too. Off by default, since a
+    /// plugin that crashes takes the editor down with it.
+    #[serde(default)]
+    pub editor: bool,
     #[serde(flatten)]
     pub cargo: crate::native_plugin_features::NativePluginFeatures,
 }

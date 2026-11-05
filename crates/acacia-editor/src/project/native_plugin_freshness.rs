@@ -3,6 +3,8 @@ use std::time::SystemTime;
 
 use acacia_project::manifest::ProjectManifest;
 use acacia_project::native_plugins::{
+    C_SOURCE_EXTENSIONS,
+    editor_native::{self, EditorNativeImage},
     play_image::{ProjectPlayImage, image_root},
     resolve_native_plugins,
 };
@@ -92,7 +94,18 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         } else {
             acacia_dylib::dylib_output_path(&plugin.crate_dir, &plugin.library_name, "debug")
         };
-        let Some(built) = modified_time(&artifact) else {
+        let in_editor = manifest
+            .native_plugins
+            .get(&plugin.key)
+            .is_some_and(|declared| declared.editor);
+        let editor_build = in_editor.then(|| modified_time(&editor_native::pointer(project_dir)));
+        // Its oldest build decides, when the plugin is built for the editor too.
+        let built = match (modified_time(&artifact), editor_build) {
+            (Some(built), None) => Some(built),
+            (Some(built), Some(Some(editor))) => Some(built.min(editor)),
+            _ => None,
+        };
+        let Some(built) = built else {
             return NativePluginBuildState::NeverBuilt {
                 plugin: plugin.package_name,
             };
@@ -100,6 +113,12 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         if plugin.links_script_api
             && let Err(reason) = ProjectPlayImage::load(project_dir)
         {
+            return NativePluginBuildState::InvalidImage {
+                plugin: plugin.package_name,
+                reason,
+            };
+        }
+        if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
                 plugin: plugin.package_name,
                 reason,
@@ -168,7 +187,10 @@ fn is_plugin_source(path: &Path) -> bool {
         || path
             .extension()
             .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| PLUGIN_SOURCE_EXTENSIONS.contains(&extension))
+            .is_some_and(|extension| {
+                PLUGIN_SOURCE_EXTENSIONS.contains(&extension)
+                    || C_SOURCE_EXTENSIONS.contains(&extension)
+            })
 }
 
 fn modified_time(path: &Path) -> Option<SystemTime> {

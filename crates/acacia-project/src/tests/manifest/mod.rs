@@ -259,7 +259,7 @@ entry_assembly = "Acacia"
 
 [native_plugins]
 pathfinding = { path = "plugins/pathfinding", importers = true }
-noise = { path = "plugins/noise", importers = false }
+noise = { path = "plugins/noise", importers = false, editor = true }
 "#;
     let manifest = parse_test_manifest(toml);
     assert_eq!(manifest.native_plugins.len(), 2);
@@ -268,8 +268,10 @@ noise = { path = "plugins/noise", importers = false }
         "plugins/pathfinding"
     );
     assert!(manifest.native_plugins["pathfinding"].importers);
+    assert!(!manifest.native_plugins["pathfinding"].editor);
     assert_eq!(manifest.native_plugins["noise"].path, "plugins/noise");
     assert!(!manifest.native_plugins["noise"].importers);
+    assert!(manifest.native_plugins["noise"].editor);
 }
 
 #[test]

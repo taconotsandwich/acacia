@@ -203,6 +203,56 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
 }
 
 #[test]
+fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_plugin_project(&project, epoch(10));
+    let declaration = project.join("acacia.toml");
+    let contents = std::fs::read_to_string(&declaration)
+        .unwrap()
+        .replace("importers = false", "importers = false, editor = true");
+    write_at(&declaration, &contents, epoch(10));
+    write_plugin_artifact(&project, epoch(20));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::NeverBuilt {
+            plugin: PACKAGE_NAME.to_owned()
+        }
+    );
+
+    let manifest = ProjectManifest::load(&project).unwrap();
+    editor_native::build(&project, &manifest, &|| false).unwrap();
+    let pointer = editor_native::pointer(&project);
+    let published = std::fs::read_to_string(&pointer).unwrap();
+    write_at(&pointer, &published, epoch(20));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+
+    // Only the editor's build fell behind the source.
+    write_plugin_source(&project, "native/glue.c", epoch(25));
+    write_plugin_artifact(&project, epoch(30));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Stale { .. }
+    ));
+    write_at(&pointer, &published, epoch(30));
+    assert_eq!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::Fresh
+    );
+
+    // Built with other features than the manifest now selects.
+    let contents = contents.replace("editor = true", "editor = true, default-features = false");
+    write_at(&declaration, &contents, epoch(10));
+    assert!(matches!(
+        native_plugin_build_state(&project),
+        NativePluginBuildState::InvalidImage { .. }
+    ));
+}
+
+#[test]
 fn a_project_without_native_plugins_never_needs_a_rebuild() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
