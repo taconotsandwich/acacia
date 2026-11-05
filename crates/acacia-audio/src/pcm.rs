@@ -75,7 +75,7 @@ impl AudioPcmSubscription {
     pub fn status(&self) -> AudioPcmStatus {
         AudioPcmStatus {
             available_frames: self.reader.available_frames(),
-            dropped_frames: self.reader.diagnostics().overflow_frames,
+            dropped_frames: self.reader.overflow_frames(),
             finished: self.shared.closed() || self.shared.finished(),
         }
     }

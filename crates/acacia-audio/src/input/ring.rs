@@ -509,9 +509,14 @@ impl CaptureReader {
         }
     }
 
+    /// Frames lost to a full ring. Takes no lock, so a device callback may ask.
+    pub(crate) fn overflow_frames(&self) -> u64 {
+        self.shared.overflow_frames.load(Ordering::Relaxed)
+    }
+
     pub(crate) fn diagnostics(&self) -> AudioInputDiagnostics {
         AudioInputDiagnostics {
-            overflow_frames: self.shared.overflow_frames.load(Ordering::Relaxed),
+            overflow_frames: self.overflow_frames(),
             overflows: self.shared.overflows.load(Ordering::Relaxed),
             monitor_overflow_frames: self.shared.monitor_overflow_frames.load(Ordering::Relaxed),
             monitor_underrun_frames: self.shared.monitor_underrun_frames(),
