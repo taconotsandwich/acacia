@@ -66,7 +66,12 @@ define_class!(
 
     unsafe impl UISceneDelegate for AcaciaSceneDelegate {
         #[unsafe(method(scene:willConnectToSession:options:))]
-        fn connect(&self, scene: &UIScene, session: &UISceneSession, _options: &UISceneConnectionOptions) {
+        fn connect(
+            &self,
+            scene: &UIScene,
+            session: &UISceneSession,
+            _options: &UISceneConnectionOptions,
+        ) {
             // Only the primary application role is configured by the bundler.
             // Do not acquire an external-display scene or choose an arbitrary
             // element of UIApplication.connectedScenes.
@@ -74,7 +79,9 @@ define_class!(
             if &*role != unsafe { UIWindowSceneSessionRoleApplication } {
                 return;
             }
-            let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else { return; };
+            let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else {
+                return;
+            };
             HOST.with_borrow_mut(|host| {
                 if host.scene.is_some() {
                     if !matches_scene(host, scene) {
@@ -85,20 +92,29 @@ define_class!(
                 // UIKit owns this scene for the callback; retain it until its
                 // matching disconnect notification.
                 host.scene = Some(window_scene.retain());
-                host.generation = host.generation.checked_add(1).expect("scene generation exhausted");
+                host.generation = host
+                    .generation
+                    .checked_add(1)
+                    .expect("scene generation exhausted");
                 host.active = false;
                 notify(host);
             });
         }
 
         #[unsafe(method(sceneDidBecomeActive:))]
-        fn activated(&self, scene: &UIScene) { set_active(scene, true); }
+        fn activated(&self, scene: &UIScene) {
+            set_active(scene, true);
+        }
 
         #[unsafe(method(sceneWillResignActive:))]
-        fn deactivated(&self, scene: &UIScene) { set_active(scene, false); }
+        fn deactivated(&self, scene: &UIScene) {
+            set_active(scene, false);
+        }
 
         #[unsafe(method(sceneDidEnterBackground:))]
-        fn backgrounded(&self, scene: &UIScene) { set_active(scene, false); }
+        fn backgrounded(&self, scene: &UIScene) {
+            set_active(scene, false);
+        }
 
         #[unsafe(method(sceneDidDisconnect:))]
         fn disconnected(&self, scene: &UIScene) {
