@@ -466,9 +466,12 @@ impl Playback {
         if self.capture_cursor < self.capture_order.len() {
             self.capture_through(world, outputs, elapsed, staged_capture)?;
         }
-        let old_cycle = root_cycle(&self.nodes[0], self.elapsed);
-        let new_cycle = root_cycle(&self.nodes[0], elapsed);
-        if new_cycle != old_cycle && self.nodes[0].settings.repeat.mode == TweenCycleMode::Restart {
+        // Plain tweens have one leg, so they never cross into another.
+        let repeat = &self.nodes[0].settings.repeat;
+        if repeat.mode == TweenCycleMode::Restart
+            && repeat.legs != 1
+            && root_cycle(&self.nodes[0], elapsed) != root_cycle(&self.nodes[0], self.elapsed)
+        {
             self.restore_baseline(world, outputs)?;
         }
         self.write_at(world, outputs, elapsed)?;

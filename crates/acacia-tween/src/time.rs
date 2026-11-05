@@ -19,8 +19,7 @@ pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> C
             };
         }
     }
-    // Casting saturates negatives to zero, which is where a floor would land too.
-    let crossed = (elapsed / duration) as u64;
+    let crossed = crossed_cycles(elapsed, duration);
     CycleSample {
         leg: crossed,
         completed_legs: crossed,
@@ -37,7 +36,18 @@ pub(crate) fn cycle_leg(elapsed: f64, duration: f64, legs: Option<u64>) -> u64 {
             return legs - 1;
         }
     }
-    (elapsed / duration) as u64
+    crossed_cycles(elapsed, duration)
+}
+
+/// Whole cycles in `elapsed`, without dividing inside the first, where nearly every
+/// tween spends its life. Casting saturates negatives to zero, as a floor would.
+#[inline]
+fn crossed_cycles(elapsed: f64, duration: f64) -> u64 {
+    if elapsed < duration {
+        0
+    } else {
+        (elapsed / duration) as u64
+    }
 }
 
 /// `elapsed % duration`, skipping the library call inside the first cycle,

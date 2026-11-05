@@ -249,25 +249,38 @@ impl OutputQueue {
             slot.callback = Some(lent.callback);
         }
     }
+    /// The callback for a delivery that can't simply take it from its slot.
+    #[cold]
+    fn share_or_release(&mut self, index: u32) -> OutputCallback {
+        let slot = &mut self.slots[index as usize];
+        let callback = if slot.queued != 0 {
+            // A later sample can be delivered before this callback returns.
+            slot.callback.clone()
+        } else {
+            self.vacate(index)
+        };
+        callback.expect("queued samples keep their slot")
+    }
     pub fn pop(&mut self) -> Option<OutputDelivery> {
         let sample = *self.delivering.get(self.delivered)?;
         self.delivered += 1;
         let slot = &mut self.slots[sample.slot as usize];
         slot.queued -= 1;
         let output = slot.id;
-        let callback = if slot.queued != 0 {
-            // A later sample can be delivered before this callback returns.
-            slot.callback.clone()
-        } else if slot.retired {
-            self.vacate(sample.slot)
+        // Taken here rather than joining the other two cases below: moving it out of
+        // a value they share reads that value back whole just after it was written.
+        let callback = if slot.queued == 0 && !slot.retired {
+            slot.callback
+                .take()
+                .expect("queued samples keep their slot")
         } else {
-            slot.callback.take()
+            self.share_or_release(sample.slot)
         };
         Some(OutputDelivery {
             lent: LentCallback {
                 slot: sample.slot,
                 output,
-                callback: callback.expect("queued samples keep their slot"),
+                callback,
             },
             kind: sample.kind,
             components: sample.components,
