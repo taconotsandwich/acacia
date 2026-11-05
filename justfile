@@ -27,7 +27,8 @@ check *args:
     #!/bin/sh
     set -eu
     case "${1-}" in
-    actions | complexity | toolchain)
+    actions) exec cargo run --quiet -p acacia-dev-formal -- "$@" ;;
+    complexity | toolchain)
         exec cargo run --quiet -p acacia-dev -- check "$@" ;;
     bindgen) shift; exec cargo run --quiet -p acacia-bindgen -- --check "$@" ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
@@ -68,10 +69,10 @@ docs-serve: docs
     mdbook serve docs
 
 kani *args:
-    @cargo run --quiet -p acacia-dev -- kani "$@"
+    @cargo run --quiet -p acacia-dev-formal -- kani "$@"
 
 miri:
-    @cargo run --quiet -p acacia-dev -- miri
+    @cargo run --quiet -p acacia-dev-formal -- miri
 
 # Check that no player root reaches a copyleft licence or a copyleft native library.
 copyleft:

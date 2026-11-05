@@ -2,7 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::{env, process::ExitCode};
 
-mod actions;
 #[cfg(test)]
 #[path = "tests/backend_features/mod.rs"]
 mod backend_features;
@@ -13,11 +12,8 @@ mod complexity;
 mod dependency_contract;
 mod engine_packages;
 mod external_texture;
-mod formal;
 mod inspect;
-mod kani;
 mod managed_contract;
-mod miri;
 mod mutants;
 mod nostd_host_probe;
 #[cfg(test)]
@@ -29,9 +25,6 @@ mod toolchain;
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
 
-#[cfg(test)]
-use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
-use self::actions::{actions_json, print_actions};
 use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
 use self::engine_packages::{
@@ -41,8 +34,6 @@ use self::engine_packages::{
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
 };
-#[cfg(test)]
-use acacia_validation::ActionDisposition;
 
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
@@ -62,7 +53,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "packages" => tasks::packages(args),
         "external-texture" => external_texture::external_texture(args),
         "feature-check" => cargo_hack::feature_check(args),
-        "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,
             acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Forbid,
@@ -72,8 +62,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Require,
         ),
         "_inspect-one" => inspect::inspect_one(args),
-        "kani" => kani::run(args),
-        "miri" => miri::miri(args),
         "mutants" => mutants::mutants(args),
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "help" | "-h" | "--help" => {
@@ -81,49 +69,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Ok(())
         }
         other => Err(format!("unknown command '{other}'")),
-    }
-}
-
-fn actions(args: Vec<String>) -> Result<(), String> {
-    let options = ActionOptions::parse(args)?;
-    if options.help {
-        print_actions_help();
-    } else if options.json {
-        println!("{}", actions_json()?);
-    } else {
-        print_actions(options.coverage)?;
-    }
-    Ok(())
-}
-
-fn print_actions_help() {
-    println!("just check actions");
-    println!();
-    println!("  --coverage  include runnable/deferred/not-implemented coverage metadata");
-    println!("  --json      emit machine-readable action inventory with coverage metadata");
-    println!("  --help      show this help");
-}
-
-#[derive(Clone, Debug, Default, Eq, PartialEq, clap::Parser)]
-#[command(
-    disable_help_flag = true,
-    disable_version_flag = true,
-    args_override_self = true,
-    color = clap::ColorChoice::Never
-)]
-struct ActionOptions {
-    #[arg(long)]
-    coverage: bool,
-    #[arg(long)]
-    json: bool,
-    #[arg(long)]
-    help: bool,
-}
-
-impl ActionOptions {
-    fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
-        acacia_dev_support::parse_clap("check actions", &clap_args)
     }
 }
 

@@ -695,6 +695,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-dev-formal"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-catalog",
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-validation",
+ "clap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-dev-probe"
 version = "0.1.0"
 dependencies = [

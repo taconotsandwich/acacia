@@ -55,7 +55,10 @@ fn a_body_rejects_what_it_cannot_model() {
             "one tool line",
         ),
         (
-            vec!["cargo build", "cargo run --quiet -p acacia-dev -- kani"],
+            vec![
+                "cargo build",
+                "cargo run --quiet -p acacia-dev-formal -- kani",
+            ],
             "one tool line",
         ),
         (vec!["-cargo test"], "may not ignore its failure"),

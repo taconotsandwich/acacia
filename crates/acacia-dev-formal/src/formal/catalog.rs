@@ -275,7 +275,7 @@ fn inventory_source(revision: &str, locator: &str) -> SourceProvenance {
     SourceProvenance {
         origin: "acacia repository".to_owned(),
         revision: revision.to_owned(),
-        document: "crates/acacia-dev/src/formal/catalog.rs".to_owned(),
+        document: "crates/acacia-dev-formal/src/formal/catalog.rs".to_owned(),
         locator: locator.to_owned(),
         authority: SourceAuthority::RepositoryContract,
         source_use: SourceUse::Normative,

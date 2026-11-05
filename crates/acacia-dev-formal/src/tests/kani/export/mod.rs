@@ -92,7 +92,7 @@ fn proof_step_is_fresh_artifact_bearing_and_bound_to_exact_command() {
         acacia_dev_catalog::step_catalog::recipe_lines("kani.classification"),
         [
             format!("rm -f {}", crate::kani::ARTIFACT),
-            "cargo run -p acacia-dev -- kani".to_owned(),
+            "cargo run -p acacia-dev-formal -- kani".to_owned(),
         ]
     );
 }

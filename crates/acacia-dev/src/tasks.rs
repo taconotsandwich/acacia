@@ -1,14 +1,13 @@
 use acacia_dev_support::{simple_task, trim_separator};
 
-/// The tasks `check` runs. The justfile sends tiers, `check tiers` and a bare
-/// `check` to the step runner.
-const CHECK_TASKS: &str = "actions|complexity|toolchain";
+/// The tasks `check` runs. The justfile sends `actions` to acacia-dev-formal,
+/// and tiers, `check tiers` and a bare `check` to the step runner.
+const CHECK_TASKS: &str = "complexity|toolchain";
 
 pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
     let command = args.first().cloned().unwrap_or_default();
     let run: fn(Vec<String>) -> Result<(), String> = match command.as_str() {
-        "actions" => crate::actions,
         "complexity" => crate::complexity::complexity,
         "toolchain" => crate::toolchain::check,
         _ => {

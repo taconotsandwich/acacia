@@ -94,6 +94,14 @@ fast-dev-tests-docs:
 fast-dev-tests-fixtures:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-fixtures
 
+# formal catalog and proof runner unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-formal", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-formal:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-formal
+
 # LTC table generator unit tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.dev-tests-ltc-table", "timeout=3600", "host=unix-desktop", "kind=libtest")]

@@ -356,7 +356,7 @@ fn a_step_bears_tests_when_it_runs_them() {
             "cargo",
             "run",
             "-p",
-            "acacia-dev",
+            "acacia-dev-formal",
             "--",
             "kani",
             "--harness",
@@ -371,7 +371,7 @@ fn a_step_bears_tests_when_it_runs_them() {
         &["cargo", "test", "-p", "fixture", "--no-run"][..],
         &["cargo", "nextest", "run", "--no-run"],
         &["cargo", "build", "-p", "fixture"],
-        &["cargo", "run", "-p", "acacia-dev", "--", "miri"],
+        &["cargo", "run", "-p", "acacia-dev-formal", "--", "miri"],
         &["dotnet", "build"],
     ] {
         let step = catalog_step("fixture.step", None, command);
