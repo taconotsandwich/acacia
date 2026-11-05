@@ -53,7 +53,7 @@ pub(super) fn nostd_host_probe(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_help() {
-    println!("cargo run -p acacia-dev -- nostd-host-probe <desktop|bare> --out <dir>");
+    println!("cargo run -p acacia-dev-check -- nostd-host-probe <desktop|bare> --out <dir>");
 }
 
 fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {

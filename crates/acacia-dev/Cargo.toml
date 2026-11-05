@@ -5,23 +5,14 @@ edition = "2021"
 publish = false
 
 [dependencies]
-acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-dev-catalog = { path = "../acacia-dev-catalog" }
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
-acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
-acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-project = { path = "../acacia-project" }
-acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
-clap = { workspace = true }
-serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
-toml = { workspace = true, features = ["parse"] }
 toml_edit.workspace = true
 tempfile.workspace = true
 wait-timeout = "=0.2.1"
@@ -31,8 +22,6 @@ libc = "=0.2.191"
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-build = { path = "../acacia-build" }
-roxmltree = "=0.21.1"
 
 [[bin]]
 name = "acacia-dev"

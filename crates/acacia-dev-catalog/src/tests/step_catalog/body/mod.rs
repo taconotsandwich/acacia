@@ -35,12 +35,19 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
         [".config/just/require-produced", "x"]
     );
     assert_eq!(
-        command(&["cargo run -p acacia-dev -- feature-check cargo hack check -p fixture"]),
+        command(&["cargo run -p acacia-dev-check -- feature-check cargo hack check -p fixture"]),
         ["cargo", "hack", "check", "-p", "fixture"]
     );
     assert_eq!(
-        command(&["cargo run -p acacia-dev -- feature-check"]),
-        ["cargo", "run", "-p", "acacia-dev", "--", "feature-check"]
+        command(&["cargo run -p acacia-dev-check -- feature-check"]),
+        [
+            "cargo",
+            "run",
+            "-p",
+            "acacia-dev-check",
+            "--",
+            "feature-check"
+        ]
     );
 }
 

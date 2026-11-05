@@ -60,7 +60,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
         ("fast.unsafe-budget", &["just", "unsafe-budget"]),
         (
             "fast.complexity",
-            &["cargo", "run", "-p", "acacia-dev", "--", "check", "complexity"],
+            &["cargo", "run", "-p", "acacia-dev-check", "--", "check", "complexity"],
         ),
     ] {
         let step = steps

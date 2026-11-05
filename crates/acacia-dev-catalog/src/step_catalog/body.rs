@@ -14,7 +14,14 @@ const CHECKS: &[&[&str]] = &[
     &["cargo", "run", "-p", "acacia-acceptance", "--", "partition"],
     &[".config/just/require-produced"],
 ];
-const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev", "--", "feature-check"];
+const FEATURE_CHECK: &[&str] = &[
+    "cargo",
+    "run",
+    "-p",
+    "acacia-dev-check",
+    "--",
+    "feature-check",
+];
 
 pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
     if lines.is_empty() || lines.len() > 3 {

@@ -587,27 +587,16 @@ name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
- "acacia-build",
- "acacia-chrome-for-testing",
  "acacia-dev-catalog",
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
- "acacia-engine-identity",
- "acacia-engine-packages",
- "acacia-file-lock",
  "acacia-project",
- "acacia-validation",
  "cargo_metadata",
- "clap",
  "libc",
- "roxmltree 0.21.1",
- "serde",
  "serde_json",
- "sha2",
  "syn 2.0.118",
  "tempfile",
- "toml",
  "toml_edit",
  "wait-timeout",
 ]
@@ -662,6 +651,28 @@ dependencies = [
  "syn 2.0.118",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "acacia-dev-check"
+version = "0.1.0"
+dependencies = [
+ "acacia-chrome-for-testing",
+ "acacia-dev-catalog",
+ "acacia-dev-support",
+ "acacia-engine-identity",
+ "acacia-engine-packages",
+ "acacia-file-lock",
+ "cargo_metadata",
+ "clap",
+ "roxmltree 0.21.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
+ "toml_edit",
 ]
 
 [[package]]

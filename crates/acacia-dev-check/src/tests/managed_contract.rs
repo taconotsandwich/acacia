@@ -19,7 +19,7 @@ fn default_check_requires_the_general_managed_contract() {
             "cargo",
             "run",
             "-p",
-            "acacia-dev",
+            "acacia-dev-check",
             "--",
             "packages",
             "managed"

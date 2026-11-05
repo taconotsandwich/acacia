@@ -45,7 +45,7 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn run(root: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+    Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
         .current_dir(root)
         .arg("mutants")
         .args(args)
@@ -94,7 +94,7 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     }
     let mut paths = vec![bin];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+    let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
         .current_dir(root.path())
         .env("PATH", std::env::join_paths(paths).unwrap())
         .args(["mutants", "--base", "HEAD"])

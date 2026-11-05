@@ -92,7 +92,7 @@ pub(crate) fn managed_define_contract_report(
     }
 
     for path in [
-        "crates/acacia-dev/src/engine_packages.rs",
+        "crates/acacia-dev-check/src/engine_packages.rs",
         "crates/acacia-launcher/src/lib.rs",
         "crates/acacia-editor-host/src/project_packages.rs",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
@@ -114,7 +114,7 @@ pub(crate) fn managed_define_contract_report(
 
     Ok(EnginePackageContextReport {
         name: "managed-defines",
-        manifest: root.join("crates/acacia-dev/src/engine_packages.rs"),
+        manifest: root.join("crates/acacia-dev-check/src/engine_packages.rs"),
         mismatches,
     })
 }

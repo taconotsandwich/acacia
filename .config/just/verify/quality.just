@@ -20,7 +20,7 @@ quality-input-controls-diagnostics:
 [group("quality"), group("unix-desktop")]
 [metadata("id=quality.toolchain-pins", "timeout=300", "host=unix-desktop")]
 quality-toolchain-pins:
-    cargo run -p acacia-dev -- check toolchain
+    cargo run -p acacia-dev-check -- check toolchain
 
 # workspace dependency boundary contract
 [group("quality"), group("unix-desktop")]
@@ -89,7 +89,7 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 [group("quality"), group("general")]
 [metadata("id=quality.mutation-score", "timeout=3600")]
 quality-mutation-score:
-    cargo run -p acacia-dev -- mutants render
+    cargo run -p acacia-dev-check -- mutants render
 
 # NativeAOT compile-and-link of the managed boundary
 [group("quality"), group("unix-desktop")]

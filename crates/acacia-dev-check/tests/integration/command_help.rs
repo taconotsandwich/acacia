@@ -7,8 +7,6 @@ fn command_help_works_without_a_workspace_or_external_tools() {
         [
             vec!["check", "complexity"],
             vec!["check", "toolchain"],
-            vec!["inspect"],
-            vec!["inspect", "core"],
             vec!["packages", "plan"],
             vec!["packages", "plan", "--engine-profile", "2d"],
             vec!["packages"],
@@ -19,7 +17,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["mutants", "sweep"],
         ],
         |arguments, help| {
-            Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+            Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
                 .current_dir(directory.path())
                 .env("PATH", directory.path())
                 .args(arguments)
@@ -34,7 +32,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
 fn individual_checks_reject_extra_arguments_before_starting_tools() {
     let directory = tempfile::tempdir().unwrap();
     for arguments in [vec!["check", "complexity"], vec!["check", "toolchain"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
             .current_dir(directory.path())
             .env("PATH", directory.path())
             .args(&arguments)
@@ -54,7 +52,7 @@ fn individual_checks_reject_extra_arguments_before_starting_tools() {
 fn check_names_its_tasks_when_given_none_of_them() {
     let directory = tempfile::tempdir().unwrap();
     for arguments in [vec!["check"], vec!["check", "fast"], vec!["check", "tiers"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+        let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
             .current_dir(directory.path())
             .env("PATH", directory.path())
             .args(&arguments)

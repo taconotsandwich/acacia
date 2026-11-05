@@ -254,7 +254,7 @@ isolation-nostd-host-desktop-reset:
 [metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "resource=nostd-host")]
 isolation-nostd-host-desktop-build:
     rm -f target/acacia-dev/nostd-host/desktop/receipt.txt
-    cargo run -p acacia-dev -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
+    cargo run -p acacia-dev-check -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host receipt tripwire
 [group("feature-isolation"), group("general")]
@@ -273,7 +273,7 @@ isolation-nostd-host-bare-reset:
 [metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "resource=nostd-host")]
 isolation-nostd-host-bare-build:
     rm -f target/acacia-dev/nostd-host/bare/receipt.txt target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
-    cargo run -p acacia-dev -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
+    cargo run -p acacia-dev-check -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
 
 # no_std bare host staticlib symbol tripwire
 [group("feature-isolation"), group("general")]

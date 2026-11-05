@@ -141,7 +141,14 @@ impl Row {
     pub fn command(&self) -> Vec<&'static str> {
         let mut command = vec!["cargo"];
         if self.kind == RowKind::FeatureCheck {
-            command.extend(["run", "-p", "acacia-dev", "--", "feature-check", "cargo"]);
+            command.extend([
+                "run",
+                "-p",
+                "acacia-dev-check",
+                "--",
+                "feature-check",
+                "cargo",
+            ]);
         }
         command.extend(&self.args);
         command

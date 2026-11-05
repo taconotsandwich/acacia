@@ -83,7 +83,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
         concat!(
             r#"{"id":"feature-coverage.acacia-fs.x86_64-unknown-linux-gnu.each","#,
             r#""name":"acacia-fs x86_64-unknown-linux-gnu each feature coverage","#,
-            r#""command":["cargo","run","-p","acacia-dev","--","feature-check","cargo","hack","#,
+            r#""command":["cargo","run","-p","acacia-dev-check","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
             r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
             r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"#,

@@ -20,13 +20,13 @@ fast-unsafe-budget:
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.complexity", "timeout=900", "host=unix-desktop")]
 fast-complexity:
-    cargo run -p acacia-dev -- check complexity
+    cargo run -p acacia-dev-check -- check complexity
 
 # wgpu external texture ban
 [group("fast"), group("general")]
 [metadata("id=fast.external-texture", "timeout=900")]
 fast-external-texture:
-    cargo run -p acacia-dev -- external-texture
+    cargo run -p acacia-dev-check -- external-texture
 
 # game CLI baseline clippy
 [group("fast"), group("general")]
@@ -69,6 +69,14 @@ fast-dev-tests-bench:
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-catalog:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-catalog
+
+# gate and package check unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-check", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-check:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-check
 
 # dev runner unit tests
 [group("fast"), group("unix-desktop")]
@@ -338,7 +346,7 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 [metadata("id=fast.managed-package-contract", "timeout=900", "host=unix-desktop", "resource=dotnet-output")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
-    cargo run -p acacia-dev -- packages managed
+    cargo run -p acacia-dev-check -- packages managed
 
 # C# Editor tests
 [group("fast"), group("unix-desktop")]
@@ -380,7 +388,7 @@ fast-bindgen-consistency:
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=unix-desktop")]
 fast-engine-package-sync:
-    cargo run -p acacia-dev -- packages sync --check
+    cargo run -p acacia-dev-check -- packages sync --check
 
 # coroutine behavior runtime tests
 [group("fast"), group("general")]

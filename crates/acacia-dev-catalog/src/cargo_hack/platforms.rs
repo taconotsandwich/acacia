@@ -16,6 +16,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-dev-bench"
         | "acacia-dev-bundle"
         | "acacia-dev-catalog"
+        | "acacia-dev-check"
         | "acacia-dev-docs"
         | "acacia-dev-fixtures"
         | "acacia-dev-formal"

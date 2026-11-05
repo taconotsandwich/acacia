@@ -36,7 +36,7 @@ fn require_version(
 /// gained packages.
 pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     if args.len() < 3 || args[0] != "cargo" || args[1] != "hack" {
-        return Err("usage: acacia-dev feature-check cargo hack <args>...".to_owned());
+        return Err("usage: acacia-dev-check feature-check cargo hack <args>...".to_owned());
     }
     let root = acacia_dev_support::workspace_root()?;
     let run = |command: &mut Command| command.output();

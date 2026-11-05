@@ -29,7 +29,7 @@ check *args:
     case "${1-}" in
     actions) exec cargo run --quiet -p acacia-dev-formal -- "$@" ;;
     complexity | toolchain)
-        exec cargo run --quiet -p acacia-dev -- check "$@" ;;
+        exec cargo run --quiet -p acacia-dev-check -- check "$@" ;;
     bindgen) shift; exec cargo run --quiet -p acacia-bindgen -- --check "$@" ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
@@ -54,7 +54,7 @@ inspect *args:
     @cargo run --quiet -p acacia-dev -- inspect "$@"
 
 external-texture:
-    @cargo run --quiet -p acacia-dev -- external-texture
+    @cargo run --quiet -p acacia-dev-check -- external-texture
 
 # Fit the LTC table the PBR shaders shade rect and disc lights with.
 ltc-table:
@@ -110,8 +110,8 @@ bundle *args:
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 packages *args:
-    @cargo run --quiet -p acacia-dev -- packages "$@"
+    @cargo run --quiet -p acacia-dev-check -- packages "$@"
 
 # Mutation-test changes against main; `render` tests its score floor, `sweep` tests everything.
 mutants *args:
-    @cargo run --quiet -p acacia-dev -- mutants "$@"
+    @cargo run --quiet -p acacia-dev-check -- mutants "$@"
