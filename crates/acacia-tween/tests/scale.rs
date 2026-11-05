@@ -249,6 +249,19 @@ fn ticking(
     }
 }
 
+/// Apart from the teardown around it, so an instruction count can name just this.
+#[inline(never)]
+fn start_all(
+    world: &mut World,
+    targets: &[Entity],
+    handles: &mut Vec<TweenHandle>,
+    start: &mut impl FnMut(&mut World, Entity) -> TweenHandle,
+) {
+    for &target in targets {
+        handles.push(start(world, target));
+    }
+}
+
 fn starting(
     count: usize,
     shared: bool,
@@ -265,9 +278,7 @@ fn starting(
         handles.clear();
         let started = Instant::now();
         let allocation = measure_memory_operations(|| {
-            for &target in &targets {
-                handles.push(start(&mut world, target));
-            }
+            start_all(&mut world, &targets, &mut handles, &mut start);
         });
         if tick_after {
             step(&mut world);
