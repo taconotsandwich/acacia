@@ -10,7 +10,8 @@ use acacia_window::{
     WindowAccessibilityRole, WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
 use accesskit::{
-    Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, Toggled, Tree, TreeId, TreeUpdate,
+    Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, Toggled, TreeId, TreeInfo,
+    TreeUpdate,
 };
 
 /// The tree change one published update makes, or `None` for a window that has
@@ -27,7 +28,7 @@ pub(crate) fn tree_update(update: &WindowAccessibilityUpdate) -> Option<TreeUpda
             .iter()
             .map(|node| (NodeId(node.id.0), platform_node(node)))
             .collect(),
-        tree: Some(Tree::new(root)),
+        tree: Some(TreeInfo::new(root)),
         tree_id: TreeId::ROOT,
         // AccessKit always names a focused node. A window whose focus is
         // nowhere in particular focuses its root.
