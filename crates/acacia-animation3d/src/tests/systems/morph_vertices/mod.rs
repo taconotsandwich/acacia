@@ -1,5 +1,5 @@
 use super::*;
-use acacia_mesh::{BoundingBox, VertexFormat};
+use acacia_mesh::{BoundingBox, VertexFormat, SURFACE_VERTEX_STRIDE};
 
 #[test]
 fn morph_output_preserves_canonical_tangent_stream() {
@@ -21,7 +21,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
 
     let bytes = build_morphed_vertex_bytes(&mesh, &[[0.0, 0.0, 0.0]], &[[0.0, 0.0, 1.0]]).unwrap();
 
-    assert_eq!(bytes.len(), 64);
+    assert_eq!(bytes.len() as u64, SURFACE_VERTEX_STRIDE);
     assert_eq!(read_f32(&bytes, 32), 0.25);
     assert_eq!(read_f32(&bytes, 48), 1.0);
     assert_eq!(read_f32(&bytes, 60), -1.0);
@@ -47,7 +47,7 @@ fn position_normal_morph_output_uses_canonical_stride() {
 
     let bytes = build_morphed_vertex_bytes(&mesh, &[[2.0, -1.0, 0.5]], &[[0.0, 0.0, 1.0]]).unwrap();
 
-    assert_eq!(bytes.len(), 64);
+    assert_eq!(bytes.len() as u64, SURFACE_VERTEX_STRIDE);
     assert_eq!(read_f32(&bytes, 0), 3.0);
     assert_eq!(read_f32(&bytes, 4), 1.0);
     assert_eq!(read_f32(&bytes, 8), 3.5);
