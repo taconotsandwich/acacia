@@ -283,6 +283,42 @@ async fn async_create(name: String) -> Result<Value, AgenticError> {
     create(name)
 }
 
+#[test]
+fn runtime_state_is_published_as_it_changes() {
+    let services = fixture();
+    let states = |services: &Rc<EditorServices>| -> Vec<Value> {
+        let page = invoke(
+            services,
+            "agentic.observe",
+            json!({"topic":"runtime.changed"}),
+        );
+        serde_json::to_value(page.value).unwrap()["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|event| event["data"].clone())
+            .collect()
+    };
+    invoke(&services, "agentic.list", json!({"limit":1}));
+    assert_eq!(
+        states(&services),
+        [json!({"play":"Stopped","scripts":"Idle"})]
+    );
+    services
+        .session()
+        .borrow_mut()
+        .set_script_reload_state(acacia_editor::session::ScriptReloadState::Building);
+    invoke(&services, "agentic.list", json!({"limit":1}));
+    assert_eq!(
+        states(&services),
+        [
+            json!({"play":"Stopped","scripts":"Idle"}),
+            json!({"play":"Stopped","scripts":"Building"})
+        ]
+    );
+    services.shutdown_with_host();
+}
+
 #[agentic_tool("fixture.agentic.slow")]
 fn slow() {
     std::thread::sleep(std::time::Duration::from_millis(150));

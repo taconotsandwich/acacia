@@ -528,9 +528,16 @@ fn serve<F>(
     let snapshots = session.with_session(|session| session.snapshot_handle());
     let mut pump = Pump::new(feed, snapshots.clone());
     let mut stopping = false;
-    let board = session
-        .services()
-        .map(|services| services.agentic_board.clone());
+    // Sampled here too, so a client's first read already has the state to start
+    // from. Only this thread samples: another could publish an older snapshot
+    // after a newer one and count a revision that never happened.
+    let board = session.services().map(|services| {
+        services
+            .agentic_board
+            .events()
+            .sample(&services.session().borrow().snapshot());
+        services.agentic_board.clone()
+    });
     if ready.send(Ok((snapshots.clone(), board))).is_err() {
         return;
     }

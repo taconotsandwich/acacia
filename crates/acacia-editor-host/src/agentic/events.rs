@@ -9,6 +9,8 @@ pub(crate) struct Events {
     sequence: u64,
     nodes: Vec<acacia_editor::state::Node>,
     world_revision: u64,
+    assets: Vec<acacia_editor::state::AssetEntry>,
+    assets_revision: u64,
     events: VecDeque<Value>,
     previous: BTreeMap<&'static str, Value>,
 }
@@ -20,6 +22,8 @@ impl Default for Events {
             sequence: 0,
             nodes: Vec::new(),
             world_revision: 0,
+            assets: Vec::new(),
+            assets_revision: 0,
             events: VecDeque::new(),
             previous: BTreeMap::new(),
         }
@@ -65,6 +69,18 @@ impl Events {
             self.world_revision += 1;
         }
         self.changed("world.changed", json!({"project":snapshot.project_path,"document":snapshot.world_document_path,"revision":self.world_revision,"nodeCount":snapshot.nodes.len(),"dirty":snapshot.is_world_dirty,"undo":snapshot.undo_label,"redo":snapshot.redo_label}));
+        self.changed(
+            "runtime.changed",
+            json!({"play":format!("{:?}",snapshot.play_session_state),"scripts":format!("{:?}",snapshot.script_reload_state)}),
+        );
+        if self.assets != snapshot.assets {
+            self.assets.clone_from(&snapshot.assets);
+            self.assets_revision += 1;
+        }
+        self.changed(
+            "assets.changed",
+            json!({"count":snapshot.assets.len(),"revision":self.assets_revision}),
+        );
         self.changed("jobs.changed", json!(snapshot.jobs.iter().map(|job| json!({"id":job.id.as_u64(),"kind":format!("{:?}",job.kind),"status":format!("{:?}",job.status),"label":job.label,"progressPercent":job.progress_percent,"message":job.message})).collect::<Vec<_>>()));
         let entries: Vec<_> = snapshot.console_entries.iter().rev().take(32).rev().map(|entry| json!({"level":entry.level.label(),"message":entry.message,"source":entry.source})).collect();
         self.changed("console.changed", json!({"entries":entries,"total":snapshot.console_entries.len(),"truncated":snapshot.console_entries.len()>32}));

@@ -71,6 +71,17 @@ fn the_step_after_an_import_finds_the_imported_asset() {
         "{job}"
     );
     let id = results[1]["value"]["id"].as_str().unwrap();
+    let assets = project.owner.handle().dispatch(
+        acacia_editor_protocol::agentic::request(
+            "agentic.observe",
+            json!({"topic":"assets.changed"}),
+        )
+        .unwrap(),
+    );
+    let assets = serde_json::to_value(assets.value).unwrap();
+    let latest = &assets["events"].as_array().unwrap().last().unwrap()["data"];
+    assert!(latest["count"].as_u64().unwrap() >= 1, "{assets}");
+    assert!(latest["revision"].as_u64().unwrap() >= 1, "{assets}");
     assert_eq!(results[0]["value"]["result"]["assetId"], id, "{job}");
 
     let job = project.run(json!({
