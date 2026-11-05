@@ -68,7 +68,7 @@ dependencies = [
  "acacia-water",
  "acacia-window",
  "acacia-winit",
- "glam 0.33.7",
+ "glam 0.34.2",
  "uuid",
 ]
 
@@ -114,7 +114,7 @@ dependencies = [
  "cucumber",
  "flate2",
  "futures",
- "glam 0.33.7",
+ "glam 0.34.2",
  "goblin",
  "libc",
  "semver",
@@ -148,7 +148,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render2d",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "toml",
 ]
@@ -173,7 +173,7 @@ dependencies = [
  "acacia-reflect",
  "acacia-render3d",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "proptest",
  "serde",
  "thiserror 2.0.21",
@@ -238,7 +238,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-tilemap",
  "flate2",
- "glam 0.33.7",
+ "glam 0.34.2",
  "moxcms 0.9.1",
  "serde",
  "tempfile",
@@ -280,7 +280,7 @@ dependencies = [
  "bitflags 2.13.2",
  "cpal",
  "crossbeam-channel",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hound",
  "insta",
  "js-sys",
@@ -519,7 +519,7 @@ dependencies = [
  "acacia-node",
  "acacia-render3d",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "proptest",
  "serde",
@@ -530,7 +530,7 @@ dependencies = [
 name = "acacia-collections"
 version = "0.1.0"
 dependencies = [
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "parry3d",
  "proptest",
@@ -667,7 +667,7 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "criterion",
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "proptest",
  "rayon",
@@ -726,7 +726,7 @@ dependencies = [
  "acacia-video-ffmpeg",
  "base64 0.23.1",
  "dirs",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "insta",
  "libc",
@@ -881,7 +881,7 @@ dependencies = [
  "acacia-window",
  "acacia-world-hydrate",
  "base64 0.23.1",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "insta",
  "libc",
@@ -996,7 +996,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-api",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "serde_json",
  "trybuild",
@@ -1065,7 +1065,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-world-hydrate",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "pollster 1.0.1",
  "serde_json",
@@ -1131,7 +1131,7 @@ dependencies = [
  "acacia-ui-style",
  "acacia-window",
  "base64 0.23.1",
- "glam 0.33.7",
+ "glam 0.34.2",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -1187,7 +1187,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-zone",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "pollster 1.0.1",
  "serde",
@@ -1236,7 +1236,7 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
- "glam 0.33.7",
+ "glam 0.34.2",
 ]
 
 [[package]]
@@ -1253,7 +1253,7 @@ dependencies = [
  "acacia-model-import",
  "acacia-node",
  "base64 0.23.1",
- "glam 0.33.7",
+ "glam 0.34.2",
  "gltf",
  "serde_json",
  "tempfile",
@@ -1441,7 +1441,7 @@ dependencies = [
  "base64 0.23.1",
  "crunch",
  "flate2",
- "glam 0.33.7",
+ "glam 0.34.2",
  "glob",
  "image",
  "insta",
@@ -1499,7 +1499,7 @@ dependencies = [
  "acacia-terrain",
  "ctt",
  "earcutr",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
@@ -1633,7 +1633,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-wgsl-minify",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "tracing",
 ]
@@ -1654,7 +1654,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "crunch",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "serde",
  "toml",
@@ -1676,7 +1676,7 @@ dependencies = [
  "acacia-node",
  "acacia-render3d",
  "acacia-world-hydrate",
- "glam 0.33.7",
+ "glam 0.34.2",
  "tempfile",
  "toml",
  "uuid",
@@ -1696,7 +1696,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "tracing",
 ]
 
@@ -1757,7 +1757,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "acacia-zone",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "image",
  "insta",
@@ -1800,7 +1800,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-xatlas",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "serde",
  "tempfile",
@@ -1829,7 +1829,7 @@ dependencies = [
  "bitflags 2.13.2",
  "criterion",
  "flume",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "kiddo",
  "proptest",
@@ -1853,7 +1853,7 @@ dependencies = [
  "acacia-navigation3d",
  "acacia-node",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "serde_json",
  "smallvec",
@@ -1871,7 +1871,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-navigation-core",
  "acacia-node",
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "serde",
  "serde_json",
@@ -1898,7 +1898,7 @@ dependencies = [
  "criterion",
  "flume",
  "futures",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hmac",
  "lz4_flex",
  "postcard",
@@ -1951,7 +1951,7 @@ dependencies = [
  "acacia-loader",
  "acacia-script-rs",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "proptest",
  "serde",
@@ -2014,7 +2014,7 @@ dependencies = [
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.2",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
@@ -2034,7 +2034,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics2d",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "insta",
  "rapier2d",
@@ -2057,7 +2057,7 @@ dependencies = [
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.2",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
@@ -2075,7 +2075,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "insta",
  "rapier3d",
@@ -2144,7 +2144,7 @@ dependencies = [
  "acacia-window",
  "acacia-zone",
  "encase",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "naga",
  "tracing",
@@ -2227,7 +2227,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "acacia-zone",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "insta",
  "pollster 1.0.1",
@@ -2259,7 +2259,7 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-wgsl-minify",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "proptest",
  "serde",
@@ -2290,7 +2290,7 @@ dependencies = [
  "acacia-zone",
  "bytemuck",
  "criterion",
- "glam 0.33.7",
+ "glam 0.34.2",
  "pollster 1.0.1",
  "proptest",
  "serde",
@@ -2477,7 +2477,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-window",
  "crossbeam-channel",
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "libloading 0.9.0",
  "proptest",
@@ -2566,7 +2566,7 @@ dependencies = [
  "acacia-loader",
  "criterion",
  "dashmap",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -2635,7 +2635,7 @@ dependencies = [
  "criterion",
  "crossbeam-channel",
  "dashmap",
- "glam 0.33.7",
+ "glam 0.34.2",
  "rayon",
  "serde",
  "serde_json",
@@ -2710,7 +2710,7 @@ dependencies = [
  "acacia-zone",
  "bytemuck",
  "criterion",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "naga",
  "pollster 1.0.1",
@@ -2780,7 +2780,7 @@ dependencies = [
  "bytemuck",
  "criterion",
  "earcutr",
- "glam 0.33.7",
+ "glam 0.34.2",
  "half",
  "image",
  "insta",
@@ -2810,7 +2810,7 @@ dependencies = [
  "acacia-import-support",
  "acacia-terrain",
  "clap",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "thiserror 2.0.21",
 ]
@@ -2915,7 +2915,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "proptest",
  "serde",
@@ -2942,7 +2942,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-profiler",
  "acacia-scripting-core",
- "glam 0.33.7",
+ "glam 0.34.2",
  "hashbrown 0.17.1",
  "insta",
  "proptest",
@@ -2956,7 +2956,7 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-model-import",
- "glam 0.33.7",
+ "glam 0.34.2",
  "ufbx",
 ]
 
@@ -2983,7 +2983,7 @@ dependencies = [
  "acacia-ui-text",
  "acacia-window",
  "cssparser",
- "glam 0.33.7",
+ "glam 0.34.2",
  "lyon_tessellation",
  "postcard",
  "serde",
@@ -3066,7 +3066,7 @@ dependencies = [
  "acacia-wgsl-minify",
  "acacia-window",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "tracing",
 ]
 
@@ -3138,7 +3138,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-wgsl-minify",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "insta",
  "naga",
  "pollster 1.0.1",
@@ -3246,7 +3246,7 @@ dependencies = [
  "acacia-shader",
  "acacia-shader-aot",
  "bytemuck",
- "glam 0.33.7",
+ "glam 0.34.2",
  "pollster 1.0.1",
  "serde",
  "serde_json",
@@ -3311,7 +3311,7 @@ dependencies = [
  "acacia-material",
  "acacia-mesh",
  "acacia-render3d",
- "glam 0.33.7",
+ "glam 0.34.2",
  "image",
  "toml",
  "tracing",
@@ -3336,7 +3336,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",
- "glam 0.33.7",
+ "glam 0.34.2",
  "serde",
  "toml",
 ]
@@ -5581,9 +5581,9 @@ dependencies = [
 
 [[package]]
 name = "encase"
-version = "0.12.1"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1acbc46b960480c4959213714511e22f9a2e0d361520693bcf5057b5924f53e"
+checksum = "fdf6312703f02e0625e1750eadf556054b6da5e44960a3a771e9127cb357dbd8"
 dependencies = [
  "const_panic",
  "encase_derive",
@@ -5592,22 +5592,22 @@ dependencies = [
 
 [[package]]
 name = "encase_derive"
-version = "0.12.1"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e30d38c47336a0afbdfde297b442944041cf6dccbb1a79eceea16abfb27a92a"
+checksum = "8429e24f02acf09b0fb3c4560c329a1a79fab14bbb9c2d632c073d0a61b0816a"
 dependencies = [
  "encase_derive_impl",
 ]
 
 [[package]]
 name = "encase_derive_impl"
-version = "0.12.1"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "495d24abe406f090f2ba8fc362ecaa8a001e192522aa75eae7b144163c3235ff"
+checksum = "3ac3bf06563c72a9b64bc4d8da00ebcabd1d776ea4526c3b1461697142fe340f"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.118",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -6282,6 +6282,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e762b9b188634fc508d4ec54b62ea3d352c43fd431d18d05d46f559f217f4725"
 dependencies = [
  "approx",
+ "libm",
+]
+
+[[package]]
+name = "glam"
+version = "0.34.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54af5066834d6c2d404eb26ea036a15b15d9ff80db510b9a73ff95ab07f30831"
+dependencies = [
  "encase",
  "libm",
  "serde_core",

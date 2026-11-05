@@ -178,8 +178,8 @@ uuid = { version = "=1.28.0", features = ["v4", "v5", "serde", "js"] }
 # wgpu, then disagreed with the host it loaded into.
 smallvec = { version = "=1.16.4", features = ["union"] }
 thiserror = "=2.0.21"
-encase = "=0.12.1"
-glam = { version = "=0.33.7", features = ["serde"] }
+encase = "=0.13.0"
+glam = { version = "=0.34.2", features = ["serde"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_with = { version = "=3.24.0", default-features = false, features = ["macros", "alloc"] }
 # `serde` and `std` became optional features in toml 1.x; both were

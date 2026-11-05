@@ -29,7 +29,7 @@ acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-shader = { path = "../acacia-shader" }
 acacia-zone = { path = "../acacia-zone", default-features = false }
 tracing.workspace = true
-glam = { workspace = true, features = ["encase"] }
+glam = { workspace = true, features = ["encase-013"] }
 encase.workspace = true
 
 [build-dependencies]
