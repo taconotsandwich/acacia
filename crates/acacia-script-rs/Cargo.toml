@@ -79,7 +79,7 @@ acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-uuid = { version = "=1.28.0", default-features = false }
+uuid = { version = "=1.29.0", default-features = false }
 
 [dev-dependencies]
 trybuild = "=1.0.122"

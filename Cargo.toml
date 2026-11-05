@@ -169,7 +169,7 @@ compact_str = { version = "=0.10.0", features = ["serde"] }
 postcard = { version = "=1.1.3", default-features = false, features = ["use-std"] }
 bitflags = { version = "=2.13.2", features = ["serde"] }
 raw-window-handle = "=0.6.2"
-uuid = { version = "=1.28.0", features = ["v4", "v5", "serde", "js"] }
+uuid = { version = "=1.29.0", features = ["v4", "v5", "serde", "js"] }
 # `union` is forced here, not left to the graph: it removes SmallVec's
 # discriminant word, so a type holding one lays out differently with and
 # without it. wgpu-hal turns it on transitively, which made every engine
@@ -287,7 +287,7 @@ unicode-segmentation = "=1.13.3"
 unicode-linebreak = "=0.1.5"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
-webpki-root-certs = "=1.0.10"
+webpki-root-certs = "=1.0.11"
 ureq = "=3.5.0"
 wiremock = "=0.6.5"
 half = "=2.7.1"

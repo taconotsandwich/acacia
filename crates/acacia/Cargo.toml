@@ -20,7 +20,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
-uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
 # Optional tier: one crate per `dep:` the catalog's facade projections activate.
 # The [features] lattice gates each behind its engine package id.

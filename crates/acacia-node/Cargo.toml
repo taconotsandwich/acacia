@@ -80,7 +80,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive", "rc"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 thiserror = { version = "=2.0.21", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info"] }
