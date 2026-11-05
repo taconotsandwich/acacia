@@ -317,6 +317,16 @@ pub fn job_start_value(job_id: Option<u64>, message: impl Into<String>) -> Edito
     ])
 }
 
+/// The reply of a [`RouteKind::Job`] route whose work finished before it
+/// answered, with what the job would have left as its result.
+pub fn job_finished_value(message: impl Into<String>, result: EditorHostValue) -> EditorHostValue {
+    object([
+        ("jobId", EditorHostValue::Null),
+        ("message", EditorHostValue::String(message.into())),
+        ("result", result),
+    ])
+}
+
 pub fn validate_argument_shape(
     spec: &RouteSpec,
     arguments: &BTreeMap<String, EditorHostValue>,

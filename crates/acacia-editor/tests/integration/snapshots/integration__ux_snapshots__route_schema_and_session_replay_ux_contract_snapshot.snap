@@ -1468,14 +1468,14 @@ expression: value
           "type": "bool"
         }
       ],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "assets"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "string AssetId | null",
+      "result": "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
       "surfaces": [
         "host"
       ]
@@ -1837,14 +1837,14 @@ expression: value
           "type": "string AssetId"
         }
       ],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [
         "assets"
       ],
       "requirements": [
         "open-project"
       ],
-      "result": "string AssetId",
+      "result": "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
       "surfaces": [
         "host"
       ]

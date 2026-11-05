@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use acacia_editor::session::EditorJobId;
 use acacia_import::{
-    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ProjectImportService,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
+    ProjectImportService,
 };
 
 use super::events::ImportWorkerMessage;
@@ -55,6 +56,19 @@ fn run_batch(
     ImportBatchCompletion,
     Option<Result<ImportDependencyIndex, String>>,
 ) {
+    run_batch_with_options(service, cancellation, batch, ImportOptions::default())
+}
+
+fn run_batch_with_options(
+    service: &ProjectImportService,
+    cancellation: ImportBatchCancellation,
+    batch: &[&str],
+    options: ImportOptions,
+) -> (
+    Vec<ImportBatchProgress>,
+    ImportBatchCompletion,
+    Option<Result<ImportDependencyIndex, String>>,
+) {
     let (tx, rx) = std::sync::mpsc::channel();
     let job_id = EditorJobId::from_u64(45);
     let worker = spawn_import_worker(
@@ -63,6 +77,7 @@ fn run_batch(
         service.clone(),
         cancellation,
         batch.iter().map(|path| (*path).to_string()).collect(),
+        options,
     );
 
     match rx
@@ -111,6 +126,26 @@ fn run_batch(
     };
     worker.join().expect("join import worker");
     (progress, terminal.0, terminal.1)
+}
+
+#[test]
+fn a_forced_batch_reruns_the_importer_that_an_unforced_batch_skips() {
+    let (_project, service) = fixture_project(&[("first.txt", "first")]);
+    let executed = |options| {
+        let (_, completion, _) = run_batch_with_options(
+            &service,
+            ImportBatchCancellation::new(),
+            &["assets/first.txt"],
+            options,
+        );
+        let ImportBatchCompletion::Published { outcomes, .. } = completion else {
+            panic!("the batch was never cancelled");
+        };
+        outcomes[0].executed
+    };
+    executed(ImportOptions::default());
+    assert!(!executed(ImportOptions::default()));
+    assert!(executed(ImportOptions { force: true }));
 }
 
 #[test]

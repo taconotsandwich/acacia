@@ -7,6 +7,7 @@ use acacia_editor_rs::{
 use std::rc::Rc;
 
 mod following;
+mod importing;
 
 #[agentic_tool(
     "fixture.agentic.create",

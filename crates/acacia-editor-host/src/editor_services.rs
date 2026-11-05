@@ -21,6 +21,7 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod asset_import;
 mod asset_preview;
 mod build_pipeline;
 mod component_guis;

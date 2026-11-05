@@ -147,6 +147,19 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
+    private static string HostSuccessJobStart(string jobId, string message) =>
+        $$"""
+        {
+          "value": {
+            "jobId": {{jobId}},
+            "message": "{{message}}"
+          },
+          "error": null,
+          "message": "",
+          "refreshHints": []
+        }
+        """;
+
     private static string HostSuccessAssetRefreshResult(
         int assetCount,
         int staleCount,

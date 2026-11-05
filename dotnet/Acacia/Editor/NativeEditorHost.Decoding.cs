@@ -120,6 +120,16 @@ internal static partial class NativeEditorHostWire
             (int)RequiredI64(fields, "importedCount"));
     }
 
+    private static EditorJobStart EditorJobStartValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorJobStart(
+            RequiredValue(fields, "jobId").Kind == EditorHostWireValueKind.Null
+                ? null
+                : RequiredU64(fields, "jobId"),
+            RequiredString(fields, "message"));
+    }
+
     private static EditorTransform3D EditorTransformValue3D(EditorHostWireValue value)
     {
         var fields = value.AsObject();

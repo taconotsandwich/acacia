@@ -147,19 +147,19 @@ public sealed partial class EditorApiSurfaceTests
             new Version(1, 2, 3),
             IsDirty: false,
             PlayModeState.Edit);
-        var importedAsset = new AssetId(Guid.NewGuid());
+        var importJob = new EditorJobStart(7, "Importing assets/hero.png.");
         var importOptions = new AssetImportOptions(Force: true);
         var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
         var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
         host.ReturnValues["Acacia.Editor.EditorApplication.Session"] = session;
-        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importedAsset;
+        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importJob;
         host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Refresh"] = refreshResult;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             Assert.Equal(session, EditorApplication.Session);
             WorldNodes.Rename(default, "Player");
-            Assert.Equal(importedAsset, EditorAssets.Import("assets/hero.png", importOptions));
+            Assert.Equal(importJob, EditorAssets.Import("assets/hero.png", importOptions));
             Assert.Equal(refreshResult, EditorAssets.Refresh(refreshOptions));
             EditorUndo.Undo();
             EditorLauncher.OpenProject("/project");
@@ -265,13 +265,17 @@ public sealed partial class EditorApiSurfaceTests
     public void NativeEditorHost_SerializesAssetImportOptionsForRustHost()
     {
         var transport = new RecordingTransport();
-        var asset = AssetId.New();
-        transport.ResponseJson = HostSuccessString(asset.ToString());
+        transport.ResponseJson = HostSuccessJobStart("7", "Importing assets/hero.png.");
         var importOptions = new AssetImportOptions(Force: true);
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            Assert.Equal(asset, EditorAssets.Import("assets/hero.png", importOptions));
+            Assert.Equal(
+                new EditorJobStart(7, "Importing assets/hero.png."),
+                EditorAssets.Import("assets/hero.png", importOptions));
+
+            transport.ResponseJson = HostSuccessJobStart("null", "Imported assets/hero.png.");
+            Assert.Null(EditorAssets.Import("assets/hero.png", importOptions).JobId);
         }
 
         using var document = JsonDocument.Parse(transport.RequestJson!);

@@ -64,6 +64,34 @@ pub fn import_project_asset_with_options(
     Ok(outcome)
 }
 
+/// The project-relative source file an import of `path` reads, for handing the
+/// import to a worker.
+pub fn project_asset_import_source(
+    state: &EditorState,
+    path: &str,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let relative_path = normalize_asset_path(path)?;
+    resolve_asset_source_file(&project_dir, &relative_path)?
+        .ok_or_else(|| EditorProjectError::InvalidAssetPath(relative_path.clone()))?;
+    Ok(relative_path)
+}
+
+/// The project-relative source file `asset_id` was imported from. Reads the
+/// published store: a worker may hold the writer lease.
+pub fn project_asset_reimport_source(
+    state: &EditorState,
+    asset_id: &str,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let store = ProjectImportStore::open(&project_dir)?;
+    let entry = store
+        .registry()
+        .lookup(parse_asset_id(asset_id)?)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+    project_asset_import_source(state, &source_path_from_registry_path(entry.path()))
+}
+
 pub fn reimport_project_asset(
     service: &ProjectImportService,
     state: &mut EditorState,

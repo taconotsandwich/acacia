@@ -99,6 +99,25 @@ impl BackgroundWorkCoordinator {
             .is_some_and(|state| state.builds.is_building())
     }
 
+    /// Whether assets can be imported on a worker in this session.
+    pub(crate) fn imports_in_background(&self) -> bool {
+        self.state
+            .borrow()
+            .as_ref()
+            .is_some_and(|state| state.import_watcher.is_some())
+    }
+
+    pub(crate) fn request_asset_import(
+        &self,
+        session: &mut EditorSession,
+        source: String,
+        force: bool,
+    ) -> Option<EditorJobId> {
+        let mut owner = self.state.borrow_mut();
+        let watcher = owner.as_mut()?.import_watcher.as_mut()?;
+        Some(watcher.request_import(session, source, force))
+    }
+
     pub fn start_script_build(
         &self,
         session: &mut EditorSession,
@@ -300,12 +319,23 @@ impl BackgroundWorkCoordinator {
         if state.builds.cancel_job(session, job_id) {
             return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
         }
+        if state
+            .import_watcher
+            .as_mut()
+            .is_some_and(|watcher| watcher.cancel_requested_import(session, job_id))
+        {
+            return vec![EditorRefreshHint::Jobs];
+        }
         let (message, source) = if state
             .import_watcher
             .as_mut()
             .is_some_and(|watcher| watcher.request_cancel(job_id))
         {
-            ("Auto-import cancellation requested; waiting for the import service's terminal result.".to_string(), "assets")
+            (
+                "Import cancellation requested; waiting for the import service's terminal result."
+                    .to_string(),
+                "assets",
+            )
         } else {
             (
                 format!(

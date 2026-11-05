@@ -242,9 +242,14 @@ pub(super) fn asset_file_name(rel_path: &str) -> &str {
 }
 
 /// The completion message for a fully-successful batch.
-pub(super) fn completed_message(outcomes: &[ImportOutcome]) -> String {
+pub(super) fn completed_message(outcomes: &[ImportOutcome], requested: bool) -> String {
+    let verb = if requested {
+        "Imported"
+    } else {
+        "Auto-imported"
+    };
     match outcomes {
-        [single] => format!("Auto-imported {}.", asset_file_name(&single.source_path)),
-        many => format!("Auto-imported {} assets.", many.len()),
+        [single] => format!("{verb} {}.", asset_file_name(&single.source_path)),
+        many => format!("{verb} {} assets.", many.len()),
     }
 }

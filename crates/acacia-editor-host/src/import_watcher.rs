@@ -5,7 +5,7 @@
 //! schedules importer actions, and publishes one atomic generation. One batch
 //! coordinator remains in flight while later events stay queued.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Weak, atomic::AtomicBool};
 use std::thread::JoinHandle;
@@ -16,7 +16,7 @@ use acacia_editor::session::{EditorJobId, EditorJobKind, EditorJobStatus, Editor
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{
     AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress,
-    ProjectImportService,
+    ImportOptions, ProjectImportService,
 };
 
 mod build;
@@ -41,6 +41,8 @@ use progress::{
 };
 mod queue;
 use queue::{apply_direct_import_event, note_importable_target, retain_importable_queued_paths};
+mod requested;
+use requested::RequestedImport;
 mod pending;
 mod reconciliation;
 mod settled;
@@ -75,6 +77,7 @@ pub struct ImportWatcher {
     dependency_index: ImportDependencyIndex,
     deferred_dependency_events: DeferredDependencyEvents,
     pending_imports: PendingImports,
+    requested_imports: VecDeque<RequestedImport>,
     reconciliation: PendingReconciliation,
     known_paths: BTreeSet<String>,
     held_retries: HeldImportRetries,
@@ -112,6 +115,7 @@ impl ImportWatcher {
             dependency_index,
             deferred_dependency_events: DeferredDependencyEvents::default(),
             pending_imports: PendingImports::default(),
+            requested_imports: VecDeque::new(),
             reconciliation: PendingReconciliation::default(),
             known_paths: BTreeSet::new(),
             held_retries: HeldImportRetries::default(),
@@ -143,11 +147,16 @@ impl ImportWatcher {
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
-        if let Some(batch) = self.pending_imports.next_batch(
-            self.in_flight.is_some()
-                || self.dependency_index_retry_in_flight
-                || self.reconciliation.is_pending(),
-        ) {
+        let busy = self.in_flight.is_some()
+            || self.dependency_index_retry_in_flight
+            || self.reconciliation.is_pending();
+        if !busy {
+            self.spawn_requested_import();
+        }
+        if let Some(batch) = self
+            .pending_imports
+            .next_batch(busy || self.in_flight.is_some())
+        {
             let batch = self.held_retries.merge_if_intersects(batch);
             if !batch.is_empty() {
                 self.spawn_batch(session, batch);
@@ -224,6 +233,7 @@ impl ImportWatcher {
             self.import_service.clone(),
             cancel,
             batch,
+            ImportOptions::default(),
         );
         self.worker_threads.push(worker);
     }
@@ -291,11 +301,20 @@ impl ImportWatcher {
                         session.start_job(job_id);
                     }
                     jobs_dirty = true;
+                    let verb = if self
+                        .in_flight
+                        .as_ref()
+                        .is_some_and(|flight| flight.requested.is_some())
+                    {
+                        "Importing"
+                    } else {
+                        "Auto-importing"
+                    };
                     record_console(
                         session,
                         &mut self.refresh_hints,
                         ConsoleEntry::info(
-                            format!("Auto-importing {count} asset(s) in the background."),
+                            format!("{verb} {count} asset(s) in the background."),
                             "assets",
                         ),
                     );
@@ -488,6 +507,7 @@ impl ImportWatcher {
 
     pub fn shutdown(&mut self) {
         cancel_and_join_threads(&mut self.in_flight, &mut self.worker_threads);
+        self.requested_imports.clear();
         self.dependency_index_retry_in_flight = false;
     }
 }

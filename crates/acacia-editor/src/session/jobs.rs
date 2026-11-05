@@ -49,6 +49,8 @@ pub struct EditorJobSnapshot {
     pub progress_percent: u8,
     pub message: String,
     pub error_kind: Option<EditorCommandErrorKind>,
+    /// What a finished job produced, for whoever follows it.
+    pub result: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -127,6 +129,7 @@ impl JobDomain {
             progress_percent: 0,
             message: format!("Queued {label}."),
             error_kind: None,
+            result: None,
         });
         self.operations.push((id, request.operation));
         id
@@ -466,6 +469,21 @@ impl EditorSession {
         message: impl Into<String>,
     ) -> EditorCommandResult {
         self.jobs.complete(id, message)
+    }
+
+    pub fn complete_job_with_result(
+        &mut self,
+        id: EditorJobId,
+        message: impl Into<String>,
+        result: serde_json::Value,
+    ) -> EditorCommandResult {
+        let completed = self.jobs.complete(id, message);
+        if completed.status == EditorCommandStatus::Succeeded
+            && let Some(job) = self.jobs.job_mut(id)
+        {
+            job.result = Some(result);
+        }
+        completed
     }
 
     pub fn fail_job(

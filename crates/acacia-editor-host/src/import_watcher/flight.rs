@@ -7,6 +7,9 @@ pub(super) struct ImportFlight {
     pub(super) job_id: EditorJobId,
     pub(super) cancel: ImportBatchCancellation,
     pub(super) batch: Vec<String>,
+    /// The source someone asked to have imported, when a saved file did not
+    /// start this.
+    pub(super) requested: Option<String>,
     unavailable_sources: BTreeSet<String>,
     unavailable_prefixes: BTreeSet<String>,
     available_sources: BTreeSet<String>,
@@ -24,6 +27,7 @@ impl ImportFlight {
             job_id,
             cancel,
             batch,
+            requested: None,
             unavailable_sources: BTreeSet::new(),
             unavailable_prefixes: BTreeSet::new(),
             available_sources: BTreeSet::new(),

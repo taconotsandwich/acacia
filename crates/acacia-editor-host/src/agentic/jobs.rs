@@ -466,9 +466,13 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
             }
             None
         }
-        EditorJobStatus::Succeeded => Some(AgenticOutcome::Success {
-            value: json!({"jobId":id.as_u64(),"message":job.message}),
-        }),
+        EditorJobStatus::Succeeded => {
+            let mut value = json!({"jobId":id.as_u64(),"message":job.message});
+            if let Some(result) = job.result {
+                value["result"] = result;
+            }
+            Some(AgenticOutcome::Success { value })
+        }
         EditorJobStatus::Failed => Some(AgenticOutcome::Failure {
             error: AgenticError::new(
                 job.error_kind

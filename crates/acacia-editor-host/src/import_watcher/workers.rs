@@ -67,6 +67,7 @@ pub(super) fn spawn_import_worker(
     import_service: ProjectImportService,
     cancel: ImportBatchCancellation,
     batch: Vec<String>,
+    options: ImportOptions,
 ) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let _ = tx.send(ImportWorkerMessage::Started {
@@ -80,7 +81,7 @@ pub(super) fn spawn_import_worker(
                 .collect::<Vec<_>>();
             let completion = import_service.import_files_with_progress(
                 &paths,
-                ImportOptions::default(),
+                options,
                 &cancel,
                 |progress| {
                     let _ = tx.send(ImportWorkerMessage::Progress { job_id, progress });

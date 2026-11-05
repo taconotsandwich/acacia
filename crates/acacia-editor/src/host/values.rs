@@ -234,14 +234,19 @@ pub(crate) fn launcher_project_result_value(result: LauncherProjectResult) -> Ed
 }
 
 pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
-    object([
-        ("id", job.id.as_u64().into()),
-        ("kind", format!("{:?}", job.kind).into()),
-        ("label", job.label.into()),
-        ("status", format!("{:?}", job.status).into()),
-        ("progressPercent", u64::from(job.progress_percent).into()),
-        ("message", job.message.into()),
-    ])
+    let result = job.result.map(EditorHostValue::from_json);
+    object(
+        [
+            ("id", job.id.as_u64().into()),
+            ("kind", format!("{:?}", job.kind).into()),
+            ("label", job.label.into()),
+            ("status", format!("{:?}", job.status).into()),
+            ("progressPercent", u64::from(job.progress_percent).into()),
+            ("message", job.message.into()),
+        ]
+        .into_iter()
+        .chain(result.map(|result| ("result", result))),
+    )
 }
 
 pub(crate) fn object(

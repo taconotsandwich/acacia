@@ -6,7 +6,10 @@ use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{AuthoringRoute, BuildRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
+    routes::{
+        AssetsRoute, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute,
+        viewport_active_tool_value,
+    },
 };
 
 pub struct LiveOutcome {
@@ -185,6 +188,9 @@ fn dispatch_host(
         HostRoute::Build(BuildRoute::BuildBuildPlayer) => {
             services.build_player_route(host, spec, request)
         }
+        HostRoute::Assets(
+            AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport,
+        ) => services.import_asset_route(host, spec, request),
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),

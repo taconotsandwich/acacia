@@ -51,10 +51,25 @@ pub(super) fn apply_background_import_terminal(
 ) -> BackgroundImportEffect {
     match result {
         BackgroundImportResult::Published { outcomes, apply } => {
-            let apply = reduce_background_import_apply(apply, outcomes);
+            let requested = flight.requested.as_deref();
+            let apply = reduce_background_import_apply(apply, outcomes, requested.is_some());
             match apply.terminal {
                 BackgroundImportTerminal::Complete { message } => {
-                    session.complete_job(flight.job_id, message);
+                    // Outcomes name their sources relative to assets/.
+                    let asset = requested.and_then(|source| {
+                        let source = source.strip_prefix("assets/").unwrap_or(source);
+                        outcomes
+                            .iter()
+                            .find(|outcome| outcome.source_path == source)
+                    });
+                    match asset {
+                        Some(outcome) => session.complete_job_with_result(
+                            flight.job_id,
+                            message,
+                            serde_json::json!({ "assetId": outcome.asset_id.to_string() }),
+                        ),
+                        None => session.complete_job(flight.job_id, message),
+                    };
                 }
                 BackgroundImportTerminal::Fail { kind, message } => {
                     session.fail_job(flight.job_id, kind, message);
@@ -142,6 +157,7 @@ struct BackgroundImportApply {
 fn reduce_background_import_apply(
     result: EditorCommandResult,
     outcomes: &[ImportOutcome],
+    requested: bool,
 ) -> BackgroundImportApply {
     let EditorCommandResult {
         status,
@@ -165,7 +181,7 @@ fn reduce_background_import_apply(
         EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => BackgroundImportApply {
             changes: import_outcome_changes(outcomes),
             terminal: BackgroundImportTerminal::Complete {
-                message: completed_message(outcomes),
+                message: completed_message(outcomes, requested),
             },
             refresh_hints,
         },

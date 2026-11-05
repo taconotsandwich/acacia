@@ -5,6 +5,8 @@ use acacia_editor::recent::LauncherService;
 
 #[path = "background_work/build_imports.rs"]
 mod build_imports;
+#[path = "background_work/requested_imports.rs"]
+mod requested_imports;
 
 /// A session whose recents live in `temp`, so a recents file on the machine
 /// running the tests cannot reach it.

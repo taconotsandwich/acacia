@@ -56,6 +56,14 @@ public sealed record AssetRefreshResult(
     int ImportedCount);
 
 /// <summary>
+/// The job a route started. A session with no background services does the work
+/// before it answers, and <see cref="JobId"/> is then null.
+/// </summary>
+public sealed record EditorJobStart(
+    ulong? JobId,
+    string Message);
+
+/// <summary>
 /// One edit of a typed data asset's fields, at a path such as <c>waves[2].delay</c>:
 /// a value set from its Inspector text, or an element added to, removed from or
 /// moved within an array.
@@ -140,8 +148,12 @@ public static class EditorAssets
     public static AssetDependencyInfo GetDependencies(AssetId id) =>
         EditorApi.Invoke<AssetDependencyInfo>(EditorRoutes.ASSETS_EDITOR_ASSETS_GET_DEPENDENCIES, EditorApi.Arg("id", id));
 
-    public static AssetId Import(string path, AssetImportOptions options = default) =>
-        EditorApi.Invoke<AssetId>(
+    /// <summary>
+    /// Start importing one project asset. Read its id with
+    /// <see cref="GetAssetAtPath"/> once the job has finished.
+    /// </summary>
+    public static EditorJobStart Import(string path, AssetImportOptions options = default) =>
+        EditorApi.Invoke<EditorJobStart>(
             EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT,
             EditorApi.Arg("path", path),
             EditorApi.Arg("options", options));
@@ -149,8 +161,8 @@ public static class EditorAssets
     public static AssetRefreshResult Refresh(AssetRefreshOptions options) =>
         EditorApi.Invoke<AssetRefreshResult>(EditorRoutes.ASSETS_EDITOR_ASSETS_REFRESH, EditorApi.Arg("options", options));
 
-    public static void Reimport(AssetId id) =>
-        EditorApi.Invoke(EditorRoutes.ASSETS_EDITOR_ASSETS_REIMPORT, EditorApi.Arg("id", id));
+    public static EditorJobStart Reimport(AssetId id) =>
+        EditorApi.Invoke<EditorJobStart>(EditorRoutes.ASSETS_EDITOR_ASSETS_REIMPORT, EditorApi.Arg("id", id));
 
     public static void Rename(AssetId id, string newName) =>
         EditorApi.Invoke(
