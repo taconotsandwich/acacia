@@ -163,11 +163,12 @@ fn light3d_plugin_registers_components_and_node_descriptors() {
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin3D);
 
-    assert!(app
-        .world
-        .component_registry()
-        .iter()
-        .any(|info| info.name == "DirectionalLight3D"));
+    assert!(
+        app.world
+            .component_registry()
+            .iter()
+            .any(|info| info.name == "DirectionalLight3D")
+    );
     let registry = app.world.resource::<NodeComponentRegistry>();
     assert!(registry.get_by_name("DirectionalLight3D").is_some());
     assert!(registry.get_by_name("PointLight3D").is_some());
@@ -176,11 +177,12 @@ fn light3d_plugin_registers_components_and_node_descriptors() {
     assert!(registry.get_by_name("DiscLight").is_some());
     assert!(registry.get_by_name("ReflectionProbe").is_some());
     assert!(registry.get_by_name("ProbeVolume").is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .iter()
-        .any(|info| info.name == "ProbeVolume"));
+    assert!(
+        app.world
+            .component_registry()
+            .iter()
+            .any(|info| info.name == "ProbeVolume")
+    );
 }
 #[test]
 fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
@@ -219,9 +221,11 @@ fn reflection_probe_data_round_trips_and_is_keyed_by_scene_and_node() {
             .unwrap(),
         data
     );
-    assert!(crate::reflection_data::ReflectionProbeDataLoader
-        .load(&trailing, &mut context)
-        .is_err());
+    assert!(
+        crate::reflection_data::ReflectionProbeDataLoader
+            .load(&trailing, &mut context)
+            .is_err()
+    );
 }
 
 #[test]
@@ -283,11 +287,12 @@ fn missing_atmosphere_role_defaults_through_scene_deserialization() {
     let mut data = descriptor.serialize_fn.as_ref().unwrap()(&app.world, source)
         .unwrap()
         .unwrap();
-    assert!(data
-        .as_table_mut()
-        .unwrap()
-        .remove("atmosphere_light")
-        .is_some());
+    assert!(
+        data.as_table_mut()
+            .unwrap()
+            .remove("atmosphere_light")
+            .is_some()
+    );
 
     (descriptor.deserialize_fn)(&mut app.world, target, &data)
         .expect("a scene without an atmosphere role loads");

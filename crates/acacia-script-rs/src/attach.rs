@@ -41,11 +41,11 @@ use ::alloc::vec::Vec;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::{
-    script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
+    PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields, ScriptTypeId, script_commands,
 };
 
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback, FrameTiming};
+use crate::invoke::{FrameTiming, invoke_callback};
 use crate::lifecycle;
 use crate::mask::Callback;
 use crate::registry::records::DeserializeStatus;
@@ -310,14 +310,15 @@ fn init_and_insert(
 fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, name: &str) {
     let remove_component = {
         let cell = WorldAccess::from_world(world);
-        if let Some(mut row) = cell.component_row_mut_by_id_unasserted(entity, pending_id) {
-            let pending = row
-                .typed_mut::<PendingScriptFields>()
-                .expect("pending script fields column must be typed");
-            pending.remove(name);
-            pending.is_empty()
-        } else {
-            false
+        match cell.component_row_mut_by_id_unasserted(entity, pending_id) {
+            Some(mut row) => {
+                let pending = row
+                    .typed_mut::<PendingScriptFields>()
+                    .expect("pending script fields column must be typed");
+                pending.remove(name);
+                pending.is_empty()
+            }
+            _ => false,
         }
     };
     if remove_component {

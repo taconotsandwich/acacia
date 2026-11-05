@@ -8,9 +8,9 @@ use glam::Vec2;
 use crate::components::{Joint2D, JointMotor2D, JointType2D};
 
 use super::types::{
-    invalid_ffi, nonzero_vec2_from_ffi_checked, require_finite, require_non_negative,
-    require_positive, JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED,
-    JOINT_TYPE_2D_PRISMATIC, JOINT_TYPE_2D_REVOLUTE, JOINT_TYPE_2D_SPRING,
+    JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED, JOINT_TYPE_2D_PRISMATIC,
+    JOINT_TYPE_2D_REVOLUTE, JOINT_TYPE_2D_SPRING, invalid_ffi, nonzero_vec2_from_ffi_checked,
+    require_finite, require_non_negative, require_positive,
 };
 
 // ---------------------------------------------------------------------------

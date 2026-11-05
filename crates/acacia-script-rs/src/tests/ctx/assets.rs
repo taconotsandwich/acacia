@@ -163,7 +163,7 @@ mod with_the_asset_stack {
 
     #[test]
     fn node_spawn_uses_the_host_queue_and_survives_dropping_the_asset_handle() {
-        use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+        use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
         let id = AssetId::new();
         let node_file = acacia_node::NodeFile {
             header: acacia_node::NodeHeader {

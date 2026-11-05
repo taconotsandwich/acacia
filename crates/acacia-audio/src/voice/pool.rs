@@ -1,7 +1,7 @@
-use crate::spatial::ListenerState;
-use crate::voice::scoring::{compute_voice_score, VirtualVoice};
-use crate::voice::source::VoiceState;
 use crate::VoiceId;
+use crate::spatial::ListenerState;
+use crate::voice::scoring::{VirtualVoice, compute_voice_score};
+use crate::voice::source::VoiceState;
 
 /// Default upper bound on the total number of virtual voices in the pool.
 pub const DEFAULT_MAX_VIRTUAL_VOICES: usize = 512;

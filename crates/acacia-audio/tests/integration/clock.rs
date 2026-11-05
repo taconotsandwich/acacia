@@ -1,8 +1,8 @@
 use super::support::{audio_world, make_audio_handle};
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioClock, AudioCommand, BeatClock};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 #[test]
 fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_samples() {

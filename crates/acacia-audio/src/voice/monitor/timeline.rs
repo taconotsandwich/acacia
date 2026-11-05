@@ -1,7 +1,7 @@
 use crate::resample::snap_source_frame as snap_frame;
 use std::ops::Range;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub(crate) type MarkerWriter = Box<rtrb::Producer<VoiceMarker>>;
 

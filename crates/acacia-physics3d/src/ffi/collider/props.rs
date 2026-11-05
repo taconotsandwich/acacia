@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::helpers::{collider_props_from_ffi, COLLIDER_PROPS_KEY};
+use super::helpers::{COLLIDER_PROPS_KEY, collider_props_from_ffi};
 use super::types::FfiColliderProps;
 
 /// Copy the entity's `ColliderProps3D` into `out`.

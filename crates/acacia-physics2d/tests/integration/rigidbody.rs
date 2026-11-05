@@ -16,7 +16,7 @@ use acacia_physics2d::ffi::rigidbody::{
     acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
 use acacia_physics2d::ffi::types::{
-    rigidbody_from_ffi, FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE,
+    FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D, rigidbody_from_ffi,
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};

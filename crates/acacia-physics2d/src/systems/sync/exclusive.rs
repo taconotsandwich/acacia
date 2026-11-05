@@ -11,8 +11,8 @@ use crate::components::{
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    remove_entity_from_other_worlds, resolve_owning_body, ChildColliderSnapshot2D,
-    PhysicsSyncScratch2D, RigidbodySnapshot2D,
+    ChildColliderSnapshot2D, PhysicsSyncScratch2D, RigidbodySnapshot2D,
+    remove_entity_from_other_worlds, resolve_owning_body,
 };
 
 pub fn sync_2d_exclusive(world: &mut World) {

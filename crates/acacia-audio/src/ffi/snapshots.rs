@@ -1,7 +1,7 @@
 use super::{mixer, options, value};
 use crate::SnapshotData;
-use acacia_scripting_core::assets::loaded_asset;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::assets::loaded_asset;
 use std::sync::Arc;
 
 fn snapshot(asset: u64) -> Result<Arc<SnapshotData>, StatusCode> {

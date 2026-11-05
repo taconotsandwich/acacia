@@ -59,8 +59,8 @@ use acacia_core::__private::collections::HashMap;
 use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
 
 use crate::access::{
-    event_name, resource_name, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
-    ResourceAccessor,
+    EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name,
+    resource_name,
 };
 use crate::ctx::{AssetSeam, CommandSeam};
 

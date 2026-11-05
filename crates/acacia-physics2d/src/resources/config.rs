@@ -11,7 +11,7 @@ use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;
-use acacia_ecs::{FixedTimestep, Resource, DEFAULT_FIXED_DELTA_SECS};
+use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Resource};
 use glam::Vec2;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]

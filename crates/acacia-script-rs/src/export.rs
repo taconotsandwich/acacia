@@ -57,11 +57,11 @@ use crate::mask::Callback;
 // passes `crate = ::acacia_script_rs::__private::linkme` to linkme's element
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
+    AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
     DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
-    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
-    ScriptRecord, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    SCRIPT_ABI_REVISION,
+    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION,
+    ScriptPresentation, ScriptRecord,
 };
 pub use ::linkme;
 
@@ -69,8 +69,8 @@ pub use ::linkme;
 // generated defaults builder names them through `__private` (the same reason the
 // field traits below are re-exported).
 pub use acacia_dylib::guard_entry_point;
-pub use acacia_scripting_core::field_tlv::{encode_fields, AuthoredValue};
 pub use acacia_scripting_core::ReplicationPolicy;
+pub use acacia_scripting_core::field_tlv::{AuthoredValue, encode_fields};
 
 // The authored-`#[field]` deserialization surface the derive emits paths into:
 // the per-type `DeserializeFields` impl it generates, the `FieldValue` bound it
@@ -78,8 +78,8 @@ pub use acacia_scripting_core::ReplicationPolicy;
 // thunk it registers, the scripting-core parse view / error the two use, and the
 // default-field payload builder the derive fills from a `Default` instance.
 pub use crate::fields::{
-    field_deserialize_thunk, AuthoredFieldError, AuthoredScriptFields, DeserializeFields,
-    FieldElement, FieldValue,
+    AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldElement, FieldValue,
+    field_deserialize_thunk,
 };
 
 // The reference `#[field]` type, re-exported so the derive names it (and any
@@ -344,7 +344,7 @@ pub fn deserialize_thunk<T: 'static>(instance: &mut dyn Any, _payload: &[u8]) ->
 /// resolution picks the gated `…Slot` impl when `Ty` implements the trait and
 /// the unconditional `…SlotFallback` impl otherwise.
 pub struct Probe<T>(pub PhantomData<T>);
-pub use crate::behavior::export::{behavior_thunk, BehaviorSlot, BehaviorSlotFallback};
+pub use crate::behavior::export::{BehaviorSlot, BehaviorSlotFallback, behavior_thunk};
 
 pub trait RpcSlot {
     fn rpc_slot(

@@ -4,12 +4,12 @@
 //! would be.
 
 use acacia_script_rs::editor::{
-    draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
-    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode,
-    on_exiting_play_mode, overlay, settings_page, shortcut, EditorAssetAction, EditorCommand,
-    EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem,
-    EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget, GizmoType,
-    EDITOR_DECLARATIONS,
+    EDITOR_DECLARATIONS, EditorAssetAction, EditorCommand, EditorDeclaration,
+    EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation,
+    EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget, GizmoType, draw_gizmo,
+    editor_window, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
+    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
+    settings_page, shortcut,
 };
 
 use super::crate_name;

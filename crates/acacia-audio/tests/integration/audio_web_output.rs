@@ -18,8 +18,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{chrome_for_testing, serve_isolated, Browser, Launch};
-use serde_json::{json, Value};
+use acacia_browser_test_support::{Browser, Launch, chrome_for_testing, serve_isolated};
+use serde_json::{Value, json};
 
 const FIXTURE: &str = "crates/acacia-audio/tests/fixtures/web-output";
 /// The fixture files the page loads, besides the two wasm-bindgen packages.
@@ -257,10 +257,12 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path) {
     assert_eq!(playing["worklets"], host_workers);
     assert_eq!(playing["renderWorkers"], host_workers);
     let host_line = format!("audio output host {}", host.name());
-    assert!(browser
-        .console()
-        .iter()
-        .any(|line| line.contains(&host_line)));
+    assert!(
+        browser
+            .console()
+            .iter()
+            .any(|line| line.contains(&host_line))
+    );
 
     // Suspend the context from outside the engine. A pointer click would also
     // reach the engine's activation listener, whose queued resume can run

@@ -28,7 +28,7 @@ pub use resources::{
     PhysicsDebugConfig3D, PhysicsDebugFlags3D, PhysicsWorld3D,
 };
 pub use systems::{
-    character_clear_deactivated, character_move, joint_break_check, joint_sync, physics_cleanup,
-    physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
-    CharacterMotionBuffer3D,
+    CharacterMotionBuffer3D, character_clear_deactivated, character_move, joint_break_check,
+    joint_sync, physics_cleanup, physics_debug_draw, physics_publish_events_3d, physics_step,
+    physics_sync, physics_writeback,
 };

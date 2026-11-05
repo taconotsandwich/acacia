@@ -1,10 +1,10 @@
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
+use acacia_navigation_core::{NavDebugConfig, NavigationWorld, RvoSimulation};
 use acacia_navigation2d::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
 };
 use acacia_navigation3d::NavigationPlugin3D;
-use acacia_navigation_core::{NavDebugConfig, NavigationWorld, RvoSimulation};
 use acacia_node::NodeComponentRegistry;
 
 fn make_app() -> App {
@@ -35,21 +35,24 @@ fn plugin_registers_2d_components_and_descriptors() {
         );
     }
 
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshSurface2D>())
-        .is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshAgent2D>())
-        .is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshObstacle2D>())
-        .is_some());
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshSurface2D>())
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshAgent2D>())
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshObstacle2D>())
+            .is_some()
+    );
 }
 
 #[test]

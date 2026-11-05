@@ -1,7 +1,7 @@
 use super::meter::BusMeter;
+use crate::BusId;
 use crate::dsp::chain::EffectChain;
 use crate::voice::fade::FadeState;
-use crate::BusId;
 use std::sync::Arc;
 
 #[derive(Debug)]

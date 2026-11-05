@@ -11,7 +11,7 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_scripting_core::{encode_fields, AuthoredValue, CallbackMask, ScriptTypeId};
+use acacia_scripting_core::{AuthoredValue, CallbackMask, ScriptTypeId, encode_fields};
 
 use super::*;
 use crate::access::AccessAxis;
@@ -20,9 +20,9 @@ use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 use crate::registry::records::{
-    AccessList, AccessName, CallbackStatus, DeserializeStatus, FieldAttribute, FieldKind,
-    FieldMeta, InspectorArgument, InspectorValue, LayoutClaim, ScriptRecord,
-    CLAIM_AXIS_RESOURCE_READ,
+    AccessList, AccessName, CLAIM_AXIS_RESOURCE_READ, CallbackStatus, DeserializeStatus,
+    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, LayoutClaim,
+    ScriptRecord,
 };
 
 // ---- A real test script and its hand-written ABI thunks --------------------

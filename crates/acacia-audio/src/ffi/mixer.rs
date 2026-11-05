@@ -1,8 +1,8 @@
-use super::{status_from_audio_error, FFI_ERROR_BOOL};
+use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::{AudioError, AudioMixer, BusId};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::StatusCode;
 
 pub(super) fn mutate(
     operation: impl FnOnce(&mut AudioMixer) -> Result<(), AudioError>,

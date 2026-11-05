@@ -15,7 +15,7 @@ use acacia_scripting_core::{FfiVec2, StatusCode};
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use crate::{ForceMode2D, Rigidbody2D, WorldId2D};
 
-use super::types::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
+use super::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D};
 
 fn invalid_rigidbody2d<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);

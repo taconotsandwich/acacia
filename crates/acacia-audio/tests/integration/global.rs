@@ -1,14 +1,14 @@
 //! Global audio state: master volume, pause, speed of sound and DSP time.
 
-use acacia_audio::ffi::{
-    acacia_audio_get_dsp_time, acacia_audio_get_master_volume, acacia_audio_get_paused,
-    acacia_audio_get_speed_of_sound, acacia_audio_play, acacia_audio_set_master_volume,
-    acacia_audio_set_paused, acacia_audio_set_speed_of_sound, FFI_ERROR_BOOL,
-};
 use acacia_audio::AudioCommand;
+use acacia_audio::ffi::{
+    FFI_ERROR_BOOL, acacia_audio_get_dsp_time, acacia_audio_get_master_volume,
+    acacia_audio_get_paused, acacia_audio_get_speed_of_sound, acacia_audio_play,
+    acacia_audio_set_master_volume, acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
+};
 use acacia_ecs::world::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 use super::support::{audio_world, make_audio_handle};
 

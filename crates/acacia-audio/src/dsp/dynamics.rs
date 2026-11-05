@@ -1,8 +1,8 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    clamp_param, db_to_gain, defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples,
-    smoothing_coefficient, DspEffect, DspEffectKind, DspParam, MAX_CHANNELS,
+    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
+    flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient,
 };
 
 const MAX_LOOKAHEAD_MS: f32 = 5.0;

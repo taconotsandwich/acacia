@@ -10,8 +10,8 @@ pub(super) struct RenderWorker {
 impl RenderWorker {
     pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
         use std::sync::{
-            atomic::{AtomicBool, Ordering},
             Arc,
+            atomic::{AtomicBool, Ordering},
         };
         producer.pump();
         let stopped = Arc::new(AtomicBool::new(false));
@@ -87,7 +87,7 @@ pub(super) struct RenderWorker {
 ))]
 impl RenderWorker {
     pub(super) fn start(mut producer: RenderProducer) -> Result<Self, cpal::Error> {
-        use wasm_bindgen::{closure::Closure, JsCast};
+        use wasm_bindgen::{JsCast, closure::Closure};
         let window = web_sys::window().ok_or_else(|| {
             cpal::Error::with_message(
                 cpal::ErrorKind::Other,

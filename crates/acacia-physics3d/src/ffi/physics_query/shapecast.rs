@@ -1,12 +1,12 @@
-use crate::queries::QueryShape3D;
 use crate::PhysicsWorld3D;
+use crate::queries::QueryShape3D;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3};
 use glam::Quat;
 
 use super::{
-    capsule_pose, nonzero_vec3_from_ffi_checked, physics_query_filter, quat_from_ffi_checked,
-    require_non_negative, require_positive, require_positive_vec3, validate_query,
-    vec3_from_ffi_checked, write_hit, FfiPhysicsQuery, FfiRaycastHit,
+    FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked,
+    physics_query_filter, quat_from_ffi_checked, require_non_negative, require_positive,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked, write_hit,
 };
 
 /// Cast a sphere along a direction and return the closest hit.

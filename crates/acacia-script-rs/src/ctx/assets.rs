@@ -46,8 +46,8 @@ use alloc::vec::Vec;
 
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, World};
-pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::StatusCode;
+pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 
 /// The catalog marker used to load reusable node assets from a script plugin.
 #[derive(Debug)]
@@ -61,8 +61,8 @@ impl acacia_core::Asset for NodeAsset {
 use acacia_loader::HandleState;
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
-    add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress, handle_state,
-    load_by_id, load_by_key, release_asset_handle, text_asset, type_name_for_id, AssetOpError,
+    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress,
+    handle_state, load_by_id, load_by_key, release_asset_handle, text_asset, type_name_for_id,
 };
 
 mod ctx_api;

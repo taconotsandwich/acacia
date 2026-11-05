@@ -27,7 +27,7 @@ use crate::storage::register_script_components;
 use crate::teardown::install_native_script_teardown_observer;
 use acacia_ecs::world::ComponentHook;
 use acacia_scripting_core::script_commands::{
-    self, apply_core_commands, CoreCommand, DeferredCommandScope,
+    self, CoreCommand, DeferredCommandScope, apply_core_commands,
 };
 
 // ---- Harness ---------------------------------------------------------------
@@ -42,7 +42,7 @@ use acacia_scripting_core::script_commands::{
 /// callback would ever fire - exactly the trap the derive sidesteps by emitting
 /// the probes at the monomorphized type.
 macro_rules! record {
-    ($ty:ty, $name:expr) => {{
+    ($ty:ty, $name:expr_2021) => {{
         // The glob brings both the gated `…Slot` impls (on `Probe<T>`) and the
         // unconditional `…SlotFallback` impls (on `&Probe<T>`) into scope so
         // method resolution can pick between them, plus `make_record` /

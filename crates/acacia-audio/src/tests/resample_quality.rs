@@ -69,7 +69,9 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
             * (rms(&error) / std::f64::consts::FRAC_1_SQRT_2)
                 .max(1e-12)
                 .log10();
-        println!("RESAMPLE source={source_rate} output={output_rate} tone_hz={frequency} stopband={rejected} gain_db={gain_db:.2} error_db={error_db:.2}");
+        println!(
+            "RESAMPLE source={source_rate} output={output_rate} tone_hz={frequency} stopband={rejected} gain_db={gain_db:.2} error_db={error_db:.2}"
+        );
         if rejected {
             assert!(gain_db < -60.0, "alias rejection: {gain_db} dB");
         } else {
@@ -115,7 +117,10 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(output.len(), 1024);
-        println!("RESAMPLE_CALLBACK voices=64 channels=2 frames=512 source={source_rate} output=48000 max_ms={:.3}", maximum.as_secs_f64() * 1000.0);
+        println!(
+            "RESAMPLE_CALLBACK voices=64 channels=2 frames=512 source={source_rate} output=48000 max_ms={:.3}",
+            maximum.as_secs_f64() * 1000.0
+        );
     }
 }
 
@@ -183,8 +188,10 @@ fn filter_history_preserves_signal_across_callback_sizes_and_pitch_changes() {
             );
             assert_eq!(actual.len(), block * channels);
             for (sample, reference) in actual.iter().zip(&expected) {
-                assert!((sample - reference).abs() < 3e-5,
-                    "history discontinuity: channels={channels} rate={source_rate} frames={block} sample={sample} reference={reference}");
+                assert!(
+                    (sample - reference).abs() < 3e-5,
+                    "history discontinuity: channels={channels} rate={source_rate} frames={block} sample={sample} reference={reference}"
+                );
             }
             let next = snap_source_frame(phase + block as f64 * source_rate as f64 / 48_000.0);
             let consumed = next.floor() as usize;

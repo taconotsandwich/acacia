@@ -4,9 +4,9 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{rigidbody_from_overlay, rigidbody_to_overlay};
-use crate::ffi::types::{rigidbody_from_ffi, rigidbody_to_ffi, FfiRigidbody2D};
-use crate::resources::PhysicsWorlds2D;
 use crate::Rigidbody2D;
+use crate::ffi::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
+use crate::resources::PhysicsWorlds2D;
 
 /// Copy the entity's `Rigidbody2D` into `out`.
 ///

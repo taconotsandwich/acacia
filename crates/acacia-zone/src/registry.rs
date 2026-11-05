@@ -4,8 +4,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
-use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::loader::ZoneProfileLoader;
 use crate::profile::{Entry, ZoneProfileError};

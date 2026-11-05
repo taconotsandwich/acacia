@@ -1,4 +1,4 @@
-use super::{clamp_param, defaults, input_samples, DspEffect, DspEffectKind, DspParam};
+use super::{DspEffect, DspEffectKind, DspParam, clamp_param, defaults, input_samples};
 
 pub struct Tremolo {
     values: [f32; 2],

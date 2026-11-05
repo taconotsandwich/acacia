@@ -1,4 +1,4 @@
-use super::{clamp_param, DspEffect, DspEffectKind, DspParam, Peaking};
+use super::{DspEffect, DspEffectKind, DspParam, Peaking, clamp_param};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 pub struct Eq {

@@ -9,7 +9,7 @@ use crate::voice::stream::StreamingReadStatus;
 use gains::apply_voice_gains;
 
 use crate::resample;
-use resample::{convert_source_format_into, streaming_input_frames, ResampleSpec};
+use resample::{ResampleSpec, convert_source_format_into, streaming_input_frames};
 
 enum VoiceRenderResult {
     Rendered {

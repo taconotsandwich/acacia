@@ -1,6 +1,6 @@
 //! Placement and residency for the four coefficient layers of baked lightmaps.
 
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 use bytemuck::{Pod, Zeroable};
 
 use crate::LightmapData;

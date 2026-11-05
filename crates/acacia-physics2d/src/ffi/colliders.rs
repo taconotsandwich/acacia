@@ -11,11 +11,11 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use crate::components::{Collider2D, ColliderProps2D};
 
 use super::types::{
+    COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY, COLLIDER_2D_TYPE_BOX,
+    COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE,
+    COLLIDER_2D_TYPE_POLYGON, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D,
     collider_props_from_ffi, collider_props_to_ffi, defer_collider_2d_kind,
-    pending_collider_2d_kind, vec2_from_ffi, vec2_to_ffi, FfiBoxCollider2D, FfiCircleCollider2D,
-    FfiColliderProps2D, COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY,
-    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE,
-    COLLIDER_2D_TYPE_POLYGON,
+    pending_collider_2d_kind, vec2_from_ffi, vec2_to_ffi,
 };
 
 // ---------------------------------------------------------------------------

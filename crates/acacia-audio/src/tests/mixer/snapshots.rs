@@ -192,10 +192,11 @@ fn named_snapshot_fade_overrides_drive_the_callback_curve_and_active_query() {
     assert_eq!(output[0], 1.0);
     assert!((output[250] - 10.0_f32.powf(-0.75 / 20.0)).abs() < 1e-6);
     assert!((output[500] - 10.0_f32.powf(-3.0 / 20.0)).abs() < 1e-6);
-    assert!(h
-        .mixer
-        .deactivate_snapshot("room", Fade::linear(f32::NAN))
-        .is_err());
+    assert!(
+        h.mixer
+            .deactivate_snapshot("room", Fade::linear(f32::NAN))
+            .is_err()
+    );
     assert!(h.mixer.snapshot_active("room"));
     h.mixer
         .deactivate_snapshot("room", Fade::ease_out(1.0))

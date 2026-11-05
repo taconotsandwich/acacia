@@ -59,26 +59,30 @@ fn plugin_registers_components() {
 #[test]
 fn plugin_registers_components_by_type_id() {
     let app = make_app();
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshSurface3D>())
-        .is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshAgent3D>())
-        .is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<NavMeshObstacle3D>())
-        .is_some());
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<OffMeshLink>())
-        .is_some());
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshSurface3D>())
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshAgent3D>())
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<NavMeshObstacle3D>())
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<OffMeshLink>())
+            .is_some()
+    );
 }
 
 #[test]

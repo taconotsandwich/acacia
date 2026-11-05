@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 use crate::{
     CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D,

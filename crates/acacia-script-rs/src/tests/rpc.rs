@@ -7,7 +7,7 @@ use crate::__private::{
 };
 use crate::registry::records::ScriptRecord;
 use crate::test_support::{cid_of, record, registry_of, script, stage, world_with_columns};
-use crate::{attach_pending_native_scripts, NativeScriptRegistry, ScriptTypeId};
+use crate::{NativeScriptRegistry, ScriptTypeId, attach_pending_native_scripts};
 use acacia_ecs::{Entity, World};
 
 const NAME: &str = "test_game::RpcActor";
@@ -144,7 +144,7 @@ fn rpc_failure_discards_deferred_commands_and_next_call_can_run() {
 
 #[test]
 fn nested_rpc_failure_preserves_outer_commands_and_success_waits_for_outer_flush() {
-    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     let (mut world, registry, entity) = fixture();
     let mut outer = DeferredWorldScope::enter(&mut world);
     assert!(!invoke(outer.world(), &registry, entity, &[2]));
@@ -170,9 +170,11 @@ fn rpc_registry_rejects_malformed_dispatch_metadata() {
             _ => unreachable!(),
         }
         record.rpc_methods = Box::leak(methods.into_boxed_slice());
-        assert!(NativeScriptRegistry::new()
-            .register_records(&[record], None)
-            .is_err());
+        assert!(
+            NativeScriptRegistry::new()
+                .register_records(&[record], None)
+                .is_err()
+        );
     }
 }
 

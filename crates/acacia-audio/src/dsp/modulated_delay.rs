@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 use std::marker::PhantomData;
 
 use super::{
-    clamp_param, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind, DspParam,
-    MAX_CHANNELS,
+    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    input_samples,
 };
 
 pub type Chorus = ModulatedDelay<ChorusMode>;

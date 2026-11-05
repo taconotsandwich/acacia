@@ -1,7 +1,7 @@
 use super::*;
-use crate::mixer::reclaim::{reclaim_channel, Reclaim};
-use crate::state::AudioRuntimeControl;
 use crate::DspEffect;
+use crate::mixer::reclaim::{Reclaim, reclaim_channel};
+use crate::state::AudioRuntimeControl;
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -118,20 +118,22 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
     std::thread::spawn(move || {
         driver.shutdown();
         assert_eq!(driver.count.load(Ordering::Acquire), 0);
-        assert!(driver
-            .open(
-                source,
-                AudioCodec::Wav,
-                48_000,
-                48_000,
-                1,
-                20,
-                0,
-                false,
-                None,
-                128
-            )
-            .is_err());
+        assert!(
+            driver
+                .open(
+                    source,
+                    AudioCodec::Wav,
+                    48_000,
+                    48_000,
+                    1,
+                    20,
+                    0,
+                    false,
+                    None,
+                    128
+                )
+                .is_err()
+        );
         driver.shutdown();
         done.send(()).unwrap();
     });

@@ -4,8 +4,8 @@ use acacia_physics3d::ffi::physics_debug::{
     acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags,
 };
 use acacia_physics3d::{PhysicsDebugConfig3D, PhysicsDebugFlags3D};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 #[test]
 fn set_enabled_no_world_returns_error() {

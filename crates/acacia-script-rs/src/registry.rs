@@ -56,7 +56,7 @@ mod linked;
 mod manifest;
 pub mod records;
 
-pub use data_registry::{register_native_records, DataTypeEntry, NativeDataRegistry};
+pub use data_registry::{DataTypeEntry, NativeDataRegistry, register_native_records};
 pub use error::RegistryError;
 #[cfg(feature = "plugin")]
 pub use linked::register_linked_native;

@@ -131,7 +131,10 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
             actual.extend_from_slice(&chunk[..frames * usize::from(channels)]);
         }
         let quality = snr(&actual, &expected);
-        println!("OPUS rate={rate} channels={channels} frame_ms={frame_ms} snr_db={quality:.2} frames={}", actual.len() / usize::from(channels));
+        println!(
+            "OPUS rate={rate} channels={channels} frame_ms={frame_ms} snr_db={quality:.2} frames={}",
+            actual.len() / usize::from(channels)
+        );
         assert!(
             quality >= 40.0,
             "Opus diverges from libopus: {quality:.2} dB"
@@ -241,7 +244,11 @@ fn measure_flac_seek(rate: u32, channels: u16) {
         next_callback += quantum;
         std::thread::sleep(next_callback.saturating_duration_since(Instant::now()));
     }
-    println!("FLAC_SEEK rate={rate} channels={channels} duration_ms={:.2} missing_frames={missing} max_consumer_gap_ms={:.2} reserve_ms=750", started.elapsed().as_secs_f64() * 1_000.0, max_gap.as_secs_f64() * 1_000.0);
+    println!(
+        "FLAC_SEEK rate={rate} channels={channels} duration_ms={:.2} missing_frames={missing} max_consumer_gap_ms={:.2} reserve_ms=750",
+        started.elapsed().as_secs_f64() * 1_000.0,
+        max_gap.as_secs_f64() * 1_000.0
+    );
     assert_eq!(
         missing, 0,
         "FLAC seeking starved an unrelated playing stream"
@@ -298,7 +305,9 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
                 "FLAC seek differs at {target}"
             );
         }
-        println!("FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7");
+        println!(
+            "FLAC_REFERENCE rate={rate} channels={channels} bits={bits} frames={total} pcm=exact seeks=7"
+        );
     }
 }
 

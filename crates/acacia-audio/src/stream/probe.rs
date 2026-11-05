@@ -2,9 +2,9 @@
 //! PCM decoders, so every feature shape reports the same metadata whether or
 //! not the runtime can decode the clip.
 
+use crate::AudioCodec;
 use crate::error::AudioError;
 use crate::stream::decode_error;
-use crate::AudioCodec;
 
 /// Opus decodes at 48 kHz whatever rate its header records, so a probe
 /// reports the rate the decoder will produce.

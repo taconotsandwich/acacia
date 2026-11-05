@@ -1,4 +1,4 @@
-use acacia_binary::{binary_value, Value};
+use acacia_binary::{Value, binary_value};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, HandleState, LoadContext};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 
@@ -163,9 +163,11 @@ fn malformed_profiles_fail_to_load_with_the_reason() {
 
     let error = load(&Value::Integer(3)).unwrap_err().to_string();
     assert!(error.contains("a zone profile must be a table"), "{error}");
-    assert!(loader()
-        .load(b"not a profile", &mut LoadContext::new(AssetId::new()))
-        .is_err());
+    assert!(
+        loader()
+            .load(b"not a profile", &mut LoadContext::new(AssetId::new()))
+            .is_err()
+    );
 }
 
 #[test]
@@ -197,10 +199,12 @@ fn a_reloaded_profile_reaches_the_next_evaluation() {
     assert_eq!(density_at(&world, Vec3::ZERO), 0.75);
 
     // An edit that does not load leaves the last profile in place.
-    assert!(world
-        .resource::<AssetServer>()
-        .perform_reload(id, b"not a profile")
-        .is_err());
+    assert!(
+        world
+            .resource::<AssetServer>()
+            .perform_reload(id, b"not a profile")
+            .is_err()
+    );
     assert_eq!(density_at(&world, Vec3::ZERO), 0.75);
 }
 
@@ -279,10 +283,12 @@ fn a_zone_without_a_profile_or_a_server_keeps_its_decoded_handle() {
             .state(),
         HandleState::NotLoaded
     );
-    assert!(world
-        .resource::<AssetServer>()
-        .get_handle::<ZoneProfile>(AssetId::NIL)
-        .is_none());
+    assert!(
+        world
+            .resource::<AssetServer>()
+            .get_handle::<ZoneProfile>(AssetId::NIL)
+            .is_none()
+    );
 
     let mut world = node_world(false);
     let id = AssetId::new();

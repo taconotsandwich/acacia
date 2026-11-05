@@ -40,7 +40,7 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::with_script_entity_retiring;
 
-use crate::invoke::{invoke_callback, FrameTiming};
+use crate::invoke::{FrameTiming, invoke_callback};
 use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};

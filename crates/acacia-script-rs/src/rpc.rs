@@ -2,8 +2,8 @@ use core::any::Any;
 
 pub use acacia_scripting_core::script_rpc::{ScriptRpcDirection, ScriptRpcMethod};
 
-use crate::registry::records::CallbackStatus;
 use crate::ScriptCtx;
+use crate::registry::records::CallbackStatus;
 
 pub trait ScriptNetworkContract {
     const NETWORK_CONTRACT: &'static str;

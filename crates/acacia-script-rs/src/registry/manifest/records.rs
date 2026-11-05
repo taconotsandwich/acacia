@@ -14,8 +14,8 @@ use acacia_scripting_core::field_tlv::decode_fields;
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::registry::records::{
-    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue, ScriptRecord,
-    CLAIM_AXIS_COUNT,
+    CLAIM_AXIS_COUNT, FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
+    ScriptRecord,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 

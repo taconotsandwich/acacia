@@ -22,7 +22,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// `project_root` (used to resolve assets/scripts/csharp) and running entry
     /// lifecycle. Returns initial logs. Errors if a session is already active.
     fn enter(&mut self, world: &NodeFile, project_root: &Path)
-        -> Result<PlayStepResult, PlayError>;
+    -> Result<PlayStepResult, PlayError>;
 
     /// Advance `frames` deterministic fixed-step frames. Errors if not active,
     /// and while the session's own loop is running (see

@@ -1,8 +1,8 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    clamp_param, defaults, flush_non_finite, frames_for_ms, input_samples, DspEffect,
-    DspEffectKind, DspParam, MAX_CHANNELS,
+    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    frames_for_ms, input_samples,
 };
 
 pub const MAX_DELAY_MS: f32 = 2000.0;

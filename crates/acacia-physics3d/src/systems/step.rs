@@ -1,5 +1,5 @@
-use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::FixedTimestep;
+use acacia_ecs::system::param::{Res, ResMut};
 
 use crate::resources::{ForceBuffer3D, PhysicsConfig3D, PhysicsWorld3D};
 

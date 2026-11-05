@@ -17,8 +17,8 @@ use acacia_ecs::{Entity, World};
 
 use super::eq_record;
 use super::{
-    attach_all, run_both, snapshot, spawn_scripted, Health, Position, Velocity, E, RPOS, RVEL, WHP,
-    WPOS,
+    E, Health, Position, RPOS, RVEL, Velocity, WHP, WPOS, attach_all, run_both, snapshot,
+    spawn_scripted,
 };
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;

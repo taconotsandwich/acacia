@@ -1,6 +1,6 @@
 use crate::__private::{
-    access_list, access_name, behavior_thunk, deserialize_thunk, make_record, EMPTY_ACCESS,
-    EMPTY_FIELDS,
+    EMPTY_ACCESS, EMPTY_FIELDS, access_list, access_name, behavior_thunk, deserialize_thunk,
+    make_record,
 };
 use crate::behavior::*;
 use crate::{NativeScriptRegistry, ResourceAccessRegistry, ScriptCtx, TimeResource};

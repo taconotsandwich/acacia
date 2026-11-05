@@ -1,10 +1,10 @@
 use std::io::{Seek, SeekFrom, Write};
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::frame_ring::{FrameRing, FrameRingError, FrameStorage, FRAME_RING_SLOTS};
 use crate::FrameDescriptor;
+use crate::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameRingError, FrameStorage};
 
 const PRODUCER: u8 = 1;
 const CONSUMER: u8 = 2;

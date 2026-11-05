@@ -2,8 +2,8 @@ use crate::{OverlapHit3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
 
 use super::{
-    capsule_pose, physics_query_filter, quat_from_ffi_checked, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked, FfiPhysicsQuery,
+    FfiPhysicsQuery, capsule_pose, physics_query_filter, quat_from_ffi_checked, require_positive,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked,
 };
 
 fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_len: i32) -> i32 {

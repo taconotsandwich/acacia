@@ -1,14 +1,14 @@
 use super::{
-    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputResources,
-    AUDIO_ERROR_FLAG,
+    AUDIO_ERROR_FLAG, AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl,
+    OutputResources,
 };
 use cpal::traits::StreamTrait;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use wasm_bindgen::{closure::Closure, JsCast};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use wasm_bindgen::{JsCast, closure::Closure};
 
 thread_local! {
     static OUTPUTS: RefCell<HashMap<u64, WebOutput>> = RefCell::new(HashMap::new());

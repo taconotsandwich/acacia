@@ -1,6 +1,6 @@
 use crate::{BeatClock, Quantization};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::{error_buffer::set_last_error, StatusCode};
+use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 pub(super) fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> {
     match kind {

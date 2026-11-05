@@ -11,14 +11,14 @@ use acacia_physics2d::ffi::colliders::{
     acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set,
     acacia_collider_2d_get_type, acacia_collider_props_2d_get, acacia_collider_props_2d_set,
 };
-use acacia_physics2d::ffi::joints::{acacia_joint_2d_get, acacia_joint_2d_set, FfiJoint2D};
+use acacia_physics2d::ffi::joints::{FfiJoint2D, acacia_joint_2d_get, acacia_joint_2d_set};
 use acacia_physics2d::ffi::queries::{
     acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
 };
 use acacia_physics2d::ffi::types::{
-    FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D, FfiPhysicsQuery2D,
-    FfiRaycastHit2D, FfiRigidbody2D, COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE,
-    JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_PRISMATIC,
+    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D,
+    FfiColliderProps2D, FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE,
+    JOINT_TYPE_2D_PRISMATIC,
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{

@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use realfft::{num_complex::Complex, ComplexToReal, RealFftPlanner, RealToComplex};
+use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
 
 use crate::AudioError;
 
 use super::{
-    clamp_param, db_to_gain, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind,
-    DspParam,
+    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
+    input_samples,
 };
 
 pub const MAX_IR_PARTITIONS: usize = 256;

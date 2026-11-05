@@ -1,7 +1,7 @@
 use crate::*;
+use std::sync::Arc;
 #[cfg(feature = "dimension-3d")]
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
 
 #[cfg(feature = "dimension-3d")]
 struct Echo {
@@ -97,15 +97,17 @@ fn missing_or_failed_factory_leaves_voice_capacity_and_queue_untouched() {
         .register_spatializer("failed", |_| Err(AudioError::InvalidClipMetadata))
         .unwrap();
     for name in ["absent", "failed"] {
-        assert!(audio
-            .play(
-                &clip,
-                &PlayOptions {
-                    spatializer: Some(name.into()),
-                    ..Default::default()
-                }
-            )
-            .is_err());
+        assert!(
+            audio
+                .play(
+                    &clip,
+                    &PlayOptions {
+                        spatializer: Some(name.into()),
+                        ..Default::default()
+                    }
+                )
+                .is_err()
+        );
         assert_eq!(audio.voice_pool.virtual_count(), 0);
         assert!(receiver.is_empty());
     }

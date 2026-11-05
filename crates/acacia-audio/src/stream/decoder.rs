@@ -1,6 +1,6 @@
 use super::source::StreamSource;
-use crate::error::AudioError;
 use crate::AudioCodec;
+use crate::error::AudioError;
 
 pub(crate) fn codec_enabled(codec: AudioCodec) -> bool {
     match codec {

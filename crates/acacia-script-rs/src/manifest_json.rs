@@ -29,7 +29,7 @@ use alloc::vec::Vec;
 
 use acacia_script_manifest::{
     DataJson, FieldAttributeJson, FieldJson, FieldKind as DocumentFieldKind, LayoutClaimJson,
-    ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+    SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
 };
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::{ScriptReferenceField, ScriptReferenceFieldRegistry};

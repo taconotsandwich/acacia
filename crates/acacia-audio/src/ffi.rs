@@ -15,8 +15,8 @@ pub const FFI_ERROR_BOOL: u8 = 255;
 pub(crate) fn status_from_audio_error(
     error: crate::AudioError,
 ) -> acacia_scripting_core::StatusCode {
-    use acacia_scripting_core::error_buffer::set_last_error;
     use acacia_scripting_core::StatusCode;
+    use acacia_scripting_core::error_buffer::set_last_error;
 
     let status = match &error {
         crate::AudioError::CommandQueueFull | crate::AudioError::NoVoiceSlot => {
@@ -58,8 +58,8 @@ pub use discovery::*;
 pub use spatial::{acacia_audio_voice_set_cone, acacia_audio_voice_set_occlusion};
 
 mod options;
-pub(crate) use options::resolve_play_options;
 pub use options::FfiAudioPlayOptions;
+pub(crate) use options::resolve_play_options;
 
 mod clip;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

@@ -1,6 +1,6 @@
 use super::*;
-use crate::spatial::attenuation::AttenuationModel;
 use crate::BusId;
+use crate::spatial::attenuation::AttenuationModel;
 use glam::Vec3;
 
 fn make_voice_at(position: Vec3, priority: u8) -> VirtualVoice {

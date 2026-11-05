@@ -96,16 +96,18 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         assert_eq!(spatial.attenuation_model, attenuation.model);
         audio.set_cone(voice, None).unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
-        assert!(mixer
-            .active_voices
-            .iter()
-            .next()
-            .unwrap()
-            .spatial
-            .as_ref()
-            .unwrap()
-            .cone
-            .is_none());
+        assert!(
+            mixer
+                .active_voices
+                .iter()
+                .next()
+                .unwrap()
+                .spatial
+                .as_ref()
+                .unwrap()
+                .cone
+                .is_none()
+        );
     }
 }
 
@@ -121,24 +123,28 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
         Err(AudioError::CommandQueueFull)
     ));
     receiver.recv().unwrap();
-    assert!(audio
-        .set_cone(
-            voice,
-            Some(crate::DirectionalCone {
-                inner_angle: 361.0,
-                ..Default::default()
-            })
-        )
-        .is_err());
-    assert!(audio
-        .set_occlusion(
-            voice,
-            crate::OcclusionParams {
-                occlusion: f32::NAN,
-                obstruction: 0.0
-            }
-        )
-        .is_err());
+    assert!(
+        audio
+            .set_cone(
+                voice,
+                Some(crate::DirectionalCone {
+                    inner_angle: 361.0,
+                    ..Default::default()
+                })
+            )
+            .is_err()
+    );
+    assert!(
+        audio
+            .set_occlusion(
+                voice,
+                crate::OcclusionParams {
+                    occlusion: f32::NAN,
+                    obstruction: 0.0
+                }
+            )
+            .is_err()
+    );
     assert!(receiver.is_empty());
     assert!(matches!(
         audio.set_cone(VoiceId(u32::MAX), None),

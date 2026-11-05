@@ -81,8 +81,10 @@ fn two_event_readers_do_not_conflict() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("resolves");
-    assert!(!resolved(&registry, "test_game::Alpha")
-        .conflicts_with(resolved(&registry, "test_game::Beta")));
+    assert!(
+        !resolved(&registry, "test_game::Alpha")
+            .conflicts_with(resolved(&registry, "test_game::Beta"))
+    );
 }
 
 #[test]

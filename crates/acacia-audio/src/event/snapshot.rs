@@ -1,4 +1,4 @@
-use acacia_binary::{binary_value, Value};
+use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};

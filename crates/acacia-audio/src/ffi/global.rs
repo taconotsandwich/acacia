@@ -1,10 +1,10 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 use crate::{AudioClock, AudioConfig, AudioState};
 
-use super::{status_from_audio_error, FFI_ERROR_BOOL};
+use super::{FFI_ERROR_BOOL, status_from_audio_error};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {

@@ -88,7 +88,9 @@ pub(crate) fn notify(world: WorldAccess<'_>, script_name: &str, callback: &str, 
         elapsed_secs,
     };
     if catch_unwind(AssertUnwindSafe(|| (observer.observer)(fault))).is_err() {
-        eprintln!("acacia-script-rs: script fault observer panicked; diagnostic observer failure was contained");
+        eprintln!(
+            "acacia-script-rs: script fault observer panicked; diagnostic observer failure was contained"
+        );
     }
 }
 

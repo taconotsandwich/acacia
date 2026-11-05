@@ -11,8 +11,9 @@ use crate::queries::{
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
 use super::types::{
-    invalid_ffi, nonzero_vec2_from_ffi_checked, require_non_negative, require_positive,
-    require_positive_vec2, vec2_from_ffi_checked, vec2_to_ffi, FfiPhysicsQuery2D, FfiRaycastHit2D,
+    FfiPhysicsQuery2D, FfiRaycastHit2D, invalid_ffi, nonzero_vec2_from_ffi_checked,
+    require_non_negative, require_positive, require_positive_vec2, vec2_from_ffi_checked,
+    vec2_to_ffi,
 };
 
 fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {

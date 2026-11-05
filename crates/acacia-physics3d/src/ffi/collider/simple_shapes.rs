@@ -5,13 +5,13 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
 use super::helpers::{
-    defer_collider_kind, pending_collider_kind, COLLIDER_BOX_KEY, COLLIDER_CAPSULE_KEY,
-    COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY, COLLIDER_SPHERE_KEY,
+    COLLIDER_BOX_KEY, COLLIDER_CAPSULE_KEY, COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY,
+    COLLIDER_SPHERE_KEY, defer_collider_kind, pending_collider_kind,
 };
 use super::{
-    FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CYLINDER,
-    COLLIDER_TYPE_SPHERE,
+    COLLIDER_TYPE_SPHERE, FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider,
+    FfiSphereCollider,
 };
 
 /// Copy the entity's `Collider3D::Box` data into `out`.

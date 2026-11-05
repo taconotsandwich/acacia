@@ -12,9 +12,10 @@ use glam::Vec2;
 use crate::components::Collider2D;
 
 use super::types::{
-    decode_vec2_list, defer_collider_2d_kind, encode_vec2_list, pending_collider_2d_kind,
-    FfiCapsuleCollider2D, COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,
+    COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,
     COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON,
+    FfiCapsuleCollider2D, decode_vec2_list, defer_collider_2d_kind, encode_vec2_list,
+    pending_collider_2d_kind,
 };
 
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis

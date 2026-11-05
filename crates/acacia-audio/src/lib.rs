@@ -74,16 +74,16 @@ pub use config::{AudioConfig, BusConfig};
 pub use dsp::{DspEffect, DspEffectConfig, DspEffectKind, DspParam};
 pub use error::AudioError;
 pub use event::{
-    blend, ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice,
-    Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix,
-    EventInstance, EventState, Instrument, Marker, ParameterDefinition, ParameterFlags,
-    ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline,
+    ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice, Automation,
+    AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, EffectParamMix, EventInstance,
+    EventState, Instrument, Marker, ParameterDefinition, ParameterFlags, ParameterKind, Region,
+    SelectionMode, SnapshotData, StealingMode, Timeline, blend,
 };
+#[cfg(test)]
+use mixer::MixerEngine;
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectSlot, VcaInfo};
 pub use mixer::meter::BusMeterSnapshot;
-#[cfg(test)]
-use mixer::MixerEngine;
 pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
@@ -94,15 +94,15 @@ pub use node_descriptors::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
 pub use output::{
-    audio_has_error, probe_default_audio_output_device, AudioOutputStream,
-    AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputStream, audio_has_error,
+    probe_default_audio_output_device,
 };
-pub use plugin::{refresh_audio_mixer_state, stop_active_audio_voices, AudioPlugin};
+pub use plugin::{AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices};
 pub use spatial::{
+    ListenerState,
     attenuation::{Attenuation, AttenuationModel},
     doppler::doppler_pitch,
     panning::{compute_pan_angle, constant_power_pan},
-    ListenerState,
 };
 pub use state::{
     AudioClock, AudioSourceDomain, AudioSourceKey, AudioState, Placement, PlayOptions,
@@ -111,11 +111,11 @@ pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::{Fade, FadeShape},
     pool::VoicePool,
-    scoring::{compute_voice_score, VirtualVoice},
+    scoring::{VirtualVoice, compute_voice_score},
     source::{VoiceSource, VoiceState},
     stream::{
-        streaming_voice, streaming_voice_with_latency, StreamingVoiceConsumer,
-        StreamingVoiceCursor, StreamingVoiceProducer, STREAMING_VOICE_LATENCY_MS,
+        STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceCursor,
+        StreamingVoiceProducer, streaming_voice, streaming_voice_with_latency,
     },
 };
 

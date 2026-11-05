@@ -27,11 +27,11 @@ use acacia_ecs::{
 use acacia_scripting_core::script_commands;
 
 use super::{ScriptCtx, ScriptSeams};
-use crate::lifecycle::NativeScriptStates;
-use crate::registry::records::ScriptRecord;
-use crate::registry::NativeScriptRegistry;
-use crate::storage::register_script_components;
 use crate::ScriptTypeId;
+use crate::lifecycle::NativeScriptStates;
+use crate::registry::NativeScriptRegistry;
+use crate::registry::records::ScriptRecord;
+use crate::storage::register_script_components;
 
 mod assets;
 mod callback_context;
@@ -66,7 +66,7 @@ struct EnginePosition {
 // ---- Helpers ---------------------------------------------------------------
 
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
-    use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS, EMPTY_FIELDS};
+    use crate::__private::{EMPTY_ACCESS, EMPTY_FIELDS, deserialize_thunk, make_record};
     make_record::<T>(
         name,
         deserialize_thunk::<T>,

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use acacia_node::{NodeData, NodeFile};
 use acacia_paths::install::{InstallLayout, Tool};
 
-use crate::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport,

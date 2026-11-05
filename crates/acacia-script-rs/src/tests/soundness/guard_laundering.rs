@@ -29,7 +29,7 @@ use std::panic::catch_unwind;
 use acacia_ecs::{ComponentTypeId, Event, Resource, World, WorldAccess};
 
 use crate::access::{
-    read_event_stream, read_resource, write_resource, EventAccessRegistry, ResourceAccessRegistry,
+    EventAccessRegistry, ResourceAccessRegistry, read_event_stream, read_resource, write_resource,
 };
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::lifecycle::NativeScriptStates;

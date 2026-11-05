@@ -7,7 +7,7 @@ use super::*;
 static AWAKE_LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
 macro_rules! required_script {
-    ($ty:ident, $awake:expr) => {
+    ($ty:ident, $awake:expr_2021) => {
         #[derive(Default, Clone)]
         struct $ty;
 

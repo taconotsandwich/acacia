@@ -3,7 +3,7 @@ use super::effects::DeferredEffects;
 use super::store::{BehaviorFault, BehaviorStatus, BehaviorTask, Behaviors, WaitRecord};
 use super::system::{declared_entries, node_access, run_declared};
 use super::world::WorldService;
-use super::{batch, BehaviorStep};
+use super::{BehaviorStep, batch};
 use crate::invoke::FrameTiming;
 use crate::{NativeScriptRegistry, ScriptSeams};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
@@ -115,10 +115,13 @@ pub(super) fn run_tasks(
         }
         let owner = task.owner;
         let handle = task.handle.clone();
-        if let Some(store) = world.view().get_component::<Behaviors>(entity) {
-            store.restore(task);
-        } else {
-            drop(task);
+        match world.view().get_component::<Behaviors>(entity) {
+            Some(store) => {
+                store.restore(task);
+            }
+            _ => {
+                drop(task);
+            }
         }
         match handle.status() {
             BehaviorStatus::Completed => report.completed += 1,

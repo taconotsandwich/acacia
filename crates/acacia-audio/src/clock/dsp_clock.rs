@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
     Arc,
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 pub struct DspClock {

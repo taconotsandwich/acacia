@@ -55,12 +55,14 @@ fn footstep_event() -> AudioEventDefinition {
                 flags: ParameterFlags::VELOCITY,
             },
         ],
-        automation: vec![Automation::new(
-            "Speed",
-            AutomationTarget::Volume,
-            vec![(0.0, 0.5), (0.5, 0.8), (1.0, 1.0)],
-        )
-        .expect("points are sorted")],
+        automation: vec![
+            Automation::new(
+                "Speed",
+                AutomationTarget::Volume,
+                vec![(0.0, 0.5), (0.5, 0.8), (1.0, 1.0)],
+            )
+            .expect("points are sorted"),
+        ],
         timeline: Timeline {
             markers: vec![Marker {
                 name: "Contact".to_string(),

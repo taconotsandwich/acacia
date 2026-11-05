@@ -36,9 +36,9 @@ pub use value::{ZoneBlend, ZoneLerp, ZoneValue};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use zone::profile_handle;
 #[cfg(feature = "dimension-2d")]
-pub use zone2d::{register_zone2d_descriptor, Zone2D, ZoneShape2D};
+pub use zone2d::{Zone2D, ZoneShape2D, register_zone2d_descriptor};
 #[cfg(feature = "dimension-3d")]
-pub use zone3d::{register_zone3d_descriptor, Zone3D, ZoneShape3D};
+pub use zone3d::{Zone3D, ZoneShape3D, register_zone3d_descriptor};
 
 use acacia_ecs::World;
 use acacia_loader::AssetServer;

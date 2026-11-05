@@ -1,5 +1,5 @@
 use super::snapshot_ramp::SnapshotRamp;
-use crate::event::{blend, ActiveSnapshot, BlendedMix, SnapshotData};
+use crate::event::{ActiveSnapshot, BlendedMix, SnapshotData, blend};
 use crate::{AudioError, Fade, FadeShape};
 use std::collections::BTreeMap;
 use std::sync::Arc;

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
 #[cfg(feature = "wav")]
 use acacia_audio::AudioCodec;
+use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
 use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
 use acacia_core::AssetId;
 use acacia_ecs::world::World;

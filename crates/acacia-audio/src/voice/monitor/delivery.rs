@@ -1,7 +1,7 @@
 use super::{MarkerWriter, PlaybackState, RenderProgress, VoiceMonitor};
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering},
     Arc, Mutex,
+    atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
 };
 
 /// Producer-side staging transferred with its PCM. Device consumption publishes

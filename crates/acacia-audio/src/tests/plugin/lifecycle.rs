@@ -233,11 +233,12 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
         .unwrap();
 
     assert_eq!(stop_active_audio_voices(&mut app.world), 0);
-    assert!(app
-        .world
-        .resource::<AudioState>()
-        .tracked_audio_sources
-        .contains_key(&source3d_key(entity)));
+    assert!(
+        app.world
+            .resource::<AudioState>()
+            .tracked_audio_sources
+            .contains_key(&source3d_key(entity))
+    );
     assert_eq!(
         app.world
             .get_component::<AudioSource3D>(entity)
@@ -248,17 +249,19 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
 
     command_rx.try_recv().unwrap();
     assert_eq!(stop_active_audio_voices(&mut app.world), 1);
-    assert!(app
-        .world
-        .resource::<AudioState>()
-        .tracked_audio_sources
-        .is_empty());
-    assert!(app
-        .world
-        .get_component::<AudioSource3D>(entity)
-        .unwrap()
-        .instances
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<AudioState>()
+            .tracked_audio_sources
+            .is_empty()
+    );
+    assert!(
+        app.world
+            .get_component::<AudioSource3D>(entity)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
 }
 
 #[test]
@@ -302,11 +305,12 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
 
     command_rx.try_recv().unwrap();
     app.update();
-    assert!(!app
-        .world
-        .resource::<AudioState>()
-        .tracked_audio_sources
-        .contains_key(&key));
+    assert!(
+        !app.world
+            .resource::<AudioState>()
+            .tracked_audio_sources
+            .contains_key(&key)
+    );
     let AudioCommand::StopVoice {
         voice_id: stopped_voice,
         fade,

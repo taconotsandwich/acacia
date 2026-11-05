@@ -3,8 +3,8 @@
 //! (`PhysicsPublishEvents2D`) so consumers using `EventReader<>` see events
 //! after the physics step completes.
 
-use acacia_ecs::system::param::{EventWriter, ResMut};
 use acacia_ecs::World;
+use acacia_ecs::system::param::{EventWriter, ResMut};
 
 use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use crate::resources::PhysicsWorlds2D;

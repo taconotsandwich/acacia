@@ -1,5 +1,5 @@
 use acacia_core::Asset;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 pub(crate) fn to_source<T: Asset + Serialize>(data: &T) -> Result<String, toml::ser::Error> {
     #[derive(Serialize)]

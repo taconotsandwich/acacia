@@ -2,7 +2,7 @@ use super::core::AudioSourceFfiDomain;
 use crate::{AttenuationModel, AudioSourceComponent, AudioSourceSettings};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{script_commands, FfiAudioSource, FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode, script_commands};
 
 fn source_cone(data: FfiAudioSource) -> Option<crate::DirectionalCone> {
     (data.cone_enabled != 0).then_some(crate::DirectionalCone {

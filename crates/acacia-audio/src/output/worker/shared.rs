@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
-extern "C" {
+unsafe extern "C" {
     type ImportMeta;
     #[wasm_bindgen(method, getter)]
     fn url(this: &ImportMeta) -> String;
@@ -15,7 +15,7 @@ extern "C" {
 }
 
 #[wasm_bindgen(module = "/src/output/worker/shared.js")]
-extern "C" {
+unsafe extern "C" {
     type AudioProducer;
     #[wasm_bindgen(method, getter)]
     fn ready(this: &AudioProducer) -> js_sys::Promise;

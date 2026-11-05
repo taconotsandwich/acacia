@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3};
 
 fn invalid_rigidbody<T>(message: &str) -> Result<T, StatusCode> {
@@ -206,22 +206,25 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
             unsafe { *out = FfiVec3::from(center) };
             return StatusCode::Ok;
         }
-        if let Some(t) = world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e) {
-            unsafe {
-                *out = FfiVec3 {
-                    x: t.position.x,
-                    y: t.position.y,
-                    z: t.position.z,
-                }
-            };
-        } else {
-            unsafe {
-                *out = FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                }
-            };
+        match world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e) {
+            Some(t) => {
+                unsafe {
+                    *out = FfiVec3 {
+                        x: t.position.x,
+                        y: t.position.y,
+                        z: t.position.z,
+                    }
+                };
+            }
+            _ => {
+                unsafe {
+                    *out = FfiVec3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                    }
+                };
+            }
         }
         StatusCode::Ok
     }) {

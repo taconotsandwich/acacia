@@ -182,13 +182,13 @@ pub mod rpc;
 pub use acacia_script_rs_derive::{data, inspector_attribute, script};
 
 pub use access::{
-    event_name, read_component, read_event_stream, read_resource, resolve_script_access,
-    resource_name, write_resource, AccessAxis, AccessResolveError, EventAccessRegistry,
-    EventAccessor, ResourceAccessRegistry, ResourceAccessor,
+    AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
+    ResourceAccessor, event_name, read_component, read_event_stream, read_resource,
+    resolve_script_access, resource_name, write_resource,
 };
 pub use application::run_native_application_signal;
 pub use attach::{
-    attach_pending_native_scripts, NativeAttachError, NativeAttachFailure, NativeAttachReport,
+    NativeAttachError, NativeAttachFailure, NativeAttachReport, attach_pending_native_scripts,
 };
 pub use behavior::{
     Behavior, BehaviorFault, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep,
@@ -202,7 +202,7 @@ pub use ctx::{
     EventStream, NodeAsset, ResourceIds, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
-pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
+pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};
 pub use lifecycle::NativeScriptStates;
 #[cfg(all(feature = "std", feature = "plugin"))]
 pub use manifest_json::render_manifest_from_registry;
@@ -211,38 +211,37 @@ pub use manifest_json::{
     access_axis_name, document_script_reference_fields, field_kind_json, field_kind_name,
     render_manifest_from_registries,
 };
-pub use mask::{combine, Callback};
-pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
+pub use mask::{Callback, combine};
+pub use parallel::{DeclaredScriptNode, install_declared_script_nodes};
 pub use reference::NodeRef;
 pub use registry::records::{
-    AccessList, AccessName, CallbackStatus, CallbackThunk, ConstructThunk, DataRecord,
-    DeserializeStatus, DeserializeThunk, FieldAttribute, FieldKind, FieldMeta, InspectorArgument,
-    InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
-    ScriptRecord, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
-    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
-    SCRIPT_ABI_REVISION,
+    AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE,
+    CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE,
+    CallbackStatus, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk,
+    FieldAttribute, FieldKind, FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue,
+    LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
 };
 pub use registry::{
-    register_native_records, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
-    ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,
-    ScriptTypeEntry,
+    DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims,
+    NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry,
+    register_native_records,
 };
 // The self-serving registration entry point, which reads the record slices the
 // `plugin` feature compiles rather than records handed in by a caller.
 #[cfg(feature = "plugin")]
 pub use registry::register_linked_native;
 pub use runners::{
-    run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
+    NativeStageReport, run_native_fixed_update, run_native_late_update, run_native_update,
 };
 pub use schedule::{
-    native_script_application_signal_key, native_script_fixed_update_key,
-    native_script_late_update_key, native_script_update_key,
     NATIVE_SCRIPT_APPLICATION_SIGNAL_NODE_VALUE, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
     NATIVE_SCRIPT_FIXED_UPDATE_NODE_VALUE, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
     NATIVE_SCRIPT_LATE_UPDATE_NODE_VALUE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
     NATIVE_SCRIPT_NODE_NAMESPACE, NATIVE_SCRIPT_UPDATE_NODE_VALUE, NATIVE_SCRIPT_UPDATE_PHASE,
+    native_script_application_signal_key, native_script_fixed_update_key,
+    native_script_late_update_key, native_script_update_key,
 };
-pub use storage::{register_script_components, ScriptStorageError};
+pub use storage::{ScriptStorageError, register_script_components};
 pub use teardown::{
     detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
 };

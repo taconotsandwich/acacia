@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_binary::Value;
-use acacia_node::{NodeData, COMPONENT_METADATA_TABLE};
+use acacia_node::{COMPONENT_METADATA_TABLE, NodeData};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

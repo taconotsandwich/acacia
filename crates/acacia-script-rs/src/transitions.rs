@@ -23,7 +23,7 @@ use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_scripting_core::script_commands;
 
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback, FrameTiming};
+use crate::invoke::{FrameTiming, invoke_callback};
 use crate::lifecycle::states_mut;
 use crate::mask::Callback;
 use crate::registry::records::CallbackThunk;

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
-use acacia_ecs::system::param::ResMut;
 use acacia_ecs::Resource;
+use acacia_ecs::system::param::ResMut;
 use glam::{Quat, Vec3};
 use hashbrown::HashMap;
 

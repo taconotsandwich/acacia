@@ -1,8 +1,8 @@
 use super::*;
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::reclaim_channel;
-use crate::test_allocation::{measure_memory_operations, MemoryOperations};
-use crate::transport::{runtime_channel, RuntimeSender};
+use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use crate::transport::{RuntimeSender, runtime_channel};
 use crate::{AudioCommand, PlaybackState, VoiceId, VoiceMonitor, VoiceSource, VoiceStart};
 
 fn bridge(

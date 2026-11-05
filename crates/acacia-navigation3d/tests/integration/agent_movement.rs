@@ -334,9 +334,10 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app, 1);
     assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
 
-    assert!(app
-        .world
-        .set_component_enabled::<NavMeshAgent3D>(disabled, false));
+    assert!(
+        app.world
+            .set_component_enabled::<NavMeshAgent3D>(disabled, false)
+    );
     assert!(app.world.despawn(despawned));
     tick(&mut app, 1);
 
@@ -353,9 +354,10 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
         );
     }
 
-    assert!(app
-        .world
-        .set_component_enabled::<NavMeshAgent3D>(disabled, true));
+    assert!(
+        app.world
+            .set_component_enabled::<NavMeshAgent3D>(disabled, true)
+    );
     tick(&mut app, 1);
     assert!(
         app.world
@@ -377,11 +379,12 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
         NavMeshAgent3D::default(),
     );
     tick(&mut app, 1);
-    assert!(app
-        .world
-        .resource::<RvoSimulation>()
-        .get_velocity(entity)
-        .is_some());
+    assert!(
+        app.world
+            .resource::<RvoSimulation>()
+            .get_velocity(entity)
+            .is_some()
+    );
 
     app.world
         .get_component_mut::<NavMeshAgent3D>(entity)

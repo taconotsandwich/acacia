@@ -3,18 +3,18 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_navigation_core::{
-    install_navigation_runtime, RvoAgentRegistry, NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET,
-    NAV_RVO_STEP_SET,
+    NAV_AGENT_UPDATE_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET, RvoAgentRegistry,
+    install_navigation_runtime,
 };
 use acacia_node::NodeComponentRegistry;
 
 pub use acacia_navigation_core::NavigationPluginError;
 
-use crate::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 use crate::{
-    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_obstacle_2d_descriptor,
-    register_nav_mesh_surface_2d_descriptor, NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D,
+    NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, register_nav_mesh_agent_2d_descriptor,
+    register_nav_mesh_obstacle_2d_descriptor, register_nav_mesh_surface_2d_descriptor,
 };
+use crate::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 
 struct Navigation2DSystemsRegistered;
 

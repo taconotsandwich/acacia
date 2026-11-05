@@ -7,8 +7,8 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_script_manifest::{
-    FieldJson, FieldKind as DocumentFieldKind, ScriptJson, ScriptManifestJson,
-    SCRIPT_MANIFEST_JSON_SCHEMA,
+    FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson,
 };
 use acacia_scripting_core::ScriptReferenceField;
 
@@ -16,8 +16,8 @@ use super::{document_script_reference_fields, field_kind_json, render_manifest_f
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
-use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::registry::NativeDataRegistry;
+use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
 use crate::test_support::{record, registry_of};
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl.

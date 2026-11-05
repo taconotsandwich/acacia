@@ -32,10 +32,10 @@
 //! its docs for the per-arm timing.
 
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::script_commands::{self, CoreCommand};
 
-use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
+use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
 
 #[cfg(test)]
 #[path = "../tests/ctx/commands/mod.rs"]

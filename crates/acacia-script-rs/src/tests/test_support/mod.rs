@@ -12,8 +12,8 @@ use crate::test_prelude::*;
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeId};
 
-use crate::registry::records::ScriptRecord;
 use crate::registry::NativeScriptRegistry;
+use crate::registry::records::ScriptRecord;
 use crate::storage::register_script_components;
 
 /// Build a [`ScriptRecord`] for a *concrete* script type, resolving its callback
@@ -22,7 +22,7 @@ use crate::storage::register_script_components;
 /// at a concrete type (inside a generic `fn` every slot would fall back to
 /// `None`).
 macro_rules! record {
-    ($ty:ty, $name:expr) => {{
+    ($ty:ty, $name:expr_2021) => {{
         use crate::__private::*;
         let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),

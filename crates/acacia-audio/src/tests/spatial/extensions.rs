@@ -65,7 +65,7 @@ fn panning_renderer_keeps_center_power_and_left_right_orientation() {
 mod hrtf {
     use super::*;
     use crate::spatial::hrtf::{HrtfDataset, MeasuredHrtf};
-    use crate::test_allocation::{measure_memory_operations, MemoryOperations};
+    use crate::test_allocation::{MemoryOperations, measure_memory_operations};
     use crate::{
         AudioCommand, AudioConfig, MixerEngine, SpatialParams, Spatializer, VoiceId, VoiceSource,
         VoiceStart,

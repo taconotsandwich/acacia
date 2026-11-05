@@ -1,4 +1,4 @@
-use acacia_scripting_core::{error_buffer::set_last_error, StatusCode};
+use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 pub(super) fn invalid(message: &str) -> StatusCode {
     set_last_error(message);

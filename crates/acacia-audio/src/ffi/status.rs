@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{error_buffer::set_last_error, FfiAudioDiagnostics, StatusCode};
+use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode, error_buffer::set_last_error};
 
 fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode> {
     read_resource_optional::<AudioState, _>(operation)

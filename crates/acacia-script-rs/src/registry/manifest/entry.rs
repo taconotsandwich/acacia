@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use acacia_scripting_core::CallbackMask;
 
-use crate::identity::{is_rust_ident, ScriptName};
+use crate::identity::{ScriptName, is_rust_ident};
 use crate::mask::Callback;
 use crate::registry::records::{AccessList, CallbackThunk, ScriptRecord};
 use crate::registry::{RegistryError, ScriptTypeEntry};

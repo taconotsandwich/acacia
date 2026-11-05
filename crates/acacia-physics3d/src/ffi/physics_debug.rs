@@ -1,7 +1,7 @@
 use crate::{PhysicsDebugConfig3D, PhysicsDebugFlags3D};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {

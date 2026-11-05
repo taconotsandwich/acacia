@@ -23,8 +23,8 @@ use acacia_ecs::{Access, ComponentTypeId, Event, Resource, World, WorldAccess};
 use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
-use crate::registry::records::{AccessList, AccessName, ScriptPresentation, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
+use crate::registry::records::{AccessList, AccessName, ScriptPresentation, ScriptRecord};
 use crate::storage::register_script_components;
 
 mod claims;
@@ -378,8 +378,10 @@ fn overlapping_resource_writes_conflict() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("resolves");
-    assert!(resolved(&registry, "test_game::Alpha")
-        .conflicts_with(resolved(&registry, "test_game::Beta")));
+    assert!(
+        resolved(&registry, "test_game::Alpha")
+            .conflicts_with(resolved(&registry, "test_game::Beta"))
+    );
 }
 
 // ---- No-declaration (exclusive) scripts ------------------------------------
@@ -424,11 +426,13 @@ fn unknown_component_names_script_list_and_name() {
         "{msg}"
     );
     // All-or-nothing: nothing was stored.
-    assert!(registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap()
-        .resolved_access()
-        .is_none());
+    assert!(
+        registry
+            .get(ScriptTypeId::from_name("test_game::Alpha"))
+            .unwrap()
+            .resolved_access()
+            .is_none()
+    );
 }
 
 #[test]
@@ -515,16 +519,20 @@ fn a_bad_declaration_leaves_the_whole_pass_unresolved() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     assert!(resolve_access(&world, &mut registry).is_err());
-    assert!(registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap()
-        .resolved_access()
-        .is_none());
-    assert!(registry
-        .get(ScriptTypeId::from_name("test_game::Beta"))
-        .unwrap()
-        .resolved_access()
-        .is_none());
+    assert!(
+        registry
+            .get(ScriptTypeId::from_name("test_game::Alpha"))
+            .unwrap()
+            .resolved_access()
+            .is_none()
+    );
+    assert!(
+        registry
+            .get(ScriptTypeId::from_name("test_game::Beta"))
+            .unwrap()
+            .resolved_access()
+            .is_none()
+    );
 }
 
 // ---- ResourceAccessRegistry unit behaviour ---------------------------------

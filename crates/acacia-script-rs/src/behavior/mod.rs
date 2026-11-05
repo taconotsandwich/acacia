@@ -14,7 +14,7 @@ mod world;
 pub use api::{Behavior, BehaviorInput, BehaviorStep, BehaviorThunk, WaitCondition};
 pub use install::install_behavior_systems;
 pub use pump::{
-    pump_behaviors, BehaviorFailure, BehaviorPhase, BehaviorReport, MAX_STEPS_PER_TASK,
+    BehaviorFailure, BehaviorPhase, BehaviorReport, MAX_STEPS_PER_TASK, pump_behaviors,
 };
 pub use store::{BehaviorFault, BehaviorHandle, BehaviorSnapshot, BehaviorStatus, Behaviors};
 

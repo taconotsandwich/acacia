@@ -20,18 +20,17 @@ use mach2::bootstrap::{bootstrap_check_in, bootstrap_look_up, bootstrap_port};
 use mach2::kern_return::KERN_SUCCESS;
 use mach2::mach_port::{mach_port_allocate, mach_port_mod_refs};
 use mach2::message::{
-    audit_token_t, mach_msg, mach_msg_audit_trailer_t, mach_msg_body_t, mach_msg_destroy,
-    mach_msg_header_t, mach_msg_option_t, mach_msg_port_descriptor_t, mach_msg_return_t,
-    MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX, MACH_MSG_PORT_DESCRIPTOR, MACH_MSG_SUCCESS,
-    MACH_MSG_TRAILER_FORMAT_0, MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND,
-    MACH_MSG_TYPE_MOVE_SEND, MACH_RCV_MSG, MACH_RCV_TIMED_OUT, MACH_RCV_TIMEOUT,
-    MACH_RCV_TOO_LARGE, MACH_RCV_TRAILER_AUDIT, MACH_SEND_INVALID_DEST, MACH_SEND_MSG,
-    MACH_SEND_TIMED_OUT, MACH_SEND_TIMEOUT,
+    MACH_MSG_PORT_DESCRIPTOR, MACH_MSG_SUCCESS, MACH_MSG_TRAILER_FORMAT_0, MACH_MSG_TYPE_COPY_SEND,
+    MACH_MSG_TYPE_MAKE_SEND, MACH_MSG_TYPE_MOVE_SEND, MACH_MSGH_BITS, MACH_MSGH_BITS_COMPLEX,
+    MACH_RCV_MSG, MACH_RCV_TIMED_OUT, MACH_RCV_TIMEOUT, MACH_RCV_TOO_LARGE, MACH_RCV_TRAILER_AUDIT,
+    MACH_SEND_INVALID_DEST, MACH_SEND_MSG, MACH_SEND_TIMED_OUT, MACH_SEND_TIMEOUT, audit_token_t,
+    mach_msg, mach_msg_audit_trailer_t, mach_msg_body_t, mach_msg_destroy, mach_msg_header_t,
+    mach_msg_option_t, mach_msg_port_descriptor_t, mach_msg_return_t,
 };
-use mach2::port::{mach_port_t, MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE};
+use mach2::port::{MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE, mach_port_t};
 use mach2::traps::mach_task_self;
 
-use super::{decode, invalid, FRAME_HANDLES_ENV, MAX_MEMORIES, MAX_PAYLOAD};
+use super::{FRAME_HANDLES_ENV, MAX_MEMORIES, MAX_PAYLOAD, decode, invalid};
 
 const HELLO_ID: i32 = 0x4143_4801;
 const SLOTS_ID: i32 = 0x4143_4802;
@@ -45,7 +44,7 @@ const RECEIVE_AUDIT: mach_msg_option_t =
     (((MACH_MSG_TRAILER_FORMAT_0 & 0xf) << 28) | ((MACH_RCV_TRAILER_AUDIT & 0xf) << 24)) as i32;
 
 #[link(name = "bsm")]
-extern "C" {
+unsafe extern "C" {
     fn audit_token_to_pid(token: audit_token_t) -> i32;
 }
 

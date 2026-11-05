@@ -15,12 +15,12 @@ use ::symphonia::default::codecs;
 use ::symphonia::default::formats;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+use crate::AudioCodec;
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::source::StreamSource;
 use crate::stream::{decode_error, load_clip};
-use crate::AudioCodec;
 
 pub struct SymphoniaDecoder {
     reader: Box<dyn FormatReader + 'static>,
@@ -73,7 +73,7 @@ impl SymphoniaDecoder {
             _ => {
                 return Err(AudioError::UnsupportedFormat(format!(
                     "{codec:?} Symphonia decoder is disabled"
-                )))
+                )));
             }
         };
         let track = reader
@@ -115,7 +115,7 @@ impl SymphoniaDecoder {
             _ => {
                 return Err(AudioError::UnsupportedFormat(format!(
                     "{codec:?} Symphonia decoder is disabled"
-                )))
+                )));
             }
         };
         Ok(Self {
@@ -272,7 +272,7 @@ impl AssetLoader for SymphoniaLoader {
             _ => {
                 return Err(AssetError::Deserialize(
                     "unsupported Symphonia audio codec".into(),
-                ))
+                ));
             }
         };
         load_clip(bytes, ctx, self.codec, name, extension, |bytes| {

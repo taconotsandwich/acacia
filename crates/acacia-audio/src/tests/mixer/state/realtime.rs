@@ -217,9 +217,13 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
             maximum_apply.as_secs_f64() * 1000.0,
             total.as_secs_f64() * 1000.0 / 128.0
         );
-        println!("REALTIME plays={PLAYS} voices={PHYSICAL} effects=8 buffer_rate={buffer_rate} buffer_pitch={buffer_pitch} stream_pitch={stream_pitch} max_ms={:.3} deadline_ms={:.3} max_delta={maximum_delta:.6} rms={rms:.6} rejected={} starvations={}",
-            maximum.as_secs_f64() * 1000.0, deadline.as_secs_f64() * 1000.0,
-            stats.voices_rejected, stats.stream_starvations);
+        println!(
+            "REALTIME plays={PLAYS} voices={PHYSICAL} effects=8 buffer_rate={buffer_rate} buffer_pitch={buffer_pitch} stream_pitch={stream_pitch} max_ms={:.3} deadline_ms={:.3} max_delta={maximum_delta:.6} rms={rms:.6} rejected={} starvations={}",
+            maximum.as_secs_f64() * 1000.0,
+            deadline.as_secs_f64() * 1000.0,
+            stats.voices_rejected,
+            stats.stream_starvations
+        );
         assert_eq!(stats.voices_rejected, (PLAYS - PHYSICAL) as u64);
         assert_eq!(stats.stream_starvations, 0);
         assert!(rms > 0.01, "acceptance must render audible signal");

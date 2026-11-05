@@ -1,5 +1,5 @@
 use crate::ffi::{
-    acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed, FFI_ERROR_BOOL,
+    FFI_ERROR_BOOL, acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed,
 };
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::reclaim_channel;
@@ -8,8 +8,8 @@ use crate::{AudioConfig, AudioState, DspClock};
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 #[test]
 fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
