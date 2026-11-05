@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use object::read::elf::{Dyn, ElfFile, FileHeader, ProgramHeader};
 use object::read::macho::{MachHeader, MachOFile};
-use object::{elf, macho, FileKind, Object};
+use object::{FileKind, Object, elf, macho};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ImporterDependencyError {
@@ -13,13 +13,21 @@ pub enum ImporterDependencyError {
     },
     #[error("invalid native importer image {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
-    #[error("unsupported native importer image {path}: {format}; use a single ELF, Mach-O, or PE library and statically link private dependencies")]
+    #[error(
+        "unsupported native importer image {path}: {format}; use a single ELF, Mach-O, or PE library and statically link private dependencies"
+    )]
     UnsupportedFormat { path: PathBuf, format: String },
-    #[error("native importer {path} imports unsupported dependency '{dependency}'; only the supported OS/compiler runtime libraries are permitted, so statically link private dependencies")]
+    #[error(
+        "native importer {path} imports unsupported dependency '{dependency}'; only the supported OS/compiler runtime libraries are permitted, so statically link private dependencies"
+    )]
     UnsupportedDependency { path: PathBuf, dependency: String },
-    #[error("native importer {path} forwards an export to '{dependency}'; forwarded exports are unsupported, so statically link private dependencies and export entry points from the importer image")]
+    #[error(
+        "native importer {path} forwards an export to '{dependency}'; forwarded exports are unsupported, so statically link private dependencies and export entry points from the importer image"
+    )]
     UnsupportedForwardedExport { path: PathBuf, dependency: String },
-    #[error("native importer {path} embeds unsupported runtime search path '{search_path}'; remove embedded search paths and statically link private dependencies")]
+    #[error(
+        "native importer {path} embeds unsupported runtime search path '{search_path}'; remove embedded search paths and statically link private dependencies"
+    )]
     UnsupportedSearchPath { path: PathBuf, search_path: String },
 }
 
@@ -238,7 +246,10 @@ fn reject_elf_loader_configuration<Dynamic: Dyn>(
             elf::DT_CONFIG | elf::DT_AUDIT | elf::DT_DEPAUDIT
         )
     }) {
-        return Err(invalid(path, "ELF loader configuration and audit modules are unsupported; statically link private dependencies"));
+        return Err(invalid(
+            path,
+            "ELF loader configuration and audit modules are unsupported; statically link private dependencies",
+        ));
     }
     Ok(())
 }
@@ -271,7 +282,10 @@ fn validate_macho<Mach: MachHeader>(
             command.cmd(),
             macho::LC_LOADFVMLIB | macho::LC_PREBOUND_DYLIB | macho::LC_DYLD_ENVIRONMENT
         ) {
-            return Err(invalid(path, "legacy Mach-O library commands and loader environment overrides are unsupported; statically link private dependencies"));
+            return Err(invalid(
+                path,
+                "legacy Mach-O library commands and loader environment overrides are unsupported; statically link private dependencies",
+            ));
         }
     }
     Ok(())

@@ -1,5 +1,5 @@
 use super::*;
-use core::ffi::{c_char, CStr};
+use core::ffi::{CStr, c_char};
 
 #[test]
 fn set_then_get_roundtrips() {

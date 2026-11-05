@@ -6,7 +6,7 @@ use acacia_validation::{
 
 use acacia_dev_catalog::cargo_inventory::CargoInventory;
 use acacia_dev_catalog::cargo_selection::ExecutingTarget;
-use acacia_dev_catalog::step_catalog::{target_matches, CargoTest};
+use acacia_dev_catalog::step_catalog::{CargoTest, target_matches};
 
 use super::{doctest_subject, target_subject};
 

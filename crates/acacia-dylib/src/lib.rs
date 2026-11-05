@@ -32,21 +32,21 @@ pub mod registry;
 #[cfg(feature = "hot-reload")]
 pub mod watcher;
 
-pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_V1};
+pub use abi::{ABI_V1, ExportEntry, LibManifest, LibMeta, NativePluginEntry};
 #[cfg(feature = "library")]
 pub use dynamic::DynamicLibrary;
-pub use entry_point::{guard_entry_point, EntryPointFault};
+pub use entry_point::{EntryPointFault, guard_entry_point};
 #[cfg(feature = "library")]
-pub use error::{format_error_chain, DylibError};
+pub use error::{DylibError, format_error_chain};
 #[cfg(feature = "host-symbol")]
 pub use host_symbol::main_program_symbol_value;
 pub use last_error::{get_last_error, set_last_error};
 #[cfg(feature = "native-importer")]
 pub use native_importer::{
-    release_owned_native_importer_response, LoadedNativeImporter, NativeBytes,
-    NativeImporterCallback, NativeImporterDeclaration, NativeImporterManifest,
-    NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
-    NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR, NATIVE_IMPORTER_RESPONSE_OK,
+    LoadedNativeImporter, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
+    NATIVE_IMPORTER_RESPONSE_OK, NativeBytes, NativeImporterCallback, NativeImporterDeclaration,
+    NativeImporterManifest, NativeImporterManifestCallback, NativeImporterReleaseCallback,
+    NativeImporterResponse, release_owned_native_importer_response,
 };
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
@@ -81,8 +81,8 @@ pub use watcher::{LibWatcher, WatchEvent};
 #[macro_export]
 macro_rules! export_lib {
     (
-        name: $name:expr,
-        version: $version:expr,
+        name: $name:expr_2021,
+        version: $version:expr_2021,
         exports: [$($fn_name:ident),* $(,)?],
     ) => {
         // Build a static array of ExportEntry from the listed names.

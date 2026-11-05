@@ -9,13 +9,13 @@ use acacia_validation::{
 };
 use sha2::{Digest, Sha256};
 
-use acacia_dev_catalog::step_catalog::{catalog_steps, CatalogStep, EnvValue};
+use acacia_dev_catalog::step_catalog::{CatalogStep, EnvValue, catalog_steps};
 
 use crate::actions::ACTIONS;
 
 use super::{
     bindings::{
-        action_binding_records, catalog_evidence_records, formal_evidence_id, ActionBindingRecord,
+        ActionBindingRecord, action_binding_records, catalog_evidence_records, formal_evidence_id,
     },
     catalog::catalog_from_records,
 };

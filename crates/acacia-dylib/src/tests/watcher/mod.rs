@@ -1,10 +1,10 @@
 use super::*;
 use acacia_fs::watch::{
-    notify::{
-        event::{CreateKind, Flag, ModifyKind, RemoveKind, RenameMode},
-        Event,
-    },
     DebouncedEvent,
+    notify::{
+        Event,
+        event::{CreateKind, Flag, ModifyKind, RemoveKind, RenameMode},
+    },
 };
 
 #[test]
@@ -206,10 +206,12 @@ fn pathless_rescan_recovers_a_lost_write_and_repairs_registration() {
     std::fs::write(&path, b"lost write").unwrap();
     let mut event = Event::new(EventKind::Other);
     event.attrs.set_flag(Flag::Rescan);
-    assert!(watcher
-        .poll_batches(vec![Ok(vec![DebouncedEvent::new(event, now)])], now)
-        .unwrap()
-        .is_empty());
+    assert!(
+        watcher
+            .poll_batches(vec![Ok(vec![DebouncedEvent::new(event, now)])], now)
+            .unwrap()
+            .is_empty()
+    );
     let events = watcher
         .poll_batches(Vec::new(), now + RETRY_INTERVAL)
         .unwrap();
@@ -227,13 +229,15 @@ fn missing_plugin_retries_without_emitting_an_unload_or_needing_an_event() {
     let (_dir, path, mut watcher) = fixture();
     let now = Instant::now();
     std::fs::remove_file(&path).unwrap();
-    assert!(watcher
-        .poll_batches(
-            vec![batch(EventKind::Remove(RemoveKind::File), &[&path])],
-            now
-        )
-        .unwrap()
-        .is_empty());
+    assert!(
+        watcher
+            .poll_batches(
+                vec![batch(EventKind::Remove(RemoveKind::File), &[&path])],
+                now
+            )
+            .unwrap()
+            .is_empty()
+    );
     assert!(watcher.tracked.contains_key(&path));
     assert!(watcher.pending.contains_key(&path));
     std::fs::write(&path, b"returned without a notification").unwrap();
@@ -258,9 +262,11 @@ fn rescan_retries_registration_when_a_parent_directory_returns() {
     std::fs::remove_dir(&root).unwrap();
     let now = Instant::now();
     watcher.request_rescan_at(now);
-    assert!(watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-        .is_err());
+    assert!(
+        watcher
+            .poll_batches(Vec::new(), now + RETRY_INTERVAL)
+            .is_err()
+    );
     assert_eq!(watcher.rescan_at, Some(now + RETRY_INTERVAL * 2));
     assert!(watcher.pending.contains_key(&path));
     std::fs::create_dir(&root).unwrap();
@@ -296,10 +302,12 @@ fn unwatch_discards_pending_retries_without_resurrecting_the_plugin() {
     let now = Instant::now();
     watcher.request_rescan_at(now);
     watcher.unwatch("plugin").unwrap();
-    assert!(watcher
-        .poll_batches(Vec::new(), now + RETRY_INTERVAL)
-        .unwrap()
-        .is_empty());
+    assert!(
+        watcher
+            .poll_batches(Vec::new(), now + RETRY_INTERVAL)
+            .unwrap()
+            .is_empty()
+    );
     assert!(!watcher.tracked.contains_key(&path));
     assert!(watcher.pending.is_empty());
 }

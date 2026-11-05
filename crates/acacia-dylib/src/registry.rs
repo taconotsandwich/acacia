@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[cfg(feature = "native-importer")]
-use acacia_asset::{hash_file, Sha256Digest};
+use acacia_asset::{Sha256Digest, hash_file};
 
 use crate::abi::LibMeta;
 use crate::dynamic::DynamicLibrary;

@@ -1,13 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{
-    acceptance_summary::AcceptanceSummary, CatalogCompleteness, Oracle, OracleClass, OracleId,
-    OracleIndependence, OracleStrength, RequiredEvidence, Requirement, RequirementCriticality,
-    RequirementId, RequirementInventory, SourceAuthority, SourceDisposition, SourceProvenance,
-    SourceUse, ValidationCatalog, VerificationBoundary,
+    CatalogCompleteness, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength,
+    RequiredEvidence, Requirement, RequirementCriticality, RequirementId, RequirementInventory,
+    SourceAuthority, SourceDisposition, SourceProvenance, SourceUse, ValidationCatalog,
+    VerificationBoundary, acceptance_summary::AcceptanceSummary,
 };
 
-use super::bindings::{formal_evidence_domain, CatalogEvidenceRecord};
+use super::bindings::{CatalogEvidenceRecord, formal_evidence_domain};
 
 const CATALOG_REVISION: &str = "acacia-dev-formal-registry-v1";
 
@@ -257,14 +257,29 @@ fn domain_requirement(
         }],
         oracles: vec![Oracle {
             id: oracle_id(definition.id),
-            class: if definition.id == "kani" { OracleClass::BoundedModelCheck } else { OracleClass::ExternalConformance },
+            class: if definition.id == "kani" {
+                OracleClass::BoundedModelCheck
+            } else {
+                OracleClass::ExternalConformance
+            },
             independence: OracleIndependence::ImplementationCoupled,
-            strength: if definition.id == "kani" { OracleStrength::Proof } else { OracleStrength::Behavioral },
+            strength: if definition.id == "kani" {
+                OracleStrength::Proof
+            } else {
+                OracleStrength::Behavioral
+            },
             boundary: VerificationBoundary::CrossProcess,
-            description: if definition.id == "kani" { format!("Kani bounded proofs with exact source/toolchain provenance and reachability witnesses. Contract: {}", crate::kani::contract()) } else { format!(
-                "Compare process output for {} with its repository-registered target, count, status, artifact, and capability contract.",
-                definition.subject
-            ) },
+            description: if definition.id == "kani" {
+                format!(
+                    "Kani bounded proofs with exact source/toolchain provenance and reachability witnesses. Contract: {}",
+                    crate::kani::contract()
+                )
+            } else {
+                format!(
+                    "Compare process output for {} with its repository-registered target, count, status, artifact, and capability contract.",
+                    definition.subject
+                )
+            },
         }],
         evidence,
         negative_controls: Vec::new(),

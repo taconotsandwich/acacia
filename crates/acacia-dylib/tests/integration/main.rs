@@ -6,12 +6,12 @@ use std::sync::{Mutex, MutexGuard};
 
 #[cfg(feature = "native-importer")]
 use acacia_asset::{
-    hash_file, AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency,
     ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, ImportTarget,
     ImportValidateSettingsRequest, ImporterActionIdentity, ImporterImplementation, ImporterRequest,
-    ImporterResponse, ImporterSettings,
+    ImporterResponse, ImporterSettings, hash_file,
 };
-use acacia_dylib::{DylibError, ExportEntry, FunctionRegistry, LibManifest, ABI_V1};
+use acacia_dylib::{ABI_V1, DylibError, ExportEntry, FunctionRegistry, LibManifest};
 
 #[cfg(feature = "native-importer")]
 mod native_importer_provenance;
@@ -163,18 +163,22 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
             hash_file(&source_path).expect("hash primary source"),
         )
         .expect("primary source identity"),
-        vec![ImportSourceInput::new(
-            AssetKey::project("source.fixture.dependency").expect("dependency source key"),
-            None,
-            false,
-        )
-        .expect("dependency source identity")],
-        vec![ImportAssetDependency::new(
-            dependency_id,
-            None,
-            vec!["project://assets/dependency.fixture".to_string()],
-        )
-        .expect("asset dependency identity")],
+        vec![
+            ImportSourceInput::new(
+                AssetKey::project("source.fixture.dependency").expect("dependency source key"),
+                None,
+                false,
+            )
+            .expect("dependency source identity"),
+        ],
+        vec![
+            ImportAssetDependency::new(
+                dependency_id,
+                None,
+                vec!["project://assets/dependency.fixture".to_string()],
+            )
+            .expect("asset dependency identity"),
+        ],
         analyze_request.settings().clone(),
         target,
         importer_identity,

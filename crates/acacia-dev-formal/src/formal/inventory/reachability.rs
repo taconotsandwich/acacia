@@ -6,9 +6,9 @@ use acacia_dev_catalog::cargo_inventory::{
     CargoInventory, FeaturePredicate, InventoryKind, InventoryTarget,
 };
 use acacia_dev_catalog::cargo_selection::{
-    cargo_command_selection, custom_harness_command_selection, enabled_features,
-    selects_custom_harness, target_selected_by, test_groups, CargoSelectionCommand,
-    CargoTargetSelector, CommandSelection,
+    CargoSelectionCommand, CargoTargetSelector, CommandSelection, cargo_command_selection,
+    custom_harness_command_selection, enabled_features, selects_custom_harness, target_selected_by,
+    test_groups,
 };
 use acacia_dev_catalog::step_catalog::CatalogStep;
 

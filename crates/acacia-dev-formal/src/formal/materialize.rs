@@ -6,7 +6,7 @@ use std::{
 use acacia_validation::acceptance_summary::AcceptanceSummary;
 
 use acacia_dev_support::{
-    workspace_artifacts::{require_produced, resolve_workspace_path, ArtifactKind},
+    workspace_artifacts::{ArtifactKind, require_produced, resolve_workspace_path},
     workspace_root,
 };
 

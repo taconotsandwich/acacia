@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use acacia_validation::{
-    acceptance_summary::AcceptanceSummary, CatalogProjection, CompletenessInventory,
-    EvidenceDigest, WorkspaceSubject,
+    CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject,
+    acceptance_summary::AcceptanceSummary,
 };
 
 use acacia_dev_catalog::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
 use acacia_dev_catalog::step_catalog::{
-    cargo_tests, catalog_steps, validate_cargo_test_targets, CatalogStep,
+    CatalogStep, cargo_tests, catalog_steps, validate_cargo_test_targets,
 };
 
 use super::{

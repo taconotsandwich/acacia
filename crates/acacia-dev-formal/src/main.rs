@@ -6,7 +6,7 @@ mod kani;
 mod miri;
 
 #[cfg(test)]
-use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
+use self::actions::{ACTIONS, ActionSpec, CaseKind, action_coverage};
 use self::actions::{actions_json, print_actions};
 #[cfg(test)]
 use acacia_validation::ActionDisposition;

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{ActionDisposition, CatalogProjection};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use acacia_dev_catalog::step_catalog::catalog_steps;
 

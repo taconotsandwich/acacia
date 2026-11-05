@@ -2,7 +2,7 @@ use std::{fmt::Write as FmtWrite, io::Read, path::Path};
 
 use sha2::{Digest, Sha256};
 
-use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
 pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> {
     source_identity(root, &[String::from(".")])

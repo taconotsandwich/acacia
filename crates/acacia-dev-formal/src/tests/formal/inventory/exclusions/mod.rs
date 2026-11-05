@@ -57,12 +57,16 @@ fn duplicate_and_unsorted_exclusion_rows_fail_closed() {
         "fixture-b",
         "fixture-b build script has no independent target selector.",
     );
-    assert!(build_exclusions(&[a, a], &targets)
-        .unwrap_err()
-        .contains("strictly sorted and unique"));
-    assert!(build_exclusions(&[b, a], &targets)
-        .unwrap_err()
-        .contains("strictly sorted and unique"));
+    assert!(
+        build_exclusions(&[a, a], &targets)
+            .unwrap_err()
+            .contains("strictly sorted and unique")
+    );
+    assert!(
+        build_exclusions(&[b, a], &targets)
+            .unwrap_err()
+            .contains("strictly sorted and unique")
+    );
 }
 
 #[test]
@@ -71,9 +75,11 @@ fn stale_and_new_live_custom_build_targets_fail_closed() {
         "fixture-stale",
         "fixture-stale build script has no independent target selector.",
     );
-    assert!(build_exclusions(&[stale], &target_map(&["fixture-live"]))
-        .unwrap_err()
-        .contains("stale target"));
+    assert!(
+        build_exclusions(&[stale], &target_map(&["fixture-live"]))
+            .unwrap_err()
+            .contains("stale target")
+    );
 
     let live = row(
         "fixture-live",

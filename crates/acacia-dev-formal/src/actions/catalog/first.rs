@@ -1,4 +1,4 @@
-use super::super::{action, ActionSpec, CaseKind};
+use super::super::{ActionSpec, CaseKind, action};
 
 pub(super) const ACTIONS: &[ActionSpec] = &[
     action(
