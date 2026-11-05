@@ -9,7 +9,7 @@ use std::{
     process::{Command, Output},
 };
 
-use crate::dev_tools::{INSTALL_HINT, PINS};
+use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
 /// The crate under interpretation.
 const PACKAGE: &str = "acacia-script-rs";
@@ -61,7 +61,7 @@ pub(super) fn miri(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just miri".to_string());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     report(interpret(&root))
 }
 

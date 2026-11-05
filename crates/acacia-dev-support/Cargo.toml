@@ -1,0 +1,17 @@
+[package]
+name = "acacia-dev-support"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-fs = { path = "../acacia-fs" }
+cargo_metadata = { workspace = true }
+clap = { workspace = true }
+serde.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse"] }
+wait-timeout = "=0.2.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"

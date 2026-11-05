@@ -1,7 +1,7 @@
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
 
-pub(super) fn exit_status_label(status: std::process::ExitStatus) -> String {
+pub fn exit_status_label(status: std::process::ExitStatus) -> String {
     if let Some(code) = status.code() {
         return format!("exit status {code}");
     }

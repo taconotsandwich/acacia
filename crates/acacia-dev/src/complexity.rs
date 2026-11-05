@@ -73,7 +73,7 @@ pub(super) fn complexity(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check complexity".to_string());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let measurements = workspace_measurements(&root)?;
     let violations = violations(&measurements);
     if violations.is_empty() {
@@ -198,7 +198,7 @@ fn legacy_index(path: &Path, name: &str) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let files = crate::git_source_files::enumerate(
+    let files = acacia_dev_support::git_source_files::enumerate(
         root,
         [],
         "list workspace files",

@@ -57,7 +57,7 @@ pub(super) struct ModuleTree {
 
 // Every workspace member target's crate root, relative to `root`.
 pub(super) fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let metadata = crate::cargo_inventory::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     metadata
         .packages
         .iter()

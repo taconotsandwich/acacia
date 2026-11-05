@@ -73,7 +73,7 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn policy_contains_only_the_three_exception_shapes() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
     assert_eq!(catalog.explicit.len(), 45);
     assert_eq!(catalog.variants.len(), 13);

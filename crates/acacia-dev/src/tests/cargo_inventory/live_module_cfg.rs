@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
-    let inventory =
-        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
+        .expect("live inventory");
     let mut gates = inventory
         .packages
         .iter()

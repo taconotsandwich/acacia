@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::dev_tools::PINS;
+use acacia_dev_support::dev_tools::PINS;
 
 #[derive(Serialize)]
 pub(super) struct Proof {
@@ -52,7 +52,7 @@ pub(super) const GROUPS: &[Group] = &[
 pub(crate) fn contract() -> serde_json::Value {
     serde_json::json!({
         "kani": PINS.kani_verifier,
-        "cbmc": super::CBMC_VERSION,
+        "cbmc": acacia_dev_support::kani_setup::CBMC_VERSION,
         "rustc": super::RUSTC_VERSION,
         "solver": "cadical",
         "default_unwind": 1,

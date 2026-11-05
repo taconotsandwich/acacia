@@ -43,9 +43,9 @@ fn probe_operands_name_one_probe_and_the_staged_cli_and_worker() {
 
 #[test]
 fn probe_fixture_files_are_the_whole_fixture() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let prefix = format!("{PROBE_FIXTURE}/");
-    let files = crate::git_source_files::enumerate(
+    let files = acacia_dev_support::git_source_files::enumerate(
         &root,
         ["--", PROBE_FIXTURE],
         "list the target-runtime probe fixture",
@@ -65,7 +65,7 @@ fn probe_fixture_files_are_the_whole_fixture() {
 
 #[test]
 fn copied_manifest_resolves_the_fixture_path_dependencies() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let fixture = root.join(PROBE_FIXTURE);
     let manifest = fs::read_to_string(fixture.join(PROBE_MANIFEST)).unwrap();
     let relocated = relocate_path_dependencies(&manifest).unwrap();
@@ -164,7 +164,9 @@ fn probe_outputs_are_the_files_the_runner_reads() {
     }
     // The runner reads the iOS executable by name inside the app bundle, which
     // names it after the project.
-    let fixture = crate::workspace_root().unwrap().join(PROBE_FIXTURE);
+    let fixture = acacia_dev_support::workspace_root()
+        .unwrap()
+        .join(PROBE_FIXTURE);
     let project =
         toml::from_str::<toml::Value>(&fs::read_to_string(fixture.join("acacia.toml")).unwrap())
             .unwrap();

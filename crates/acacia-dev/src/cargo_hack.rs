@@ -4,7 +4,7 @@ use std::{
     process::{Command, Output},
 };
 
-use crate::dev_tools::{INSTALL_HINT, PINS};
+use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
 #[path = "cargo_hack/matrix.rs"]
 pub(crate) mod matrix;
@@ -47,7 +47,7 @@ pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
     if args.len() < 3 || args[0] != "cargo" || args[1] != "hack" {
         return Err("usage: acacia-dev feature-check cargo hack <args>...".to_owned());
     }
-    let root = crate::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let run = |command: &mut Command| command.output();
     require_version(&root, run)?;
     let snapshot = SourceSnapshot::prepare(&root, run)?;

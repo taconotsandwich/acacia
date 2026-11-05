@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-use crate::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
@@ -22,7 +22,7 @@ const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 /// already reports that version.
 pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-wasm-bindgen", &args)?;
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let lock = fs::read_to_string(root.join("Cargo.lock"))
         .map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
     let version = locked_wasm_bindgen_version(&lock)?;

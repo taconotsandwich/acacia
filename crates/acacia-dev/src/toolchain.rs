@@ -7,7 +7,7 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::dev_tools::{INSTALL_HINT, PINS};
+use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Version {
@@ -160,7 +160,7 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check toolchain".to_string());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let pins = ToolchainPins::load(&root)?;
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
     let mut checks = vec![
@@ -188,7 +188,7 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     ));
     checks.push(check_kani(
         &PINS.kani_verifier,
-        crate::kani::require_setup(&root, &PINS.kani_verifier)
+        acacia_dev_support::kani_setup::require_setup(&root, &PINS.kani_verifier)
             .and_then(|()| probe(&root, cargo_version("kani"))),
     ));
     let miri = PINS.miri_toolchain.as_str();
@@ -265,7 +265,7 @@ fn command(program: impl AsRef<OsStr>, args: &[&str]) -> Command {
 }
 
 fn cargo_version(tool: &str) -> Command {
-    let mut command = crate::cargo_subcommand_command(tool);
+    let mut command = acacia_dev_support::cargo_subcommand_command(tool);
     command.arg("--version");
     command
 }
@@ -282,7 +282,10 @@ fn probe(root: &Path, mut command: Command) -> Result<String, String> {
     command.current_dir(root).env("RUSTUP_AUTO_INSTALL", "0");
     captured_stdout(
         &label,
-        crate::process::run_captured_command(&mut command, crate::process::VERIFIER_HELPER_TIMEOUT),
+        acacia_dev_support::process::run_captured_command(
+            &mut command,
+            acacia_dev_support::process::VERIFIER_HELPER_TIMEOUT,
+        ),
     )
 }
 
@@ -298,7 +301,7 @@ fn captured_stdout(command: &str, output: io::Result<Output>) -> Result<String, 
             .unwrap_or("no output");
         return Err(format!(
             "`{command}` failed with {}: {reason}",
-            crate::exit_status_label(output.status)
+            acacia_dev_support::process_helpers::exit_status_label(output.status)
         ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -337,7 +340,7 @@ fn check_tool(tool: &str, pin: &str, output: Result<String, String>) -> Result<S
 
 fn check_kani(pin: &str, output: Result<String, String>) -> Result<String, String> {
     let output = output.map_err(|error| format!("cargo-kani {pin}: {error}"))?;
-    crate::kani::validate_version(&output, pin)?;
+    acacia_dev_support::kani_setup::validate_version(&output, pin)?;
     Ok(format!("cargo-kani {pin}"))
 }
 

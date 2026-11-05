@@ -28,7 +28,7 @@ pub(super) fn inspect(
     args: Vec<String>,
     software_adapter_policy: GraphicsSoftwareAdapterPolicy,
 ) -> Result<(), String> {
-    let options = crate::SelectionOptions::parse("inspect", &args)?;
+    let options = acacia_dev_support::SelectionOptions::parse("inspect", &args)?;
     if options.help {
         print_inspect_help();
         return Ok(());
@@ -36,7 +36,7 @@ pub(super) fn inspect(
     let presets = bundled_template_presets().map_err(|err| err.to_string())?;
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
-    let root = crate::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let play_child = crate::fixtures::PLAY_CHILD.build(&root)?;
     let import_fixture_worker = crate::fixtures::IMPORT_WORKER.build(&root)?;
     let mut failures = Vec::new();

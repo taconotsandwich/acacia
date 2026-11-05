@@ -41,7 +41,7 @@ struct ModuleId {
 
 #[test]
 fn repository_current_exe_children_choose_all_stdio() {
-    let root = crate::workspace_root().expect("find workspace root");
+    let root = acacia_dev_support::workspace_root().expect("find workspace root");
     let violations = repository_violations(&root).expect("scan current-executable child stdio");
 
     assert!(

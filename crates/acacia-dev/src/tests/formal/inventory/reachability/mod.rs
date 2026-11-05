@@ -271,8 +271,8 @@ fn malformed_harness_arguments_cannot_claim_feature_reachability() {
 
 #[test]
 fn live_source_feature_configurations_are_distinct_and_canonical() {
-    let inventory =
-        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
+        .expect("live inventory");
     let configurations = feature_configurations(&[], &inventory).unwrap();
     let source = configurations
         .iter()
@@ -310,8 +310,8 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
 
 #[test]
 fn live_inverse_module_gate_controls_formal_reachability() {
-    let inventory =
-        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
+        .expect("live inventory");
     let headless_reachable = |command: &[&str]| {
         feature_configurations(&[catalog_step("fixture.step", None, command)], &inventory)
             .unwrap()

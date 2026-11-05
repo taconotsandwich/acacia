@@ -46,12 +46,15 @@ fn all_selects_catalog_order() {
 #[test]
 fn help_flags_do_not_start_inspection() {
     for flag in ["-h", "--help"] {
-        let options = crate::SelectionOptions::parse("inspect", &[flag.into()]).unwrap();
+        let options =
+            acacia_dev_support::SelectionOptions::parse("inspect", &[flag.into()]).unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "all");
-        let options =
-            crate::SelectionOptions::parse("inspect", &["sample-core".into(), flag.into()])
-                .unwrap();
+        let options = acacia_dev_support::SelectionOptions::parse(
+            "inspect",
+            &["sample-core".into(), flag.into()],
+        )
+        .unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "sample-core");
     }

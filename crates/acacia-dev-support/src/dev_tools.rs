@@ -6,27 +6,26 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 /// Where to get a missing or mismatched tool; acacia-dev only checks pins.
-pub(crate) const INSTALL_HINT: &str =
-    "run inside containers/fedora/run, or install the pinned version";
+pub const INSTALL_HINT: &str = "run inside containers/fedora/run, or install the pinned version";
 
 /// The pins acacia-dev reads. Only the images read the Android and JDK keys,
 /// so unknown keys are allowed.
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub(crate) struct DevTools {
-    pub(crate) cargo_deny: String,
-    pub(crate) cargo_hack: String,
-    pub(crate) cargo_llvm_cov: String,
-    pub(crate) cargo_machete: String,
-    pub(crate) cargo_mutants: String,
-    pub(crate) docfx: String,
-    pub(crate) just: String,
-    pub(crate) kani_verifier: String,
-    pub(crate) mdbook: String,
-    pub(crate) miri_toolchain: String,
+pub struct DevTools {
+    pub cargo_deny: String,
+    pub cargo_hack: String,
+    pub cargo_llvm_cov: String,
+    pub cargo_machete: String,
+    pub cargo_mutants: String,
+    pub docfx: String,
+    pub just: String,
+    pub kani_verifier: String,
+    pub mdbook: String,
+    pub miri_toolchain: String,
 }
 
-pub(crate) static PINS: LazyLock<DevTools> = LazyLock::new(|| {
+pub static PINS: LazyLock<DevTools> = LazyLock::new(|| {
     toml::from_str(include_str!("../../../.config/dev-tools.toml"))
         .expect("parse .config/dev-tools.toml")
 });

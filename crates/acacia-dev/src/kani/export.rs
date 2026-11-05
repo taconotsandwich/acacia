@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
-use crate::dev_tools::PINS;
+use acacia_dev_support::dev_tools::PINS;
 
 #[derive(Deserialize)]
 struct Export {
@@ -90,9 +90,15 @@ pub(super) fn qualify(bytes: &[u8], expected: &[&str]) -> Result<(), String> {
     if export.metadata.version != "1.0"
         || export.metadata.kani_version != PINS.kani_verifier
         || export.tools.kani != PINS.kani_verifier
-        || Some(export.metadata.target.as_str()) != crate::cargo_target::current_host_triple()
+        || Some(export.metadata.target.as_str())
+            != acacia_dev_support::cargo_target::current_host_triple()
         || export.tools.rustc != super::RUSTC_VERSION
-        || export.tools.cbmc != format!("{} (cbmc-{})", super::CBMC_VERSION, super::CBMC_VERSION)
+        || export.tools.cbmc
+            != format!(
+                "{} (cbmc-{})",
+                acacia_dev_support::kani_setup::CBMC_VERSION,
+                acacia_dev_support::kani_setup::CBMC_VERSION
+            )
         || export.tools.goto_instrument != export.tools.cbmc
         || [
             &export.tools.rustc,

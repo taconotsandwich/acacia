@@ -7,7 +7,7 @@ use std::{
 
 const LS_FILES_ARGS: [&str; 3] = ["ls-files", "--cached", "-z"];
 
-pub(crate) fn enumerate<'a, T>(
+pub fn enumerate<'a, T>(
     root: &Path,
     trailing_args: impl IntoIterator<Item = &'a str>,
     error_label: &str,

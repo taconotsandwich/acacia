@@ -257,7 +257,7 @@ fn actual_catalog_inspector_preserves_commands_across_its_real_module_tree() {
     use super::super::program::Program;
     use super::super::source::unit;
 
-    let root = crate::workspace_root()
+    let root = acacia_dev_support::workspace_root()
         .unwrap()
         .join("crates/acacia-dev/src/main.rs");
     let compiled = unit(&root).unwrap();

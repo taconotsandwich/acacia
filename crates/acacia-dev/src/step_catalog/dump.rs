@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, path::Path, process::Command};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 use super::EnvValue;
 
@@ -362,7 +362,7 @@ fn is_call(value: &Value, function: &str) -> bool {
 /// The body lines of the verify recipe whose step id is `id`.
 #[cfg(test)]
 pub(crate) fn recipe_lines(id: &str) -> Vec<String> {
-    let dump = read(&crate::workspace_root().unwrap()).unwrap();
+    let dump = read(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let module = dump.verify_module().unwrap();
     let (name, recipe) = module
         .recipes

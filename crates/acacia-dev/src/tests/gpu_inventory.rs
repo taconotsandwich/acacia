@@ -220,7 +220,7 @@ fn gpu_workspace_root() -> std::path::PathBuf {
 }
 
 fn collect_rust_sources(root: &std::path::Path) -> Vec<std::path::PathBuf> {
-    crate::git_source_files::enumerate(
+    acacia_dev_support::git_source_files::enumerate(
         root,
         ["crates"],
         "list workspace files",

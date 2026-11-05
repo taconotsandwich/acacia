@@ -1,7 +1,7 @@
 use std::{env, process::ExitCode};
 
 fn main() -> ExitCode {
-    acacia_dev_bundle::drop_cargo_run_environment();
+    acacia_dev_support::drop_cargo_run_environment();
     match acacia_dev_bundle::cmd_bundle(env::args().skip(1).collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {

@@ -1,13 +1,9 @@
-use std::{
-    env,
-    path::PathBuf,
-    process::{Command, ExitCode},
-};
+use std::{env, process::ExitCode};
 #[cfg(test)]
 use std::{
     ffi::OsStr,
-    path::Path,
-    process::Stdio,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
@@ -23,18 +19,15 @@ mod bench;
 mod cargo_hack;
 mod cargo_inventory;
 mod cargo_selection;
-mod cargo_target;
 mod complexity;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
-mod dev_tools;
 mod docs;
 mod engine_packages;
 mod external_texture;
 mod fixtures;
 mod formal;
-mod git_source_files;
 mod gpu_sources;
 mod import_artifacts;
 mod inspect;
@@ -45,8 +38,6 @@ mod miri;
 mod mutants;
 mod nostd_host_probe;
 mod probe;
-mod process;
-mod process_helpers;
 mod rows;
 mod source_modules;
 #[cfg(test)]
@@ -61,7 +52,6 @@ mod ui_session;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
-mod workspace_artifacts;
 
 #[cfg(test)]
 use self::actions::{action_coverage, ActionSpec, CaseKind, ACTIONS};
@@ -71,12 +61,13 @@ use self::engine_packages::{editor_build_plan, engine_package_report, engine_pac
 use self::engine_packages::{
     EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
 };
-use self::process_helpers::exit_status_label;
 #[cfg(test)]
 use self::ui_session::{
     linux_kde_session_unavailable, linux_kde_session_unavailable_from,
     macos_gui_session_unavailable, macos_gui_session_unavailable_from,
 };
+#[cfg(test)]
+use acacia_dev_support::workspace_root;
 #[cfg(test)]
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
@@ -87,7 +78,7 @@ use acacia_validation::ActionDisposition;
 use wait_timeout::ChildExt;
 
 fn main() -> ExitCode {
-    acacia_dev_bundle::drop_cargo_run_environment();
+    acacia_dev_support::drop_cargo_run_environment();
     let args = env::args().skip(1).collect::<Vec<_>>();
     match args.first().map(String::as_str) {
         // A probe reports unavailable apart from failed, which needs its own
@@ -105,7 +96,7 @@ fn main() -> ExitCode {
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
     let Some(command) = args.first().cloned() else {
-        print_help();
+        acacia_dev_support::print_task_help("acacia-dev");
         return Ok(());
     };
     args.remove(0);
@@ -137,75 +128,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "nostd-host-probe" => nostd_host_probe::nostd_host_probe(args),
         "rows" => rows::rows(args),
         "help" | "-h" | "--help" => {
-            print_help();
+            acacia_dev_support::print_task_help("acacia-dev");
             Ok(())
         }
         other => Err(format!("unknown command '{other}'")),
     }
-}
-
-#[derive(Debug, clap::Parser)]
-#[command(
-    disable_help_flag = true,
-    disable_version_flag = true,
-    args_override_self = true,
-    color = clap::ColorChoice::Never
-)]
-pub(crate) struct SelectionOptions {
-    #[arg(default_value = "all")]
-    pub(crate) selection: String,
-    #[arg(long)]
-    pub(crate) help: bool,
-}
-
-impl SelectionOptions {
-    pub(crate) fn parse(command: &str, args: &[String]) -> Result<Self, String> {
-        let clap_args = acacia_dev_bundle::prepare_clap_args(args, &[]);
-        acacia_dev_bundle::parse_clap(command, &clap_args)
-    }
-}
-
-fn workspace_root() -> Result<PathBuf, String> {
-    let mut dir = env::current_dir().map_err(|err| err.to_string())?;
-    loop {
-        let manifest = dir.join("Cargo.toml");
-        if manifest.exists() {
-            let text = std::fs::read_to_string(&manifest)
-                .map_err(|err| format!("read {}: {err}", manifest.display()))?;
-            if text.contains("[workspace]") {
-                return Ok(dir);
-            }
-        }
-        if !dir.pop() {
-            return Err("could not find workspace Cargo.toml".to_string());
-        }
-    }
-}
-
-fn require_tool_in_path(tool: &str) -> Result<(), String> {
-    // `find_executable` reports a missing tool and an unset `PATH` the same
-    // way, so the environment is checked first to keep the two messages apart.
-    if env::var_os("PATH").is_none() {
-        return Err("PATH is not set".to_string());
-    }
-    if acacia_fs::find_executable(tool).is_some() {
-        return Ok(());
-    }
-    Err(format!("{tool} is required"))
-}
-
-fn cargo_subcommand_command(subcommand: &str) -> Command {
-    let mut command = Command::new("cargo");
-    command.arg(subcommand);
-    command
-}
-
-fn print_help() {
-    println!("acacia-dev is an internal implementation binary.");
-    println!();
-    println!("Use Just from the workspace root:");
-    println!();
-    println!("  just --list");
 }
 
 fn actions(args: Vec<String>) -> Result<(), String> {
@@ -246,8 +173,8 @@ struct ActionOptions {
 
 impl ActionOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
-        acacia_dev_bundle::parse_clap("check actions", &clap_args)
+        let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
+        acacia_dev_support::parse_clap("check actions", &clap_args)
     }
 }
 

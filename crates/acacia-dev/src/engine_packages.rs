@@ -7,12 +7,12 @@ use acacia_engine_packages::{
 };
 use serde_json::json;
 
-use super::workspace_root;
+use acacia_dev_support::workspace_root;
 
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
-    let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
+    let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
     let options: EnginePackageReportOptions =
-        acacia_dev_bundle::parse_clap("packages", &clap_args)?;
+        acacia_dev_support::parse_clap("packages", &clap_args)?;
     if options.help {
         println!("Usage: just packages [options]");
         println!("       just packages sync [--write] [--json]");
@@ -170,8 +170,8 @@ pub(crate) struct EnginePackageSyncOptions {
 
 impl EnginePackageSyncOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
-        let mut options = acacia_dev_bundle::parse_clap::<Self>("packages sync", &clap_args)?;
+        let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
+        let mut options = acacia_dev_support::parse_clap::<Self>("packages sync", &clap_args)?;
         options.write &= !options.check;
         Ok(options)
     }
@@ -283,8 +283,8 @@ pub(crate) struct EditorBuildPlanOptions {
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args =
-            acacia_dev_bundle::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
-        acacia_dev_bundle::parse_clap("packages plan", &clap_args)
+            acacia_dev_support::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
+        acacia_dev_support::parse_clap("packages plan", &clap_args)
     }
 }
 

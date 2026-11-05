@@ -3,12 +3,13 @@ use std::{
     path::Path,
 };
 
+use acacia_dev_support::cargo_target::CargoTestTarget;
+
 use crate::{
     cargo_inventory::{possibly_contains_test, CargoInventory, InventoryKind, InventoryTarget},
     cargo_selection::{
         command_selection, enabled_features, runs_test, CommandSelection, ExecutingTarget,
     },
-    cargo_target::CargoTestTarget,
     gpu_sources::SourceTest,
     rows::{Host, Row, RowKind},
     step_catalog::{cargo_tests, CatalogStep},
@@ -45,7 +46,7 @@ pub(super) fn partition(
         })
         .collect::<Vec<_>>();
     let mut owned = named_ownership(inventory, &named, &sources)?;
-    let metadata = crate::cargo_inventory::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     let mut result = Vec::new();
     for mut row in rows {
         let RowKind::Libtest(libtest) = &row.kind else {

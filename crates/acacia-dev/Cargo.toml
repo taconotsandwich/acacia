@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 acacia-audio = { path = "../acacia-audio" }
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
-acacia-dev-bundle = { path = "../acacia-dev-bundle" }
+acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

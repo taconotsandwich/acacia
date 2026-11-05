@@ -6,11 +6,11 @@ use std::{
 
 const DEFAULT_TARGET_DIR: &str = "target";
 
-pub(crate) fn cargo_target_dir(root: &Path) -> PathBuf {
+pub fn cargo_target_dir(root: &Path) -> PathBuf {
     configured_target_dir(root, env::var_os("CARGO_TARGET_DIR").as_deref())
 }
 
-pub(crate) fn configured_target_dir(root: &Path, configured: Option<&OsStr>) -> PathBuf {
+pub fn configured_target_dir(root: &Path, configured: Option<&OsStr>) -> PathBuf {
     match configured {
         Some(configured) => {
             let configured = PathBuf::from(configured);
@@ -24,7 +24,7 @@ pub(crate) fn configured_target_dir(root: &Path, configured: Option<&OsStr>) -> 
     }
 }
 
-pub(crate) const fn current_host_triple() -> Option<&'static str> {
+pub const fn current_host_triple() -> Option<&'static str> {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     {
         Some("aarch64-apple-darwin")
@@ -48,7 +48,7 @@ pub(crate) const fn current_host_triple() -> Option<&'static str> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CargoTestTarget {
+pub enum CargoTestTarget {
     Lib,
     Bin(&'static str),
     IntegrationTest(&'static str),

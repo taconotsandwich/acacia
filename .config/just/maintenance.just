@@ -75,7 +75,7 @@ clippy-game:
     @cargo clippy --no-deps -p acacia-cli --all-targets
 
 clippy-dev:
-    @cargo clippy --no-deps -p acacia-dev --all-targets
+    @cargo clippy --no-deps -p acacia-dev -p acacia-dev-support --all-targets
 
 clippy-editor:
     @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
@@ -314,6 +314,7 @@ warnings-editor:
     @cargo clippy \
         -p acacia-acceptance \
         -p acacia-dev \
+        -p acacia-dev-support \
         -p acacia-editor \
         -p acacia-editor-build \
         -p acacia-editor-cdylib \

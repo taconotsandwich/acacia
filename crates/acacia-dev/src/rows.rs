@@ -2,10 +2,11 @@ use std::{collections::BTreeMap, path::Path};
 
 use serde::Serialize;
 
-use crate::{
-    cargo_inventory::CargoInventory, cargo_target::CargoTestTarget,
-    workspace_artifacts::resolve_workspace_path,
+use acacia_dev_support::{
+    cargo_target::CargoTestTarget, workspace_artifacts::resolve_workspace_path,
 };
+
+use crate::cargo_inventory::CargoInventory;
 
 mod breadth;
 mod feature_coverage;
@@ -226,7 +227,7 @@ pub(crate) fn rows(args: Vec<String>) -> Result<(), String> {
         return Err(USAGE.to_owned());
     };
     let family = family(name).ok_or_else(|| USAGE.to_owned())?;
-    let root = crate::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     for row in family.rows(&root, &CargoInventory::workspace(&root)?)? {
         println!("{}", json_line(&root, &row)?);
     }

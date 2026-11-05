@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::fixtures::{ACCEPTANCE_ACACIA_CLI, FIXTURE_DEBUGINFO_ENV};
 use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::test_artifacts::{contained, publish_executable};
-use crate::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
 pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
@@ -85,7 +85,7 @@ impl TargetRuntimeProbe {
 /// and publishes the package and the executable the runner launches.
 pub(crate) fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String> {
     let probe = parse_probe_operands(&args)?;
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let output = root.join(TARGET_RUNTIME_ROOT).join(probe.name());
     let project = output.join(PROJECT_DIRECTORY);
     let bin = output.join(BIN_DIRECTORY);

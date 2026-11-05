@@ -474,7 +474,7 @@ fn a_step_bears_tests_when_it_runs_them() {
 
 #[test]
 fn each_rows_family_runs_in_the_tiers_of_its_rows() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
     let dump = dump::read(&root).unwrap();
     let module = dump.verify_module().unwrap();

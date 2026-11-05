@@ -9,7 +9,7 @@ use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
 use crate::test_artifacts::{
     capture_cargo_artifacts, contained, publish_executable, CargoArtifactSelector,
 };
-use crate::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 /// The one build folder of every fixture executable. The rows build other
 /// packages and features into it, but each names its own executable, so no
@@ -198,7 +198,7 @@ pub(crate) fn stage_fixture(args: Vec<String>) -> Result<(), String> {
         let names = FIXTURES.map(|fixture| fixture.name).join("|");
         format!("{FIXTURE_COMMAND} requires one of <{names}>; received {args:?}")
     })?;
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let executable = fixture.build(&root)?;
     publish_executable(
         fixture.executable.label,

@@ -10,10 +10,9 @@ use acacia_gpu::{
     DeviceClass, GpuDevice, GpuError, SoftwareAdapterPolicy, VideoDecodeProfile,
 };
 
-use crate::{
-    cargo_target::current_host_triple,
-    ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable},
-};
+use acacia_dev_support::cargo_target::current_host_triple;
+
+use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";

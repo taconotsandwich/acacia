@@ -2,8 +2,9 @@ use super::*;
 
 #[test]
 fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
-    let roots = CargoInventory::workspace_source_cfg_roots(&crate::workspace_root().unwrap())
-        .expect("live source cfg roots");
+    let roots =
+        CargoInventory::workspace_source_cfg_roots(&acacia_dev_support::workspace_root().unwrap())
+            .expect("live source cfg roots");
     let projected = roots
         .iter()
         .map(|(package, target, predicate)| {

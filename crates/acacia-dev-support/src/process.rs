@@ -19,7 +19,7 @@ mod unix;
 
 #[cfg(unix)]
 const PROCESS_WAIT_POLL_INTERVAL: Duration = Duration::from_millis(20);
-pub(crate) const VERIFIER_HELPER_TIMEOUT: Duration = Duration::from_secs(120);
+pub const VERIFIER_HELPER_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[cfg(unix)]
 struct CaptureFiles {
@@ -58,7 +58,7 @@ impl CaptureFiles {
 /// running: its process group is killed on every path, including a normal
 /// exit that left background descendants behind.
 #[cfg(unix)]
-pub(crate) fn run_captured_command(command: &mut Command, timeout: Duration) -> io::Result<Output> {
+pub fn run_captured_command(command: &mut Command, timeout: Duration) -> io::Result<Output> {
     let deadline = Instant::now() + timeout;
     let capture = CaptureFiles::prepare(command)?;
     let reservation = unix::prepare(command)?;
@@ -100,10 +100,7 @@ pub(crate) fn run_captured_command(command: &mut Command, timeout: Duration) -> 
 }
 
 #[cfg(not(unix))]
-pub(crate) fn run_captured_command(
-    _command: &mut Command,
-    _timeout: Duration,
-) -> io::Result<Output> {
+pub fn run_captured_command(_command: &mut Command, _timeout: Duration) -> io::Result<Output> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "verifier helpers need process groups to contain their descendants",
@@ -117,3 +114,7 @@ fn unix_interrupted_error(signal: i32) -> io::Error {
         format!("verifier received termination signal {signal}; child tree was cleaned"),
     )
 }
+
+#[cfg(test)]
+#[path = "tests/process/mod.rs"]
+mod tests;

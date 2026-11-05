@@ -398,7 +398,7 @@ fn a_doc_link_finds_its_target_in_its_crate_and_in_another() {
 
 #[test]
 fn the_crates_come_from_the_facade_manifest() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let crates = documented_crates(&workspace_metadata(&root).unwrap()).unwrap();
     assert_eq!(crates.get("acacia").map(String::as_str), Some("acacia"));
     assert_eq!(

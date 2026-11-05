@@ -2,14 +2,14 @@ use std::{fmt::Write as FmtWrite, io::Read, path::Path};
 
 use sha2::{Digest, Sha256};
 
-use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 pub(crate) fn whole_tree_source_identity(root: &Path) -> Result<String, String> {
     source_identity(root, &[String::from(".")])
 }
 
 fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> {
-    let paths = crate::git_source_files::enumerate(
+    let paths = acacia_dev_support::git_source_files::enumerate(
         root,
         std::iter::once("--").chain(pathspecs.iter().map(String::as_str)),
         "list Git-visible source inputs",

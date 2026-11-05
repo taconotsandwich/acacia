@@ -7,7 +7,7 @@ use crate::step_catalog::tests::{
 };
 
 fn live_inventory() -> CargoInventory {
-    CargoInventory::workspace(&crate::workspace_root().expect("workspace root"))
+    CargoInventory::workspace(&acacia_dev_support::workspace_root().expect("workspace root"))
         .expect("workspace Cargo target inventory")
 }
 

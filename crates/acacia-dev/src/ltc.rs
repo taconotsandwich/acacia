@@ -121,7 +121,7 @@ fn texel_bits(texel: [f64; 4]) -> [u16; TEXEL_CHANNELS] {
 
 fn write_source(channels: &[u16]) -> Result<(), String> {
     assert_eq!(channels.len(), 2 * TEXELS * TEXEL_CHANNELS);
-    let directory = crate::workspace_root()?.join(TABLE_DIRECTORY);
+    let directory = acacia_dev_support::workspace_root()?.join(TABLE_DIRECTORY);
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     for (block, values) in channels.as_chunks::<8192>().0.iter().enumerate() {
         let mut source = format!(

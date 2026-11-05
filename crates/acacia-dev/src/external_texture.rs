@@ -42,7 +42,7 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just external-texture".to_string());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let mut violations = Vec::new();
     let mut seen = [false; UNRELATED_CRATES.len()];
     for relative in source_files(&root)? {
@@ -286,7 +286,7 @@ fn char_literal_end(chars: &[char], start: usize) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let files = crate::git_source_files::enumerate(
+    let files = acacia_dev_support::git_source_files::enumerate(
         root,
         [],
         "list workspace files",

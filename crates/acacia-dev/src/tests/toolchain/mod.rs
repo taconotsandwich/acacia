@@ -1,7 +1,7 @@
 use std::process::ExitStatus;
 
 use super::*;
-use crate::dev_tools::{DevTools, PINS};
+use acacia_dev_support::dev_tools::{DevTools, PINS};
 
 #[test]
 fn version_requires_three_numeric_components() {
@@ -268,7 +268,7 @@ fn a_successful_probe_returns_its_stdout() {
 
 #[test]
 fn kani_requires_the_pinned_plugin_and_its_cbmc() {
-    let cbmc = crate::kani::CBMC_VERSION;
+    let cbmc = acacia_dev_support::kani_setup::CBMC_VERSION;
     assert_eq!(
         check_kani(
             "0.68.0",

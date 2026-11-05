@@ -66,7 +66,7 @@ impl SourceSnapshot {
             identity: None,
             _lock: lock,
         };
-        let paths = crate::git_source_files::enumerate(
+        let paths = acacia_dev_support::git_source_files::enumerate(
             root,
             ["--", "."],
             "enumerate feature-check sources",

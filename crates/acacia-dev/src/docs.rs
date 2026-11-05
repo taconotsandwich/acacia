@@ -13,9 +13,9 @@ mod ui;
 
 use std::{collections::HashMap, path::Path, process::Command};
 
-use crate::cargo_target::cargo_target_dir;
-use crate::dev_tools::PINS;
-use crate::process_helpers::exit_status_label;
+use acacia_dev_support::cargo_target::cargo_target_dir;
+use acacia_dev_support::dev_tools::PINS;
+use acacia_dev_support::process_helpers::exit_status_label;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Language {
@@ -168,7 +168,7 @@ pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     }
     // Checked first: the inventories below take minutes on a clean checkout.
     check_mdbook(&PINS.mdbook, &mdbook_version())?;
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let work = cargo_target_dir(&root).join("acacia-dev/docs");
     let mut entries = csharp::entries(&root, &work)?;
     entries.extend(rust::entries(&root, &work)?);

@@ -3,10 +3,11 @@ use std::{
     path::Path,
 };
 
+use acacia_dev_support::cargo_target::CargoTestTarget;
+
 use crate::{
     cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage},
     cargo_selection::{command_selection, enabled_features},
-    cargo_target::CargoTestTarget,
     fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, PLAY_CHILD},
     import_artifacts::IMPORT_FIXTURE_WORKER,
 };

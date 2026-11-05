@@ -4,7 +4,7 @@ use std::{
 };
 
 use crate::cargo_inventory::{CargoInventory, FeaturePredicate};
-use crate::workspace_root;
+use acacia_dev_support::workspace_root;
 
 /// Collects the features a gate names outside `not(...)`: the features that
 /// enable the gated code rather than disable it.

@@ -1,9 +1,7 @@
+use acacia_dev_support::{parse_clap, prepare_clap_args};
 use clap::Parser;
 
-use crate::{
-    arguments::{parse_clap, prepare_clap_args},
-    target_platform::TargetPlatform,
-};
+use crate::target_platform::TargetPlatform;
 
 const VALUE_OPTIONS: &[&str] = &[
     "--signing-identity",

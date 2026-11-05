@@ -7,7 +7,7 @@ use crate::{
 };
 
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
     (
         breadth_rows(&root, &inventory).unwrap(),
@@ -113,7 +113,7 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
 
 #[test]
 fn the_native_script_probe_row_prints_no_runner_kind() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let (breadth, _) = workspace_rows();
     let row = breadth
         .iter()

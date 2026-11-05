@@ -26,7 +26,7 @@ pub(crate) struct SourceTest {
 /// The registered sources' named tests, using the same source placements,
 /// target identities and feature gates as the single-owner guard.
 pub(crate) fn tests(root: &Path, inventory: &CargoInventory) -> Result<Vec<SourceTest>, String> {
-    let metadata = crate::cargo_inventory::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     let roots = crate::source_modules::workspace_roots(root)?;
     let tree =
         crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());

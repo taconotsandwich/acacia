@@ -22,7 +22,7 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
         print_bench_help();
         return Ok(());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&options.set)?;
     let sample_paths = canonical_sample_paths(&selection.samples)?;
@@ -59,13 +59,13 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {
-    let options = crate::SelectionOptions::parse("bench list", &args)?;
+    let options = acacia_dev_support::SelectionOptions::parse("bench list", &args)?;
     if options.help {
         print_bench_list_help();
         return Ok(());
     }
     let set = options.selection;
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&set)?;
     for target in &selection.targets {
@@ -110,7 +110,7 @@ pub(super) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just bench check".to_string());
     }
-    let root = super::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let registry = BenchmarkRegistry::load(&root)?;
     for set in registry.public_sets() {
         let selection = registry.select(set)?;

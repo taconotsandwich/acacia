@@ -55,8 +55,8 @@ pub(super) struct BenchOptions {
 
 impl BenchOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
-        let clap_args = acacia_dev_bundle::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
-        let parsed = acacia_dev_bundle::parse_clap::<BenchArgs>("bench", &clap_args)?;
+        let clap_args = acacia_dev_support::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
+        let parsed = acacia_dev_support::parse_clap::<BenchArgs>("bench", &clap_args)?;
         if !parsed.help
             && parsed.regression_threshold.is_some()
             && parsed.baseline != Some(BaselineMode::Compare)

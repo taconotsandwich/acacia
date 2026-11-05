@@ -16,7 +16,7 @@ use std::{
 
 use self::model::TypeFile;
 use super::{read_text, run, Entry};
-use crate::dev_tools::PINS;
+use acacia_dev_support::dev_tools::PINS;
 
 const PROJECT: &str = "dotnet/Acacia/Engine/Acacia.Engine.csproj";
 

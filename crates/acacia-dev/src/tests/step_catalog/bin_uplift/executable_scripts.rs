@@ -1,13 +1,13 @@
 use std::{collections::BTreeMap, process::Command};
 
-use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 use crate::step_catalog::dump;
+use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
 
 use super::{just, shell};
 
 #[test]
 fn every_direct_recipe_script_is_executable_in_git_index() {
-    let root = crate::workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     let mut command = Command::new("git");
     command
         .current_dir(&root)

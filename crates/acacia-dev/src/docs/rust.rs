@@ -17,7 +17,7 @@ use serde::Deserialize;
 use self::members::{content, plan_sections, Links, PlannedSection};
 use self::model::{Crate, Inner, Use};
 use super::{read_text, run, site_link, Content, Entry, Language};
-use crate::cargo_inventory::workspace_metadata;
+use acacia_dev_support::workspace_metadata;
 
 /// The rustdoc JSON format the walk reads. rustdoc may change it with any
 /// toolchain bump, and a changed shape would otherwise read as an empty crate.
@@ -36,7 +36,7 @@ pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
     let crates = documented_crates(&metadata)?;
     // Its own target folder, so these flags do not invalidate the main build.
     let target = work.join("rustdoc");
-    let mut command = crate::cargo_subcommand_command("doc");
+    let mut command = acacia_dev_support::cargo_subcommand_command("doc");
     command
         .current_dir(root)
         .args(["--no-deps", "--lib", "--all-features"])

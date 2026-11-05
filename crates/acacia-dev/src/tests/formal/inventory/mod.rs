@@ -9,7 +9,8 @@ fn live_catalog_digest() -> EvidenceDigest {
 
 #[test]
 fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
-    let targets = CargoInventory::workspace(&crate::workspace_root().unwrap()).unwrap();
+    let targets =
+        CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let expected = targets
         .packages
         .iter()
@@ -47,7 +48,8 @@ fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
 
 #[test]
 fn live_inventory_contains_exact_custom_and_standard_harness_classes() {
-    let targets = CargoInventory::workspace(&crate::workspace_root().unwrap()).unwrap();
+    let targets =
+        CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap()).unwrap();
     let acceptance = targets.packages["acacia-acceptance"]
         .targets
         .iter()

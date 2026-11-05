@@ -5,7 +5,7 @@
 
 use std::{env, path::Path, process::Command};
 
-use crate::workspace_root;
+use acacia_dev_support::workspace_root;
 
 /// The tree line that shows acacia-gpu's backend switch turned on.
 const WGPU: &str = "acacia-gpu feature \"wgpu\"";

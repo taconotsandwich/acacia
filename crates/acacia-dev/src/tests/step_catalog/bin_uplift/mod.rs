@@ -240,7 +240,7 @@ struct Live {
 
 impl Live {
     fn load() -> Live {
-        let root = crate::workspace_root().unwrap();
+        let root = acacia_dev_support::workspace_root().unwrap();
         let inventory = CargoInventory::workspace(&root).unwrap();
         let dump = crate::step_catalog::dump::read(&root).unwrap();
         let analysis = Analysis::new(Workspace::load(&root).unwrap());

@@ -93,8 +93,8 @@ fn simple(
     args: Vec<String>,
     run: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    let args = acacia_dev_bundle::prepare_clap_args(&args, &[]);
-    let options: HelpOptions = acacia_dev_bundle::parse_clap(command, &args)?;
+    let args = acacia_dev_support::prepare_clap_args(&args, &[]);
+    let options: HelpOptions = acacia_dev_support::parse_clap(command, &args)?;
     if options.help {
         println!("Usage: just {command}\n\n{description}\n\n  -h, --help  Show this help");
         Ok(())

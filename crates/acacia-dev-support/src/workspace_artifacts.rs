@@ -1,14 +1,14 @@
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum ArtifactKind {
+pub enum ArtifactKind {
     File,
     Executable,
 }
 
 /// A producing step passes only if each output it declares is a nonempty
 /// regular file beneath `root`, executable when declared as an executable.
-pub(crate) fn require_produced(
+pub fn require_produced(
     root: &Path,
     relative_path: &str,
     kind: ArtifactKind,
@@ -40,7 +40,7 @@ fn validate_produced(root: &Path, relative_path: &str, kind: ArtifactKind) -> Re
     Ok(())
 }
 
-pub(crate) fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+pub fn resolve_workspace_path(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
     validate_workspace_relative_path(relative_path)?;
     let relative = Path::new(relative_path);
     let resolved = root.join(relative);

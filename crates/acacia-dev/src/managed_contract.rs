@@ -7,7 +7,7 @@ use acacia_engine_packages::{
 };
 use serde::Serialize;
 
-use crate::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 const OUTPUT: &str = "target/acacia-dev/managed-contract";
 pub(crate) const REPORT: &str = "target/acacia-dev/managed-contract/report.json";
@@ -51,7 +51,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
             "packages managed checks the general contract and accepts no profile filter".into(),
         );
     }
-    let root = crate::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let mismatches = acacia_engine_packages::managed_sources::sync_reports(&root, false)?
         .into_iter()
         .flat_map(|report| report.mismatches)

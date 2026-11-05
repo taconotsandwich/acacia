@@ -160,7 +160,7 @@ pub(crate) fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
 
 #[cfg(test)]
 pub(crate) fn live_catalog_steps() -> Vec<CatalogStep> {
-    catalog_steps(&crate::workspace_root().unwrap()).unwrap()
+    catalog_steps(&acacia_dev_support::workspace_root().unwrap()).unwrap()
 }
 
 fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {

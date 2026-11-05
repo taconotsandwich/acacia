@@ -39,8 +39,8 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
 
 #[test]
 fn each_package_builds_at_most_one_libtest_integration_binary() {
-    let inventory =
-        CargoInventory::workspace(&crate::workspace_root().unwrap()).expect("live inventory");
+    let inventory = CargoInventory::workspace(&acacia_dev_support::workspace_root().unwrap())
+        .expect("live inventory");
     let mut separate = BTreeSet::new();
     let mut crowded = Vec::new();
     let mut misnamed = Vec::new();
@@ -93,8 +93,8 @@ fn each_package_builds_at_most_one_libtest_integration_binary() {
 
 #[test]
 fn unit_tests_are_modules_under_src_tests() {
-    let root = crate::workspace_root().unwrap();
-    let files = crate::git_source_files::enumerate(
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let files = acacia_dev_support::git_source_files::enumerate(
         &root,
         ["--", "crates/*/src/*"],
         "list crate sources",

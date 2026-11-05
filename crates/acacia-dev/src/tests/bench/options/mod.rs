@@ -119,7 +119,8 @@ fn help_flags_preserve_argument_validation() {
         assert_eq!(options.regression_threshold, 5.0);
         assert_eq!(options.spread_bound, 15.0);
         assert_eq!(options.repeat, 1);
-        let options = crate::SelectionOptions::parse("bench list", &strings([flag])).unwrap();
+        let options =
+            acacia_dev_support::SelectionOptions::parse("bench list", &strings([flag])).unwrap();
         assert!(options.help);
         assert_eq!(options.selection, "all");
     }

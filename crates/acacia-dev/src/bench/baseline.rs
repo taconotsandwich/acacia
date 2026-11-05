@@ -7,7 +7,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::options::BaselineMode;
-use crate::cargo_target::cargo_target_dir;
+use acacia_dev_support::cargo_target::cargo_target_dir;
 
 #[path = "baseline/aggregation.rs"]
 mod aggregation;

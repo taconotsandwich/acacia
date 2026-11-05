@@ -97,7 +97,7 @@ struct RatchetViolation {
 
 #[test]
 fn repository_source_text_test_call_sites_do_not_grow() {
-    let root = super::workspace_root().expect("find workspace root");
+    let root = acacia_dev_support::workspace_root().expect("find workspace root");
     let actual = repository_inventory(&root).expect("inventory source-text tests");
     let violations = ratchet_violations(&actual);
 

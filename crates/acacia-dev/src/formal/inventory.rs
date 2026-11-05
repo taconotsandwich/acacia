@@ -25,7 +25,7 @@ mod reachability;
 
 #[cfg(test)]
 pub(crate) fn live_completeness_inventory() -> Result<CompletenessInventory, String> {
-    let root = crate::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     live_completeness_inventory_at_root(&root, &super::catalog::test_acceptance_summary())
 }
 

@@ -210,7 +210,7 @@ fn workspace_measurement_respects_live_ratchet() {
             "{path}::{name} is not actually over the ceiling"
         );
     }
-    let root = super::super::workspace_root().expect("find workspace root");
+    let root = acacia_dev_support::workspace_root().expect("find workspace root");
     let measurements = workspace_measurements(&root).expect("measure workspace complexity");
     let violations = violations(&measurements);
     assert!(violations.is_empty(), "{}", violations.join("\n"));

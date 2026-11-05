@@ -1,4 +1,13 @@
 #[cfg(unix)]
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Instant,
+};
+
+use super::*;
+
+#[cfg(unix)]
 fn assert_recorded_process_is_gone(pid_file: &Path) {
     let process_id = recorded_process_id(pid_file);
     // A killed descendant stays a zombie until its new parent reaps it, and
@@ -110,7 +119,7 @@ const SPAWN_FAILURE_READY_ENV: &str = "ACACIA_TEST_SPAWN_FAILURE_READY";
 #[test]
 fn spawn_failure_resets_signal_state() {
     if std::env::var_os(SPAWN_FAILURE_HELPER_ENV).is_some() {
-        let error = super::process::run_captured_command(
+        let error = run_captured_command(
             &mut Command::new("/acacia/definitely/missing/program"),
             Duration::from_secs(5),
         )
@@ -202,7 +211,7 @@ fn signal_during_spawn_is_cleaned_after_registration() {
                 Ok(())
             });
         }
-        let error = super::process::run_captured_command(&mut command, Duration::from_secs(10))
+        let error = run_captured_command(&mut command, Duration::from_secs(10))
             .expect_err("pending signal must interrupt the verifier wait");
         assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
         return;
@@ -261,8 +270,7 @@ fn termination_signal_cleans_captured_helper_descendants() {
                 CAPTURE_SIGNAL_PID_FILE_ENV,
                 std::env::var_os(CAPTURE_SIGNAL_PID_FILE_ENV).expect("helper PID file"),
             );
-        let error = super::process::run_captured_command(&mut command, Duration::from_secs(60))
-            .unwrap_err();
+        let error = run_captured_command(&mut command, Duration::from_secs(60)).unwrap_err();
         assert_eq!(error.kind(), std::io::ErrorKind::Interrupted);
         panic!("captured helper returned after termination signal");
     }
@@ -328,12 +336,10 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
                 std::env::var_os(MULTI_SIGNAL_SECOND_PID_ENV).expect("second PID file"),
             );
         std::thread::scope(|scope| {
-            let first = scope.spawn(|| {
-                super::process::run_captured_command(&mut first_command, Duration::from_secs(60))
-            });
-            let second = scope.spawn(|| {
-                super::process::run_captured_command(&mut second_command, Duration::from_secs(60))
-            });
+            let first =
+                scope.spawn(|| run_captured_command(&mut first_command, Duration::from_secs(60)));
+            let second =
+                scope.spawn(|| run_captured_command(&mut second_command, Duration::from_secs(60)));
             let first_error = first
                 .join()
                 .unwrap()
@@ -376,7 +382,10 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
         .unwrap()
         .expect("multi-process signal helper did not terminate");
     helper.mark_reaped();
-    assert!(status.success(), "multi-process signal helper failed: {status}");
+    assert!(
+        status.success(),
+        "multi-process signal helper failed: {status}"
+    );
     assert_recorded_process_is_gone(&first_pid);
     assert_recorded_process_is_gone(&second_pid);
 }
@@ -416,7 +425,7 @@ fn captured_output_is_bounded_and_drains_both_streams() {
         Err(_) => {}
     }
 
-    let output = super::process::run_captured_command(
+    let output = run_captured_command(
         &mut capture_output_test_command("large"),
         Duration::from_secs(10),
     )
@@ -426,7 +435,7 @@ fn captured_output_is_bounded_and_drains_both_streams() {
     assert!(output.stderr.windows(64).any(|window| window == [b'e'; 64]));
 
     let started = Instant::now();
-    let error = super::process::run_captured_command(
+    let error = run_captured_command(
         &mut capture_output_test_command("hang"),
         Duration::from_millis(100),
     )
@@ -443,7 +452,7 @@ fn captured_output_is_bounded_and_drains_both_streams() {
 fn normal_exit_kills_background_descendants() {
     let directory = tempfile::tempdir().unwrap();
     let pid_file = directory.path().join("descendant.pid");
-    let output = super::process::run_captured_command(
+    let output = run_captured_command(
         Command::new("/bin/sh")
             .arg("-c")
             .arg("sleep 60 & echo $! > \"$1\"")
