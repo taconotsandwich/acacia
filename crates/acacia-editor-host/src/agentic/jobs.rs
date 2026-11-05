@@ -178,6 +178,16 @@ pub(super) fn artifact_descriptor() -> AgenticToolDescriptor {
     }
 }
 
+pub(super) fn status_descriptor() -> AgenticToolDescriptor {
+    AgenticToolDescriptor {
+        name: "session.status".into(),
+        description: "Whether the session can take work now: ready is true with a project open, scripts settled and no build or import running. Reports the play and script states and the revisions expectRevision compares. Answers even while the session is busy.".into(),
+        kind: AgenticToolKind::Query,
+        input_schema: json!({"type":"object","properties":{},"additionalProperties":false}),
+        output_schema: json!({"type":"object","properties":{"ready":{"type":"boolean"},"projectOpen":{"type":"boolean"},"session":{"type":"string"},"mode":{"type":"string"},"play":{"type":"string"},"scripts":{"type":"string"},"activeJobs":{"type":"integer"},"dirty":{"type":"boolean"},"worldRevision":{"type":"integer"},"assetsRevision":{"type":"integer"}}}),
+    }
+}
+
 pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, AgenticError> {
     if !services.accepting_agentic() {
         return Err(AgenticError::new(
@@ -768,6 +778,11 @@ fn native_call(
             call.args.clone(),
             services.project_root().as_deref(),
         );
+    }
+    if call.operation == "session.status" {
+        return Ok(services
+            .agentic_board
+            .status(&services.session().borrow().snapshot()));
     }
     if call.operation == "jobs.artifact" {
         return super::job_store::read_artifact(

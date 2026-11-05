@@ -62,12 +62,7 @@ impl SessionHandle {
         &self,
         request: &EditorHostRequest,
     ) -> Option<EditorHostResponse> {
-        let project = self.read().snapshot.project_path.clone();
-        crate::agentic::answer_off_thread(
-            self.board.as_ref()?,
-            (!project.is_empty()).then(|| PathBuf::from(project)),
-            request,
-        )
+        crate::agentic::answer_off_thread(self.board.as_ref()?, &self.read().snapshot, request)
     }
 
     fn post_control(&self, request: QueuedRequest) -> Result<(), String> {

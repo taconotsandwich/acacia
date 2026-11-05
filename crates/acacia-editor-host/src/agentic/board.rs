@@ -1,4 +1,8 @@
 use super::{job_store, job_store::JobStore, Events};
+use acacia_editor::{
+    session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
+    state::EditorPanelSnapshot,
+};
 use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionTarget};
 use acacia_scripting_tools::AgenticError;
 use serde_json::{json, Value};
@@ -224,6 +228,39 @@ impl Board {
             "project":project,
             "session":self.events().id(),
             "pid":std::process::id()
+        })
+    }
+
+    /// Whether the session can take work now, and what it is doing if not. An
+    /// invocation already running does not count: it holds nothing back.
+    pub(super) fn status(&self, snapshot: &EditorPanelSnapshot) -> Value {
+        let active_jobs = snapshot
+            .jobs
+            .iter()
+            .filter(|job| {
+                matches!(
+                    job.status,
+                    EditorJobStatus::Queued | EditorJobStatus::Running
+                ) && job.kind != EditorJobKind::Custom("Agentic".into())
+            })
+            .count();
+        let scripts_settled = matches!(
+            snapshot.script_reload_state,
+            ScriptReloadState::Idle | ScriptReloadState::ReloadFailed
+        );
+        let project_open = !snapshot.project_path.is_empty();
+        let events = self.events();
+        json!({
+            "ready":project_open && scripts_settled && active_jobs == 0,
+            "projectOpen":project_open,
+            "session":events.id(),
+            "mode":self.mode(),
+            "play":format!("{:?}",snapshot.play_session_state),
+            "scripts":format!("{:?}",snapshot.script_reload_state),
+            "activeJobs":active_jobs,
+            "dirty":snapshot.is_project_dirty,
+            "worldRevision":events.world_revision(),
+            "assetsRevision":events.assets_revision()
         })
     }
 

@@ -2,6 +2,7 @@ use crate::{
     editor_services::EditorServices, managed_editor::ExtensionProvider,
     render_coordinator::tick::EditorSurfaceMetrics,
 };
+use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{
     agentic::*, routes, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
@@ -30,16 +31,21 @@ fn decode<T: DeserializeOwned>(request: &EditorHostRequest) -> Result<T, Agentic
 /// thread is. Nothing else is answered here.
 pub(crate) fn answer_off_thread(
     board: &Board,
-    project: Option<PathBuf>,
+    snapshot: &EditorPanelSnapshot,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     let operation = (request.api == "agentic.run")
         .then(|| request.arguments.get("operation")?.as_str())
         .flatten();
-    let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact"));
+    let direct = matches!(
+        operation,
+        Some("jobs.cancel" | "jobs.artifact" | "session.status")
+    );
     if !direct && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
         return None;
     }
+    let project =
+        (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
     if let Some(target) = &request.target {
         if let Err(error) = board.validate_target(project.as_deref(), target) {
             return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
@@ -52,22 +58,29 @@ pub(crate) fn answer_off_thread(
         "agentic.session" => Ok(board.session(project)),
         _ => decode::<RunArguments>(request).and_then(|args| {
             let call = args.args.unwrap_or(Value::Null);
-            if operation == Some("jobs.cancel") {
-                return jobs::cancel_call(board, call, project.as_deref());
+            match operation {
+                Some("jobs.cancel") => jobs::cancel_call(board, call, project.as_deref()),
+                Some("session.status") => {
+                    Ok(already_over("session.status", board.status(snapshot)))
+                }
+                _ => {
+                    let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
+                    job_store::read_artifact(project.as_deref(), call)
+                        .map(|page| already_over(&artifact, page))
+                }
             }
-            // A page is already bounded and belongs to no run, so it answers as a
-            // job that is already over.
-            let artifact = call["artifact"].as_str().unwrap_or_default().to_owned();
-            job_store::read_artifact(project.as_deref(), call).map(|page| {
-                json!(AgenticJob {
-                    job_id: artifact,
-                    status: AgenticJobStatus::Succeeded,
-                    cancellation_requested: false,
-                    result: Some(json!({"value":page})),
-                })
-            })
         }),
     }))
+}
+
+/// The answer of a tool that belongs to no run: nothing to wait for or observe.
+fn already_over(id: &str, value: Value) -> Value {
+    json!(AgenticJob {
+        job_id: id.to_owned(),
+        status: AgenticJobStatus::Succeeded,
+        cancellation_requested: false,
+        result: Some(json!({"value":value})),
+    })
 }
 
 pub(crate) fn dispatch(
@@ -75,8 +88,8 @@ pub(crate) fn dispatch(
     _metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    if let Some(response) =
-        answer_off_thread(&services.agentic_board, services.project_root(), request)
+    let published = services.session().borrow().snapshot_handle().read();
+    if let Some(response) = answer_off_thread(&services.agentic_board, &published.snapshot, request)
     {
         return Some(response);
     }
@@ -162,6 +175,7 @@ fn descriptors(
         .collect();
     tools.push((jobs::cancel_descriptor(), None));
     tools.push((jobs::artifact_descriptor(), None));
+    tools.push((jobs::status_descriptor(), None));
     let mut owners = services.rust_providers();
     if services.uses_managed_extensions() {
         owners.push(ExtensionProvider::CoreClr);

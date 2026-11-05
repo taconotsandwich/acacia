@@ -65,6 +65,12 @@ fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     assert_eq!(observed["job"]["cancellationRequested"], false);
     let session = exchange(&mut stream, "agentic.session", json!({}));
     assert_eq!(session["mode"], "headless");
+    let status = exchange(
+        &mut stream,
+        "agentic.run",
+        json!({"operation":"session.status"}),
+    );
+    assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
     let cancelled = exchange(
         &mut stream,
         "agentic.run",
@@ -115,5 +121,77 @@ fn cancelling_a_finished_job_only_reports_it() {
         json!({"operation":"jobs.cancel","args":{"jobId":"no-such-job"}}),
     )
     .is_success());
+    services.shutdown_with_host();
+}
+
+fn status(services: &Rc<EditorServices>) -> Value {
+    let answer = invoke(
+        services,
+        "agentic.run",
+        json!({"operation":"session.status"}),
+    );
+    assert!(answer.is_success(), "{answer:?}");
+    let job = serde_json::to_value(answer.value).unwrap();
+    assert_eq!(job["status"], "succeeded", "nothing to wait for");
+    job["result"]["value"].clone()
+}
+
+#[test]
+fn session_status_says_when_the_session_can_take_work() {
+    let services = fixture();
+    let status_of = status(&services);
+    assert_eq!(status_of["projectOpen"], false);
+    assert_eq!(status_of["ready"], false, "no project is open");
+    services.shutdown_with_host();
+
+    let project = tempfile::tempdir().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Status", project.path().display().to_string(), "Loaded");
+    state.new_world("assets/worlds/main.acacia");
+    let services = fixture_with(state);
+    let ready = status(&services);
+    assert_eq!(ready["ready"], true, "{ready}");
+    assert_eq!(ready["play"], "Stopped");
+    assert_eq!(ready["activeJobs"], 0);
+
+    // An invocation does not hold the session back, a build does.
+    let pending = invoke(
+        &services,
+        "agentic.run",
+        json!({"operation":"fixture.agentic.pending"}),
+    );
+    assert_eq!(status(&services)["ready"], true);
+    let build = services.session().borrow_mut().enqueue_job(
+        acacia_editor::session::EditorJobKind::BuildScripts,
+        "Build scripts",
+    );
+    let busy = status(&services);
+    assert_eq!(busy["ready"], false, "{busy}");
+    assert_eq!(busy["activeJobs"], 1);
+    services.session().borrow_mut().cancel_job(build);
+
+    services
+        .session()
+        .borrow_mut()
+        .set_script_reload_state(acacia_editor::session::ScriptReloadState::Reloading);
+    let reloading = status(&services);
+    assert_eq!(reloading["ready"], false, "{reloading}");
+    assert_eq!(reloading["scripts"], "Reloading");
+
+    // The revision here is the one expectRevision compares.
+    let revision = reloading["worldRevision"].clone();
+    let job = invoke(
+        &services,
+        "agentic.run",
+        json!({"operation":"jobs.cancel","args":{"jobId":serde_json::to_value(pending.value).unwrap()["jobId"]}}),
+    );
+    finish(&services, serde_json::to_value(job.value).unwrap());
+    let matched = invoke(
+        &services,
+        "agentic.run",
+        json!({"batch":[{"operation":"fixture.agentic.create","args":{"name":"Fresh"}}],"expectRevision":revision}),
+    );
+    let matched = finish(&services, serde_json::to_value(matched.value).unwrap());
+    assert_eq!(matched["status"], "succeeded", "{matched}");
     services.shutdown_with_host();
 }
