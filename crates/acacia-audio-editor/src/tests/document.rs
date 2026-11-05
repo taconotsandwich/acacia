@@ -57,6 +57,7 @@ fn every_document_type_opens_with_its_own_panel_and_falls_back_on_source() {
         "acacia.audio.audioconversionprofile",
         "acacia.audio.audiostategroup",
         "acacia.audio.audiosurfacematerial",
+        "acacia.audio.audioreflectsettings",
     ] {
         let panels = panels_for(data_type);
         assert!(panels.len() >= 2, "{data_type} has {} panels", panels.len());
