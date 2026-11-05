@@ -188,6 +188,13 @@ pub(super) fn status_descriptor() -> AgenticToolDescriptor {
     }
 }
 
+pub(super) fn read_only_refusal(operation: &str) -> AgenticError {
+    AgenticError::new(
+        "read_only",
+        format!("{operation} is not a query, and this caller may only read"),
+    )
+}
+
 pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, AgenticError> {
     if !services.accepting_agentic() {
         return Err(AgenticError::new(
@@ -204,6 +211,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     }
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;
+    let read_only = args.read_only;
     // An atomic run answers once for all its steps.
     let batch = args.batch.is_some() && !atomic;
     let calls = args.calls()?;
@@ -211,7 +219,7 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
     let calls = calls
         .into_iter()
         .map(|call| {
-            let (_, provider) = tools
+            let (tool, provider) = tools
                 .iter()
                 .find(|(tool, _)| tool.name == call.operation)
                 .ok_or_else(|| {
@@ -220,6 +228,9 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
                         format!("No operation '{}' is loaded", call.operation),
                     )
                 })?;
+            if read_only && tool.kind != AgenticToolKind::Query {
+                return Err(read_only_refusal(&call.operation));
+            }
             Ok(Call {
                 call,
                 provider: *provider,

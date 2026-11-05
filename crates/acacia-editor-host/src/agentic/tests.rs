@@ -309,6 +309,36 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
 }
 
 #[test]
+fn a_read_only_invocation_runs_queries_and_refuses_everything_else() {
+    let services = fixture();
+    let before = services.session().borrow().snapshot().nodes.len();
+    let snapshot = routes::api::HEADLESS_SNAPSHOT;
+    for arguments in [
+        json!({"operation":"fixture.agentic.create","args":{"name":"Never"},"readOnly":true}),
+        json!({"operation":routes::api::WORLD_WORLD_NODES_CREATE_NODE,"args":{"options":{"name":"Never"}},"readOnly":true}),
+        json!({"operation":"jobs.cancel","args":{"jobId":"any"},"readOnly":true}),
+        json!({"batch":[
+            {"operation":snapshot},
+            {"operation":"fixture.agentic.create","args":{"name":"Never"}}
+        ],"readOnly":true}),
+    ] {
+        let refused = invoke(&services, "agentic.run", arguments.clone());
+        assert!(!refused.is_success(), "{arguments}");
+        let value = serde_json::to_value(refused.value).unwrap();
+        assert_eq!(value["error"]["code"], "read_only", "{arguments}");
+    }
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
+    for arguments in [
+        json!({"operation":snapshot,"readOnly":true}),
+        json!({"operation":"session.status","readOnly":true}),
+    ] {
+        let allowed = invoke(&services, "agentic.run", arguments.clone());
+        assert!(allowed.is_success(), "{arguments}: {allowed:?}");
+    }
+    services.shutdown_with_host();
+}
+
+#[test]
 fn runtime_state_is_published_as_it_changes() {
     let services = fixture();
     let states = |services: &Rc<EditorServices>| -> Vec<Value> {

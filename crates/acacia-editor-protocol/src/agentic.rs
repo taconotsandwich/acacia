@@ -1,4 +1,4 @@
-use acacia_scripting_tools::{empty_arguments, AgenticCall, AgenticError};
+use acacia_scripting_tools::{AgenticCall, AgenticError, empty_arguments};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -34,6 +34,10 @@ pub struct RunArguments {
     /// Start only if the world is at this revision, the one `world.changed`
     /// reports, so an edit based on an old read cannot land on newer work.
     pub expect_revision: Option<u64>,
+    /// Refuse anything but queries. A server sends this for a caller it gave
+    /// read-only access, so the session decides by each tool's own kind.
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 impl RunArguments {
@@ -48,7 +52,7 @@ impl RunArguments {
                 return Err(AgenticError::new(
                     "invalid_arguments",
                     "Supply operation with args, or a batch of 1–128 calls",
-                ))
+                ));
             }
         };
         if calls.iter().any(|call| !call.args.is_object()) {

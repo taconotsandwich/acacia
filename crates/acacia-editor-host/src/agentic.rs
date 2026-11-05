@@ -57,8 +57,10 @@ pub(crate) fn answer_off_thread(
         }
         "agentic.session" => Ok(board.session(project)),
         _ => decode::<RunArguments>(request).and_then(|args| {
+            let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
             match operation {
+                Some("jobs.cancel") if read_only => Err(jobs::read_only_refusal("jobs.cancel")),
                 Some("jobs.cancel") => jobs::cancel_call(board, call, project.as_deref()),
                 Some("session.status") => {
                     Ok(already_over("session.status", board.status(snapshot)))
