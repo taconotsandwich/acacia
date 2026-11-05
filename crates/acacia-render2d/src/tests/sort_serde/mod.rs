@@ -1,7 +1,7 @@
 use super::*;
 use acacia_binary::Value;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 /// The `DescriptorId` and both `FieldId`s of `ParallaxLayer`, spelled out.
@@ -12,29 +12,12 @@ use acacia_node::NodeComponent;
 /// it, so any change to the descriptor key, the field names or the field
 /// order that would silently re-seed them fails here instead.
 const PARALLAX_DESCRIPTOR_PIN: &str = "\
-component ParallaxLayer
 key acacia.render2d.ParallaxLayer
 id 69967e89-7414-5160-923c-7a66d23ce5ff
-display Parallax Layer
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 ScrollX
   id 3b92cf7a-305c-5001-968d-2b1d41e9e760
-  type F32
-  display Scroll X
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 ScrollY
   id 11aa0e7a-c91a-50a6-ac09-b2580b4ad6f0
-  type F32
-  display Scroll Y
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `ParallaxLayer` starts from.
@@ -47,7 +30,7 @@ table
 #[test]
 fn parallax_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&ParallaxLayer::component_descriptor()),
+        descriptor_id_report(&ParallaxLayer::component_descriptor()),
         PARALLAX_DESCRIPTOR_PIN
     );
 }

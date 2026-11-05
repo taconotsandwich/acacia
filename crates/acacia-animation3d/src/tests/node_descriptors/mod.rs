@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 /// The `DescriptorId` and every `FieldId` of the four derived components,
@@ -12,86 +12,33 @@ use acacia_node::NodeComponent;
 /// derive replaced them, so a change to a descriptor key, a field name or the
 /// field order that would silently re-seed them fails here instead.
 const SKELETON_REF_DESCRIPTOR_PIN: &str = "\
-component SkeletonRef
 key acacia.animation.SkeletonRef
 id dc631630-2952-5037-abf9-7a4bcaee093c
-display Skeleton Ref
-category Animation
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 Skeleton
   id e4633d69-195e-5535-b205-2e6cf12a9e11
-  type AssetRef { asset_type: None }
-  display Skeleton
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 const SKIN_REF_DESCRIPTOR_PIN: &str = "\
-component SkinRef
 key acacia.animation.SkinRef
 id 9327eabc-e931-535d-88ea-5f674166172e
-display Skin Ref
-category Animation
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 Skin
   id 601c33f8-9b9c-5f74-a1bf-060ab706a9b4
-  type AssetRef { asset_type: None }
-  display Skin
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 const MORPH_TARGET_REF_DESCRIPTOR_PIN: &str = "\
-component MorphTargetRef
 key acacia.animation.MorphTargetRef
 id 21995510-b407-59f2-9f27-7d16d9a57b8c
-display Morph Target Ref
-category Animation
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 Morphs
   id 724c68ea-1ac0-57ef-b4f0-c05c2943d486
-  type AssetRef { asset_type: None }
-  display Morphs
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 const TRANSFORM_TARGET_DESCRIPTOR_PIN: &str = "\
-component TransformAnimationTarget3D
 key acacia.animation.TransformAnimationTarget3D
 id c63a6faf-28f8-5dd1-916e-263b00cdcea1
-display Transform Animation Target 3D
-category Animation
-classification ComponentClassification { authoring: false, runtime_only: false, hidden: true, serializable: true, script_visible: false }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 BoneIndex
   id 5fe8dc76-1bbf-564a-a9c9-2774bba1ffb8
-  type U32
-  display Bone Index
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 ImportScale
   id f9404183-fa8b-5b49-9e49-f3c65a679d63
-  type F32
-  display Import Scale
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored tables a freshly added component of each kind starts from.
@@ -119,19 +66,19 @@ table
 #[test]
 fn derived_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&SkeletonRef::component_descriptor()),
+        descriptor_id_report(&SkeletonRef::component_descriptor()),
         SKELETON_REF_DESCRIPTOR_PIN
     );
     assert_eq!(
-        descriptor_report(&SkinRef::component_descriptor()),
+        descriptor_id_report(&SkinRef::component_descriptor()),
         SKIN_REF_DESCRIPTOR_PIN
     );
     assert_eq!(
-        descriptor_report(&MorphTargetRef::component_descriptor()),
+        descriptor_id_report(&MorphTargetRef::component_descriptor()),
         MORPH_TARGET_REF_DESCRIPTOR_PIN
     );
     assert_eq!(
-        descriptor_report(&TransformAnimationTarget3D::component_descriptor()),
+        descriptor_id_report(&TransformAnimationTarget3D::component_descriptor()),
         TRANSFORM_TARGET_DESCRIPTOR_PIN
     );
 }

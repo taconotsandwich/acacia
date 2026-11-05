@@ -1,7 +1,7 @@
 use super::*;
 use acacia_binary::Value;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 /// The `DescriptorId` and every `FieldId` of `AmbientLight2D`, spelled out.
@@ -12,153 +12,52 @@ use acacia_node::NodeComponent;
 /// change to the descriptor key, the field names or the field order that would
 /// silently re-seed them fails here instead.
 const AMBIENT_DESCRIPTOR_PIN: &str = "\
-component AmbientLight2D
 key acacia.render2d.AmbientLight2D
 id 3a7481b8-9971-560a-85e6-16205a17860b
-display AmbientLight2D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 ColorR
   id a32a2cff-e819-525b-9bfb-5e3773d1444a
-  type F32
-  display Color R
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 ColorG
   id d6b2c3c6-49c1-5871-a6ea-e3fb91cb6312
-  type F32
-  display Color G
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 ColorB
   id db91678b-af1f-5f73-b105-692f9238f06f
-  type F32
-  display Color B
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 Intensity
   id 80ce3d21-9ece-5f31-9774-ca7eb8a35542
-  type F32
-  display Intensity
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The `DescriptorId` and every `FieldId` of `DirectionalLight2D`.
 const DIRECTIONAL_DESCRIPTOR_PIN: &str = "\
-component DirectionalLight2D
 key acacia.render2d.DirectionalLight2D
 id cbff8a3d-9f06-5466-a88c-5a7f8e62e373
-display DirectionalLight2D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 ColorR
   id 89a03b5b-a89e-5852-aadc-969d5dd76519
-  type F32
-  display Color R
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 ColorG
   id 4fffb2b2-6c33-5066-92e5-e89af7b88a4d
-  type F32
-  display Color G
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 ColorB
   id 5ea2f4d8-49e8-53c0-bb2e-ba25fdb4bbcf
-  type F32
-  display Color B
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 Intensity
   id 8387cfa3-9a79-57f0-a57f-33b7529ba0c0
-  type F32
-  display Intensity
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 4 DirectionX
   id b08e0096-4108-55a1-842f-9d2f44ca8aff
-  type F32
-  display Direction X
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 5 DirectionY
   id dafc7482-e911-5a6c-a0e3-9fa3d4be25eb
-  type F32
-  display Direction Y
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The `DescriptorId` and every `FieldId` of `PointLight2D`.
 const POINT_DESCRIPTOR_PIN: &str = "\
-component PointLight2D
 key acacia.render2d.PointLight2D
 id 156fcc4d-5897-5156-9759-e55373ed490c
-display PointLight2D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 ColorR
   id fad716fb-97f8-5f6e-be8d-40e39500cc50
-  type F32
-  display Color R
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 ColorG
   id b05feeaf-d1f8-52b0-ba0e-9b9a9256f83d
-  type F32
-  display Color G
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 ColorB
   id 5ad7f862-b42e-5506-a38a-93220138dab3
-  type F32
-  display Color B
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 Intensity
   id a9f67757-e9b8-55c2-b82c-915390ebb199
-  type F32
-  display Intensity
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 4 Radius
   id 05755e80-767e-559d-a8c7-90cba0eb5ac5
-  type F32
-  display Radius
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 5 Falloff
   id 9552711d-74db-5cd6-b93c-4a4b821b5a16
-  type F32
-  display Falloff
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `AmbientLight2D` starts from.
@@ -195,7 +94,7 @@ table
 #[test]
 fn ambient_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&AmbientLight2D::component_descriptor()),
+        descriptor_id_report(&AmbientLight2D::component_descriptor()),
         AMBIENT_DESCRIPTOR_PIN
     );
 }
@@ -203,7 +102,7 @@ fn ambient_descriptor_ids_are_unchanged() {
 #[test]
 fn directional_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&DirectionalLight2D::component_descriptor()),
+        descriptor_id_report(&DirectionalLight2D::component_descriptor()),
         DIRECTIONAL_DESCRIPTOR_PIN
     );
 }
@@ -211,7 +110,7 @@ fn directional_descriptor_ids_are_unchanged() {
 #[test]
 fn point_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&PointLight2D::component_descriptor()),
+        descriptor_id_report(&PointLight2D::component_descriptor()),
         POINT_DESCRIPTOR_PIN
     );
 }

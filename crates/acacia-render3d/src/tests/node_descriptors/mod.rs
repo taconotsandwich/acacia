@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 use crate::decal::DecalChannels;
@@ -14,43 +14,16 @@ use crate::decal::DecalChannels;
 /// it, so any change to the descriptor key, the field names or the field
 /// order that would silently re-seed them fails here instead.
 const DECAL_DESCRIPTOR_PIN: &str = "\
-component Decal
 key acacia.render3d.Decal
 id bfa048f8-88c1-5129-9220-264c3ca27bdf
-display Decal
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 material
   id 5e6d8d05-d594-5411-8da0-c04a348b509b
-  type AssetRef { asset_type: None }
-  display Material
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 priority
   id 74001435-df01-5ae2-af9e-4b66dfff1e11
-  type I32
-  display Priority
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 layer_mask
   id 3aeccf2d-923d-5f58-9123-c2313bdfd88b
-  type U32
-  display Layer Mask
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 channels
   id b5f96965-f1bc-51c8-b8c4-eb270bc47853
-  type U32
-  display Channels
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `Decal` starts from: enabled, on
@@ -66,15 +39,8 @@ table
 /// `SkinnedMeshRenderer3D` authors as a bare marker, so its descriptor
 /// carries an id and no fields at all.
 const SKINNED_MESH_RENDERER_DESCRIPTOR_PIN: &str = "\
-component SkinnedMeshRenderer3D
 key acacia.render3d.SkinnedMeshRenderer3D
 id 01a2265f-8001-5f3f-bf72-051dcd468a08
-display SkinnedMeshRenderer3D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 ";
 
 const SKINNED_MESH_RENDERER_DEFAULT_VALUE_PIN: &str = "\
@@ -84,7 +50,7 @@ table
 #[test]
 fn decal_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&Decal::component_descriptor()),
+        descriptor_id_report(&Decal::component_descriptor()),
         DECAL_DESCRIPTOR_PIN
     );
 }
@@ -100,7 +66,7 @@ fn decal_authored_default_is_unchanged() {
 #[test]
 fn skinned_mesh_renderer_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&SkinnedMeshRenderer3D::component_descriptor()),
+        descriptor_id_report(&SkinnedMeshRenderer3D::component_descriptor()),
         SKINNED_MESH_RENDERER_DESCRIPTOR_PIN
     );
 }

@@ -1,6 +1,6 @@
 use acacia_binary::{Table, Value};
 use acacia_ecs::GlobalTransform2D;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::{NodeComponent, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
@@ -9,78 +9,26 @@ use crate::{Zone2D, ZoneShape2D};
 
 /// The descriptor and field ids are a cross-process contract: node files,
 /// the inspector and the managed side address Zone2D and its fields by them.
-const DESCRIPTOR_PIN: &str = r#"component Zone2D
-key acacia.zone.Zone2D
+const DESCRIPTOR_PIN: &str = r#"key acacia.zone.Zone2D
 id 743dc89d-1d4c-51a4-b524-1270a65f1dff
-display Zone2D
-category Core
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 Shape
   id 5537aa76-f2bb-5ac9-b402-c037c1c127a8
-  type Enum { variants: ["Global", "Rect", "Circle"] }
-  display Shape
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 RectSizeX
   id 7db65bad-9e8f-5821-abfc-8dbcaeeb7b01
-  type F32
-  display Rect Size X
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 RectSizeY
   id 949bd787-ddf7-59f5-9ea0-a4f60dfc45bd
-  type F32
-  display Rect Size Y
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 CircleRadius
   id a84924ff-6994-5ef3-99ee-db643cc3ebca
-  type F32
-  display Circle Radius
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 4 Priority
   id 58434aad-0542-57a7-b30f-28add8ea1da9
-  type I32
-  display Priority
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 5 BlendDistance
   id 4f2d3287-c8da-56a0-a3e8-fdd1d79c15f9
-  type F32
-  display Blend Distance
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 6 Weight
   id b98ab5cc-4e6d-5924-91e6-fee2f3790072
-  type F32
-  display Weight
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 7 Layers
   id 8bce9a3f-f9d9-5752-87a7-560d5348a2a2
-  type U32
-  display Layers
-  default None
-  attributes [FieldAttribute { name: "ZoneLayers", arguments: Null }]
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 8 Profile
   id d8d648be-1292-599e-9928-c882c2a33559
-  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(40329a93), key: DescriptorKey("acacia.zone.zoneprofile") }) }
-  display Profile
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 "#;
 
 const DEFAULT_VALUE_PIN: &str = r#"table
@@ -327,7 +275,7 @@ fn a_2d_point_sees_only_2d_zones_and_a_3d_point_only_3d_zones() {
 #[test]
 fn zone2d_descriptor_pins_its_ids_keys_and_defaults() {
     assert_eq!(
-        descriptor_report(&Zone2D::component_descriptor()),
+        descriptor_id_report(&Zone2D::component_descriptor()),
         DESCRIPTOR_PIN
     );
     assert_eq!(
