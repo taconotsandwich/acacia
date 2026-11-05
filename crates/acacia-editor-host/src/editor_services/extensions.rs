@@ -160,7 +160,8 @@ impl EditorServices {
         self.pending_extension_reload.borrow_mut().take()
     }
 
-    pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), String> {
+    pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        self.add_native_commands(&mut loaded);
         let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()
             .map_err(|error| error.to_string())?;
@@ -246,6 +247,7 @@ impl EditorServices {
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
+            ExtensionProvider::Native => self.native_command_available(id),
             provider => {
                 if let Some(editor) = self.rust_editor(provider)
                     && editor.call("hasCommand", id.into())?.as_bool() == Some(true)
@@ -279,6 +281,7 @@ impl EditorServices {
                 ExtensionProvider::CoreClr => {
                     crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
                 }
+                ExtensionProvider::Native => self.run_native_command(id),
                 provider => self
                     .call_rust_editor(provider, "command", id.into())
                     .map(|_| ()),

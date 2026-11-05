@@ -16,14 +16,17 @@ use super::*;
 #[repr(C)]
 struct ProbeV1 {
     record: extern "C" fn(*const c_char),
+    report: extern "C" fn(*const c_char),
     refuse_load: extern "C" fn() -> bool,
 }
 
 static PROBE: ProbeV1 = ProbeV1 {
     record,
+    report,
     refuse_load,
 };
 static EVENTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static REPORTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static REFUSE: AtomicBool = AtomicBool::new(false);
 static GATE: Mutex<()> = Mutex::new(());
 
@@ -31,6 +34,12 @@ extern "C" fn record(event: *const c_char) {
     // SAFETY: the fixture passes a NUL-terminated string literal.
     let event = unsafe { CStr::from_ptr(event) }.to_string_lossy();
     EVENTS.lock().unwrap().push(event.into_owned());
+}
+
+extern "C" fn report(message: *const c_char) {
+    // SAFETY: the fixture passes a NUL-terminated string that outlives this call.
+    let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
+    REPORTS.lock().unwrap().push(message.into_owned());
 }
 
 extern "C" fn refuse_load() -> bool {
@@ -77,6 +86,7 @@ impl Fixture {
         let gate = GATE.lock().unwrap_or_else(|error| error.into_inner());
         acacia_dylib::register_service(c"acacia.test_probe", 1, &PROBE);
         EVENTS.lock().unwrap().clear();
+        REPORTS.lock().unwrap().clear();
         REFUSE.store(false, Ordering::Relaxed);
         Self {
             directory: tempfile::tempdir().unwrap(),
@@ -95,6 +105,10 @@ impl Fixture {
 
     fn events(&self) -> Vec<String> {
         std::mem::take(&mut *EVENTS.lock().unwrap())
+    }
+
+    fn reports(&self) -> Vec<String> {
+        std::mem::take(&mut *REPORTS.lock().unwrap())
     }
 
     /// A project with `sample` opted in, opened in `services`.
@@ -272,4 +286,160 @@ fn an_image_of_other_plugins_is_reported_and_its_plugins_stop() {
     let console = native_plugin_console(&services);
     assert_eq!(console.len(), 1);
     assert!(console[0].contains("rebuild"), "{console:?}");
+}
+
+#[test]
+fn a_plugin_registers_during_load_and_calls_the_editor_from_its_command() {
+    let fixture = Fixture::new();
+    let (project, services) = fixture.project();
+    publish(&project, &fixture.generation("only"));
+
+    {
+        let _host = services.extension_scope();
+        services.replace_native_plugins();
+    }
+    services
+        .install_extensions(LoadedEditorDeclarations::default())
+        .unwrap();
+
+    assert_eq!(
+        fixture.reports(),
+        [
+            "call in load status=-1",
+            "unknown event status=-1",
+            "duplicate command status=-1",
+        ]
+    );
+    assert!(
+        services
+            .managed_editor
+            .borrow()
+            .menu_items
+            .iter()
+            .any(|item| item.path == "Fixture/Native Ping"
+                && item.command_id == "fixture.native.ping")
+    );
+
+    services
+        .execute_extension_command("fixture.native.ping")
+        .unwrap();
+
+    let reports = fixture.reports();
+    assert_eq!(reports.len(), 5, "{reports:?}");
+    assert_eq!(reports[0], "ping user=7");
+    assert!(
+        reports[1].starts_with("call status=0 {") && reports[1].contains("\"state\""),
+        "{reports:?}"
+    );
+    assert_eq!(reports[2], "unknown api status=-1");
+    assert_eq!(reports[3], "late subscribe status=-1");
+    assert_eq!(reports[4], "off-thread call status=-1");
+
+    services.stop_native_plugins();
+    assert_eq!(fixture.reports(), ["call in unload status=-1"]);
+    assert!(
+        services
+            .execute_extension_command("fixture.native.ping")
+            .unwrap_err()
+            .contains("has unloaded")
+    );
+}
+
+#[test]
+fn a_plugin_hears_the_events_it_subscribed_to_until_it_unloads() {
+    let fixture = Fixture::new();
+    let (project, services) = fixture.project();
+    publish(&project, &fixture.generation("only"));
+    let change_selection = || {
+        let _host = services.extension_scope();
+        assert!(services.session().borrow_mut().create_node().is_success());
+        services.deliver_editor_events();
+        services.deliver_editor_events();
+    };
+
+    services.replace_native_plugins();
+    services
+        .install_extensions(LoadedEditorDeclarations::default())
+        .unwrap();
+    fixture.reports();
+
+    change_selection();
+    let reports = fixture.reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(
+        reports[0].starts_with("event user=5 ") && reports[0].contains("selectionChanged"),
+        "{reports:?}"
+    );
+
+    services.shutdown_extensions();
+    fixture.reports();
+    change_selection();
+    assert_eq!(fixture.reports(), Vec::<String>::new());
+}
+
+#[test]
+fn a_command_that_clashes_with_editor_code_is_reported_and_left_out() {
+    let fixture = Fixture::new();
+    let (project, services) = fixture.project();
+    publish(&project, &fixture.generation("only"));
+    services.replace_native_plugins();
+    let document = crate::managed_editor::ManagedEditorDeclarations {
+        commands: vec![acacia_script_manifest::editor::CommandDeclaration {
+            id: "fixture.native.ping".to_owned(),
+            display_name: "Taken".to_owned(),
+            category: "Fixture".to_owned(),
+            description: String::new(),
+        }],
+        ..Default::default()
+    };
+
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::Rust,
+        ))
+        .unwrap();
+
+    assert_eq!(
+        services
+            .extension_invocations
+            .borrow()
+            .command("fixture.native.ping"),
+        Ok(ExtensionProvider::Rust)
+    );
+    let console = native_plugin_console(&services);
+    assert_eq!(console.len(), 1, "{console:?}");
+    assert!(console[0].contains("fixture.native.ping"), "{console:?}");
+    fixture.reports();
+}
+
+#[test]
+fn a_reload_keeps_what_an_unchanged_plugin_registered() {
+    let fixture = Fixture::new();
+    let (project, services) = fixture.project();
+    publish(&project, &fixture.generation("only"));
+
+    for _ in 0..2 {
+        services.replace_native_plugins();
+        services
+            .install_extensions(LoadedEditorDeclarations::default())
+            .unwrap();
+    }
+
+    assert_eq!(fixture.events(), ["load"]);
+    services
+        .execute_extension_command("fixture.native.ping")
+        .unwrap();
+    assert_eq!(
+        services
+            .managed_editor
+            .borrow()
+            .commands
+            .iter()
+            .filter(|command| command.id == "fixture.native.ping")
+            .count(),
+        1
+    );
+    assert_eq!(native_plugin_console(&services), Vec::<String>::new());
+    fixture.reports();
 }

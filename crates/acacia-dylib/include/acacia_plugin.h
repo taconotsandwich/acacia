@@ -34,7 +34,9 @@
  * ACACIA_PLUGIN_OK refuses the plugin, reporting what it last gave set_error. A
  * refused plugin gets no unload. unload runs once, when nothing can reach the
  * library any more, just before it closes. During a hot reload, the new image's
- * load runs before the old image's unload.
+ * load runs before the old image's unload. In the editor process the old image's
+ * unload runs first, and a plugin whose library did not change keeps running
+ * through the reload.
  */
 
 #ifndef ACACIA_PLUGIN_H
@@ -98,6 +100,37 @@ typedef struct acacia_profiler_v1 {
     void (*begin_scope)(const char* name);
     void (*end_scope)(void);
 } acacia_profiler_v1;
+
+/* The editor service, version 1. Only the editor process offers it, for plugins
+ * that set editor = true, so a plugin that also runs in a game finds NULL there.
+ * Each call returns ACACIA_PLUGIN_OK or ACACIA_EDITOR_FAILED, and works only on
+ * the editor's main thread. */
+#define ACACIA_EDITOR_SERVICE "acacia.editor"
+#define ACACIA_EDITOR_FAILED (-1)
+
+typedef void (*acacia_editor_event_fn)(const char* event_json, void* user);
+typedef void (*acacia_editor_command_fn)(void* user);
+
+typedef struct acacia_editor_v1 {
+    /* During load only. Calls callback with every event of kind, as JSON valid
+     * during the call, until the plugin unloads. The kinds are playModeChanged,
+     * worldChanged, hierarchyChanged, selectionChanged, undoChanged,
+     * terrain2dPointSelectionChanged, tilemap3dBrushChanged, buildStarted,
+     * buildFinished and assetsChanged. A failure reports why through set_error. */
+    int32_t (*subscribe)(const char* kind, acacia_editor_event_fn callback, void* user);
+    /* During load only. Adds a command, with a menu item when menu_path is not
+     * NULL. A failure reports why through set_error. */
+    int32_t (*add_command)(
+        const char* id,
+        const char* menu_path,
+        acacia_editor_command_fn run,
+        void* user);
+    /* From an event or a command, not during load or unload. Calls an editor API
+     * with a JSON object of arguments, or NULL for none. out_json receives the
+     * result as JSON or, on failure, the reason, valid until the next call on this
+     * thread. */
+    int32_t (*call)(const char* api, const char* arguments_json, const char** out_json);
+} acacia_editor_v1;
 
 typedef struct acacia_plugin_export {
     const char* name;

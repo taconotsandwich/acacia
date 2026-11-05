@@ -7,6 +7,12 @@ use acacia_editor::state::ConsoleEntry;
 use acacia_project::native_plugins::editor_native::{EditorNativeImage, EditorNativePlugin};
 
 use super::EditorServices;
+use crate::managed_editor::{ExtensionProvider, LoadedEditorDeclarations};
+
+mod editor_service;
+
+pub(crate) use editor_service::PluginCallbacks;
+use editor_service::{LifecycleScope, offer};
 
 struct RunningPlugin {
     /// The name the plugin declares, which the registry knows it by.
@@ -19,6 +25,7 @@ struct RunningPlugin {
 pub(crate) struct NativePlugins {
     registry: FunctionRegistry,
     running: BTreeMap<String, RunningPlugin>,
+    callbacks: PluginCallbacks,
 }
 
 impl NativePlugins {
@@ -29,6 +36,7 @@ impl NativePlugins {
     /// Each library in `wanted` loads as trusted code: it must be one of the open
     /// project's own plugins, as its [`EditorNativeImage`] names them.
     pub(crate) fn replace(&mut self, wanted: &[EditorNativePlugin]) -> Vec<String> {
+        offer();
         let mut failures = Vec::new();
         let retired: Vec<String> = self
             .running
@@ -45,6 +53,9 @@ impl NativePlugins {
             let Some(plugin) = self.running.remove(&key) else {
                 continue;
             };
+            // Nothing can reach the plugin once its `unload` runs.
+            self.callbacks.forget(&key);
+            let _unloading = LifecycleScope::unloading();
             if let Err(error) = self.registry.unload(&plugin.name) {
                 failures.push(format!("The native plugin '{key}' did not unload: {error}"));
             }
@@ -53,6 +64,7 @@ impl NativePlugins {
             if self.running.contains_key(&plugin.key) {
                 continue;
             }
+            let _loading = LifecycleScope::loading(&plugin.key, &self.callbacks);
             // SAFETY: `wanted` names the open project's own plugins (see the doc
             // above), which the editor trusts as it trusts the project's editor
             // scripts.
@@ -66,13 +78,20 @@ impl NativePlugins {
                         },
                     );
                 }
-                Err(error) => failures.push(format!(
-                    "The native plugin '{}' did not load: {error}",
-                    plugin.key
-                )),
+                Err(error) => {
+                    self.callbacks.forget(&plugin.key);
+                    failures.push(format!(
+                        "The native plugin '{}' did not load: {error}",
+                        plugin.key
+                    ));
+                }
             }
         }
         failures
+    }
+
+    pub(crate) fn callbacks(&self) -> PluginCallbacks {
+        self.callbacks.clone()
     }
 
     /// The running plugins' project keys and libraries.
@@ -105,6 +124,42 @@ impl EditorServices {
 
     pub(super) fn stop_native_plugins(&self) {
         self.apply_native_plugins(&[]);
+    }
+
+    /// Add the commands the running plugins registered. One that clashes with other
+    /// editor code is reported and left out, and the rest still install: the new
+    /// code is already running by now, so a clash cannot bring the old code back.
+    pub(super) fn add_native_commands(&self, loaded: &mut LoadedEditorDeclarations) {
+        for document in self.native_plugins.borrow().callbacks.command_documents() {
+            let native =
+                LoadedEditorDeclarations::from_provider(document, ExtensionProvider::Native);
+            if let Err(error) = loaded.append(native, "editor extensions", "native plugins") {
+                self.report_native_plugin_failure(format!(
+                    "A native plugin's command was left out: {error}"
+                ));
+            }
+        }
+    }
+
+    pub(super) fn native_command_available(&self, id: &str) -> Result<(), String> {
+        if self.native_plugins.borrow().callbacks.has_command(id) {
+            Ok(())
+        } else {
+            Err(format!(
+                "The native plugin that added the editor command '{id}' has unloaded."
+            ))
+        }
+    }
+
+    pub(super) fn run_native_command(&self, id: &str) -> Result<(), String> {
+        let callbacks = self.native_plugins.borrow().callbacks();
+        if callbacks.run(id) {
+            Ok(())
+        } else {
+            Err(format!(
+                "The native plugin that added the editor command '{id}' has unloaded."
+            ))
+        }
     }
 
     fn apply_native_plugins(&self, wanted: &[EditorNativePlugin]) {

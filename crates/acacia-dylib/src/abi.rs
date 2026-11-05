@@ -54,6 +54,49 @@ pub struct ProfilerV1 {
     pub end_scope: unsafe extern "C" fn(),
 }
 
+/// The editor service's name. Only the editor process offers it, at version 1, so
+/// a plugin that also runs in a game finds no such service there.
+pub const EDITOR_SERVICE: &CStr = c"acacia.editor";
+
+/// What the [`EditorV1`] calls return when they fail.
+pub const EDITOR_FAILED: i32 = -1;
+
+/// Told about one editor event, as JSON valid during the call.
+pub type EditorEventFn = unsafe extern "C" fn(event_json: *const c_char, user: *mut c_void);
+
+/// Runs one command the plugin added.
+pub type EditorCommandFn = unsafe extern "C" fn(user: *mut c_void);
+
+/// The table behind [`EDITOR_SERVICE`]. Each call returns [`PLUGIN_OK`] or
+/// [`EDITOR_FAILED`], and works only on the editor's main thread.
+#[repr(C)]
+pub struct EditorV1 {
+    /// During `load` only. Calls `callback` for every event of `kind`, until the
+    /// plugin unloads. A failure reports why through the host's `set_error`.
+    pub subscribe: unsafe extern "C" fn(
+        kind: *const c_char,
+        callback: Option<EditorEventFn>,
+        user: *mut c_void,
+    ) -> i32,
+    /// During `load` only. Adds a command, with a menu item when `menu_path` is
+    /// not null. A failure reports why through the host's `set_error`.
+    pub add_command: unsafe extern "C" fn(
+        id: *const c_char,
+        menu_path: *const c_char,
+        run: Option<EditorCommandFn>,
+        user: *mut c_void,
+    ) -> i32,
+    /// From an event or a command, not during `load` or `unload`. Calls an editor
+    /// API with a JSON object of arguments, or null for none. `out_json` receives
+    /// the result as JSON or, on failure, the reason, valid until the next `call`
+    /// on this thread.
+    pub call: unsafe extern "C" fn(
+        api: *const c_char,
+        arguments_json: *const c_char,
+        out_json: *mut *const c_char,
+    ) -> i32,
+}
+
 /// A function a plugin exports by name.
 #[repr(C)]
 pub struct PluginExport {

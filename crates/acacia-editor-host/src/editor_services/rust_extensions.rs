@@ -20,7 +20,7 @@ impl EditorServices {
     /// The running Rust code behind `provider`.
     pub(crate) fn rust_editor(&self, provider: ExtensionProvider) -> Option<RustEditor> {
         match provider {
-            ExtensionProvider::CoreClr => None,
+            ExtensionProvider::CoreClr | ExtensionProvider::Native => None,
             ExtensionProvider::Rust => self.rust_editor.borrow().clone().map(RustEditor::Image),
             ExtensionProvider::Linked => self
                 .linked_editor
@@ -266,9 +266,10 @@ impl EditorServices {
                 .into_iter()
                 .filter_map(|provider| self.rust_editor(provider))
                 .collect(),
+            native: self.native_plugins.borrow().callbacks(),
             session: Rc::downgrade(&self.session),
         };
-        if code.coreclr || !code.rust.is_empty() {
+        if code.coreclr || !code.rust.is_empty() || code.native.has_subscriptions() {
             self.editor_events
                 .connect(Rc::new(code), &self.session.borrow());
         } else {
@@ -281,6 +282,7 @@ struct ExtensionEditorCode {
     coreclr: bool,
     /// The running Rust code, package editors first.
     rust: Vec<RustEditor>,
+    native: super::native_plugins::PluginCallbacks,
     session: Weak<RefCell<acacia_editor::session::EditorSession>>,
 }
 
@@ -372,6 +374,7 @@ impl EditorCode for ExtensionEditorCode {
     }
 
     fn raise(&self, event: &EditorEvent) -> Result<(), String> {
+        self.native.raise(event);
         let failures = self.collect(
             || {
                 #[cfg(all(
