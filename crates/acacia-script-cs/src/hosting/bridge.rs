@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::abi::ManagedHostKind;
-use super::hostfxr::{discover_hostfxr, Hostfxr};
+use super::hostfxr::{Hostfxr, discover_hostfxr};
 use super::runtime::{CoreClrRuntime, ScriptingError};
 use crate::data_dispatch::DataDispatcher;
 use crate::dispatch::ScriptDispatcher;

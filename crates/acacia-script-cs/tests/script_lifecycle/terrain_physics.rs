@@ -3,7 +3,7 @@
 //! every tile collider, not defaults of the managed wrapper.
 
 use super::super::{build_and_get_paths, setup_world_with_fixture_dispatcher, shared_host};
-use super::{spawn_terrain_root, terrain_data, ProbeExports};
+use super::{ProbeExports, spawn_terrain_root, terrain_data};
 use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
 use glam::{UVec2, Vec2};
 

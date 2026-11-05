@@ -1,4 +1,4 @@
-use super::abi::{validate_managed_abi, ManagedHostKind};
+use super::abi::{ManagedHostKind, validate_managed_abi};
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
@@ -31,7 +31,8 @@ fn managed_bootstrap_error(rc: i32) -> ScriptingError {
         .filter(|detail| !detail.is_empty());
     match detail {
         Some(detail) => {
-            std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
             ScriptingError::ManagedLoadFailed(detail)
         }
         None => ScriptingError::LoadFailed(rc),

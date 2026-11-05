@@ -14,9 +14,9 @@ pub use document::{
     Slice, SliceKey, Tag, TagDirection, TilemapCel, TilemapCell, Tileset, UserData,
 };
 pub use error::AsepriteError;
-pub use importer::{AsepriteImporter, ASEPRITE_IMPORTER_ALGORITHM};
+pub use importer::{ASEPRITE_IMPORTER_ALGORITHM, AsepriteImporter};
 pub use reader::decode_document;
 pub use settings::{
-    aseprite_import_settings_schema, AsepriteImportSettings, TextureColorSpace, TextureFilter,
-    TextureWrap,
+    AsepriteImportSettings, TextureColorSpace, TextureFilter, TextureWrap,
+    aseprite_import_settings_schema,
 };

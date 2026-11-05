@@ -3,7 +3,7 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
 use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
-use acacia_script_cs::hosting::abi::{ManagedHostKind, MANAGED_ABI_V1};
+use acacia_script_cs::hosting::abi::{MANAGED_ABI_V1, ManagedHostKind};
 use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -112,7 +112,8 @@ struct ScopedEnvironmentVariable {
 impl ScopedEnvironmentVariable {
     fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
         let previous = std::env::var_os(name);
-        std::env::set_var(name, value);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, value) };
         Self { name, previous }
     }
 }
@@ -120,9 +121,11 @@ impl ScopedEnvironmentVariable {
 impl Drop for ScopedEnvironmentVariable {
     fn drop(&mut self) {
         if let Some(previous) = &self.previous {
-            std::env::set_var(self.name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(self.name, previous) };
         } else {
-            std::env::remove_var(self.name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(self.name) };
         }
     }
 }

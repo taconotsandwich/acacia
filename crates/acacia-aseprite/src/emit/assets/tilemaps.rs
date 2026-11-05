@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
-    bake_atex_texture, target_texture_format, AtexBakeOptions,
+    AtexBakeOptions, bake_atex_texture, target_texture_format,
 };
 use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_render2d::Rect2;
-use acacia_tilemap::tileset::{StoredTileDef, StoredTileset};
 use acacia_tilemap::TileData;
+use acacia_tilemap::tileset::{StoredTileDef, StoredTileset};
 use glam::Vec2;
 
 use super::{input_color_space, sprite_common, write_file};

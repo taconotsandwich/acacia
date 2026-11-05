@@ -23,7 +23,7 @@ impl NativeAotRuntime {
         // runtime build. Referencing them would leave the final app link with
         // undefined symbols. They stay `None` -- exactly the state the `dlopen`
         // loader produces when a managed build omits the pair.
-        extern "C" {
+        unsafe extern "C" {
             fn acacia_managed_init();
             fn acacia_managed_version();
             fn managed_script_dispatch_packet();

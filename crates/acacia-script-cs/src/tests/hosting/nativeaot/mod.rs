@@ -6,16 +6,20 @@ unsafe extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
 
 #[test]
 fn bootstrap_failure_reports_managed_exception_text_once() {
-    std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
     assert!(matches!(
         managed_bootstrap_error(-1),
         ScriptingError::LoadFailed(-1)
     ));
 
-    std::env::set_var(
-        "ACACIA_MANAGED_BOOTSTRAP_ERROR",
-        "  System.TypeInitializationException: registration failed\n   at Register()  ",
-    );
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe {
+        std::env::set_var(
+            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
+            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        )
+    };
     assert!(matches!(
         managed_bootstrap_error(-1),
         ScriptingError::ManagedLoadFailed(detail)

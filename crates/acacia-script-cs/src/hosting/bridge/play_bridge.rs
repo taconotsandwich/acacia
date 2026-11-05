@@ -1,8 +1,8 @@
 use std::path::Path;
 
+use super::CoreClrHost;
 use super::callback::{require_managed_abi, resolve_callback};
 use super::managed_types;
-use super::CoreClrHost;
 use crate::dispatch::{
     ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
     ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,

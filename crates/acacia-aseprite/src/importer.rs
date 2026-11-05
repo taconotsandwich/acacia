@@ -8,7 +8,7 @@ use acacia_asset::{
 
 use crate::emit::emit_import;
 use crate::external::{collect_external_inputs, resolve_external_tilesets};
-use crate::{decode_document, AsepriteError, AsepriteImportSettings};
+use crate::{AsepriteError, AsepriteImportSettings, decode_document};
 
 pub const ASEPRITE_IMPORTER_ALGORITHM: &str =
     "aseprite-native-acaciadata-straight-mips-aligned-base-cell-bounds";

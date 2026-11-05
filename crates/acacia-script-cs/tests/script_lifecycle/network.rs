@@ -6,9 +6,9 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_net::core::net::ConnectionId;
 use acacia_net::replication::script::discover_world_script_replication_catalog;
 use acacia_net::replication::{
-    decode_ecs_ir_message, EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication,
-    EcsIrSnapshotBatch, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole,
-    ReplicationBridgeSession, ScriptReplicationCatalog,
+    EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch,
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession,
+    ScriptReplicationCatalog, decode_ecs_ir_message,
 };
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
 use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
@@ -122,12 +122,14 @@ fn fixture(
     let fields =
         acacia_scripting_core::field_map::load_named_field_map(&woven_metadata_dir(assembly))
             .unwrap();
-    assert!(fields
-        .get_by_name(ACTOR)
-        .unwrap()
-        .fields
-        .iter()
-        .any(|field| field.replication.replicated));
+    assert!(
+        fields
+            .get_by_name(ACTOR)
+            .unwrap()
+            .fields
+            .iter()
+            .any(|field| field.replication.replicated)
+    );
     let actor_fields = fields.get_by_name(ACTOR).unwrap().clone();
     let mut selected_fields = FieldMapResource::from_entries(vec![actor_fields]);
     selected_fields.register_name(ACTOR.to_owned(), managed_script_type_id(ACTOR).0);

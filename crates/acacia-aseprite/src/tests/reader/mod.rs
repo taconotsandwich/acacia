@@ -1,7 +1,7 @@
 use super::*;
 use crate::{CelContent, ColorProfile, LayerKind, TagDirection};
-use flate2::write::ZlibEncoder;
 use flate2::Compression;
+use flate2::write::ZlibEncoder;
 use std::io::Write;
 
 #[test]

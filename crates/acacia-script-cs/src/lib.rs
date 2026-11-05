@@ -12,18 +12,18 @@ pub use acacia_scripting_core::time;
 pub use acacia_scripting_core::types;
 
 // Key type re-exports (these were in the old lib.rs)
-pub use acacia_scripting_core::acacia_ffi_main_program_marker;
-pub use acacia_scripting_core::types::*;
 pub use acacia_scripting_core::ScriptDispatcher;
 pub use acacia_scripting_core::StatusCode;
+pub use acacia_scripting_core::acacia_ffi_main_program_marker;
+pub use acacia_scripting_core::types::*;
 pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
 
 // --- Domain FFI re-exports ---
+pub use acacia_scripting_ffi::ScriptingPlugin;
 pub use acacia_scripting_ffi::domain_commands;
 pub use acacia_scripting_ffi::plugin;
 pub use acacia_scripting_ffi::reconcile_managed_lifecycle_graph;
 pub use acacia_scripting_ffi::systems;
-pub use acacia_scripting_ffi::ScriptingPlugin;
 
 // --- Unified ffi module merging all 3 sub-crates ---
 pub mod ffi {

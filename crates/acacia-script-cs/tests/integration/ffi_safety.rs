@@ -197,7 +197,7 @@ fn get_component_dead_entity() {
 #[test]
 #[cfg(feature = "dotnet")]
 fn hot_reload_non_serializable() {
-    use acacia_script_cs::hosting::reload::{full_reload, ReloadCallbacks};
+    use acacia_script_cs::hosting::reload::{ReloadCallbacks, full_reload};
 
     unsafe extern "C" fn mock_prepare() -> i32 {
         0

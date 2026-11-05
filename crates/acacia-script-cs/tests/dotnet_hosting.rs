@@ -5,7 +5,7 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
-use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr};
+use acacia_script_cs::hosting::hostfxr::{Hostfxr, discover_hostfxr};
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -187,11 +187,14 @@ fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("pinned dotnet SDK must be available");
     let previous = std::env::var_os("DOTNET_ROOT");
-    std::env::set_var("DOTNET_ROOT", dotnet.root());
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::set_var("DOTNET_ROOT", dotnet.root()) };
     let resolved = discover_hostfxr(None);
     match previous {
-        Some(value) => std::env::set_var("DOTNET_ROOT", value),
-        None => std::env::remove_var("DOTNET_ROOT"),
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        Some(value) => unsafe { std::env::set_var("DOTNET_ROOT", value) },
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        None => unsafe { std::env::remove_var("DOTNET_ROOT") },
     }
 
     assert_eq!(
@@ -207,11 +210,14 @@ fn discover_hostfxr_has_no_implicit_system_fallback() {
         .lock()
         .expect("hostfxr discovery lock must not be poisoned");
     let previous = std::env::var_os("DOTNET_ROOT");
-    std::env::remove_var("DOTNET_ROOT");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var("DOTNET_ROOT") };
     let tooling_result = discover_hostfxr(None);
     match previous {
-        Some(value) => std::env::set_var("DOTNET_ROOT", value),
-        None => std::env::remove_var("DOTNET_ROOT"),
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        Some(value) => unsafe { std::env::set_var("DOTNET_ROOT", value) },
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        None => unsafe { std::env::remove_var("DOTNET_ROOT") },
     }
 
     assert!(tooling_result.is_err());
