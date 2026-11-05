@@ -98,9 +98,11 @@ fn an_import_of_a_missing_file_fails_before_it_starts_a_job() {
         "operation":routes::api::ASSETS_EDITOR_ASSETS_IMPORT,"args":{"path":"assets/missing.txt"}
     }));
     assert_eq!(job["status"], "failed", "{job}");
-    assert!(job["result"]["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("assets/missing.txt"));
+    assert!(
+        job["result"]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("assets/missing.txt")
+    );
     project.owner.stop().unwrap();
 }

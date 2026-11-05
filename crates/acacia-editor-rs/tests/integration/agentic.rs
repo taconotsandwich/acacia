@@ -1,9 +1,10 @@
 use acacia_editor_rs::{
-    agentic::{agentic_tool, AgenticError, AgenticSchema},
     EditorContext, EditorPluginSession,
+    agentic::{AgenticError, AgenticSchema, agentic_tool},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Deserialize, Serialize, AgenticSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -47,9 +48,11 @@ fn generated_tools_describe_decode_invoke_and_retire() {
         .unwrap();
     assert_eq!(echo["kind"], "query");
     assert_eq!(echo["inputSchema"]["additionalProperties"], false);
-    assert!(echo["inputSchema"]["$defs"]["Item"]["properties"]
-        .get("displayName")
-        .is_some());
+    assert!(
+        echo["inputSchema"]["$defs"]["Item"]["properties"]
+            .get("displayName")
+            .is_some()
+    );
     let args = json!({"operation":"fixture.echo","args":{"item":{"displayName":"x","count":3}}});
     assert_eq!(run(&session, args.clone())["value"], args["args"]["item"]);
     let invalid =
@@ -68,9 +71,11 @@ fn generated_tools_describe_decode_invoke_and_retire() {
     );
     session.shutdown();
     assert!(session.call("agenticList", &json!({})).is_err());
-    assert!(session
-        .call("agenticStart", &json!({"id":"late","call":args}))
-        .is_err());
+    assert!(
+        session
+            .call("agenticStart", &json!({"id":"late","call":args}))
+            .is_err()
+    );
 }
 
 fn run(session: &EditorPluginSession, call: serde_json::Value) -> serde_json::Value {
@@ -108,15 +113,15 @@ async fn async_host() -> Result<serde_json::Value, AgenticError> {
 
 #[agentic_tool("fixture.pending")]
 async fn pending() {
-    struct DropCheck(std::rc::Rc<std::cell::Cell<bool>>);
+    struct DropCheck;
     impl Drop for DropCheck {
         fn drop(&mut self) {
             assert!(EditorContext::current().is_ok());
-            self.0.set(true);
+            DROPPED.store(true, Ordering::SeqCst);
         }
     }
-    DROP_CHECK.with(|check| check.set(false));
-    let _check = DropCheck(DROP_CHECK.with(Clone::clone));
+    DROPPED.store(false, Ordering::SeqCst);
+    let _check = DropCheck;
     std::future::pending::<()>().await;
 }
 
@@ -131,7 +136,7 @@ async fn drop_panic() {
     let _guard = BrokenDrop;
     std::future::pending::<()>().await;
 }
-thread_local! { static DROP_CHECK: std::rc::Rc<std::cell::Cell<bool>> = std::rc::Rc::default(); }
+static DROPPED: AtomicBool = AtomicBool::new(false);
 
 #[test]
 fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
@@ -152,15 +157,17 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
         )
         .unwrap();
     assert_eq!(start["status"], "pending");
-    assert!(!DROP_CHECK.with(|check| check.get()));
+    assert!(!DROPPED.load(Ordering::SeqCst));
     let cancel = session
         .call("agenticCancel", &json!({"id":"cancel"}))
         .unwrap();
     assert_eq!(cancel["outcome"]["error"]["code"], "cancelled");
-    assert!(DROP_CHECK.with(|check| check.get()));
-    assert!(session
-        .call("agenticPoll", &json!({"id":"cancel"}))
-        .is_err());
+    assert!(DROPPED.load(Ordering::SeqCst));
+    assert!(
+        session
+            .call("agenticPoll", &json!({"id":"cancel"}))
+            .is_err()
+    );
     session
         .call(
             "agenticStart",
@@ -177,7 +184,7 @@ fn async_handlers_resume_on_the_owner_and_cancel_before_unload() {
             &json!({"id":"retire", "call":{"operation":"fixture.pending"}}),
         )
         .unwrap();
-    assert!(!DROP_CHECK.with(|check| check.get()));
+    assert!(!DROPPED.load(Ordering::SeqCst));
     session.shutdown();
-    assert!(DROP_CHECK.with(|check| check.get()));
+    assert!(DROPPED.load(Ordering::SeqCst));
 }

@@ -1,8 +1,8 @@
 use super::*;
 use acacia_editor::{session::EditorSession, state::EditorState};
 use acacia_editor_rs::{
-    agentic::{agentic_tool, AgenticError},
     EditorContext, LinkedEditorSession, LinkedEditors,
+    agentic::{AgenticError, agentic_tool},
 };
 use std::rc::Rc;
 
@@ -135,31 +135,37 @@ fn typed_tools_mutate_the_owning_session_and_batches_stop_without_rollback() {
         2
     );
     services.shutdown_with_host();
-    assert!(list(
-        &services,
-        ListArguments {
-            operation: Some("fixture.agentic.create".into()),
-            ..Default::default()
-        }
-    )
-    .is_err());
+    assert!(
+        list(
+            &services,
+            ListArguments {
+                operation: Some("fixture.agentic.create".into()),
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
 }
 
 #[test]
 fn headless_discovery_omits_window_routes_and_rejects_them() {
     let services = fixture();
-    assert!(!invoke(
-        &services,
-        "agentic.list",
-        json!({"operation":routes::api::DOCK_SELECT_PANEL})
-    )
-    .is_success());
-    assert!(!invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":routes::api::DOCK_SELECT_PANEL})
-    )
-    .is_success());
+    assert!(
+        !invoke(
+            &services,
+            "agentic.list",
+            json!({"operation":routes::api::DOCK_SELECT_PANEL})
+        )
+        .is_success()
+    );
+    assert!(
+        !invoke(
+            &services,
+            "agentic.run",
+            json!({"operation":routes::api::DOCK_SELECT_PANEL})
+        )
+        .is_success()
+    );
     services.shutdown_with_host();
 }
 
@@ -203,10 +209,12 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
         .set_read_timeout(Some(std::time::Duration::from_secs(5)))
         .unwrap();
     // An edit made by the owner, before connecting a remote operation, is unsaved.
-    assert!(live_handle
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        live_handle
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     let before = live_handle.read().snapshot.nodes.len();
     let other_before = other_handle.read().snapshot.nodes.len();
     let identity = exchange(&mut stream, EditorHostRequest::new("agentic.session"));
@@ -300,10 +308,12 @@ fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
     assert!(!submitted.is_success(), "{submitted:?}");
     let value = serde_json::to_value(submitted.value).unwrap();
     assert_eq!(value["error"]["code"], "invalid_arguments", "{value}");
-    assert!(value["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("'enabled'"));
+    assert!(
+        value["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("'enabled'")
+    );
     assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
     services.shutdown_with_host();
 }
@@ -498,12 +508,14 @@ fn full_pending_queue_still_accepts_cancellation_and_retained_history_is_bounded
         assert!(response.is_success());
         ids.push(serde_json::to_value(response.value).unwrap()["jobId"].clone());
     }
-    assert!(!invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"fixture.agentic.pending"})
-    )
-    .is_success());
+    assert!(
+        !invoke(
+            &services,
+            "agentic.run",
+            json!({"operation":"fixture.agentic.pending"})
+        )
+        .is_success()
+    );
     let cancelled = invoke(
         &services,
         "agentic.run",

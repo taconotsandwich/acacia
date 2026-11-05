@@ -115,12 +115,14 @@ fn cancelling_a_finished_job_only_reports_it() {
     let answer = serde_json::to_value(answer.value).unwrap();
     assert_eq!(answer["status"], "failed");
     assert_eq!(answer["cancellationRequested"], false);
-    assert!(!invoke(
-        &services,
-        "agentic.run",
-        json!({"operation":"jobs.cancel","args":{"jobId":"no-such-job"}}),
-    )
-    .is_success());
+    assert!(
+        !invoke(
+            &services,
+            "agentic.run",
+            json!({"operation":"jobs.cancel","args":{"jobId":"no-such-job"}}),
+        )
+        .is_success()
+    );
     services.shutdown_with_host();
 }
 

@@ -4,13 +4,13 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_protocol::{
-    agentic::*, routes, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, agentic::*, routes,
 };
 use acacia_scripting_tools::{
     AgenticError, AgenticProvider, AgenticRequest, AgenticToolDescriptor,
 };
 use serde::de::DeserializeOwned;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::PathBuf;
 
 mod board;
@@ -46,10 +46,10 @@ pub(crate) fn answer_off_thread(
     }
     let project =
         (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
-    if let Some(target) = &request.target {
-        if let Err(error) = board.validate_target(project.as_deref(), target) {
-            return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
-        }
+    if let Some(target) = &request.target
+        && let Err(error) = board.validate_target(project.as_deref(), target)
+    {
+        return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
     }
     Some(response(match request.api.as_str() {
         "agentic.observe" => {
@@ -251,6 +251,7 @@ fn list(services: &EditorServices, args: ListArguments) -> Result<Value, Agentic
 }
 
 #[cfg(test)]
+#[path = "tests/agentic/mod.rs"]
 mod tests;
 
 pub(crate) fn validate_target(

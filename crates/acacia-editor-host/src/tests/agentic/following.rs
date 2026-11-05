@@ -5,7 +5,7 @@ use acacia_editor::project::{
     PlayerBuildOptions,
 };
 use std::{
-    sync::{mpsc, Arc, Mutex},
+    sync::{Arc, Mutex, mpsc},
     task::Waker,
     time::{Duration, Instant},
 };
@@ -56,7 +56,7 @@ impl PlatformBuilder for GatedBuilder {
                 Ok(Ok(())) => {
                     return Ok(PlatformBuildSummary {
                         label: "web (dev)".into(),
-                    })
+                    });
                 }
                 Ok(Err(code)) => return Err(PlatformBuildError::Failed { code: Some(code) }),
                 Err(_) => {}

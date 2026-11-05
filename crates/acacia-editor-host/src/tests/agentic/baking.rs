@@ -2,7 +2,7 @@ use super::*;
 use crate::session_thread::SessionThread;
 use acacia_editor::play::NavBakeReport;
 use std::{
-    sync::{mpsc, Arc, Mutex},
+    sync::{Arc, Mutex, mpsc},
     task::Waker,
     time::{Duration, Instant},
 };

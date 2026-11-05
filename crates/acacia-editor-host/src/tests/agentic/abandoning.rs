@@ -95,13 +95,15 @@ fn an_invocation_that_ignores_cancellation_is_abandoned_after_its_grace() {
     let abandon = asked.iter().position(|name| *name == "agenticAbandon");
     assert!(cancel.is_some() && cancel < abandon, "{asked:?}");
     drop(asked);
-    assert!(services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("ignored cancellation")));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("ignored cancellation"))
+    );
     services.shutdown_with_host();
 }
 
