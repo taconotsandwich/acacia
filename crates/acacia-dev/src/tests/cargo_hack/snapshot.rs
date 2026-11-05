@@ -52,7 +52,17 @@ fn fixture(masked_error: bool) -> tempfile::TempDir {
         "{}",
         String::from_utf8_lossy(&lock.stderr)
     );
+    git_add(root.path(), ".");
     root
+}
+
+fn git_add(root: &Path, path: &str) {
+    assert!(Command::new("git")
+        .args(["add", path])
+        .current_dir(root)
+        .status()
+        .unwrap()
+        .success());
 }
 
 fn snapshot(root: &Path) -> SourceSnapshot {
@@ -229,6 +239,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
 fn a_file_included_from_outside_its_package_stays_fresh_across_snapshots() {
     let root = fixture(false);
     write(root.path(), "shared/value.rs", "1\n");
+    git_add(root.path(), "shared/value.rs");
     write(
         root.path(),
         "subject/src/lib.rs",

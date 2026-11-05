@@ -125,7 +125,7 @@ fn committed_workspace() -> tempfile::TempDir {
 }
 
 #[test]
-fn whole_tree_fingerprint_tracks_untracked_files_outside_a_package() {
+fn whole_tree_fingerprint_follows_files_added_outside_a_package() {
     let temp = committed_workspace();
     let root = temp.path();
     let first = whole_tree_source_identity(root).unwrap();
@@ -135,7 +135,13 @@ fn whole_tree_fingerprint_tracks_untracked_files_outside_a_package() {
         b"export component NewPanel {}\n",
     )
     .unwrap();
+    assert_eq!(
+        first,
+        whole_tree_source_identity(root).unwrap(),
+        "a file Git does not track is not a source input"
+    );
 
+    git(root, &["add", "external/ui/new_panel.slint"]);
     assert_ne!(
         first,
         whole_tree_source_identity(root).unwrap(),
