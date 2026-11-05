@@ -2,6 +2,9 @@
 //! imported assets. The preview owns a world of its own, with its own clock, and
 //! ends on anything that would make it out of date: its graph being replaced, a
 //! project switch, or Play starting or stopping.
+//!
+//! The inspector's commands reach whichever preview it reads, so stepping, closing,
+//! interrupting and reading fall through to the sprite clip's when no graph runs.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -10,7 +13,9 @@ use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::inspection::AnimationPreview;
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_core::playback::PlaybackStop;
 
+use crate::project;
 use crate::session::{
     EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwnerId, PreviewSubject,
 };
@@ -18,6 +23,10 @@ use crate::session::{
 use super::inspection::{
     AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
 };
+
+/// A behavior graph's leaves are managed code. A preview has no managed runtime, and
+/// embedding one would run gameplay outside Play.
+const BEHAVIOR_GRAPH_DOMAIN: &str = "acacia.behavior";
 
 pub(super) struct AnimationPreviewSession(AnimationPreview);
 
@@ -48,14 +57,17 @@ impl PreviewHooks for AnimationPreviewSession {
 }
 
 impl EditorSession {
-    /// Preview `graph`, replacing any preview already open. If the graph cannot run
-    /// the open preview stays.
+    /// Preview `graph`, replacing any graph preview already open. If the graph cannot
+    /// run the open preview stays.
     pub fn open_animator_preview(
         &mut self,
         graph: AssetId,
     ) -> Result<PreviewOwnerId, AnimationInspectionError> {
         if self.play_inspection_session().is_some() {
             return Err(AnimationInspectionError::PlayRunning);
+        }
+        if self.graph_domain(graph).as_deref() == Some(BEHAVIOR_GRAPH_DOMAIN) {
+            return Err(AnimationInspectionError::RunsInPlay { graph });
         }
         let project = self.project_path().to_owned();
         let preview = AnimationPreview::open(graph, |server| {
@@ -81,20 +93,65 @@ impl EditorSession {
         ))
     }
 
+    /// What domain `graph` is authored in, when it can be read. One that cannot is the
+    /// runtime's to refuse, which says why better.
+    fn graph_domain(&self, graph: AssetId) -> Option<String> {
+        if let Some(document) = self.open_graph_document(graph) {
+            return Some(document.domain.key.to_string());
+        }
+        let (_, _, source) =
+            project::open_graph_asset_source(&self.workspace.state, &graph.to_string()).ok()?;
+        Some(source.graph().domain.key.to_string())
+    }
+
     /// Run the open preview one frame, `delta` seconds after the last.
     pub fn step_animator_preview(&mut self, delta: f32) -> Result<(), AnimationInspectionError> {
-        let (_, preview) = self
-            .preview_mut::<AnimationPreviewSession>()
-            .ok_or(AnimationInspectionError::NoPreview)?;
-        preview.0.step(delta);
-        Ok(())
+        if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
+            preview.0.step(delta);
+            return Ok(());
+        }
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        if self.sprite_preview_owner().is_some() {
+            self.advance_animation_preview(delta);
+            return Ok(());
+        }
+        Err(AnimationInspectionError::NoPreview)
     }
 
     /// End the open preview. Without one there is nothing to end.
     pub fn close_animator_preview(&mut self) {
         if let Some((owner, _)) = self.preview::<AnimationPreviewSession>() {
             self.close_preview(owner);
+            return;
         }
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        if let Some(owner) = self.sprite_preview_owner() {
+            self.close_preview(owner);
+        }
+    }
+
+    /// End what the open preview plays, which then reads `Cancelled`. The preview stays
+    /// open, so the result can be read.
+    pub fn interrupt_animator_preview(&mut self) -> Result<(), AnimationInspectionError> {
+        if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
+            let animator = preview.0.animator_mut();
+            let running: Vec<_> = animator
+                .playbacks()
+                .entries()
+                .map(|entry| entry.handle)
+                .filter(|handle| animator.playbacks().is_running(*handle))
+                .collect();
+            for handle in running {
+                animator.stop_playback(handle, PlaybackStop::default());
+            }
+            preview.0.step(0.0);
+            return Ok(());
+        }
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        if self.interrupt_sprite_preview() {
+            return Ok(());
+        }
+        Err(AnimationInspectionError::NoPreview)
     }
 
     /// Reach the open preview's animator, to play what it should show.
@@ -113,9 +170,12 @@ impl EditorSession {
         &self,
         owner: PreviewOwnerId,
     ) -> Result<AnimationInspection, AnimationInspectionError> {
-        let (_, preview) = self
-            .preview::<AnimationPreviewSession>()
-            .ok_or(AnimationInspectionError::NoPreview)?;
+        let Some((_, preview)) = self.preview::<AnimationPreviewSession>() else {
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            return self.inspect_sprite_preview(owner);
+            #[cfg(not(feature = "editor-package-acacia-animation2d"))]
+            return Err(AnimationInspectionError::NoPreview);
+        };
         let preview = &preview.0;
         self.authored_animation_graph(preview.graph(), preview.revision())?;
         Ok(AnimationInspection {

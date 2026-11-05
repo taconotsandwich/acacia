@@ -15,6 +15,10 @@ use uuid::Uuid;
 
 use crate::animator::Animator2D;
 
+mod preview;
+
+pub use preview::SpriteAnimationPreview;
+
 const RECORD_SYSTEM: &str = "SpriteAnimationInspectionRecord";
 const RECORD_KEY: ScheduleNodeKey = ScheduleNodeKey::new(0x4143_414e_494d_3244, 1);
 

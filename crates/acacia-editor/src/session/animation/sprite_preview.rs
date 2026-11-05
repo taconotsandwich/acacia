@@ -3,6 +3,7 @@
 //! presentation owns.
 
 use acacia_core::AssetId;
+use acacia_core::playback::PlaybackOwner;
 
 use crate::presentation::sprite_preview::{FollowingPlayer, Player};
 use crate::session::{
@@ -14,9 +15,9 @@ use crate::state::EditorPanelSnapshot;
 const SPRITE_CLIP_KIND: &str = "acacia.animation2d.spriteanimationclip";
 
 #[derive(Debug)]
-struct SpriteClipPreview {
+pub(super) struct SpriteClipPreview {
     asset_id: String,
-    player: FollowingPlayer,
+    pub(super) player: FollowingPlayer,
 }
 
 impl PreviewHooks for SpriteClipPreview {
@@ -26,16 +27,12 @@ impl PreviewHooks for SpriteClipPreview {
         _session: &mut EditorSession,
     ) -> PreviewDisposition {
         match event {
-            PreviewEvent::ProjectSwitched => PreviewDisposition::TearDown,
-            PreviewEvent::PlayEntered => {
-                self.player.get_mut().pause();
-                PreviewDisposition::Keep
-            }
+            PreviewEvent::ProjectSwitched
+            | PreviewEvent::PlayEntered
+            | PreviewEvent::PlayExited => PreviewDisposition::TearDown,
             // A replaced asset is followed when it is next projected, and one that
             // is gone stops being wanted the next time the panel syncs.
-            PreviewEvent::AssetReplaced
-            | PreviewEvent::DocumentClosed
-            | PreviewEvent::PlayExited => PreviewDisposition::Keep,
+            PreviewEvent::AssetReplaced | PreviewEvent::DocumentClosed => PreviewDisposition::Keep,
         }
     }
 
@@ -50,12 +47,16 @@ impl PreviewHooks for SpriteClipPreview {
 
 impl EditorSession {
     /// Make the preview match the panel: stopped while it does not show, playing
-    /// the sprite clip it shows while it does.
+    /// the sprite clip it shows while it does. Play ended any preview when it began
+    /// and none opens while it runs: the panel asks again when it stops.
     pub fn sync_animation_preview(&mut self, showing: bool) {
         if !showing {
             if let Some((_, preview)) = self.preview_mut::<SpriteClipPreview>() {
                 preview.player.get_mut().pause();
             }
+            return;
+        }
+        if self.play_session_state().is_active() {
             return;
         }
         let snapshot = self.snapshot();
@@ -76,14 +77,18 @@ impl EditorSession {
             if let Some((view, asset)) =
                 wanted.and_then(|view| Some((view, view.asset_id.parse::<AssetId>().ok()?)))
             {
-                self.open_preview(
+                let owner = self.open_preview(
                     "animation",
                     PreviewSubject::Asset(asset),
                     Box::new(SpriteClipPreview {
                         asset_id: view.asset_id.clone(),
-                        player: FollowingPlayer::new(view),
+                        player: FollowingPlayer::new(asset, view),
                     }),
                 );
+                if let Some((_, preview)) = self.preview_mut::<SpriteClipPreview>() {
+                    let owner = PlaybackOwner::from_raw(owner.raw());
+                    preview.player.get_mut().begin(owner);
+                }
             }
         }
         let holding = self

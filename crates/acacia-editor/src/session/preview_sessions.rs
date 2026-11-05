@@ -27,6 +27,17 @@ const PREVIEW_REFRESH_HINTS: &[EditorRefreshHint] = &[
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PreviewOwnerId(u64);
 
+impl PreviewOwnerId {
+    /// The number the session issued, for naming this preview in the runtime.
+    #[cfg(all(
+        feature = "editor-package-acacia-animation2d",
+        feature = "editor-package-acacia-animation3d"
+    ))]
+    pub(crate) fn raw(self) -> u64 {
+        self.0
+    }
+}
+
 impl std::fmt::Display for PreviewOwnerId {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(formatter)

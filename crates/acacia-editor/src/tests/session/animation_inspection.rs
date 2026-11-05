@@ -8,7 +8,7 @@ use acacia_animation3d::graph::authoring::{
 };
 use acacia_animation3d::graph::eval::{PlayStateOptions, StateTarget};
 use acacia_animation3d::inspection::{AnimationEntryTarget, AnimationPreviewError};
-use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase};
+use acacia_core::playback::{PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult};
 use acacia_core::{Asset, AssetId};
 use acacia_graph::{GraphElementId, GraphSourceDocument};
 
@@ -332,6 +332,65 @@ fn a_graph_that_cannot_run_leaves_the_open_preview_running() {
     );
 
     assert!(project.session.inspect_animation(source).is_ok());
+}
+
+#[test]
+fn interrupting_a_graph_preview_cancels_what_runs_and_keeps_the_reading() {
+    let mut project = AnimatedProject::new();
+    let (source, animator) = project.running();
+    let channel = animator.inspection.pose_graph.channels[0].channel;
+    let handle = start_jump(&mut project, channel);
+    project.session.step_animator_preview(DT).unwrap();
+
+    project.session.interrupt_animator_preview().unwrap();
+
+    let reading = project.session.inspect_animation(source).unwrap();
+    let rows = &reading.animators[0].inspection.playbacks;
+    let row = rows.iter().find(|row| row.handle == handle).unwrap();
+    assert_eq!(row.result, PlaybackResult::Cancelled);
+}
+
+#[cfg(feature = "editor-package-acacia-animation2d")]
+#[test]
+fn a_graph_preview_is_read_before_a_sprite_clips_and_closing_it_goes_back() {
+    let mut project = AnimatedProject::new();
+    enable_test_engine_package(&project.root, "acacia-animation2d");
+    project.session.reload_package_refresh_state().unwrap();
+    let created = project
+        .session
+        .create_and_select_asset(AssetCreation::SpriteClip);
+    assert!(created.is_success(), "{created:?}");
+    let stamp = project.session.snapshot().animation_selection.clip_stamp;
+    let added = project.session.add_animation_frame(&stamp);
+    assert!(added.is_success(), "{added:?}");
+    project.session.sync_animation_preview(true);
+    let clip_source = project.session.animation_inspection_source().unwrap();
+
+    let graph_source = project.open();
+    assert_ne!(graph_source, clip_source);
+    assert_eq!(
+        project.session.animation_inspection_source(),
+        Some(graph_source)
+    );
+    assert_eq!(
+        project.session.inspect_animation(clip_source),
+        Err(AnimationInspectionError::StaleSession)
+    );
+
+    project.session.close_animator_preview();
+    assert_eq!(
+        project.session.animation_inspection_source(),
+        Some(clip_source)
+    );
+    assert_eq!(
+        project
+            .session
+            .inspect_animation(clip_source)
+            .unwrap()
+            .sprites
+            .len(),
+        1
+    );
 }
 
 #[test]

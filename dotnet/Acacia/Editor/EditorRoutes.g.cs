@@ -172,6 +172,7 @@ internal static class EditorRoutes
     internal const string AUTHORING_ANIMATION_OPEN_PREVIEW = "Acacia.Editor.Authoring.Animation.OpenPreview";
     internal const string AUTHORING_ANIMATION_STEP_PREVIEW = "Acacia.Editor.Authoring.Animation.StepPreview";
     internal const string AUTHORING_ANIMATION_PLAY_PREVIEW_STATE = "Acacia.Editor.Authoring.Animation.PlayPreviewState";
+    internal const string AUTHORING_ANIMATION_INTERRUPT_PREVIEW = "Acacia.Editor.Authoring.Animation.InterruptPreview";
     internal const string AUTHORING_ANIMATION_CLOSE_PREVIEW = "Acacia.Editor.Authoring.Animation.ClosePreview";
     internal const string AUTHORING_GRAPH_CREATE_FROM_TEMPLATE = "Acacia.Editor.Authoring.Graph.CreateFromTemplate";
     internal const string AUTHORING_GRAPH_OPEN = "Acacia.Editor.Authoring.Graph.Open";

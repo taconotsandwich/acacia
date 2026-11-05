@@ -75,6 +75,53 @@ fn the_preview_plays_pauses_and_restarts_on_the_runtime_animator() {
 }
 
 #[test]
+fn play_ends_the_preview_and_the_panel_opens_another_when_it_stops() {
+    let mut project = fixture();
+    project.press("animation-preview-play");
+    assert!(project.preview().playing);
+    let handle = project.thread.handle();
+    let owners = handle
+        .with_session(|session| session.preview_owners())
+        .unwrap();
+    assert_eq!(owners.len(), 1);
+
+    handle
+        .with_session(|session| {
+            session
+                .install_play_backend(super::super::transport::Backend::default())
+                .unwrap();
+            assert!(session.enter_play_mode().unwrap().is_success());
+        })
+        .unwrap();
+    run_until_idle(&mut project.app);
+    let snapshot = handle.read().snapshot;
+    assert!(snapshot.play_session_state.is_active());
+    assert!(snapshot.animation_preview.is_none());
+    handle
+        .with_session(|session| assert!(session.preview_owners().is_empty()))
+        .unwrap();
+
+    handle
+        .with_session(|session| {
+            assert!(session.exit_play_mode().unwrap().is_success());
+        })
+        .unwrap();
+    run_until_idle(&mut project.app);
+    assert!(!project.preview().playing);
+    let reopened = handle
+        .with_session(|session| session.preview_owners())
+        .unwrap();
+    assert_eq!(reopened.len(), 1);
+    assert_ne!(reopened, owners, "another preview, under another owner");
+
+    project.press("animation-preview-play");
+    assert!(project.preview().playing);
+    project.press("animation-preview-pause");
+    run_until_idle(&mut project.app);
+    project.finish();
+}
+
+#[test]
 fn scrubbing_and_selecting_a_frame_stop_the_preview_on_what_they_point_at() {
     let mut project = fixture();
     let before = project.source();

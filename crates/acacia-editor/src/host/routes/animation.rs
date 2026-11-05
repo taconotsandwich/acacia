@@ -48,6 +48,11 @@ pub(super) fn dispatch(
             session.close_animator_preview();
             answer(Ok(json!({ "status": "ok" })))
         }
+        AnimationRoute::InterruptPreview => answer(
+            session
+                .interrupt_animator_preview()
+                .map(|()| json!({ "status": "ok" })),
+        ),
     }
 }
 
@@ -172,6 +177,7 @@ fn reason(error: &AnimationInspectionError) -> &'static str {
         AnimationInspectionError::NoPreview => "no_preview",
         AnimationInspectionError::NoGraphOpen => "no_graph_open",
         AnimationInspectionError::PlayRunning => "play_running",
+        AnimationInspectionError::RunsInPlay { .. } => "runs_in_play",
         AnimationInspectionError::Preview(_) => "preview",
     }
 }

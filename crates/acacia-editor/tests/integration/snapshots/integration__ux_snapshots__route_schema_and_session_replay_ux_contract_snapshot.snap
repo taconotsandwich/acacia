@@ -3,8 +3,8 @@ source: crates/acacia-editor/tests/integration/ux_snapshots.rs
 expression: value
 ---
 {
-  "describedRouteCount": 202,
-  "registeredRouteCount": 202,
+  "describedRouteCount": 203,
+  "registeredRouteCount": 203,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -3701,7 +3701,12 @@ expression: value
       "kind": "command+value",
       "refresh": [],
       "requirements": [
-        "acacia-animation3d"
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
       ],
       "result": "object: { status: \"ok\", source, previewing, frame, animators, sprites, history } | { status: \"none\" } | { status: \"refused\", reason, detail }",
       "surfaces": [
@@ -3727,7 +3732,12 @@ expression: value
         "graph"
       ],
       "requirements": [
-        "acacia-animation3d"
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
       "surfaces": [
@@ -3765,7 +3775,12 @@ expression: value
       "kind": "command+value",
       "refresh": [],
       "requirements": [
-        "acacia-animation3d"
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
       ],
       "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
       "surfaces": [
@@ -3802,12 +3817,35 @@ expression: value
       ]
     },
     {
+      "api": "Acacia.Editor.Authoring.Animation.InterruptPreview",
+      "arguments": [],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
+      ],
+      "result": "object: { status: \"ok\" } | { status: \"refused\", reason, detail }",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
       "api": "Acacia.Editor.Authoring.Animation.ClosePreview",
       "arguments": [],
       "kind": "command+value",
       "refresh": [],
       "requirements": [
-        "acacia-animation3d"
+        {
+          "anyEnginePackage": [
+            "acacia-animation2d",
+            "acacia-animation3d"
+          ]
+        }
       ],
       "result": "object: { status: \"ok\" }",
       "surfaces": [

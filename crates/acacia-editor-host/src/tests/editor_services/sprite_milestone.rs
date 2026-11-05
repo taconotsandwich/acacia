@@ -2,14 +2,17 @@
 //! it, bind `Animator2D`, preview it, interrupt it, inspect its result, save, reopen, and undo
 //! and redo the edits.
 //!
-//! This file proves what needs no script build, through session commands, below the UI: the
-//! clip, its preview, the machine, the history, the reopen, and the machine's own interruption
-//! on a bare VM running the bytes the import compiled. `play` proves the rest in the compiled
-//! child, where a brain runs the machine on a bound `Animator2D` and the inspectors answer.
+//! This file proves what needs no script build, through session commands and the routes the
+//! Animation Inspector's window dispatches, below the UI: the clip, its preview under a real
+//! playback, interrupting it and reading how it ended, the machine, the history, the reopen,
+//! and the machine's own interruption on a bare VM running the bytes the import compiled.
+//! `play` proves the rest in the compiled child, where a brain runs the machine on a bound
+//! `Animator2D` and the inspectors answer.
 //!
 //! The Animation panel's controls have their own UI tests in the editor's `animation_sprite`
 //! suite. The graph commands are tested at this same level in `behavior_graphs`.
 
+use std::cell::RefCell;
 use std::path::Path;
 
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
@@ -17,9 +20,15 @@ use acacia_behavior::{
     BehaviorGraph, BehaviorVm, ExitCause, LayerStatus, LeafKind, LeafResult, VmYield,
 };
 use acacia_core::AssetId;
+use acacia_core::playback::{
+    PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackPhase, PlaybackResult, PlaybackRow,
+};
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{EdgeId, GraphAssetValue, GraphValue, NodeId};
+use acacia_graph_editor::{AnimationInspection, EntrySelection};
+use serde_json::{Value, json};
 
+use super::animation_inspection_tests::{MENU, NOTHING, WINDOW, routed};
 use super::behavior_graph_tests::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
     write_manifest,
@@ -30,6 +39,8 @@ use super::graph_schema_tests::{GRAPH_EDITOR, create, install, services};
 mod play;
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation2d"];
+const INSPECT: &str = "Acacia.Editor.Authoring.Animation.Inspect";
+const OPEN_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.OpenPreview";
 const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
 const PLAY_SPRITE_CLIP_NODE: &str = "acacia.behavior.task.acacia.animation2d.play-sprite-clip";
 const SPRITE_KIND: &str = "acacia.render2d.sprite";
@@ -148,6 +159,121 @@ fn preview_clip(session: &mut EditorSession, sprites: &[String]) {
     session.pause_animation_preview();
 }
 
+/// A playback as the inspection route says it.
+fn playback(reading: &Value, result: PlaybackResult) -> PlaybackRow {
+    let rows: Vec<PlaybackRow> =
+        serde_json::from_value(reading["sprites"][0]["playbacks"].clone()).unwrap();
+    rows.into_iter()
+        .find(|row| row.result == result)
+        .unwrap_or_else(|| panic!("nothing {result:?} in {reading}"))
+}
+
+fn history(reading: &Value) -> Vec<PlaybackHistoryEvent> {
+    let entries: Vec<PlaybackHistoryEntry> =
+        serde_json::from_value(reading["history"].clone()).unwrap();
+    entries.into_iter().map(|entry| entry.event).collect()
+}
+
+/// The Animation Inspector on that preview, through the routes its window dispatches: it reads
+/// the playback as it reads any other, interrupts it, finds how it ended, follows its row back
+/// to the clip, and has nothing more to read once the preview closes.
+fn inspect_preview(session: &mut EditorSession, clip: &str, sprite: &str) {
+    let asset = clip.parse::<AssetId>().unwrap();
+    session.restart_animation_preview();
+    let session = RefCell::new(session);
+    let routes =
+        |route: &str, arguments: Value| routed(route, arguments, &mut session.borrow_mut());
+    let mut inspection = AnimationInspection::default();
+    inspection.refresh(&routes).unwrap();
+    assert!(
+        inspection.status().starts_with("Previewing"),
+        "{}",
+        inspection.status()
+    );
+
+    inspection.step_preview(0.0625, &routes).unwrap();
+    let reading = routes(INSPECT, json!({})).unwrap();
+    assert_eq!(reading["status"], "ok");
+    assert_eq!(reading["previewing"], true);
+    let running = playback(&reading, PlaybackResult::Active);
+    assert!(running.handle.is_valid());
+    assert_eq!(
+        reading["source"],
+        format!("preview:{}", running.owner.id()),
+        "the preview owns its playback"
+    );
+    assert_eq!(running.asset, Some(asset));
+    assert_eq!(running.time, Some(0.0625));
+    assert!((running.progress.unwrap() - 1.0 / 6.0).abs() < 1e-4);
+    assert_eq!(running.phase, PlaybackPhase::Playing);
+    assert!(history(&reading).contains(&PlaybackHistoryEvent::Started {
+        handle: running.handle,
+        owner: running.owner,
+        asset: Some(asset),
+    }));
+
+    inspection.interrupt_preview(&routes).unwrap();
+    assert_eq!(inspection.notice(), "");
+    let reading = routes(INSPECT, json!({})).unwrap();
+    let ended = playback(&reading, PlaybackResult::Cancelled);
+    assert_eq!(ended.handle, running.handle);
+    assert_eq!(ended.owner, running.owner);
+    assert_eq!(ended.time, Some(0.0625));
+    assert_eq!(ended.phase, PlaybackPhase::Holding);
+    assert!(history(&reading).contains(&PlaybackHistoryEvent::Ended {
+        handle: running.handle,
+        result: PlaybackResult::Cancelled,
+    }));
+
+    // Stepping on moves nothing, and the panel draws the result from the same reading.
+    inspection.step_preview(0.0625, &routes).unwrap();
+    let reading = routes(INSPECT, json!({})).unwrap();
+    assert_eq!(
+        playback(&reading, PlaybackResult::Cancelled).time,
+        Some(0.0625)
+    );
+    let row = inspection
+        .playback()
+        .iter()
+        .find(|row| row.text.ends_with("Cancelled"))
+        .unwrap()
+        .clone();
+    assert!(
+        row.text.contains(&format!("handle {}", ended.handle.id())),
+        "{}",
+        row.text
+    );
+
+    // Selecting the row goes to the clip.
+    let selected = session.borrow_mut().select_asset(sprite);
+    assert!(selected.is_success(), "{}", selected.message);
+    assert_eq!(inspection.select(&row, &routes), Ok(EntrySelection::Shown));
+    assert_eq!(session.borrow().snapshot().selected_asset_id, clip);
+
+    // Once closed, what it read goes with it.
+    inspection.close_preview(&routes).unwrap();
+    assert_eq!(inspection.status(), NOTHING);
+    assert_eq!(
+        inspection.select(&row, &routes),
+        Ok(EntrySelection::OldSession)
+    );
+    assert!(session.borrow().preview_owners().is_empty());
+    assert_eq!(routes(INSPECT, json!({})).unwrap()["status"], "none");
+}
+
+/// A graph whose leaves run managed code is told to run in Play, whichever way it is asked for.
+fn assert_runs_in_play(session: &mut EditorSession, arguments: Value) {
+    let answer = routed(OPEN_PREVIEW, arguments, session).unwrap();
+    assert_eq!(answer["status"], "refused", "{answer}");
+    assert_eq!(answer["reason"], "runs_in_play", "{answer}");
+    let detail = answer["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("managed code") && detail.contains("runs in Play"),
+        "{detail}"
+    );
+    assert!(session.preview_owners().is_empty());
+}
+
 /// What `author_machine` leaves to be edited further.
 struct Machine {
     tree: NodeId,
@@ -243,12 +369,18 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     install(&services_a, &project, &[GRAPH_EDITOR]);
     let clip_source = project.join(CLIP_PATH);
 
+    // The inspector opens in a project animating only in 2D.
+    services_a.execute_extension_command(MENU).unwrap();
+    services_a.sync_extension_windows();
+    assert_eq!(services_a.extension_window_error(WINDOW), None);
+
     let (sprites, clip, graph_asset, authored) = {
         let mut session = services_a.session().borrow_mut();
         let sprites = import_sprites(&mut session, &project);
 
         let clip = author_clip(&mut session, &sprites);
         preview_clip(&mut session, &sprites);
+        inspect_preview(&mut session, &clip, &sprites[0]);
         let machine = author_machine(&mut session);
         pick_asset(
             &mut session,
@@ -258,6 +390,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
         );
         imported(&session);
         assert_eq!(errors(&session), Vec::<String>::new());
+        assert_runs_in_play(&mut session, json!({}));
 
         // Undo and redo the graph edit.
         let authored = session.graph_snapshot().unwrap();
@@ -296,6 +429,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     install(&services_b, &project, &[GRAPH_EDITOR]);
     {
         let mut session = services_b.session().borrow_mut();
+        assert_runs_in_play(&mut session, json!({ "graph": graph_asset.to_string() }));
         let opened = session.open_graph_asset(&graph_asset.to_string());
         assert!(opened.is_success(), "{}", opened.message);
         assert_eq!(session.graph_snapshot().unwrap().document, authored);

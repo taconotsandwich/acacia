@@ -30,6 +30,12 @@ mod preview;
 mod retarget;
 #[path = "animation/sprite_frames.rs"]
 mod sprite_frames;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "animation/sprite_inspection.rs"]
+mod sprite_inspection;
 #[cfg(feature = "editor-package-acacia-animation2d")]
 #[path = "animation/sprite_preview.rs"]
 mod sprite_preview;

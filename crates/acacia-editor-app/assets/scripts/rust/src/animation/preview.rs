@@ -23,8 +23,9 @@ const SPRITE_ASSET_KIND: &str = "acacia.render2d.sprite";
 
 #[derive(Clone, Default)]
 pub(super) struct Preview {
-    /// Whether the panel shows, and what it showed, when the session last heard.
-    following: (bool, String),
+    /// Whether the panel shows, what it showed, and whether Play ran, when the session
+    /// last heard. Play ends the preview, so the session hears again when it stops.
+    following: (bool, String, bool),
     /// When a playing preview was last moved on.
     clock: Option<f64>,
 }
@@ -33,8 +34,12 @@ impl Preview {
     /// Keep the session's preview on what the panel shows and move it on by the
     /// time since the last frame. Returns whether that changed anything shown.
     pub(super) fn drive(&mut self, now: f64, visible: bool, session: &SessionHandle) -> bool {
-        let context = session.read().snapshot.animation_selection.context.clone();
-        let following = (visible, context);
+        let snapshot = session.read().snapshot;
+        let following = (
+            visible,
+            snapshot.animation_selection.context.clone(),
+            snapshot.play_session_state.is_active(),
+        );
         let changed = self.following != following;
         if changed {
             self.following = following;

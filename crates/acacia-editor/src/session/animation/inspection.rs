@@ -94,6 +94,8 @@ pub enum AnimationInspectionError {
     NoGraphOpen,
     #[error("a preview cannot open while Play runs")]
     PlayRunning,
+    #[error("graph {graph} is a behavior graph: its leaves run managed code, so it runs in Play")]
+    RunsInPlay { graph: AssetId },
     #[error(transparent)]
     Preview(#[from] AnimationPreviewError),
 }
@@ -158,9 +160,21 @@ impl EditorSession {
         self.play_inspection_session()
             .map(AnimationInspectionSource::Playing)
             .or_else(|| {
-                self.preview::<AnimationPreviewSession>()
-                    .map(|(owner, _)| AnimationInspectionSource::Preview(owner))
+                self.open_animation_preview()
+                    .map(AnimationInspectionSource::Preview)
             })
+    }
+
+    /// The preview a reading comes from when Play is not running: the graph's, else
+    /// the sprite clip's.
+    fn open_animation_preview(&self) -> Option<PreviewOwnerId> {
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        let sprite_clip = self.sprite_preview_owner();
+        #[cfg(not(feature = "editor-package-acacia-animation2d"))]
+        let sprite_clip = None;
+        self.preview::<AnimationPreviewSession>()
+            .map(|(owner, _)| owner)
+            .or(sprite_clip)
     }
 
     /// Read `source`. It must still be running.
@@ -208,9 +222,9 @@ impl EditorSession {
             AnimationInspectionSource::Playing(session) => {
                 self.play_inspection_session() == Some(session)
             }
-            AnimationInspectionSource::Preview(owner) => self
-                .preview::<AnimationPreviewSession>()
-                .is_some_and(|(open, _)| open == owner),
+            AnimationInspectionSource::Preview(owner) => {
+                self.open_animation_preview() == Some(owner)
+            }
         };
         if running {
             Ok(())

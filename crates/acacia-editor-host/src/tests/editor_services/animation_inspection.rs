@@ -36,10 +36,11 @@ pub(super) mod rig;
 
 use graph_fixture::{Authored, asset_value, authored_graph, key};
 
-const WINDOW: &str = "acacia.animation.inspector";
+pub(super) const WINDOW: &str = "acacia.animation.inspector";
 const DOCUMENT: &str = "package://acacia-graph/animation-inspector.html";
-const MENU: &str = "menu:Window/Animation Inspector";
-const NOTHING: &str = "Nothing is running. Enter Play, or preview the open graph.";
+pub(super) const MENU: &str = "menu:Window/Animation Inspector";
+pub(super) const NOTHING: &str =
+    "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 const PACKAGES: [&str; 4] = [
     "acacia-animation2d",
     "acacia-animation3d",

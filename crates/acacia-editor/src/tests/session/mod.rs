@@ -97,6 +97,13 @@ mod project_import_service;
 mod retarget_preview;
 #[path = "settings_animation.rs"]
 mod settings_animation;
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-graph"
+))]
+#[path = "sprite_preview_inspection.rs"]
+mod sprite_preview_inspection;
 #[path = "workflows_nodes.rs"]
 mod workflows_nodes;
 

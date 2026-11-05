@@ -21,8 +21,10 @@ const OPEN_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.OpenPreview";
 const STEP_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.StepPreview";
 const PLAY_PREVIEW_STATE: &str = "Acacia.Editor.Authoring.Animation.PlayPreviewState";
 const CLOSE_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.ClosePreview";
+const INTERRUPT_PREVIEW: &str = "Acacia.Editor.Authoring.Animation.InterruptPreview";
 
-const NOTHING_RUNNING: &str = "Nothing is running. Enter Play, or preview the open graph.";
+const NOTHING_RUNNING: &str =
+    "Nothing is running. Enter Play, preview the open graph, or show a sprite clip.";
 /// How long a state asked of a preview blends in, so its transition can be stepped through.
 const PREVIEW_FADE: f32 = 0.25;
 
@@ -213,6 +215,11 @@ impl AnimationInspection {
             json!({ "channel": state.channel, "state": state.state, "fade": PREVIEW_FADE }),
             routes,
         )
+    }
+
+    /// End what the open preview plays, keeping the preview to read how it ended.
+    pub fn interrupt_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {
+        self.act(INTERRUPT_PREVIEW, json!({}), routes)
     }
 
     pub fn close_preview(&mut self, routes: InspectorRoutes<'_>) -> Result<(), String> {

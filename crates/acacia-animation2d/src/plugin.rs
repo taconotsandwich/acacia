@@ -56,11 +56,20 @@ pub fn register_animator2d_effective_sprite(app: &mut App) {
         ));
 }
 
+/// The animator and the tick that moves it, which is all a world playing clips it
+/// already holds needs.
+pub(crate) fn add_animator_tick(app: &mut App) {
+    app.world.register_component::<Animator2D>("Animator2D");
+    // The tick only writes its own component — no cross-system hazards.
+    app.schedule
+        .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
+}
+
 pub struct AnimationPlugin2D;
 
 impl Plugin for AnimationPlugin2D {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<Animator2D>("Animator2D");
+        add_animator_tick(app);
 
         // Silently no-ops when the NodeComponentRegistry resource isn't
         // present — e.g., headless tests that don't need .node round-trip.
@@ -76,10 +85,6 @@ impl Plugin for AnimationPlugin2D {
             .register_loader(SpriteAnimationClipLoader);
 
         register_animator2d_effective_sprite(app);
-
-        // The tick only writes its own component — no cross-system hazards.
-        app.schedule
-            .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
     }
 }
 

@@ -131,6 +131,9 @@ impl EditorWindow for AnimationInspector {
         on_click(gui, "preview-second".to_owned(), |window| {
             window.with_routes(|inspection, routes| inspection.step_preview(SECOND, routes))
         })?;
+        on_click(gui, "preview-interrupt".to_owned(), |window| {
+            window.with_routes(AnimationInspection::interrupt_preview)
+        })?;
         on_click(gui, "preview-close".to_owned(), |window| {
             window.with_routes(AnimationInspection::close_preview)
         })?;

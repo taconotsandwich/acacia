@@ -469,6 +469,23 @@ fn only_a_preview_offers_its_states_to_play() {
 }
 
 #[test]
+fn interrupting_asks_for_it_and_reads_how_it_ended() {
+    let assets = Assets::new();
+    let editor = Editor::answering(reading("preview:4", true, &assets));
+    let mut inspection = read(&editor);
+    let asked = editor.borrow().asked.len();
+
+    inspection.interrupt_preview(&routes(&editor)).unwrap();
+
+    let editor = editor.borrow();
+    let asked: Vec<_> = editor.asked[asked..]
+        .iter()
+        .map(|(route, _)| route.as_str())
+        .collect();
+    assert_eq!(asked, ["InterruptPreview", "Inspect"]);
+}
+
+#[test]
 fn a_refused_command_says_why_and_outlasts_the_reading_after_it() {
     let editor = Editor::answering(json!({ "status": "none" }));
     editor.borrow_mut().command = json!({
@@ -501,7 +518,7 @@ fn what_an_earlier_source_showed_goes_with_it() {
 
     assert_eq!(
         inspection.status(),
-        "Nothing is running. Enter Play, or preview the open graph."
+        "Nothing is running. Enter Play, preview the open graph, or show a sprite clip."
     );
     assert_eq!(inspection.notice(), "");
     assert!(inspection.playback().is_empty());

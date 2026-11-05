@@ -1,18 +1,24 @@
 //! The sprite clip preview's player: a real `Animator2D` playing what the Animation
-//! panel shows, so its timing is the runtime's and not a copy of it.
+//! panel shows, under an owned playback in a world of its own, so its timing, its
+//! handles and its results are the runtime's and not a copy of them.
 //!
 //! The clip is built from the panel's view rather than loaded from the import, so
 //! a clip whose frames are missing still plays and the panel can say which they
 //! are. The player follows edits, undo, redo, reimports and outside changes the
 //! same way: when it is projected into a snapshot, it compares the clip it plays
-//! with the one the snapshot shows and rebuilds on a difference, keeping its place.
+//! with the one the snapshot shows and swaps it under the running playback, as a
+//! hot reload does, keeping its place. Readings settle on a frame of no time after
+//! every change, so what was asked shows without moving the clock.
 
-use std::cell::RefCell;
+use std::cell::{Ref, RefCell};
 
-use acacia_animation2d::Animator2D;
 use acacia_animation2d::clip::{PlaybackDirection, SpriteAnimationClip};
+use acacia_animation2d::inspection::SpriteAnimationPreview;
+use acacia_animation2d::{SpritePlayOptions, SpriteReplacement};
 use acacia_core::AssetId;
-use acacia_loader::Handle;
+use acacia_core::playback::{PlaybackHistoryEntry, PlaybackOwner, PlaybackRow};
+use acacia_loader::{Handle, HandleState};
+use uuid::Uuid;
 
 use crate::presentation::animation::animation_keys;
 use crate::state::{AnimationPanelView, AnimationPreviewView};
@@ -70,14 +76,6 @@ impl ClipTiming {
         })
     }
 
-    fn animator(&self) -> Result<Animator2D, String> {
-        let clip = self.clip()?;
-        let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(clip);
-        Ok(Animator2D::new(handle))
-    }
-
     /// Where the frame starts on the panel's timeline.
     fn frame_start(&self, frame: usize) -> f32 {
         self.durations.iter().take(frame).sum()
@@ -104,87 +102,152 @@ fn seconds(value: f32) -> String {
     format!("{}s", (f64::from(value) * 1000.0).round() / 1000.0)
 }
 
+fn loaded(asset: AssetId, clip: SpriteAnimationClip) -> Handle<SpriteAnimationClip> {
+    let handle = Handle::new(asset);
+    handle.set_loading();
+    handle.set_loaded(clip);
+    handle
+}
+
 #[derive(Debug)]
 pub(crate) struct Player {
     timing: ClipTiming,
-    animator: Result<Animator2D, String>,
+    /// Why the clip cannot play. The animator reads it as a clip that is gone.
+    problem: Option<String>,
+    run: SpriteAnimationPreview,
+    asset: AssetId,
+    owner: PlaybackOwner,
     speed: f32,
 }
 
 impl Player {
-    fn new(view: &AnimationPanelView) -> Self {
+    /// Hold the clip `view` shows as `asset`. Nothing plays until [`Player::begin`].
+    fn new(asset: AssetId, view: &AnimationPanelView) -> Self {
         let timing = ClipTiming::of(view);
+        let (clip, problem) = match timing.clip() {
+            Ok(clip) => (loaded(asset, clip), None),
+            Err(problem) => {
+                let gone = Handle::new(asset);
+                gone.set_missing();
+                (gone, Some(problem))
+            }
+        };
         Self {
-            animator: timing.animator(),
             timing,
+            problem,
+            run: SpriteAnimationPreview::open(clip),
+            asset,
+            owner: PlaybackOwner::NONE,
             speed: 1.0,
         }
     }
 
-    /// Play the clip `view` shows if it changed, from where this one had got to.
+    /// Start the playback `owner` holds, paused at the start.
+    pub(crate) fn begin(&mut self, owner: PlaybackOwner) {
+        self.owner = owner;
+        let clip = self.run.animator().animation().clone();
+        self.start(clip);
+        self.run.animator_mut().pause();
+        self.run.step(0.0);
+    }
+
+    /// A new playback of `clip` in place of whatever runs, which reads `Interrupted`.
+    fn start(&mut self, clip: Handle<SpriteAnimationClip>) {
+        let options = SpritePlayOptions {
+            speed: self.speed,
+            owner: self.owner,
+            replacement: SpriteReplacement::Interrupt,
+        };
+        self.run.animator_mut().play_owned(clip, options);
+    }
+
+    /// Play the clip `view` shows if it changed, from where this one had got to. A
+    /// clip that is gone cannot come back under its handle, so a fixed one starts a
+    /// new playback.
     fn follow(&mut self, view: &AnimationPanelView) {
         let timing = ClipTiming::of(view);
         if timing == self.timing {
             return;
         }
-        let place = self
-            .animator
-            .as_ref()
-            .ok()
-            .map(|animator| (animator.time(), animator.is_playing()));
-        self.animator = timing.animator();
-        self.timing = timing;
-        if let Ok(animator) = &mut self.animator {
-            animator.set_speed(self.speed);
-            if let Some((time, playing)) = place {
-                animator.seek(time);
-                if playing {
-                    animator.resume();
-                }
+        let held = self.run.animator().animation().clone();
+        match timing.clip() {
+            Ok(clip) if held.state() == HandleState::Loaded => {
+                held.reload_with(clip);
+                self.problem = None;
+            }
+            Ok(clip) => {
+                self.start(loaded(self.asset, clip));
+                self.run.animator_mut().pause();
+                self.problem = None;
+            }
+            Err(problem) => {
+                held.set_missing();
+                self.problem = Some(problem);
             }
         }
+        self.timing = timing;
+        self.run.step(0.0);
     }
 
     pub(crate) fn pause(&mut self) {
-        if let Ok(animator) = &mut self.animator {
-            animator.pause();
-        }
+        self.run.animator_mut().pause();
+        self.run.step(0.0);
     }
 
-    /// Resume, starting over if a finite clip had played out.
+    /// Resume, starting over if a finite clip had played out. A playback that ended
+    /// stays as it ended, so going on from one is another.
     pub(crate) fn play(&mut self) {
-        let Ok(animator) = &mut self.animator else {
+        if self.problem.is_some() {
             return;
-        };
-        let played_out = animator.animation().get().is_some_and(|clip| {
-            clip.playback_duration()
-                .is_some_and(|end| animator.time() >= end)
-        });
-        if played_out {
-            animator.seek(0.0);
         }
+        let (clip, time, running) = {
+            let animator = self.run.animator();
+            let clip = animator.animation().clone();
+            let played_out = clip.get().is_some_and(|clip| {
+                clip.playback_duration()
+                    .is_some_and(|end| animator.time() >= end)
+            });
+            let time = if played_out { 0.0 } else { animator.time() };
+            let running = animator.playbacks().is_running(animator.current_playback());
+            (clip, time, running)
+        };
+        if !running {
+            self.start(clip);
+        }
+        let animator = self.run.animator_mut();
+        animator.seek(time);
         animator.resume();
+        self.run.step(0.0);
     }
 
     pub(crate) fn restart(&mut self) {
-        if let Ok(animator) = &mut self.animator {
-            animator.seek(0.0);
-            animator.resume();
+        if self.problem.is_some() {
+            return;
         }
+        let clip = self.run.animator().animation().clone();
+        self.start(clip);
+        self.run.step(0.0);
+    }
+
+    /// End what plays, holding the frame it reached. Its result reads `Cancelled`.
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn interrupt(&mut self) {
+        let animator = self.run.animator_mut();
+        animator.stop_playback(animator.current_playback());
+        self.run.step(0.0);
     }
 
     pub(crate) fn set_speed(&mut self, speed: f32) {
         self.speed = speed;
-        if let Ok(animator) = &mut self.animator {
-            animator.set_speed(speed);
-        }
+        self.run.animator_mut().set_speed(speed);
     }
 
     /// Stop on what `position` on the panel's timeline shows.
     pub(crate) fn hold_at(&mut self, position: f32) {
-        let Ok(animator) = &mut self.animator else {
+        if self.problem.is_some() {
             return;
-        };
+        }
+        let animator = self.run.animator_mut();
         animator.pause();
         let time = animator
             .animation()
@@ -193,42 +256,61 @@ impl Player {
         if let Some(time) = time {
             animator.seek(time);
         }
+        self.run.step(0.0);
     }
 
     pub(crate) fn is_playing(&self) -> bool {
-        self.animator
-            .as_ref()
-            .is_ok_and(|animator| animator.is_playing())
+        self.run.animator().is_playing()
     }
 
-    /// Tick the animator. Returns whether what the panel shows changed.
+    /// Run the preview `seconds` on. Returns whether what the panel shows changed.
     pub(crate) fn advance(&mut self, seconds: f32) -> bool {
-        let Ok(animator) = &mut self.animator else {
-            return false;
-        };
-        let before = (animator.current_frame(), animator.is_playing());
-        animator.tick(seconds);
-        before != (animator.current_frame(), animator.is_playing())
+        let before = self.shown();
+        self.run.step(seconds);
+        before != self.shown()
+    }
+
+    fn shown(&self) -> (Option<usize>, bool) {
+        let animator = self.run.animator();
+        (animator.current_frame(), animator.is_playing())
     }
 
     /// Where the current frame starts on the panel's timeline.
     pub(crate) fn playhead(&self) -> Option<f32> {
-        let frame = self.animator.as_ref().ok()?.current_frame()?;
+        let frame = self.run.animator().current_frame()?;
         Some(self.timing.frame_start(frame))
     }
 
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn frame(&self) -> u64 {
+        self.run.frame()
+    }
+
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn entity(&self) -> Uuid {
+        self.run.entity()
+    }
+
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn rows(&self) -> Vec<PlaybackRow> {
+        self.run.rows()
+    }
+
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn history(&self) -> Vec<PlaybackHistoryEntry> {
+        self.run.history()
+    }
+
     fn view(&self, asset_id: &str, panel: &AnimationPanelView) -> AnimationPreviewView {
-        let animator = match &self.animator {
-            Ok(animator) => animator,
-            Err(problem) => {
-                return AnimationPreviewView {
-                    asset_id: asset_id.to_string(),
-                    speed: self.speed,
-                    problem: problem.clone(),
-                    ..AnimationPreviewView::default()
-                };
-            }
-        };
+        if let Some(problem) = &self.problem {
+            return AnimationPreviewView {
+                asset_id: asset_id.to_string(),
+                speed: self.speed,
+                problem: problem.clone(),
+                ..AnimationPreviewView::default()
+            };
+        }
+        let animator = self.run.animator();
         let frame = animator.current_frame();
         let key = frame.and_then(|frame| animation_keys(panel).nth(frame));
         let clip = animator.animation().get();
@@ -261,9 +343,9 @@ pub(crate) struct FollowingPlayer {
 }
 
 impl FollowingPlayer {
-    pub(crate) fn new(view: &AnimationPanelView) -> Self {
+    pub(crate) fn new(asset: AssetId, view: &AnimationPanelView) -> Self {
         Self {
-            player: RefCell::new(Player::new(view)),
+            player: RefCell::new(Player::new(asset, view)),
         }
     }
 
@@ -279,6 +361,11 @@ impl FollowingPlayer {
 
     pub(crate) fn get_mut(&mut self) -> &mut Player {
         self.player.get_mut()
+    }
+
+    #[cfg_attr(not(feature = "editor-package-acacia-graph"), allow(dead_code))]
+    pub(crate) fn get(&self) -> Ref<'_, Player> {
+        self.player.borrow()
     }
 
     pub(crate) fn is_playing(&self) -> bool {
