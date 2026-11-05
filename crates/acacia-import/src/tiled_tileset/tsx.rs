@@ -17,11 +17,11 @@ pub(super) fn parse_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
 
     loop {
         match reader.read_event() {
-            Ok(Event::Start(ref start)) if start.name().as_ref() == b"tileset" => {
+            Ok(Event::Start(ref start)) if start.name().as_ref() == "tileset" => {
                 let mut tileset = parse_attributes(start, true)?;
                 return parse_element_contents(&mut reader, &mut tileset);
             }
-            Ok(Event::Empty(ref start)) if start.name().as_ref() == b"tileset" => {
+            Ok(Event::Empty(ref start)) if start.name().as_ref() == "tileset" => {
                 let mut tileset = parse_attributes(start, true)?;
                 return finish(&mut tileset, None, Vec::new(), BTreeMap::new());
             }
@@ -55,20 +55,20 @@ fn parse_element_contents(
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref element)) => match element.name().as_ref() {
-                b"image" => {
+                "image" => {
                     image = Some(parse_image_attributes(element)?);
                     skip_element(reader)?;
                 }
-                b"tile" => tiles.push(parse_tile(reader, element)?),
-                b"properties" => properties = parse_properties(reader)?,
+                "tile" => tiles.push(parse_tile(reader, element)?),
+                "properties" => properties = parse_properties(reader)?,
                 _ => skip_element(reader)?,
             },
             Ok(Event::Empty(ref element)) => match element.name().as_ref() {
-                b"image" => image = Some(parse_image_attributes(element)?),
-                b"tile" => tiles.push(parse_empty_tile(element)?),
+                "image" => image = Some(parse_image_attributes(element)?),
+                "tile" => tiles.push(parse_empty_tile(element)?),
                 _ => {}
             },
-            Ok(Event::End(ref element)) if element.name().as_ref() == b"tileset" => break,
+            Ok(Event::End(ref element)) if element.name().as_ref() == "tileset" => break,
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <tileset>".to_string(),
@@ -101,14 +101,14 @@ fn parse_attributes(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"version" => version = Some(value.into_owned()),
-            b"name" => name = value.into_owned(),
-            b"tilewidth" => tile_width = parse_u32("tileset.tilewidth", &value)?,
-            b"tileheight" => tile_height = parse_u32("tileset.tileheight", &value)?,
-            b"tilecount" => tile_count = parse_u32("tileset.tilecount", &value)?,
-            b"columns" => columns = parse_u32("tileset.columns", &value)?,
-            b"spacing" => spacing = parse_u32("tileset.spacing", &value)?,
-            b"margin" => margin = parse_u32("tileset.margin", &value)?,
+            "version" => version = Some(value.into_owned()),
+            "name" => name = value.into_owned(),
+            "tilewidth" => tile_width = parse_u32("tileset.tilewidth", &value)?,
+            "tileheight" => tile_height = parse_u32("tileset.tileheight", &value)?,
+            "tilecount" => tile_count = parse_u32("tileset.tilecount", &value)?,
+            "columns" => columns = parse_u32("tileset.columns", &value)?,
+            "spacing" => spacing = parse_u32("tileset.spacing", &value)?,
+            "margin" => margin = parse_u32("tileset.margin", &value)?,
             _ => {}
         }
     }
@@ -174,9 +174,9 @@ fn parse_image_attributes(start: &BytesStart<'_>) -> Result<TilesetImage, TiledP
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"source" => source = value.into_owned(),
-            b"width" => width = parse_u32("tileset.image.width", &value)?,
-            b"height" => height = parse_u32("tileset.image.height", &value)?,
+            "source" => source = value.into_owned(),
+            "width" => width = parse_u32("tileset.image.width", &value)?,
+            "height" => height = parse_u32("tileset.image.height", &value)?,
             _ => {}
         }
     }
@@ -211,16 +211,16 @@ fn parse_tile(
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref element)) => match element.name().as_ref() {
-                b"objectgroup" => collision.extend(parse_object_group_objects(reader)?),
-                b"properties" => properties = parse_properties(reader)?,
-                b"animation" => animation = parse_animation(reader)?,
-                b"image" => return Err(image_collection_error()),
+                "objectgroup" => collision.extend(parse_object_group_objects(reader)?),
+                "properties" => properties = parse_properties(reader)?,
+                "animation" => animation = parse_animation(reader)?,
+                "image" => return Err(image_collection_error()),
                 _ => skip_element(reader)?,
             },
-            Ok(Event::Empty(ref element)) if element.name().as_ref() == b"image" => {
+            Ok(Event::Empty(ref element)) if element.name().as_ref() == "image" => {
                 return Err(image_collection_error())
             }
-            Ok(Event::End(ref element)) if element.name().as_ref() == b"tile" => break,
+            Ok(Event::End(ref element)) if element.name().as_ref() == "tile" => break,
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <tile>".to_string(),
@@ -245,16 +245,16 @@ fn parse_animation(reader: &mut Reader<&[u8]>) -> Result<Vec<TileAnimationFrame>
 
     loop {
         match reader.read_event() {
-            Ok(Event::Empty(ref element)) if element.name().as_ref() == b"frame" => {
+            Ok(Event::Empty(ref element)) if element.name().as_ref() == "frame" => {
                 frames.push(parse_frame(element)?);
             }
             Ok(Event::Start(ref element)) => {
-                if element.name().as_ref() == b"frame" {
+                if element.name().as_ref() == "frame" {
                     frames.push(parse_frame(element)?);
                 }
                 skip_element(reader)?;
             }
-            Ok(Event::End(ref element)) if element.name().as_ref() == b"animation" => break,
+            Ok(Event::End(ref element)) if element.name().as_ref() == "animation" => break,
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <animation>".to_string(),
@@ -278,8 +278,8 @@ fn parse_frame(start: &BytesStart<'_>) -> Result<TileAnimationFrame, TiledParseE
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"tileid" => tile_id = Some(parse_u32("tile.animation.frame.tileid", &value)?),
-            b"duration" => duration_ms = Some(parse_u32("tile.animation.frame.duration", &value)?),
+            "tileid" => tile_id = Some(parse_u32("tile.animation.frame.tileid", &value)?),
+            "duration" => duration_ms = Some(parse_u32("tile.animation.frame.duration", &value)?),
             _ => {}
         }
     }
@@ -304,9 +304,9 @@ fn parse_tile_attributes(start: &BytesStart<'_>) -> Result<(u32, Option<String>)
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
-            b"id" => id = parse_u32("tile.id", &value)?,
-            b"class" => class = Some(value.into_owned()),
-            b"type" => {
+            "id" => id = parse_u32("tile.id", &value)?,
+            "class" => class = Some(value.into_owned()),
+            "type" => {
                 return Err(TiledParseError::InvalidValue {
                     field: "tile.type".to_string(),
                     value: value.to_string(),
