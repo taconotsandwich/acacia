@@ -3,7 +3,7 @@
 
 use acacia_editor_play::PlayTextInput;
 use acacia_window::{
-    claim_text_input, TextInputClaim, TextInputOwner, WindowCandidateArea, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, TextInputClaim, TextInputOwner, WindowCandidateArea, claim_text_input,
 };
 
 use super::*;

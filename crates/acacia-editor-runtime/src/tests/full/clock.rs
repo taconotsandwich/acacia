@@ -1,5 +1,5 @@
 use acacia_app::Time;
-use acacia_ecs::{system::param::ResMut, FixedTimestep, Phase, Resource};
+use acacia_ecs::{FixedTimestep, Phase, Resource, system::param::ResMut};
 
 use super::*;
 

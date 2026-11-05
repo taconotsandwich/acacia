@@ -8,15 +8,15 @@ use std::{
 use acacia_api_manifest::DescriptorManifest;
 use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::{
-    replay_session_log, session_line_from_response, SessionLineOutcome, SessionReplayLog,
-    SessionReplayOptions, SessionReplayReport, DEFAULT_REPLAY_MAX_PAYLOAD_BYTES,
-    DEFAULT_REPLAY_MAX_STEPS,
+    DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SessionLineOutcome,
+    SessionReplayLog, SessionReplayOptions, SessionReplayReport, replay_session_log,
+    session_line_from_response,
 };
 use acacia_editor::session::EditorSession;
-use acacia_editor_host::session_thread::{SessionHandle, SessionThread, SESSION_THREAD_CLOSED};
+use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle, SessionThread};
 use acacia_editor_protocol::{
-    routes::{api, route_specs},
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{api, route_specs},
 };
 use clap::Subcommand;
 use serde_json::Value;

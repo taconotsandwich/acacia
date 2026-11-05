@@ -6,8 +6,8 @@ use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNode
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
-    expand_all_instances, expand_all_instances_with_field_map, InstanceRootMeta,
-    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
+    InstanceRootMeta, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
+    expand_all_instances, expand_all_instances_with_field_map,
 };
 use acacia_script_cs::field_map::FieldMapResource;
 

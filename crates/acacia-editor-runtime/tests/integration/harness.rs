@@ -7,10 +7,10 @@ use acacia_gpu::api::{
     TextureUsages, TextureViewDescriptor,
 };
 use acacia_gpu::test_helpers::{
-    classify_probe, gpu_requirement, GpuFacts, GpuProbeDisposition, GpuProbeFailure,
-    REQUIRE_GPU_ENV,
+    GpuFacts, GpuProbeDisposition, GpuProbeFailure, REQUIRE_GPU_ENV, classify_probe,
+    gpu_requirement,
 };
-use acacia_gpu::{read_texture_rgba8, GpuDevice};
+use acacia_gpu::{GpuDevice, read_texture_rgba8};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources,

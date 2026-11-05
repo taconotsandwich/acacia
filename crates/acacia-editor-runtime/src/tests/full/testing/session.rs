@@ -114,10 +114,12 @@ fn frame_timeout_retains_cleanup_and_does_not_leave_native_case_running() {
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let result = finish(&mut backend);
     assert_eq!(result.status, TestStatus::Failed);
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Timeout));
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Timeout)
+    );
     assert_eq!(
         std::fs::read_to_string(directory.path().join("results/cleanup.txt")).unwrap(),
         "canceled"

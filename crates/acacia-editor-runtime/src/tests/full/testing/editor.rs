@@ -127,22 +127,26 @@ fn authoring_host_installs_typed_component_metadata_for_real_inspector_mutations
         json!({"node":id}),
     )
     .unwrap();
-    assert!(schemas
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled"));
+    assert!(
+        schemas
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled")
+    );
     invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).unwrap();
     let restored = invoke(
         api::INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS,
         json!({"node":id}),
     )
     .unwrap();
-    assert!(!restored
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled"));
+    assert!(
+        !restored
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|schema| schema["componentType"]["stableId"] == "acacia.core.Disabled")
+    );
 }
 
 #[test]

@@ -7,22 +7,22 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_core::{Asset, AssetId};
-use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::FrameDescriptor;
+use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{PlayModeBackend, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_loader::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest,
     SoftwareAdapterPolicy as ManifestAdapterPolicy,
 };
 use acacia_node::{
-    canonicalize_node_components, load_node_file_into_world, NodeComponentRegistry, NodeFile,
+    NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world,
 };
 use acacia_paths::AcaciaPaths;
-use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_render::ScreenSize;
+use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_render2d::{Rect2, StoredSprite, StoredTextureAtlas};
 use acacia_window::{WindowState, Windows};
 

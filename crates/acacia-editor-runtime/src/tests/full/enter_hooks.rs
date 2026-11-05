@@ -1,9 +1,9 @@
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
     Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 
-use acacia_ecs::{system::param::ResMut, Phase, Resource};
+use acacia_ecs::{Phase, Resource, system::param::ResMut};
 
 use super::*;
 
@@ -92,9 +92,11 @@ fn installation_and_shutdown_failures_both_reach_the_caller() {
         .unwrap_err();
 
     assert!(error.to_string().contains("installation rejected"));
-    assert!(error
-        .to_string()
-        .contains("installed service shutdown failed"));
+    assert!(
+        error
+            .to_string()
+            .contains("installed service shutdown failed")
+    );
     assert_eq!(shutdowns.load(Ordering::SeqCst), 1);
     assert!(!backend.is_active());
     backend.exit().unwrap();

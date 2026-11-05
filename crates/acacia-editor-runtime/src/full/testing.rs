@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_editor_play::{PlayError, PlayModeBackend};
 use acacia_paths::AcaciaPaths;
 use acacia_test::{
-    native, FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
-    TestSessionRequest, TestSessionResponse,
+    FailureKind, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
+    TestSessionRequest, TestSessionResponse, native,
 };
 
 use super::{ControlledClock, RuntimePlayBackend};
@@ -283,8 +283,10 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
         && !(cfg!(feature = "editor-package-acacia-rendering3d")
             && packages.contains("acacia-rendering3d"))
     {
-        return Err(TestFailure::new(FailureKind::Capability,
-            "Editor offscreen capture requires the rendering3d viewport package in the project and worker"));
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "Editor offscreen capture requires the rendering3d viewport package in the project and worker",
+        ));
     }
     for requirement in &options.requires {
         let supported = match requirement.as_str() {

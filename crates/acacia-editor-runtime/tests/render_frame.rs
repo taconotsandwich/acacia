@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_gpu_test_support::{gpu_requirement, GpuRequirement};
+use acacia_gpu_test_support::{GpuRequirement, gpu_requirement};
 use acacia_node::NodeFile;
 
 // Rendering worlds whose geometry only the project's import store can serve.

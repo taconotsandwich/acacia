@@ -3,7 +3,7 @@
 
 use acacia_ecs::World;
 use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock};
-use acacia_window::{WindowCommand, WindowCursorIcon, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCursorIcon, WindowState, Windows};
 
 /// The cursor the game's window holds, or the free cursor while it has no
 /// window state.

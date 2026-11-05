@@ -20,8 +20,8 @@
     feature = "editor-package-acacia-video"
 ))]
 
-use acacia_gpu::api::TextureFormat;
 use acacia_gpu::DeviceClass;
+use acacia_gpu::api::TextureFormat;
 use acacia_video::decode::compose;
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation,
@@ -33,10 +33,10 @@ mod harness;
 mod reference;
 
 use frames::{
-    decode_first_frame, flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
     BT601_PRIMARIES, BT709_PRIMARIES, FULL_RANGE, LIMITED_RANGE, NON_SQUARE_PIXELS, TEN_BIT,
+    decode_first_frame, flat_frame, open_fixture_decoder, poster, ramp_frame, with_odd_width,
 };
-use harness::{channels_match, native_gpu, shader_library, Presenter};
+use harness::{Presenter, channels_match, native_gpu, shader_library};
 use reference::{assert_pixels_match, cpu_reference};
 
 #[derive(Clone, Copy)]

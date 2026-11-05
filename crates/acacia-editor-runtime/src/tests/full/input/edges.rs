@@ -1,6 +1,6 @@
 use acacia_ecs::{
-    system::param::{Res, ResMut},
     Phase, Resource,
+    system::param::{Res, ResMut},
 };
 
 use super::*;

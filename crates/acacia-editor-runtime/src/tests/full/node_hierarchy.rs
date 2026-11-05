@@ -170,7 +170,7 @@ fn hierarchy_backend_methods_require_an_active_session() {
 
 #[test]
 fn backend_duplicates_and_deletes_a_node_loaded_after_entering_play() {
-    use acacia_editor_play::{backend_contract::minimal_world, PlayModeBackend};
+    use acacia_editor_play::{PlayModeBackend, backend_contract::minimal_world};
     use acacia_node::load_node_file_into_world;
     use std::path::Path;
 

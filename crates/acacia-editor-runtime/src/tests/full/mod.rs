@@ -13,8 +13,8 @@ use acacia_physics3d::{Collider3D, Rigidbody3D};
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use std::sync::{
-    atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use uuid::Uuid;
 

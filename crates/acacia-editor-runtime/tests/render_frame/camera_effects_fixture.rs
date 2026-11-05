@@ -4,7 +4,7 @@ use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId};
 use acacia_node::NodeFile;
 
-use super::super::player_parity::{source_path, stage_project_with, ImportedAsset};
+use super::super::player_parity::{ImportedAsset, source_path, stage_project_with};
 
 pub(super) const CAMERA: &str = "00000000-0000-4000-8000-000000000001";
 const MESH: &str = "00000000-0000-4000-8000-000000000002";

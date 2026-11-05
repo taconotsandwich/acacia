@@ -28,8 +28,13 @@ impl AssetProvider for DelayedAssets {
 
 fn assets() -> (TomlCatalog, DelayedAssets) {
     let mut assets = fixture_assets();
-    assets.iter_mut().find(|asset| asset.id.to_string() == HUD_ID).unwrap().bytes =
-        compiled_ui_document("<html><head><link rel=stylesheet href=skin.css></head><body><panel id=hud-panel></panel></body></html>");
+    assets
+        .iter_mut()
+        .find(|asset| asset.id.to_string() == HUD_ID)
+        .unwrap()
+        .bytes = compiled_ui_document(
+        "<html><head><link rel=stylesheet href=skin.css></head><body><panel id=hud-panel></panel></body></html>",
+    );
     assets.push(ImportedAsset {
         id: CSS_ID.parse().unwrap(),
         type_name: acacia_ui::CascadingStyleSheets::TYPE_NAME,

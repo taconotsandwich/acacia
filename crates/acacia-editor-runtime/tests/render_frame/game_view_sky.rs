@@ -10,7 +10,7 @@ use acacia_render3d::ExposureSettings;
 
 use super::game_view::Parity;
 use super::one_render_at_a_time;
-use super::player_parity::{assert_same_frame, stage_project_with, ImportedAsset};
+use super::player_parity::{ImportedAsset, assert_same_frame, stage_project_with};
 
 const FACE_ID: &str = "66666666-6666-4666-8666-666666666666";
 

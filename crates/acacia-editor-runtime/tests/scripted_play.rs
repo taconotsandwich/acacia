@@ -75,7 +75,8 @@ fn coreclr_script_executes_and_mutates_transform() {
         return;
     };
     if std::env::var_os("ACACIA_ENGINE_DIR").is_some() {
-        std::env::remove_var("ACACIA_ENGINE_DIR");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("ACACIA_ENGINE_DIR") };
     }
 
     // Stage a buildable project, add a deterministic mover script, and point a

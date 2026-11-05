@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
 
 use super::fail_if_error;
 use crate::error::EditorCliError as CliError;

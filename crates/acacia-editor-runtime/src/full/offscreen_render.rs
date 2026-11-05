@@ -21,16 +21,16 @@ use acacia_runtime::PlayerComposition;
 use acacia_scripting_core::field_map::load_named_field_map;
 
 #[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 #[cfg(feature = "editor-package-acacia-rendering")]
-use acacia_node::{load_node_file_into_world, NodeComponentRegistry};
+use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::{
-    imported_assets, present, project_config, render_preview, ui_bridge, world_node, OwnedApp,
-    SCRIPTS_DIR,
+    OwnedApp, SCRIPTS_DIR, imported_assets, present, project_config, render_preview, ui_bridge,
+    world_node,
 };
 
 /// How long a frame may wait on the assets its world names.

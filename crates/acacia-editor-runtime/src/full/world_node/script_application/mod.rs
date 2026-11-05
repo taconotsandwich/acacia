@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
-use acacia_node::{materialize_node_reference_table, NodeComponentRegistry, NodeData};
+use acacia_node::{NodeComponentRegistry, NodeData, materialize_node_reference_table};
 use acacia_script_cs::field_map::FieldMapResource;
 use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiScriptTypeId, ManagedScriptStore, PendingScriptFields,

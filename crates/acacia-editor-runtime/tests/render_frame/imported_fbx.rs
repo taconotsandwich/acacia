@@ -14,7 +14,7 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
-use super::{one_render_at_a_time, project_manifest, skip_if_no_gpu, CAMERA_SCENE, RENDER_3D};
+use super::{CAMERA_SCENE, RENDER_3D, one_render_at_a_time, project_manifest, skip_if_no_gpu};
 
 // A camera plus a node instanced from an imported FBX. The instance expands to
 // a node carrying `MeshFilter3D` pointing at the imported mesh's asset id.

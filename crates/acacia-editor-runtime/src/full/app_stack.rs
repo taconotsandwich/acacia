@@ -4,9 +4,9 @@ use std::path::Path;
 #[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
 
-use acacia_app::console_plugin::LogReceiverResource;
 #[cfg(test)]
 use acacia_app::MinimalPlugins;
+use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin};
 #[cfg(test)]
 use acacia_node::NodePlugin;

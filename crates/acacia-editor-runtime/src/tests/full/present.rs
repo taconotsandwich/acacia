@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{FrameDescriptor, PresentTarget};
-use acacia_gpu::test_helpers::{gpu_requirement, gpu_test_adapter_policy, GpuRequirement};
+use acacia_gpu::test_helpers::{GpuRequirement, gpu_requirement, gpu_test_adapter_policy};
 
 /// A project with `packages` whose authored adapter policy is the one the
 /// test run asks for, so the session draws on the adapter under test.
@@ -85,15 +85,21 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     assert_eq!(backend.step(0).unwrap().frame, 3);
     assert_eq!(resized.newest_sequence(), 0);
     let session_world = &backend.session.as_ref().unwrap().app.world;
-    assert!(session_world
-        .get_resource::<acacia_gpu::GpuDevice>()
-        .is_none());
-    assert!(session_world
-        .get_resource::<acacia_gpu::TextureStore>()
-        .is_none());
-    assert!(session_world
-        .get_resource::<acacia_render::frame_target::FrameTarget>()
-        .is_none());
+    assert!(
+        session_world
+            .get_resource::<acacia_gpu::GpuDevice>()
+            .is_none()
+    );
+    assert!(
+        session_world
+            .get_resource::<acacia_gpu::TextureStore>()
+            .is_none()
+    );
+    assert!(
+        session_world
+            .get_resource::<acacia_render::frame_target::FrameTarget>()
+            .is_none()
+    );
 
     let output = temp.path().join("frame.png");
     let error = backend
@@ -269,15 +275,17 @@ mod screen {
             "the resize presented no frame"
         );
         assert_eq!(backend.step(0).unwrap().frame, 0);
-        assert!(backend
-            .session
-            .as_ref()
-            .unwrap()
-            .app
-            .world
-            .resource::<SeenWindows>()
-            .0
-            .is_empty());
+        assert!(
+            backend
+                .session
+                .as_ref()
+                .unwrap()
+                .app
+                .world
+                .resource::<SeenWindows>()
+                .0
+                .is_empty()
+        );
         backend.exit().unwrap();
     }
 

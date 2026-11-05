@@ -2,20 +2,20 @@ use std::path::Path;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_loader::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest,
     SoftwareAdapterPolicy as ManifestAdapterPolicy,
 };
 use acacia_node::{
-    canonicalize_node_components, load_node_file_into_world, NodeComponentRegistry, NodeFile,
+    NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world,
 };
-use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_render::ScreenSize;
+use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_window::{WindowState, Windows};
 
-use super::{pack, ImportedAsset};
+use super::{ImportedAsset, pack};
 
 pub(crate) struct PlayerFrames {
     pub(crate) app: App,

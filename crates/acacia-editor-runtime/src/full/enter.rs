@@ -1,16 +1,16 @@
 use std::path::Path;
 
 use acacia_editor_play::{PlayError, PlayLog, PlayStepResult};
-use acacia_node::{load_node_file_into_world, NodeComponentRegistry, NodeFile};
+use acacia_node::{NodeComponentRegistry, NodeFile, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
-use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
+use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_paths;
 
 use super::project_config::scripts_dir_has_runtime_config;
 use super::{
-    input, logs, project_config, ui_bridge, world_node, OwnedApp, PlaySession, RuntimePlayBackend,
-    SCRIPTS_DIR,
+    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, input, logs, project_config, ui_bridge,
+    world_node,
 };
 
 impl RuntimePlayBackend {

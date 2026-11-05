@@ -7,11 +7,11 @@ use acacia_loader::Handle;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_material::{MaterialStore, UnlitMaterial};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_mesh::{cube_mesh, Mesh};
-#[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_mesh::{Mesh, cube_mesh};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::SkinnedMeshRenderer3D;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {

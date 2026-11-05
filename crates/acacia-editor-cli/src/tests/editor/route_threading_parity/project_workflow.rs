@@ -2,7 +2,7 @@ use std::fs;
 
 use acacia_editor::protocol::{SessionReplayLog, SessionReplayOptions};
 use acacia_editor_play::PlaySessionState;
-use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
 use super::*;
 use crate::editor::tests::{copy_dir_all, sample_project_copy, session_driver};
@@ -99,9 +99,11 @@ fn opened_project_edit_save_play_and_replay_agree_across_threading_modes() {
         threaded_world,
         fs::read(direct_project.join("assets/worlds/main.acacia")).unwrap()
     );
-    assert!(String::from_utf8(threaded_world.clone())
-        .unwrap()
-        .contains("ThreadedRoot"));
+    assert!(
+        String::from_utf8(threaded_world.clone())
+            .unwrap()
+            .contains("ThreadedRoot")
+    );
 
     fs::remove_dir_all(&threaded_project).unwrap();
     copy_dir_all(replay_seed.path(), &threaded_project);

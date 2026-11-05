@@ -11,11 +11,11 @@ use acacia_app::App;
 use acacia_ecs::{FrameExecution, Resource, World};
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{PlayError, PresentTarget, RenderedFrame, SharedFrameSlots};
-use acacia_gpu::{read_texture_rgba8_into, GpuDevice, GraphicsConfig, TextureStore};
+use acacia_gpu::{GpuDevice, GraphicsConfig, TextureStore, read_texture_rgba8_into};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_runtime::{PlayerComposition, PlayerGraphics, PlayerOutput};
 
-use super::{app_stack, offscreen_render, project_config, RuntimePlayBackend};
+use super::{RuntimePlayBackend, app_stack, offscreen_render, project_config};
 
 mod slots;
 

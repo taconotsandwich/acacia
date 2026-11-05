@@ -16,7 +16,7 @@ use acacia_editor_play::PlayChild;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 
-use super::{graphics, HEIGHT, WIDTH};
+use super::{HEIGHT, WIDTH, graphics};
 
 /// The clock the controlled play child steps Play on.
 const CLOCK: ControlledClock = ControlledClock {

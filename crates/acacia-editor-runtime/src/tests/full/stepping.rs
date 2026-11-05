@@ -14,7 +14,7 @@ fn send_input_without_session_errors() {
     let mut backend = RuntimePlayBackend::new();
     let err = backend
         .send_input(acacia_editor_play::PlayInput::Keys(vec![
-            "ArrowRight".to_string()
+            "ArrowRight".to_string(),
         ]))
         .unwrap_err();
     assert!(matches!(err, PlayError::NotActive));

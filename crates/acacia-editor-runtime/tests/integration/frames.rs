@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use acacia_video::{
-    default_registry, DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder,
-    VideoFrame, Yuv420Planes,
+    DecodeOptions, DecodeRequest, FramePayload, VideoClip, VideoDecoder, VideoFrame, Yuv420Planes,
+    default_registry,
 };
 
 use super::harness::FIXTURE;

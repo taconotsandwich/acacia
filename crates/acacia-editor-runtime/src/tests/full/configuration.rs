@@ -79,10 +79,11 @@ fn play_apps_register_ui_canvas_descriptor() {
         registry.get_by_name("UICanvas").is_some(),
         "play simulation must preserve UICanvas when canonicalizing authoring worlds"
     );
-    assert!(app
-        .world
-        .get_resource::<acacia_ui::UiDocumentAssets>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .is_some()
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-persistence")]
@@ -199,7 +200,8 @@ fn enter_protects_saves_as_the_player_does() {
     };
 
     const KEY_ENV: &str = "ACACIA_TEST_PLAY_SAVE_KEY";
-    std::env::set_var(KEY_ENV, "play-secret");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::set_var(KEY_ENV, "play-secret") };
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &["acacia-persistence"], "");
     write_test_setting(
@@ -237,7 +239,8 @@ fn enter_protects_saves_as_the_player_does() {
         Some(KEY_ENV),
     )
     .unwrap();
-    std::env::remove_var(KEY_ENV);
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var(KEY_ENV) };
     let protected = PersistenceManager::new(
         ProtectedBackend::new(FilesystemBackend::new(&save_root), protection),
         10,

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_window::{WindowInputFrames, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState, Windows};
 
 /// What the play world reports about its window: the primary window's scale
 /// factor and focus, whether the application holds focus, and whether the

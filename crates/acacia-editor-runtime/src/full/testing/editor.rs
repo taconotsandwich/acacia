@@ -6,7 +6,7 @@ use std::{
 
 use acacia_editor::{host::EditorHost, session::EditorSession};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_test::{native::EditorRouteCallback, FailureKind, TestFailure};
+use acacia_test::{FailureKind, TestFailure, native::EditorRouteCallback};
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(super) mod viewport;
@@ -144,7 +144,9 @@ pub(super) fn validate_fixture(root: &Path, fixture: &str) -> Result<PathBuf, Te
     let root = root.canonicalize().map_err(setup)?;
     let source = root.join(fixture).canonicalize().map_err(setup)?;
     if !source.starts_with(&root) || !source.is_dir() || !source.join("acacia.toml").is_file() {
-        return Err(setup("Editor fixture must be a project folder inside the test project, containing acacia.toml"));
+        return Err(setup(
+            "Editor fixture must be a project folder inside the test project, containing acacia.toml",
+        ));
     }
     acacia_project::manifest::ProjectManifest::load(&source).map_err(setup)?;
     Ok(source)

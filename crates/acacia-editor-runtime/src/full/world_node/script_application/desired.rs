@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
-use acacia_node::{component_fields_without_metadata, component_table_enabled, NodeData};
+use acacia_node::{NodeData, component_fields_without_metadata, component_table_enabled};
 use acacia_script_cs::field_map::{
-    dynamic_value_to_binary, validate_dynamic_field_payload, FieldMapResource,
+    FieldMapResource, dynamic_value_to_binary, validate_dynamic_field_payload,
 };
 use acacia_scripting_core::field_map::{
     canonicalize_authored_script_table, try_apply_value_table_to_blob,

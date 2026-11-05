@@ -89,9 +89,11 @@ fn run_lines(driver: &SessionDriver, requests: &[&str]) -> Vec<Value> {
 fn session_persists_state_across_requests_and_saves_to_disk() {
     let (_temp, project) = scaffold_project_copy();
     let world_file = project.join("assets/worlds/main.acacia");
-    assert!(!fs::read_to_string(&world_file)
-        .unwrap()
-        .contains("SessionTestNode"));
+    assert!(
+        !fs::read_to_string(&world_file)
+            .unwrap()
+            .contains("SessionTestNode")
+    );
 
     let driver = session_driver(None);
     let responses = run_lines(

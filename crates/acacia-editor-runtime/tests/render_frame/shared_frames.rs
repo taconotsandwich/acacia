@@ -9,20 +9,20 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
-use acacia_editor_play::frame_ring::{FrameRing, FrameStorage, FRAME_RING_SLOTS};
+use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameStorage};
 use acacia_editor_play::{
     FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots,
 };
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{read_texture_rgba8, Extent3d, GpuDevice, TextureDimension, TextureFormat};
+use acacia_gpu::{Extent3d, GpuDevice, TextureDimension, TextureFormat, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_paths::AcaciaPaths;
 
 use super::one_render_at_a_time;
 use super::player_parity::{
-    assert_same_frame, parity_world, render_in_built_player, settle, shows_the_fixture,
-    stage_project, HEIGHT, WIDTH,
+    HEIGHT, WIDTH, assert_same_frame, parity_world, render_in_built_player, settle,
+    shows_the_fixture, stage_project,
 };
 
 /// How long the child's GPU may take to finish copying a frame into a slot.

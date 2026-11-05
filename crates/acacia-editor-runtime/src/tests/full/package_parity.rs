@@ -75,18 +75,21 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
         );
         play.enter(&two_root_world(), project.path()).unwrap();
         if !rendering {
-            assert!(player
-                .world
-                .get_resource::<acacia_gpu::GpuDevice>()
-                .is_none());
-            assert!(play
-                .session
-                .as_ref()
-                .unwrap()
-                .app
-                .world
-                .get_resource::<acacia_gpu::GpuDevice>()
-                .is_none());
+            assert!(
+                player
+                    .world
+                    .get_resource::<acacia_gpu::GpuDevice>()
+                    .is_none()
+            );
+            assert!(
+                play.session
+                    .as_ref()
+                    .unwrap()
+                    .app
+                    .world
+                    .get_resource::<acacia_gpu::GpuDevice>()
+                    .is_none()
+            );
         }
         let expected = descriptor_set(&player);
         let actual = descriptor_set(&play.session.as_ref().unwrap().app);
