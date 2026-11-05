@@ -3,20 +3,7 @@ use crate::{
     TweenError, TweenSettings,
     clip::{ClipContent, TweenClip},
 };
-use std::{ops::Deref, sync::Arc};
-
-/// Child node indices. Leaves have none, so starting one allocates nothing here.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct ChildIndices(Option<Arc<[usize]>>);
-
-impl Deref for ChildIndices {
-    type Target = [usize];
-
-    #[inline]
-    fn deref(&self) -> &[usize] {
-        self.0.as_deref().unwrap_or(&[])
-    }
-}
+use std::sync::Arc;
 
 #[derive(Debug)]
 pub(crate) struct PreparedNode {
@@ -25,7 +12,6 @@ pub(crate) struct PreparedNode {
     pub parent: Option<usize>,
     pub at: f64,
     pub duration: f64,
-    pub children: ChildIndices,
     pub subtree_end: usize,
     pub depth: u8,
     pub has_callbacks: bool,
@@ -68,7 +54,6 @@ pub(crate) fn finish_root(nodes: &mut [PreparedNode]) -> Result<(), TweenError> 
     if root.warp.is_some() && !root.duration.is_finite() {
         return Err(TweenError::InvalidTime);
     }
-    root.children = ChildIndices(Some((1..count).collect()));
     root.subtree_end = count;
     Ok(())
 }
@@ -127,19 +112,15 @@ fn append(
         at,
         duration,
         depth,
-        children: ChildIndices::default(),
         subtree_end: 0,
         has_callbacks: matches!(clip.node.content, ClipContent::Callback(_)),
         warp,
     });
     if let ClipContent::Sequence { children, .. } = &clip.node.content {
-        let mut indices = Vec::with_capacity(children.len());
         for child in children.iter() {
             let child = append(&child.clip, Some(index), child.at, nodes)?;
             nodes[index].has_callbacks |= nodes[child].has_callbacks;
-            indices.push(child);
         }
-        nodes[index].children = ChildIndices(Some(indices.into()));
     }
     nodes[index].subtree_end = nodes.len();
     Ok(index)

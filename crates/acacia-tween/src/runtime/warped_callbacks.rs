@@ -1,6 +1,6 @@
 use super::{
     callbacks::CallbackSink,
-    playback::{NodeContent, Playback},
+    playback::{NodeContent, Playback, child_nodes},
     warp::TimeWarp,
 };
 use crate::{TweenCycleMode, TweenError};
@@ -102,7 +102,7 @@ impl Traversal<'_, '_> {
                         callback,
                     )?;
                 }
-                for &child in node.children.iter() {
+                for child in child_nodes(&self.playback.nodes, index) {
                     self.node(child, 0., 0., true, inherited_mirror, depth + 1)?;
                 }
             }
@@ -214,8 +214,9 @@ impl Traversal<'_, '_> {
         mirror: bool,
         depth: usize,
     ) -> Result<(), TweenError> {
-        for &child in self.playback.nodes[index].children.iter() {
-            let at = self.playback.nodes[child].at;
+        let playback = self.playback;
+        for child in child_nodes(&playback.nodes, index) {
+            let at = playback.nodes[child].at;
             self.node(child, from - at, to - at, include, mirror, depth + 1)?;
         }
         Ok(())

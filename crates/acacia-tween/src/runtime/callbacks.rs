@@ -1,6 +1,6 @@
 use crate::{TweenError, settings::TweenCycleMode};
 
-use super::playback::{NodeContent, Playback};
+use super::playback::{NodeContent, Playback, child_nodes};
 
 pub(super) struct ScheduledNotification {
     pub at: f64,
@@ -132,7 +132,7 @@ impl Playback {
                 if let NodeContent::Callback(callback) = &node.content {
                     output.emit(offset, self.sequence, self.id, callback)?;
                 }
-                for &child in node.children.iter() {
+                for child in child_nodes(&self.nodes, index) {
                     self.collect_node(child, 0.0, 0.0, true, factor, offset, output)?;
                 }
             }
@@ -194,7 +194,7 @@ impl Playback {
                         offset + start * factor,
                     )
                 };
-                for &child in node.children.iter() {
+                for child in child_nodes(&self.nodes, index) {
                     let at = self.nodes[child].at;
                     self.collect_node(
                         child,

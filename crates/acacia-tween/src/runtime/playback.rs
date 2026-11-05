@@ -51,7 +51,6 @@ pub(super) struct Node {
     pub duration: f64,
     pub first_start: f64,
     pub content: NodeContent,
-    pub children: super::definition::ChildIndices,
     pub has_callbacks: bool,
     pub subtree_end: usize,
     pub offsets: Vec<GroupOffset>,
@@ -72,6 +71,16 @@ impl Node {
         };
         restore_target.as_deref().unwrap_or(target)
     }
+}
+
+/// A node's direct children. Nodes sit depth first, so its first child follows it
+/// and each later child follows the subtree of the one before.
+pub(super) fn child_nodes(nodes: &[Node], parent: usize) -> impl Iterator<Item = usize> + '_ {
+    let end = nodes[parent].subtree_end;
+    std::iter::successors(
+        Some(parent + 1).filter(|&first| first < end),
+        move |&child| Some(nodes[child].subtree_end).filter(|&next| next < end),
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -359,10 +368,8 @@ impl Playback {
         }
         for i in (0..self.nodes.len()).rev() {
             if matches!(self.nodes[i].content, NodeContent::Sequence) {
-                self.nodes[i].duration = self.nodes[i]
-                    .children
-                    .iter()
-                    .map(|&child| {
+                self.nodes[i].duration = child_nodes(&self.nodes, i)
+                    .map(|child| {
                         let node = &self.nodes[child];
                         node.at + node.settings.total_duration(node.duration)
                     })

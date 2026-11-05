@@ -142,16 +142,7 @@ impl Playback {
         *self = Self::holding(
             sequence,
             SmallVec::from_buf([new_node(
-                content,
-                settings,
-                None,
-                0.,
-                duration,
-                Default::default(),
-                false,
-                1,
-                None,
-                false,
+                content, settings, None, 0., duration, false, 1, None, false,
             )]),
         );
         self.finish_compile(false);
@@ -247,7 +238,6 @@ fn instantiate_node(
         template.parent,
         template.at,
         template.duration,
-        template.children.clone(),
         template.has_callbacks,
         template.subtree_end,
         template.warp.clone(),
@@ -308,7 +298,6 @@ fn new_node(
     parent: Option<usize>,
     at: f64,
     duration: f64,
-    children: crate::runtime::definition::ChildIndices,
     has_callbacks: bool,
     subtree_end: usize,
     warp: Option<std::sync::Arc<crate::runtime::warp::TimeWarp>>,
@@ -325,7 +314,6 @@ fn new_node(
         duration,
         first_start: 0., // Rebuilt from the prepared hierarchy below.
         content,
-        children,
         has_callbacks: !preview && has_callbacks,
         subtree_end,
         offsets: Vec::new(),
