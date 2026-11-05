@@ -451,6 +451,7 @@ impl Playback {
         self.evaluate_staged(world, outputs, elapsed, seek, None)
     }
 
+    #[inline(always)]
     pub(super) fn evaluate_staged(
         &mut self,
         world: &mut World,

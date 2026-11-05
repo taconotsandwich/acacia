@@ -324,7 +324,7 @@ impl TweenRuntime {
             let id = self.ordered[i];
             let epoch = world.structural_epoch();
             let field_epoch = self.field_epoch;
-            let Some(playback) = self.playbacks.get_mut(id) else {
+            let Some(mut playback) = self.playbacks.get_mut(id) else {
                 continue;
             };
             if let Some(outcome) = playback
@@ -334,25 +334,26 @@ impl TweenRuntime {
                 self.retire_scheduled(world, id, outcome, step.at(0.0));
                 continue;
             }
-            let through = playback.advances_in(step.clock, step.phase).then(|| {
-                (playback.elapsed + step.delta * playback.time_scale).min(playback.duration())
-            });
             // Past its activations, an unobserved root has nothing to claim.
             let claims = playback.pending_activations != 0 || playback.lease.is_some();
-            if let (Some(through), true) = (through, claims) {
+            if claims && playback.advances_in(step.clock, step.phase) {
+                let through =
+                    (playback.elapsed + step.delta * playback.time_scale).min(playback.duration());
                 if !self.claim(world, id, through, Some(step)) {
                     continue;
                 }
+                let Some(claimed) = self.playbacks.get_mut(id) else {
+                    continue;
+                };
+                playback = claimed;
             }
-            let Some(playback) = self.playbacks.get_mut(id) else {
-                continue;
-            };
             if playback.has_end_candidates {
                 self.final_writes(id);
+                let Some(written) = self.playbacks.get_mut(id) else {
+                    continue;
+                };
+                playback = written;
             }
-            let Some(playback) = self.playbacks.get_mut(id) else {
-                continue;
-            };
             let mut retirement_at = step.at(0.0);
             let outcome = if let Some(outcome) = playback.interruption() {
                 Some(outcome)
@@ -377,15 +378,17 @@ impl TweenRuntime {
                                 .clamp(0.0, step.delta);
                             retirement_at = step.at(within);
                         }
-                        let start = self.scheduled.len();
-                        playback.collect_callbacks(
-                            previous,
-                            callback_end,
-                            first,
-                            &mut self.scheduled,
-                        );
-                        for event in &mut self.scheduled[start..] {
-                            event.at = step.at(event.at * step.delta);
+                        if playback.has_callbacks {
+                            let start = self.scheduled.len();
+                            playback.collect_callbacks(
+                                previous,
+                                callback_end,
+                                first,
+                                &mut self.scheduled,
+                            );
+                            for event in &mut self.scheduled[start..] {
+                                event.at = step.at(event.at * step.delta);
+                            }
                         }
                         completed.then_some(TweenOutcome::Completed)
                     }

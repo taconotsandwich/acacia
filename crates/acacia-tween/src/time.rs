@@ -8,9 +8,10 @@ pub(crate) struct CycleSample {
     pub completed: bool,
 }
 
+#[inline(always)]
 pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> CycleSample {
     if let Some(legs) = legs {
-        if duration == 0.0 || elapsed >= duration * legs as f64 {
+        if duration == 0.0 || elapsed >= total_of_legs(duration, legs) {
             return CycleSample {
                 leg: legs - 1,
                 completed_legs: legs,
@@ -28,11 +29,22 @@ pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> C
     }
 }
 
+/// How long this many legs take. Nearly every tween has one, and converting a
+/// `u64` to a float is many instructions on the baseline instruction set.
+#[inline(always)]
+fn total_of_legs(duration: f64, legs: u64) -> f64 {
+    if legs == 1 {
+        duration
+    } else {
+        duration * legs as f64
+    }
+}
+
 /// The leg `sample_cycles` would report, without computing its progress.
 #[inline]
 pub(crate) fn cycle_leg(elapsed: f64, duration: f64, legs: Option<u64>) -> u64 {
     if let Some(legs) = legs {
-        if duration == 0.0 || elapsed >= duration * legs as f64 {
+        if duration == 0.0 || elapsed >= total_of_legs(duration, legs) {
             return legs - 1;
         }
     }
@@ -41,13 +53,20 @@ pub(crate) fn cycle_leg(elapsed: f64, duration: f64, legs: Option<u64>) -> u64 {
 
 /// Whole cycles in `elapsed`, without dividing inside the first, where nearly every
 /// tween spends its life. Casting saturates negatives to zero, as a floor would.
-#[inline]
+#[inline(always)]
 fn crossed_cycles(elapsed: f64, duration: f64) -> u64 {
     if elapsed < duration {
         0
     } else {
-        (elapsed / duration) as u64
+        cycles_past_first(elapsed, duration)
     }
+}
+
+/// Apart for the same reason as `remainder_past_first_cycle`.
+#[cold]
+#[inline(never)]
+fn cycles_past_first(elapsed: f64, duration: f64) -> u64 {
+    (elapsed / duration) as u64
 }
 
 /// `elapsed % duration`, skipping the library call inside the first cycle,

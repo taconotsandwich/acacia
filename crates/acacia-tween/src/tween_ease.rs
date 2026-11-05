@@ -77,7 +77,15 @@ impl TweenEase {
         Ok(self.sample(normalized_time.clamp(0.0, 1.0)))
     }
 
+    #[inline(always)]
     pub(crate) fn sample(&self, time: f32) -> f32 {
+        if let EaseDefinition::BuiltIn(EaseKind::Linear) = self.0 {
+            return time;
+        }
+        self.sample_shaped(time)
+    }
+
+    fn sample_shaped(&self, time: f32) -> f32 {
         let t = f64::from(time);
         match &self.0 {
             EaseDefinition::BuiltIn(ease) => ease.func()(time),

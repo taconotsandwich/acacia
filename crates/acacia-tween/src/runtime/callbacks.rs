@@ -24,14 +24,14 @@ impl Playback {
         include_from: bool,
         output: &mut Vec<ScheduledNotification>,
     ) {
+        if !self.has_callbacks {
+            return;
+        }
         let mut sink = CallbackSink {
             output: Some(output),
             remaining: usize::MAX,
             count: 0,
         };
-        if !self.has_callbacks {
-            return;
-        }
         self.visit_callbacks(from, to, include_from, &mut sink)
             .expect("preflight bounded deliveries");
         if to >= self.callback_position {

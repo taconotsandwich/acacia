@@ -10,6 +10,7 @@ use crate::{
 use acacia_ecs::World;
 
 impl Playback {
+    #[inline(always)]
     pub(super) fn write_at(
         &mut self,
         world: &mut World,
@@ -39,6 +40,9 @@ impl Playback {
         self.write_sample(world, outputs, elapsed, None, Some(group))
     }
 
+    /// Inlined so each caller's choice of endpoint and start folds away, above all
+    /// the plain step's, which has neither.
+    #[inline(always)]
     fn write_sample(
         &mut self,
         world: &mut World,
@@ -81,6 +85,7 @@ impl Playback {
         self.sample_values_for(elapsed, None, None, visit)
     }
 
+    #[inline(always)]
     fn sample_values_for(
         &mut self,
         elapsed: f64,
