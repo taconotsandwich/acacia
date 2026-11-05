@@ -36,11 +36,14 @@ impl AnimatorInspection {
             server,
             previous,
         };
-        let playbacks: Vec<PlaybackRow> = animator
+        let mut playbacks: Vec<PlaybackRow> = animator
             .playbacks()
             .entries()
             .map(|entry| reader.row(entry))
             .collect();
+        if let Some(previous) = previous {
+            playbacks.extend(animator.playbacks().reclaimed_since(&previous.playbacks));
+        }
         Self {
             graph: animator.graph_instance.graph_id(),
             graph_revision: graph.as_deref().and_then(|graph| graph.revision().ok()),

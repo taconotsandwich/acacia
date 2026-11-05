@@ -236,6 +236,33 @@ fn history_tells_how_each_play_went() {
 }
 
 #[test]
+fn a_play_its_owner_ended_between_two_readings_tells_how_it_ended() {
+    let first = clip(0);
+    let mut scene = scene(first.clone());
+    let handle = scene.play(first, 9);
+    scene.tick(1);
+    scene.animator().release_owner(PlaybackOwner::from_raw(9));
+    scene.tick(1);
+
+    let ended = PlaybackHistoryEvent::Ended {
+        handle,
+        result: PlaybackResult::Cancelled,
+    };
+    assert_eq!(scene.events().last(), Some(&ended));
+    assert_eq!(scene.row(handle).result, PlaybackResult::Cancelled);
+    assert_eq!(scene.row(handle).phase, PlaybackPhase::Ended);
+
+    scene.tick(1);
+    assert!(scene.rows().iter().all(|row| row.handle != handle));
+    let told = scene
+        .events()
+        .iter()
+        .filter(|event| **event == ended)
+        .count();
+    assert_eq!(told, 1);
+}
+
+#[test]
 fn an_animator_leaving_the_world_tears_its_reading_down() {
     let first = clip(0);
     let mut scene = scene(first.clone());

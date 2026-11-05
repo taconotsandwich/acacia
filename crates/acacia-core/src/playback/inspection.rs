@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult};
+use super::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackTable};
 use crate::asset_id::AssetId;
 
 /// The name sprite animators answer inspection under, with rows and history in
@@ -57,6 +57,31 @@ pub struct PlaybackRow {
     pub contribution: PlaybackContribution,
 }
 
+impl PlaybackTable {
+    /// What `previous` saw running that has ended and been released since. The table no longer
+    /// describes those, so each is its last reading with the result it ended on, for one reading.
+    pub fn reclaimed_since<'a>(
+        &'a self,
+        previous: &'a [PlaybackRow],
+    ) -> impl Iterator<Item = PlaybackRow> + 'a {
+        previous
+            .iter()
+            .filter(|row| !row.result.is_terminal())
+            .filter_map(|row| {
+                let (_, result) = self
+                    .reclaimed
+                    .iter()
+                    .find(|(handle, _)| *handle == row.handle)?;
+                Some(PlaybackRow {
+                    phase: PlaybackPhase::Ended,
+                    result: *result,
+                    contribution: PlaybackContribution::None,
+                    ..row.clone()
+                })
+            })
+    }
+}
+
 /// Something that happened to a playback or to the animator that ran it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaybackHistoryEvent {
@@ -66,8 +91,8 @@ pub enum PlaybackHistoryEvent {
         asset: Option<AssetId>,
     },
     /// Completed, cancelled, interrupted, rejected or lost, as `result` says.
-    /// [`PlaybackResult::Unknown`] is a playback given up while it ran, whose
-    /// end leaves no result.
+    /// [`PlaybackResult::Unknown`] is one whose result was evicted before a
+    /// reading learned it, or that never had one.
     Ended {
         handle: PlaybackHandle,
         result: PlaybackResult,

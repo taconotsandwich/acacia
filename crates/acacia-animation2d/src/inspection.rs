@@ -127,6 +127,7 @@ fn read_rows(animator: &Animator2D, previous: &[PlaybackRow]) -> Vec<PlaybackRow
             }
         })
         .collect();
+    rows.extend(animator.playbacks().reclaimed_since(previous));
     if !current.is_valid() && animator.animation().id() != AssetId::NIL {
         let (asset, time, progress, phase) = shown_row(animator, PlaybackResult::Unknown);
         rows.insert(

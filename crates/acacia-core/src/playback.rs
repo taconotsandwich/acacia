@@ -209,6 +209,9 @@ pub struct PlaybackTable {
     last_begun: u64,
     finished: u64,
     records: Vec<PlaybackRecord>,
+    /// The latest results of released playbacks, oldest first. No query reads them: they let a
+    /// reading learn how a playback it saw running ended once the table no longer describes it.
+    reclaimed: Vec<(PlaybackHandle, PlaybackResult)>,
 }
 
 impl Default for PlaybackTable {
@@ -224,6 +227,7 @@ impl PlaybackTable {
             last_begun: 0,
             finished: 0,
             records: Vec::new(),
+            reclaimed: Vec::new(),
         }
     }
 
@@ -262,6 +266,7 @@ impl PlaybackTable {
         }
         if self.records[index].released {
             self.records.remove(index);
+            keep_reclaimed(&mut self.reclaimed, handle, result);
             return true;
         }
         self.finished += 1;
@@ -299,13 +304,14 @@ impl PlaybackTable {
     }
 
     /// Give up a handle. Its result reads [`PlaybackResult::Unknown`] from now
-    /// on. A running playback keeps playing and leaves no record when it ends.
+    /// on. A running playback keeps playing, and no query reads how it ends.
     pub fn release(&mut self, handle: PlaybackHandle) {
         let Some(index) = self.index(handle) else {
             return;
         };
         if self.records[index].result.is_terminal() {
-            self.records.remove(index);
+            let record = self.records.remove(index);
+            keep_reclaimed(&mut self.reclaimed, handle, record.result);
         } else {
             self.records[index].released = true;
         }
@@ -342,12 +348,17 @@ impl PlaybackTable {
 
     /// Release every handle this owner holds.
     pub fn release_owner(&mut self, owner: PlaybackOwner) {
+        let reclaimed = &mut self.reclaimed;
         self.records.retain_mut(|record| {
             if record.owner != owner {
                 return true;
             }
             record.released = true;
-            !record.result.is_terminal()
+            if record.result.is_terminal() {
+                keep_reclaimed(reclaimed, record.handle, record.result);
+                return false;
+            }
+            true
         });
     }
 
@@ -377,6 +388,10 @@ impl PlaybackTable {
         next != 0
             && self.last_begun < next
             && terminal <= PLAYBACK_RESULT_RETENTION
+            && self.reclaimed.len() <= PLAYBACK_RESULT_RETENTION
+            && self.reclaimed.iter().all(|(handle, result)| {
+                handle.is_valid() && handle.0 <= self.last_begun && result.is_terminal()
+            })
             && orders.windows(2).all(|pair| pair[0] < pair[1])
             && self
                 .records
@@ -403,6 +418,17 @@ impl PlaybackTable {
         self.records
             .retain(|record| !record.result.is_terminal() || Some(record.finish_order) != oldest);
     }
+}
+
+fn keep_reclaimed(
+    reclaimed: &mut Vec<(PlaybackHandle, PlaybackResult)>,
+    handle: PlaybackHandle,
+    result: PlaybackResult,
+) {
+    if reclaimed.len() == PLAYBACK_RESULT_RETENTION {
+        reclaimed.remove(0);
+    }
+    reclaimed.push((handle, result));
 }
 
 #[cfg(test)]

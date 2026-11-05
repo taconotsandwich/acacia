@@ -128,6 +128,79 @@ fn releasing_reclaims_a_result_and_a_running_playback_leaves_no_record() {
 }
 
 #[test]
+fn a_reading_that_saw_a_playback_run_learns_how_its_release_ended_it() {
+    fn seen(handle: PlaybackHandle, result: PlaybackResult) -> PlaybackRow {
+        PlaybackRow {
+            handle,
+            owner: PlaybackOwner::NONE,
+            asset: None,
+            source_node: None,
+            time: Some(0.5),
+            progress: None,
+            phase: PlaybackPhase::Playing,
+            result,
+            contribution: PlaybackContribution::Active,
+        }
+    }
+
+    let mut table = PlaybackTable::new();
+    let owner = PlaybackOwner::from_raw(7);
+    let stopped = begun(&mut table, 7);
+    let released = begun(&mut table, 8);
+    let given_up = begun(&mut table, 9);
+    let running = begun(&mut table, 10);
+    let unseen = begun(&mut table, 11);
+    table.release(unseen);
+    assert!(table.finish(unseen, PlaybackResult::Completed));
+    let previous = [
+        seen(stopped, PlaybackResult::Active),
+        seen(released, PlaybackResult::Active),
+        seen(given_up, PlaybackResult::Active),
+        seen(running, PlaybackResult::Active),
+    ];
+
+    assert!(table.finish(stopped, PlaybackResult::Cancelled));
+    table.release_owner(owner);
+    assert!(table.finish(released, PlaybackResult::Interrupted));
+    table.release(released);
+    table.release(given_up);
+    assert!(table.finish(given_up, PlaybackResult::Completed));
+    assert_eq!(table.state(stopped), PlaybackStatus::UNKNOWN);
+    assert_eq!(table.state(released), PlaybackStatus::UNKNOWN);
+
+    let rows: Vec<PlaybackRow> = table.reclaimed_since(&previous).collect();
+    let results: Vec<_> = rows.iter().map(|row| (row.handle, row.result)).collect();
+    assert_eq!(
+        results,
+        [
+            (stopped, PlaybackResult::Cancelled),
+            (released, PlaybackResult::Interrupted),
+            (given_up, PlaybackResult::Completed),
+        ]
+    );
+    assert_eq!(rows[0].time, Some(0.5));
+    assert_eq!(rows[0].phase, PlaybackPhase::Ended);
+    assert_eq!(rows[0].contribution, PlaybackContribution::None);
+
+    assert_eq!(table.reclaimed_since(&rows).count(), 0, "read once");
+    assert!(table.is_valid());
+}
+
+#[test]
+fn reclaimed_results_keep_only_the_latest() {
+    let mut table = PlaybackTable::new();
+    let oldest = finished(&mut table);
+    table.release(oldest);
+    for _ in 0..PLAYBACK_RESULT_RETENTION {
+        let handle = finished(&mut table);
+        table.release(handle);
+    }
+    assert_eq!(table.reclaimed.len(), PLAYBACK_RESULT_RETENTION);
+    assert!(table.reclaimed.iter().all(|(handle, _)| *handle != oldest));
+    assert!(table.is_valid());
+}
+
+#[test]
 fn releasing_an_owner_touches_only_that_owner() {
     let mut table = PlaybackTable::new();
     let owned_running = begun(&mut table, 7);
@@ -168,6 +241,18 @@ fn a_decoded_table_must_be_consistent() {
     let mut no_next = table.clone();
     no_next.next = NextHandle(AtomicU64::new(0));
     assert!(!no_next.is_valid());
+
+    let mut reclaimed_future = table.clone();
+    reclaimed_future
+        .reclaimed
+        .push((PlaybackHandle::from_raw(99), PlaybackResult::Completed));
+    assert!(!reclaimed_future.is_valid());
+
+    let mut reclaimed_running = table.clone();
+    reclaimed_running
+        .reclaimed
+        .push((PlaybackHandle::from_raw(1), PlaybackResult::Active));
+    assert!(!reclaimed_running.is_valid());
 }
 
 #[test]

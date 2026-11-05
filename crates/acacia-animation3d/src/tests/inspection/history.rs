@@ -66,6 +66,37 @@ fn history_tells_how_each_playback_went() {
 }
 
 #[test]
+fn a_playback_its_owner_ended_between_two_readings_tells_how_it_ended() {
+    let mut scene = scene(true);
+    let owner = PlaybackOwner::from_raw(7);
+    let fall = scene.play_as(FALL, 0.0, owner);
+    scene.tick(1);
+    scene.animator().release_owner(owner);
+    scene.tick(1);
+
+    let ended = PlaybackHistoryEvent::Ended {
+        handle: fall,
+        result: PlaybackResult::Cancelled,
+    };
+    assert_eq!(scene.events().last(), Some(&ended));
+
+    scene.tick(1);
+    assert!(
+        scene
+            .reading()
+            .playbacks
+            .iter()
+            .all(|row| row.handle != fall)
+    );
+    let told = scene
+        .events()
+        .iter()
+        .filter(|event| **event == ended)
+        .count();
+    assert_eq!(told, 1);
+}
+
+#[test]
 fn an_animator_leaving_the_world_tears_its_reading_down() {
     let mut scene = scene(true);
     let fall = scene.play(FALL, 0.0);
