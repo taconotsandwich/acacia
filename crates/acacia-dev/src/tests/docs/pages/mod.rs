@@ -315,3 +315,16 @@ fn a_clash_leaves_the_previous_site_in_place() {
     assert!(source.join("api/csharp/Old/Kept.md").is_file());
     fs::remove_dir_all(&source).unwrap();
 }
+
+#[test]
+fn neighboring_languages_each_start_their_own_sidebar_part() {
+    let entries = [
+        entry(Language::Html, "a", "a", "<a>", "api/html/a/element.a.md"),
+        entry(Language::Css, "b", "b", "b", "api/css/b/property.b.md"),
+    ];
+    let summary = render_summary(&entries);
+    for entry in &entries {
+        assert!(summary.contains(&format!("\n# {}\n", part(entry))));
+    }
+    assert_ne!(part(&entries[0]), part(&entries[1]));
+}

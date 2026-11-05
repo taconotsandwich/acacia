@@ -585,6 +585,7 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-asset",
  "acacia-audio",
  "acacia-browser-test-support",
@@ -597,10 +598,15 @@ dependencies = [
  "acacia-file-lock",
  "acacia-fs",
  "acacia-gpu",
+ "acacia-import",
  "acacia-module-files",
  "acacia-project",
  "acacia-rhi",
  "acacia-shader",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
+ "acacia-ui-style",
  "acacia-validation",
  "cargo_metadata",
  "clap",

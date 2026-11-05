@@ -1,13 +1,15 @@
 //! `just docs`: builds the engine API site in `docs/_site`, one page per public
-//! C# type and Rust item. The contents come from the code rather than a list:
-//! the `Acacia.Engine` assembly names the C# types and rustdoc's JSON the Rust
-//! items, so a new public type has a page on the next build and a removed one
-//! has none. What a page says is decided in one place, `pages::render_page`.
+//! C# type and Rust item, and per HTML and CSS name the UI system accepts. The
+//! contents come from the code rather than a list: the `Acacia.Engine` assembly
+//! names the C# types, rustdoc's JSON the Rust items and the UI authoring manifest
+//! the rest, so a new one has a page on the next build and a removed one has none.
+//! What a page says is decided in one place, `pages::render_page`.
 
 mod csharp;
 mod markdown;
 mod pages;
 mod rust;
+mod ui;
 
 use std::{collections::HashMap, path::Path, process::Command};
 
@@ -19,6 +21,8 @@ use crate::process_helpers::exit_status_label;
 enum Language {
     CSharp,
     Rust,
+    Html,
+    Css,
 }
 
 impl Language {
@@ -26,6 +30,8 @@ impl Language {
         match self {
             Self::CSharp => "C#",
             Self::Rust => "Rust",
+            Self::Html => "HTML",
+            Self::Css => "CSS",
         }
     }
 
@@ -34,6 +40,8 @@ impl Language {
         match self {
             Self::CSharp => "csharp",
             Self::Rust => "rust",
+            Self::Html => "html",
+            Self::Css => "css",
         }
     }
 
@@ -41,12 +49,13 @@ impl Language {
         match self {
             Self::CSharp => "namespace",
             Self::Rust => "crate",
+            Self::Html | Self::Css => "surface",
         }
     }
 
     const fn separator(self) -> &'static str {
         match self {
-            Self::CSharp => ".",
+            Self::CSharp | Self::Html | Self::Css => ".",
             Self::Rust => "::",
         }
     }
@@ -56,6 +65,8 @@ impl Language {
         match self {
             Self::CSharp => "csharp",
             Self::Rust => "rust",
+            Self::Html => "html",
+            Self::Css => "css",
         }
     }
 }
@@ -64,7 +75,7 @@ impl Language {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Entry {
     language: Language,
-    /// The namespace or crate it is listed under.
+    /// The namespace, crate or UI surface it is listed under.
     group: String,
     name: String,
     kind: String,
@@ -161,6 +172,7 @@ pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     let work = cargo_target_dir(&root).join("acacia-dev/docs");
     let mut entries = csharp::entries(&root, &work)?;
     entries.extend(rust::entries(&root, &work)?);
+    entries.extend(ui::entries()?);
     let site = root.join("docs");
     pages::write_site(&site.join("src"), entries)?;
     run(

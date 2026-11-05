@@ -1,5 +1,5 @@
-//! Turns the entries into `docs/src`: one page per entry, one per namespace or
-//! crate, one per language, and the sidebar. Generated files are all this
+//! Turns the entries into `docs/src`: one page per entry, one per namespace,
+//! crate or surface, one per language, and the sidebar. Generated files are all this
 //! writes, and `api/` is the only folder it replaces.
 
 use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
@@ -14,7 +14,7 @@ const ROOT_NAMESPACE: &str = "Acacia.Engine";
 const KIND_FOLDER_MIN: usize = 40;
 
 /// The order a group lists its kinds in, and the heading for each.
-const KINDS: [(&str, &str); 12] = [
+const KINDS: [(&str, &str); 19] = [
     ("class", "Classes"),
     ("struct", "Structs"),
     ("union", "Unions"),
@@ -27,6 +27,13 @@ const KINDS: [(&str, &str); 12] = [
     ("macro", "Macros"),
     ("constant", "Constants"),
     ("static", "Statics"),
+    ("element", "Elements"),
+    ("attribute", "Attributes"),
+    ("property", "Properties"),
+    ("shorthand", "Shorthands"),
+    ("selector", "Selectors"),
+    ("pseudo-class", "Pseudo-classes"),
+    ("pseudo-element", "Pseudo-elements"),
 ];
 
 pub(super) fn write_site(source: &Path, mut entries: Vec<Entry>) -> Result<(), String> {
@@ -100,12 +107,15 @@ fn language_page(language: Language) -> String {
     format!("{API_FOLDER}/{}.md", language.folder())
 }
 
-/// The sidebar heading its group sits under.
+/// The sidebar heading its group sits under. The sidebar writes a heading when
+/// this changes, so two languages never share one.
 fn part(entry: &Entry) -> &'static str {
     match entry.language {
         Language::CSharp => "Namespaces",
         Language::Rust if entry.group == SCRIPT_LIB => "Script API",
         Language::Rust => "Engine crates",
+        Language::Html => "Elements and attributes",
+        Language::Css => "Properties and selectors",
     }
 }
 
