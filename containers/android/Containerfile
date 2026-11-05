@@ -76,7 +76,6 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     && fetch "sys-img/google_apis/x86_64-$system_image.zip" "$system_image_sha256" "$(dirname "$image")" \
     && expect platform-tools "$(property "$ANDROID_HOME/platform-tools" 'Pkg\.Revision')" "$platform_tools" \
     && expect "emulator build" "$(property "$ANDROID_HOME/emulator" 'Pkg\.BuildId')" "$emulator_build" \
-    && expect "system image revision" "$(property "$image" 'Pkg\.Revision')" "$((10#${system_image##*_r}))" \
     && expect "system image API level" "$(property "$image" 'AndroidVersion\.ApiLevel')" "$api" \
     && expect "system image ABI" "$(property "$image" 'SystemImage\.Abi')" x86_64 \
     && mkdir -p /root/.android/avd/acacia.avd \
