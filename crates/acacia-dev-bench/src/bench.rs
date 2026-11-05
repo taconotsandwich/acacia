@@ -26,10 +26,10 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&options.set)?;
     let sample_paths = canonical_sample_paths(&selection.samples)?;
-    let inspect_task = if options.allowed_unavailable.contains("gpu") {
-        "_inspect-software-adapter"
+    let inspect_task: &[&str] = if options.allowed_unavailable.contains("gpu") {
+        &["_inspect-software-adapter"]
     } else {
-        "inspect"
+        &[]
     };
     for sample in &selection.samples {
         inspect_sample(&root, inspect_task, sample)?;
@@ -60,10 +60,12 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
 
 /// Inspects one sample as `just inspect` does, through its own build so the
 /// benchmark runner does not link the editor.
-fn inspect_sample(root: &Path, task: &str, sample: &str) -> Result<(), String> {
+fn inspect_sample(root: &Path, task: &[&str], sample: &str) -> Result<(), String> {
     let status = Command::new("cargo")
         .current_dir(root)
-        .args(["run", "--quiet", "-p", "acacia-dev", "--", task, sample])
+        .args(["run", "--quiet", "-p", "acacia-dev-inspect", "--"])
+        .args(task)
+        .arg(sample)
         .status()
         .map_err(|error| format!("start the inspection of {sample}: {error}"))?;
     if status.success() {

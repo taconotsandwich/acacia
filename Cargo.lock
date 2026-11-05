@@ -586,19 +586,12 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
- "acacia-asset",
  "acacia-dev-catalog",
- "acacia-dev-fixtures",
  "acacia-dev-support",
- "acacia-editor-cli",
- "acacia-project",
  "cargo_metadata",
- "libc",
  "serde_json",
  "syn 2.0.118",
  "tempfile",
- "toml_edit",
- "wait-timeout",
 ]
 
 [[package]]
@@ -718,6 +711,21 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-inspect"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-editor-cli",
+ "acacia-project",
+ "libc",
+ "tempfile",
+ "toml_edit",
+ "wait-timeout",
 ]
 
 [[package]]

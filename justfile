@@ -51,7 +51,7 @@ plan *args:
 
 # Inspect all canonical samples; optionally select one sample.
 inspect *args:
-    @cargo run --quiet -p acacia-dev -- inspect "$@"
+    @cargo run --quiet -p acacia-dev-inspect -- "$@"
 
 external-texture:
     @cargo run --quiet -p acacia-dev-check -- external-texture

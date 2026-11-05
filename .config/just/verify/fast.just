@@ -80,7 +80,7 @@ fast-dev-tests-check:
 
 # dev runner unit tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.dev-tests-dev", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[metadata("id=fast.dev-tests-dev", "timeout=3600", "host=unix-desktop", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-dev:
@@ -109,6 +109,14 @@ fast-dev-tests-fixtures:
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-formal:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-formal
+
+# sample inspection unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-inspect:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-inspect
 
 # LTC table generator unit tests
 [group("fast"), group("unix-desktop")]

@@ -6,22 +6,15 @@ publish = false
 
 [dependencies]
 acacia-dev-catalog = { path = "../acacia-dev-catalog" }
-acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-editor-cli = { path = "../acacia-editor-cli" }
-acacia-project = { path = "../acacia-project" }
 cargo_metadata = { workspace = true }
 serde_json.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
-toml_edit.workspace = true
 tempfile.workspace = true
-wait-timeout = "=0.2.1"
 
 [target.'cfg(unix)'.dependencies]
-libc = "=0.2.191"
 
 [dev-dependencies]
-acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 
 [[bin]]
 name = "acacia-dev"
