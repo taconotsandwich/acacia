@@ -20,7 +20,7 @@ use super::{
 };
 
 mod instantiate;
-pub(super) use instantiate::{new_node, resolve_leaf};
+pub(super) use instantiate::{TargetFacts, new_node, resolve_leaf};
 
 // Inline storage lets the bounded node pool reuse restoration targets without
 // allocating one box per leaf on each replay.
@@ -81,10 +81,6 @@ pub(super) fn child_nodes(nodes: &[Node], parent: usize) -> impl Iterator<Item =
         Some(parent + 1).filter(|&first| first < end),
         move |&child| Some(nodes[child].subtree_end).filter(|&next| next < end),
     )
-}
-
-pub(super) fn output_count(nodes: &[Node]) -> usize {
-    nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
 }
 
 pub(super) fn prepare_targets(nodes: &mut [Node], world: &mut World) -> Result<(), TweenError> {
@@ -190,7 +186,7 @@ impl Playback {
         }
     }
     pub(super) fn output_count(&self) -> usize {
-        output_count(&self.nodes)
+        self.nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
     }
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
         prepare_targets(&mut self.nodes, world)

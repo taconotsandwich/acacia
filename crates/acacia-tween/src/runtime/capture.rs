@@ -1,6 +1,7 @@
 use super::playback::{Node, NodeContent, Playback};
 use crate::{TweenCycleMode, TweenOutcome, TweenValue};
 use acacia_ecs::World;
+use smallvec::SmallVec;
 
 pub(super) struct GroupOffset {
     pub group: usize,
@@ -46,6 +47,24 @@ pub(super) fn prepare_offsets(nodes: &mut [Node]) {
 
 impl Playback {
     pub(super) fn rebuild_captures(&mut self) {
+        self.capture_cursor = 0;
+        if let [node] = &mut self.nodes[..] {
+            // A lone node is a root, with no parent to convert through and at most
+            // one capture to order.
+            let at = node.settings.delay + node.at;
+            node.first_start = at;
+            self.capture_order = if matches!(node.content, NodeContent::Leaf { from: None, .. }) {
+                SmallVec::from_buf([CaptureEvent {
+                    at,
+                    node: 0,
+                    kind: CaptureKind::Leaf,
+                    order: 0,
+                }])
+            } else {
+                SmallVec::new()
+            };
+            return;
+        }
         self.capture_order.clear();
         for i in 0..self.nodes.len() {
             let at = self.absolute_time(i, 0.);
@@ -97,7 +116,6 @@ impl Playback {
                 .then_with(|| a.order.cmp(&b.order))
                 .then_with(|| b.node.cmp(&a.node))
         });
-        self.capture_cursor = 0;
     }
 
     fn absolute_time(&self, index: usize, mut at: f64) -> f64 {

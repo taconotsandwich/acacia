@@ -16,6 +16,16 @@ use crate::{
 
 mod ownership;
 
+/// Apart so that the checks that call these inline down to the binding at hand. A
+/// target with a source is rare, and its source may have a source of its own.
+fn source_is_world(source: &ResolvedTarget) -> bool {
+    source.is_world()
+}
+
+fn source_is_guarded(source: &ResolvedTarget) -> bool {
+    source.is_guarded_by_structure()
+}
+
 #[derive(Debug)]
 pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
@@ -163,6 +173,15 @@ impl ResolvedTarget {
         })
     }
 
+    /// Whether `prepare` has anything to do.
+    #[inline(always)]
+    pub(super) fn needs_preparing(&self) -> bool {
+        matches!(
+            self.access,
+            TargetAccess::Source(_) | TargetAccess::Adapter(_)
+        )
+    }
+
     #[inline(always)]
     pub(super) fn prepare(&mut self, world: &mut World) -> Result<(), crate::TweenError> {
         match &mut self.access {
@@ -179,6 +198,7 @@ impl ResolvedTarget {
         self.read(world)
     }
 
+    #[inline(always)]
     pub(super) fn output(&self) -> Option<&crate::output::OutputTarget> {
         if let TargetBinding::Output(output) = &self.binding {
             Some(output)
@@ -247,9 +267,12 @@ impl ResolvedTarget {
         Ok(target)
     }
 
+    #[inline(always)]
     pub(super) fn is_world(&self) -> bool {
-        self.source().is_some_and(|source| source.is_world())
-            || matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
+        if let TargetAccess::Source(source) = &self.access {
+            return source_is_world(source);
+        }
+        matches!(self.binding, TargetBinding::Transform { property, .. } if (property as u8) >= 6)
     }
 
     /// Whether only a structural change (spawn, despawn, or component add or
@@ -258,9 +281,10 @@ impl ResolvedTarget {
     /// values hold. Adapters and world-space paths read state the structural
     /// epoch does not cover. An output's value is only ever a validated sample,
     /// and no world state can invalidate it.
+    #[inline(always)]
     pub(super) fn is_guarded_by_structure(&self) -> bool {
-        if let Some(source) = self.source() {
-            return source.is_guarded_by_structure();
+        if let TargetAccess::Source(source) = &self.access {
+            return source_is_guarded(source);
         }
         if matches!(self.binding, TargetBinding::Output(_)) {
             return true;
@@ -277,6 +301,7 @@ impl ResolvedTarget {
 
     /// Whether this value has an invariant beyond being finite, which a tween
     /// writing only part of it can break: a rotation's length, a color's range.
+    #[inline(always)]
     pub(super) fn is_value_sensitive(&self) -> bool {
         matches!(
             self.kind,
@@ -286,6 +311,7 @@ impl ResolvedTarget {
 
     /// Whether this target writes a named field, which may be part of another
     /// target's value.
+    #[inline(always)]
     pub(super) fn writes_a_field(&self) -> bool {
         matches!(
             self.binding,

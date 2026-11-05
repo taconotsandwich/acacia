@@ -157,9 +157,8 @@ impl<'w> OneShotSequence<'w> {
         if self.nodes.len() >= 65_536 {
             return Err(TweenError::InvalidComposition);
         }
-        let total = self.nodes[0].duration.max(end);
-        self.nodes[0].settings.validate(total)?;
-        self.nodes[0].duration = total;
+        // Whether the root's settings suit this only matters once it is final, at play.
+        self.nodes[0].duration = self.nodes[0].duration.max(end);
         Ok(())
     }
 

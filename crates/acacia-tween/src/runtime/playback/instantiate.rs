@@ -23,18 +23,13 @@ impl Playback {
     /// a start from copying the whole struct at each step on its way to the arena.
     #[inline(always)]
     pub fn vacant(sequence: u64) -> Self {
-        Self::holding(sequence, SmallVec::new())
-    }
-
-    #[inline(always)]
-    fn holding(sequence: u64, nodes: SmallVec<[Node; 1]>) -> Self {
         Self {
             id: TweenId::INVALID,
             lease: None,
             retirement: None,
             marker_reservations: None,
             completion_backup: SmallVec::new(),
-            nodes,
+            nodes: SmallVec::new(),
             activation_order: SmallVec::new(),
             times: SmallVec::new(),
             capture_order: SmallVec::new(),
@@ -131,24 +126,32 @@ impl Playback {
         self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
     }
 
-    /// Overwrites this vacant slot with a sequence built outside the runtime,
-    /// taking over its node list.
+    /// Fills this vacant slot with a sequence built outside the runtime, taking over
+    /// its node list. Only what differs from vacant gets written.
     #[inline(always)]
     pub fn place_nodes(
         &mut self,
         sequence: u64,
-        nodes: Vec<Node>,
+        mut nodes: Vec<Node>,
+        facts: TargetFacts,
         mut storage: crate::runtime::storage::Storage,
     ) {
         measure_stage!(Instantiation);
         let count = nodes.len();
-        *self = Self::holding(sequence, SmallVec::from_vec(nodes));
+        crate::runtime::capture::prepare_offsets(&mut nodes);
+        self.sequence = sequence;
+        forget_vacant(std::mem::replace(
+            &mut self.nodes,
+            SmallVec::from_vec(nodes),
+        ));
         self.take_group_storage(count, &mut storage);
-        self.finish_compile(false);
+        self.times.resize(count, None);
+        self.finish_root(facts, false);
     }
 
-    /// Overwrites this vacant slot with a playback of one node, moving its parts
-    /// in. All of it inlines, so the compiler writes them here directly.
+    /// Fills this vacant slot with a playback of one node, moving its parts in. All
+    /// of it inlines, so the compiler writes them here directly. Only what differs
+    /// from vacant gets written, and a lone node has no group's bookkeeping to do.
     #[inline(always)]
     pub fn place_node(
         &mut self,
@@ -158,42 +161,39 @@ impl Playback {
         duration: f64,
     ) {
         measure_stage!(Instantiation);
-        *self = Self::holding(
-            sequence,
+        let facts = TargetFacts::of(&content);
+        self.sequence = sequence;
+        forget_vacant(std::mem::replace(
+            &mut self.nodes,
             SmallVec::from_buf([new_node(
                 content, settings, None, 0., duration, false, 1, None, false,
             )]),
-        );
-        self.finish_compile(false);
+        ));
+        forget_vacant(std::mem::replace(
+            &mut self.times,
+            SmallVec::from_buf([None]),
+        ));
+        self.finish_root(facts, false);
     }
 
     #[inline(always)]
     fn finish_compile(&mut self, preview: bool) {
-        let count = self.nodes.len();
         crate::runtime::capture::prepare_offsets(&mut self.nodes);
-        let nodes = &self.nodes;
-        let writes = count + nodes.iter().map(|node| node.offsets.len()).sum::<usize>();
-        self.has_world_targets = nodes
-            .iter()
-            .any(|n| matches!(&n.content, NodeContent::Leaf { target, .. } if target.is_world()));
-        self.has_warps = nodes.iter().any(|node| node.warp.is_some());
-        self.guarded_by_structure = nodes.iter().all(|node| match &node.content {
-            NodeContent::Leaf { target, .. } => target.is_guarded_by_structure(),
-            _ => true,
-        });
-        self.value_sensitive = nodes.iter().any(
-            |node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.is_value_sensitive()),
-        );
-        self.field_writers = nodes
-            .iter()
-            .filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.writes_a_field()))
-            .count();
-        self.pending_activations = nodes
-            .iter()
-            .filter(|node| !node.activated && matches!(node.content, NodeContent::Leaf { .. }))
-            .count();
-        self.times.resize(count, None);
+        self.times.resize(self.nodes.len(), None);
+        let facts = TargetFacts::of_nodes(&self.nodes);
+        self.finish_root(facts, preview);
+    }
+
+    #[inline(always)]
+    fn finish_root(&mut self, facts: TargetFacts, preview: bool) {
+        self.has_world_targets = facts.world;
+        self.guarded_by_structure = facts.guarded;
+        self.value_sensitive = facts.sensitive;
+        self.field_writers = facts.field_writers;
+        self.has_warps = facts.warps;
+        self.pending_activations = if preview { 0 } else { facts.leaves };
         if self.has_world_targets {
+            let writes = self.write_capacity();
             self.ordered_writes.reserve_exact(writes);
         }
         let root = &self.nodes[0];
@@ -209,6 +209,70 @@ impl Playback {
             self.activation_order.extend(leaves);
         }
         self.rebuild_captures();
+    }
+}
+
+/// Drops nothing, for what a vacant slot held in a field: that is always empty, and
+/// dropping it would only check so, once per field and per start.
+#[inline(always)]
+fn forget_vacant<T>(vacant: T) {
+    std::mem::forget(vacant);
+}
+
+/// What a root's passes ask about its nodes' targets, gathered when it is built.
+#[derive(Clone, Copy)]
+pub(in crate::runtime) struct TargetFacts {
+    world: bool,
+    guarded: bool,
+    sensitive: bool,
+    warps: bool,
+    pub(in crate::runtime) needs_preparing: bool,
+    field_writers: usize,
+    leaves: usize,
+    pub(in crate::runtime) outputs: usize,
+}
+
+impl TargetFacts {
+    #[inline(always)]
+    fn of(content: &NodeContent) -> Self {
+        match content {
+            NodeContent::Leaf { target, .. } => Self {
+                world: target.is_world(),
+                guarded: target.is_guarded_by_structure(),
+                sensitive: target.is_value_sensitive(),
+                warps: false,
+                needs_preparing: target.needs_preparing(),
+                field_writers: usize::from(target.writes_a_field()),
+                leaves: 1,
+                outputs: usize::from(target.output().is_some()),
+            },
+            _ => Self {
+                world: false,
+                guarded: true,
+                sensitive: false,
+                warps: false,
+                needs_preparing: false,
+                field_writers: 0,
+                leaves: 0,
+                outputs: 0,
+            },
+        }
+    }
+
+    pub(in crate::runtime) fn of_nodes(nodes: &[Node]) -> Self {
+        let mut all = Self::of(&NodeContent::Delay);
+        for node in nodes {
+            let facts = Self::of(&node.content);
+            all.world |= facts.world;
+            all.guarded &= facts.guarded;
+            all.sensitive |= facts.sensitive;
+            all.warps |= node.warp.is_some();
+            all.needs_preparing |= facts.needs_preparing;
+            all.field_writers += facts.field_writers;
+            all.leaves += facts.leaves;
+            all.outputs += facts.outputs;
+        }
+        all
     }
 }
 
