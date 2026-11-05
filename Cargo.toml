@@ -236,7 +236,7 @@ symphonia-bundle-mp3 = { version = "=0.6.1", default-features = false }
 # with the same version so the graph carries one copy of the crate.
 ogg = "=0.8.0"
 ropus = "=0.12.18"
-rtrb = "=0.3.5"
+rtrb = "=0.4.1"
 crossbeam-channel = "=0.5.17"
 ctrlc = { version = "=3.5.2", features = ["termination"] }
 rayon = "=1.12.0"
