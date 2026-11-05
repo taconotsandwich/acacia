@@ -13,6 +13,8 @@ mod game_syncs;
 mod modulators;
 #[path = "audio_sync/played.rs"]
 mod played;
+#[path = "audio_sync/played_manager.rs"]
+mod played_manager;
 
 const TITLE: &str = "audio-doc-title";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";

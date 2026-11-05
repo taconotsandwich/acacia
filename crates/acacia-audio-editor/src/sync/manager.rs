@@ -12,7 +12,7 @@ use acacia_editor_rs::{
 };
 
 use crate::document::{
-    DOCUMENT_CHECKS, DocumentSession, FieldEdit, MIXER_SETTINGS_PATH, UndoGroup, action_text, host,
+    DocumentSession, FieldEdit, MIXER_SETTINGS_PATH, UndoGroup, action_text, host,
 };
 use crate::event::EVENT_DATA_TYPE;
 use crate::mixer::{MIXER_CATEGORY, MIXER_DATA_TYPE};
@@ -174,10 +174,9 @@ fn staged_documents(
 
 /// Hold the staged text to the checks its save will run.
 fn check_staged(document: &DocumentSession) -> Result<(), String> {
-    let errors: Vec<String> = DOCUMENT_CHECKS
-        .iter()
-        .filter(|check| check.data_type == document.data_type())
-        .flat_map(|check| (check.check)(document.text()))
+    let errors: Vec<String> = document
+        .checked()
+        .into_iter()
         .filter(|diagnostic| diagnostic.is_error())
         .map(|diagnostic| diagnostic.to_string())
         .collect();

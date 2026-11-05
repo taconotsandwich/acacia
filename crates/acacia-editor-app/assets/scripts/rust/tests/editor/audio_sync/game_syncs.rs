@@ -7,18 +7,18 @@ const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
 const WINDOW: &str = "acacia-audio.sync.game-syncs";
 const KIND: &str = "sync-manager-kind";
 const SEARCH: &str = "sync-manager-search";
-const NAME: &str = "sync-manager-name";
+pub(super) const NAME: &str = "sync-manager-name";
 const VALUE: &str = "sync-manager-value";
 const NEW_NAME: &str = "sync-manager-new-name";
-const SCOPE: &str = "sync-manager-scope";
+pub(super) const SCOPE: &str = "sync-manager-scope";
 const RENAME: &str = "sync-manager-rename";
-const SET_SCOPE: &str = "sync-manager-set-scope";
+pub(super) const SET_SCOPE: &str = "sync-manager-set-scope";
 const UNDO_STEP: &str = "sync-manager-undo";
 const REDO_STEP: &str = "sync-manager-redo";
-const LIST: &str = "sync-manager-list";
+pub(super) const LIST: &str = "sync-manager-list";
 const USES: &str = "sync-manager-uses";
 const PROBLEMS: &str = "sync-manager-problems";
-const STATUS: &str = "sync-manager-status";
+pub(super) const STATUS: &str = "sync-manager-status";
 
 const HEADER: &str = "type = \"acacia.audio.audioevent\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n";
 const STEP: &str =
@@ -56,7 +56,7 @@ fn ground() -> String {
     )
 }
 
-fn open(documents: Vec<(&'static str, String)>) -> EventDocument {
+pub(super) fn open(documents: Vec<(&'static str, String)>) -> EventDocument {
     EventDocument {
         editor: Documents::package_window(WINDOW, move |session| {
             for (path, text) in &documents {
@@ -67,7 +67,7 @@ fn open(documents: Vec<(&'static str, String)>) -> EventDocument {
     }
 }
 
-fn file(manager: &EventDocument, path: &str) -> String {
+pub(super) fn file(manager: &EventDocument, path: &str) -> String {
     std::fs::read_to_string(manager.editor.project.path().join(path)).unwrap()
 }
 
@@ -89,7 +89,7 @@ fn assert_quotes(manager: &EventDocument, path: &str, names: &[(&str, usize)]) {
     }
 }
 
-fn rename(manager: &mut EventDocument, name: &str, value: &str, new_name: &str) {
+pub(super) fn rename(manager: &mut EventDocument, name: &str, value: &str, new_name: &str) {
     manager.type_into(NAME, name);
     manager.type_into(VALUE, value);
     manager.type_into(NEW_NAME, new_name);

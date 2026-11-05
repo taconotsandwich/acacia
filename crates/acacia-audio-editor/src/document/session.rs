@@ -167,6 +167,11 @@ impl DocumentSession {
         self.draft = (text != self.saved).then_some(text);
     }
 
+    /// What the document's checks find in its text, as the document at its path.
+    pub(crate) fn checked(&self) -> Vec<Diagnostic> {
+        diagnose(&self.data_type, self.path(), self.text())
+    }
+
     /// Check the unsaved edit and write it as one undo step labelled `label`.
     /// Returns whether the file now holds the document: when not, the reason
     /// is in [`Self::diagnostics`], and the file and the edit are untouched.
