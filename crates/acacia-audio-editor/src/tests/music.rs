@@ -1,5 +1,7 @@
 //! The music panels, proved on the text they save.
 
+#[path = "music/playlist.rs"]
+mod playlist;
 #[path = "music/rows.rs"]
 mod rows;
 #[path = "music/schedule.rs"]
