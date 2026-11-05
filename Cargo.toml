@@ -291,7 +291,7 @@ webpki-root-certs = "=1.0.11"
 ureq = "=3.5.1"
 wiremock = "=0.6.5"
 half = "=2.7.1"
-meshopt = "=0.6.2"
+meshopt = "=0.7.0"
 quinn = { version = "=0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
 rcgen = "=0.14.10"
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std"] }
