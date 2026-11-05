@@ -43,22 +43,26 @@ fn role_aware_target_uses_original_textures_only_for_the_editor() {
 #[test]
 fn unknown_or_malformed_targets_are_rejected() {
     assert!(ImportTarget::standard("desktop", ImportRole::Client).is_err());
-    assert!(ImportTarget::new(
-        "../macos",
-        "aarch64",
-        ImportRole::Client,
-        TextureFormatOverride::Bc,
-        4_096,
-    )
-    .is_err());
-    assert!(ImportTarget::new(
-        "MacOS",
-        "aarch64",
-        ImportRole::Client,
-        TextureFormatOverride::Bc,
-        4_096,
-    )
-    .is_err());
+    assert!(
+        ImportTarget::new(
+            "../macos",
+            "aarch64",
+            ImportRole::Client,
+            TextureFormatOverride::Bc,
+            4_096,
+        )
+        .is_err()
+    );
+    assert!(
+        ImportTarget::new(
+            "MacOS",
+            "aarch64",
+            ImportRole::Client,
+            TextureFormatOverride::Bc,
+            4_096,
+        )
+        .is_err()
+    );
 }
 
 #[test]

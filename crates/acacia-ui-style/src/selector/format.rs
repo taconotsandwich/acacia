@@ -1,5 +1,5 @@
 use super::canonical::*;
-use cssparser::{serialize_identifier, serialize_string, ToCss};
+use cssparser::{ToCss, serialize_identifier, serialize_string};
 use std::fmt;
 
 impl fmt::Display for CanonicalSelector {

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{hash_bytes, AssetRegistryError, Sha256Digest};
+use crate::{AssetRegistryError, Sha256Digest, hash_bytes};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -112,7 +112,7 @@ impl ImportTarget {
             value => {
                 return Err(AssetRegistryError::Import(format!(
                     "unknown import target platform '{value}'"
-                )))
+                )));
             }
         };
         Self::new(

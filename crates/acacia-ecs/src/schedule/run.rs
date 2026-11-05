@@ -1,11 +1,11 @@
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use alloc::{string::String, vec::Vec};
 
 use crate::world::World;
 
-use super::{panic_cleanup, FixedTimestep, FrameExecution, Phase, PhaseExecutor, Schedule};
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-use super::{FrameTimingData, SystemTimingEntry, FRAME_TIMINGS, PROFILING_ENABLED};
+use super::{FRAME_TIMINGS, FrameTimingData, PROFILING_ENABLED, SystemTimingEntry};
+use super::{FixedTimestep, FrameExecution, Phase, PhaseExecutor, Schedule, panic_cleanup};
 
 impl Schedule {
     /// Initialize all systems in all phases.

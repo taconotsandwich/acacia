@@ -118,9 +118,11 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         let error = SourceSnapshot::prepare(root, |command| {
             if command.get_args().any(|arg| arg == "rev-parse") {
                 assert_eq!(command.get_program(), "git");
-                assert!(command
-                    .get_envs()
-                    .any(|(key, value)| key == "GIT_DIR" && value.is_none()));
+                assert!(
+                    command
+                        .get_envs()
+                        .any(|(key, value)| key == "GIT_DIR" && value.is_none())
+                );
                 return Err(io::Error::new(
                     kind,
                     "identity capture stopped by supervisor",

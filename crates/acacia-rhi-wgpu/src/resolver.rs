@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
+    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor,
+    TextureViewDimension, TextureViewHandle,
     validation::{
         ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
         ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
         ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
     },
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor,
-    TextureViewDimension, TextureViewHandle,
 };
 
 use crate::device::WgpuDevice;

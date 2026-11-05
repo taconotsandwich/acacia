@@ -4,12 +4,12 @@ use acacia_core::ArchetypeId;
 
 use super::SystemParam;
 use crate::archetype::Archetypes;
-use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
 use crate::query::iter::{
-    acquire_matched, chunk_visible, row_visible, QueryIter, QueryIterMut, TableGuard,
+    QueryIter, QueryIterMut, TableGuard, acquire_matched, chunk_visible, row_visible,
 };
 use crate::query::policy::{Active, ActivityPolicy, IncludeInactive, RowGate};
 use crate::query::state::QueryState;

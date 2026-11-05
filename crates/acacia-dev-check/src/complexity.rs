@@ -18,9 +18,9 @@
 use std::path::{Path, PathBuf};
 
 use syn::{
-    visit::{self, Visit},
     BinOp, Block, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprMatch, ExprTry, ExprWhile,
     ImplItemFn, ItemFn, ItemImpl, ItemTrait, Local, Macro, TraitItemFn, Type,
+    visit::{self, Visit},
 };
 
 // Committed ceiling for every measured Rust function. This is a ratchet: lower

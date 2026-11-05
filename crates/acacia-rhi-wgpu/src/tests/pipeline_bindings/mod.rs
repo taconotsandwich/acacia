@@ -145,12 +145,14 @@ fn shader_binding_abi_rejects_visibility_type_and_count_drift() {
     let stage = stage();
     let mut changed = layout();
     changed.entries[0].visibility = ShaderStages::VERTEX;
-    assert!(validate_shader_bindings(
-        "test pipeline",
-        &[&changed],
-        &[(&stage, ShaderStage::Compute)]
-    )
-    .is_err());
+    assert!(
+        validate_shader_bindings(
+            "test pipeline",
+            &[&changed],
+            &[(&stage, ShaderStage::Compute)]
+        )
+        .is_err()
+    );
 
     changed = layout();
     changed.entries[0].ty = BindingType::Buffer {
@@ -158,19 +160,23 @@ fn shader_binding_abi_rejects_visibility_type_and_count_drift() {
         has_dynamic_offset: false,
         min_binding_size: None,
     };
-    assert!(validate_shader_bindings(
-        "test pipeline",
-        &[&changed],
-        &[(&stage, ShaderStage::Compute)]
-    )
-    .is_err());
+    assert!(
+        validate_shader_bindings(
+            "test pipeline",
+            &[&changed],
+            &[(&stage, ShaderStage::Compute)]
+        )
+        .is_err()
+    );
 
     changed = layout();
     changed.entries[1].count = Some(3);
-    assert!(validate_shader_bindings(
-        "test pipeline",
-        &[&changed],
-        &[(&stage, ShaderStage::Compute)]
-    )
-    .is_err());
+    assert!(
+        validate_shader_bindings(
+            "test pipeline",
+            &[&changed],
+            &[(&stage, ShaderStage::Compute)]
+        )
+        .is_err()
+    );
 }

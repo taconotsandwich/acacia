@@ -12,14 +12,14 @@ mod nostd_host_probe;
 mod tasks;
 mod toolchain;
 
-use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
 use self::engine_packages::{
     EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
 };
+use self::engine_packages::{editor_build_plan, engine_package_report, engine_package_sync};
 #[cfg(test)]
 use acacia_engine_packages::{
-    editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
+    BundleArtifact, editor_build_profile_root, editor_cargo_features_for_packages,
 };
 
 fn main() -> ExitCode {

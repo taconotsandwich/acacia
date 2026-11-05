@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_rhi::{
-    validation::ShaderBindingRequirement, BindGroupLayoutDescriptor, BindingType, RhiError,
-    RhiResult, SamplerBindingType, ShaderStage, ShaderStages, TextureSampleType,
+    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderStage,
+    ShaderStages, TextureSampleType, validation::ShaderBindingRequirement,
 };
 
 use crate::{

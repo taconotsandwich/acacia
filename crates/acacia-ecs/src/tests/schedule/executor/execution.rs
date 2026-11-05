@@ -184,16 +184,18 @@ fn parallel_sequential_and_profiled_paths_have_identical_effects() {
     assert_eq!(parallel.1, profiled.1);
     // Native and exclusive nodes alike are timed under their closure's name.
     assert_eq!(profiled.2.len(), 5);
-    assert!(profiled
-        .2
-        .iter()
-        .all(|name| name.ends_with("::run_mixed_workload::{{closure}}")));
+    assert!(
+        profiled
+            .2
+            .iter()
+            .all(|name| name.ends_with("::run_mixed_workload::{{closure}}"))
+    );
 }
 
 #[cfg(feature = "std")]
 #[test]
 fn profiled_frame_names_exclusive_systems_by_their_function() {
-    use crate::{enable_profiling, take_frame_timings, Phase, Schedule};
+    use crate::{Phase, Schedule, enable_profiling, take_frame_timings};
     fn named_exclusive_system(_world: &mut World) {}
 
     enable_profiling(true);

@@ -70,10 +70,12 @@ fn action_identity_canonicalizes_complete_inputs() {
     assert_eq!(identity.source_inputs()[0].source_key(), &first_key);
     assert_eq!(identity.source_inputs()[1].source_key(), &second_key);
     assert!(identity.source_inputs()[0].is_claimed());
-    assert!(identity
-        .asset_dependencies()
-        .windows(2)
-        .all(|pair| pair[0].asset_id().uuid() < pair[1].asset_id().uuid()));
+    assert!(
+        identity
+            .asset_dependencies()
+            .windows(2)
+            .all(|pair| pair[0].asset_id().uuid() < pair[1].asset_id().uuid())
+    );
     assert_eq!(
         identity.resolve_asset_reference("project://assets/z.bin"),
         Some(second_dependency)

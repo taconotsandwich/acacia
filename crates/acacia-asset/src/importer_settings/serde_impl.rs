@@ -8,8 +8,8 @@ use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{
-    validate_type_schema, value_type_name, ImporterSettingField, ImporterSettingType,
-    ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
+    ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError,
+    ImporterSettingsSchema, validate_type_schema, value_type_name,
 };
 
 impl Serialize for ImporterSettings {
@@ -178,7 +178,7 @@ fn setting_type_from_value(value: Value) -> Result<ImporterSettingType, Importer
         name => {
             return Err(schema_error(format!(
                 "unknown importer setting type '{name}'"
-            )))
+            )));
         }
     };
     reject_unknown_fields(&fields)?;

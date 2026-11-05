@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::AssetKey;
 
-use super::{normalize_importer_extension, ImporterCatalogEntry, ImporterCatalogError};
+use super::{ImporterCatalogEntry, ImporterCatalogError, normalize_importer_extension};
 
 impl ImporterCatalogEntry {
     pub fn with_editor_only_extensions(

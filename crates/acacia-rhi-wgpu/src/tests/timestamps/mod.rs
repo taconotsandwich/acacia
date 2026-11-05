@@ -11,9 +11,9 @@ use acacia_rhi::{
 };
 
 use crate::{
+    WgpuBackendFactory,
     device::WgpuDevice,
     headless_tests::{block_on, gpu_is_required, required_software_adapter, reserve_native_device},
-    WgpuBackendFactory,
 };
 
 #[test]

@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 #[cfg(windows)]
 pub const ACCEPTANCE_TEST_WORKER: &str =

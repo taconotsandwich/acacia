@@ -9,7 +9,7 @@ use toml_edit::DocumentMut;
 
 use acacia_dev_support::{
     process_helpers::exit_status_label,
-    workspace_artifacts::{require_produced, ArtifactKind},
+    workspace_artifacts::{ArtifactKind, require_produced},
     workspace_root,
 };
 

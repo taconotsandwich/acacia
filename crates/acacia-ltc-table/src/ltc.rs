@@ -28,7 +28,7 @@ use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 
-use self::table::{Table, SIZE};
+use self::table::{SIZE, Table};
 
 const TABLE_DIRECTORY: &str = "crates/acacia-light3d/src/lighting_lookup/ltc";
 const TEXELS: usize = SIZE * SIZE;

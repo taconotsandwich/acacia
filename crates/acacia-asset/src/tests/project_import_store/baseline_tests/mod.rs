@@ -165,11 +165,13 @@ fn a_baseline_only_tree_opens_and_resolves_its_entries() {
             .id(),
         fixture.asset_id
     );
-    assert!(store
-        .manifest(&fixture.target)
-        .expect("baseline manifest")
-        .output(fixture.asset_id)
-        .is_some());
+    assert!(
+        store
+            .manifest(&fixture.target)
+            .expect("baseline manifest")
+            .output(fixture.asset_id)
+            .is_some()
+    );
 }
 
 /// The baseline carries the records; only the machine-local tree ever carries
@@ -221,11 +223,13 @@ fn an_import_against_a_baseline_only_tree_writes_nothing_into_the_baseline() {
     assert_ne!(live_generation, fixture.generation);
     assert_eq!(tree_snapshot(&fixture.baseline()), before);
     assert!(fixture.live().join("assets.registry").is_file());
-    assert!(fixture
-        .live()
-        .join("generations")
-        .join(live_generation.as_str())
-        .is_dir());
+    assert!(
+        fixture
+            .live()
+            .join("generations")
+            .join(live_generation.as_str())
+            .is_dir()
+    );
     assert!(fixture.live().join("objects/sha256").is_dir());
 
     let reopened = ProjectImportStore::open(fixture.path()).expect("reopen");
@@ -278,11 +282,13 @@ fn a_commit_does_not_require_objects_for_a_target_it_did_not_import() {
 
     assert!(!cleaned.exists());
     assert!(committed.manifest(&client).is_some());
-    assert!(committed
-        .manifest(&editor)
-        .expect("the inherited editor manifest")
-        .output(fixture.asset_id)
-        .is_some());
+    assert!(
+        committed
+            .manifest(&editor)
+            .expect("the inherited editor manifest")
+            .output(fixture.asset_id)
+            .is_some()
+    );
     assert_eq!(
         committed.read_output(&client, client_id).expect("read"),
         Some(b"client".to_vec())
@@ -434,11 +440,13 @@ fn a_published_baseline_is_all_a_checkout_needs() {
             .id(),
         second_id
     );
-    assert!(store
-        .manifest(&fixture.target)
-        .expect("published manifest")
-        .output(second_id)
-        .is_some());
+    assert!(
+        store
+            .manifest(&fixture.target)
+            .expect("published manifest")
+            .output(second_id)
+            .is_some()
+    );
 }
 
 #[test]

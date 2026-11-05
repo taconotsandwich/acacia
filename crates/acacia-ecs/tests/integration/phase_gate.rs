@@ -1,5 +1,6 @@
 use core::sync::atomic::{AtomicU32, Ordering};
 
+use acacia_ecs::Active;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::{Health, Position, Velocity};
 use acacia_ecs::query::state::QueryState;
@@ -8,7 +9,6 @@ use acacia_ecs::schedule::{FrameExecution, Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
 use acacia_ecs::world_access::WorldAccess;
-use acacia_ecs::Active;
 
 // ---------------------------------------------------------------------------
 // Test 6: query_state_archetype_list_snapshot

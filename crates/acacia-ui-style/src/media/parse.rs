@@ -9,9 +9,9 @@
 
 use cssparser::{ParseError, Parser, Token};
 
-use super::container::{is_reserved_container_name, ContainerCondition};
+use super::container::{ContainerCondition, is_reserved_container_name};
 use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerKind};
-use crate::units::{Side, INITIAL_FONT_SIZE};
+use crate::units::{INITIAL_FONT_SIZE, Side};
 
 /// Physical pixels per inch that one layout pixel is worth, which is what a
 /// resolution written in `dpi` is read against.

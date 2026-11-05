@@ -43,24 +43,24 @@ pub use acaciadata::{
     read_type_header as read_acaciadata_type_header,
 };
 pub use error::AssetRegistryError;
+pub use group::{ASSET_GROUP_V1, AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use group::{encode_asset_group_v1, EncodedAssetGroupV1};
-pub use group::{AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1, ASSET_GROUP_V1};
+pub use group::{EncodedAssetGroupV1, encode_asset_group_v1};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use hash::{hash_bytes, hash_file, Sha256Digest, Sha256DigestParseError};
+pub use hash::{Sha256Digest, Sha256DigestParseError, hash_bytes, hash_file};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use import_action::{
-    invoke_importer, ImportActionIdentity, ImportActionIdentityError, ImportAnalysis,
-    ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError, ImportAssetDependency,
-    ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
-    ImportResult, ImportSourceInput, ImportValidateSettingsRequest, ImporterActionIdentity,
-    ImporterImplementation, ImporterRequest, ImporterResponse,
+    ImportActionIdentity, ImportActionIdentityError, ImportAnalysis, ImportAnalysisError,
+    ImportAnalyzeRequest, ImportAnalyzeRequestError, ImportAssetDependency, ImportExecuteRequest,
+    ImportExecuteRequestError, ImportOutput, ImportPrimaryInput, ImportResult, ImportSourceInput,
+    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterImplementation, ImporterRequest,
+    ImporterResponse, invoke_importer,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer::{
-    normalize_importer_extension, validate_engine_identity, ImportProgressSink,
-    ImportProgressUpdate, ImportProgressUpdateError, ImportStage, Importer, ImporterCatalog,
-    ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata,
+    ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, ImportStage, Importer,
+    ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration,
+    ImporterMetadata, normalize_importer_extension, validate_engine_identity,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer_settings::{
@@ -70,13 +70,13 @@ pub use importer_settings::{
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use manifest::{ImportManifest, ImportRecord, ManifestOutput, IMPORT_MANIFEST_SCHEMA};
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use node_instance::resolve_node_instance_source;
+pub use manifest::{IMPORT_MANIFEST_SCHEMA, ImportManifest, ImportRecord, ManifestOutput};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use node_instance::ProjectNodeInstanceSourceResolver;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use node_instance::ResolvedNodeInstanceSource;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use node_instance::resolve_node_instance_source;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use project_import_store::{
     ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
@@ -84,7 +84,7 @@ pub use project_import_store::{
     ProjectImportWriteFence, PublishedBaseline,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use registry::{AssetRegistry, ImporterBinding, RegistryEntry, REGISTRY_SCHEMA};
+pub use registry::{AssetRegistry, ImporterBinding, REGISTRY_SCHEMA, RegistryEntry};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use target::{ImportRole, ImportTarget, TextureFormatOverride};
 #[cfg(feature = "std")]

@@ -21,7 +21,7 @@ mod value;
 pub use acacia_api_desc::{DescriptorId, DescriptorKey, DescriptorRef};
 pub use change::{GraphChangeHints, GraphChangeSet, GraphElementChange};
 pub use clipboard::{
-    GraphClipboardError, GraphFragment, GRAPH_CLIPBOARD_MIME, GRAPH_CLIPBOARD_VERSION,
+    GRAPH_CLIPBOARD_MIME, GRAPH_CLIPBOARD_VERSION, GraphClipboardError, GraphFragment,
 };
 pub use command::{GraphCommand, GraphCommandError, GraphCommandOutcome};
 pub use compiler::{
@@ -30,15 +30,15 @@ pub use compiler::{
     GraphCompilerRegistryError, GraphTargetProfile,
 };
 pub use descriptor::{
-    descriptor, ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
+    ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities,
     GraphSchemaProvider, GraphTypeDescriptor, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
-    PortFlags, PortOrientation, PropertyDescriptor,
+    PortFlags, PortOrientation, PropertyDescriptor, descriptor,
 };
 pub use diagnostics::{DiagnosticSeverity, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
 pub use document::{
-    GraphDocument, GraphEdge, GraphEndpoint, GraphGroup, GraphNode, GraphNote, GraphPort,
-    GraphVariable, PortCapacity, PortDirection, VariableScope, GRAPH_FORMAT_VERSION, GRAPH_SCHEMA,
-    GRAPH_SOURCE_TYPE,
+    GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphEndpoint,
+    GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable, PortCapacity, PortDirection,
+    VariableScope,
 };
 pub use ids::{
     EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId,
@@ -55,7 +55,7 @@ pub use transaction::{
     CoalesceKey, CoalesceKeyError, GraphCancelled, GraphCommit, GraphPreview, GraphTransaction,
     GraphTransactionBuilder, GraphTransactionError,
 };
-pub use validation::{validate_core, validate_core_result, GraphValidationError};
+pub use validation::{GraphValidationError, validate_core, validate_core_result};
 pub use value::{
     GraphAssetValue, GraphListValue, GraphMapValue, GraphValue, OpaqueTable, PropertyMap,
 };

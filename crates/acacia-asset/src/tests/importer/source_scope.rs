@@ -46,9 +46,11 @@ fn scope_rejects_extensions_the_importer_does_not_own() {
 fn registry_binding_validation_respects_source_scope() {
     let entry = catalog_entry("document", "1", "acacia-ui", &["html"]);
     let unrestricted = ImporterCatalog::new(vec![entry.clone()]).unwrap();
-    let scoped = ImporterCatalog::new(vec![entry
-        .with_editor_only_extensions(vec!["html".to_string()])
-        .unwrap()])
+    let scoped = ImporterCatalog::new(vec![
+        entry
+            .with_editor_only_extensions(vec!["html".to_string()])
+            .unwrap(),
+    ])
     .unwrap();
     let mut registry = AssetRegistry::new();
     unrestricted
@@ -65,9 +67,11 @@ fn registry_binding_validation_respects_source_scope() {
 fn narrowing_a_scope_treats_retained_bindings_as_unbound_importers() {
     let entry = catalog_entry("document", "1", "acacia-ui", &["html"]);
     let unrestricted = ImporterCatalog::new(vec![entry.clone()]).unwrap();
-    let scoped = ImporterCatalog::new(vec![entry
-        .with_editor_only_extensions(vec!["html".to_string()])
-        .unwrap()])
+    let scoped = ImporterCatalog::new(vec![
+        entry
+            .with_editor_only_extensions(vec!["html".to_string()])
+            .unwrap(),
+    ])
     .unwrap();
     let mut registry = registry_with_importer_binding(
         "assets/unknown.raw",
@@ -91,9 +95,11 @@ fn narrowing_a_scope_treats_retained_bindings_as_unbound_importers() {
         0
     );
     assert_eq!(registry.lookup_by_path("assets/game.html"), Some(&game));
-    assert!(registry
-        .lookup_by_path("assets/Editor/palette.html")
-        .is_some());
+    assert!(
+        registry
+            .lookup_by_path("assets/Editor/palette.html")
+            .is_some()
+    );
     assert!(registry.lookup_by_path("assets/unknown.raw").is_some());
     assert!(scoped.validate_registry(&registry).is_err());
 }
@@ -102,9 +108,11 @@ fn narrowing_a_scope_treats_retained_bindings_as_unbound_importers() {
 fn scoped_out_bindings_defer_settings_validation_until_the_claim_returns() {
     let entry = catalog_entry("document", "1", "acacia-ui", &["html"]);
     let unrestricted = ImporterCatalog::new(vec![entry.clone()]).unwrap();
-    let scoped = ImporterCatalog::new(vec![entry
-        .with_editor_only_extensions(vec!["html".to_string()])
-        .unwrap()])
+    let scoped = ImporterCatalog::new(vec![
+        entry
+            .with_editor_only_extensions(vec!["html".to_string()])
+            .unwrap(),
+    ])
     .unwrap();
     let settings =
         ImporterSettings::new([("unexpected", acacia_binary::Value::Boolean(true))]).unwrap();
@@ -116,16 +124,20 @@ fn scoped_out_bindings_defer_settings_validation_until_the_claim_returns() {
             .unwrap(),
         ["assets/game.html"]
     );
-    assert!(scoped
-        .validate_registry(&registry)
-        .unwrap_err()
-        .to_string()
-        .contains("source is not importable"));
-    assert!(unrestricted
-        .validate_registry(&registry)
-        .unwrap_err()
-        .to_string()
-        .contains("invalid settings"));
+    assert!(
+        scoped
+            .validate_registry(&registry)
+            .unwrap_err()
+            .to_string()
+            .contains("source is not importable")
+    );
+    assert!(
+        unrestricted
+            .validate_registry(&registry)
+            .unwrap_err()
+            .to_string()
+            .contains("invalid settings")
+    );
     assert_eq!(registry.lookup_by_path("assets/game.html"), Some(&game));
 }
 
@@ -170,8 +182,10 @@ fn player_validation_excludes_only_editor_folder_bindings() {
                 "{role:?}: {path}"
             );
         }
-        assert!(catalog
-            .validate_registry_for_target(&registry, &ImportTarget::editor(), false)
-            .is_err());
+        assert!(
+            catalog
+                .validate_registry_for_target(&registry, &ImportTarget::editor(), false)
+                .is_err()
+        );
     }
 }

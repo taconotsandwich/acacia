@@ -20,13 +20,21 @@ fn fixture(masked_error: bool) -> tempfile::TempDir {
         "Cargo.toml",
         "[workspace]\nmembers = ['subject', 'dependency']\nresolver = '2'\n",
     );
-    write(root.path(), "dependency/Cargo.toml", "[package]\nname = 'dependency'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\nmask = []\n");
+    write(
+        root.path(),
+        "dependency/Cargo.toml",
+        "[package]\nname = 'dependency'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\nmask = []\n",
+    );
     write(
         root.path(),
         "dependency/src/lib.rs",
         "#[cfg(feature = \"mask\")]\npub fn masked() {}\n",
     );
-    write(root.path(), "subject/Cargo.toml", "[package]\nname = 'subject'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[dependencies]\ndependency = { path = '../dependency' }\n[dev-dependencies]\ndependency = { path = '../dependency', features = ['mask'] }\nitoa = '=1.0.18'\n");
+    write(
+        root.path(),
+        "subject/Cargo.toml",
+        "[package]\nname = 'subject'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[dependencies]\ndependency = { path = '../dependency' }\n[dev-dependencies]\ndependency = { path = '../dependency', features = ['mask'] }\nitoa = '=1.0.18'\n",
+    );
     write(
         root.path(),
         "subject/src/lib.rs",
@@ -36,12 +44,14 @@ fn fixture(masked_error: bool) -> tempfile::TempDir {
             "pub fn check() {}\n"
         },
     );
-    assert!(Command::new("git")
-        .args(["init", "--quiet"])
-        .current_dir(root.path())
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(root.path())
+            .status()
+            .unwrap()
+            .success()
+    );
     let lock = Command::new("cargo")
         .args(["generate-lockfile", "--offline"])
         .current_dir(root.path())
@@ -57,12 +67,14 @@ fn fixture(masked_error: bool) -> tempfile::TempDir {
 }
 
 fn git_add(root: &Path, path: &str) {
-    assert!(Command::new("git")
-        .args(["add", path])
-        .current_dir(root)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["add", path])
+            .current_dir(root)
+            .status()
+            .unwrap()
+            .success()
+    );
 }
 
 fn snapshot(root: &Path) -> SourceSnapshot {
@@ -204,9 +216,11 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
         "subject/Cargo.toml",
         "rewritten by cargo-hack\n",
     );
-    assert!(fs::read_to_string(root.path().join("subject/Cargo.toml"))
-        .unwrap()
-        .contains("dev-dependencies"));
+    assert!(
+        fs::read_to_string(root.path().join("subject/Cargo.toml"))
+            .unwrap()
+            .contains("dev-dependencies")
+    );
     let contender = fs::OpenOptions::new()
         .write(true)
         .open(root.path().join(LOCK_FILE))
@@ -222,9 +236,11 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
     let second = snapshot(root.path());
     assert_eq!(second.source, source);
-    assert!(fs::read_to_string(second.source.join("subject/Cargo.toml"))
-        .unwrap()
-        .contains("dev-dependencies"));
+    assert!(
+        fs::read_to_string(second.source.join("subject/Cargo.toml"))
+            .unwrap()
+            .contains("dev-dependencies")
+    );
     assert_eq!(
         fs::read_to_string(second.source.join("subject/src/lib.rs")).unwrap(),
         "pub fn changed() {}\n"
@@ -289,10 +305,12 @@ fn successful_checks_cannot_upgrade_the_copied_lockfile() {
         "Cargo.lock",
         &lock.replace("1.0.18", "1.0.19"),
     );
-    assert!(snapshot
-        .finish(true)
-        .unwrap_err()
-        .contains("changed locked dependency"));
+    assert!(
+        snapshot
+            .finish(true)
+            .unwrap_err()
+            .contains("changed locked dependency")
+    );
     assert!(!disposable.exists());
 }
 
@@ -313,20 +331,26 @@ fn successful_checks_cannot_change_a_locked_checksum() {
         .collect::<Vec<_>>()
         .join("\n");
     write(&snapshot.source, "Cargo.lock", &modified);
-    assert!(snapshot
-        .finish(true)
-        .unwrap_err()
-        .contains("changed locked dependency"));
+    assert!(
+        snapshot
+            .finish(true)
+            .unwrap_err()
+            .contains("changed locked dependency")
+    );
 }
 
 #[test]
 fn absolute_path_dependencies_cannot_escape_into_another_cargo_workspace() {
     let root = fixture(false);
     let external = fixture(false);
-    write(root.path(), "subject/Cargo.toml", &format!(
-        "[package]\nname = 'subject'\nversion = '0.1.0'\n[dependencies]\ndependency = {{ path = {:?} }}\n",
-        external.path().join("dependency").to_str().unwrap()
-    ));
+    write(
+        root.path(),
+        "subject/Cargo.toml",
+        &format!(
+            "[package]\nname = 'subject'\nversion = '0.1.0'\n[dependencies]\ndependency = {{ path = {:?} }}\n",
+            external.path().join("dependency").to_str().unwrap()
+        ),
+    );
     let error = SourceSnapshot::prepare(root.path(), Command::output)
         .err()
         .unwrap();

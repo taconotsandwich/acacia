@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_rhi::{table::Table, ObjectKind, SubmissionId};
+use acacia_rhi::{ObjectKind, SubmissionId, table::Table};
 use parking_lot::Mutex;
 
 use crate::lifecycle::{remains_deferred, reserve_readback_handle};

@@ -49,7 +49,7 @@ macro_rules! impl_component {
 /// `world.register_component::<T>(name)`.
 #[macro_export]
 macro_rules! register_component {
-    ($world:expr, $ty:ty) => {{
+    ($world:expr_2021, $ty:ty) => {{
         impl $crate::component::Component for $ty {
             fn name() -> &'static str {
                 stringify!($ty)

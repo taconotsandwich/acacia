@@ -1,8 +1,8 @@
+use crate::CustomProperties;
 use crate::longhand_id;
 use crate::property::registry;
 use crate::specified::presentation_declarations;
 use crate::units;
-use crate::CustomProperties;
 
 use super::*;
 

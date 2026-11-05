@@ -2,15 +2,15 @@ use alloc::sync::Arc;
 use core::time::Duration;
 use std::fs::OpenOptions;
 use std::process::{Command, Output};
-use std::sync::mpsc::{self, TryRecvError};
 use std::sync::Barrier;
+use std::sync::mpsc::{self, TryRecvError};
 use std::thread;
 
 use acacia_file_lock::FileLock;
 
 use super::fence::ProjectImportFenceGuard;
 use super::layout::StoreLayout;
-use super::process_gate::{wait_for_waiter, WaiterKind};
+use super::process_gate::{WaiterKind, wait_for_waiter};
 use super::*;
 use crate::AssetRegistryError;
 
@@ -358,9 +358,11 @@ fn marker_clear_sync_failure_is_retriable_under_the_exclusive_fence() {
         .clear_after_removal_fault()
         .expect_err("injected post-removal failure");
 
-    assert!(error
-        .to_string()
-        .contains("injected failure after project import fence marker removal"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after project import fence marker removal")
+    );
     assert!(fence.recovery_pending());
     assert_eq!(
         run_helper(project.path(), "write", "assets/retry-blocked.bin")
@@ -425,11 +427,13 @@ fn subprocess_crash_leaves_a_durable_marker_until_fenced_recovery() {
         "reader after recovery failed: {}",
         String::from_utf8_lossy(&allowed_read.stderr)
     );
-    assert!(ProjectImportStore::open(project.path())
-        .expect("recovered store")
-        .registry()
-        .lookup_by_path("assets/allowed-after-recovery.bin")
-        .is_some());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("recovered store")
+            .registry()
+            .lookup_by_path("assets/allowed-after-recovery.bin")
+            .is_some()
+    );
 }
 
 fn run_helper(project: &Path, action: &str, asset_path: &str) -> Output {

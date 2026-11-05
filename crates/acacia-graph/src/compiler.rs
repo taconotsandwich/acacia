@@ -66,7 +66,7 @@ impl<'a> GraphCompileContext<'a> {
         self.diagnostics.push(diagnostic);
     }
 
-    pub fn dependencies(&self) -> impl Iterator<Item = AssetId> + '_ {
+    pub fn dependencies(&self) -> impl Iterator<Item = AssetId> + '_ + use<'_> {
         self.dependencies.iter().copied()
     }
 

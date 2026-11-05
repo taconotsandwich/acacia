@@ -8,9 +8,9 @@
 use acacia_ui_api::UiStateId;
 
 use crate::custom_state::{custom_state_id, custom_state_name, intern_custom_state};
-use crate::parser::{parse_stylesheet, parse_stylesheet_with_diagnostics, CssDropReason};
+use crate::parser::{CssDropReason, parse_stylesheet, parse_stylesheet_with_diagnostics};
 use crate::pseudo::PseudoState;
-use crate::selector::{match_selector_text, DomAccess};
+use crate::selector::{DomAccess, match_selector_text};
 
 /// One element that carries classes and custom states, which is all a
 /// `:state()` selector reads.

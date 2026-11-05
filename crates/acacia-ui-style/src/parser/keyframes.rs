@@ -11,7 +11,7 @@ use cssparser::{
     RuleBodyParser,
 };
 
-use super::{diagnostic_from, CssDiagnostic, CssParseError, DropPayload, PropertyParser};
+use super::{CssDiagnostic, CssParseError, DropPayload, PropertyParser, diagnostic_from};
 use crate::keyframes::KeyframeBlock;
 
 /// The blocks of one `@keyframes` body, in the order they were written.

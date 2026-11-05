@@ -21,9 +21,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::custom::{self, CustomProperties, SubstitutionError};
 use crate::env::{self, EnvError};
-use crate::parser::{parse_property_value, split_important, CssLocation, PropertyError};
-use crate::property::registry;
+use crate::parser::{CssLocation, PropertyError, parse_property_value, split_important};
 use crate::property::CssProperty;
+use crate::property::registry;
 use crate::units;
 
 /// What a declaration sets.

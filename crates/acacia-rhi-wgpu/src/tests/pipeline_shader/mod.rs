@@ -72,40 +72,46 @@ fn rejects_unknown_duplicate_and_mistyped_constants() {
     assert!(
         prepare_shader_stage("compute pipeline", &metadata, id, ShaderStage::Vertex, &[]).is_err()
     );
-    assert!(prepare_shader_stage(
-        "compute pipeline",
-        &metadata,
-        id,
-        ShaderStage::Compute,
-        &[PipelineConstant {
-            id: 8,
-            value: PipelineConstantValue::U32(1),
-        }]
-    )
-    .is_err());
-    assert!(prepare_shader_stage(
-        "compute pipeline",
-        &metadata,
-        id,
-        ShaderStage::Compute,
-        &[PipelineConstant {
-            id: 7,
-            value: PipelineConstantValue::I32(1),
-        }]
-    )
-    .is_err());
+    assert!(
+        prepare_shader_stage(
+            "compute pipeline",
+            &metadata,
+            id,
+            ShaderStage::Compute,
+            &[PipelineConstant {
+                id: 8,
+                value: PipelineConstantValue::U32(1),
+            }]
+        )
+        .is_err()
+    );
+    assert!(
+        prepare_shader_stage(
+            "compute pipeline",
+            &metadata,
+            id,
+            ShaderStage::Compute,
+            &[PipelineConstant {
+                id: 7,
+                value: PipelineConstantValue::I32(1),
+            }]
+        )
+        .is_err()
+    );
     let duplicate = PipelineConstant {
         id: 7,
         value: PipelineConstantValue::U32(1),
     };
-    assert!(prepare_shader_stage(
-        "compute pipeline",
-        &metadata,
-        id,
-        ShaderStage::Compute,
-        &[duplicate, duplicate]
-    )
-    .is_err());
+    assert!(
+        prepare_shader_stage(
+            "compute pipeline",
+            &metadata,
+            id,
+            ShaderStage::Compute,
+            &[duplicate, duplicate]
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -122,13 +128,15 @@ fn immediate_size_is_derived_from_selected_stages() {
         .unwrap(),
         16
     );
-    assert!(validate_immediate_size(
-        "compute pipeline",
-        0,
-        &capabilities,
-        &[(&metadata, ShaderStage::Compute)]
-    )
-    .is_err());
+    assert!(
+        validate_immediate_size(
+            "compute pipeline",
+            0,
+            &capabilities,
+            &[(&metadata, ShaderStage::Compute)]
+        )
+        .is_err()
+    );
     assert_eq!(
         validate_immediate_size(
             "render pipeline",

@@ -5,7 +5,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI};
 
-use super::{math, table, texel, texel_bits, TEXELS, TEXEL_CHANNELS};
+use super::{TEXEL_CHANNELS, TEXELS, math, table, texel, texel_bits};
 use sha2::{Digest as _, Sha256};
 
 #[path = "../../../../acacia-light3d/src/lighting_lookup/ltc.rs"]

@@ -4,18 +4,18 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    hash::hash_reader, hash_bytes, AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord,
-    ManifestOutput, Sha256Digest,
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportRecord, ManifestOutput, Sha256Digest,
+    hash::hash_reader, hash_bytes,
 };
 
+use super::ProjectImportStore;
 use super::layout::{
+    GENERATION_FILE, GENERATIONS_DIR, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR,
+    REGISTRY_FILE, SHA256_DIR, STAGING_DIR, StoreLayout, WRITE_FENCE_MARKER_FILE,
     is_ignorable_os_metadata, object_path, optional_metadata, require_directory, require_file,
-    StoreLayout, GENERATIONS_DIR, GENERATION_FILE, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR,
-    OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR, STAGING_DIR, WRITE_FENCE_MARKER_FILE,
 };
 use super::schema::{GenerationFile, HeadFile};
 use super::secure_fs::open_confined_regular_file;
-use super::ProjectImportStore;
 
 pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, AssetRegistryError> {
     let (current, head) = resolve_current(layout)?;
@@ -78,7 +78,7 @@ pub(super) fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetR
             return Err(AssetRegistryError::Import(format!(
                 "project import store {} is not a regular directory",
                 layout.root.display()
-            )))
+            )));
         }
     }
     validate_root_entries(layout)?;
@@ -90,7 +90,7 @@ pub(super) fn load_head(layout: &StoreLayout) -> Result<Option<HeadFile>, AssetR
             return Err(AssetRegistryError::Import(format!(
                 "project import HEAD {} is not a regular file",
                 head_path.display()
-            )))
+            )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
@@ -218,7 +218,7 @@ pub(super) fn output_is_valid(
             return Err(AssetRegistryError::Import(format!(
                 "project import object {} is not a regular file",
                 path.display()
-            )))
+            )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
@@ -406,7 +406,7 @@ fn validate_existing_components(root: &Path, path: &Path) -> Result<(), AssetReg
             return Err(AssetRegistryError::Import(format!(
                 "project import store {} is not a regular directory",
                 current.display()
-            )))
+            )));
         }
     }
     let component_count = relative.components().count();
@@ -419,7 +419,7 @@ fn validate_existing_components(root: &Path, path: &Path) -> Result<(), AssetReg
                 return Err(AssetRegistryError::Import(format!(
                     "object path component {} is not regular",
                     current.display()
-                )))
+                )));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(error) => return Err(error.into()),

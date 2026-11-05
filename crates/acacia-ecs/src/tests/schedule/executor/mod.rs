@@ -6,9 +6,9 @@ use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(feature = "parallel")]
 use core::time::Duration;
+use std::sync::Mutex;
 #[cfg(feature = "parallel")]
 use std::sync::mpsc::sync_channel;
-use std::sync::Mutex;
 
 struct InitCountingSystem {
     initializes: Arc<AtomicUsize>,

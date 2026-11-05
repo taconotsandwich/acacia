@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
 
-use super::binary::{checked_u16_len, checked_u32_len, invalid, write_u16, write_u32, Reader};
 use super::PersistenceError;
+use super::binary::{Reader, checked_u16_len, checked_u32_len, invalid, write_u16, write_u32};
 
 pub type PersistenceFields = BTreeMap<String, PersistenceValue>;
 

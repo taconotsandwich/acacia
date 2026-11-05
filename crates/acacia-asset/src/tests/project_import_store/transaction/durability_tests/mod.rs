@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use crate::project_import_store::layout::StoreLayout;
-use crate::project_import_store::process_gate::{wait_for_waiter, WaiterKind};
+use crate::project_import_store::process_gate::{WaiterKind, wait_for_waiter};
 
 use super::*;
 
@@ -64,14 +64,18 @@ fn ordinary_commit_restores_its_base_after_head_replacement_failure() {
     };
     let reopened = ProjectImportStore::open(project.path()).expect("reopen restored generation");
 
-    assert!(error
-        .to_string()
-        .contains("injected failure after project import HEAD replacement"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after project import HEAD replacement")
+    );
     assert_eq!(reopened.generation_sha256(), initial_generation.as_ref());
-    assert!(reopened
-        .registry()
-        .lookup_by_path("assets/indeterminate.bin")
-        .is_none());
+    assert!(
+        reopened
+            .registry()
+            .lookup_by_path("assets/indeterminate.bin")
+            .is_none()
+    );
     assert!(
         !StoreLayout::resolve(project.path())
             .expect("store layout")
@@ -112,10 +116,12 @@ fn ordinary_commit_reports_commit_and_base_recovery_failures() {
     assert!(message.contains("injected failure after project import HEAD replacement"));
     assert!(message.contains("failed to restore project import HEAD after commit failure"));
     assert!(message.contains(initial_generation.as_str()));
-    assert!(reopened
-        .registry()
-        .lookup_by_path("assets/candidate.bin")
-        .is_some());
+    assert!(
+        reopened
+            .registry()
+            .lookup_by_path("assets/candidate.bin")
+            .is_some()
+    );
 }
 
 #[test]
@@ -156,18 +162,22 @@ fn ordinary_activation_restores_its_base_after_head_replacement_failure() {
     };
     let reopened = ProjectImportStore::open(project.path()).expect("reopen restored generation");
 
-    assert!(error
-        .to_string()
-        .contains("injected failure after project import HEAD replacement"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after project import HEAD replacement")
+    );
     assert_eq!(
         reopened.generation_sha256(),
         Some(&initial_generation),
         "ordinary activation must restore its captured base before releasing the writer lease"
     );
-    assert!(reopened
-        .registry()
-        .lookup_by_path("assets/candidate.bin")
-        .is_none());
+    assert!(
+        reopened
+            .registry()
+            .lookup_by_path("assets/candidate.bin")
+            .is_none()
+    );
 }
 
 #[test]
@@ -195,9 +205,11 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
         Err(failure) => failure,
     };
     let (error, lease) = failure.into_error_and_lease();
-    assert!(error
-        .to_string()
-        .contains("injected failure after project import HEAD replacement"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after project import HEAD replacement")
+    );
     let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
     let project_root = project.path().to_owned();
     let (writer_tx, writer_rx) = mpsc::channel();
@@ -225,10 +237,12 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
         Some(&initial_generation),
         "lease recovery must not mistake the writer's original base for the current HEAD"
     );
-    assert!(recovered
-        .registry()
-        .lookup_by_path("assets/indeterminate.bin")
-        .is_none());
+    assert!(
+        recovered
+            .registry()
+            .lookup_by_path("assets/indeterminate.bin")
+            .is_none()
+    );
     drop(lease);
     let second = writer_rx
         .recv_timeout(Duration::from_secs(10))
@@ -267,11 +281,13 @@ fn rollback_removes_the_generation_published_by_its_commit_lease() {
     let (_candidate, lease) = candidate
         .commit_retaining_lease()
         .unwrap_or_else(|_| panic!("commit candidate while retaining its lease"));
-    assert!(lease
-        .write
-        .layout
-        .generation(&candidate_generation)
-        .is_dir());
+    assert!(
+        lease
+            .write
+            .layout
+            .generation(&candidate_generation)
+            .is_dir()
+    );
 
     let (restored, lease) = lease
         .rollback_published_generation_retaining_lease(Some(&initial_generation))
@@ -348,10 +364,12 @@ fn rollback_preserves_a_preexisting_content_addressed_generation() {
     let restored_candidate =
         ProjectImportStore::restore_head_for_recovery(project.path(), Some(&candidate_generation))
             .expect("preexisting candidate remains loadable");
-    assert!(restored_candidate
-        .registry()
-        .lookup_by_path("assets/shared.bin")
-        .is_some());
+    assert!(
+        restored_candidate
+            .registry()
+            .lookup_by_path("assets/shared.bin")
+            .is_some()
+    );
 }
 
 #[test]
@@ -387,9 +405,11 @@ fn failed_generation_cleanup_retains_the_writer_lease_for_retry() {
             Err(failure) => failure,
         };
     let (error, lease) = failure.into_error_and_lease();
-    assert!(error
-        .to_string()
-        .contains("injected failure after rolled-back generation removal"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after rolled-back generation removal")
+    );
     assert!(
         !lease
             .write
@@ -418,11 +438,13 @@ fn failed_generation_cleanup_retains_the_writer_lease_for_retry() {
         .rollback_published_generation_retaining_lease(Some(&initial_generation))
         .unwrap_or_else(|_| panic!("retry rolled-back generation cleanup"));
     assert_eq!(restored.generation_sha256(), Some(&initial_generation));
-    assert!(!lease
-        .write
-        .layout
-        .generation(&candidate_generation)
-        .exists());
+    assert!(
+        !lease
+            .write
+            .layout
+            .generation(&candidate_generation)
+            .exists()
+    );
     drop(lease);
     let next_write = writer_rx
         .recv_timeout(Duration::from_secs(10))

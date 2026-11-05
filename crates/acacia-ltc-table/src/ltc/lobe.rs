@@ -1,8 +1,8 @@
 //! A linearly transformed cosine (Heitz et al. 2016): the clamped cosine
 //! distribution D_o pushed through a 3x3 matrix M, scaled by the BRDF albedo.
 
-use super::ggx::{grid, Ggx};
-use super::math::{determinant, inverse, length, mul_vec, normalize, sin_cos, Mat3, Vec3, PI};
+use super::ggx::{Ggx, grid};
+use super::math::{Mat3, PI, Vec3, determinant, inverse, length, mul_vec, normalize, sin_cos};
 
 pub(super) struct Lobe {
     m: Mat3,

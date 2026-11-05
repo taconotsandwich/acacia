@@ -1,5 +1,5 @@
 use super::*;
-use acacia_dev_catalog::cargo_hack::matrix::{package_checks, Check, Package, Target};
+use acacia_dev_catalog::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use std::collections::BTreeMap;
 
 fn matrix_fixture(
@@ -8,7 +8,9 @@ fn matrix_fixture(
     source: &str,
 ) -> (tempfile::TempDir, BTreeMap<String, Vec<String>>) {
     let root = fixture(false);
-    let mut manifest = format!("[package]\nname = '{name}'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\ndefault = ['std']\n");
+    let mut manifest = format!(
+        "[package]\nname = '{name}'\nversion = '0.1.0'\nedition = '2021'\npublish = false\n[features]\ndefault = ['std']\n"
+    );
     let mut map = BTreeMap::from([("default".to_owned(), vec!["std".to_owned()])]);
     for feature in features {
         manifest.push_str(&format!("{feature} = []\n"));
@@ -73,8 +75,11 @@ const RUNTIME_FEATURES: &[&str] = &[
 
 #[test]
 fn depth_two_really_checks_the_combined_dimensions() {
-    let (root, features) = matrix_fixture("acacia-script-rs", SCRIPT_FEATURES,
-        "#![no_std]\n#[cfg(all(feature = \"dimension-2d\", feature = \"dimension-3d\"))]\ncompile_error!(\"dimension pair reached\");\n");
+    let (root, features) = matrix_fixture(
+        "acacia-script-rs",
+        SCRIPT_FEATURES,
+        "#![no_std]\n#[cfg(all(feature = \"dimension-2d\", feature = \"dimension-3d\"))]\ncompile_error!(\"dimension pair reached\");\n",
+    );
     let package = Package {
         name: "acacia-script-rs",
         features: &features,
@@ -134,8 +139,11 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
         ("acacia-loader", vec!["std", "hot-reload"]),
         ("acacia-binary", vec!["std", "typed-payload-encoding"]),
     ] {
-        let (root, features) = matrix_fixture(name, &declared,
-            "#![no_std]\n#[cfg(feature = \"std\")]\ncompile_error!(\"default std must stay out of bare libraries\");\n");
+        let (root, features) = matrix_fixture(
+            name,
+            &declared,
+            "#![no_std]\n#[cfg(feature = \"std\")]\ncompile_error!(\"default std must stay out of bare libraries\");\n",
+        );
         let checks = package_checks(&Package {
             name,
             features: &features,
@@ -162,7 +170,11 @@ fn bare_matrix_compiles_without_default_or_std_but_includes_plugin_and_both_dime
 
 #[test]
 fn only_powersets_receive_the_real_runtime_product_exclusion() {
-    let (root, features) = matrix_fixture("acacia-runtime", RUNTIME_FEATURES, "#![no_std]\n#[cfg(all(feature = \"native-plugin-dylib\", feature = \"native-plugin-embedded\"))]\ncompile_error!(\"incompatible runtime products\");\n");
+    let (root, features) = matrix_fixture(
+        "acacia-runtime",
+        RUNTIME_FEATURES,
+        "#![no_std]\n#[cfg(all(feature = \"native-plugin-dylib\", feature = \"native-plugin-embedded\"))]\ncompile_error!(\"incompatible runtime products\");\n",
+    );
     let package = Package {
         name: "acacia-runtime",
         features: &features,
@@ -287,9 +299,11 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
             library: true,
         })
         .unwrap();
-        assert!(checks
-            .iter()
-            .all(|check| matches!(check.target, Target::Linux | Target::Macos)));
+        assert!(
+            checks
+                .iter()
+                .all(|check| matches!(check.target, Target::Linux | Target::Macos))
+        );
         for target in [Target::Linux, Target::Macos] {
             let each = checks
                 .iter()
@@ -317,10 +331,12 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
         .iter()
         .find(|check| check.target == Target::Windows)
         .unwrap();
-    assert!(windows
-        .args
-        .windows(2)
-        .any(|pair| pair == ["--exclude-features", "capture,default"]));
+    assert!(
+        windows
+            .args
+            .windows(2)
+            .any(|pair| pair == ["--exclude-features", "capture,default"])
+    );
 }
 
 #[test]
@@ -348,8 +364,10 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
         features: &features,
         library: true,
     };
-    assert!(package_checks(&unknown)
-        .err()
-        .unwrap()
-        .contains("no platform classification"));
+    assert!(
+        package_checks(&unknown)
+            .err()
+            .unwrap()
+            .contains("no platform classification")
+    );
 }

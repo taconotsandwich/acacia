@@ -3,7 +3,7 @@
 //! F / |F|, and the cap's form factor clipped to the upper hemisphere is
 //! tabulated (Heitz and Hill 2017, "Real-time line- and disk-light shading").
 
-use super::math::{acos, PI};
+use super::math::{PI, acos};
 
 const STEPS: usize = 2048;
 

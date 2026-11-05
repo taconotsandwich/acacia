@@ -7,7 +7,7 @@
 //! consumer never sees the function syntax the author wrote.
 
 use super::*;
-use crate::dimension::{angle, Angle};
+use crate::dimension::{Angle, angle};
 use crate::transform::{Scale, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// The centre of an axis, which is what every omitted transform origin is.

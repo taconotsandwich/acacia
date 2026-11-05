@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, UiStyleValue, UiStyleValueData};
 
-use crate::authoring::{style_authoring_fragment, STYLE_AUTHORING_OWNER};
+use crate::authoring::{STYLE_AUTHORING_OWNER, style_authoring_fragment};
 use crate::property::registry::{longhands, shorthand_css_names};
 use crate::selector::PseudoClass;
 
@@ -101,10 +101,12 @@ fn style_entries_are_engine_owned_and_keyed_by_the_style_crate() {
             entry.obligation(),
             UiAuthoringObligation::Core { .. }
         ));
-        assert!(entry
-            .key()
-            .as_str()
-            .starts_with(&format!("{STYLE_AUTHORING_OWNER}.")));
+        assert!(
+            entry
+                .key()
+                .as_str()
+                .starts_with(&format!("{STYLE_AUTHORING_OWNER}."))
+        );
     }
 }
 

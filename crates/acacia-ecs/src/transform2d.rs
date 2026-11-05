@@ -211,7 +211,7 @@ impl World {
                         .get_component_by_id::<LocalTransform2D>(parent, local_tid)
                         .is_some() =>
                     {
-                        continue
+                        continue;
                     }
                     // A parent without a 2D transform (a general node) leaves
                     // this node a transform root.

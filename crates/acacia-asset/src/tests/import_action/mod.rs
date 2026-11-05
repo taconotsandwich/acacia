@@ -151,12 +151,14 @@ fn execute_request_resolves_only_identity_declared_references() {
     let reference = "project://assets/dependency.bin".to_owned();
     let identity = action_identity(
         source_id,
-        vec![ImportAssetDependency::new(
-            dependency,
-            Some(crate::hash_bytes(b"dependency")),
-            vec![reference.clone()],
-        )
-        .unwrap()],
+        vec![
+            ImportAssetDependency::new(
+                dependency,
+                Some(crate::hash_bytes(b"dependency")),
+                vec![reference.clone()],
+            )
+            .unwrap(),
+        ],
     );
     let execute = ImportExecuteRequest::new(
         identity,
@@ -230,10 +232,12 @@ fn analysis_canonicalizes_declared_inputs_and_dependencies() {
         analysis.claimed_sources(),
         &[PathBuf::from("primary"), PathBuf::from("secondary")]
     );
-    assert!(analysis
-        .asset_dependencies()
-        .windows(2)
-        .all(|pair| pair[0].uuid() < pair[1].uuid()));
+    assert!(
+        analysis
+            .asset_dependencies()
+            .windows(2)
+            .all(|pair| pair[0].uuid() < pair[1].uuid())
+    );
 }
 
 #[test]

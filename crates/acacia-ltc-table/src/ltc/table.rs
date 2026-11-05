@@ -6,13 +6,13 @@
 //! neighbour, then every roughness row runs t = 1.. from that entry. Rows are
 //! independent, so they run on threads without changing a bit of the result.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::ggx::Ggx;
-use super::lobe::{fit_error, total_variation, Lobe};
-use super::math::{mul, sin_cos, Mat3, Vec3};
-use super::nelder_mead::{minimize, Settings};
+use super::lobe::{Lobe, fit_error, total_variation};
+use super::math::{Mat3, Vec3, mul, sin_cos};
+use super::nelder_mead::{Settings, minimize};
 use super::sphere::clipped_cap;
 
 pub(super) const SIZE: usize = 64;
@@ -62,21 +62,23 @@ pub(super) fn fit_table() -> Table {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     std::thread::scope(|scope| {
         for _ in 0..threads {
-            scope.spawn(|| loop {
-                let a = next_row.fetch_add(1, Ordering::Relaxed);
-                if a >= SIZE {
-                    break;
+            scope.spawn(|| {
+                loop {
+                    let a = next_row.fetch_add(1, Ordering::Relaxed);
+                    if a >= SIZE {
+                        break;
+                    }
+                    let mut row = Vec::with_capacity(SIZE - 1);
+                    let mut start = entries[a].params;
+                    for t in 1..SIZE {
+                        let entry = fit_entry(a, t, start);
+                        start = entry.params;
+                        row.push(entry);
+                    }
+                    rows.lock()
+                        .unwrap_or_else(|poison| poison.into_inner())
+                        .push((a, row));
                 }
-                let mut row = Vec::with_capacity(SIZE - 1);
-                let mut start = entries[a].params;
-                for t in 1..SIZE {
-                    let entry = fit_entry(a, t, start);
-                    start = entry.params;
-                    row.push(entry);
-                }
-                rows.lock()
-                    .unwrap_or_else(|poison| poison.into_inner())
-                    .push((a, row));
             });
         }
     });

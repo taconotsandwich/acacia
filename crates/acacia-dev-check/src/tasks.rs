@@ -13,7 +13,7 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
         _ => {
             return Err(format!(
                 "check requires one of <{CHECK_TASKS}>; received {args:?}"
-            ))
+            ));
         }
     };
     args.remove(0);

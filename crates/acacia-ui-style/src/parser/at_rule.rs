@@ -10,11 +10,11 @@
 use cssparser::{AtRuleParser, BasicParseErrorKind, CowRcStr, ParseError, Parser};
 
 use super::keyframes::{keyframe_blocks, keyframes_name};
-use super::{diagnostic_from, CssParseError, DropPayload, StyleRule, TopLevelParser};
+use super::{CssParseError, DropPayload, StyleRule, TopLevelParser, diagnostic_from};
 use crate::keyframes::KeyframesRule;
+use crate::media::MediaCondition;
 use crate::media::container::ContainerCondition;
 use crate::media::parse::{container_condition, media_condition};
-use crate::media::MediaCondition;
 
 /// What an at-rule this runtime implements states about when the rules under
 /// it apply.

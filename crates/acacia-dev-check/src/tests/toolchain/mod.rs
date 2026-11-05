@@ -341,7 +341,7 @@ help: run `rustup toolchain install nightly-2026-04-15-aarch64-apple-darwin` to 
 
 #[test]
 fn chrome_for_testing_must_be_the_pinned_build_its_variable_names() {
-    use acacia_chrome_for_testing::{version, Missing};
+    use acacia_chrome_for_testing::{Missing, version};
 
     let version = version();
     assert_eq!(

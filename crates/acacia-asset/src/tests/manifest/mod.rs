@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    hash_bytes, ImportActionIdentity, ImportPrimaryInput, ImportRole, ImporterActionIdentity,
-    ImporterImplementation, ImporterSettings,
+    ImportActionIdentity, ImportPrimaryInput, ImportRole, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_bytes,
 };
 
 fn action(
@@ -187,9 +187,11 @@ fn manifest_requires_exactly_one_fragmentless_primary_output() {
 
     let mut duplicate = record("duplicate.asset", primary_id, target.clone(), Vec::new());
     duplicate.outputs.push(output(primary_id, Vec::new()));
-    assert!(ImportManifest::new(target.clone())
-        .upsert(duplicate)
-        .is_err());
+    assert!(
+        ImportManifest::new(target.clone())
+            .upsert(duplicate)
+            .is_err()
+    );
 
     let mut mislabeled = record("mislabeled.asset", primary_id, target.clone(), Vec::new());
     mislabeled.outputs[0].subasset = Some("sprite/idle".to_owned());
@@ -220,9 +222,11 @@ fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
     missing_fragment
         .outputs
         .push(output(AssetId::new(), Vec::new()));
-    assert!(ImportManifest::new(target.clone())
-        .upsert(missing_fragment)
-        .is_err());
+    assert!(
+        ImportManifest::new(target.clone())
+            .upsert(missing_fragment)
+            .is_err()
+    );
 
     let mut mismatched_id = record(
         "mismatched-id.asset",
@@ -233,9 +237,11 @@ fn manifest_requires_canonical_subasset_fragment_and_derived_asset_id_pairs() {
     let mut mismatched_output = output(AssetId::new(), Vec::new());
     mismatched_output.subasset = Some(fragment.to_owned());
     mismatched_id.outputs.push(mismatched_output);
-    assert!(ImportManifest::new(target.clone())
-        .upsert(mismatched_id)
-        .is_err());
+    assert!(
+        ImportManifest::new(target.clone())
+            .upsert(mismatched_id)
+            .is_err()
+    );
 
     let mut noncanonical = record("noncanonical.asset", primary_id, target.clone(), Vec::new());
     noncanonical.outputs.push(ManifestOutput {

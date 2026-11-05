@@ -4,7 +4,7 @@ use acacia_rhi::{
 };
 
 use super::*;
-use crate::{encode_wgpu_backend_abi, WgpuOverrideMap};
+use crate::{WgpuOverrideMap, encode_wgpu_backend_abi};
 
 const SOURCE: &str = r#"
 override emitted_scale: f32 = 1.0;

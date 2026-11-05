@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    descriptor, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphCompilerRegistry,
-    GraphCompilerRegistryError, GraphSourceDocument, GraphTargetProfile,
+    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    GraphCompileOutput, GraphCompiler, GraphCompilerRegistry, GraphCompilerRegistryError,
+    GraphSourceDocument, GraphTargetProfile, descriptor,
 };
 
 const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");

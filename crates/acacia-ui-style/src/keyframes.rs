@@ -18,8 +18,8 @@ use std::collections::BTreeMap;
 
 use acacia_ui_api::UiPropertyId;
 
-use crate::animation::timeline::{Keyframe, Timeline, Track};
 use crate::animation::AnimatableValue;
+use crate::animation::timeline::{Keyframe, Timeline, Track};
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiPropertyDescriptor};
 use crate::property::{FillMode, IterationCount, PlayState, PlaybackDirection, TimingFunction};
@@ -208,7 +208,7 @@ fn block_style(
 /// is what [`block_style`] already settled.
 fn declared_longhands(
     block: &KeyframeBlock,
-) -> impl Iterator<Item = &'static UiPropertyDescriptor> {
+) -> impl Iterator<Item = &'static UiPropertyDescriptor> + use<> {
     let mut ids: Vec<UiPropertyId> = block
         .declarations
         .iter()

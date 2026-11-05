@@ -6,7 +6,7 @@ use super::schema::{GenerationFile, HeadFile};
 use super::tests::{action, add_output, target};
 use super::transaction::ProjectImportCommitFault;
 use super::*;
-use crate::{hash_bytes, AssetKey, ImportRecord, ManifestOutput, Sha256Digest};
+use crate::{AssetKey, ImportRecord, ManifestOutput, Sha256Digest, hash_bytes};
 
 fn first_output_path(store: &ProjectImportStore, target: &ImportTarget) -> PathBuf {
     let output = store
@@ -88,9 +88,11 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
         .expect("manifest")
         .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
-    assert!(!tampered
-        .record_outputs_are_valid(record)
-        .expect("stale validation"));
+    assert!(
+        !tampered
+            .record_outputs_are_valid(record)
+            .expect("stale validation")
+    );
     assert!(tampered.read_output(&active, id).is_err());
 
     std::fs::remove_file(path).expect("remove object");
@@ -100,9 +102,11 @@ fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
         .expect("manifest")
         .get(&AssetKey::project("assets/item.bin").unwrap())
         .expect("record");
-    assert!(!missing
-        .record_outputs_are_valid(record)
-        .expect("missing validation"));
+    assert!(
+        !missing
+            .record_outputs_are_valid(record)
+            .expect("missing validation")
+    );
 }
 
 #[test]
@@ -158,10 +162,12 @@ fn commit_rejects_missing_object_reference() {
         })
         .expect("manifest accepts object reference");
     assert!(write.commit().is_err());
-    assert!(ProjectImportStore::open(project.path())
-        .expect("failed commit leaves fresh store")
-        .generation_sha256()
-        .is_none());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("failed commit leaves fresh store")
+            .generation_sha256()
+            .is_none()
+    );
 }
 
 /// The import pipeline renders a store rejection through `Display` alone, so
@@ -228,15 +234,19 @@ fn failure_after_generation_publication_restores_the_exact_store_tree() {
             Err(error) => error,
         };
 
-    assert!(error
-        .to_string()
-        .contains("injected failure after generation publication"));
+    assert!(
+        error
+            .to_string()
+            .contains("injected failure after generation publication")
+    );
     let reopened = ProjectImportStore::open(project.path()).expect("reopen base generation");
     assert_eq!(reopened.generation_sha256(), base_generation.as_ref());
-    assert!(reopened
-        .registry()
-        .lookup_by_path("assets/second.bin")
-        .is_none());
+    assert!(
+        reopened
+            .registry()
+            .lookup_by_path("assets/second.bin")
+            .is_none()
+    );
     assert_eq!(store_tree(project.path()), base_tree);
 }
 

@@ -9,7 +9,7 @@ use crate::media::container::{ContainerCondition, QueryContainers};
 use crate::media::parse::{container_condition, media_condition};
 use crate::media::{MediaCondition, MediaEnvironment};
 use crate::property::*;
-use crate::selector::{parse_selectors, CanonicalSelector};
+use crate::selector::{CanonicalSelector, parse_selectors};
 use crate::specified::{self, Declaration, SpecifiedOrigin};
 
 pub(crate) mod advanced;

@@ -1,7 +1,7 @@
 use cssparser::Parser;
+use selectors::SelectorList;
 use selectors::attr::{AttrSelectorOperator, ParsedAttrSelectorOperation, ParsedCaseSensitivity};
 use selectors::parser::{Combinator, Component, NthType, ParseRelative, Selector};
-use selectors::SelectorList;
 
 use super::canonical::*;
 use super::{AcaciaSelector, SelectorParser};

@@ -159,10 +159,12 @@ fn despawn_extra_drop_panic_cleans_every_multi_instance_type() {
     assert_eq!(base_b_drops.load(Ordering::SeqCst), 1);
     assert_eq!(extra_b_drops.load(Ordering::SeqCst), 1);
     assert_active_matches_nonempty(&world);
-    assert!(world
-        .multi_instance_map()
-        .entity_base_types(entity)
-        .is_empty());
+    assert!(
+        world
+            .multi_instance_map()
+            .entity_base_types(entity)
+            .is_empty()
+    );
     assert_eq!(
         world
             .multi_instance_map()

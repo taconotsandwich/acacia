@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 
 use acacia_rhi::{
-    validation::DynamicBinding, BindingType, BufferBindingType, GraphicsCapabilities, RhiError,
-    RhiResult,
+    BindingType, BufferBindingType, GraphicsCapabilities, RhiError, RhiResult,
+    validation::DynamicBinding,
 };
 
 use crate::device::{NativeBuffer, NativeSampler, NativeTextureView};

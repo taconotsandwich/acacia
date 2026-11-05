@@ -44,10 +44,12 @@ fn tables_include_the_tables_of_disabled_entities() {
     let disabled = world.spawn();
     world.set_active(disabled, false);
 
-    assert!(world
-        .archetypes()
-        .tables()
-        .any(|table| table.has_component(ComponentTypeId::of::<Disabled>())));
+    assert!(
+        world
+            .archetypes()
+            .tables()
+            .any(|table| table.has_component(ComponentTypeId::of::<Disabled>()))
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use acacia_ui_api::*;
 
-use crate::property::registry::{descriptor_by_name, longhand_id, UiValueRefusal};
+use crate::property::registry::{UiValueRefusal, descriptor_by_name, longhand_id};
 
 mod tracks;
 

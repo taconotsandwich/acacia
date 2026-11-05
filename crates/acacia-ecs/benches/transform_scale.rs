@@ -4,7 +4,7 @@ use acacia_ecs::{
     Children, GlobalTransform2D, GlobalTransform3D, IncludeInactive, LocalTransform2D,
     LocalTransform3D, Parent, World,
 };
-use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 use smallvec::smallvec;
 

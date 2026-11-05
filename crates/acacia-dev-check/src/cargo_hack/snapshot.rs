@@ -4,7 +4,7 @@ use std::{
     process::{Command, Output},
 };
 
-use acacia_engine_identity::{capture, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
+use acacia_engine_identity::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, capture};
 use acacia_file_lock::FileLock;
 use cargo_metadata::Metadata;
 use sha2::{Digest, Sha256};

@@ -2,7 +2,7 @@ use acacia_core::__private::collections::HashSet;
 use alloc::{vec, vec::Vec};
 use core::fmt;
 
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
 use smallvec::SmallVec;

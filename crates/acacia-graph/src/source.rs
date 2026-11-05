@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use toml_edit::{Document, Item};
 
 use crate::{
-    validate_core_result, EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphId,
-    GraphNode, GraphNote, GraphValidationError, GraphVariable, GroupId, NodeId, NoteId,
-    OpaqueTable, PortId, PropertyMap, VariableId, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE,
+    EdgeId, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphElementId, GraphGroup,
+    GraphId, GraphNode, GraphNote, GraphValidationError, GraphVariable, GroupId, NodeId, NoteId,
+    OpaqueTable, PortId, PropertyMap, VariableId, validate_core_result,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

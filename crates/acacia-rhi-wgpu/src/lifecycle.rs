@@ -1,7 +1,7 @@
 use std::{
     collections::HashSet,
     future::poll_fn,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
     task::{Poll, Waker},
 };
 

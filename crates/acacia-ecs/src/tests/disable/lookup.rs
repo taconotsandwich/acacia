@@ -153,9 +153,11 @@ fn query_one_mut_writes_only_a_row_the_query_visits() {
     );
 
     world.set_component_enabled::<Health>(entity, false);
-    assert!(world
-        .query_one_mut::<&mut Health, Active, ()>(entity)
-        .is_none());
+    assert!(
+        world
+            .query_one_mut::<&mut Health, Active, ()>(entity)
+            .is_none()
+    );
 }
 
 #[test]

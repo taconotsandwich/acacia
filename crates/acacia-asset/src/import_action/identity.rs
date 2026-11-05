@@ -3,7 +3,7 @@ use alloc::collections::BTreeSet;
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
-use crate::{hash_bytes, AssetKey, ImportTarget, ImporterSettings, Sha256Digest};
+use crate::{AssetKey, ImportTarget, ImporterSettings, Sha256Digest, hash_bytes};
 
 const ACTION_IDENTITY_DOMAIN: &[u8] = b"acacia.import-action-identity.sha256\0";
 

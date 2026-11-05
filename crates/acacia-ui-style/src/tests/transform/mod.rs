@@ -7,8 +7,8 @@
 //! their cheap path.
 
 use crate::computed::ComputedStyle;
-use crate::property::registry::descriptor_by_name;
 use crate::property::LengthPercentage;
+use crate::property::registry::descriptor_by_name;
 use crate::transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 
 /// Two points are the same place, to within the error a few float multiplies

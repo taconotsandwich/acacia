@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
-    ImportRole, ImporterActionIdentity, ImporterBinding, ImporterImplementation, ImporterSettings,
-    ManifestOutput, ProjectImportStore,
+    AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    ImporterActionIdentity, ImporterBinding, ImporterImplementation, ImporterSettings,
+    ManifestOutput, ProjectImportStore, hash_bytes,
 };
 
 fn target() -> ImportTarget {

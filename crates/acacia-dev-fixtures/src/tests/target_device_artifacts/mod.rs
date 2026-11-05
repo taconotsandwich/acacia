@@ -88,10 +88,12 @@ fn copied_manifest_resolves_the_fixture_path_dependencies() {
     }
 
     assert!(relocate_path_dependencies("[dependencies]\nserde = \"1\"\n").is_err());
-    assert!(relocate_path_dependencies(
-        "[dependencies]\na = { path = \"../../../../../a\" }\nb = { path = \"../b\" }\n"
-    )
-    .is_err());
+    assert!(
+        relocate_path_dependencies(
+            "[dependencies]\na = { path = \"../../../../../a\" }\nb = { path = \"../b\" }\n"
+        )
+        .is_err()
+    );
 }
 
 fn dependency_paths(manifest: &str, manifest_path: &Path) -> Vec<PathBuf> {

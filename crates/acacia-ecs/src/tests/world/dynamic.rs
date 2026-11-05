@@ -443,11 +443,13 @@ fn iter_component_by_id_dynamic_registration() {
         .tables()
         .find(|table| table.has_component(comp_id))
         .expect("dynamic component table must exist");
-    assert!(table
-        .get_column(comp_id)
-        .expect("dynamic column must exist")
-        .as_any()
-        .is::<crate::column::ByteColumn>());
+    assert!(
+        table
+            .get_column(comp_id)
+            .expect("dynamic column must exist")
+            .as_any()
+            .is::<crate::column::ByteColumn>()
+    );
 
     let mut results = Vec::new();
     world.for_each_component_bytes(comp_id, IncludeInactive, |entity, bytes| {

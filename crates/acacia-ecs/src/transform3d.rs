@@ -197,7 +197,7 @@ impl World {
                         .get_component_by_id::<LocalTransform3D>(parent, local_tid)
                         .is_some() =>
                     {
-                        continue
+                        continue;
                     }
                     // A parent without a 3D transform (a general node) leaves
                     // this node a transform root.

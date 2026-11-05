@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
+use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, publish_executable};
 
 #[cfg(windows)]
 pub const IMPORT_FIXTURE_WORKER: &str =

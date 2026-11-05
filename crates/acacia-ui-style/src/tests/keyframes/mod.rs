@@ -311,9 +311,11 @@ fn the_lists_pair_up_by_index_and_the_short_ones_cycle() {
         [(1.0, 0.5), (2.0, 0.5), (1.0, 0.5)],
         "a list runs out and starts again"
     );
-    assert!(declared
-        .iter()
-        .all(|a| a.direction == PlaybackDirection::Reverse));
+    assert!(
+        declared
+            .iter()
+            .all(|a| a.direction == PlaybackDirection::Reverse)
+    );
     assert!(
         declared.iter().all(|a| a.fill == FillMode::None
             && a.play_state == PlayState::Running

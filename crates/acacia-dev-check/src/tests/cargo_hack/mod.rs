@@ -9,9 +9,11 @@ fn version_requires_the_exact_executable_release() {
         "cargo-hack 0.6.45-dev",
         "",
     ] {
-        assert!(validate_version(output, "0.6.45")
-            .unwrap_err()
-            .contains(INSTALL_HINT));
+        assert!(
+            validate_version(output, "0.6.45")
+                .unwrap_err()
+                .contains(INSTALL_HINT)
+        );
     }
     for kind in [io::ErrorKind::TimedOut, io::ErrorKind::Interrupted] {
         let error = require_version(Path::new("."), |command| {

@@ -1,5 +1,5 @@
 use crate::world::World;
-use crate::world_access::{debug_access_scope, WorldAccess};
+use crate::world_access::{WorldAccess, debug_access_scope};
 
 use super::*;
 

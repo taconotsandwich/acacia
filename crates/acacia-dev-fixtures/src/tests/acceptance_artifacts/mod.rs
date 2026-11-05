@@ -11,8 +11,9 @@ version = "0.2.126"
 "#;
     assert_eq!(locked_wasm_bindgen_version(lock).unwrap(), "0.2.126");
     assert!(locked_wasm_bindgen_version("version = 4").is_err());
-    assert!(locked_wasm_bindgen_version(
-        r#"
+    assert!(
+        locked_wasm_bindgen_version(
+            r#"
 version = 4
 [[package]]
 name = "wasm-bindgen"
@@ -21,8 +22,9 @@ version = "0.2.125"
 name = "wasm-bindgen"
 version = "0.2.126"
 "#
-    )
-    .is_err());
+        )
+        .is_err()
+    );
 }
 
 #[test]

@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use acacia_graph::{
-    descriptor, ConnectionDecision, DynamicPortPolicy, EdgeKindRegistry, GraphCapabilities,
-    GraphDiagnostics, GraphDocument, GraphEndpoint, GraphRegistryError, GraphSchemaProvider,
-    GraphSchemaRegistry, GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities,
-    NodeKindDescriptor, NodeKindRegistry, RegisterOutcome,
+    ConnectionDecision, DynamicPortPolicy, EdgeKindRegistry, GraphCapabilities, GraphDiagnostics,
+    GraphDocument, GraphEndpoint, GraphRegistryError, GraphSchemaProvider, GraphSchemaRegistry,
+    GraphTypeDescriptor, GraphTypeRegistry, NodeCapabilities, NodeKindDescriptor, NodeKindRegistry,
+    RegisterOutcome, descriptor,
 };
 
 fn type_descriptor(label: &str) -> GraphTypeDescriptor {

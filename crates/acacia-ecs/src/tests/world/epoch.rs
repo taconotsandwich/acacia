@@ -1,4 +1,4 @@
-use super::instances::{world_with_collider, Collider};
+use super::instances::{Collider, world_with_collider};
 use super::*;
 
 #[test]

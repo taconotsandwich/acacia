@@ -3,7 +3,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use acacia_core::ComponentTypeId;
 
 use super::*;
-use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ChangeReader};
 use crate::component::{Health, Position};
 use crate::query::filter::{Added, Changed, Deactivated, QueryFilter, With, Without};
 use crate::query::policy::{Activity, ActivityPolicyKind, IncludeInactive};

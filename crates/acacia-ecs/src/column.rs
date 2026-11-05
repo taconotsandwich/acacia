@@ -3,7 +3,7 @@ use core::any::type_name;
 use core::any::{Any, TypeId};
 use core::mem;
 
-use acacia_core::__private::panic::{catch_unwind, panicking, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, panicking, resume_unwind};
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};

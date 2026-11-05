@@ -1,13 +1,12 @@
 use std::{path::Path, process::Command};
 
 use acacia_engine_packages::{
-    catalog, managed_engine_package_define,
+    EnginePackageKind, catalog, managed_engine_package_define,
     managed_sources::{ManagedGeneratedType, ManagedSourceCatalog, PROJECTS},
-    EnginePackageKind,
 };
 use serde::Serialize;
 
-use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 const OUTPUT: &str = "target/acacia-dev/managed-contract";
 pub(crate) const REPORT: &str = "target/acacia-dev/managed-contract/report.json";

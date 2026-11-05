@@ -227,7 +227,7 @@ pub(crate) fn parse_z_index<'i>(input: &mut Parser<'i>) -> Result<ZIndex, ()> {
 pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
     let token = input.next().map_err(|_| ())?;
     match token {
-        Token::Hash(ref value) | Token::IDHash(ref value) => {
+        Token::Hash(value) | Token::IDHash(value) => {
             let (r, g, b, a) =
                 cssparser::color::parse_hash_color(value.as_bytes()).map_err(|_| ())?;
             Ok(Color {
@@ -237,7 +237,7 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
                 a,
             })
         }
-        Token::Ident(ref name) => {
+        Token::Ident(name) => {
             if name.eq_ignore_ascii_case("transparent") {
                 return Ok(Color::TRANSPARENT);
             }
@@ -249,7 +249,7 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
                 a: 1.0,
             })
         }
-        Token::Function(ref name)
+        Token::Function(name)
             if name.eq_ignore_ascii_case("rgb") || name.eq_ignore_ascii_case("rgba") =>
         {
             input
@@ -275,7 +275,7 @@ pub(crate) fn parse_color<'i>(input: &mut Parser<'i>) -> Result<Color, ()> {
                 })
                 .map_err(|_: ParseError<()>| ())
         }
-        Token::Function(ref name)
+        Token::Function(name)
             if name.eq_ignore_ascii_case("hsl") || name.eq_ignore_ascii_case("hsla") =>
         {
             input

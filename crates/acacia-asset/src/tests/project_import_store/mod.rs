@@ -5,11 +5,12 @@ use std::thread;
 use acacia_core::AssetId;
 
 use super::layout::StoreLayout;
-use super::process_gate::{wait_for_waiter, WaiterKind};
+use super::process_gate::{WaiterKind, wait_for_waiter};
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
+    hash_bytes,
 };
 
 pub(super) fn target(platform: &str) -> ImportTarget {
@@ -157,9 +158,11 @@ fn store_rejects_os_metadata_directory() {
     let error = ProjectImportStore::open(project.path())
         .err()
         .expect("reject metadata directory");
-    assert!(error
-        .to_string()
-        .contains("unknown project import store entry"));
+    assert!(
+        error
+            .to_string()
+            .contains("unknown project import store entry")
+    );
 }
 
 #[test]
@@ -274,9 +277,11 @@ fn savepoint_prepare_rejects_duplicate_escape_and_nonregular_outputs() {
     let duplicate = write.begin_savepoint().expect("savepoint");
     let duplicate_path = duplicate.output_dir().join("same.bin");
     std::fs::write(&duplicate_path, b"same").expect("duplicate fixture");
-    assert!(duplicate
-        .prepare(&[duplicate_path.clone(), duplicate_path])
-        .is_err());
+    assert!(
+        duplicate
+            .prepare(&[duplicate_path.clone(), duplicate_path])
+            .is_err()
+    );
 
     let escaped = write.begin_savepoint().expect("savepoint");
     let outside = project.path().join("outside.bin");
@@ -375,10 +380,12 @@ fn abandoned_transaction_does_not_change_prior_head() {
     drop(abandoned);
     let reopened = ProjectImportStore::open(project.path()).expect("reopen prior state");
     assert_eq!(reopened.generation_sha256(), Some(&baseline_sha));
-    assert!(reopened
-        .registry()
-        .lookup_by_path("assets/abandoned.bin")
-        .is_none());
+    assert!(
+        reopened
+            .registry()
+            .lookup_by_path("assets/abandoned.bin")
+            .is_none()
+    );
 }
 
 #[test]

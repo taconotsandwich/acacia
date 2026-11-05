@@ -422,13 +422,15 @@ fn typed_remove_hook_restoration_cancels_precomputed_cascade() {
     let mut world = World::new();
     world.register_component::<TypedRequired>("TypedRequired");
     world.register_component::<TypedDependent>("TypedDependent");
-    assert!(world
-        .component_registry_mut()
-        .add_required::<TypedRequired>(
-            ComponentTypeId::of::<TypedDependent>(),
-            "TypedRequired",
-            RemovalPolicy::Cascade,
-        ));
+    assert!(
+        world
+            .component_registry_mut()
+            .add_required::<TypedRequired>(
+                ComponentTypeId::of::<TypedDependent>(),
+                "TypedRequired",
+                RemovalPolicy::Cascade,
+            )
+    );
     world.component_registry_mut().rebuild_required_by();
     let required = ComponentTypeId::of::<TypedRequired>();
     world.on_remove(

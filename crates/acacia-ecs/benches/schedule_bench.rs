@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World};
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 
 const WORK_ITEMS: usize = 64;
 const FIXED_DECLARED_SYSTEMS: usize = 16;

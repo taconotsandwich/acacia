@@ -1,4 +1,4 @@
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
     CompositeAlphaMode, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult,

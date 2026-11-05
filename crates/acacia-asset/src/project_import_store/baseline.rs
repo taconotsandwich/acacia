@@ -5,15 +5,15 @@ use acacia_core::AssetId;
 
 use crate::{AssetRegistryError, Sha256Digest};
 
+use super::ProjectImportStore;
 use super::layout::{
-    create_confined_directory, is_ignorable_os_metadata, optional_metadata, sync_directory,
-    StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
+    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory,
+    is_ignorable_os_metadata, optional_metadata, sync_directory,
 };
 use super::read::{load_generation, load_head};
 use super::schema::HeadFile;
 use super::secure_fs::open_confined_regular_file;
 use super::transaction::write_exclusive;
-use super::ProjectImportStore;
 
 /// What a publish left in the tracked baseline.
 #[derive(Debug, Clone)]
@@ -145,7 +145,7 @@ fn install_head(
             return Err(AssetRegistryError::Import(format!(
                 "project import baseline HEAD {} is not a regular file",
                 destination.display()
-            )))
+            )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),

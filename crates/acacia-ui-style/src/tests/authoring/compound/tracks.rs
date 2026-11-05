@@ -155,11 +155,13 @@ fn malformed_flat_tracks_and_invalid_grid_grammar_are_refused() {
         );
     }
     assert!(declaration("grid-template-columns", &[]).is_ok());
-    assert!(declaration(
-        "grid-template-columns",
-        &[repeat(1, 1, UiTrackRepeatData::Count(10000)), px(20.0)]
-    )
-    .is_ok());
+    assert!(
+        declaration(
+            "grid-template-columns",
+            &[repeat(1, 1, UiTrackRepeatData::Count(10000)), px(20.0)]
+        )
+        .is_ok()
+    );
     for name in ["grid-auto-columns", "grid-auto-rows"] {
         assert!(declaration(name, &[]).is_err());
         assert!(declaration(name, &[repeat(1, 1, UiTrackRepeatData::Count(2)), px(20.0)]).is_err());

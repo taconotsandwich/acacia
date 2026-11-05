@@ -113,12 +113,14 @@ fn publication_fails_when_the_worker_cannot_reach_its_sibling() {
     let directory = tempfile::tempdir().unwrap();
     let source = staged_source(directory.path());
     assert!(publish_worker_siblings(CORECLR_FIXTURE_LABEL, &source, &BTreeSet::new()).is_err());
-    assert!(publish_worker_siblings(
-        CORECLR_FIXTURE_LABEL,
-        &directory.path().join("absent"),
-        &BTreeSet::from([directory.path().join("deps")])
-    )
-    .is_err());
+    assert!(
+        publish_worker_siblings(
+            CORECLR_FIXTURE_LABEL,
+            &directory.path().join("absent"),
+            &BTreeSet::from([directory.path().join("deps")])
+        )
+        .is_err()
+    );
     assert!(
         confirm_staged_worker(CORECLR_FIXTURE_LABEL, &directory.path().join("absent")).is_err()
     );
@@ -131,11 +133,13 @@ fn publication_fails_when_the_worker_cannot_reach_its_sibling() {
 fn coreclr_fixture_command_requires_its_exact_source() {
     assert!(provision_coreclr_import_fixture(Vec::new()).is_err());
     assert!(provision_coreclr_import_fixture(vec!["unexpected".to_owned()]).is_err());
-    assert!(provision_coreclr_import_fixture(vec![
-        IMPORT_FIXTURE_WORKER.to_owned(),
-        "target/guessed/deps/acacia-import-worker".to_owned(),
-    ])
-    .is_err());
+    assert!(
+        provision_coreclr_import_fixture(vec![
+            IMPORT_FIXTURE_WORKER.to_owned(),
+            "target/guessed/deps/acacia-import-worker".to_owned(),
+        ])
+        .is_err()
+    );
 }
 
 #[test]
@@ -143,11 +147,13 @@ fn build_fixture_command_requires_its_exact_source() {
     let rejected = provision_build_import_fixture(Vec::new()).unwrap_err();
     assert!(rejected.contains("build-import-fixture"), "{rejected}");
     assert!(provision_build_import_fixture(vec!["unexpected".to_owned()]).is_err());
-    assert!(provision_build_import_fixture(vec![
-        IMPORT_FIXTURE_WORKER.to_owned(),
-        "target/guessed/deps/acacia-import-worker".to_owned(),
-    ])
-    .is_err());
+    assert!(
+        provision_build_import_fixture(vec![
+            IMPORT_FIXTURE_WORKER.to_owned(),
+            "target/guessed/deps/acacia-import-worker".to_owned(),
+        ])
+        .is_err()
+    );
     assert!(
         require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()]).is_ok()
     );

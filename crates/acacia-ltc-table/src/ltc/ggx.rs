@@ -2,7 +2,7 @@
 //! Smith masking-shadowing and no Fresnel term, in a tangent frame whose z axis
 //! is the surface normal.
 
-use super::math::{add, dot, length, normalize, scale, sin_cos, Vec3, PI};
+use super::math::{PI, Vec3, add, dot, length, normalize, scale, sin_cos};
 
 pub(super) struct Ggx {
     pub(super) alpha: f64,

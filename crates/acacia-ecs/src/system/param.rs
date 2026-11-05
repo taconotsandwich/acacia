@@ -10,7 +10,7 @@ use crate::world::World;
 use crate::world_access::WorldAccess;
 
 #[cfg(test)]
-use crate::change_detection::{ChangeRead, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeRead};
 
 /// Trait for types that can be extracted from a `World` as system parameters.
 pub trait SystemParam {

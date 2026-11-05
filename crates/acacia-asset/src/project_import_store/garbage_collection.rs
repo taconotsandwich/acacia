@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use crate::{AssetRegistryError, Sha256Digest};
 
 use super::layout::{
-    is_ignorable_os_metadata, optional_metadata, require_confined_directory, require_file,
-    sync_directory, StoreLayout, SHA256_DIR,
+    SHA256_DIR, StoreLayout, is_ignorable_os_metadata, optional_metadata,
+    require_confined_directory, require_file, sync_directory,
 };
 use super::read::load_generation;
 

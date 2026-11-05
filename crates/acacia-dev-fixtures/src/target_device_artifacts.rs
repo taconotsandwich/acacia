@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::fixtures::{ACCEPTANCE_ACACIA_CLI, FIXTURE_DEBUGINFO_ENV};
 use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::test_artifacts::{contained, publish_executable};
-use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
+use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 #[cfg(windows)]
 pub const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =

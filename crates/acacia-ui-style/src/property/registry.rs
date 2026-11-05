@@ -44,8 +44,8 @@ use cssparser::Parser;
 
 use crate::animation::AnimatableValue;
 use crate::computed::ComputedStyle;
-use crate::property::from_value::TypedValue;
 use crate::property::CssProperty;
+use crate::property::from_value::TypedValue;
 
 bitflags::bitflags! {
     /// What must be redone when a property's computed value changes.

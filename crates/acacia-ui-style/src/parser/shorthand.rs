@@ -380,11 +380,7 @@ pub(crate) fn parse_border_image_outset_ignore<'i>(input: &mut Parser<'i>) -> Re
             break;
         }
     }
-    if count == 0 {
-        Err(())
-    } else {
-        Ok(())
-    }
+    if count == 0 { Err(()) } else { Ok(()) }
 }
 
 /// The slice component of the `border-image` shorthand, plus an optional

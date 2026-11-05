@@ -6,7 +6,7 @@ use acacia_core::{ArchetypeId, Entity};
 use super::QueryState;
 
 use crate::archetype::ArchetypeTable;
-use crate::change_detection::{ChangeRead, ChangeReader, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeRead, ChangeReader};
 use crate::component::{Health, Position, Tag, Velocity};
 use crate::query::access::Access;
 use crate::query::filter::{Added, Changed, QueryFilter, With, Without};

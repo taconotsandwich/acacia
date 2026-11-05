@@ -79,21 +79,21 @@ pub use query::{
     ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
-#[cfg(any(feature = "profiler", all(test, feature = "std")))]
-pub use schedule::{enable_profiling, take_frame_timings, FrameTimingData, SystemTimingEntry};
 pub use schedule::{
-    ExecutionPlacement, FixedTimestep, FrameExecution, IntoSystemConfig, Phase, PhaseExecutor,
-    Schedule, ScheduleNodeKey, SystemConfig, SystemSet, DEFAULT_FIXED_DELTA_SECS,
+    DEFAULT_FIXED_DELTA_SECS, ExecutionPlacement, FixedTimestep, FrameExecution, IntoSystemConfig,
+    Phase, PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
 };
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
+pub use schedule::{FrameTimingData, SystemTimingEntry, enable_profiling, take_frame_timings};
 pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub mod layers;
 pub use layers::{CollisionFilter, RenderLayers};
 pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
+pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 #[cfg(feature = "dimension-2d")]
-pub use transform2d::{decompose_affine_2d, Affine2D, GlobalTransform2D, LocalTransform2D};
+pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D, decompose_affine_2d};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
-pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 pub use world::World;
 pub use world_access::{ComponentRow, ComponentRowMut, WorldAccess};

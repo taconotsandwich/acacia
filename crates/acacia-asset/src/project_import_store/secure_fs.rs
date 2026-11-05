@@ -1,7 +1,7 @@
 use std::fs::{File, OpenOptions};
 use std::path::{Component, Path};
 
-use crate::{hash::hash_reader, AssetRegistryError, Sha256Digest};
+use crate::{AssetRegistryError, Sha256Digest, hash::hash_reader};
 
 use super::layout::{require_confined_directory, require_file};
 

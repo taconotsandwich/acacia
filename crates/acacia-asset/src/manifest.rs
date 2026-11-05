@@ -4,8 +4,8 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    error::AssetRegistryError, AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget,
-    Sha256Digest,
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget, Sha256Digest,
+    error::AssetRegistryError,
 };
 
 pub const IMPORT_MANIFEST_SCHEMA: u32 = 6;
