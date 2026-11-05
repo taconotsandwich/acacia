@@ -291,11 +291,15 @@ impl OutputQueue {
         delivery.playback = playback;
         // Taken here rather than joining the other two cases below: moving it out of
         // a value they share reads that value back whole just after it was written.
-        delivery.callback = if slot.queued == 0 && !slot.retired {
+        let callback = if slot.queued == 0 && !slot.retired {
             slot.callback.take()
         } else {
             Some(self.share_or_release(index))
         };
+        // Dropping in place would call out just to find `give_back` left this empty.
+        if let Some(previous) = std::mem::replace(&mut delivery.callback, callback) {
+            drop(previous);
+        }
         true
     }
 }

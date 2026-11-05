@@ -472,6 +472,7 @@ impl ResolvedTarget {
     /// Takes a reference because a value freshly written field by field stalls
     /// the CPU if copied whole, and a tick does this once per tween. `owner` is the
     /// root writing, which an output's delivery names.
+    #[inline(always)]
     pub fn write(
         &self,
         world: &mut World,
@@ -489,6 +490,16 @@ impl ResolvedTarget {
         {
             return outputs.write(output, hint, value, owner);
         }
+        self.write_to_world(world, outputs, owner, value)
+    }
+
+    fn write_to_world(
+        &self,
+        world: &mut World,
+        outputs: &mut crate::output::OutputQueue,
+        owner: crate::TweenId,
+        value: &TweenValue,
+    ) -> Result<(), TweenOutcome> {
         if let Some(adapter) = self.adapter() {
             return adapter.write(world, value.saturated().adapter_value());
         }
