@@ -1,5 +1,5 @@
 use crate::manifest::ProjectManifest;
-use crate::native_plugins::{resolve_native_plugins_for_target, NativePluginError};
+use crate::native_plugins::{NativePluginError, resolve_native_plugins_for_target};
 
 #[cfg(unix)]
 #[path = "cargo_graph/cancellation.rs"]
@@ -102,7 +102,9 @@ fn workspace_inherited_alias_resolves_to_the_script_package() {
 
 #[test]
 fn declared_plugin_features_control_inspection_and_play_dependencies() {
-    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n");
+    let directory = workspace(
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n",
+    );
     for (defaults, features, expected_scripts) in [
         (true, "", true),
         (false, "", false),
@@ -162,14 +164,18 @@ fn development_and_build_dependencies_do_not_register_scripts() {
 
 #[test]
 fn optional_script_dependency_follows_the_server_features() {
-    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n");
+    let directory = workspace(
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n",
+    );
     assert!(!classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
     assert!(classify(&directory, "x86_64-unknown-linux-gnu", true).unwrap());
 }
 
 #[test]
 fn unrelated_workspace_member_does_not_enable_optional_scripts() {
-    let directory = workspace("[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n");
+    let directory = workspace(
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\n",
+    );
     std::fs::create_dir_all(directory.path().join("consumer/src")).unwrap();
     std::fs::write(directory.path().join("consumer/src/lib.rs"), "").unwrap();
     std::fs::write(

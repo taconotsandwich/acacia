@@ -10,7 +10,7 @@ use std::sync::{Mutex, PoisonError};
 use acacia_ecs::Resource;
 
 #[cfg(feature = "std")]
-use crate::time::{clock_after, clock_until, ClockInstant};
+use crate::time::{ClockInstant, clock_after, clock_until};
 use crate::{FrameRenderMode, FrameUpdateMode};
 
 /// Thread-safe update and rendering demand shared by the runtime and host loop.

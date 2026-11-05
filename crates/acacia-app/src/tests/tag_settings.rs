@@ -13,10 +13,12 @@ fn tag_settings_reject_unknown_live_memberships_atomically() {
     let entity = world.spawn();
     world.set_tags(entity, ["Actor.Enemy"]).unwrap();
     assert!(TagSettings::default().prepare_apply(&world).is_err());
-    assert!(world
-        .resource::<TagRegistry>()
-        .resolve("Actor.Enemy")
-        .is_ok());
+    assert!(
+        world
+            .resource::<TagRegistry>()
+            .resolve("Actor.Enemy")
+            .is_ok()
+    );
     let mut table = Table::new();
     table.insert(
         "tags".into(),

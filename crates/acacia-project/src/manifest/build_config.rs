@@ -27,8 +27,8 @@
 
 use std::collections::BTreeMap;
 
-use serde::de::{self, Deserializer, MapAccess, Visitor};
 use serde::Deserialize;
+use serde::de::{self, Deserializer, MapAccess, Visitor};
 
 pub const DEFAULT_BARE_HEAP_BYTES: u64 = 8 * 1024 * 1024;
 

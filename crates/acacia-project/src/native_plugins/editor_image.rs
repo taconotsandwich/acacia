@@ -313,10 +313,12 @@ fn reject_game_dependencies(
         .resolve
         .as_ref()
         .ok_or("Cargo returned no editor dependency graph")?;
-    let mut pending = vec![graph
-        .root
-        .clone()
-        .ok_or("Cargo returned no editor image root")?];
+    let mut pending = vec![
+        graph
+            .root
+            .clone()
+            .ok_or("Cargo returned no editor image root")?,
+    ];
     let mut reached = HashSet::new();
     while let Some(id) = pending.pop() {
         if !reached.insert(id.clone()) {
@@ -329,7 +331,10 @@ fn reject_game_dependencies(
                 .canonicalize()
                 .map_err(|error| error.to_string())?;
             if games.contains(&path) {
-                return Err(format!("Editor code depends on game crate '{}'; move its editor code into a separate editor plugin", package.name));
+                return Err(format!(
+                    "Editor code depends on game crate '{}'; move its editor code into a separate editor plugin",
+                    package.name
+                ));
             }
         }
         if let Some(node) = graph.nodes.iter().find(|node| node.id == id) {

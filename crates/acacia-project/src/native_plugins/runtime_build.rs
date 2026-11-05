@@ -6,7 +6,7 @@ use std::process::{Command, Output};
 
 use crate::manifest::ProjectManifest;
 
-use super::{open_build_lock, resolve_native_plugins, resolve_project_dir, NativePluginError};
+use super::{NativePluginError, open_build_lock, resolve_native_plugins, resolve_project_dir};
 
 /// Build native extensions and one executable linking the project's Rust scripts.
 /// Cancellation stops the active build; published images remain available until

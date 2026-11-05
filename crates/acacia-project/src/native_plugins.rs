@@ -5,7 +5,7 @@ use std::{
     process::Command,
 };
 
-use acacia_asset::{hash_file, Sha256Digest};
+use acacia_asset::{Sha256Digest, hash_file};
 
 use crate::manifest::ProjectManifest;
 

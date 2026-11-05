@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{render, EngineSource, ScriptImageMode};
+use super::{EngineSource, ScriptImageMode, render};
 
 #[test]
 fn play_child_links_the_editor_graphics_backends() {

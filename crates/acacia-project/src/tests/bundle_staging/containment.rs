@@ -71,14 +71,16 @@ fn resource_tree_validates_nested_links_before_copying() {
     );
     std::fs::remove_file(project.path().join("tree/external")).unwrap();
     symlink(".", project.path().join("tree/cycle")).unwrap();
-    assert!(stage_resources(
-        project.path(),
-        &bundle,
-        "linux",
-        &clean,
-        &mut StagedDestinations::new("linux")
-    )
-    .unwrap_err()
-    .to_string()
-    .contains("cycle"));
+    assert!(
+        stage_resources(
+            project.path(),
+            &bundle,
+            "linux",
+            &clean,
+            &mut StagedDestinations::new("linux")
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("cycle")
+    );
 }

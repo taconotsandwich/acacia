@@ -4,20 +4,20 @@ use alloc::vec;
 
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::to_value;
-use acacia_binary::{from_value, Table, Value};
+use acacia_binary::{Table, Value, from_value};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
 use acacia_ecs::Resource;
 
+use crate::FrameDemand;
 #[cfg(any(feature = "authoring", test))]
 use crate::settings::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
     SettingsSection,
 };
 use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
-use crate::FrameDemand;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]

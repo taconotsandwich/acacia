@@ -168,15 +168,19 @@ fn earliest_timed_request_wins_and_wakes_the_host() {
 
     demand.request_frame_after(Duration::from_secs(120));
     assert_eq!(wakes.load(Ordering::Relaxed), 1);
-    assert!(demand
-        .time_until_timed_frame()
-        .is_some_and(|remaining| remaining <= Duration::from_secs(60)));
+    assert!(
+        demand
+            .time_until_timed_frame()
+            .is_some_and(|remaining| remaining <= Duration::from_secs(60))
+    );
 
     demand.request_frame_after(Duration::from_secs(30));
     assert_eq!(wakes.load(Ordering::Relaxed), 2);
-    assert!(demand
-        .time_until_timed_frame()
-        .is_some_and(|remaining| remaining <= Duration::from_secs(30)));
+    assert!(
+        demand
+            .time_until_timed_frame()
+            .is_some_and(|remaining| remaining <= Duration::from_secs(30))
+    );
 }
 
 #[test]

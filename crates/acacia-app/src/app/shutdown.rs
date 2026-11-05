@@ -5,7 +5,7 @@ use alloc::{
 };
 use core::{any::Any, fmt};
 
-use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind};
 use acacia_ecs::{Resource, World};
 
 use super::App;

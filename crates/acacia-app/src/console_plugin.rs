@@ -1,11 +1,11 @@
 use acacia_console::{LogCollectorReceiver, LogStore};
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 
-use crate::plugin::Plugin;
 use crate::App;
+use crate::plugin::Plugin;
 
 mod capture;
-pub use capture::{collect_logs_since, CollectedLogs};
+pub use capture::{CollectedLogs, collect_logs_since};
 
 /// Default capacity for the log store ring buffer.
 const DEFAULT_LOG_CAPACITY: usize = 10_000;

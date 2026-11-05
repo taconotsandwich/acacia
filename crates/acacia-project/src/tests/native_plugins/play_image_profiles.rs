@@ -1,5 +1,5 @@
 use super::EngineSource;
-use super::{inherit_profiles, render, ScriptImageMode};
+use super::{ScriptImageMode, inherit_profiles, render};
 
 #[test]
 fn rendered_inspection_keeps_shared_profiles_and_omits_runtime_overrides() {

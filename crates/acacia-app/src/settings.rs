@@ -12,20 +12,20 @@ use serde::Serialize;
 mod files;
 mod load;
 mod order;
-pub use order::{settings_table_key_order, SETTINGS_TABLE_ORDER_KEY};
+pub use order::{SETTINGS_TABLE_ORDER_KEY, settings_table_key_order};
 
 #[cfg(any(feature = "authoring", test))]
 pub use files::decode_authored_settings_table;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use files::scan_authored_settings_dir;
-pub use files::{decode_settings_table, SettingsScope};
 #[cfg(feature = "std")]
-pub use files::{scan_settings_dir, SettingsFile, SettingsScanError};
+pub use files::{SettingsFile, SettingsScanError, scan_settings_dir};
+pub use files::{SettingsScope, decode_settings_table};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use load::load_all_authored_settings;
 #[cfg(feature = "std")]
 pub use load::load_all_settings;
-pub use load::{load_scoped_settings_tables, load_settings_tables, SettingsLoadReport};
+pub use load::{SettingsLoadReport, load_scoped_settings_tables, load_settings_tables};
 
 /// Field type used by the settings UI to select the appropriate widget.
 #[cfg(any(feature = "authoring", test))]

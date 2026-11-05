@@ -5,14 +5,14 @@ use std::{
     time::Instant,
 };
 
-use acacia_engine_identity::{capture, EngineBuildIdentity};
+use acacia_engine_identity::{EngineBuildIdentity, capture};
 use cargo_metadata::{DependencyKind, Metadata, PackageId};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    image_manifest::script_dependencies,
-    play_image::{refresh_cargo_lock, PlayImageBuildError, ProjectImageBuildOptions},
     ResolvedNativePlugin,
+    image_manifest::script_dependencies,
+    play_image::{PlayImageBuildError, ProjectImageBuildOptions, refresh_cargo_lock},
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,8 +96,12 @@ impl EngineSource {
         {
             return Err(format!(
                 "project scripts use engine {} at {} (dirty: {}), but the editor uses {} at {} (dirty: {}). Use an editor built from the project's pinned engine, or update the project's Cargo dependencies explicitly; native scripts were not built",
-                self.identity.commit(), self.root.display(), self.identity.is_dirty(),
-                editor.commit(), editor_root.display(), editor.is_dirty(),
+                self.identity.commit(),
+                self.root.display(),
+                self.identity.is_dirty(),
+                editor.commit(),
+                editor_root.display(),
+                editor.is_dirty(),
             ));
         }
         Ok(())
@@ -239,7 +243,12 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
         let expected = selected.join(relative);
         let actual = package.manifest_path.as_std_path();
         if actual != expected {
-            return Err(format!("project script dependency '{}' comes from {}, but its engine requires {}; align the project's Cargo dependencies before building", package.name, actual.display(), expected.display()));
+            return Err(format!(
+                "project script dependency '{}' comes from {}, but its engine requires {}; align the project's Cargo dependencies before building",
+                package.name,
+                actual.display(),
+                expected.display()
+            ));
         }
     }
     Ok(selected)

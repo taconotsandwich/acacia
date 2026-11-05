@@ -2,14 +2,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use acacia_asset::{hash_bytes, hash_file, Sha256Digest};
-use acacia_engine_identity::{capture, EngineBuildIdentity};
+use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
+use acacia_engine_identity::{EngineBuildIdentity, capture};
 use serde::{Deserialize, Serialize};
 
 pub use super::engine_source::EngineSource;
 #[cfg(test)]
 use super::image_manifest::inherit_profiles;
-use super::{image_manifest::render, ResolvedNativePlugin};
+use super::{ResolvedNativePlugin, image_manifest::render};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptImageMode {

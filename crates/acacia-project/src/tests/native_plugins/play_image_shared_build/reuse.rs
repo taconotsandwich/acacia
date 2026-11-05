@@ -11,7 +11,7 @@ use std::{
 
 use crate::{
     manifest::ProjectManifest,
-    native_plugins::{resolve_native_plugins, EngineSource},
+    native_plugins::{EngineSource, resolve_native_plugins},
 };
 
 /// The isolated home the measuring process runs in; set only for it.

@@ -14,7 +14,7 @@ use crate::manifest::{BundleNativeLibrary, BundleResource, BundleSection};
 
 mod destinations;
 mod sources;
-pub use destinations::{reserve_destination, reserve_directory, reserve_tree, StagedDestinations};
+pub use destinations::{StagedDestinations, reserve_destination, reserve_directory, reserve_tree};
 
 /// Copy every declared native library that applies to `platform` into
 /// `destination_dir`, flat, under its own file name.

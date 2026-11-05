@@ -1,7 +1,7 @@
 use acacia_console::LogEntry;
 use acacia_ecs::World;
 
-use super::{drain_pending, LogLoss, LogReceiverResource, LogStoreResource};
+use super::{LogLoss, LogReceiverResource, LogStoreResource, drain_pending};
 
 pub struct CollectedLogs {
     pub next_id: u64,
