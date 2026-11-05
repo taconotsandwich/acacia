@@ -32,7 +32,7 @@ use super::graph_schema_tests::{GRAPH_EDITOR, install, services};
 #[path = "../../../../acacia-editor/src/tests/session/animation_graph_fixture.rs"]
 mod graph_fixture;
 #[path = "../../../../acacia-editor/src/tests/project/retarget/transaction/fixture.rs"]
-mod rig;
+pub(super) mod rig;
 
 use graph_fixture::{Authored, asset_value, authored_graph, key};
 
@@ -53,7 +53,7 @@ const WORLD_PATH: &str = "assets/worlds/walking.acacia";
 /// A child can take this long to load what its world names.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 
-fn short(asset: AssetId) -> String {
+pub(super) fn short(asset: AssetId) -> String {
     asset.to_string().chars().take(8).collect()
 }
 
@@ -92,7 +92,11 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
 }
 
 /// Answer the inspector as the window's editor context does, by dispatching each route.
-fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<Value, String> {
+pub(super) fn routed(
+    route: &str,
+    arguments: Value,
+    session: &mut EditorSession,
+) -> Result<Value, String> {
     let Value::Object(fields) = arguments else {
         panic!("route arguments are an object");
     };
@@ -168,7 +172,7 @@ fn imported_file(
     asset.id.parse().unwrap()
 }
 
-fn row<'a>(rows: &'a [AnimationRow], holding: &str) -> &'a AnimationRow {
+pub(super) fn row<'a>(rows: &'a [AnimationRow], holding: &str) -> &'a AnimationRow {
     rows.iter()
         .find(|row| row.text.contains(holding))
         .unwrap_or_else(|| {
@@ -334,7 +338,7 @@ fn closing_the_preview_from_the_inspector_ends_it() {
     );
 }
 
-fn play_child() -> std::path::PathBuf {
+pub(super) fn play_child() -> std::path::PathBuf {
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {

@@ -395,3 +395,7 @@ mod behavior_animation_binding_tests;
 #[cfg(all(test, feature = "editor-package-acacia-graph"))]
 #[path = "../tests/editor_services/animation_inspection.rs"]
 mod animation_inspection_tests;
+
+#[cfg(all(test, feature = "editor-package-acacia-graph"))]
+#[path = "../tests/editor_services/skeletal_milestone.rs"]
+mod skeletal_milestone_tests;
