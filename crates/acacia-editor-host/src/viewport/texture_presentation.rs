@@ -1,18 +1,18 @@
 use std::any::Any;
 
-use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::FrameDescriptor;
+use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    texture_exchange, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    TextureConsumer, TextureExchangeDescriptor, TextureFormat, TextureProducer, TextureStore,
-    TextureUsages, MAX_TEXTURE_EXCHANGE_SLOTS,
+    Extent3d, GpuDevice, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout,
+    TextureAspect, TextureConsumer, TextureExchangeDescriptor, TextureFormat, TextureProducer,
+    TextureStore, TextureUsages, texture_exchange,
 };
 use acacia_render::frame_target::FrameTarget;
 
-use super::frame_slots::{SharedSlots, SlotTextures};
 use super::ViewportRenderer;
+use super::frame_slots::{SharedSlots, SlotTextures};
 use crate::viewport_contract::{Presentation, PublishedSurface};
 
 /// The textures a renderer publishes its frames into.

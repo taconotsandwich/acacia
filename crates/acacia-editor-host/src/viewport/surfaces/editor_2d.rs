@@ -7,12 +7,12 @@ use acacia_render3d::Projection;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
+use super::super::ViewportRenderer;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::super::camera::{
-    orthographic_view_of, EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR,
-    ZOOM_SENSITIVITY,
+    EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR, ZOOM_SENSITIVITY,
+    orthographic_view_of,
 };
-use super::super::ViewportRenderer;
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {

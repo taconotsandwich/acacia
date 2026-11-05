@@ -69,7 +69,10 @@ fn fixture_result(
     );
     discovery::script_worker(format!(
         "#!/bin/sh\nread -r request\ncase \"$request\" in *'\"op\":\"discover\"'*)\n{discovered}read -r request\n{}exit 0;;\nesac\ncase \"$request\" in *'\"gpu_adapter\":{adapter}'*) ;; *) exit 9;; esac\n{}read -r request\n{}read -r request\n{finished}read -r request\n{}exit {exit}\n",
-        stopped(2), progress(1, TestStatus::Running, 0, vec![]), progress(2, TestStatus::Passed, 1, vec![log]), stopped(4),
+        stopped(2),
+        progress(1, TestStatus::Running, 0, vec![]),
+        progress(2, TestStatus::Passed, 1, vec![log]),
+        stopped(4),
     ))
 }
 

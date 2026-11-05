@@ -17,7 +17,7 @@ const THUMBNAIL_SETTLE_FRAMES: u8 = 3;
 const THUMBNAIL_RESCAN_INTERVAL: Duration = Duration::from_millis(400);
 
 pub use crate::model_assets::ThumbnailKey;
-use crate::model_assets::{imported_model_targets, ImportedModelTarget};
+use crate::model_assets::{ImportedModelTarget, imported_model_targets};
 
 struct InFlight {
     target: ImportedModelTarget,

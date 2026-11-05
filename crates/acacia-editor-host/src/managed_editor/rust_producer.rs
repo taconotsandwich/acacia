@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
 
-use super::declarations::{parse_declarations, ManagedEditorDeclarations};
-use super::producer::DeclarationProducer;
 use super::ManagedEditorLoadError;
+use super::declarations::{ManagedEditorDeclarations, parse_declarations};
+use super::producer::DeclarationProducer;
 
 /// Reads the declaration artifact exported by a project's linked Play image.
 #[derive(Clone, Debug, Eq, PartialEq)]

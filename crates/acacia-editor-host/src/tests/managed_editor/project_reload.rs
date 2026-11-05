@@ -1,6 +1,6 @@
 use super::declaration_differential::{
-    build_fixture_assembly, dotnet_build, fixture_project, managed_editor_dir, write,
-    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK,
+    FIXTURE_ASSEMBLY, MANAGED_TEST_LOCK, build_fixture_assembly, dotnet_build, fixture_project,
+    managed_editor_dir, write,
 };
 use super::*;
 use acacia_project::native_plugins::play_image::image_root;
@@ -92,15 +92,17 @@ fn removed_plugins_and_other_projects_do_not_reuse_a_previous_declaration_set() 
     let root = image_root(project.path());
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "stale previous image").unwrap();
-    assert!(load_project_startup_declarations(
-        project.path(),
-        None,
-        None,
-        None,
-        &Default::default(),
-        &|| Ok(())
-    )
-    .is_err());
+    assert!(
+        load_project_startup_declarations(
+            project.path(),
+            None,
+            None,
+            None,
+            &Default::default(),
+            &|| Ok(())
+        )
+        .is_err()
+    );
     std::fs::write(project.path().join("acacia.toml"), project_manifest(false)).unwrap();
     assert_eq!(load(project.path()), ManagedEditorDeclarations::default());
     assert_eq!(load(other.path()), ManagedEditorDeclarations::default());
@@ -117,9 +119,11 @@ fn an_invalid_artifact_is_refused_after_a_valid_one() {
         .unwrap();
     assert_eq!(current, rust_fixture::declarations());
     std::fs::write(artifact, "invalid json").unwrap();
-    assert!(producer
-        .startup_declarations(None, None, &|_| Ok(()))
-        .is_err());
+    assert!(
+        producer
+            .startup_declarations(None, None, &|_| Ok(()))
+            .is_err()
+    );
 }
 
 #[test]

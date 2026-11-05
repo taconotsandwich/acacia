@@ -8,9 +8,11 @@ pub fn discover(runner: &TestRunner, project: &Path) {
         .discover(project, Default::default())
         .expect("discover compiled managed cases");
     assert_eq!(descriptors.len(), 2, "discovered cases: {descriptors:#?}");
-    assert!(descriptors
-        .iter()
-        .all(|descriptor| descriptor.language == TestLanguage::Csharp));
+    assert!(
+        descriptors
+            .iter()
+            .all(|descriptor| descriptor.language == TestLanguage::Csharp)
+    );
     assert!(
         !project.join("fixture-ran.txt").exists(),
         "discovery constructed a test fixture"
@@ -54,20 +56,26 @@ pub fn run_cases(
         passing.frames >= 6,
         "real async hooks and body should advance frames"
     );
-    assert!(passing
-        .observations
-        .iter()
-        .any(|item| item.name == "gameplay_updates"
-            && item.value.as_u64().is_some_and(|value| value >= 3)));
-    assert!(passing
-        .observations
-        .iter()
-        .any(|item| item.name == "awake_calls" && item.value == 1));
-    assert!(passing
-        .observations
-        .iter()
-        .any(|item| item.name == "gameplay_events"
-            && item.value.as_u64().is_some_and(|count| count >= 2)));
+    assert!(
+        passing
+            .observations
+            .iter()
+            .any(|item| item.name == "gameplay_updates"
+                && item.value.as_u64().is_some_and(|value| value >= 3))
+    );
+    assert!(
+        passing
+            .observations
+            .iter()
+            .any(|item| item.name == "awake_calls" && item.value == 1)
+    );
+    assert!(
+        passing
+            .observations
+            .iter()
+            .any(|item| item.name == "gameplay_events"
+                && item.value.as_u64().is_some_and(|count| count >= 2))
+    );
     let recording_path = passing
         .artifacts
         .iter()
@@ -115,14 +123,18 @@ pub fn run_cases(
     assert_eq!(failing.failures[0].kind, FailureKind::Assertion);
     assert!(failing.failures[0].frame.is_some_and(|frame| frame > 0));
     assert!(failing.failures[0].fixed_tick.is_some_and(|tick| tick > 0));
-    assert!(failing.failures[0]
-        .message
-        .contains("after a real engine frame"));
+    assert!(
+        failing.failures[0]
+            .message
+            .contains("after a real engine frame")
+    );
     for result in &report.results {
-        assert!(result
-            .observations
-            .iter()
-            .any(|item| item.name == "teardown_completed" && item.value == true));
+        assert!(
+            result
+                .observations
+                .iter()
+                .any(|item| item.name == "teardown_completed" && item.value == true)
+        );
         let artifact = result
             .artifacts
             .iter()

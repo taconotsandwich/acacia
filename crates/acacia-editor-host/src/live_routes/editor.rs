@@ -7,7 +7,7 @@ use acacia_editor::{
     play::ScriptReloadMode,
     session::{EditorJobId, EditorSession},
 };
-use acacia_editor_protocol::{routes::job_start_value, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::job_start_value};
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
     let asset = session

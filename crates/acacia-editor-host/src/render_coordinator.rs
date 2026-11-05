@@ -28,8 +28,8 @@ pub mod readback;
 pub mod refresh;
 mod requests;
 pub use requests::{
-    consume_frame_request, editor_surface_should_render, request_frames,
-    viewport_needs_startup_render, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST, consume_frame_request,
+    editor_surface_should_render, request_frames, viewport_needs_startup_render,
 };
 pub mod surfaces;
 pub mod tick;

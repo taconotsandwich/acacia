@@ -12,8 +12,8 @@ use acacia_editor::session::{
 };
 
 use super::{
-    bootstrap, invoke_startup_json, live_host::DetachedHostScope, paths::resolve_dotnet_dir,
-    required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError,
+    ManagedEditorInvokeError, bootstrap, invoke_startup_json, live_host::DetachedHostScope,
+    paths::resolve_dotnet_dir, required_file_for_invoke, shared_managed_editor_host,
 };
 
 type InvokeComponentEditorFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;

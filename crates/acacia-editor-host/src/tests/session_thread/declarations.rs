@@ -1,6 +1,6 @@
 use crate::managed_editor::{
-    apply_startup_component_editors, ComponentEditorDeclaration, ExtensionProvider,
-    LoadedEditorDeclarations, ManagedEditorDeclarations,
+    ComponentEditorDeclaration, ExtensionProvider, LoadedEditorDeclarations,
+    ManagedEditorDeclarations, apply_startup_component_editors,
 };
 
 use super::*;
@@ -64,9 +64,11 @@ fn startup_declaration_replacement_publishes_after_the_session_job() {
             apply_startup_component_editors(session, &LoadedEditorDeclarations::default(), &[])
         })
         .unwrap();
-    assert!(handle
-        .with_session(|session| session.component_editors())
-        .unwrap()
-        .is_empty());
+    assert!(
+        handle
+            .with_session(|session| session.component_editors())
+            .unwrap()
+            .is_empty()
+    );
     thread.stop().unwrap();
 }

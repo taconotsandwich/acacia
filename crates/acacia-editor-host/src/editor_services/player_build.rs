@@ -1,11 +1,11 @@
-use acacia_editor::host::{command_response, EditorHost};
+use acacia_editor::host::{EditorHost, command_response};
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint,
 };
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_protocol::{
-    routes::{job_start_value, RouteSpec},
     EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{RouteSpec, job_start_value},
 };
 
 use super::EditorServices;
@@ -29,7 +29,7 @@ impl EditorServices {
         let build = match requested_player_build(request) {
             Ok(build) => build,
             Err(message) => {
-                return self.refuse_player_build(message, EditorCommandErrorKind::Validation)
+                return self.refuse_player_build(message, EditorCommandErrorKind::Validation);
             }
         };
         let start = self.background.start_player_build_for(

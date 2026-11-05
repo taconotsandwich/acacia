@@ -2,10 +2,10 @@ use std::ffi::c_void;
 use std::path::Path;
 use std::sync::Mutex;
 
-use super::declarations::{parse_declarations, ManagedEditorDeclarations};
-use super::paths::{editor_plugin_paths, resolve_dotnet_dir, EditorPluginPaths};
-use super::producer::{default_declaration_producer, DeclarationProducer};
-use super::{required_file, shared_managed_editor_host, ManagedEditorLoadError};
+use super::declarations::{ManagedEditorDeclarations, parse_declarations};
+use super::paths::{EditorPluginPaths, editor_plugin_paths, resolve_dotnet_dir};
+use super::producer::{DeclarationProducer, default_declaration_producer};
+use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
 pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
@@ -57,8 +57,8 @@ pub(super) fn coreclr_startup_declarations(
     coreclr_declarations(&paths, validate)
 }
 
-pub(super) fn coreclr_builtin_declarations(
-) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+pub(super) fn coreclr_builtin_declarations()
+-> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()))
 }
 

@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::{symlink, MetadataExt, PermissionsExt},
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     path::Path,
 };
 
@@ -59,10 +59,12 @@ fn defaults_and_explicit_prefix_do_not_require_an_installation_id() {
     assert_eq!(mac.payload, Path::new("/Applications/acacia.app"));
     let linux = Layout::resolve(None, Some(root.path()), TargetPlatform::Ubuntu).unwrap();
     assert!(linux.payload.ends_with(".local/share/acacia/application"));
-    assert!(linux
-        .desktop
-        .unwrap()
-        .ends_with(".local/share/applications/acacia.desktop"));
+    assert!(
+        linux
+            .desktop
+            .unwrap()
+            .ends_with(".local/share/applications/acacia.desktop")
+    );
     assert!(Layout::resolve(Some(root.path()), None, TargetPlatform::Ubuntu).is_ok());
     let options: InstallOptions = parse_clap("bundle install", &[]).unwrap();
     assert!(options.prefix.is_none());
@@ -93,9 +95,11 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
         fs::read(layout.payload.join("bin/acacia-launcher-app")).unwrap(),
         b"first release"
     );
-    assert!(fs::read_to_string(layout.desktop.as_ref().unwrap())
-        .unwrap()
-        .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\""));
+    assert!(
+        fs::read_to_string(layout.desktop.as_ref().unwrap())
+            .unwrap()
+            .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\"")
+    );
     fs::write(
         source.join("bin/acacia-launcher-app"),
         "replacement release",
@@ -176,9 +180,11 @@ fn unowned_and_replaced_applications_are_never_removed() {
     fs::rename(&layout.payload, root.path().join("owned-app")).unwrap();
     fs::create_dir(&layout.payload).unwrap();
     fs::write(layout.payload.join("replacement"), "keep").unwrap();
-    assert!(transaction::uninstall(&layout)
-        .unwrap_err()
-        .contains("ownership receipt"));
+    assert!(
+        transaction::uninstall(&layout)
+            .unwrap_err()
+            .contains("ownership receipt")
+    );
     assert_eq!(
         fs::read_to_string(layout.payload.join("replacement")).unwrap(),
         "keep"
@@ -270,10 +276,12 @@ fn dev_destinations_symlinks_and_concurrent_operations_are_rejected() {
     assert!(inside_dev.lock().unwrap_err().contains("development slot"));
     let layout = layout(root.path(), TargetPlatform::Ubuntu);
     let _lock = layout.lock().unwrap();
-    assert!(layout
-        .lock()
-        .unwrap_err()
-        .contains("another application operation"));
+    assert!(
+        layout
+            .lock()
+            .unwrap_err()
+            .contains("another application operation")
+    );
     let outside = root.path().join("outside");
     fs::create_dir(&outside).unwrap();
     symlink(&outside, &layout.payload).unwrap();
@@ -291,9 +299,11 @@ fn modified_desktop_entries_are_preserved() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     fs::write(layout.desktop.as_ref().unwrap(), "user customized launcher").unwrap();
-    assert!(transaction::uninstall(&layout)
-        .unwrap_err()
-        .contains("modified desktop entry"));
+    assert!(
+        transaction::uninstall(&layout)
+            .unwrap_err()
+            .contains("modified desktop entry")
+    );
     assert!(layout.payload.is_dir());
 }
 

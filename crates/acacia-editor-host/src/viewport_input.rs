@@ -4,10 +4,10 @@ use glam::Vec3;
 use std::collections::HashSet;
 mod actions;
 mod interaction;
-pub use interaction::{frame_selection, ViewportPointer};
+pub use interaction::{ViewportPointer, frame_selection};
 mod play;
 mod tool;
-pub use tool::{apply_active_tool, WorldPointer, WorldPointerPhase};
+pub use tool::{WorldPointer, WorldPointerPhase, apply_active_tool};
 
 /// Drag interaction the viewport mouse is currently driving.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -69,9 +69,11 @@ fn reconciliation_includes_current_sources_and_missing_indexed_inputs() {
 fn an_unreadable_scan_is_not_reported_as_a_missing_source() {
     let project = tempfile::tempdir().expect("project");
     std::fs::write(project.path().join("assets"), "not a directory").expect("block directory");
-    assert!(reconcile_paths(
-        project.path(),
-        BTreeSet::from(["assets/hero.gltf".to_string(),])
-    )
-    .is_err());
+    assert!(
+        reconcile_paths(
+            project.path(),
+            BTreeSet::from(["assets/hero.gltf".to_string(),])
+        )
+        .is_err()
+    );
 }

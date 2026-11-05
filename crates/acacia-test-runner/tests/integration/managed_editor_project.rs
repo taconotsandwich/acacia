@@ -54,9 +54,11 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
         .discover(project, Default::default())
         .expect("discover managed Editor case");
     assert_eq!(descriptors.len(), 3, "{descriptors:#?}");
-    assert!(descriptors
-        .iter()
-        .all(|case| case.language == TestLanguage::Csharp));
+    assert!(
+        descriptors
+            .iter()
+            .all(|case| case.language == TestLanguage::Csharp)
+    );
     assert_eq!(
         descriptors
             .iter()
@@ -84,10 +86,12 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     let result = &report.results[0];
     assert!(result.passed(), "{result:#?}");
     assert!(result.frames >= 2, "{result:#?}");
-    assert!(result
-        .observations
-        .iter()
-        .any(|item| { item.name == "editor_teardown_completed" && item.value == true }));
+    assert!(
+        result
+            .observations
+            .iter()
+            .any(|item| { item.name == "editor_teardown_completed" && item.value == true })
+    );
     let copied = result
         .observations
         .iter()

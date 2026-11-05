@@ -38,9 +38,11 @@ fn scrub_responses_capture_frames_and_restore_authoring_without_editing_it() {
         let value = serde_json::to_value(update.response).unwrap();
         assert_eq!(value["value"]["width"], 16);
         assert_eq!(value["value"]["height"], 16);
-        assert!(value["value"]["pngBase64"]
-            .as_str()
-            .is_some_and(|png| !png.is_empty()));
+        assert!(
+            value["value"]["pngBase64"]
+                .as_str()
+                .is_some_and(|png| !png.is_empty())
+        );
     }
     let ended = render.scrub_timeline(&session, TimelineScrubAction::End);
     assert_eq!(

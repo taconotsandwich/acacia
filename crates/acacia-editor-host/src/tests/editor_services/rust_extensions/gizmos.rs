@@ -83,8 +83,10 @@ fn native_drawers_paint_authored_targets_without_loading_game_code() {
     // A retained renderer cannot execute retired callbacks.
     let stopped = gizmos.draw(&snapshot);
     assert!(stopped.lines.is_empty());
-    assert!(stopped
-        .errors
-        .iter()
-        .any(|error| error.contains("no initialized session")));
+    assert!(
+        stopped
+            .errors
+            .iter()
+            .any(|error| error.contains("no initialized session"))
+    );
 }

@@ -88,11 +88,12 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let blue = renderer
         .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
         .unwrap();
-    assert!(blue
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .all(|pixel| pixel[2] > pixel[1]));
+    assert!(
+        blue.as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[2] > pixel[1])
+    );
     assert_eq!(renderer.completed_readbacks, 3);
 }
 

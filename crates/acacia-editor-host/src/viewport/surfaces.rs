@@ -6,8 +6,8 @@ use acacia_ecs::IncludeInactive;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
+use acacia_render3d::components::MeshFilter3D;
 
 #[path = "surfaces/editor_2d.rs"]
 mod editor_2d;

@@ -12,12 +12,12 @@ use acacia_editor::state::EditorPanelSnapshot;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
+use super::RenderCoordinator;
 use super::surfaces::{
     AssetPreviewSurfaceDrive, GameViewSurfaceDrive, VisibleSurfaceDrive, VisibleSurfaceTick,
     WorldViewportSurfaceDrive,
 };
-use super::RenderCoordinator;
-use crate::game_view_metrics::{game_view_surface_metrics, RenderBufferMetrics};
+use crate::game_view_metrics::{RenderBufferMetrics, game_view_surface_metrics};
 use crate::viewport_input::ViewportInput;
 
 /// The native frontend reports measured sizes; visibility and render policy

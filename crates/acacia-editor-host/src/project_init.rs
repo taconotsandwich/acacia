@@ -3,7 +3,7 @@ use acacia_editor::{
     state::ConsoleEntry,
 };
 use acacia_editor_manifest::{
-    build_builtin_manifest, build_project_component_manifest, NativeScriptManifestRefresh,
+    NativeScriptManifestRefresh, build_builtin_manifest, build_project_component_manifest,
 };
 use std::path::Path;
 

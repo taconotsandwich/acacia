@@ -1,4 +1,4 @@
-use super::{check_play_builds, PendingPlayBuilds, PlayBuildCheck};
+use super::{PendingPlayBuilds, PlayBuildCheck, check_play_builds};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 

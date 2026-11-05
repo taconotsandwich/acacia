@@ -1,8 +1,8 @@
 use super::*;
-use crate::editor_events::tests::Recorder;
 use crate::editor_events::EditorEvent;
+use crate::editor_events::tests::Recorder;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_play_backend::{session, Backend};
+use crate::test_play_backend::{Backend, session};
 use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, VIEWPORT};
 use acacia_editor::play::PlaySessionState;
@@ -187,11 +187,12 @@ fn failed_enter_and_backend_death_leave_no_active_backend() {
         fail_enter: true,
         ..Default::default()
     });
-    assert!(play
-        .enter(None)
-        .unwrap_err()
-        .to_string()
-        .contains("entry callback failed"));
+    assert!(
+        play.enter(None)
+            .unwrap_err()
+            .to_string()
+            .contains("entry callback failed")
+    );
     assert!(!play.status().backend_active);
     assert!(play.status().state.can_enter());
     assert!(play.dock().borrow().is_viewport_visible());
@@ -259,10 +260,12 @@ enabled = []
         .unwrap();
     assert!(!start.result.is_success());
     assert!(!play.status().backend_active);
-    assert!(start
-        .result
-        .refresh_hints
-        .contains(&acacia_editor::session::EditorRefreshHint::Console));
+    assert!(
+        start
+            .result
+            .refresh_hints
+            .contains(&acacia_editor::session::EditorRefreshHint::Console)
+    );
     play.render.shutdown();
 }
 #[test]
@@ -315,8 +318,8 @@ fn backend_failure_delivers_stop_hooks_once_before_the_edit_notification() {
 #[test]
 fn retrying_an_incomplete_stop_delivers_each_stop_hook_once() {
     use std::sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     };
 
     let fail_exit = Arc::new(AtomicBool::new(true));

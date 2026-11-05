@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat, TextureHandle, TextureStore};
-use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor, FrameTargetKind};
 use acacia_render::ScreenSize;
+use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor, FrameTargetKind};
 #[cfg(feature = "editor-package-acacia-window")]
 use acacia_window::{WindowState, Windows};
 

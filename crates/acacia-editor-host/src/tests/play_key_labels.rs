@@ -1,6 +1,6 @@
 use super::*;
 use crate::session_thread::SessionThread;
-use crate::test_play_backend::{session, Backend};
+use crate::test_play_backend::{Backend, session};
 use acacia_editor::play::PlayInput;
 use acacia_input::injection::{InputQueue, PendingInput};
 

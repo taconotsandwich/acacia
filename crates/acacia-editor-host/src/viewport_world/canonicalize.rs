@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_node::{
-    expand_all_instances, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
+    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, expand_all_instances,
 };
 
 pub fn canonicalize_node_file(

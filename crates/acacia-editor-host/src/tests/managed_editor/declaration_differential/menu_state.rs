@@ -51,18 +51,22 @@ fn menu_item_disabled_by_validator_and_refreshed_on_selection_change() {
     let shortcut = Some("Ctrl+Shift+B".to_owned());
     assert_eq!(bake(), (false, shortcut.clone()), "nothing is selected");
 
-    assert!(handle
-        .with_services(|services| services.session().borrow_mut().create_node().is_success())
-        .unwrap());
+    assert!(
+        handle
+            .with_services(|services| services.session().borrow_mut().create_node().is_success())
+            .unwrap()
+    );
     assert_eq!(bake(), (true, shortcut.clone()), "the new node is selected");
 
-    assert!(handle
-        .with_services(|services| services
-            .session()
-            .borrow_mut()
-            .clear_selection()
-            .is_success())
-        .unwrap());
+    assert!(
+        handle
+            .with_services(|services| services
+                .session()
+                .borrow_mut()
+                .clear_selection()
+                .is_success())
+            .unwrap()
+    );
     assert_eq!(bake(), (false, shortcut), "the selection was cleared");
 
     let error = handle

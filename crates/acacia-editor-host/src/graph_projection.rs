@@ -17,14 +17,14 @@ use acacia_graph::{
 mod bounds;
 mod interaction;
 
-pub use bounds::{graph_bounds, minimap_fit_region, minimap_transform, MinimapTransform};
+pub use bounds::{MinimapTransform, graph_bounds, minimap_fit_region, minimap_transform};
+pub use interaction::{
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
+    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
+    rank_graph_create_options,
+};
 #[cfg(test)]
 use interaction::{cubic_point, graph_wire_at};
-pub use interaction::{
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, graph_wire_segment,
-    rank_graph_create_options, GraphCreateCandidate, GraphGuide, GraphHit, GraphSnap,
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
-};
 
 const NODE_WIDTH: f32 = 216.0;
 const NODE_HEADER_HEIGHT: f32 = 28.0;

@@ -8,11 +8,13 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
         return;
     };
     let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu);
-    assert!(renderer
-        .app
-        .world
-        .resource_mut::<RenderPipeline>()
-        .remove_feature("acacia::temporal_aa"));
+    assert!(
+        renderer
+            .app
+            .world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa")
+    );
     acacia_render::config::insert_feature_in_canonical_order(
         renderer.app.world.resource_mut::<RenderPipeline>(),
         Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
@@ -116,14 +118,16 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
             stable_frames(&renderer) >= 7,
             "returning to default restarts temporal accumulation"
         );
-        assert!(renderer
-            .app
-            .world
-            .resource::<RenderPipeline>()
-            .feature_info()
-            .iter()
-            .find(|feature| feature.id == "acacia::anti_aliasing")
-            .is_some_and(|feature| !feature.enabled));
+        assert!(
+            renderer
+                .app
+                .world
+                .resource::<RenderPipeline>()
+                .feature_info()
+                .iter()
+                .find(|feature| feature.id == "acacia::anti_aliasing")
+                .is_some_and(|feature| !feature.enabled)
+        );
     }
 }
 

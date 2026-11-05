@@ -1,6 +1,6 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{managed_editor, EditorServices, ExtensionProvider};
+use super::{EditorServices, ExtensionProvider, managed_editor};
 use crate::{
     managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse},
     viewport_contract::{ToolShape, ToolView},

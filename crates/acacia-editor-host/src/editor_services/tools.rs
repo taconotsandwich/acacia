@@ -57,12 +57,12 @@ impl EditorServices {
                 Ok(true) => {}
                 Ok(false) => {
                     return self
-                        .refuse_tool_activation(format!("Editor tool '{id}' is not available."))
+                        .refuse_tool_activation(format!("Editor tool '{id}' is not available."));
                 }
                 Err(error) => {
                     return self.refuse_tool_activation(format!(
                         "Editor tool '{id}' could not activate: {error}"
-                    ))
+                    ));
                 }
             }
         }

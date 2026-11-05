@@ -137,9 +137,14 @@ impl ViewportRenderer {
                     .baked_data::<LightmapData>(entity, LightmapData::baked_path)
                     .map(|data| format!("baked {} x {}", data.size()[0], data.size()[1]))
                     .unwrap_or_else(|| "no ready baked lightmap".into());
-                format!("GI: {mode}; UV1 present (authored/generated provenance is not retained by the importer); density {:.2}/{:.2} texels/m; {} x {}{}; {baked}",
-                    report.actual_texels_per_unit, report.requested_texels_per_unit, report.resolution, report.resolution,
-                    if report.capped { " (size capped)" } else { "" })
+                format!(
+                    "GI: {mode}; UV1 present (authored/generated provenance is not retained by the importer); density {:.2}/{:.2} texels/m; {} x {}{}; {baked}",
+                    report.actual_texels_per_unit,
+                    report.requested_texels_per_unit,
+                    report.resolution,
+                    report.resolution,
+                    if report.capped { " (size capped)" } else { "" }
+                )
             }
             Err(error) => format!("GI: {mode}; lightmap: {error}"),
         }

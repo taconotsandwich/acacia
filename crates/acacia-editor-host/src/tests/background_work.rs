@@ -146,13 +146,15 @@ fn an_asset_imported_again_reaches_the_asset_postprocessors_once() {
     let thumbnails = ThumbnailCache::new(|image| image);
     let id = acacia_core::AssetId::new();
     let mut state = acacia_editor::state::EditorState::default();
-    state.set_assets(vec![acacia_editor::state::AssetEntry::new(
-        id.to_string(),
-        "changed.test",
-        "TestAsset",
-        "assets/changed.test",
-    )
-    .with_import_action_sha256("imported")]);
+    state.set_assets(vec![
+        acacia_editor::state::AssetEntry::new(
+            id.to_string(),
+            "changed.test",
+            "TestAsset",
+            "assets/changed.test",
+        )
+        .with_import_action_sha256("imported"),
+    ]);
     let mut session = EditorSession::from_state(state).with_launcher(
         LauncherService::with_recents_path(temp.path().join("recent-projects.toml")),
     );
@@ -237,11 +239,13 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
     {
         let session = session.borrow();
         assert!(session.jobs().is_empty());
-        assert!(session
-            .snapshot()
-            .console_entries
-            .iter()
-            .any(|entry| entry.source == "build" && entry.message == refusal));
+        assert!(
+            session
+                .snapshot()
+                .console_entries
+                .iter()
+                .any(|entry| entry.source == "build" && entry.message == refusal)
+        );
         assert_eq!(session.presentation().build.error, refusal);
     }
 

@@ -246,11 +246,12 @@ fn runtime_camera_status_excludes_editor_camera_2d_from_camera2d_count() {
 fn viewport_renderer_enables_screen_camera_authoring_preview() {
     let r = ViewportRenderer::new(1280, 720);
 
-    assert!(r
-        .app
-        .world
-        .get_resource::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
-        .is_some());
+    assert!(
+        r.app
+            .world
+            .get_resource::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
+            .is_some()
+    );
 }
 
 #[cfg(all(

@@ -14,8 +14,8 @@ use crate::builds::{
 };
 use crate::editor_events::EditorEvents;
 use crate::import_watcher::{
-    build_import_watcher, ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges,
-    ScriptRefresh,
+    ImportWatcher, ImportedAssetActionTracker, ImportedAssetChanges, ScriptRefresh,
+    build_import_watcher,
 };
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;

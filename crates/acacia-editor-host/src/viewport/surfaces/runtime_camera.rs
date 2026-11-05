@@ -6,8 +6,8 @@ use acacia_render3d::Camera3D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
-use super::super::camera::projection_status;
 use super::super::ViewportRenderer;
+use super::super::camera::projection_status;
 
 impl ViewportRenderer {
     pub fn runtime_camera_status(&self) -> String {

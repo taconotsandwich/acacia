@@ -1,8 +1,8 @@
 use std::path::Path;
 
+use super::ManagedEditorLoadError;
 use super::bootstrap::coreclr_startup_declarations;
 use super::declarations::ManagedEditorDeclarations;
-use super::ManagedEditorLoadError;
 
 /// Source of the editor's startup declarations for one open project.
 ///

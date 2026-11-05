@@ -12,7 +12,7 @@ fn stage(root: &Path, contents: &[u8]) -> PathBuf {
 
 #[test]
 fn installation_preserves_the_producers_engine_identity_without_git() {
-    use acacia_engine_identity::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
+    use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
 
     let temp = tempfile::tempdir().unwrap();
     let layout = BundleLayout::resolve(Some(&temp.path().join("prefix")), None).unwrap();
@@ -258,10 +258,12 @@ fn macos_application_slots_are_sealed_as_owned_real_copies_before_activation() {
         &slot,
         |app| {
             assert_ne!(app, slot.payload_dir);
-            assert!(fs::symlink_metadata(app.join("Contents/MacOS/acacia"))
-                .unwrap()
-                .file_type()
-                .is_file());
+            assert!(
+                fs::symlink_metadata(app.join("Contents/MacOS/acacia"))
+                    .unwrap()
+                    .file_type()
+                    .is_file()
+            );
             assert!(marker(app).is_file());
             assert!(!app.join(".acacia-dev-bundle-owner").exists());
             sealed.push(app.to_path_buf());
@@ -273,10 +275,12 @@ fn macos_application_slots_are_sealed_as_owned_real_copies_before_activation() {
     assert_eq!(sealed.len(), 1);
     assert!(marker(&slot.payload_dir).is_file());
     assert!(!slot.payload_dir.join(".acacia-dev-bundle-owner").exists());
-    assert!(fs::symlink_metadata(source.join("Contents/MacOS/acacia"))
-        .unwrap()
-        .file_type()
-        .is_symlink());
+    assert!(
+        fs::symlink_metadata(source.join("Contents/MacOS/acacia"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 #[test]

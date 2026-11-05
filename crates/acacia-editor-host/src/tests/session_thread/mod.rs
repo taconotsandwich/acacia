@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::recent::LauncherService;
-use acacia_editor_protocol::routes::{api, RouteKind};
 use acacia_editor_protocol::EditorHostValue;
+use acacia_editor_protocol::routes::{RouteKind, api};
 
 use crate::route_samples::{comparable, host_bound_specs, request_for};
 

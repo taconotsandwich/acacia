@@ -2,7 +2,7 @@
 //! mode, through the camera it draws from.
 
 use super::super::camera::{perspective_projection, view_projection};
-use super::super::drawing::{project_world_point, OverlayMarks};
+use super::super::drawing::{OverlayMarks, project_world_point};
 use super::*;
 
 /// A 64-pixel sprite at 100 pixels per unit: 0.64 units a side.

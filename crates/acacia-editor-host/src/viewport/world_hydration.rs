@@ -13,8 +13,8 @@ use crate::viewport_world::{
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use crate::viewport_world::{hydrate_animation_assets, refresh_animation_assets};
 
-use super::assets::{preload_viewport_asset_handles, read_imported_output};
 use super::ViewportRenderer;
+use super::assets::{preload_viewport_asset_handles, read_imported_output};
 use crate::viewport_contract::ImportedAssetRefresh;
 use acacia_ecs::IncludeInactive;
 

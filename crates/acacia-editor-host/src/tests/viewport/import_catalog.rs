@@ -68,12 +68,14 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
         .unwrap();
     assert_eq!(pixels.len(), 64 * 64 * 4);
     assert_eq!(document.state(), HandleState::Loaded);
-    assert!(renderer
-        .app
-        .world
-        .resource::<acacia_ui::UiDocumentStore>()
-        .get(entity)
-        .is_some());
+    assert!(
+        renderer
+            .app
+            .world
+            .resource::<acacia_ui::UiDocumentStore>()
+            .get(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -175,18 +177,22 @@ FaceCamera = false
         .clone();
     assert_eq!(document.state(), HandleState::Loaded);
     assert!(document.error().is_none());
-    assert!(renderer
-        .app
-        .world
-        .resource::<acacia_ui::UiDocumentStore>()
-        .get(entity)
-        .is_some());
-    assert!(renderer
-        .app
-        .world
-        .resource::<acacia_ui::UiDocumentAssets>()
-        .get(document_id)
-        .is_none());
+    assert!(
+        renderer
+            .app
+            .world
+            .resource::<acacia_ui::UiDocumentStore>()
+            .get(entity)
+            .is_some()
+    );
+    assert!(
+        renderer
+            .app
+            .world
+            .resource::<acacia_ui::UiDocumentAssets>()
+            .get(document_id)
+            .is_none()
+    );
 
     let revised =
         crate::test_ui_documents::compiled_bytes("<html><body><panel>second</panel></body></html>");
@@ -220,20 +226,24 @@ FaceCamera = false
     renderer
         .refresh_imported_assets(&[], &[sprite_id, document_id])
         .unwrap();
-    assert!(renderer
-        .capture_frame(
-            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-            Duration::from_secs(5)
-        )
-        .is_err());
+    assert!(
+        renderer
+            .capture_frame(
+                acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+                Duration::from_secs(5)
+            )
+            .is_err()
+    );
     acacia_ui::systems::ui_canvas_sync_system(&mut renderer.app.world);
     assert_eq!(document.state(), HandleState::Missing);
-    assert!(renderer
-        .app
-        .world
-        .resource::<acacia_ui::UiDocumentStore>()
-        .get(entity)
-        .is_none());
+    assert!(
+        renderer
+            .app
+            .world
+            .resource::<acacia_ui::UiDocumentStore>()
+            .get(entity)
+            .is_none()
+    );
 
     publish::<acacia_ui::CompiledUiDocument>(project.path(), document_id, &original);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));

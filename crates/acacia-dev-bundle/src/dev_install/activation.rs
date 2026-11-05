@@ -1,15 +1,15 @@
 use std::{collections::BTreeSet, fs};
 
 use super::{
+    InstallPlatform,
     bundle_id::BundleId,
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
     links::{
-        read_link_state, remove_link_if_target, replace_command_link, restore_links, LinkSnapshot,
-        LinkState,
+        LinkSnapshot, LinkState, read_link_state, remove_link_if_target, replace_command_link,
+        restore_links,
     },
-    metadata::{read_active, read_receipt, write_active_atomic, BundleReceipt},
+    metadata::{BundleReceipt, read_active, read_receipt, write_active_atomic},
     ownership::{transaction_token, validate_owned_payload},
-    InstallPlatform,
 };
 
 pub(super) struct CommandTransition {
@@ -250,7 +250,7 @@ fn validate_active_links(
                 return Err(format!(
                     "active command link is inconsistent: {}",
                     path.display()
-                ))
+                ));
             }
         }
     }

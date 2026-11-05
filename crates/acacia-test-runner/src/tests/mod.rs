@@ -1,5 +1,5 @@
 use crate::TestRunRequest;
-use crate::{write_json, write_junit, TestRunReport};
+use crate::{TestRunReport, write_json, write_junit};
 use acacia_test::{FailureKind, TestFailure, TestResult, TestStatus};
 use acacia_test::{SourceLocation, TestDescriptor, TestLanguage, TestOptions};
 
@@ -189,7 +189,7 @@ fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
 
 #[test]
 fn cancel_all_reaches_discovery_build_and_releases_registration_after_cleanup() {
-    use std::sync::{atomic::Ordering, mpsc, Arc, Mutex};
+    use std::sync::{Arc, Mutex, atomic::Ordering, mpsc};
     use std::time::Duration;
 
     let project = tempfile::tempdir().unwrap();

@@ -19,23 +19,27 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
     assert!(prepared.failure.is_none());
     let services = crate::startup::tests::services_for_session(prepared.session);
     services.initialize_extensions(false).unwrap();
-    assert!(services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| {
-            entry
-                .message
-                .contains("Project editor extensions are unavailable")
-        }));
-    assert!(services
-        .managed_editor()
-        .borrow()
-        .node_creations
-        .iter()
-        .any(|node| { node.id == "acacia.create.general" }));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| {
+                entry
+                    .message
+                    .contains("Project editor extensions are unavailable")
+            })
+    );
+    assert!(
+        services
+            .managed_editor()
+            .borrow()
+            .node_creations
+            .iter()
+            .any(|node| { node.id == "acacia.create.general" })
+    );
     assert!(services.session().borrow_mut().new_world(None).is_success());
     let result = create_node_from_declaration(
         &mut services.session().borrow_mut(),
@@ -43,11 +47,13 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
         "acacia.create.general",
     );
     assert!(result.is_success(), "{}", result.message);
-    assert!(!services
-        .session()
-        .borrow()
-        .snapshot()
-        .selected_node_id
-        .is_empty());
+    assert!(
+        !services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_id
+            .is_empty()
+    );
     services.shutdown_with_host();
 }

@@ -291,12 +291,14 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
         .unwrap()
         .id
         .clone();
-    assert!(tools
-        .services
-        .session()
-        .borrow_mut()
-        .select_asset(&id)
-        .is_success());
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow_mut()
+            .select_asset(&id)
+            .is_success()
+    );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
     check();

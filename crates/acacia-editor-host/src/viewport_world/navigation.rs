@@ -1,10 +1,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, Res, ResMut};
+use acacia_navigation_core::{DebugArc, DebugPoint, NavDebugDrawBuffer};
 #[cfg(feature = "editor-package-acacia-navigation2d")]
 use acacia_navigation2d::NavigationPlugin2D;
 #[cfg(feature = "editor-package-acacia-navigation3d")]
 use acacia_navigation3d::NavigationPlugin3D;
-use acacia_navigation_core::{DebugArc, DebugPoint, NavDebugDrawBuffer};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 

@@ -1,4 +1,4 @@
-use crate::{worker::WorkerClient, TestImage, TestTarget};
+use crate::{TestImage, TestTarget, worker::WorkerClient};
 use acacia_test::{
     FailureKind, TestDescriptor, TestEvent, TestFailure, TestResult, TestSessionRequest,
     TestSessionResponse, TestStatus,
@@ -6,8 +6,8 @@ use acacia_test::{
 use std::{
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -154,7 +154,7 @@ pub(super) fn run_case(
                     _ => {
                         return Err(infrastructure(
                             "test worker returned an unexpected case response",
-                        ))
+                        ));
                     }
                 }
                 if canceled.load(Ordering::Acquire) {

@@ -4,7 +4,7 @@ use std::rc::Rc;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 
 use super::ExtensionProvider;
-use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
+use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
 use crate::render_coordinator::gizmos::{GizmoBatch, GizmoBatchResult, GizmoDrawing};
 
 /// Called with a batch and no output to run it and return the result's size,

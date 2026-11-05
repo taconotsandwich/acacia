@@ -304,13 +304,14 @@ fn failed_auto_build_keeps_play_running_and_the_next_save_retries() {
         ScriptReloadState::ReloadFailed
     );
     assert_eq!(f.session.borrow().jobs()[0].status, EditorJobStatus::Failed);
-    assert!(f
-        .session
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("fixture compile error")));
+    assert!(
+        f.session
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("fixture compile error"))
+    );
     f.save_script();
     f.tick(QUIET);
     assert_eq!(f.builds(), 2);

@@ -1,8 +1,8 @@
 use super::*;
 use crate::managed_editor::{
-    apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
-    load_builtin_editor_declarations, load_project_editor_declarations, ExtensionProvider,
-    LoadedEditorDeclarations, ManagedEditorLoadError,
+    ExtensionProvider, LoadedEditorDeclarations, ManagedEditorLoadError, apply_declared_tools,
+    apply_startup_component_editors, apply_startup_settings_pages,
+    load_builtin_editor_declarations, load_project_editor_declarations,
 };
 
 /// Editor extension code running: the live host it calls back through, and

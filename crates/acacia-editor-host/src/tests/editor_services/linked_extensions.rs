@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use acacia_editor_rs::{json, EditorContext, EditorEventKind};
+use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_script_rs::editor::{
     menu_item, on_code_initializing, on_code_loaded, on_code_unloading,
 };
@@ -208,10 +208,12 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
         .unwrap()
         .unwrap();
     assert_eq!(id, acacia_core::AssetId::from_stable_name(FIXTURE_DOCUMENT));
-    assert!(services
-        .load_window_document(FIXTURE_DOCUMENT, Some((id, 0)))
-        .unwrap()
-        .is_none());
+    assert!(
+        services
+            .load_window_document(FIXTURE_DOCUMENT, Some((id, 0)))
+            .unwrap()
+            .is_none()
+    );
     for missing in [
         "package://fixture-package/missing.html",
         "package://another-package/panel.html",
@@ -221,9 +223,11 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     }
 
     install(&services, project.path(), &[PLUGIN]);
-    assert!(services
-        .load_window_document(FIXTURE_DOCUMENT, None)
-        .is_err());
+    assert!(
+        services
+            .load_window_document(FIXTURE_DOCUMENT, None)
+            .is_err()
+    );
     assert!(
         services
             .load_window_document(FIXTURE_DOCUMENT, Some((id, 0)))

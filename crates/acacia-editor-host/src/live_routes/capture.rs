@@ -1,6 +1,6 @@
-use crate::game_view_metrics::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
+use crate::game_view_metrics::{ViewportSurfaceMetrics, game_view_render_metrics_with_fallback};
 use crate::live_response::{live_error_response, live_success_response};
-use crate::render_coordinator::{readback::capture_size, RenderCoordinator};
+use crate::render_coordinator::{RenderCoordinator, readback::capture_size};
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostResponse;
 

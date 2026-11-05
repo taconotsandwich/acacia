@@ -1,8 +1,8 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_protocol::EditorHostResponse;
 
-use super::{mpsc, SessionHandle};
-use crate::graph_surface::{project_node_preview, GraphMenuView, GraphPanel, GraphView};
+use super::{SessionHandle, mpsc};
+use crate::graph_surface::{GraphMenuView, GraphPanel, GraphView, project_node_preview};
 
 pub struct GraphFrame {
     pub panel: Result<Option<GraphPanel>, String>,

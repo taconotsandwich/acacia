@@ -1,7 +1,7 @@
 use super::*;
 use crate::builds::PlatformBuilder;
 use acacia_editor::project::{self, BuildCancelHandle, PlatformBuildError};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 const CHILD: &str = "background_work::tests::build_imports::pack_imported_content_child";
 const WAITING: &str = "Waiting for background imports.";

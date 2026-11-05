@@ -204,9 +204,11 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
         .set_overlay_displayed("fixture.overlay.lifecycle", false)
         .unwrap();
     assert_eq!(shown(&services), [(false, false)]);
-    assert!(services
-        .set_overlay_displayed("fixture.overlay.missing", false)
-        .is_err());
+    assert!(
+        services
+            .set_overlay_displayed("fixture.overlay.missing", false)
+            .is_err()
+    );
     let saved = paths.viewport_overlays_file(&root);
     assert!(
         saved.is_file(),

@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 
 #[test]
 fn a_service_request_without_services_disconnects_before_waking_its_caller() {
-    use std::sync::{mpsc, Arc, Mutex};
+    use std::sync::{Arc, Mutex, mpsc};
     struct ReplyWake {
         reply: Mutex<Option<mpsc::Receiver<()>>>,
         checked: mpsc::Sender<bool>,
@@ -99,14 +99,18 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
     let undo = handle.dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_UNDO));
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(handle.read().snapshot.active_tool.as_str(), "select");
-    assert!(handle
-        .command(|session| session.new_world(None))
-        .unwrap()
-        .is_success());
-    assert!(handle
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        handle
+            .command(|session| session.new_world(None))
+            .unwrap()
+            .is_success()
+    );
+    assert!(
+        handle
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     let selected_node = handle.read().snapshot.selected_node_id.clone();
     assert!(!selected_node.is_empty());
     assert_eq!(
@@ -115,9 +119,11 @@ fn live_services_share_session_queries_commands_and_lifecycle() {
             .unwrap(),
         Some(selected_node)
     );
-    assert!(handle
-        .dispatch(EditorHostRequest::new(api::WORLD_SELECTION_CLEAR))
-        .is_success());
+    assert!(
+        handle
+            .dispatch(EditorHostRequest::new(api::WORLD_SELECTION_CLEAR))
+            .is_success()
+    );
     assert_eq!(
         handle.with_services(|services| services.render().selected_viewport_node_id()),
         Some(None)

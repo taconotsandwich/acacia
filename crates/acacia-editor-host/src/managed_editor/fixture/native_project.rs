@@ -1,5 +1,5 @@
 use acacia_project::native_plugins::play_image::{
-    image_root, ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode,
+    ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode, image_root,
 };
 use std::path::Path;
 

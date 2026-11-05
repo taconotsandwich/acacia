@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::render_coordinator::VisibleRenderers;
-use crate::test_play_backend::{session, Backend};
+use crate::test_play_backend::{Backend, session};
 use crate::viewport_contract::ViewportRenderer;
 
 fn render() -> RenderCoordinator {
@@ -358,11 +358,13 @@ fn input_debugger_fetches_visible_changes_and_clears_on_exit() {
     assert_eq!(session.play_input_snapshot().trace.len(), 2);
     session.set_play_input_trace_paused(true);
     session.exit_play_mode().unwrap();
-    assert!(session
-        .publish_snapshot()
-        .play_input_state
-        .actions
-        .is_empty());
+    assert!(
+        session
+            .publish_snapshot()
+            .play_input_state
+            .actions
+            .is_empty()
+    );
     assert!(session.play_input_snapshot().trace.is_empty());
     assert!(!session.play_input_trace_paused());
     render.shutdown();

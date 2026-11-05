@@ -7,8 +7,8 @@ use acacia_paths::install::Tool;
 
 use crate::{
     dev_install::{
-        create_symlink, path_entry_exists, read_link_state, sibling_transaction_path,
-        transaction_token, LinkState,
+        LinkState, create_symlink, path_entry_exists, read_link_state, sibling_transaction_path,
+        transaction_token,
     },
     install_copy::copy_path_following_file_links,
 };

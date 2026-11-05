@@ -8,13 +8,13 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 use acacia_tilemap::tilemap3d::{CellAxis, CellOrientation, TileData3D};
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use glam::{IVec3, Mat4};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::tests::declaration_differential::{
-    build_fixture_assembly, managed_editor_dir, MANAGED_TEST_LOCK,
+    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir,
 };
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
@@ -77,9 +77,11 @@ impl TileTools {
             json!({"enabled": if tilemap_enabled { vec!["acacia-tilemap3d", "acacia-ui"] } else { vec!["acacia-ui"] }}),
         );
         session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
-        assert!(session
-            .new_world(Some("assets/tiles.acacia".into()))
-            .is_success());
+        assert!(
+            session
+                .new_world(Some("assets/tiles.acacia".into()))
+                .is_success()
+        );
         let (result, node) = session.create_node_with_preset(
             "Tilemap",
             if tilemap_enabled { &["Tilemap3D"] } else { &[] },
@@ -95,8 +97,9 @@ impl TileTools {
             "path": "assets/material.acaciadata", "bytes": BASE64.encode(b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalpha_mode = \"opaque\"\n"), "undoLabel": "Create material"
         })).value.unwrap().as_str().unwrap().to_string();
             let source = format!(
-            "type = \"acacia.tilemap.tileset3d\"\n[[tiles]]\nid = 7\nname = \"Floor\"\n[[tiles.parts]]\nmesh = \"{}\"\nmaterial = \"{}\"\n",
-            mesh, material);
+                "type = \"acacia.tilemap.tileset3d\"\n[[tiles]]\nid = 7\nname = \"Floor\"\n[[tiles.parts]]\nmesh = \"{}\"\nmaterial = \"{}\"\n",
+                mesh, material
+            );
             let tileset = dispatch(&mut session, "Acacia.Editor.Assets.EditorAssets.WriteBytes", json!({
             "path": "assets/tiles.acaciadata", "bytes": BASE64.encode(source.as_bytes()), "undoLabel": "Create tileset"
         })).value.unwrap().as_str().unwrap().to_string();
@@ -138,11 +141,13 @@ impl TileTools {
                 ))
                 .unwrap();
         }
-        assert!(services
-            .session()
-            .borrow_mut()
-            .select_node(&node)
-            .is_success());
+        assert!(
+            services
+                .session()
+                .borrow_mut()
+                .select_node(&node)
+                .is_success()
+        );
         if tilemap_enabled {
             let activated = services.session().borrow_mut().activate_tool(TOOL);
             assert!(
@@ -407,20 +412,24 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
             .count(),
         1
     );
-    assert!(route(
-        "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
-        json!({"state": state})
-    )
-    .is_success());
+    assert!(
+        route(
+            "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+            json!({"state": state})
+        )
+        .is_success()
+    );
     tools.services.deliver_pending_editor_events();
     assert!(recorder.take().is_empty());
     let mut invalid = state.clone();
     invalid["orientation"] = json!(24);
-    assert!(!route(
-        "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
-        json!({"state": invalid})
-    )
-    .is_success());
+    assert!(
+        !route(
+            "Acacia.Editor.Authoring.Tilemap3DBrush.SetState",
+            json!({"state": invalid})
+        )
+        .is_success()
+    );
     tools.services.deliver_pending_editor_events();
     assert!(recorder.take().is_empty());
     let observed = route("Acacia.Editor.Authoring.Tilemap3DBrush.GetState", json!({}));

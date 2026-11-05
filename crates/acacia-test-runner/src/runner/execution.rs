@@ -119,8 +119,10 @@ impl TestRunner {
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),
                     });
-                    let mut failure = TestFailure::new(FailureKind::Capability,
-                        "the Web test host supports managed C# cases; no native Rust test driver is available");
+                    let mut failure = TestFailure::new(
+                        FailureKind::Capability,
+                        "the Web test host supports managed C# cases; no native Rust test driver is available",
+                    );
                     failure.source = Some(descriptor.source.clone());
                     let mut result = super::case::empty_result(descriptor);
                     result.failures.push(failure);

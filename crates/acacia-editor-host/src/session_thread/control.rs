@@ -1,6 +1,6 @@
 use super::*;
-use crate::control::{dispatch::QueuedRequest, ControlGuard};
-use acacia_editor_protocol::routes::{route_spec, RouteBinding, RouteKind};
+use crate::control::{ControlGuard, dispatch::QueuedRequest};
+use acacia_editor_protocol::routes::{RouteBinding, RouteKind, route_spec};
 use std::{path::PathBuf, time::Duration};
 
 impl SessionHandle {

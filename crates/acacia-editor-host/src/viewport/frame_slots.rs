@@ -7,13 +7,13 @@
 use std::fmt;
 use std::sync::Arc;
 
-use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
-use acacia_editor::play::frame_ring::{FrameRing, FRAME_RING_SLOTS};
 use acacia_editor::play::FrameDescriptor;
+use acacia_editor::play::frame_handles::FRAME_SLOT_USAGE;
+use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
 use acacia_editor::session::{ExportedFrameSlots, FrameSlotExporter};
 use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{
-    texture_exchange_over, GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer,
+    GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer, texture_exchange_over,
 };
 
 use super::ViewportRenderer;

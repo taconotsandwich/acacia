@@ -15,7 +15,7 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_project::manifest::ProjectManifest;
 use acacia_render::camera_source::CameraSourceKind;
-use acacia_render::config::{compile_authored_renderer, PipelineConfig};
+use acacia_render::config::{PipelineConfig, compile_authored_renderer};
 use acacia_render::settings::RenderPipelineSettings;
 
 /// Compile the project's selected camera renderer into the pipeline config the

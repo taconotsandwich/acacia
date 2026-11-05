@@ -1,8 +1,8 @@
 use super::*;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::{api, HostRoute, LauncherRoute, PlayAction, TimelineScrubAction},
     EditorHostErrorKind,
+    routes::{HostRoute, LauncherRoute, PlayAction, TimelineScrubAction, api},
 };
 
 #[test]
@@ -142,10 +142,12 @@ fn visible_host_dispatch_runs_undo_and_preserves_refresh_hints() {
     assert!(response.is_success(), "{response:?}");
     assert_eq!(session.snapshot().active_tool.as_str(), "select");
     assert!(response.refresh_hints.iter().any(|hint| hint == "World"));
-    assert!(response
-        .refresh_hints
-        .iter()
-        .any(|hint| hint == "Inspector"));
+    assert!(
+        response
+            .refresh_hints
+            .iter()
+            .any(|hint| hint == "Inspector")
+    );
 }
 
 #[test]
@@ -156,22 +158,28 @@ fn registry_validates_live_arguments_before_dispatch() {
             PlayAction::State
         )))
     ));
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.GameView.Play","arguments":{"action":"exit"}}"#
-    )
-    .is_err());
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.GameView.SendText","arguments":{}}"#
-    )
-    .is_err());
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.GameView.SendInput","arguments":{"keys":[1]}}"#
-    )
-    .is_err());
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.Viewport.RenderFrame","arguments":{"bogus":1}}"#
-    )
-    .is_err());
+    assert!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.GameView.Play","arguments":{"action":"exit"}}"#
+        )
+        .is_err()
+    );
+    assert!(
+        resolve_control_route_json(r#"{"api":"Acacia.Editor.GameView.SendText","arguments":{}}"#)
+            .is_err()
+    );
+    assert!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.GameView.SendInput","arguments":{"keys":[1]}}"#
+        )
+        .is_err()
+    );
+    assert!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.Viewport.RenderFrame","arguments":{"bogus":1}}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -207,14 +215,18 @@ fn registry_validates_select_and_timeline_scrub_arguments() {
             TimelineScrubAction::End
         )))
     ));
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"begin"}}"#
-    )
-    .is_err());
-    assert!(resolve_control_route_json(
-        r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"end","time":1.0}}"#
-    )
-    .is_err());
+    assert!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"begin"}}"#
+        )
+        .is_err()
+    );
+    assert!(
+        resolve_control_route_json(
+            r#"{"api":"Acacia.Editor.Live.TimelineScrub","arguments":{"action":"end","time":1.0}}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -222,10 +234,12 @@ fn live_control_decoder_rejects_incomplete_and_old_envelopes() {
     assert!(
         acacia_editor_protocol::decode_request(r#"{"api":"Acacia.Editor.GameView.Play"}"#).is_err()
     );
-    assert!(acacia_editor_protocol::decode_request(
-        r#"{"protocolVersion":1,"api":"Acacia.Editor.GameView.Play","arguments":{}}"#
-    )
-    .is_err());
+    assert!(
+        acacia_editor_protocol::decode_request(
+            r#"{"protocolVersion":1,"api":"Acacia.Editor.GameView.Play","arguments":{}}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -241,10 +255,12 @@ fn live_asset_selection_preserves_refresh_hints_for_all_frontends() {
     let response = select_asset(&mut session, "assets/notes.txt");
     assert!(response.is_success(), "{response:?}");
     assert_eq!(session.snapshot().selected_asset_id, "asset");
-    assert!(response
-        .refresh_hints
-        .iter()
-        .any(|hint| hint == "Inspector"));
+    assert!(
+        response
+            .refresh_hints
+            .iter()
+            .any(|hint| hint == "Inspector")
+    );
     assert!(!select_asset(&mut session, "assets/missing.txt").is_success());
     assert_eq!(session.snapshot().selected_asset_id, "asset");
 }
@@ -271,11 +287,13 @@ fn game_view_send_input_rejects_unknown_keys_before_sending_to_the_game() {
 
     let response = game_view_send_input(&mut session, &["KeyA".into(), "A".into()]);
     assert!(!response.is_success(), "{response:?}");
-    assert!(response
-        .error
-        .unwrap()
-        .message
-        .contains("unknown keyboard control 'A'"));
+    assert!(
+        response
+            .error
+            .unwrap()
+            .message
+            .contains("unknown keyboard control 'A'")
+    );
     assert!(inputs.lock().unwrap().is_empty());
 
     assert!(game_view_send_input(&mut session, &["KeyA".into()]).is_success());

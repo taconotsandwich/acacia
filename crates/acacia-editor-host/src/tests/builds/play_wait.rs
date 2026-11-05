@@ -69,15 +69,17 @@ fn reuse_requires_a_build_that_covers_the_pending_play_work() {
         assert_eq!(service.follow_up, expected.map(|next| (job_id, next)));
         assert_eq!(session.jobs().len(), 1);
         service.request_cancel(job_id);
-        assert!(service
-            .reuse_for_play(
-                &session,
-                PendingPlayBuilds {
-                    scripts,
-                    native_plugins
-                }
-            )
-            .is_none());
+        assert!(
+            service
+                .reuse_for_play(
+                    &session,
+                    PendingPlayBuilds {
+                        scripts,
+                        native_plugins
+                    }
+                )
+                .is_none()
+        );
     }
 }
 
@@ -94,15 +96,17 @@ fn reusing_a_plugin_build_preserves_its_script_follow_up() {
         worker: None,
     });
     service.follow_up = Some((job_id, BuildFollowUp::Scripts));
-    assert!(service
-        .reuse_for_play(
-            &session,
-            PendingPlayBuilds {
-                scripts: false,
-                native_plugins: true
-            }
-        )
-        .is_some());
+    assert!(
+        service
+            .reuse_for_play(
+                &session,
+                PendingPlayBuilds {
+                    scripts: false,
+                    native_plugins: true
+                }
+            )
+            .is_some()
+    );
     assert_eq!(
         service.follow_up,
         Some((job_id, BuildFollowUp::ScriptsThenPlay))

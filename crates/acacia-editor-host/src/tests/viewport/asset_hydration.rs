@@ -206,9 +206,11 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     assert_eq!(vertex_counts(&renderer), vec![second.vertex_count()]);
     renderer.app.world.swap_events();
     let events = renderer.app.world.read_events::<AssetEvent>().unwrap();
-    assert!(events
-        .iter()
-        .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == mesh_id)));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == mesh_id))
+    );
 }
 
 #[test]
@@ -295,9 +297,11 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
 
     renderer.app.world.swap_events();
     let events = renderer.app.world.read_events::<AssetEvent>().unwrap();
-    assert!(events
-        .iter()
-        .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == lod_id)));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, AssetEvent::Reloaded { id } if *id == lod_id))
+    );
 }
 
 /// A scaffold-style untextured unlit material, the shape `default.acaciadata`
@@ -440,12 +444,14 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
 
     assert_eq!(refreshed.materials, 1);
     assert_eq!(color(&renderer), [1.0, 0.0, 0.0, 1.0]);
-    assert!(renderer
-        .app
-        .world
-        .get_resource::<MaterialStore>()
-        .unwrap()
-        .contains(grid_material));
+    assert!(
+        renderer
+            .app
+            .world
+            .get_resource::<MaterialStore>()
+            .unwrap()
+            .contains(grid_material)
+    );
 }
 
 #[test]
@@ -454,8 +460,8 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     let material_id = AssetId::new();
     let texture_id = AssetId::new();
     let material = material_artifact(&format!(
-            "type = \"acacia.material.pbrmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalbedo_texture = \"{texture_id}\"\n"
-        ));
+        "type = \"acacia.material.pbrmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalbedo_texture = \"{texture_id}\"\n"
+    ));
     record_import_output(dir.path(), material_id, &material, "Material");
     record_import_output(
         dir.path(),
@@ -541,12 +547,14 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     renderer
         .refresh_imported_assets(&[material_id], &[])
         .unwrap();
-    assert!(!renderer
-        .app
-        .world
-        .get_resource::<MaterialStore>()
-        .unwrap()
-        .contains(MaterialId(material_id)));
+    assert!(
+        !renderer
+            .app
+            .world
+            .get_resource::<MaterialStore>()
+            .unwrap()
+            .contains(MaterialId(material_id))
+    );
 
     renderer.reload_world(&material_world).unwrap();
     let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();

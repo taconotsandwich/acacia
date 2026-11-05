@@ -66,15 +66,17 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     std::fs::write(&first_image.declarations, "invalid declarations").unwrap();
     {
         let _scope = services.extension_scope();
-        assert!(crate::managed_editor::load_project_startup_declarations(
-            fixture.project.path(),
-            None,
-            None,
-            None,
-            &Default::default(),
-            &|| panic!("invalid declarations retired the window")
-        )
-        .is_err());
+        assert!(
+            crate::managed_editor::load_project_startup_declarations(
+                fixture.project.path(),
+                None,
+                None,
+                None,
+                &Default::default(),
+                &|| panic!("invalid declarations retired the window")
+            )
+            .is_err()
+        );
     }
     std::fs::write(&first_image.declarations, sidecar).unwrap();
     assert_eq!(
@@ -130,9 +132,11 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     services
         .execute_extension_command("menu:Fixture/Dirty Window")
         .unwrap();
-    assert!(services
-        .request_extension_window_close("fixture.window")
-        .unwrap());
+    assert!(
+        services
+            .request_extension_window_close("fixture.window")
+            .unwrap()
+    );
     let prompt = services.take_window_close_prompts().pop().unwrap();
     services
         .complete_window_close(&prompt, SaveDecision::Cancel)
@@ -140,18 +144,22 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     services
         .complete_window_close(&prompt, SaveDecision::Discard)
         .unwrap();
-    assert!(services
-        .extension_window_content("fixture.window")
-        .is_some());
+    assert!(
+        services
+            .extension_window_content("fixture.window")
+            .is_some()
+    );
     std::fs::write(&control, "save").unwrap();
     services
         .request_extension_window_close("fixture.window")
         .unwrap();
     let prompt = services.take_window_close_prompts().pop().unwrap();
-    assert!(services
-        .complete_window_close(&prompt, SaveDecision::Save)
-        .unwrap_err()
-        .contains("fixture save failed"));
+    assert!(
+        services
+            .complete_window_close(&prompt, SaveDecision::Save)
+            .unwrap_err()
+            .contains("fixture save failed")
+    );
     services
         .request_extension_window_close("fixture.window")
         .unwrap();
@@ -159,13 +167,17 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     services
         .complete_window_close(&prompt, SaveDecision::Discard)
         .unwrap();
-    assert!(services
-        .extension_window_content("fixture.window")
-        .is_none());
-    assert!(fixture
-        .calls()
-        .iter()
-        .any(|call| call.starts_with("first:window.closed:")));
+    assert!(
+        services
+            .extension_window_content("fixture.window")
+            .is_none()
+    );
+    assert!(
+        fixture
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("first:window.closed:"))
+    );
     std::fs::write(&control, "").unwrap();
     services
         .dock()
@@ -211,10 +223,12 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             &Default::default(),
             &|| services.retire_rust_editor_for_reload(),
         );
-        assert!(rejected
-            .unwrap_err()
-            .to_string()
-            .contains("fixture capture refused"));
+        assert!(
+            rejected
+                .unwrap_err()
+                .to_string()
+                .contains("fixture capture refused")
+        );
     }
     assert_eq!(
         fixture.calls().len(),
@@ -268,7 +282,9 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
     assert!(!reloaded.iter().any(|call| call.contains("window.closed")));
     let stopped_at = fixture.calls().len();
     services.shutdown_with_host();
-    assert!(!fixture.calls()[stopped_at..]
-        .iter()
-        .any(|call| call.contains("window.closed")));
+    assert!(
+        !fixture.calls()[stopped_at..]
+            .iter()
+            .any(|call| call.contains("window.closed"))
+    );
 }

@@ -166,15 +166,17 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
 
     let sidecar = std::fs::read(&second.declarations).unwrap();
     std::fs::write(&second.declarations, "invalid declarations").unwrap();
-    assert!(crate::managed_editor::load_project_startup_declarations(
-        fixture.project.path(),
-        None,
-        None,
-        None,
-        &Default::default(),
-        &|| panic!("An invalid candidate retired the old session"),
-    )
-    .is_err());
+    assert!(
+        crate::managed_editor::load_project_startup_declarations(
+            fixture.project.path(),
+            None,
+            None,
+            None,
+            &Default::default(),
+            &|| panic!("An invalid candidate retired the old session"),
+        )
+        .is_err()
+    );
     assert_eq!(fixture.calls().len(), 9);
     std::fs::write(&second.declarations, sidecar).unwrap();
 

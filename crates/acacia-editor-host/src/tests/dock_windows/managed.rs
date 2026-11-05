@@ -3,8 +3,8 @@ use std::{cell::RefCell, rc::Rc};
 use crate::document_workflow::SaveDecision;
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::{
-    fixture::{build_fixture_assembly, managed_editor_dir, MANAGED_TEST_LOCK},
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::ViewportRenderer;

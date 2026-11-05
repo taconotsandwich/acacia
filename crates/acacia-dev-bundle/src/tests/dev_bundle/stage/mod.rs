@@ -1,4 +1,4 @@
-use acacia_paths::install::{InstallLayout, INSTALL_IDENTITY_FILE};
+use acacia_paths::install::{INSTALL_IDENTITY_FILE, InstallLayout};
 
 use super::*;
 
@@ -170,9 +170,11 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         };
         stage_bundle(&bundle, stage).unwrap();
         std::fs::remove_file(source.join("data/worlds/main.bin")).unwrap();
-        assert!(stage_bundle(&bundle, stage)
-            .unwrap_err()
-            .contains("missing authored application asset"));
+        assert!(
+            stage_bundle(&bundle, stage)
+                .unwrap_err()
+                .contains("missing authored application asset")
+        );
         std::fs::remove_dir_all(&source).unwrap();
         std::fs::remove_dir_all(&launcher_source).unwrap();
         std::fs::remove_file(&editor_bin).unwrap();
@@ -272,9 +274,11 @@ fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
         );
     }
     assert!(!staged_bin.join("editor-package-build.json").exists());
-    assert!(!bundle_dir
-        .join("resources/editor-package-build.json")
-        .exists());
+    assert!(
+        !bundle_dir
+            .join("resources/editor-package-build.json")
+            .exists()
+    );
     assert!(
         !super::super::macos_app_dir(root).exists(),
         "the headless bundle must not produce a macOS .app"

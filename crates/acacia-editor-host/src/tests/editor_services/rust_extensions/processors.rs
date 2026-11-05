@@ -172,21 +172,27 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
         ]
     );
     let snapshot = services.session().borrow().snapshot();
-    assert!(snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("fixture refused post")));
-    assert!(snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("fixture refused assets")));
-    assert!(calls
-        .lock()
-        .unwrap()
-        .iter()
-        .all(|params| params.options.target.as_deref() == Some("linux")
-            && params.options.profile == "dev"
-            && !params.run));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("fixture refused post"))
+    );
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("fixture refused assets"))
+    );
+    assert!(
+        calls
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|params| params.options.target.as_deref() == Some("linux")
+                && params.options.profile == "dev"
+                && !params.run)
+    );
     let label = acacia_engine_packages::platform_build_target("linux")
         .unwrap()
         .label;
@@ -214,9 +220,11 @@ fn rust_processors_build_route_and_events_share_the_real_host_pipeline() {
         name: "Renamed".into(),
         ..profile
     };
-    assert!(!services
-        .build_pipeline_build(profile_request(renamed))
-        .is_success());
+    assert!(
+        !services
+            .build_pipeline_build(profile_request(renamed))
+            .is_success()
+    );
     let mut invalid = request();
     invalid.options.wait_for_completion = false;
     assert!(!services.build_pipeline_build(invalid).is_success());

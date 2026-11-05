@@ -2,7 +2,7 @@ mod case;
 pub use case::run_image_case;
 mod execution;
 
-use crate::{worker::WorkerClient, TestBuildRequest, TestImage};
+use crate::{TestBuildRequest, TestImage, worker::WorkerClient};
 use acacia_test::{
     FailureKind, TestDescriptor, TestFailure, TestSessionRequest, TestSessionResponse,
 };
@@ -10,8 +10,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -34,9 +34,9 @@ impl TestRunner {
 
     pub fn with_builder(
         build: impl Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> Result<TestImage, TestFailure>
-            + Send
-            + Sync
-            + 'static,
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self {
             active: Mutex::new(BTreeMap::new()),

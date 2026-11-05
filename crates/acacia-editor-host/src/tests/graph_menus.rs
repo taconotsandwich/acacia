@@ -11,7 +11,7 @@ fn open_graph_property_fixture(
     node_props: &[(&str, acacia_graph::GraphValue)],
 ) -> (EditorSession, tempfile::TempDir, acacia_graph::NodeId) {
     use acacia_graph::{
-        descriptor, GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId,
+        GraphDocument, GraphId, GraphNode, GraphSourceDocument, NodeId, descriptor,
     };
 
     let temp = tempfile::tempdir().unwrap();
@@ -122,7 +122,7 @@ fn graph_commit_property_routes_by_component_sign() {
 
 #[test]
 fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
-    use acacia_graph::{descriptor, GraphValue};
+    use acacia_graph::{GraphValue, descriptor};
     let (mut session, _temp, node) = open_graph_property_fixture(
         "enum",
         &[(
@@ -150,17 +150,21 @@ fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
     state.close_enum(&main);
     assert!(!state.menu_view(&main).enum_open);
     assert!(state.menu_view(&floating).enum_open);
-    assert!(state
-        .choose_enum(&mut session, &main, None)
-        .error_kind
-        .is_some());
+    assert!(
+        state
+            .choose_enum(&mut session, &main, None)
+            .error_kind
+            .is_some()
+    );
     let before = session.graph_snapshot().unwrap().revision;
     session.move_graph_node(&node.to_string(), 120.0, 180.0);
     assert!(session.graph_snapshot().unwrap().revision > before);
-    assert!(state
-        .choose_enum(&mut session, &floating, None)
-        .error_kind
-        .is_some());
+    assert!(
+        state
+            .choose_enum(&mut session, &floating, None)
+            .error_kind
+            .is_some()
+    );
     assert!(!state.menu_view(&floating).enum_open);
     state.open_enum(
         &session,
@@ -169,14 +173,18 @@ fn enum_choice_keeps_its_window_and_rejects_a_revised_or_cancelled_document() {
         "test.editor.mode",
         [4.0, 5.0],
     );
-    assert!(state
-        .choose_enum(&mut session, &main, None)
-        .error_kind
-        .is_none());
-    assert!(state
-        .choose_enum(&mut session, &main, None)
-        .error_kind
-        .is_some());
+    assert!(
+        state
+            .choose_enum(&mut session, &main, None)
+            .error_kind
+            .is_none()
+    );
+    assert!(
+        state
+            .choose_enum(&mut session, &main, None)
+            .error_kind
+            .is_some()
+    );
 }
 
 #[test]
@@ -191,20 +199,26 @@ fn create_palette_captures_document_coordinates_and_owns_filter_navigation() {
     let view = state.menu_view(&DockWindow::Main);
     assert_eq!(view.highlight, view.rows.len().saturating_sub(1));
     let origin = state.origin();
-    assert!(state
-        .create_from_palette(&mut session, &DockWindow::Main, None)
-        .is_success());
+    assert!(
+        state
+            .create_from_palette(&mut session, &DockWindow::Main, None)
+            .is_success()
+    );
     let snapshot = session.graph_snapshot().unwrap();
-    assert!(snapshot
-        .document
-        .nodes
-        .iter()
-        .any(|node| node.position == [60.0 - origin[0], 80.0 - origin[1]]));
+    assert!(
+        snapshot
+            .document
+            .nodes
+            .iter()
+            .any(|node| node.position == [60.0 - origin[0], 80.0 - origin[1]])
+    );
     assert!(!state.menu_view(&DockWindow::Main).create_open);
-    assert!(state
-        .create_from_palette(&mut session, &DockWindow::Main, None)
-        .error_kind
-        .is_some());
+    assert!(
+        state
+            .create_from_palette(&mut session, &DockWindow::Main, None)
+            .error_kind
+            .is_some()
+    );
     assert!(session.undo().is_success());
     assert_eq!(session.graph_snapshot().unwrap().document.nodes.len(), 1);
 }
@@ -222,20 +236,26 @@ fn graph_context_action_uses_the_original_hit_after_selection_changes() {
     );
     assert_eq!(kind, "node");
     session.select_graph_elements(Vec::new(), false);
-    assert!(state
-        .context_command(&mut session, &DockWindow::Main, ContextAction::Delete)
-        .is_success());
-    assert!(session
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .node(node)
-        .is_none());
+    assert!(
+        state
+            .context_command(&mut session, &DockWindow::Main, ContextAction::Delete)
+            .is_success()
+    );
+    assert!(
+        session
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .node(node)
+            .is_none()
+    );
     assert!(session.undo().is_success());
-    assert!(session
-        .graph_snapshot()
-        .unwrap()
-        .document
-        .node(node)
-        .is_some());
+    assert!(
+        session
+            .graph_snapshot()
+            .unwrap()
+            .document
+            .node(node)
+            .is_some()
+    );
 }

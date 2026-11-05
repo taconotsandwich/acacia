@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_editor::session::EditorSession;
 
-use super::events::{is_ignored_path, EventState};
+use super::events::{EventState, is_ignored_path};
 use super::pending::import_path_matches;
 
 pub(super) fn scan_project(

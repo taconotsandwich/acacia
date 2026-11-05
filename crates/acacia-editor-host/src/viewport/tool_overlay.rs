@@ -6,7 +6,7 @@ use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue};
 use glam::{Mat4, Vec3};
 
 use super::assets::read_imported_output;
-use super::drawing::{project_world_point_exact, OverlayMarks};
+use super::drawing::{OverlayMarks, project_world_point_exact};
 use super::{ViewportImportStore, ViewportRenderer};
 use crate::viewport_contract::{ToolShape, ToolView};
 

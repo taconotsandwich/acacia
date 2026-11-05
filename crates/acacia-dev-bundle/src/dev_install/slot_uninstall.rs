@@ -1,11 +1,11 @@
 use std::{fs, path::Path};
 
 use super::{
-    activation::{apply_deactivation, preflight_deactivation, CommandTransition},
+    activation::{CommandTransition, apply_deactivation, preflight_deactivation},
     bundle_id::BundleId,
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
     links::LinkState,
-    metadata::{read_active, read_receipt, write_active_atomic, BundleReceipt},
+    metadata::{BundleReceipt, read_active, read_receipt, write_active_atomic},
     ownership::{
         remove_owned_directory, sibling_transaction_path, transaction_token, validate_owned_payload,
     },

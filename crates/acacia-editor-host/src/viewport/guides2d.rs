@@ -6,9 +6,9 @@ use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
+use super::ViewportRenderer;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::OverlayMarks;
-use super::ViewportRenderer;
 
 impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-rendering2d")]

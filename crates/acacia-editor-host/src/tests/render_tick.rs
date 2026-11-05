@@ -1,6 +1,6 @@
 use super::*;
-use crate::render_coordinator::{VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS};
-use crate::test_play_backend::{session, Backend};
+use crate::render_coordinator::{VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers};
+use crate::test_play_backend::{Backend, session};
 use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER};
 use acacia_editor::presentation::GameViewSize;
@@ -329,11 +329,13 @@ fn failed_runtime_step_publishes_stopped_state_and_error_in_the_same_tick() {
     let update = tick(&render, &mut session, &DockState::new());
     assert!(update.play_state.can_enter());
     assert!(!session.play_backend_active());
-    assert!(update
-        .surfaces
-        .play_error
-        .unwrap()
-        .contains("step callback failed"));
+    assert!(
+        update
+            .surfaces
+            .play_error
+            .unwrap()
+            .contains("step callback failed")
+    );
     render.shutdown();
 }
 

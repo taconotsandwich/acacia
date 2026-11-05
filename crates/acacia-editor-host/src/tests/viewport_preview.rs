@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-use crate::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey, ViewportSourceStamp};
+use crate::viewport_preview_key::{ViewportPreviewKey, ViewportSourceStamp, viewport_source_stamp};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use std::path::Path;
 
@@ -134,14 +134,16 @@ mod thumbnail_tests {
             .find(|n| n.instance.as_deref() == Some("assets/hero.fbx#node.acacia"))
             .expect("an instance node of the model fragment");
         assert_eq!(instance.dimension.as_deref(), Some("3d"));
-        assert!(a
-            .nodes
-            .iter()
-            .any(|n| n.components.contains_key("DirectionalLight3D")));
-        assert!(!a
-            .nodes
-            .iter()
-            .any(|n| n.components.contains_key("Camera3D")));
+        assert!(
+            a.nodes
+                .iter()
+                .any(|n| n.components.contains_key("DirectionalLight3D"))
+        );
+        assert!(
+            !a.nodes
+                .iter()
+                .any(|n| n.components.contains_key("Camera3D"))
+        );
     }
 
     #[test]

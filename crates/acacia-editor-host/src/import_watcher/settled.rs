@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use acacia_import::watch_notify::{event::ModifyKind, event::RenameMode, Event, EventKind};
 use acacia_import::WatchBatch;
+use acacia_import::watch_notify::{Event, EventKind, event::ModifyKind, event::RenameMode};
 
-use super::events::{is_ignored_path, EventState};
+use super::events::{EventState, is_ignored_path};
 
 #[derive(Default)]
 pub(super) struct SettledChanges {

@@ -64,9 +64,11 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
     fixture.install(&services);
     {
         let mut session = services.session().borrow_mut();
-        assert!(session
-            .attach_script_to_node("a", "Game.Turret")
-            .is_success());
+        assert!(
+            session
+                .attach_script_to_node("a", "Game.Turret")
+                .is_success()
+        );
         assert_eq!(count(&session, "Count"), Some(5));
         assert!(session.undo().is_success());
         assert_eq!(count(&session, "Count"), None);
@@ -83,15 +85,19 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
         assert!(session.undo().is_success());
         assert_eq!(count(&session, "Count"), Some(5));
         assert_eq!(count(&session, "Doubled"), Some(2));
-        assert!(session
-            .snapshot()
-            .console_entries
-            .iter()
-            .any(|entry| entry.message.contains("negative count")));
-        assert!(session
-            .component_editor_sections()
-            .iter()
-            .any(|section| section.component_type == TURRET));
+        assert!(
+            session
+                .snapshot()
+                .console_entries
+                .iter()
+                .any(|entry| entry.message.contains("negative count"))
+        );
+        assert!(
+            session
+                .component_editor_sections()
+                .iter()
+                .any(|section| section.component_type == TURRET)
+        );
     }
     services.shutdown_with_host();
 }

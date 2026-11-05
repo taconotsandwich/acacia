@@ -21,10 +21,12 @@ fn node_motion_is_transient_cancel_preserves_source_and_release_is_one_undoable_
         ]
     );
     assert_eq!(session.graph_snapshot().unwrap().revision, initial.revision);
-    assert!(gesture
-        .finish(&mut session, &surface, [275.0, 280.0], true)
-        .command
-        .is_none());
+    assert!(
+        gesture
+            .finish(&mut session, &surface, [275.0, 280.0], true)
+            .command
+            .is_none()
+    );
     assert_eq!(session.graph_snapshot().unwrap().document, initial.document);
     gesture.begin(&session, &surface, press, [250.0, 250.0], false);
     let end = gesture.finish(&mut session, &surface, [275.0, 280.0], false);
@@ -70,11 +72,13 @@ fn marquee_selects_only_on_release_and_cancel_does_not_clear_selection() {
         [1000.0, 1000.0],
         false,
     );
-    assert!(gesture
-        .finish(&mut session, &surface, [0.0, 0.0], false)
-        .command
-        .unwrap()
-        .is_success());
+    assert!(
+        gesture
+            .finish(&mut session, &surface, [0.0, 0.0], false)
+            .command
+            .unwrap()
+            .is_success()
+    );
     assert_eq!(session.graph_snapshot().unwrap().view.selection.len(), 2);
 }
 
@@ -116,11 +120,13 @@ fn wire_preview_reuses_validation_and_only_a_valid_release_connects() {
     assert_eq!(rejected.rejected_port, bad.id.to_string());
     assert!(rejected.command.is_none());
     gesture.begin(&session, &surface, press, from.anchor, false);
-    assert!(gesture
-        .finish(&mut session, &surface, to.anchor, false)
-        .command
-        .unwrap()
-        .is_success());
+    assert!(
+        gesture
+            .finish(&mut session, &surface, to.anchor, false)
+            .command
+            .unwrap()
+            .is_success()
+    );
     assert_eq!(session.graph_snapshot().unwrap().document.edges.len(), 1);
     session.undo();
     assert!(session.graph_snapshot().unwrap().document.edges.is_empty());
@@ -171,9 +177,11 @@ fn external_edit_invalidates_captured_drag_instead_of_overwriting_it() {
     );
     session.move_graph_node(&other.to_string(), 500.0, 400.0);
     let revision = session.graph_snapshot().unwrap().revision;
-    assert!(gesture
-        .finish(&mut session, &surface, [300.0, 300.0], false)
-        .command
-        .is_none());
+    assert!(
+        gesture
+            .finish(&mut session, &surface, [300.0, 300.0], false)
+            .command
+            .is_none()
+    );
     assert_eq!(session.graph_snapshot().unwrap().revision, revision);
 }

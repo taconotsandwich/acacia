@@ -54,10 +54,12 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let first = producer
         .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
-    assert!(first
-        .commands
-        .iter()
-        .any(|entry| entry.id == "fixture.reload.removed"));
+    assert!(
+        first
+            .commands
+            .iter()
+            .any(|entry| entry.id == "fixture.reload.removed")
+    );
     let services =
         crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
     services
@@ -79,10 +81,12 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let next = producer
         .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
-    assert!(!next
-        .commands
-        .iter()
-        .any(|entry| entry.id == "fixture.reload.removed"));
+    assert!(
+        !next
+            .commands
+            .iter()
+            .any(|entry| entry.id == "fixture.reload.removed")
+    );
     assert_eq!(
         next.windows
             .iter()
@@ -145,10 +149,12 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let invalid = producer
         .startup_declarations(Some(&assembly), None, &|_| Ok(()))
         .unwrap();
-    assert!(!invalid
-        .windows
-        .iter()
-        .any(|entry| entry.id == "fixture.reload.window"));
+    assert!(
+        !invalid
+            .windows
+            .iter()
+            .any(|entry| entry.id == "fixture.reload.window")
+    );
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             invalid,
@@ -166,24 +172,30 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
     let without_plugin = producer
         .startup_declarations(None, None, &|_| Ok(()))
         .unwrap();
-    assert!(!without_plugin
-        .commands
-        .iter()
-        .any(|entry| entry.id.starts_with("fixture.reload.")));
-    assert!(!without_plugin
-        .windows
-        .iter()
-        .any(|entry| entry.id == "fixture.reload.window"));
+    assert!(
+        !without_plugin
+            .commands
+            .iter()
+            .any(|entry| entry.id.starts_with("fixture.reload."))
+    );
+    assert!(
+        !without_plugin
+            .windows
+            .iter()
+            .any(|entry| entry.id == "fixture.reload.window")
+    );
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             without_plugin,
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    assert!(services
-        .execute_extension_command("fixture.reload.keep")
-        .unwrap_err()
-        .contains("not registered"));
+    assert!(
+        services
+            .execute_extension_command("fixture.reload.keep")
+            .unwrap_err()
+            .contains("not registered")
+    );
     // Only generations that started stop; the rejected candidate never ran.
     assert_eq!(
         std::fs::read_to_string(marker.with_extension("disabled")).unwrap(),
@@ -244,11 +256,13 @@ fn rejected_managed_rebuild_preserves_uninvoked_private_dependency() {
         &plugin_source(&marker, "Rejected dependency", false),
     );
     dotnet_build(&project, fixture.path(), &[]);
-    assert!(producer
-        .startup_declarations(Some(&assembly), None, &|_| {
-            Err(ManagedEditorLoadError::Project("rejected".into()))
-        })
-        .is_err());
+    assert!(
+        producer
+            .startup_declarations(Some(&assembly), None, &|_| {
+                Err(ManagedEditorLoadError::Project("rejected".into()))
+            })
+            .is_err()
+    );
     execute_command("fixture.reload.keep").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "original helper");
     producer

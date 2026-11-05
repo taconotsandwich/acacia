@@ -4,7 +4,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui::script::{apply_presentation_messages, UiPresentationProxy};
+use acacia_ui::script::{UiPresentationProxy, apply_presentation_messages};
 use acacia_ui::{UiActionKind, UiActionStream, UiDocumentStore, UiElementId};
 use acacia_ui_api as api;
 

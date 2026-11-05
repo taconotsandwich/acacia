@@ -1,4 +1,4 @@
-use crate::test_play_backend::{session, Backend};
+use crate::test_play_backend::{Backend, session};
 use std::path::PathBuf;
 
 use super::*;

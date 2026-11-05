@@ -55,9 +55,11 @@ done
     assert!(failed.refresh_hints.iter().any(|hint| hint == "Console"));
     let _wakes = watched(&handle);
     assert!(settles(&handle));
-    assert!(handle
-        .dispatch(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
-        .is_success());
+    assert!(
+        handle
+            .dispatch(EditorHostRequest::new(api::SCRIPTING_LOCK_SCRIPT_RELOAD))
+            .is_success()
+    );
     let status = handle.dispatch(EditorHostRequest::new(
         api::EDITOR_APPLICATION_PLAY_MODE_STATE,
     ));

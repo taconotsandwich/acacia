@@ -16,7 +16,7 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use std::path::Path;
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
 use std::path::PathBuf;
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
@@ -246,10 +246,12 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(Some(("second", "Second")));
-    assert!(before
-        .component_editors
-        .iter()
-        .any(|entry| entry.editor_type == "Reload.FirstEditor"));
+    assert!(
+        before
+            .component_editors
+            .iter()
+            .any(|entry| entry.editor_type == "Reload.FirstEditor")
+    );
     let active = shell.declarations.borrow().clone();
     let image = ProjectPlayImage::load(project.path()).unwrap();
     let published = std::fs::read(&image.editor_declarations).unwrap();
@@ -277,10 +279,12 @@ fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
         EditorJobStatus::Succeeded
     );
     shell.assert_generation(None);
-    assert!(!shell
-        .declarations
-        .borrow()
-        .loaded_plugin_assemblies
-        .iter()
-        .any(|plugin| plugin == "shell.reload"));
+    assert!(
+        !shell
+            .declarations
+            .borrow()
+            .loaded_plugin_assemblies
+            .iter()
+            .any(|plugin| plugin == "shell.reload")
+    );
 }

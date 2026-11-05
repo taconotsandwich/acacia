@@ -1,8 +1,8 @@
 //! A frontend that draws only when something changes is woken when, and only
 //! when, the session has something new for it.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Wake, Waker};
 use std::time::Instant;
 
@@ -325,12 +325,14 @@ fn a_log_line_reaches_an_idle_frontend_at_once() {
         "the next tick drains the log into the console and says so"
     );
     assert!(wakes.count() > woken);
-    assert!(handle
-        .read()
-        .snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "arrived while idle"));
+    assert!(
+        handle
+            .read()
+            .snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "arrived while idle")
+    );
     thread.stop().unwrap();
 }
 
@@ -436,9 +438,10 @@ fn a_tick_that_only_made_an_image_wakes_the_frontend_without_raising_the_revisio
         revision,
         "the panels around the image have nothing new to show"
     );
-    assert!(feed
-        .take()
-        .is_some_and(|frame| frame.asset_preview.is_some()));
+    assert!(
+        feed.take()
+            .is_some_and(|frame| frame.asset_preview.is_some())
+    );
 }
 
 #[test]

@@ -20,7 +20,7 @@ use acacia_gpu::{
 
 #[cfg(target_os = "linux")]
 use super::tick_game_view_at;
-use super::{first_difference, render, viewport, PresentingBackend, HEIGHT, WIDTH};
+use super::{HEIGHT, PresentingBackend, WIDTH, first_difference, render, viewport};
 use crate::render_coordinator::RenderCoordinator;
 use crate::test_play_backend::session;
 use crate::viewport::gpu_ready_or_skip;

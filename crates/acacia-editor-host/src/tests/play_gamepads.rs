@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_play_backend::{gamepad_inputs, session, Backend, Pad};
+use crate::test_play_backend::{Backend, Pad, gamepad_inputs, session};
 
 #[test]
 fn a_pad_that_disconnects_lets_go_of_what_it_held_in_the_game() {

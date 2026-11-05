@@ -3,9 +3,9 @@
 use std::{fs, path::Path};
 
 use super::{
-    activation::activate_bundle, bundle_id::BundleId, inventory::bundle_inventory,
+    InstallPlatform, activation::activate_bundle, bundle_id::BundleId, inventory::bundle_inventory,
     layout::BundleLayout, metadata::read_active, slot_install::install_bundle_slot,
-    slot_uninstall::uninstall_bundle_slot, InstallPlatform,
+    slot_uninstall::uninstall_bundle_slot,
 };
 
 fn stage(root: &Path) -> std::path::PathBuf {

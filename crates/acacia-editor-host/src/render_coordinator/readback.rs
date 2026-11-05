@@ -71,7 +71,7 @@ impl super::RenderCoordinator {
                     Presentation::Published(_) => break,
                     Presentation::Unavailable if state.game_view.shows_ring_frame(ring) => break,
                     Presentation::Unavailable => {
-                        return Err("the Game View cannot show the play session's frames".into())
+                        return Err("the Game View cannot show the play session's frames".into());
                     }
                     Presentation::Busy => {}
                 }

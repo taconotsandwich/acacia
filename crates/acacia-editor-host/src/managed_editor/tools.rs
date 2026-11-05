@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use acacia_editor_protocol::viewport::ToolPointerButton;
 
-use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
+use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
 use crate::viewport_contract::{ToolShape, ToolView};
 
 /// What a tool did with an event. A captured pointer goes to the tool alone

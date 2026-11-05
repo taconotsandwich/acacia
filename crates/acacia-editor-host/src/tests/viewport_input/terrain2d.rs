@@ -4,12 +4,12 @@ use std::rc::Rc;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::NodeComponent;
-use acacia_terrain::terrain2d::{outline, ShapePoint, ShapeTangentMode, Terrain2D};
+use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};
 use glam::{Mat4, Vec2};
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::managed_editor::tests::declaration_differential::{
-    build_fixture_assembly, managed_editor_dir, MANAGED_TEST_LOCK,
+    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir,
 };
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
@@ -85,11 +85,13 @@ impl ShapeTools {
                 ExtensionProvider::CoreClr,
             ))
             .unwrap();
-        assert!(services
-            .session()
-            .borrow_mut()
-            .select_node(&id)
-            .is_success());
+        assert!(
+            services
+                .session()
+                .borrow_mut()
+                .select_node(&id)
+                .is_success()
+        );
         let clear = acacia_editor::host::EditorHost::new().dispatch(
             &mut services.session().borrow_mut(),
             acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Clear"),
@@ -162,9 +164,10 @@ impl ShapeTools {
     }
 
     fn key(&self, name: &str) {
-        assert!(self
-            .services
-            .extension_tool_key(name, true, ToolModifiers::default()));
+        assert!(
+            self.services
+                .extension_tool_key(name, true, ToolModifiers::default())
+        );
     }
 }
 

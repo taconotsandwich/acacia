@@ -1,7 +1,7 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
-use acacia_mesh::{cube_mesh, BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{BoundingBox, Mesh, VertexFormat, cube_mesh};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 

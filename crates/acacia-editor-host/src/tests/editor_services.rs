@@ -194,10 +194,12 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
     );
     services.submit_console_command("  command-that-does-not-exist  ");
     let snapshot = services.session().borrow().snapshot();
-    assert!(snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "> command-that-does-not-exist"));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "> command-that-does-not-exist")
+    );
     services.select_profiler_frame(u64::MAX - 1);
     assert_eq!(
         services.session().borrow().presentation().profiler.selected,
@@ -220,13 +222,15 @@ fn console_and_profiler_actions_publish_results_into_the_shared_session() {
         services.prepare_trace_export(),
         &directory.path().join("missing/profile.json"),
     );
-    assert!(services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Failed to write trace")));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Failed to write trace"))
+    );
     services.export_trace(
         services.prepare_trace_export(),
         &directory.path().join("profile.json"),
@@ -261,10 +265,12 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
         metrics,
         &serde_json::to_string(&request).unwrap(),
     );
-    assert!(outcome
-        .line
-        .hints
-        .contains(&acacia_editor::session::EditorRefreshHint::World));
+    assert!(
+        outcome
+            .line
+            .hints
+            .contains(&acacia_editor::session::EditorRefreshHint::World)
+    );
     assert_eq!(
         services.session().borrow().snapshot().active_tool.as_str(),
         "select"
@@ -287,10 +293,12 @@ fn live_dispatch_validates_and_returns_refresh_and_dock_effects_without_a_fronte
         serde_json::from_str(&outcome.line.json).unwrap();
     assert!(response.is_success());
     assert!(outcome.dock_changed);
-    assert!(services
-        .dock()
-        .borrow()
-        .is_panel_visible(acacia_editor::panels::PROFILER));
+    assert!(
+        services
+            .dock()
+            .borrow()
+            .is_panel_visible(acacia_editor::panels::PROFILER)
+    );
     services.shutdown();
 }
 
@@ -341,7 +349,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
 fn build_player_route_starts_a_job_with_processors_around_it() {
     use crate::editor_events::tests::Recorder;
     use acacia_editor::session::{EditorJobId, EditorJobStatus};
-    use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostValue};
+    use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
 
     let heard = |code: &Recorder| -> Vec<serde_json::Value> {
         code.take()

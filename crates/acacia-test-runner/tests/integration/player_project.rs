@@ -43,9 +43,11 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         .discover(project, Default::default())
         .expect("discover native Player cases");
     assert_eq!(cases.len(), 3);
-    assert!(cases
-        .iter()
-        .all(|case| case.options.host == TestHost::Player));
+    assert!(
+        cases
+            .iter()
+            .all(|case| case.options.host == TestHost::Player)
+    );
     assert!(!project.join("test-constructed").exists());
     assert!(!project.join("gameplay-updated").exists());
     import_worker::stage_fresh_import_worker(project);
@@ -65,14 +67,16 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
         .unwrap();
     assert!(pass.passed(), "{pass:#?}");
     assert!(pass.frames > 0 && pass.fixed_ticks >= 2);
-    assert!(pass
-        .observations
-        .iter()
-        .any(|item| item.name == "packed-name" && item.value == "packed startup"));
-    assert!(pass
-        .observations
-        .iter()
-        .any(|item| item.name == "teardown-live" && item.value == true));
+    assert!(
+        pass.observations
+            .iter()
+            .any(|item| item.name == "packed-name" && item.value == "packed startup")
+    );
+    assert!(
+        pass.observations
+            .iter()
+            .any(|item| item.name == "teardown-live" && item.value == true)
+    );
     let fault = report
         .results
         .iter()
@@ -89,10 +93,12 @@ fn qualify_player(target: TestTarget, device: Option<String>) {
     assert_eq!(actual["callback"], "Update");
     assert!(actual["frame"].as_u64().is_some_and(|frame| frame > 0));
     assert!(actual["entity"]["index"].as_u64().is_some());
-    assert!(fault
-        .observations
-        .iter()
-        .any(|item| item.name == "teardown-live" && item.value == true));
+    assert!(
+        fault
+            .observations
+            .iter()
+            .any(|item| item.name == "teardown-live" && item.value == true)
+    );
     let mismatch = report
         .results
         .iter()
@@ -163,7 +169,9 @@ startup_world = "assets/worlds/startup.acacia"
         ),
     )
     .unwrap();
-    let mut manifest = String::from("[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n");
+    let mut manifest = String::from(
+        "[package]\nname = \"player-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
+    );
     for name in ["acacia-script-rs", "acacia-ecs", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
         let options = if name == "acacia-test" {

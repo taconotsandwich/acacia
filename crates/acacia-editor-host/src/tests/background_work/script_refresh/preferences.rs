@@ -38,20 +38,25 @@ fn auto_refresh_is_default_on_in_the_user_scope_settings_page() {
         .expect("Auto Refresh control");
     assert_eq!(row.name, "Auto Refresh");
     assert_eq!(row.editor_kind, "bool");
-    assert!(session
-        .set_project_setting("editor/auto_refresh", "false")
-        .is_success());
+    assert!(
+        session
+            .set_project_setting("editor/auto_refresh", "false")
+            .is_success()
+    );
     let file = paths
         .project_settings_dir(f.temp.path())
         .join("editor.acaciadata");
-    assert!(std::fs::read_to_string(file)
-        .unwrap()
-        .contains("auto_refresh = false"));
-    assert!(!f
-        .temp
-        .path()
-        .join("settings/user/editor.acaciadata")
-        .exists());
+    assert!(
+        std::fs::read_to_string(file)
+            .unwrap()
+            .contains("auto_refresh = false")
+    );
+    assert!(
+        !f.temp
+            .path()
+            .join("settings/user/editor.acaciadata")
+            .exists()
+    );
     drop(session);
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Refresh", f.temp.path().to_str().unwrap(), "Loaded");

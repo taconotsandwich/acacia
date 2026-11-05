@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{hash_bytes, AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore};
+use acacia_asset::{AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore, hash_bytes};
 use acacia_core::AssetId;
 use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
@@ -70,9 +70,11 @@ fn canonicalize_drops_scripts_unless_requested() {
 
     let (out, warnings) = canonicalize_node_file(&scene, &registry, false);
     assert!(out.nodes[0].scripts.is_empty());
-    assert!(warnings
-        .iter()
-        .any(|warning| warning == "Scripts on 'Actor' are not executed in the Viewport."));
+    assert!(
+        warnings
+            .iter()
+            .any(|warning| warning == "Scripts on 'Actor' are not executed in the Viewport.")
+    );
 
     let (out, warnings) = canonicalize_node_file(&scene, &registry, true);
     assert!(!out.nodes[0].scripts.is_empty());

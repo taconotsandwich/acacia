@@ -3,11 +3,11 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_render3d::components::MeshFilter3D;
 use glam::{Mat4, Vec3};
 
-use super::drawing::{project_world_point, OverlayMarks};
+use super::ViewportRenderer;
+use super::drawing::{OverlayMarks, project_world_point};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d;
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
-use super::ViewportRenderer;
 
 impl ViewportRenderer {
     /// Outline the selected node's mesh bounds or sprite quad, through the

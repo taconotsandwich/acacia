@@ -1,7 +1,7 @@
 use glam::Vec3;
 
-use super::drawing::OverlayMarks;
 use super::ViewportRenderer;
+use super::drawing::OverlayMarks;
 use crate::viewport_contract::{GizmoLine, GizmoPoint};
 
 /// Half the side, in pixels, of the square a gizmo point draws.

@@ -60,7 +60,7 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
                     return EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
                         error.to_string(),
-                    )
+                    );
                 }
             };
             return services.dispatch(

@@ -3,7 +3,7 @@ use acacia_app::{ProfilerConfigRes, ProfilerStateRes};
 use acacia_gpu::TextureStore;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::AssetServer;
-use acacia_profiler::{trace_export::export_chrome_trace, ProfilerSnapshot};
+use acacia_profiler::{ProfilerSnapshot, trace_export::export_chrome_trace};
 
 use super::ViewportRenderer;
 use crate::viewport_contract::ViewportDebugStats;

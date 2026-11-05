@@ -245,7 +245,9 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
     assert_eq!(console, ["Asset postprocessor Refuse failed: no room"]);
     assert_eq!(
         std::fs::read_to_string(&marker).unwrap(),
-        format!("postprocess Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\nchanged Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\n")
+        format!(
+            "postprocess Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\nchanged Imported:{imported}:assets/imported.test:,Deleted:{removed}:assets/deleted.test:,Moved:{moved}:assets/new.test:assets/old.test\n"
+        )
     );
     thread.stop().unwrap();
 }

@@ -17,7 +17,7 @@
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::state::SnapshotHandle;
-use acacia_editor_protocol::routes::{route_spec, RouteKind};
+use acacia_editor_protocol::routes::{RouteKind, route_spec};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 /// Serves `Query` routes from the editor's published snapshot.

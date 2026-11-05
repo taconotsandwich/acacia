@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::RenderPipeline;
-use acacia_render2d::{SpritesFeature, SPRITES_FEATURE_ID};
+use acacia_render::config::RenderFeatureConstructorRegistry;
+use acacia_render2d::{SPRITES_FEATURE_ID, SpritesFeature};
 
 use super::pipeline::EditorViewportPipeline;
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::managed_editor::{ExtensionInvocations, ManagedWindowSnapshot};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 impl EditorServices {
     fn window_providers(&self) -> Vec<ExtensionProvider> {
@@ -23,7 +23,9 @@ impl EditorServices {
             .map_err(|error| error.to_string()),
             provider => {
                 if self.rust_editor(provider).is_none() {
-                    return Err(format!("Editor window '{id}' has Rust metadata but no executable Rust window handler."));
+                    return Err(format!(
+                        "Editor window '{id}' has Rust metadata but no executable Rust window handler."
+                    ));
                 }
                 let operation = match operation {
                     "open" => "windowOpen",

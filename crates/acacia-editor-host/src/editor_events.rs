@@ -23,9 +23,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use acacia_editor::EditorTransactionId;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
-use acacia_editor::EditorTransactionId;
 
 use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
 use crate::import_watcher::ImportedAssetChanges;
