@@ -21,9 +21,11 @@ fn importer_rejects_untyped_acaciadata() {
         Ok(_) => panic!("untyped .acaciadata must be rejected"),
     };
 
-    assert!(error
-        .to_string()
-        .contains(".acaciadata envelope requires a nonempty top-level string `type`"));
+    assert!(
+        error
+            .to_string()
+            .contains(".acaciadata envelope requires a nonempty top-level string `type`")
+    );
 }
 
 #[test]

@@ -4,12 +4,12 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 use super::{
-    image_collection_error, normalize_grid, validate_v1_version, TileAnimationFrame, TileDef,
-    TiledTileset, TilesetImage,
+    TileAnimationFrame, TileDef, TiledTileset, TilesetImage, image_collection_error,
+    normalize_grid, validate_v1_version,
 };
 use crate::tiled_map::TiledParseError;
-use crate::tiled_object::xml::{parse_object_group_objects, parse_properties, skip_element};
 use crate::tiled_object::PropertyValue;
+use crate::tiled_object::xml::{parse_object_group_objects, parse_properties, skip_element};
 
 pub(super) fn parse_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
     let mut reader = Reader::from_str(xml);
@@ -28,7 +28,7 @@ pub(super) fn parse_str(xml: &str) -> Result<TiledTileset, TiledParseError> {
             Ok(Event::Eof) => {
                 return Err(TiledParseError::MissingField(
                     "<tileset> element".to_string(),
-                ))
+                ));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -72,7 +72,7 @@ fn parse_element_contents(
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <tileset>".to_string(),
-                ))
+                ));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -218,13 +218,13 @@ fn parse_tile(
                 _ => skip_element(reader)?,
             },
             Ok(Event::Empty(ref element)) if element.name().as_ref() == "image" => {
-                return Err(image_collection_error())
+                return Err(image_collection_error());
             }
             Ok(Event::End(ref element)) if element.name().as_ref() == "tile" => break,
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <tile>".to_string(),
-                ))
+                ));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -258,7 +258,7 @@ fn parse_animation(reader: &mut Reader<&[u8]>) -> Result<Vec<TileAnimationFrame>
             Ok(Event::Eof) => {
                 return Err(TiledParseError::Xml(
                     "unexpected end of file inside <animation>".to_string(),
-                ))
+                ));
             }
             Err(error) => return Err(TiledParseError::Xml(error.to_string())),
             _ => {}
@@ -310,7 +310,7 @@ fn parse_tile_attributes(start: &BytesStart<'_>) -> Result<(u32, Option<String>)
                 return Err(TiledParseError::InvalidValue {
                     field: "tile.type".to_string(),
                     value: value.to_string(),
-                })
+                });
             }
             _ => {}
         }

@@ -60,12 +60,16 @@ enabled = []
     .unwrap();
     let core_service = support::import_service(without_aseprite.path(), target.clone(), &[]);
     let core_catalog = core_service.catalog_snapshot().unwrap();
-    assert!(core_catalog
-        .default_binding_for_source(Path::new("hero.ase"))
-        .is_err());
-    assert!(core_catalog
-        .default_binding_for_source(Path::new("hero.aseprite"))
-        .is_err());
+    assert!(
+        core_catalog
+            .default_binding_for_source(Path::new("hero.ase"))
+            .is_err()
+    );
+    assert!(
+        core_catalog
+            .default_binding_for_source(Path::new("hero.aseprite"))
+            .is_err()
+    );
 
     let with_aseprite = tempfile::tempdir().unwrap();
     std::fs::write(

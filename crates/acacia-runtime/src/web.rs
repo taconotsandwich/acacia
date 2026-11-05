@@ -14,16 +14,16 @@ pub(crate) mod testing;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
-#[cfg(feature = "scripting")]
-use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 use crate::{
+    RuntimeConfig, RuntimeError,
     asset_data::mount_asset_data_web,
     logging::init_logging,
     plugins,
     project_time::configure_fixed_timestep,
     world_boot::{apply_project_renderer_merge, load_startup_node_bytes},
-    RuntimeConfig, RuntimeError,
 };
+#[cfg(feature = "scripting")]
+use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 
 use boot_data::load_web_boot_data;
 #[cfg(feature = "scripting")]

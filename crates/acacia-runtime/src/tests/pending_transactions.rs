@@ -58,12 +58,16 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     assert_eq!(report.attached, 0);
     assert_eq!(report.failed, 1);
     assert_eq!(report.failed_details.len(), 1);
-    assert!(!world
-        .resource::<acacia_scripting_core::ManagedScriptStore>()
-        .contains(entity, type_id));
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        !world
+            .resource::<acacia_scripting_core::ManagedScriptStore>()
+            .contains(entity, type_id)
+    );
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -173,9 +177,11 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     assert!(result.is_err());
     assert_eq!(FREE_CALLS.load(Ordering::SeqCst), 1);
     assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut world);
 }
@@ -243,9 +249,11 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     assert!(result.is_err());
     assert_eq!(FREE_CALLS.load(Ordering::SeqCst), 1);
     assert!(acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(&world));
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 
     acacia_scripting_core::managed_dispatch::reset_managed_dispatch_after_play_exit(&mut world);
 }

@@ -268,9 +268,11 @@ fn attach_pending_managed_scripts_reports_unregistered_zero_created_as_missing_f
             "Game.Scripts.Spawned on entity {entity_bits:#x}: no registered managed script factory"
         )]
     );
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -301,9 +303,11 @@ fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
             "Game.Scripts.ServerState on entity {entity_bits:#x}: managed scripting runtime is unavailable"
         )]
     );
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -410,7 +414,9 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
             "Game.Scripts.Spawned on entity {entity_bits:#x}: AlreadyExists: entity already has a script of this type"
         )]
     );
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }

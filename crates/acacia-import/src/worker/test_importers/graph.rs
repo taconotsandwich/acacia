@@ -1,6 +1,6 @@
 use acacia_graph::{
-    descriptor, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
-    GraphDocument,
+    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
+    descriptor,
 };
 
 pub(crate) struct EditorGraphCompiler;

@@ -7,7 +7,7 @@ use acacia_asset::{
 };
 
 use super::{
-    source_metadata, PACKAGE_AGGREGATE_ORDER, PACKAGE_DEPENDENCY_CHAIN, PACKAGE_DEPENDENCY_CYCLE,
+    PACKAGE_AGGREGATE_ORDER, PACKAGE_DEPENDENCY_CHAIN, PACKAGE_DEPENDENCY_CYCLE, source_metadata,
 };
 
 fn dependency_analysis(

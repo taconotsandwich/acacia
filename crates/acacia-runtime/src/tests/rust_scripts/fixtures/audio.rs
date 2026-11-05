@@ -1,11 +1,11 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
     AudioClip, AudioClock, AudioConfig, AudioEvents, AudioMixer, AudioNotice, AudioState,
     BeatClock, BusId, DspEffectConfig, PlayOptions,
 };
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{ScriptCtx, Update, script};
 
 static BEATS: AtomicUsize = AtomicUsize::new(0);
 static STARTS: AtomicUsize = AtomicUsize::new(0);

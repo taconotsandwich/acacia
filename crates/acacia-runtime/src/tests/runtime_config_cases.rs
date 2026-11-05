@@ -25,7 +25,8 @@ fn persistence_protection_requires_configured_secret() {
 #[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_accepts_env_secret() {
-    std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret") };
     let config = RuntimeConfig {
         persistence_encryption: "aes-256-gcm".to_string(),
         persistence_integrity: "hmac-sha256".to_string(),
@@ -35,7 +36,8 @@ fn persistence_protection_accepts_env_secret() {
 
     let protection = persistence_protection_from_config(&config).unwrap();
     assert!(protection.is_some());
-    std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY") };
 }
 
 #[cfg(feature = "acacia-persistence")]

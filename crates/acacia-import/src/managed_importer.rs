@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
-    hash_bytes, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportOutput, ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
-    ImporterSettingsSchema, Sha256Digest,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
+    ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -290,7 +290,9 @@ impl Bootstrap {
         let mut bytes = vec![0; size as usize];
         // SAFETY: `bytes` holds exactly `size` writable bytes.
         if unsafe { (self.read_error)(bytes.as_mut_ptr(), size) } != size {
-            return format!("the managed bootstrap failed with code {code}; its message changed while it was read");
+            return format!(
+                "the managed bootstrap failed with code {code}; its message changed while it was read"
+            );
         }
         String::from_utf8_lossy(&bytes).into_owned()
     }

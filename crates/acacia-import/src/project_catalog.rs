@@ -8,13 +8,13 @@ use acacia_import_protocol::{
 };
 use acacia_project::{
     manifest::{ManifestError, ProjectManifest},
-    native_plugins::{prepare_host_importer_artifacts, NativePluginError},
+    native_plugins::{NativePluginError, prepare_host_importer_artifacts},
 };
 
 use crate::pipeline::failure::project_failure;
 use crate::project_service::ImportPreparationControl;
 use crate::registry::ImporterRegistry;
-use crate::worker::{resolve_worker_executable, validate_worker_executable, WorkerStartupError};
+use crate::worker::{WorkerStartupError, resolve_worker_executable, validate_worker_executable};
 
 pub use acacia_project::native_plugins::HostPluginRole;
 

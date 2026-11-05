@@ -6,7 +6,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{
-    emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
+    TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets,
 };
 use acacia_import_support::compression::InputColorSpace;
 

@@ -52,7 +52,7 @@ pub fn dispatch_managed_test(world: &mut World, request: &str) -> Result<String,
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-extern "C" {
+unsafe extern "C" {
     #[wasm_bindgen(catch, js_namespace = globalThis, js_name = __acaciaManagedDispatchTests)]
     fn dispatch_browser(request: &str) -> Result<String, wasm_bindgen::JsValue>;
 }
@@ -126,7 +126,7 @@ fn resolve_dispatch(world: &World) -> Result<ManagedTestDispatchFn, String> {
             let _runtime = runtime;
             // This module exists only in project-tests builds; ordinary players
             // never acquire a link dependency on the generated test export.
-            extern "C" {
+            unsafe extern "C" {
                 fn managed_test_dispatch(
                     request: *const u8,
                     len: i32,

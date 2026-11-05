@@ -1,7 +1,7 @@
 use super::*;
 use crate::acaciadata_importer::AcaciaDataImporter;
 use acacia_graph::{
-    descriptor, GraphAuxiliaryOutput, GraphCompiler, GraphDiagnostic, GraphDocument,
+    GraphAuxiliaryOutput, GraphCompiler, GraphDiagnostic, GraphDocument, descriptor,
 };
 use std::sync::Arc;
 use tempfile::TempDir;

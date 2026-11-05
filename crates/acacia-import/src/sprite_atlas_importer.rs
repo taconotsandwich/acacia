@@ -31,18 +31,18 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_render2d::rect2::Rect2;
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
+use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 use image::RgbaImage;
 use serde::Deserialize;
 
 use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
+    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
 };
 use acacia_import_support::sprite_emit::{
-    emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
+    StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
 };
 use acacia_import_support::sprite_settings::{
     TextureColorSpace, TextureCompression, TextureFilter, TextureWrap,
@@ -392,11 +392,7 @@ fn alpha_bounds(rgba: &RgbaImage, w: u32, h: u32) -> Option<([u32; 2], [u32; 2])
         }
     }
     let _ = (w, h);
-    if any {
-        Some((min, max))
-    } else {
-        None
-    }
+    if any { Some((min, max)) } else { None }
 }
 
 fn resolve_sources(

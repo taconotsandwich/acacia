@@ -48,8 +48,10 @@ fn lighting_sources_publish_validated_typed_payloads() {
             source.replace("rgba16_float = [", "rgba16_float = [70000,"),
         )
         .unwrap();
-        assert!(AcaciaDataImporter::default()
-            .execute(&request, &mut ())
-            .is_err());
+        assert!(
+            AcaciaDataImporter::default()
+                .execute(&request, &mut ())
+                .is_err()
+        );
     }
 }

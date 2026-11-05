@@ -6,7 +6,7 @@ use crate::managed_scripts::play::detach::{
     collect_managed_detach_intents, detach_all_managed_scripts,
 };
 
-use super::{entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT};
+use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
 
 #[test]
 fn detach_all_intents_keep_registration_type_order() {

@@ -1,6 +1,6 @@
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_import::HostPluginRole;
-use acacia_ui_core::{compiled::CompiledNodeId, CompiledUiDocument};
+use acacia_ui_core::{CompiledUiDocument, compiled::CompiledNodeId};
 
 use crate::support;
 

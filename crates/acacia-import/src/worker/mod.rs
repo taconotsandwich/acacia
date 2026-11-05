@@ -30,7 +30,7 @@ pub(crate) use process_error::WorkerStartupError;
 pub use process_error::WorkerStartupError;
 
 #[cfg(feature = "import-worker")]
-pub use runtime::{run_stdio, WorkerProcessError};
+pub use runtime::{WorkerProcessError, run_stdio};
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "../tests/worker/mod.rs"]

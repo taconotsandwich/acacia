@@ -7,7 +7,7 @@ use acacia_asset::{
 };
 
 use super::{
-    source_metadata, PACKAGE_EDITOR_DEPENDENCY, PACKAGE_EDITOR_LIFECYCLE, PACKAGE_SELECTION_GRAPH,
+    PACKAGE_EDITOR_DEPENDENCY, PACKAGE_EDITOR_LIFECYCLE, PACKAGE_SELECTION_GRAPH, source_metadata,
 };
 
 pub(super) struct EditorDependencyImporter;

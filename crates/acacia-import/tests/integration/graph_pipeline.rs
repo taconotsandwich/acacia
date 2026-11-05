@@ -1,10 +1,10 @@
 use acacia_graph::{
-    descriptor, EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
-    GraphSourceDocument, GraphValue, NodeId, PortCapacity, PortDirection, PortId,
+    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
+    GraphSourceDocument, GraphValue, NodeId, PortCapacity, PortDirection, PortId, descriptor,
 };
-use acacia_graph_view::{decode_graph_view_asset, GraphViewNodeId};
+use acacia_graph_view::{GraphViewNodeId, decode_graph_view_asset};
 use acacia_shader::{
-    shader_graph_domain, ShaderGraphDescriptorKeys as Keys, SHADER_GRAPH_DOMAIN_VERSION,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
 };
 
 use crate::support;
@@ -146,9 +146,11 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     for id in node_ids {
         assert!(view.node(GraphViewNodeId::from_uuid(id.uuid())).is_some());
     }
-    assert!(!view_bytes
-        .windows(b"type = \"Graph\"".len())
-        .any(|window| window == b"type = \"Graph\""));
+    assert!(
+        !view_bytes
+            .windows(b"type = \"Graph\"".len())
+            .any(|window| window == b"type = \"Graph\"")
+    );
 }
 
 #[test]
@@ -168,9 +170,11 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
         .import_file(&source_path)
         .expect_err("missing package compiler must be explicit");
 
-    assert!(error
-        .to_string()
-        .contains("no Graph compiler is registered"));
+    assert!(
+        error
+            .to_string()
+            .contains("no Graph compiler is registered")
+    );
     assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }
 
@@ -191,8 +195,10 @@ fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
         .import_file(&source_path)
         .expect_err("missing domain runtime compiler must be explicit");
 
-    assert!(error
-        .to_string()
-        .contains("no Graph compiler is registered"));
+    assert!(
+        error
+            .to_string()
+            .contains("no Graph compiler is registered")
+    );
     assert!(service.begin().unwrap().registry().all_entries().is_empty());
 }

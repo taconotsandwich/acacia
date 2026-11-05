@@ -34,21 +34,21 @@ mod wiring {
     #[cfg(feature = "scripting")]
     use acacia_script_rs::ForeignClaim;
     use acacia_script_rs::{
-        attach_pending_native_scripts, install_declared_script_nodes,
-        install_native_script_activity_observer, install_native_script_teardown_observer,
-        native_script_fixed_update_key, native_script_late_update_key, native_script_update_key,
-        register_linked_native, register_script_components, resolve_script_access,
-        run_native_fixed_update, run_native_late_update, run_native_update, EventAccessRegistry,
-        ForeignClaimTable, NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
-        NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE,
+        EventAccessRegistry, ForeignClaimTable, NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
+        NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE, NativeDataRegistry,
+        NativeScriptRegistry, ResourceAccessRegistry, attach_pending_native_scripts,
+        install_declared_script_nodes, install_native_script_activity_observer,
+        install_native_script_teardown_observer, native_script_fixed_update_key,
+        native_script_late_update_key, native_script_update_key, register_linked_native,
+        register_script_components, resolve_script_access, run_native_fixed_update,
+        run_native_late_update, run_native_update,
     };
+    #[cfg(feature = "scripting")]
+    use acacia_scripting_core::ScriptTypeMap;
     use acacia_scripting_core::schedule_sets::{
         NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
     };
-    use acacia_scripting_core::time::{install_script_time, TimeResource};
-    #[cfg(feature = "scripting")]
-    use acacia_scripting_core::ScriptTypeMap;
+    use acacia_scripting_core::time::{TimeResource, install_script_time};
     use acacia_scripting_core::{NativeScriptClaims, ScriptReferenceFieldRegistry};
 
     /// Install-once guard and shared owner of the host-side registry.

@@ -2,9 +2,9 @@ use acacia_app::MinimalPlugins;
 use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldAccess;
 use acacia_loader::{
-    catalog::TomlCatalog, AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader,
+    AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader, catalog::TomlCatalog,
 };
-use acacia_script_rs::{script, Awake, ScriptCtx, ScriptSeams, Start, Update};
+use acacia_script_rs::{Awake, ScriptCtx, ScriptSeams, Start, Update, script};
 
 #[script]
 #[derive(Clone, Default)]

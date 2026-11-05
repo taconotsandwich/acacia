@@ -6,11 +6,11 @@ use acacia_scripting_core::{
 };
 
 use crate::managed_scripts::play::reload::{
-    collect_managed_reload_intents, detach_managed_scripts_for_reload,
-    install_reload_pending_fields, stage_managed_scripts_for_reload, ManagedReloadIntent,
+    ManagedReloadIntent, collect_managed_reload_intents, detach_managed_scripts_for_reload,
+    install_reload_pending_fields, stage_managed_scripts_for_reload,
 };
 
-use super::{entity_bits, install_test_dispatch, replace_before_dispatch_scope, SCOPE_REPLACEMENT};
+use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
 use acacia_ecs::IncludeInactive;
 
 #[test]
@@ -19,9 +19,11 @@ fn reload_staging_is_empty_without_live_scripts() {
     world.insert_resource(ScriptTypeMap::new());
     world.insert_resource(ManagedScriptStore::new());
 
-    assert!(stage_managed_scripts_for_reload(&mut world)
-        .expect("empty reload staging")
-        .is_empty());
+    assert!(
+        stage_managed_scripts_for_reload(&mut world)
+            .expect("empty reload staging")
+            .is_empty()
+    );
     let mut pending_count = 0;
     world.for_each_component::<PendingScriptFields>(IncludeInactive, |_, _| pending_count += 1);
     assert_eq!(pending_count, 0);
@@ -128,9 +130,11 @@ fn reload_staging_rejects_live_unregistered_storage() {
         Err(error) => error,
     };
     assert!(error.contains("is not registered"));
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type_id));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type_id)
+    );
 }
 
 #[test]

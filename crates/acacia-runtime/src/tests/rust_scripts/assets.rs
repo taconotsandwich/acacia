@@ -3,7 +3,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
-use acacia_script_rs::{script, AssetHandle, ScriptCtx, ScriptSeams, Start, Update};
+use acacia_script_rs::{AssetHandle, ScriptCtx, ScriptSeams, Start, Update, script};
 use acacia_scripting_core::PendingScriptFields;
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};

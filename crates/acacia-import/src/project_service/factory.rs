@@ -8,11 +8,11 @@ use acacia_import_protocol::{
     ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime,
 };
 
-use super::action_cache::resolve_project_action_cache;
 use super::ImportPreparationControl;
+use super::action_cache::resolve_project_action_cache;
 use crate::action_cache::ActionCacheTransport;
 use crate::pipeline::failure::project_failure;
-use crate::project_catalog::{project_importer_registry, HostPluginRole};
+use crate::project_catalog::{HostPluginRole, project_importer_registry};
 use crate::registry::ImporterRegistry;
 #[cfg(feature = "import-worker-fixtures")]
 use crate::worker::WorkerPoolConfig;

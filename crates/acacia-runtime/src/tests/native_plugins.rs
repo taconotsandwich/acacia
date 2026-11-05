@@ -59,13 +59,15 @@ unsafe extern "C" fn mock_register(
     path_ptr: *const u8,
     path_len: i32,
 ) {
-    let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
-        .unwrap()
-        .to_string();
-    let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
-        .unwrap()
-        .to_string();
-    PLUGIN_REGISTER_LOG.lock().unwrap().push((name, path));
+    unsafe {
+        let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+            .unwrap()
+            .to_string();
+        let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
+            .unwrap()
+            .to_string();
+        PLUGIN_REGISTER_LOG.lock().unwrap().push((name, path));
+    }
 }
 
 #[test]

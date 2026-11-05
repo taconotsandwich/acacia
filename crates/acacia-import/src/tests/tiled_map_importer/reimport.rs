@@ -1,6 +1,6 @@
 use super::*;
 
-use super::support::{make_temp_dir, write_solid_png, TMJ_TWO_TILE_LAYERS};
+use super::support::{TMJ_TWO_TILE_LAYERS, make_temp_dir, write_solid_png};
 
 // -----------------------------------------------------------------------
 // Test 7: No-op reimport is silent when nothing changed

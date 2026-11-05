@@ -54,7 +54,7 @@ pub(crate) fn parse_object_empty(
                 return Err(TiledParseError::InvalidValue {
                     field: "object.type".to_string(),
                     value: val.to_string(),
-                })
+                });
             }
             "x" => x = parse_f64("object.x", &val)?,
             "y" => y = parse_f64("object.y", &val)?,
@@ -117,7 +117,7 @@ pub(crate) fn parse_object(
                 return Err(TiledParseError::InvalidValue {
                     field: "object.type".to_string(),
                     value: val.to_string(),
-                })
+                });
             }
             "x" => x = parse_f64("object.x", &val)?,
             "y" => y = parse_f64("object.y", &val)?,
@@ -335,7 +335,7 @@ fn parse_property_attrs(
                 return Err(TiledParseError::InvalidValue {
                     field: "property.type".to_string(),
                     value: other.to_string(),
-                })
+                });
             }
         };
 

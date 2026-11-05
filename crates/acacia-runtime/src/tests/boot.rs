@@ -51,10 +51,11 @@ fn production_boot_prepares_and_shuts_down_application_services() {
     let cleanup = std::sync::Arc::clone(&shutdowns);
     let mut app = build_app(AppBoot::at(directory.path()).prepare(|app, info| {
         assert_eq!(info.data_dir, directory.path());
-        assert!(app
-            .world
-            .get_resource::<acacia_loader::AssetServer>()
-            .is_some());
+        assert!(
+            app.world
+                .get_resource::<acacia_loader::AssetServer>()
+                .is_some()
+        );
         preparation.set(true);
         app.add_shutdown_hook("application-service", move |_| {
             cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);

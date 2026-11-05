@@ -1,10 +1,11 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader,
-    PacketStatus, PacketView, ScriptDispatchControl, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchControl,
 };
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
@@ -283,12 +284,16 @@ fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure(
     assert_eq!(store.get(second, type_b).unwrap().slot().gc_handle, 999);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(OBSERVED.lock().unwrap().is_empty());
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(first)
-        .is_some());
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(second)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(first)
+            .is_some()
+    );
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(second)
+            .is_some()
+    );
 }
 
 #[test]
@@ -309,9 +314,11 @@ fn pending_batch_rolls_back_storage_and_handles_after_lifecycle_panic() {
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -332,9 +339,11 @@ fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
     assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }
 
 /// A native component a script can require, added by the node registry.
@@ -390,9 +399,11 @@ fn runtime_attach_adds_a_missing_required_script() {
     let store = world.resource::<ManagedScriptStore>();
     assert!(store.contains(entity, a));
     assert!(store.contains(entity, b));
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_none()
+    );
 }
 
 #[test]
@@ -445,7 +456,9 @@ fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
         report.failed_details
     );
     assert!(OBSERVED.lock().unwrap().is_empty());
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_some()
+    );
 }

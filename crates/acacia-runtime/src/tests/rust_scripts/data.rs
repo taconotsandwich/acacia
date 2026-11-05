@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, ScriptTypeId};
 
 use super::fixtures::SETTINGS;
-use crate::rust_scripts::{wiring, NativeScriptHost};
+use crate::rust_scripts::{NativeScriptHost, wiring};
 
 /// A build that registers `#[data]` types and no scripts still publishes its
 /// data registry for editor inspection, and installs no script scheduling at

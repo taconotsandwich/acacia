@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_fs::{walk_files, SymlinkPolicy, WalkOptions};
+use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::project_failure;
 use super::ImportPipeline;
+use super::failure::project_failure;
 
 impl ImportPipeline {
     pub(super) fn discover_importable_files(&self) -> Result<Vec<PathBuf>, ImportFailure> {

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio::stream::imported::{parse_imported_audio, ImportedAudioBytes};
+use acacia_audio::stream::imported::{ImportedAudioBytes, parse_imported_audio};
 use acacia_core::AssetId;
 
 const TONE_FLAC: &[u8] = include_bytes!(concat!(

@@ -27,9 +27,10 @@ fn retirement_wait_is_bounded_when_an_active_request_never_returns() {
     let pool = Arc::new(PoolShared::new(1));
     let retirement = pool.retirement();
     let started = Instant::now();
-    assert!(pool
-        .wait_for_retirements(started + Duration::from_millis(40))
-        .is_err());
+    assert!(
+        pool.wait_for_retirements(started + Duration::from_millis(40))
+            .is_err()
+    );
     assert!(started.elapsed() < Duration::from_secs(1));
     retirement.complete(Ok(()));
     pool.wait_for_retirements(Instant::now()).unwrap();

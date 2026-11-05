@@ -1,9 +1,9 @@
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{source_failure, FailingSource};
-use super::paths::source_path_from_registry_path;
 use super::ImportPipeline;
+use super::failure::{FailingSource, source_failure};
+use super::paths::source_path_from_registry_path;
 
 impl ImportPipeline {
     pub(crate) fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {

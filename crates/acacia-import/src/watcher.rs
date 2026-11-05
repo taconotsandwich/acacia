@@ -5,7 +5,7 @@ use std::{
 };
 
 use acacia_fs::watch::EventWatcher;
-pub use acacia_fs::watch::{notify as watch_notify, WatchBatch};
+pub use acacia_fs::watch::{WatchBatch, notify as watch_notify};
 
 pub struct AssetWatcher {
     watcher: Mutex<EventWatcher>,

@@ -46,21 +46,25 @@ fn retained_owner_can_suppress_an_otherwise_cyclic_group() {
 fn unresolved_claim_cycles_and_ambiguous_owners_are_rejected() {
     let cyclic_sources = [source("a"), source("b")];
     let cyclic_claims = [vec![source("b")], vec![source("a")]];
-    assert!(retained_claim_roots(
-        &cyclic_sources,
-        &cyclic_claims,
-        Path::new("/project"),
-        &ImportTarget::default()
-    )
-    .is_err());
+    assert!(
+        retained_claim_roots(
+            &cyclic_sources,
+            &cyclic_claims,
+            Path::new("/project"),
+            &ImportTarget::default()
+        )
+        .is_err()
+    );
 
     let ambiguous_sources = [source("a"), source("b"), source("claimed")];
     let ambiguous_claims = [vec![source("claimed")], vec![source("claimed")], Vec::new()];
-    assert!(retained_claim_roots(
-        &ambiguous_sources,
-        &ambiguous_claims,
-        Path::new("/project"),
-        &ImportTarget::default()
-    )
-    .is_err());
+    assert!(
+        retained_claim_roots(
+            &ambiguous_sources,
+            &ambiguous_claims,
+            Path::new("/project"),
+            &ImportTarget::default()
+        )
+        .is_err()
+    );
 }

@@ -15,12 +15,12 @@ use acacia_tilemap::tileset::{
 use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
-use crate::tiled_tileset::{resolve_image_dimensions, TileDef, TiledTileset};
+use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
 use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
+    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
 };
-use acacia_import_support::sprite_emit::{encode_stored, StoredSpriteCommon};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 #[derive(Debug, Clone)]

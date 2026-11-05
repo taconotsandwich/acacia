@@ -1,14 +1,13 @@
+use super::ManagedScriptAttachReport;
 use super::entries::{
-    collect_finalized_script_references, consume_pending_script_records, PendingManagedScriptEntry,
+    PendingManagedScriptEntry, collect_finalized_script_references, consume_pending_script_records,
 };
 use super::response::{
-    acacia_last_error_detail, classify_pending_script_omission, pending_script_attach_keys,
-    record_pending_script_attach_failures, take_pending_script_key,
+    MANAGED_PLAY_RESPONSE_RECORD_SIZE, ManagedPlayResponseGuard, PendingScriptAttachKey,
+    PendingScriptOmission, acacia_last_error_detail, classify_pending_script_omission,
+    pending_script_attach_keys, record_pending_script_attach_failures, take_pending_script_key,
     validate_managed_play_response_records, validate_managed_play_response_shape,
-    ManagedPlayResponseGuard, PendingScriptAttachKey, PendingScriptOmission,
-    MANAGED_PLAY_RESPONSE_RECORD_SIZE,
 };
-use super::ManagedScriptAttachReport;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) struct ManagedScriptAttachScopeResult {

@@ -4,8 +4,8 @@ use acacia_asset::{AssetRegistryError, ImporterBinding, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{source_failure, FailingSource};
 use super::ImportPipeline;
+use super::failure::{FailingSource, source_failure};
 
 impl ImportPipeline {
     pub(crate) fn configure_importer_settings(

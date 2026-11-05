@@ -70,9 +70,11 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     }
     let mut output = [0.0; 16];
     engine.render(&mut output, 8, 2, 48_000);
-    assert!(output
-        .iter()
-        .all(|sample| sample.is_finite() && *sample > 0.1 && *sample < 0.3));
+    assert!(
+        output
+            .iter()
+            .all(|sample| sample.is_finite() && *sample > 0.1 && *sample < 0.3)
+    );
     app.run_once();
     assert_eq!(script_fixture::script_audio_plugin_beats(), 1);
     drop(engine);

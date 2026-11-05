@@ -59,11 +59,13 @@ fn copied_fonts_are_validated_typed_and_keep_their_source_id() {
 #[cfg(feature = "acacia-ui")]
 #[test]
 fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
-    assert!(CopyImporter
-        .metadata()
-        .extensions
-        .iter()
-        .any(|ext| ext == "css"));
+    assert!(
+        CopyImporter
+            .metadata()
+            .extensions
+            .iter()
+            .any(|ext| ext == "css")
+    );
     let source_dir = tempfile::tempdir().unwrap();
     let output_dir = tempfile::tempdir().unwrap();
     let source = source_dir.path().join("theme.css");
@@ -95,11 +97,13 @@ fn linked_stylesheets_are_imported_with_the_runtime_loader_type() {
     let source = asset_dir.join("editor.css");
     let css = b"body { color: white; }";
     fs::write(&source, css).unwrap();
-    assert!(CopyImporter
-        .metadata()
-        .extensions
-        .iter()
-        .any(|extension| extension == "css"));
+    assert!(
+        CopyImporter
+            .metadata()
+            .extensions
+            .iter()
+            .any(|extension| extension == "css")
+    );
     let ctx = make_ctx(&cache_dir, &source);
     let result = CopyImporter.execute(&ctx, &mut ()).unwrap();
     assert_eq!(

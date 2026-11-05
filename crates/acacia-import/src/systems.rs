@@ -9,11 +9,11 @@ use crate::pipeline::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions,
     ImportOutcome,
 };
-use crate::watcher::{watch_notify, AssetWatcher};
+use crate::watcher::{AssetWatcher, watch_notify};
 use crate::{ImportFailure, ProjectImportService};
 use watch_notify::{
-    event::{ModifyKind, RenameMode},
     EventKind,
+    event::{ModifyKind, RenameMode},
 };
 
 /// System that polls the `AssetWatcher` for filesystem events and triggers

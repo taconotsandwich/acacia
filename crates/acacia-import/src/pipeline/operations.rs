@@ -6,11 +6,11 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 
 use super::execution::ImportExecution;
 use super::failure::{
-    action_failure, inputs_changed_failure, project_failure, source_failure, FailingSource,
+    FailingSource, action_failure, inputs_changed_failure, project_failure, source_failure,
 };
 use super::planning::PlannedImport;
 use super::publication::artifact_change;
-use super::resolution::{prune_stale_subassets, PendingImportExecution};
+use super::resolution::{PendingImportExecution, prune_stale_subassets};
 use super::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter,
     ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline,

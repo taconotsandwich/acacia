@@ -5,7 +5,7 @@ use acacia_asset::{AssetKey, ImportManifest, ImportTarget};
 use acacia_core::{AssetId, DependencyGraph, DependencyGraphError};
 use acacia_import_protocol::ImportFailure;
 
-use super::{planning_failure, project_source_key, Candidate, ImportBatchPlan};
+use super::{Candidate, ImportBatchPlan, planning_failure, project_source_key};
 
 pub(super) fn build_batch_plan(
     mut candidates: Vec<Candidate>,

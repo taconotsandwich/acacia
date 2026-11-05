@@ -90,11 +90,13 @@ fn extensions_include_the_owned_image_formats() {
 
 #[test]
 fn animated_gif_sources_are_not_owned_by_the_image_importer() {
-    assert!(!ImageImporter
-        .metadata()
-        .extensions
-        .iter()
-        .any(|extension| extension == "gif"));
+    assert!(
+        !ImageImporter
+            .metadata()
+            .extensions
+            .iter()
+            .any(|extension| extension == "gif")
+    );
 }
 
 #[test]

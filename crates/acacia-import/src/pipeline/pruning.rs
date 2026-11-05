@@ -3,8 +3,8 @@ use std::path::Path;
 use acacia_asset::AssetRegistryError;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{source_failure, FailingSource};
 use super::ImportPipeline;
+use super::failure::{FailingSource, source_failure};
 
 impl ImportPipeline {
     // Only a full successful discovery authorizes reconciliation. A disabled

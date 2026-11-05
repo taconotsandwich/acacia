@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_video::{
     BackendId, BackendRegistry, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,

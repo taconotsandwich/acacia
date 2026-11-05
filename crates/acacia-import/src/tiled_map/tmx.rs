@@ -314,7 +314,7 @@ fn parse_tmx_data(
         enc => {
             return Err(TiledParseError::Unsupported(format!(
                 "data encoding: {enc}"
-            )))
+            )));
         }
     }
 

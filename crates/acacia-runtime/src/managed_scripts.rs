@@ -6,7 +6,7 @@ mod coreclr;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod input_handlers;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub use input_handlers::{managed_input_handlers, InputHandlerInfo};
+pub use input_handlers::{InputHandlerInfo, managed_input_handlers};
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
 mod testing;
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
@@ -31,15 +31,15 @@ pub(crate) mod test_support;
 pub use play::teardown_managed_play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
-    abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
-    ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
+    ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play,
+    managed_play_is_loaded, reload_managed_play, setup_managed_play,
 };
 #[cfg(feature = "scripting")]
 #[allow(unused_imports)]
 pub(crate) use play::{
-    activate_managed_play_generation, begin_managed_play_session,
-    cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,
+    begin_managed_play_session, cancel_managed_play_session_start,
+    register_packaged_managed_play_shutdown,
 };
 
 #[cfg(feature = "scripting")]

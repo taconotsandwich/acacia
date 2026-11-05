@@ -57,12 +57,16 @@ fn applies_changes_for_every_recorded_artifact_path() {
 
     let reloads = server.drain_reload_requests();
     assert_eq!(reloads.len(), 2);
-    assert!(reloads
-        .iter()
-        .any(|reload| reload.asset_id == added_id && reload.new_bytes == b"added"));
-    assert!(reloads
-        .iter()
-        .any(|reload| reload.asset_id == updated_id && reload.new_bytes == b"updated"));
+    assert!(
+        reloads
+            .iter()
+            .any(|reload| reload.asset_id == added_id && reload.new_bytes == b"added")
+    );
+    assert!(
+        reloads
+            .iter()
+            .any(|reload| reload.asset_id == updated_id && reload.new_bytes == b"updated")
+    );
     assert_eq!(removed_handle.state(), HandleState::Missing);
 
     std::fs::remove_dir_all(test_dir).ok();

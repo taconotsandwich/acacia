@@ -5,7 +5,7 @@
 //! cursor the game asks its window for is held there too, for the host to
 //! show over the surface.
 
-use acacia_app::{plugin::Plugin, App};
+use acacia_app::{App, plugin::Plugin};
 use acacia_ecs::{Resource, World};
 
 /// The surface an offscreen player's host presents its frames on: its size in
@@ -81,7 +81,7 @@ fn begin_screen_frame(world: &mut World) {
         .is_some_and(|reported| std::mem::take(&mut reported.resize_pending));
     #[cfg(feature = "internal-window")]
     {
-        use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
+        use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
         if let Some(state) = world.get_resource_mut::<WindowState>() {
             state.resized = resized;
         }
@@ -116,8 +116,8 @@ fn report(world: &mut World, screen: OffscreenScreen, resized: bool, focus_chang
 #[cfg(feature = "internal-window")]
 fn report_window(world: &mut World, screen: OffscreenScreen, resized: bool, focus_changed: bool) {
     use acacia_window::{
-        CurrentRenderWindow, WindowCommands, WindowEventKind, WindowEvents, WindowInputFrames,
-        WindowState, Windows, PRIMARY_WINDOW_ID,
+        CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowCommands, WindowEventKind, WindowEvents,
+        WindowInputFrames, WindowState, Windows,
     };
 
     if world.get_resource::<WindowState>().is_none() {
@@ -185,8 +185,8 @@ impl Resource for IgnoredWindowCommands {}
 #[cfg(feature = "internal-window")]
 fn take_window_commands(world: &mut World) {
     use acacia_window::{
-        WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
-        WindowEventKind, WindowEvents, PRIMARY_WINDOW_ID,
+        PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
+        WindowCommands, WindowEventKind, WindowEvents,
     };
 
     let queued = world
@@ -254,7 +254,7 @@ fn hold_pointer(
     id: acacia_window::WindowId,
     command: &acacia_window::WindowCommand,
 ) {
-    use acacia_window::{PointerCapabilities, WindowState, Windows, PRIMARY_WINDOW_ID};
+    use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowState, Windows};
 
     let Some(operation) = command.pointer_operation() else {
         return;

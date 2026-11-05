@@ -2,9 +2,9 @@ use std::fs;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
+use acacia_tilemap::RectInt;
 use acacia_tilemap::tile_data::{TileCell, TileData};
 use acacia_tilemap::tilemap::Projection;
-use acacia_tilemap::RectInt;
 use glam::IVec2;
 
 use crate::tiled_map::{Layer, Orientation, TileLayer, TiledMap};

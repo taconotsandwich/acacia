@@ -301,10 +301,12 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
         assert!(scripts_dir.path().join("field_map.bin").is_file());
         assert!(scripts_dir.path().join("behavior_manifest.json").is_file());
         assert!(scripts_dir.path().join("data_manifest.json").is_file());
-        assert!(scripts_dir
-            .path()
-            .join("descriptor_manifest.json")
-            .is_file());
+        assert!(
+            scripts_dir
+                .path()
+                .join("descriptor_manifest.json")
+                .is_file()
+        );
         scripts_dir
     })
 }

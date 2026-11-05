@@ -7,9 +7,9 @@
 //! wait gets at most the idle timeout, so only a transfer that stalls times
 //! out.
 
+use ureq::Timeout;
 use ureq::unversioned::transport::time::Duration;
 use ureq::unversioned::transport::{Buffers, ConnectionDetails, Connector, NextTimeout, Transport};
-use ureq::Timeout;
 
 /// Wraps each transport the connectors before it in the chain produce.
 #[derive(Debug)]

@@ -12,7 +12,7 @@ use acacia_video::{BackendRegistry, DecodeBackend, DecodeInterrupt, DecodeReques
 use acacia_video_ffmpeg::{SourceInspection, SourceVideoProfile, TranscodeOptions};
 
 use crate::video_import_settings::{
-    decode_video_settings, video_import_settings_schema, VideoImportMode, VideoValidation,
+    VideoImportMode, VideoValidation, decode_video_settings, video_import_settings_schema,
 };
 
 const _: () = assert!(

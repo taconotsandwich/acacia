@@ -1,20 +1,20 @@
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    hash_file, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportProgressUpdate,
-    ImportTarget, ImportValidateSettingsRequest, ImporterActionIdentity, ImporterCatalog,
-    ImporterImplementation, ImporterRequest, ImporterSettings,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportProgressUpdate, ImportTarget,
+    ImportValidateSettingsRequest, ImporterActionIdentity, ImporterCatalog, ImporterImplementation,
+    ImporterRequest, ImporterSettings, hash_file,
 };
 use acacia_import_protocol::{
-    read_worker_frame, read_worker_hello, write_coordinator_frame, write_worker_frame,
     CoordinatorFrame, ImporterInvocation, SessionToken, WorkerFrame, WorkerInitialization,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_worker_frame,
 };
 
 use super::{
-    invoke_protocol, InvocationError, InvocationEvent, ProcessRetirement, WorkerProcess,
-    WorkerStartupError, WorkerTransportError, WORKER_SESSION_TOKEN_ENV,
+    InvocationError, InvocationEvent, ProcessRetirement, WORKER_SESSION_TOKEN_ENV, WorkerProcess,
+    WorkerStartupError, WorkerTransportError, invoke_protocol,
 };
 use crate::test_support::fixture_worker_path;
 

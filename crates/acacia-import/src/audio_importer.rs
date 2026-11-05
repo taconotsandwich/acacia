@@ -7,7 +7,7 @@ use acacia_asset::{
     ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_audio::stream::imported::write_imported_audio_header;
-use acacia_audio::stream::probe::{probe, AudioProbe};
+use acacia_audio::stream::probe::{AudioProbe, probe};
 use acacia_audio::{AudioClipLoadType, AudioCodec};
 use serde::Deserialize;
 

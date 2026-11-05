@@ -32,9 +32,11 @@ fn public_catalog_is_case_normalized_strict_and_atomic() {
             .importer_id(),
         "copy"
     );
-    assert!(catalog
-        .default_binding_for_source(std::path::Path::new("assets/example.unknown"))
-        .is_err());
+    assert!(
+        catalog
+            .default_binding_for_source(std::path::Path::new("assets/example.unknown"))
+            .is_err()
+    );
 
     assert!(matches!(
         ImporterCatalog::new(vec![

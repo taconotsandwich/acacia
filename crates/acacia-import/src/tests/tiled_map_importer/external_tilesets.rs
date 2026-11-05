@@ -205,23 +205,28 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     let result = TiledMapImporter
         .execute(&ctx, &mut ())
         .expect("import external-only TMX");
-    assert!(result
-        .outputs
-        .iter()
-        .any(|output| output.type_name == "acacia.tilemap.tileset"));
-    assert!(result
-        .outputs
-        .iter()
-        .any(|output| output.type_name == "acacia.tilemap.tiledata"));
+    assert!(
+        result
+            .outputs
+            .iter()
+            .any(|output| output.type_name == "acacia.tilemap.tileset")
+    );
+    assert!(
+        result
+            .outputs
+            .iter()
+            .any(|output| output.type_name == "acacia.tilemap.tiledata")
+    );
     let node = emitted_node(&result);
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("tilemap key")
         .descriptor_id()
         .to_string();
-    assert!(node
-        .nodes
-        .iter()
-        .any(|node| node.components.contains_key(&tilemap_key)));
+    assert!(
+        node.nodes
+            .iter()
+            .any(|node| node.components.contains_key(&tilemap_key))
+    );
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

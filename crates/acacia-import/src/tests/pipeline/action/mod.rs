@@ -111,9 +111,11 @@ fn existing_inputs_must_be_regular_files() {
 
     let additional_error = materialize_source_input(&socket, &asset_root)
         .expect_err("socket cannot be an additional source");
-    assert!(additional_error
-        .to_string()
-        .contains("must be a regular file"));
+    assert!(
+        additional_error
+            .to_string()
+            .contains("must be a regular file")
+    );
 }
 
 #[test]

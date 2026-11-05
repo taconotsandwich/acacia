@@ -23,8 +23,8 @@ use acacia_ecs::{Entity, LocalTransform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
 use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_scripting_core::glam::Vec3;
 use acacia_scripting_core::PendingScriptFields;
+use acacia_scripting_core::glam::Vec3;
 
 use super::fixture_app;
 use super::fixtures::{self, BOUNCER, BUMPER, LANDED_GRAVITY_SCALE};

@@ -422,11 +422,13 @@ fn auto_transcodes_a_canonical_source_above_an_output_ceiling() {
     let inspection = inspect_output(&result);
     assert_eq!((inspection.width, inspection.height), (32, 32));
     assert!(inspection.codec.is_playable());
-    assert!(inspection
-        .audio
-        .expect("the soundtrack remains")
-        .codec
-        .is_playable());
+    assert!(
+        inspection
+            .audio
+            .expect("the soundtrack remains")
+            .codec
+            .is_playable()
+    );
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

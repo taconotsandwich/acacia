@@ -4,9 +4,9 @@ use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis,
-    ImportAnalyzeRequest, ImportAssetDependency, ImportManifest, ImportPrimaryInput,
-    ImportSourceInput, ImporterActionIdentity, ImporterCatalogEntry,
+    AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    ImportAssetDependency, ImportManifest, ImportPrimaryInput, ImportSourceInput,
+    ImporterActionIdentity, ImporterCatalogEntry, hash_file,
 };
 use acacia_core::AssetId;
 

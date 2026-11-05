@@ -28,9 +28,11 @@ fn strict_import_input_paths_reject_atlas_absolute_and_parent_paths() {
             ..AtlasSource::default()
         };
         let error = resolve_sources(&asset_root, &[source]).unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("must be a normalized asset-root-relative pattern"));
+        assert!(
+            error
+                .to_string()
+                .contains("must be a normalized asset-root-relative pattern")
+        );
     }
     fs::remove_dir_all(asset_root).ok();
 }

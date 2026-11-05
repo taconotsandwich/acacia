@@ -1,4 +1,4 @@
-use acacia_engine_packages::{cargo_features_for_package, package_spec, CargoFeatureContext};
+use acacia_engine_packages::{CargoFeatureContext, cargo_features_for_package, package_spec};
 
 pub(super) fn validate_engine_package_capabilities(
     engine_packages: &[String],
@@ -28,13 +28,13 @@ fn validate_engine_package_capabilities_with(
                     return Err(WorkerEnginePackageCapabilityError::MissingImportFeature {
                         package: package.clone(),
                         feature: (*feature).to_string(),
-                    })
+                    });
                 }
                 None => {
                     return Err(WorkerEnginePackageCapabilityError::UnmappedImportFeature {
                         package: package.clone(),
                         feature: (*feature).to_string(),
-                    })
+                    });
                 }
             }
         }

@@ -130,9 +130,11 @@ fn malformed_runtime_metadata_is_fatal_for_players() {
     boot_project_from_data_dir(&mut app, data_dir.path());
 
     let failure = app.world.resource::<StartupFailure>();
-    assert!(failure
-        .summary()
-        .contains("failed to load runtime metadata"));
+    assert!(
+        failure
+            .summary()
+            .contains("failed to load runtime metadata")
+    );
 }
 
 #[test]
@@ -164,9 +166,11 @@ fn malformed_project_settings_are_fatal_for_players() {
     boot_project_from_data_dir(&mut app, data_dir.path());
 
     let failure = app.world.resource::<StartupFailure>();
-    assert!(failure
-        .summary()
-        .contains("failed to load project settings"));
+    assert!(
+        failure
+            .summary()
+            .contains("failed to load project settings")
+    );
     assert!(failure.summary().contains("unknown.acaciadata"));
 }
 

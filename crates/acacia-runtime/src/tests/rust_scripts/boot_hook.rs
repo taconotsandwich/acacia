@@ -1,10 +1,10 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_scripting_core::PendingScriptFields;
 
 use crate::{
-    project_boot::boot_project, RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions,
+    RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions, project_boot::boot_project,
 };
 
 #[cfg(feature = "application")]
@@ -105,10 +105,11 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
             #[cfg(feature = "application")]
             assert_eq!(app.world.resource::<BootService>().0, 0);
             let entity = app.world.lookup_by_id(node_id).unwrap();
-            assert!(app
-                .world
-                .get_component::<PendingScriptFields>(entity)
-                .is_some());
+            assert!(
+                app.world
+                    .get_component::<PendingScriptFields>(entity)
+                    .is_some()
+            );
             app.world.get_component_mut::<Name>(entity).unwrap().0 =
                 "prepared before attach".to_owned();
             Ok(())
@@ -153,17 +154,20 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
             Some(&options),
         );
         let entity = app.world.lookup_by_id(node_id).unwrap();
-        assert!(app
-            .world
-            .get_component::<PendingScriptFields>(entity)
-            .is_some());
+        assert!(
+            app.world
+                .get_component::<PendingScriptFields>(entity)
+                .is_some()
+        );
         let prepared = crate::prepare_app_for_execution(app);
         if rejected {
-            assert!(prepared
-                .err()
-                .unwrap()
-                .to_string()
-                .contains("fixture mismatch"));
+            assert!(
+                prepared
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("fixture mismatch")
+            );
         } else {
             prepared.unwrap().shutdown().unwrap();
         }

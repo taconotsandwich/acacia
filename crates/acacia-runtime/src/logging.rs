@@ -8,7 +8,7 @@
     not(all(feature = "tracing-max-off", not(debug_assertions)))
 ))]
 macro_rules! with_boot_filter {
-    ($builder:expr) => {
+    ($builder:expr_2021) => {
         $builder.with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
@@ -144,7 +144,7 @@ mod web_console {
 /// `__android_log_write` call when the per-event writer is dropped.
 #[cfg(target_os = "android")]
 mod logcat {
-    use std::ffi::{c_char, c_int, CString};
+    use std::ffi::{CString, c_char, c_int};
     use std::io::{self, Write};
 
     use tracing_subscriber::fmt::MakeWriter;
@@ -154,7 +154,7 @@ mod logcat {
     const TAG: &[u8] = b"acacia\0";
 
     #[link(name = "log")]
-    extern "C" {
+    unsafe extern "C" {
         fn __android_log_write(prio: c_int, tag: *const c_char, text: *const c_char) -> c_int;
     }
 
