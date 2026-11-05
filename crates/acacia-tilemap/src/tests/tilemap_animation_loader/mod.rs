@@ -60,9 +60,11 @@ fn loader_rejects_non_binary_text_bytes() {
 fn loader_rejects_invalid_duration() {
     let mut invalid = stored();
     invalid.frames[0].duration = 0.0;
-    assert!(AnimationClipLoader
-        .load(&encode(&invalid), &mut LoadContext::new(AssetId::new()))
-        .is_err());
+    assert!(
+        AnimationClipLoader
+            .load(&encode(&invalid), &mut LoadContext::new(AssetId::new()))
+            .is_err()
+    );
 }
 
 #[test]

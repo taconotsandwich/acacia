@@ -22,8 +22,8 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
-    write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
-    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, MAX_LAYERS,
+    HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData,
+    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, write_heights_region,
 };
 use glam::UVec2;
 

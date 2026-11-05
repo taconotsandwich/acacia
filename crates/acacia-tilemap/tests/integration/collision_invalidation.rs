@@ -1,15 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
-use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, Projection, RectInt, TileCell, TileCollision, TileData,
-    TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
+    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
+    TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
+    generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -240,12 +241,14 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     assert_eq!(all_children(&world, entity).len(), 65);
     assert_eq!(before[&TilemapCollisionChunk { x: 0, y: 0 }].len(), 64);
     assert_eq!(before[&TilemapCollisionChunk { x: 1, y: 0 }].len(), 1);
-    assert!(all_children(&world, entity)
-        .into_iter()
-        .all(|child| matches!(
-            world.get_component::<Collider2D>(child).as_deref(),
-            Some(Collider2D::Polygon { .. })
-        )));
+    assert!(
+        all_children(&world, entity)
+            .into_iter()
+            .all(|child| matches!(
+                world.get_component::<Collider2D>(child).as_deref(),
+                Some(Collider2D::Polygon { .. })
+            ))
+    );
 
     world
         .get_component_mut::<Tilemap2D>(entity)

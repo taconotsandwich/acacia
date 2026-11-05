@@ -1,7 +1,7 @@
 use acacia_app::{App, Time};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{api::Extent3d, GpuDevice, TexturePool, TextureStore};
+use acacia_gpu::{GpuDevice, TexturePool, TextureStore, api::Extent3d};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
@@ -12,8 +12,8 @@ use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
 use glam::{Vec2, Vec3, Vec4};
 
 use super::sky_view::{set_output, spawn_light, sun};
-use crate::cloud_noise_upload::{upload_volume, CloudNoiseState};
-use crate::{cloud_render, VolumetricClouds};
+use crate::cloud_noise_upload::{CloudNoiseState, upload_volume};
+use crate::{VolumetricClouds, cloud_render};
 
 const SIZE: Extent3d = Extent3d {
     width: 1,

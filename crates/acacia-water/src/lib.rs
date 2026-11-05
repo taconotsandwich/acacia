@@ -35,11 +35,11 @@ pub mod surface;
 pub mod surfaces;
 
 #[cfg(feature = "runtime")]
-pub use buoyancy::{Buoyancy, FloatingBody, InvalidBuoyancy, WaterPush, MAX_BUOYANCY_RESOLUTION};
-pub use cascade::{WaveCascade, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
-pub use field::{WaveField, WaveFrame, CPU_RESOLUTION};
+pub use buoyancy::{Buoyancy, FloatingBody, InvalidBuoyancy, MAX_BUOYANCY_RESOLUTION, WaterPush};
+pub use cascade::{OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveCascade};
+pub use field::{CPU_RESOLUTION, WaveField, WaveFrame};
 #[cfg(feature = "physics-3d")]
-pub use float::{float_bodies, BUOYANCY_SET};
+pub use float::{BUOYANCY_SET, float_bodies};
 #[cfg(feature = "runtime")]
 pub use node_descriptor::{register_buoyancy_descriptor, register_water_surface_descriptor};
 #[cfg(feature = "runtime")]
@@ -47,11 +47,11 @@ pub use plugin::WaterPlugin;
 #[cfg(feature = "runtime")]
 pub use query::Water;
 pub use sample::{SurfaceWaves, WaterSample};
-pub use spectrum::{deep_water_frequency, WaveSpectrum, GRAVITY};
+pub use spectrum::{GRAVITY, WaveSpectrum, deep_water_frequency};
 #[cfg(feature = "runtime")]
 pub use surface::{InvalidWaterSurface, WaterKind, WaterSurface};
 #[cfg(feature = "runtime")]
-pub use surfaces::{update_water_surfaces, WaterSurfaces, WATER_SURFACES_SET};
+pub use surfaces::{WATER_SURFACES_SET, WaterSurfaces, update_water_surfaces};
 
 #[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/gpu_cascades.rs"]

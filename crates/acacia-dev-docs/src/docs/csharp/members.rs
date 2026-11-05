@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::model::{Item, ItemKind, Parameter, TypeFile};
-use crate::docs::{site_link, Anchors, Content, Entry, Language, Member, NameList, Section};
+use crate::docs::{Anchors, Content, Entry, Language, Member, NameList, Section, site_link};
 
 /// Public only because the source generator, the Weaver and the native layer reach
 /// them. A name missing here costs one extra page.

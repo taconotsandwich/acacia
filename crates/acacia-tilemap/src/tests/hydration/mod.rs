@@ -1,8 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
+use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec2;
 
 use crate::rect_int::RectInt;
@@ -91,9 +91,11 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     assert_eq!(m.cell_bounds(), rect(-1, 2, 2, 2));
     assert_eq!(m.tiles(), tiles);
     assert_eq!(m.get_tile(IVec2::new(0, 3)), TileCell::new(3));
-    assert!(world
-        .get_component::<TilemapHydrationState>(entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<TilemapHydrationState>(entity)
+            .is_some()
+    );
 }
 
 #[test]
@@ -133,9 +135,11 @@ fn no_op_when_tile_data_handle_is_unloaded() {
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert!(m.is_empty());
-    assert!(world
-        .get_component::<TilemapHydrationState>(entity)
-        .is_none());
+    assert!(
+        world
+            .get_component::<TilemapHydrationState>(entity)
+            .is_none()
+    );
 }
 
 #[test]

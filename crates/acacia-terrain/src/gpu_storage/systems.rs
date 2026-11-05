@@ -1,7 +1,7 @@
 use super::*;
 
-use acacia_render::feature::RenderFeature;
 use acacia_render::RenderPipeline;
+use acacia_render::feature::RenderFeature;
 
 use crate::render::TerrainGBufferFeature;
 

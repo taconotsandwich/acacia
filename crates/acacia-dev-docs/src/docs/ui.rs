@@ -6,19 +6,19 @@
 //! answer about one: what it does, and which other names it goes with.
 
 use acacia_ui_api::{
-    UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest, UiAuthoringMergeError,
-    UiAuthoringObligation, UiSelectionMode, SELECTION_MODE_ATTRIBUTE,
+    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
+    UiAuthoringMergeError, UiAuthoringObligation, UiSelectionMode,
 };
 use acacia_ui_compiler::assemble_authoring_manifest;
 use acacia_ui_core::compiled::CompiledBindingSurface;
 use acacia_ui_core::{
-    authored_element_is_void, authored_element_role, CompiledBindingTarget, UiAuthoredElementRole,
+    CompiledBindingTarget, UiAuthoredElementRole, authored_element_is_void, authored_element_role,
 };
 use acacia_ui_style::property::registry::{
-    descriptor_by_name, longhand_css_name, shorthand_longhands, UiDamage, UiPropertyDescriptor,
+    UiDamage, UiPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
 };
 
-use super::{site_link, Content, Entry, Language, NameList};
+use super::{Content, Entry, Language, NameList, site_link};
 
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
     let manifest = engine_manifest().map_err(|error| format!("UI authoring manifest: {error}"))?;
@@ -304,7 +304,7 @@ fn damage_text(damage: UiDamage) -> String {
     names.join(", ")
 }
 
-fn longhands_of(shorthand: &str) -> impl Iterator<Item = &'static str> {
+fn longhands_of(shorthand: &str) -> impl Iterator<Item = &'static str> + use<> {
     shorthand_longhands(shorthand)
         .into_iter()
         .filter_map(longhand_css_name)

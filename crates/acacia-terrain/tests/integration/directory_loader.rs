@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_terrain::{
-    HeightmapFormat, TerrainDirectoryLoader, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILES_DIR,
-    ACACIA_TERRAIN_TILE_STEM,
+    ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM, ACACIA_TERRAIN_TILES_DIR,
+    HeightmapFormat, TerrainDirectoryLoader,
 };
 use glam::UVec2;
 

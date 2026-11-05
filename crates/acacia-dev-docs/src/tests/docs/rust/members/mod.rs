@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::super::tests::{item, method, named_crate, no_generics};
 use super::*;

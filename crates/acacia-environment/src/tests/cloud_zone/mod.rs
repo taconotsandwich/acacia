@@ -6,8 +6,8 @@ use acacia_render::{CurrentRenderZones, ZonePoint};
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
 use glam::Vec3;
 
-use crate::cloud_zone::CloudCoverageOverride;
 use crate::VolumetricClouds;
+use crate::cloud_zone::CloudCoverageOverride;
 
 fn world(coverage: f32) -> (World, Entity) {
     let mut world = World::new();

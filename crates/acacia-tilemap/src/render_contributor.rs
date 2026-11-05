@@ -6,8 +6,8 @@ use acacia_render2d::{
 };
 use acacia_shader::ShaderVariantCache;
 
-use crate::frame_prep::{prepare_tilemap_frame, TilemapPreparedFrame};
-use crate::gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
+use crate::frame_prep::{TilemapPreparedFrame, prepare_tilemap_frame};
+use crate::gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 use crate::render_resources::TilemapRenderResources;
 
 pub const TILEMAP_DRAW_CONTRIBUTOR_ID: &str = "acacia::tilemap";

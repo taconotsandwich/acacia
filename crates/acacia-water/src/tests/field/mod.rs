@@ -3,7 +3,7 @@ use std::f32::consts::TAU;
 use glam::{Vec2, Vec3};
 
 use super::*;
-use crate::cascade::{WaveCascade, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
+use crate::cascade::{OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveCascade};
 
 fn open_sea() -> WaveSpectrum {
     WaveSpectrum::new(10.0, Vec2::new(1.0, 0.3), 100_000.0)

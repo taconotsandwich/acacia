@@ -1,12 +1,12 @@
 use acacia_animation2d::PlaybackDirection;
 use acacia_core::AssetId;
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use serde::{Deserialize, Serialize};
 
-use crate::tilemap_animation::{AnimationClip, TilemapAnimationFrame};
 use crate::TileData;
+use crate::tilemap_animation::{AnimationClip, TilemapAnimationFrame};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

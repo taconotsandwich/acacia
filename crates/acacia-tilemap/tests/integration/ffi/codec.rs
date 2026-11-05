@@ -4,6 +4,7 @@
 use std::ffi::c_void;
 
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_tilemap::TileData;
 use acacia_tilemap::ffi::{
     acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode,
     acacia_tilemap_tile_data_dispose, acacia_tilemap_tile_data_encode,
@@ -11,7 +12,6 @@ use acacia_tilemap::ffi::{
     acacia_tilemap_tile_data_new, acacia_tilemap_tile_data_resize_bounds,
     acacia_tilemap_tile_data_set_tile,
 };
-use acacia_tilemap::TileData;
 
 use super::*;
 

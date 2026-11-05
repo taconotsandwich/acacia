@@ -6,14 +6,14 @@ use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
-use acacia_mesh::{cube_mesh, encode_mesh, Mesh, MeshLoader};
+use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_physics3d::{BodyType3D, Collider3D, ColliderProps3D, Rigidbody3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
-    generate_tilemap3d_colliders_system, CellOrientation, ChunkColliderChild, ChunkColliderState,
-    TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
-    TilemapPlugin3D, Tileset3D,
+    CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D,
+    TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D,
+    Tileset3D, generate_tilemap3d_colliders_system,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {

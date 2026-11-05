@@ -372,7 +372,7 @@ fn open_encoder(
                     encoder,
                     codec,
                     name: name.to_string(),
-                })
+                });
             }
             Err(error) => refusal = Some(format!("{name}: {error}")),
         }

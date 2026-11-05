@@ -14,14 +14,14 @@ use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv,
     PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
 };
-use acacia_render3d::skybox::Skybox;
 use acacia_render3d::SkyEnvironmentUpdate;
+use acacia_render3d::skybox::Skybox;
 use glam::{Quat, Vec3};
 
 use super::sky_view::{set_output, spawn_light, sun, towards};
 use super::{
-    atmosphere, read_table, read_texture, reference, render, render_with, worst_error, BUILD,
-    CAPTURE,
+    BUILD, CAPTURE, atmosphere, read_table, read_texture, reference, render, render_with,
+    worst_error,
 };
 use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE};
 use crate::environment_capture::EnvironmentCapture;

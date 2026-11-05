@@ -35,8 +35,8 @@
 use std::collections::HashMap;
 
 use acacia_core::ComponentTypeId;
-use acacia_ecs::world::World;
 use acacia_ecs::Component;
+use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use glam::UVec2;
 use thiserror::Error;
@@ -44,7 +44,7 @@ use thiserror::Error;
 use crate::components::Terrain3D;
 use crate::hole_mask::HoleMask;
 use crate::streaming::TerrainGpuReleaseQueue;
-use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation, TerrainGpuTextures};
+use crate::upload::{TerrainGpuAllocation, TerrainGpuTextures, allocate_terrain_textures};
 
 /// Minimum tile capacity. Even a 1x1 grid asks for 4 so a future
 /// upgrade to "current + 8 neighbours" residency does not need a

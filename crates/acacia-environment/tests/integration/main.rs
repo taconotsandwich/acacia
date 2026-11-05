@@ -12,9 +12,9 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::ffi::{
-    acacia_environment_atmosphere_get, acacia_environment_atmosphere_set,
-    acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set, FfiAtmosphere,
-    FfiSkyCubemap, DOMAIN_FFI_EXPORTS,
+    DOMAIN_FFI_EXPORTS, FfiAtmosphere, FfiSkyCubemap, acacia_environment_atmosphere_get,
+    acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get,
+    acacia_environment_sky_cubemap_set,
 };
 use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;

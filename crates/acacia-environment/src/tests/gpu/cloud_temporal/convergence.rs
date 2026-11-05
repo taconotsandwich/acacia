@@ -29,7 +29,10 @@ fn support(gpu: &GpuDevice) {
         (position.x - view.position.x - centroid).abs() < step * 0.5,
         "extinction centroid must agree with a homogeneous absorbing column"
     );
-    assert!(position.x - radius <= view.position.x && position.x + radius >= view.position.x + end, "support must include finite segment endpoints, including the last contributing early-exit segment");
+    assert!(
+        position.x - radius <= view.position.x && position.x + radius >= view.position.x + end,
+        "support must include finite segment endpoints, including the last contributing early-exit segment"
+    );
     assert!(
         position.x + radius < view.position.x + 100_000.0 - step,
         "unprocessed tail cannot be treated as contributing support"
@@ -566,8 +569,17 @@ fn convergence(gpu: &GpuDevice) {
         phase_changes >= 48,
         "history-off control must march genuinely changing phases"
     );
-    assert!(one_cycle.0 < first_error.0 && one_cycle.1 < first_error.1 && final_error.0 < first_error.0 * 0.9 && final_error.1 < first_error.1 * 0.9, "both transport quantities must converge across full phase cycles: first={first_error:?}, cycle={one_cycle:?}, final={final_error:?}");
-    assert!(final_error.0 < off_error.0 * 0.8 && final_error.1 < off_error.1 * 0.8, "accumulation must beat identical-phase history-off control: accumulated={final_error:?}, off={off_error:?}");
+    assert!(
+        one_cycle.0 < first_error.0
+            && one_cycle.1 < first_error.1
+            && final_error.0 < first_error.0 * 0.9
+            && final_error.1 < first_error.1 * 0.9,
+        "both transport quantities must converge across full phase cycles: first={first_error:?}, cycle={one_cycle:?}, final={final_error:?}"
+    );
+    assert!(
+        final_error.0 < off_error.0 * 0.8 && final_error.1 < off_error.1 * 0.8,
+        "accumulation must beat identical-phase history-off control: accumulated={final_error:?}, off={off_error:?}"
+    );
     contrast("Medium accumulation", &last, &reference);
     accumulated
         .scene
@@ -588,7 +600,10 @@ fn convergence(gpu: &GpuDevice) {
     };
     let reference_advected = area_reference(&mut reference_fixture, gpu, reference_view, 16);
     let advected_error = error(advected.image(), &reference_advected);
-    assert!(advected_error.0 < 0.1 && advected_error.1 < 0.1, "wind must reproject cloud transport by the actual unwrapped displacement: {advected_error:?}");
+    assert!(
+        advected_error.0 < 0.1 && advected_error.1 < 0.1,
+        "wind must reproject cloud transport by the actual unwrapped displacement: {advected_error:?}"
+    );
     let moved_view = View {
         position: view.position + Vec3::X * 5000.0,
         ..view
@@ -600,7 +615,10 @@ fn convergence(gpu: &GpuDevice) {
     };
     let reference_moved = area_reference(&mut reference_fixture, gpu, reference_view, 16);
     let moved_error = error(moved.image(), &reference_moved);
-    assert!(moved_error.0 < 0.1 && moved_error.1 < 0.1, "camera reprojection must follow the cloud column rather than the opaque endpoint: {moved_error:?}");
+    assert!(
+        moved_error.0 < 0.1 && moved_error.1 < 0.1,
+        "camera reprojection must follow the cloud column rather than the opaque endpoint: {moved_error:?}"
+    );
     let (mut checkerboard, checker_view) = patterned(gpu);
     let mut checker_image = checkerboard.frame(gpu, checker_view, Options::default());
     for _ in 0..64 {

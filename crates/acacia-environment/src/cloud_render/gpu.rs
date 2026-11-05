@@ -8,7 +8,7 @@ use acacia_material::PipelineTarget;
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::inputs::{sampler, uniform, CloudInputs};
+use super::inputs::{CloudInputs, sampler, uniform};
 use super::{BACKGROUND, DEPTH, METADATA, TRANSPORT};
 
 pub(super) struct CloudGpu {

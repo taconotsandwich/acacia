@@ -1,5 +1,5 @@
 use acacia_gpu::GpuError;
-use acacia_light3d::{GpuCloudShadow, CLOUD_SHADOW_COOKIE_SLOT};
+use acacia_light3d::{CLOUD_SHADOW_COOKIE_SLOT, GpuCloudShadow};
 use glam::Vec3;
 
 #[derive(Clone, Copy, Debug)]

@@ -29,7 +29,7 @@ use acacia_gpu::{
 use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
 use glam::{Vec3, Vec4};
 
 use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};

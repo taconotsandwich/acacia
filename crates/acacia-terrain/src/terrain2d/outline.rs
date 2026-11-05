@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use glam::Vec2;
 
-use super::points::{segment_count, ShapePoint, ShapeTangentMode};
+use super::points::{ShapePoint, ShapeTangentMode, segment_count};
 
 /// The fewest samples a curved segment flattens to.
 pub const MIN_DETAIL: u32 = 1;

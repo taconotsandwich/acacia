@@ -12,7 +12,7 @@ use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 use crate::decoder::VulkanDecoder;
 #[cfg(test)]
 use crate::probe::DpbLayout;
-use crate::probe::{probe_vulkan, ProbeSupport};
+use crate::probe::{ProbeSupport, probe_vulkan};
 
 /// AV1 hardware decoding on the Vulkan device already used by the renderer.
 ///

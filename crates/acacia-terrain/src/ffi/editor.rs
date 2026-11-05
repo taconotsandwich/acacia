@@ -2,7 +2,7 @@ use crate::authoring::{
     BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
     SmoothTool, TerrainBrush, TerrainTool,
 };
-use crate::{Terrain3D, TerrainTile, TexelRect, TileState, MAX_LAYERS};
+use crate::{MAX_LAYERS, Terrain3D, TerrainTile, TexelRect, TileState};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;

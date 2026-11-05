@@ -44,16 +44,18 @@ fn the_cull_follows_shifted_bounds() {
     let atlas = make_atlas(256, 256);
 
     let over_cell_zero = Rect2::new(Vec2::ZERO, Vec2::splat(4.0));
-    assert!(prepare_tilemap(
-        &tilemap,
-        &tileset,
-        &atlas,
-        0,
-        Vec2::ZERO,
-        PPU,
-        over_cell_zero
-    )
-    .is_none());
+    assert!(
+        prepare_tilemap(
+            &tilemap,
+            &tileset,
+            &atlas,
+            0,
+            Vec2::ZERO,
+            PPU,
+            over_cell_zero
+        )
+        .is_none()
+    );
 
     let over_cell = Rect2::new(Vec2::new(-5.9, 1.1), Vec2::new(-5.1, 1.9));
     let result =

@@ -1,9 +1,9 @@
 use std::sync::{
-    atomic::{AtomicU8, Ordering},
     Arc, Mutex, PoisonError,
+    atomic::{AtomicU8, Ordering},
 };
 
-use acacia_gpu::{api::Texture, GpuDeviceId, GpuError, TextureHandle};
+use acacia_gpu::{GpuDeviceId, GpuError, TextureHandle, api::Texture};
 use acacia_render::CurrentViewHistory;
 use acacia_render3d::CloudQuality;
 use glam::{Mat4, Vec2, Vec3};

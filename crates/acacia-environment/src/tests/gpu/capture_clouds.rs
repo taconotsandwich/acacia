@@ -2,16 +2,16 @@ use std::sync::Arc;
 
 use acacia_gpu::GpuDevice;
 use acacia_light3d::EnvironmentLighting;
-use acacia_render::{camera::CurrentRenderCameraOutput, EnvironmentEffects};
-use acacia_render3d::{skybox::Skybox, SkyEnvironmentUpdate};
+use acacia_render::{EnvironmentEffects, camera::CurrentRenderCameraOutput};
+use acacia_render3d::{SkyEnvironmentUpdate, skybox::Skybox};
 use glam::Vec3;
 
-use super::capture::{cube_direction, cubemap, read_capture, SIZE};
+use super::capture::{SIZE, cube_direction, cubemap, read_capture};
 use super::clouds::{aim, fixture};
 use super::sky_view::set_output;
-use super::{render, render_with, CAPTURE};
+use super::{CAPTURE, render, render_with};
 use crate::environment_capture::EnvironmentCapture;
-use crate::{cloud_noise_upload::CloudNoiseState, cloud_render, VolumetricClouds};
+use crate::{VolumetricClouds, cloud_noise_upload::CloudNoiseState, cloud_render};
 
 fn check_cube(actual: &[Vec3], clear: &[Vec3], albedo: f32) {
     let mut error = 0.0f32;

@@ -1,8 +1,8 @@
 use super::*;
 use acacia_environment::ffi::{
-    acacia_environment_fog_get, acacia_environment_fog_set, FfiVolumetricFog,
+    FfiVolumetricFog, acacia_environment_fog_get, acacia_environment_fog_set,
 };
-use acacia_environment::{register_fog_descriptor, VolumetricFog};
+use acacia_environment::{VolumetricFog, register_fog_descriptor};
 
 fn get_fog(entity: Entity) -> FfiVolumetricFog {
     let mut value = FfiVolumetricFog::from(&VolumetricFog::default());
@@ -71,20 +71,24 @@ fn fog_rejects_nonfinite_coefficients_and_invalid_pointer_calls() {
         }
     }
     for value in [-1.0, 1.0, f32::NAN, f32::INFINITY] {
-        assert!(VolumetricFog {
-            anisotropy: value,
+        assert!(
+            VolumetricFog {
+                anisotropy: value,
+                ..Default::default()
+            }
+            .validate()
+            .is_err()
+        );
+    }
+    assert!(
+        VolumetricFog {
+            density: f32::MAX,
+            scattering: f32::MAX,
             ..Default::default()
         }
         .validate()
-        .is_err());
-    }
-    assert!(VolumetricFog {
-        density: f32::MAX,
-        scattering: f32::MAX,
-        ..Default::default()
-    }
-    .validate()
-    .is_err());
+        .is_err()
+    );
     unsafe {
         assert_eq!(
             acacia_environment_fog_get(FfiEntity(1), std::ptr::null_mut()),

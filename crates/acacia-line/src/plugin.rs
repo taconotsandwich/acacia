@@ -1,13 +1,13 @@
 use acacia_app::Plugin;
 use acacia_ecs::Phase;
 
-use crate::draw::{line_renderer_collect_draws, LineDrawLists};
-use crate::gpu::{prepare_line_gpu_resources, LineRenderTarget};
-use crate::line_renderer::{line_renderer_rebuild_meshes, LineRendererData};
+use crate::draw::{LineDrawLists, line_renderer_collect_draws};
+use crate::gpu::{LineRenderTarget, prepare_line_gpu_resources};
+use crate::line_renderer::{LineRendererData, line_renderer_rebuild_meshes};
 use crate::render_feature::ensure_line_render_feature;
 use crate::trail_renderer::{
-    trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
-    TrailRendererData,
+    TrailRendererData, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes,
+    trail_renderer_update,
 };
 
 /// Plugin that registers line and trail components, mesh preparation, and the

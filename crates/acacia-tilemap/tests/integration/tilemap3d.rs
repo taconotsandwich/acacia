@@ -8,8 +8,8 @@ use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, HandleState, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap::tilemap3d::{
-    register_tilemap3d_descriptor, CellOrientation, TileCell3D, TileData3D, Tilemap3D,
-    Tilemap3DHydrationState, TilemapPlugin3D,
+    CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapPlugin3D,
+    register_tilemap3d_descriptor,
 };
 use glam::{IVec3, Vec3};
 

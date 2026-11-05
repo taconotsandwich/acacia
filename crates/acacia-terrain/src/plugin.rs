@@ -51,7 +51,7 @@ use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain3D, TerrainStreamingSource, TerrainTile};
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
-use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
+use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
 #[cfg(feature = "render-3d")]
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::streaming::{

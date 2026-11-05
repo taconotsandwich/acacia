@@ -2,7 +2,7 @@ use acacia_app::Time;
 use acacia_ecs::World;
 use glam::Vec3;
 
-use crate::atmosphere_luts::{atmosphere_lights, GpuSkyLight};
+use crate::atmosphere_luts::{GpuSkyLight, atmosphere_lights};
 use crate::{Atmosphere, VolumetricClouds};
 
 #[repr(C)]

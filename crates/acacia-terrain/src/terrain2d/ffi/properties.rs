@@ -4,8 +4,8 @@ use super::types::invalid;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_scripting_core::{
-    types::{FfiColor, FfiEntity},
     StatusCode,
+    types::{FfiColor, FfiEntity},
 };
 
 /// # Safety

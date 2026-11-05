@@ -8,7 +8,7 @@
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
-use acacia_render3d::{render_camera3d, Frustum};
+use acacia_render3d::{Frustum, render_camera3d};
 use bytemuck::Zeroable;
 use glam::Vec3;
 

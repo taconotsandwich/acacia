@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use acacia_video::{default_registry, install_backends, BackendId, DecodeBackend, DecodeOptions};
+use acacia_video::{BackendId, DecodeBackend, DecodeOptions, default_registry, install_backends};
 use acacia_video_fixtures::conformance::committed_fixtures;
 
 /// The smallest fixture whose coded size a hardware decoder will accept.

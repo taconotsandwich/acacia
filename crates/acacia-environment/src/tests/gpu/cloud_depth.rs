@@ -8,10 +8,10 @@ use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CloudQuality, SkyFeature};
 use acacia_render::{RenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
 use glam::{Vec3, Vec4};
 
-use crate::{cloud_render, VolumetricClouds};
+use crate::{VolumetricClouds, cloud_render};
 
 const WIDTH: u32 = 12;
 const HEIGHT: u32 = 4;
@@ -376,7 +376,9 @@ pub(super) fn qualify_silhouette(gpu: &GpuDevice) {
                         far_change.max((actual.truncate() - source.truncate()).abs().max_element());
                 }
             }
-            eprintln!("cloud silhouette samples={samples} quality={quality:?}: near_error={near_error} far_change={far_change}");
+            eprintln!(
+                "cloud silhouette samples={samples} quality={quality:?}: near_error={near_error} far_change={far_change}"
+            );
             assert!(
                 far_change > 1.0,
                 "the farther surface must include the test cloud interval"

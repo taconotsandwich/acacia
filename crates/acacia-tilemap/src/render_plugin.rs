@@ -4,9 +4,9 @@ use acacia_render2d::RenderDrawRegistry2D;
 
 use crate::atlas_upload::register_tilemap_atlas_upload_system;
 use crate::frame_prep::{
-    prepare_tilemap_frame_system, TilemapFramePrepScratch, TilemapPreparedFrame,
+    TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system,
 };
-use crate::gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
+use crate::gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 use crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR;
 use crate::render_resources::register_lazy_init_system;
 

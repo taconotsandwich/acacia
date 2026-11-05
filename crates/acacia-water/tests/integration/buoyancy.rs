@@ -7,8 +7,8 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use acacia_water::ffi::{acacia_water_buoyancy_get, acacia_water_buoyancy_set, FfiBuoyancy};
 use acacia_water::Buoyancy;
+use acacia_water::ffi::{FfiBuoyancy, acacia_water_buoyancy_get, acacia_water_buoyancy_set};
 
 fn world_with_buoyancy() -> (World, Entity) {
     let mut world = World::new();

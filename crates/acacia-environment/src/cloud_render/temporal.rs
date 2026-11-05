@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{api::Buffer, api::BufferDescriptor, BufferUsages, GpuError, TextureHandle};
+use acacia_gpu::{BufferUsages, GpuError, TextureHandle, api::Buffer, api::BufferDescriptor};
 use acacia_render::{
-    camera::CurrentRenderView, CurrentViewHistory, RenderConvergence, RenderGraph,
+    CurrentViewHistory, RenderConvergence, RenderGraph, camera::CurrentRenderView,
 };
 use acacia_render3d::CloudQuality;
 use glam::Mat4;
 
-use super::history::{CloudCompatibility, CloudFrame, CloudHistory, PreviousCloudFrame, FIELDS};
-use super::{CloudRender, PreparedCloudView, BACKGROUND, DEPTH, METADATA, TRANSPORT};
+use super::history::{CloudCompatibility, CloudFrame, CloudHistory, FIELDS, PreviousCloudFrame};
+use super::{BACKGROUND, CloudRender, DEPTH, METADATA, PreparedCloudView, TRANSPORT};
 
 pub(super) const PREVIOUS: [&str; 4] = [
     "cloud_previous_surface",

@@ -2,7 +2,7 @@ use acacia_scripting_core::StatusCode;
 use glam::Vec2;
 
 use super::super::outline;
-use super::types::{copy_outline, invalid, read_points, FfiShapePoint};
+use super::types::{FfiShapePoint, copy_outline, invalid, read_points};
 
 /// Returns the required vector count, with output packed as (x, y) pairs.
 /// # Safety

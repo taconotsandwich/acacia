@@ -4,7 +4,7 @@ use acacia_ecs::world::World;
 
 use crate::tilemap::{Tilemap2D, TilemapCollisionChunk, TilemapCollisionInvalidation};
 
-use super::geometry::{chunks_for_size, generate_colliders, GeneratedCollider};
+use super::geometry::{GeneratedCollider, chunks_for_size, generate_colliders};
 use super::{TilemapColliderChild, TilemapColliderState};
 
 pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {

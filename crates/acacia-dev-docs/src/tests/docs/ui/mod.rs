@@ -5,7 +5,7 @@ use acacia_ui_api::UiAuthoringFragment;
 use acacia_ui_style::property::registry::{longhands, shorthand_css_names};
 
 use super::*;
-use crate::docs::{pages, SITE_ROOT};
+use crate::docs::{SITE_ROOT, pages};
 
 // These read their names from the manifest and the registry, or make up a package
 // of their own: renaming something in the engine must never fail a docs test.
@@ -192,9 +192,11 @@ fn a_longhand_states_what_the_registry_says() {
             format!("{}: {};", descriptor.name(), descriptor.initial())
         );
         assert_eq!(content.lists[0].names, descriptor.keywords());
-        assert!(content
-            .docs
-            .contains(&format!("**Initial:** `{}`", descriptor.initial())));
+        assert!(
+            content
+                .docs
+                .contains(&format!("**Initial:** `{}`", descriptor.initial()))
+        );
     }
 }
 

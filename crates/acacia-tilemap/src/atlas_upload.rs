@@ -18,7 +18,7 @@ use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::AssetServer;
-use acacia_render2d::{atlas_upload::upload_image, SpriteAtlasTextures, TextureAtlas};
+use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, atlas_upload::upload_image};
 
 use crate::tilemap::Tilemap2D;
 use crate::tileset::canonical_tileset_handle;

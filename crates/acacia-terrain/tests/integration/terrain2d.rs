@@ -1,13 +1,13 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::NodeComponent as _;
+use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{
-    create_node, load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension,
+    NodeComponentRegistry, NodeDimension, create_node, load_node, save_node, to_toml_string,
 };
 use acacia_terrain::terrain2d::{
-    register_terrain2d_descriptor, ShapePoint, ShapeTangentMode, Terrain2D,
+    ShapePoint, ShapeTangentMode, Terrain2D, register_terrain2d_descriptor,
 };
 use glam::Vec2;
 use uuid::Uuid;

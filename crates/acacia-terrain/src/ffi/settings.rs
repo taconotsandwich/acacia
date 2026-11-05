@@ -7,8 +7,8 @@
 //! in the read-through overlay, so a read later in the same callback sees it.
 
 use crate::{
-    StreamingConfig, Terrain3D, MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION,
-    MIN_BASE_RESOLUTION,
+    MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
+    Terrain3D,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};

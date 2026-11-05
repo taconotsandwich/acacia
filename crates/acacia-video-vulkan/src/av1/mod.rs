@@ -14,8 +14,8 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use bitstream::BitReader;
-use frame::{parse_frame_header, ParsedHeader};
-use obu::{codec_configuration, scan_obus, CodecConfiguration, ObuType};
+use frame::{ParsedHeader, parse_frame_header};
+use obu::{CodecConfiguration, ObuType, codec_configuration, scan_obus};
 use reference::ReferenceState;
 use sequence::parse_sequence_header;
 use tiles::parse_tile_group;

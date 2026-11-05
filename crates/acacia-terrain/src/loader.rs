@@ -4,19 +4,19 @@ use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_image::Texture;
-use acacia_loader::error::AssetError;
 use acacia_loader::Handle;
+use acacia_loader::error::AssetError;
 use glam::{UVec2, Vec2};
 use uuid::Uuid;
 
+use crate::MAX_RESOLUTION;
 use crate::data::TerrainData;
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::layer::TerrainLayer;
 use crate::stored::{
     StoredPhysicsSection, StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };
-use crate::MAX_RESOLUTION;
-use crate::{is_power_of_two_plus_one_resolution, MAX_GRID_AXIS};
+use crate::{MAX_GRID_AXIS, is_power_of_two_plus_one_resolution};
 
 /// File-name suffix that marks a directory as a terrain composite
 /// asset (spec §9.1).

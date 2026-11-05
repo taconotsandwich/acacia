@@ -332,9 +332,11 @@ fn rounded_corner_adds_interpolated_sections() {
         .map(|pair| Vec3::from(pair[0].position))
         .collect();
     assert_eq!(corner_left.len(), 4);
-    assert!(corner_left
-        .iter()
-        .all(|position| (position.length() - 0.5).abs() < 1e-5));
+    assert!(
+        corner_left
+            .iter()
+            .all(|position| (position.length() - 0.5).abs() < 1e-5)
+    );
     assert!(corner_left.windows(2).all(|pair| pair[0] != pair[1]));
 }
 

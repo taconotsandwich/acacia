@@ -4,8 +4,8 @@ use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, ScreenSize, Sprite, TextureAtlas};
 
 use crate::terrain2d::{
-    rebuild_terrain2d_mesh_system, ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile,
-    TerrainPlugin2D,
+    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, TerrainPlugin2D,
+    rebuild_terrain2d_mesh_system,
 };
 
 fn ready<T: Asset>(value: T) -> Handle<T> {
@@ -101,9 +101,10 @@ fn one_draw_item_per_terrain2d() {
         assert_eq!(cache.mesh.edge_batches.len(), 1);
         assert!(!cache.mesh.edge_batches[0].indices.is_empty());
     }
-    assert!(app
-        .world
-        .set_component_enabled::<Terrain2D>(disabled, false));
+    assert!(
+        app.world
+            .set_component_enabled::<Terrain2D>(disabled, false)
+    );
 
     let camera = RenderCamera2D {
         entity: app.world.spawn(),
@@ -201,9 +202,11 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
         assert_eq!(batch.atlas, atlas.id());
         assert_eq!(batch.normal_map, Some(normal));
         assert_eq!(batch.indices.len(), 6);
-        assert!(batch
-            .vertices
-            .iter()
-            .all(|vertex| { vertex.tangent == Vec2::X && vertex.bitangent == Vec2::Y }));
+        assert!(
+            batch
+                .vertices
+                .iter()
+                .all(|vertex| { vertex.tangent == Vec2::X && vertex.bitangent == Vec2::Y })
+        );
     }
 }

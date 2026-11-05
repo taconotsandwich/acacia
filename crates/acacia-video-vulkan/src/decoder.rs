@@ -414,9 +414,5 @@ fn session_error(error: SessionError) -> VideoError {
 }
 
 fn nonzero_or(value: u32, fallback: u32) -> u32 {
-    if value == 0 {
-        fallback
-    } else {
-        value
-    }
+    if value == 0 { fallback } else { value }
 }

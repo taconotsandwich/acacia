@@ -1,15 +1,15 @@
 use super::bitstream::BitReader;
 use super::frame_refs::{mark_invalid_frame_ids, parse_skip_mode, relative_distance};
 use super::frame_type::parse_type_specific_fields;
-use super::motion::{parse_film_grain, parse_global_motion, FilmGrain, GlobalMotion};
+use super::motion::{FilmGrain, GlobalMotion, parse_film_grain, parse_global_motion};
 use super::params::{
-    parse_cdef, parse_delta_parameters, parse_loop_filter, parse_loop_restoration,
-    parse_quantization, parse_segmentation, Cdef, DeltaParameters, LoopFilter, LoopRestoration,
-    Quantization, Segmentation,
+    Cdef, DeltaParameters, LoopFilter, LoopRestoration, Quantization, Segmentation, parse_cdef,
+    parse_delta_parameters, parse_loop_filter, parse_loop_restoration, parse_quantization,
+    parse_segmentation,
 };
 use super::reference::{ReferenceMetadata, ReferenceState};
-use super::sequence::{SequenceHeader, SELECT_INTEGER_MV, SELECT_SCREEN_CONTENT_TOOLS};
-use super::tiles::{parse_tile_info, Tile, TileInfo};
+use super::sequence::{SELECT_INTEGER_MV, SELECT_SCREEN_CONTENT_TOOLS, SequenceHeader};
+use super::tiles::{Tile, TileInfo, parse_tile_info};
 use super::{ParseError, ParseResult};
 
 const PRIMARY_REF_NONE: u8 = 7;

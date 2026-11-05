@@ -22,7 +22,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec3;
 use serde::{Deserialize, Serialize};
 
-use super::cells::{TileCell3D, TileData3D, CHUNK_SIZE};
+use super::cells::{CHUNK_SIZE, TileCell3D, TileData3D};
 use super::orientation::CellOrientation;
 use crate::bounds_int::BoundsInt;
 

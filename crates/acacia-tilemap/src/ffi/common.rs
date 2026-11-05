@@ -8,7 +8,7 @@ use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_ti
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::IVec2;
 
-use crate::{canonical_tileset_handle, TileCell, Tilemap2D, TilemapBoundsError, Tileset};
+use crate::{TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,

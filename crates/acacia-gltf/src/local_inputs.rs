@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
 use acacia_model_import::{
-    canonical_model_source_input, canonical_model_texture_reference, ModelSourceDependency,
+    ModelSourceDependency, canonical_model_source_input, canonical_model_texture_reference,
 };
 use base64::Engine;
 

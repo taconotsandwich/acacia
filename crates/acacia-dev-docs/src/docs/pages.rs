@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
-use super::{markdown::shift_headings, rust::SCRIPT_LIB, Entry, Language, SITE_ROOT};
+use super::{Entry, Language, SITE_ROOT, markdown::shift_headings, rust::SCRIPT_LIB};
 
 const API_FOLDER: &str = "api";
 

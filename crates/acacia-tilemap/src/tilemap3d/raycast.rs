@@ -5,7 +5,7 @@
 use acacia_ecs::transform3d::GlobalTransform3D;
 use glam::{IVec3, Vec3};
 
-use super::cells::{chunk_key, local_index, TileCell3D, TileData3D, CHUNK_SIZE};
+use super::cells::{CHUNK_SIZE, TileCell3D, TileData3D, chunk_key, local_index};
 use super::coordinates::world_from_local;
 use super::tilemap::Tilemap3D;
 

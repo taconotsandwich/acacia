@@ -1,8 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
-use crate::ffi::{ffi_vec3, vec3, FfiAtmosphere};
-use crate::{mie_phase, rayleigh_phase, Atmosphere, AtmosphereMedium, MediumSample};
+use crate::ffi::{FfiAtmosphere, ffi_vec3, vec3};
+use crate::{Atmosphere, AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

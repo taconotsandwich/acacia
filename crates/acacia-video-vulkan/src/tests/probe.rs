@@ -1,6 +1,6 @@
 use ash::vk;
 
-use crate::probe::{format_report, preferred_420_format, ImageFormat};
+use crate::probe::{ImageFormat, format_report, preferred_420_format};
 
 #[test]
 fn format_selection_rejects_a_mapping_that_would_swap_the_cpu_chroma_planes() {

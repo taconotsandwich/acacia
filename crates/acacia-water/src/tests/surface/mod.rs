@@ -163,9 +163,11 @@ fn validation_names_the_first_field_out_of_range() {
     for (field, surface) in cases {
         let error = surface.validate().expect_err(field);
         assert_eq!(error.field, field);
-        assert!(error
-            .to_string()
-            .starts_with(&format!("WaterSurface {field} must be")));
+        assert!(
+            error
+                .to_string()
+                .starts_with(&format!("WaterSurface {field} must be"))
+        );
     }
 }
 

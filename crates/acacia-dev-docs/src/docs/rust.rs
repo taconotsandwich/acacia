@@ -14,9 +14,9 @@ use std::{
 use cargo_metadata::{DependencyKind, Metadata, Package};
 use serde::Deserialize;
 
-use self::members::{content, plan_sections, Links, PlannedSection};
+use self::members::{Links, PlannedSection, content, plan_sections};
 use self::model::{Crate, Inner, Use};
-use super::{read_text, run, site_link, Content, Entry, Language};
+use super::{Content, Entry, Language, read_text, run, site_link};
 use acacia_dev_support::workspace_metadata;
 
 /// The rustdoc JSON format the walk reads. rustdoc may change it with any

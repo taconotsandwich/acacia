@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_tilemap::tilemap3d::TileData3D;
 use acacia_tilemap::tilemap3d::ffi::{
     acacia_tilemap3d_tile_data_box_fill, acacia_tilemap3d_tile_data_compress_bounds,
     acacia_tilemap3d_tile_data_decode, acacia_tilemap3d_tile_data_dispose,
@@ -14,7 +15,6 @@ use acacia_tilemap::tilemap3d::ffi::{
     acacia_tilemap3d_tile_data_raycast, acacia_tilemap3d_tile_data_resize_bounds,
     acacia_tilemap3d_tile_data_set_tile,
 };
-use acacia_tilemap::tilemap3d::TileData3D;
 
 use super::*;
 

@@ -13,8 +13,8 @@ use glam::IVec3;
 use crate::tilemap3d::TileData3D;
 
 use super::common::{
-    bounds_status, check_cell_buffer, checked_bounds, finite, unchecked_cell, write_bounds,
-    write_cells, write_tile, HitOutputs,
+    HitOutputs, bounds_status, check_cell_buffer, checked_bounds, finite, unchecked_cell,
+    write_bounds, write_cells, write_tile,
 };
 
 fn into_handle(data: TileData3D) -> *mut c_void {

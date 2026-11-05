@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api::*, GpuDevice, GpuError};
-use acacia_render2d::{blend_state_for, AlphaMode, RenderPassTarget2D};
+use acacia_gpu::{GpuDevice, GpuError, api::*};
+use acacia_render2d::{AlphaMode, RenderPassTarget2D, blend_state_for};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub(super) fn shape_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {

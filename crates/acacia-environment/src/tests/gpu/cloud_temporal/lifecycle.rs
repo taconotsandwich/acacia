@@ -52,10 +52,12 @@ fn qualify(gpu: &GpuDevice) {
                 skipped > 0,
                 "positive High reuse control must run before reset oracles"
             );
-            assert!(stable
-                .image()
-                .iter()
-                .any(|pixel| pixel.x > 0.01 && pixel.w < 0.9));
+            assert!(
+                stable
+                    .image()
+                    .iter()
+                    .any(|pixel| pixel.x > 0.01 && pixel.w < 0.9)
+            );
             let exposed = fixture.frame(
                 gpu,
                 view,

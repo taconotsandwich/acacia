@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use serde::{de::IgnoredAny, Deserialize};
+use serde::{Deserialize, de::IgnoredAny};
 
 #[derive(Debug, Deserialize)]
 pub(super) struct Crate {

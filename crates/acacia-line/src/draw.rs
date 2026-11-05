@@ -1,12 +1,12 @@
 use acacia_core::Entity;
 use acacia_ecs::{
-    system::param::{Query, Res, ResMut},
     Active, GlobalTransform3D, Resource,
+    system::param::{Query, Res, ResMut},
 };
 use acacia_material::SortKey;
 use glam::Vec3;
 
-use crate::line_renderer::{active_camera_position, LineRendererData};
+use crate::line_renderer::{LineRendererData, active_camera_position};
 use crate::mesh_gen::RibbonVertex;
 use crate::trail_renderer::TrailRendererData;
 

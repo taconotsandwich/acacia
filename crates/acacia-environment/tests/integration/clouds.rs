@@ -1,9 +1,9 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_environment::ffi::{
-    acacia_environment_clouds_get, acacia_environment_clouds_set, FfiVolumetricClouds,
-};
 use acacia_environment::VolumetricClouds;
+use acacia_environment::ffi::{
+    FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set,
+};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -151,11 +151,12 @@ fn clouds_authoring_registration_loads_validated_fields() {
     let mut app = App::new();
     app.add_resource(NodeComponentRegistry::new());
     app.add_plugin(EnvironmentPlugin);
-    assert!(app
-        .world
-        .component_registry()
-        .get(ComponentTypeId::of::<VolumetricClouds>())
-        .is_some());
+    assert!(
+        app.world
+            .component_registry()
+            .get(ComponentTypeId::of::<VolumetricClouds>())
+            .is_some()
+    );
     let registry = app
         .world
         .remove_resource::<NodeComponentRegistry>()
@@ -190,12 +191,14 @@ fn clouds_authoring_registration_loads_validated_fields() {
     );
     let mut invalid = table.clone();
     invalid.insert("thickness".into(), acacia_binary::Value::Float(-1.0));
-    assert!(deserialize(
-        &mut app.world,
-        entity,
-        &acacia_binary::Value::Table(invalid)
-    )
-    .is_err());
+    assert!(
+        deserialize(
+            &mut app.world,
+            entity,
+            &acacia_binary::Value::Table(invalid)
+        )
+        .is_err()
+    );
     assert_eq!(
         *app.world.get_component::<VolumetricClouds>(entity).unwrap(),
         authored()
@@ -238,20 +241,24 @@ fn clouds_reject_non_finite_fields_but_accept_clear_and_absorbing_layers() {
             assert!(clouds.validate().is_err(), "accepted non-finite {field}");
         }
     }
-    assert!(VolumetricClouds {
-        coverage: 0.0,
-        cloud_type: 0.0,
-        extinction: 0.0,
-        scattering_albedo: 0.0,
-        ..VolumetricClouds::default()
-    }
-    .validate()
-    .is_ok());
-    assert!(VolumetricClouds {
-        bottom_altitude: f32::MAX,
-        thickness: 1.0,
-        ..VolumetricClouds::default()
-    }
-    .validate()
-    .is_err());
+    assert!(
+        VolumetricClouds {
+            coverage: 0.0,
+            cloud_type: 0.0,
+            extinction: 0.0,
+            scattering_albedo: 0.0,
+            ..VolumetricClouds::default()
+        }
+        .validate()
+        .is_ok()
+    );
+    assert!(
+        VolumetricClouds {
+            bottom_altitude: f32::MAX,
+            thickness: 1.0,
+            ..VolumetricClouds::default()
+        }
+        .validate()
+        .is_err()
+    );
 }

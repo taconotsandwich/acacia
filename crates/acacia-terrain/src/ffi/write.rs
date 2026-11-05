@@ -1,7 +1,7 @@
 use super::common::{
-    find_resident_tile, find_tile_child, resolve_resident_tile_terrain, ResidentTileTerrain,
+    ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain,
 };
-use crate::{write_heights_region, HoleMask, TerrainTile, TexelRect, TileData, TileState};
+use crate::{HoleMask, TerrainTile, TexelRect, TileData, TileState, write_heights_region};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -46,18 +46,20 @@ pub unsafe extern "C" fn acacia_terrain_create_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    write_tile_content(
-        entity,
-        x,
-        y,
-        heights_ptr,
-        heights_len,
-        splats_ptr,
-        splats_len,
-        holes_ptr,
-        holes_len,
-        WriteMode::Create,
-    )
+    unsafe {
+        write_tile_content(
+            entity,
+            x,
+            y,
+            heights_ptr,
+            heights_len,
+            splats_ptr,
+            splats_len,
+            holes_ptr,
+            holes_len,
+            WriteMode::Create,
+        )
+    }
 }
 
 /// Replace the entire content of an already-resident script-created or
@@ -86,18 +88,20 @@ pub unsafe extern "C" fn acacia_terrain_update_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    write_tile_content(
-        entity,
-        x,
-        y,
-        heights_ptr,
-        heights_len,
-        splats_ptr,
-        splats_len,
-        holes_ptr,
-        holes_len,
-        WriteMode::Update,
-    )
+    unsafe {
+        write_tile_content(
+            entity,
+            x,
+            y,
+            heights_ptr,
+            heights_len,
+            splats_ptr,
+            splats_len,
+            holes_ptr,
+            holes_len,
+            WriteMode::Update,
+        )
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

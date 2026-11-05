@@ -121,12 +121,7 @@ impl Layout {
         {
             return Err(VideoError::Decode(format!(
                 "VideoToolbox returned invalid 420v plane dimensions: Y {}x{}, CbCr {}x{} for {}x{}",
-                self.y_width,
-                self.y_height,
-                self.uv_width,
-                self.uv_height,
-                self.width,
-                self.height
+                self.y_width, self.y_height, self.uv_width, self.uv_height, self.width, self.height
             )));
         }
         let uv_row_bytes = uv_width
@@ -161,7 +156,7 @@ fn validate_header(format: u32, plane_count: usize) -> Result<ColorRange, VideoE
         other => {
             return Err(VideoError::Decode(format!(
                 "VideoToolbox returned pixel format 0x{other:08x}, expected 420v or 420f"
-            )))
+            )));
         }
     };
     if plane_count != 2 {

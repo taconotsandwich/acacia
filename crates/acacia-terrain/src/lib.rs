@@ -129,10 +129,10 @@ pub mod view_buffer;
 #[cfg(all(feature = "authoring", feature = "terrain3d"))]
 pub use authoring::{persist_path, persist_tile_edits_system};
 #[cfg(feature = "terrain3d")]
-pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
+pub use blend::{BLEND_RANGE, MAX_LAYERS, height_blend};
 #[cfg(feature = "terrain3d")]
 pub use clipmap::{
-    compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
+    ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring_vertex_positions, snap_to_grid,
 };
 #[cfg(feature = "terrain3d")]
 pub use components::{
@@ -144,8 +144,8 @@ pub use data::{HeightmapFormat, TerrainData, TileData};
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "render-3d")]
 pub use gpu_storage::{
-    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system, SlotError,
-    TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY,
+    DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY, SlotError, TerrainGpuStorage,
+    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system,
 };
 #[cfg(feature = "render-3d")]
 pub use grid_mesh::ClipmapGridMesh;
@@ -159,35 +159,35 @@ pub use layer::TerrainLayer;
 pub use layer_upload::upload_terrain_layer_textures_system;
 #[cfg(feature = "source")]
 pub use loader::{
-    TerrainDirectoryLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
-    ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
+    ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE, ACACIA_TERRAIN_TILE_STEM,
+    ACACIA_TERRAIN_TILES_DIR, TerrainDirectoryLoader,
 };
 #[cfg(feature = "terrain3d")]
 pub use node_descriptor::register_terrain_descriptor;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 pub use physics::{
-    create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
-    tile_collider_origin, TerrainCollider,
+    TerrainCollider, create_terrain_collider, create_terrain_physics_props,
+    sync_terrain_colliders_system, tile_collider_origin,
 };
 #[cfg(feature = "terrain3d")]
 pub use plugin::TerrainPlugin3D;
 #[cfg(feature = "terrain3d")]
 pub use query::{
-    is_hole_at_world_xz, raycast_terrain, sample_height_bilinear, sample_height_nearest,
-    sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
-    try_sample_splat_world_xz, try_sample_terrain_height_world_xz, TerrainRaycastHit,
-    TileSampleData, TileSplatSample,
+    TerrainRaycastHit, TileSampleData, TileSplatSample, is_hole_at_world_xz, raycast_terrain,
+    sample_height_bilinear, sample_height_nearest, sample_normal_central_difference,
+    try_sample_height_with_holes, try_sample_normal_world_xz, try_sample_splat_world_xz,
+    try_sample_terrain_height_world_xz,
 };
 #[cfg(feature = "render-3d")]
 pub use render::{
-    resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,
-    TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS,
+    TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS, TerrainDebugLodFeature,
+    TerrainGBufferFeature, TerrainShadowFeature, resources as render_resource_names,
 };
 #[cfg(feature = "render-3d")]
 pub use render_plugin::TerrainRenderPlugin3D;
 #[cfg(feature = "render-3d")]
 pub use render_resources::{
-    prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
+    TerrainRenderResources, prepare_terrain_render_resources_system, register_lazy_init_system,
 };
 #[cfg(feature = "source")]
 pub use stored::{
@@ -195,18 +195,18 @@ pub use stored::{
 };
 #[cfg(feature = "terrain3d")]
 pub use streaming::{
-    camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
-    evaluate_tile_transition, nearest_source_xz_distance, spawn_tiles_for_terrain,
-    terrain_streaming_system, terrain_streaming_system_with_sources, TerrainGpuReleaseQueue,
-    TileTransition,
+    TerrainGpuReleaseQueue, TileTransition, camera_tile_xz_distance,
+    despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes, evaluate_tile_transition,
+    nearest_source_xz_distance, spawn_tiles_for_terrain, terrain_streaming_system,
+    terrain_streaming_system_with_sources,
 };
 #[cfg(feature = "terrain3d")]
 pub use tile_loader::{TileBlobError, TileDataLoader};
 #[cfg(feature = "render-3d")]
 pub use upload::{
-    heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,
-    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
-    upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
+    SPLATMAP_CHUNKS_PER_TILE, heightmap_mip_levels_for, splatmap_layer_index,
+    upload_tile_heightmap, upload_tile_heightmap_mip, upload_tile_heightmap_rect,
+    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
 };
 #[cfg(feature = "render-3d")]
 pub use upload_system::upload_active_tiles_system;

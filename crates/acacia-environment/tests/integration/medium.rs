@@ -1,4 +1,4 @@
-use acacia_environment::ffi::{acacia_environment_atmosphere_medium, FfiAtmosphere};
+use acacia_environment::ffi::{FfiAtmosphere, acacia_environment_atmosphere_medium};
 use acacia_environment::ffi_medium::*;
 use acacia_environment::{Atmosphere, AtmosphereMedium};
 use acacia_scripting_core::{FfiVec3, StatusCode};

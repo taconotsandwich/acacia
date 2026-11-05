@@ -535,11 +535,13 @@ fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     let mut clear = trail_renderer_clear_deactivated.into_system();
     clear.initialize(&mut world);
     update.run(&mut world);
-    assert!(!world
-        .get_component::<TrailRendererData>(entity)
-        .unwrap()
-        .ring_buffer
-        .is_empty());
+    assert!(
+        !world
+            .get_component::<TrailRendererData>(entity)
+            .unwrap()
+            .ring_buffer
+            .is_empty()
+    );
 
     world.set_active(entity, false);
     clear.run(&mut world);

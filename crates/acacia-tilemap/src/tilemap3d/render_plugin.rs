@@ -6,7 +6,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 
 use super::plugin::HYDRATE_TILEMAP3D_SET;
-use super::render::{build_tilemap3d_batches_system, Tilemap3DRenderCache};
+use super::render::{Tilemap3DRenderCache, build_tilemap3d_batches_system};
 
 /// The `PreRender` set that rebuilds the batches of changed chunks: after
 /// hydration and transform propagation, before the static instance layout

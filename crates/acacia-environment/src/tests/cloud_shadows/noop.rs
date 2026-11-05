@@ -129,9 +129,11 @@ fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycl
 #[test]
 fn disabled_shared_frame_producer_is_neutral_without_a_gpu() {
     let mut world = fixture(Some(EnvironmentEffects::CLOUDS), true);
-    assert!(world
-        .resource_mut::<acacia_render::RenderPipeline>()
-        .set_feature_enabled("acacia::sky", false));
+    assert!(
+        world
+            .resource_mut::<acacia_render::RenderPipeline>()
+            .set_feature_enabled("acacia::sky", false)
+    );
     assert!(prepare_frame(&mut world).is_ok());
     assert_invalidated(&world);
     assert!(!world.resource::<CloudShadows>().producer_scheduled);

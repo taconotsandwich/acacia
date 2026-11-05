@@ -20,11 +20,11 @@
 //!   per slot, four layer channels per splatmap, up to 4 slots per
 //!   tile = 16 layers total (spec §3 "Splatmap Format").
 
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
     Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
     TextureViewDimension,
 };
-use acacia_gpu::GpuDevice;
 
 use crate::components::TexelRect;
 use crate::data::HeightmapFormat;

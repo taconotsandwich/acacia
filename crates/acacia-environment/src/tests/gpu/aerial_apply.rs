@@ -7,7 +7,7 @@ use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, PipelineTarget};
 use acacia_render::RenderGraph;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use glam::{Mat4, Vec3};
 
 const SOURCE: &str = r#"
@@ -271,7 +271,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 if !fog {
                     assert_eq!(actual[2], source, "sky remains untouched without fog");
                 }
-                eprintln!("media composite atmosphere={atmosphere} fog={fog} samples={samples} slices={slices} actual={actual:?} error={worst}");
+                eprintln!(
+                    "media composite atmosphere={atmosphere} fog={fog} samples={samples} slices={slices} actual={actual:?} error={worst}"
+                );
             }
         }
     }

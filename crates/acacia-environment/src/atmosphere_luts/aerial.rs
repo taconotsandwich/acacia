@@ -6,12 +6,12 @@ use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{
-    camera::CurrentRenderCameraOutput, EnvironmentEffects, RenderGraph, ResourceSizing,
+    EnvironmentEffects, RenderGraph, ResourceSizing, camera::CurrentRenderCameraOutput,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::gpu::{sampler_entry, table_entry, uniform_entry, LUT_FORMAT};
 use super::AtmosphereLuts;
+use super::gpu::{LUT_FORMAT, sampler_entry, table_entry, uniform_entry};
 
 pub(crate) const LUMINANCE: &str = "atmosphere_aerial_luminance";
 pub(crate) const TRANSMITTANCE: &str = "atmosphere_aerial_transmittance";

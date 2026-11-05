@@ -39,7 +39,7 @@ use glam::Vec3;
 use std::collections::HashMap;
 
 use crate::authoring::brush::TerrainBrush;
-use crate::authoring::sculpt::{brush_texel_rect, TerrainTool};
+use crate::authoring::sculpt::{TerrainTool, brush_texel_rect};
 use crate::components::TexelRect;
 use crate::data::{TerrainData, TileData};
 use glam::UVec2;
@@ -157,11 +157,7 @@ impl PaintTool {
                 wrote_any = true;
             }
         }
-        if wrote_any {
-            Some(region)
-        } else {
-            None
-        }
+        if wrote_any { Some(region) } else { None }
     }
 }
 

@@ -1,7 +1,7 @@
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
@@ -9,10 +9,10 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
+    TileCell,
     rect_int::RectInt,
     tilemap::Tilemap2D,
     tileset::{TileCollision, TileDef, Tileset},
-    TileCell,
 };
 
 pub(super) fn setup_world() -> World {

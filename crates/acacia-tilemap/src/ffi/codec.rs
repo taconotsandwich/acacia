@@ -6,8 +6,8 @@
 
 use std::ffi::c_void;
 
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 use glam::IVec2;
 
 use crate::{RectInt, TileCell, TileData};

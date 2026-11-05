@@ -36,8 +36,8 @@ mod source;
 
 use inspect::read_video_stream;
 pub(crate) use inspect::{inspect, inspect_profile};
-pub(crate) use source::init_ffmpeg;
 pub(crate) use source::FfmpegSource;
+pub(crate) use source::init_ffmpeg;
 
 // Its own group because it is the one item here the crate publishes: `lib.rs`
 // re-exports it, which `pub(crate)` would refuse.
@@ -452,7 +452,7 @@ impl VideoDecoder for FfmpegDecoder {
                         "video",
                         self.video_index,
                         VideoError::Decode(format!("demux read: {error}")),
-                    ))
+                    ));
                 }
             }
         }

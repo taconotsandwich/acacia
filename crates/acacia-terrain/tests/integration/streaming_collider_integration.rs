@@ -16,8 +16,8 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, StreamingConfig,
-    Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
+    HeightmapFormat, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile,
+    TileData, TileState, sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
@@ -348,9 +348,11 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
         updated_heights[0][0],
     );
     // The marker stays in place — the rebuild is an in-place swap.
-    assert!(world
-        .get_component::<TerrainCollider>(tile_entity)
-        .is_some());
+    assert!(
+        world
+            .get_component::<TerrainCollider>(tile_entity)
+            .is_some()
+    );
 
     // The latch was cleared by the rebuild path, so a redundant
     // sync tick is a no-op.

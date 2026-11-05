@@ -35,18 +35,18 @@ pub mod sculpt;
 pub mod undo;
 
 pub use brush::{
-    brush_intensity, BrushFalloff, BrushShape, TerrainBrush, MAX_CUSTOM_FALLOFF_SAMPLES,
+    BrushFalloff, BrushShape, MAX_CUSTOM_FALLOFF_SAMPLES, TerrainBrush, brush_intensity,
 };
 pub use brush_gizmo::{BrushGizmo, GizmoSink, RING_SEGMENTS};
 pub use hole::{HoleAction, HoleTool};
-pub use paint::{PaintAccumulator, PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
+pub use paint::{CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP, PaintAccumulator, PaintTool};
 pub use persistence::{persist_path, persist_tile_edits_system};
 pub use sculpt::{
-    brush_texel_rect, FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError,
-    StampMode, StampPattern, StampTool, TerrainTool,
+    FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError, StampMode, StampPattern,
+    StampTool, TerrainTool, brush_texel_rect,
 };
 pub use undo::{
+    DEFAULT_UNDO_CAPACITY, SnapshotError, SplatmapSnapshot, TerrainEditSnapshot, UndoStack,
     crop_heightmap, crop_hole_mask, crop_splatmap, paste_heightmap, paste_hole_mask,
-    paste_splatmap, SnapshotError, SplatmapSnapshot, TerrainEditSnapshot, UndoStack,
-    DEFAULT_UNDO_CAPACITY,
+    paste_splatmap,
 };

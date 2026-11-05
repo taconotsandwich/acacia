@@ -25,12 +25,12 @@ use acacia_model_import::{
     TextureBinding, TextureColorSpacePolicy, TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
+use gltf::Document;
 use gltf::animation::util::ReadOutputs;
 use gltf::animation::{Interpolation, Property};
 use gltf::khr_lights_punctual::Kind;
 use gltf::mesh::Mode;
 use gltf::texture::{MagFilter, MinFilter, WrappingMode};
-use gltf::Document;
 use serde_json::Value;
 
 type MaterialUvTransform = ([f32; 2], f32, [f32; 2]);

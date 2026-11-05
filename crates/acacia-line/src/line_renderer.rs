@@ -3,8 +3,8 @@ use acacia_ecs::{Active, Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
 use crate::mesh_gen::{
-    generate_ribbon_with_options, interpolate_colors, interpolate_widths, RibbonOptions,
-    RibbonVertex,
+    RibbonOptions, RibbonVertex, generate_ribbon_with_options, interpolate_colors,
+    interpolate_widths,
 };
 use crate::types::{LineAlignment, TextureMode};
 

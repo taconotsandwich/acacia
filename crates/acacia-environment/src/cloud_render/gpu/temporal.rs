@@ -5,7 +5,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 
 use super::super::history::FIELDS;
 use super::super::inputs::uniform;
-use super::super::temporal::{TemporalPass, PREVIOUS, RAW};
+use super::super::temporal::{PREVIOUS, RAW, TemporalPass};
 use super::{resource, resource_view, sampled, shader_module, storage};
 
 pub(in crate::cloud_render) struct TemporalGpu {

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_bytes, ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportPrimaryInput, ImporterActionIdentity, ImporterImplementation,
+    ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput,
+    ImporterActionIdentity, ImporterImplementation, hash_bytes,
 };
 use acacia_model_import::{ModelImportSettings, SamplerFilter};
 
@@ -206,10 +206,12 @@ fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
     assert!(material.ext.specular_texture.is_some());
     assert!(material.ext.specular_color_texture.is_some());
     assert_eq!(material.ext.samplers.specular, Some(material_sampler));
-    assert!(!document
-        .diagnostics
-        .iter()
-        .any(|line| line.contains("distinct source textures")));
+    assert!(
+        !document
+            .diagnostics
+            .iter()
+            .any(|line| line.contains("distinct source textures"))
+    );
     assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
     assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
     assert!((material.offset[0] - 0.01674682).abs() < 1.0e-5);

@@ -1,7 +1,7 @@
 use super::query_tiles::{collect_active_tile_data, collect_active_tile_data_with_splat};
 use crate::{
-    is_hole_at_world_xz, try_sample_normal_world_xz, try_sample_splat_world_xz,
-    try_sample_terrain_height_world_xz, Terrain3D, TileSampleData, TileSplatSample,
+    Terrain3D, TileSampleData, TileSplatSample, is_hole_at_world_xz, try_sample_normal_world_xz,
+    try_sample_splat_world_xz, try_sample_terrain_height_world_xz,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;

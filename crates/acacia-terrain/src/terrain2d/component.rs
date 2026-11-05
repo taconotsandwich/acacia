@@ -5,7 +5,7 @@ use acacia_render2d::Rect2;
 use glam::Vec2;
 
 use super::{
-    outline, ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode,
+    ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode, outline,
 };
 
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]

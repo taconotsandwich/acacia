@@ -3,19 +3,19 @@ use std::sync::OnceLock;
 
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
-use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, RectInt, TileCell, TileCollision, TileData, TileDef,
-    Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset,
+    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
+    TilemapColliderState, Tileset, generate_tilemap_colliders_system,
 };
 use criterion::{
-    criterion_group, criterion_main, measurement::WallTime, BatchSize, BenchmarkGroup, Criterion,
-    Throughput,
+    BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main,
+    measurement::WallTime,
 };
 use glam::{IVec2, UVec2, Vec2};
 

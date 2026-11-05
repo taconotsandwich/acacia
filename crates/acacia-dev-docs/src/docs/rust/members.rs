@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::model::{Crate, Impl, Inner, Item, ItemSummary, StructKind, VariantKind};
 use super::signature::{impl_header, item_signature, path_text, type_text};
-use crate::docs::markdown::{normalize_rust_fences, rewrite_links, LinkTarget};
+use crate::docs::markdown::{LinkTarget, normalize_rust_fences, rewrite_links};
 use crate::docs::{Anchors, Content, Member, NameList, Section};
 
 /// A member on a page, before its text is written.

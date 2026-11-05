@@ -7,14 +7,14 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
-use acacia_mesh::{cube_mesh, encode_mesh, Mesh, MeshLoader};
+use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_navigation_core::bake::{BakeError, NavMeshBakeSettings, NavMeshBuilder3D};
 use acacia_navigation_core::{AgentType, NavMeshQuery3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
-    add_tilemap3d_navigation_surfaces, CellOrientation, TileBox3D, TileCell3D, TileCollision3D,
-    TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D,
+    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource,
+    TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, add_tilemap3d_navigation_surfaces,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {

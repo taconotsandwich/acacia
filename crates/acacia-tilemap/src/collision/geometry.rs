@@ -2,7 +2,7 @@ use acacia_physics2d::Collider2D;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{
-    iso_grid_to_local, Projection, Tilemap2D, TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE,
+    Projection, TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk, iso_grid_to_local,
 };
 use crate::tileset::{TileCollision, Tileset};
 

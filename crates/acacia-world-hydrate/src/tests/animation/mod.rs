@@ -152,32 +152,40 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
             .len(),
         1
     );
-    assert!(world
-        .get_component::<Animator3D>(controller)
-        .unwrap()
-        .graph_instance
-        .graph
-        .get()
-        .is_some());
-    assert!(world
-        .get_resource::<AssetServer>()
-        .unwrap()
-        .get_handle::<AnimationClip3D>(clip_id)
-        .unwrap()
-        .get()
-        .is_some());
-    assert!(world
-        .get_component::<SkinRef>(mesh)
-        .unwrap()
-        .skin
-        .get()
-        .is_some());
-    assert!(world
-        .get_component::<MorphTargetRef>(mesh)
-        .unwrap()
-        .morphs
-        .get()
-        .is_some());
+    assert!(
+        world
+            .get_component::<Animator3D>(controller)
+            .unwrap()
+            .graph_instance
+            .graph
+            .get()
+            .is_some()
+    );
+    assert!(
+        world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .get_handle::<AnimationClip3D>(clip_id)
+            .unwrap()
+            .get()
+            .is_some()
+    );
+    assert!(
+        world
+            .get_component::<SkinRef>(mesh)
+            .unwrap()
+            .skin
+            .get()
+            .is_some()
+    );
+    assert!(
+        world
+            .get_component::<MorphTargetRef>(mesh)
+            .unwrap()
+            .morphs
+            .get()
+            .is_some()
+    );
 
     world
         .get_component_mut::<PoseOutput>(controller)
@@ -193,11 +201,13 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         &HashSet::new(),
         |id| cache.borrow().get(&id).cloned(),
     );
-    assert!(world
-        .get_component::<PoseOutput>(controller)
-        .unwrap()
-        .local_transforms
-        .is_empty());
+    assert!(
+        world
+            .get_component::<PoseOutput>(controller)
+            .unwrap()
+            .local_transforms
+            .is_empty()
+    );
     assert_eq!(
         world
             .get_component::<Animator3D>(controller)
@@ -244,13 +254,15 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
             .duration,
         2.0
     );
-    assert!(world
-        .get_component::<Animator3D>(controller)
-        .unwrap()
-        .graph_instance
-        .state
-        .iter()
-        .all(|byte| *byte == 0));
+    assert!(
+        world
+            .get_component::<Animator3D>(controller)
+            .unwrap()
+            .graph_instance
+            .state
+            .iter()
+            .all(|byte| *byte == 0)
+    );
 
     let replacement_clip_id = AssetId::new();
     let replacement_clip = AnimationClip3D::new(skeleton_id, 4.0, 30.0);
@@ -305,16 +317,20 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         &HashSet::from([skin_id, morph_id]),
         |id| cache.borrow().get(&id).cloned(),
     );
-    assert!(world
-        .get_component::<SkinningData>(mesh)
-        .unwrap()
-        .matrices
-        .is_empty());
-    assert!(world
-        .get_component::<MorphWeights>(mesh)
-        .unwrap()
-        .weights
-        .is_empty());
+    assert!(
+        world
+            .get_component::<SkinningData>(mesh)
+            .unwrap()
+            .matrices
+            .is_empty()
+    );
+    assert!(
+        world
+            .get_component::<MorphWeights>(mesh)
+            .unwrap()
+            .weights
+            .is_empty()
+    );
     assert_eq!(
         world.get_component::<SkinRef>(mesh).unwrap().skin.state(),
         HandleState::Missing
@@ -332,17 +348,23 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
     let server = world.get_resource::<AssetServer>().unwrap();
     assert!(server.get_handle::<AnimationClip3D>(clip_id).is_none());
-    assert!(server
-        .get_handle::<AnimationClip3D>(replacement_clip_id)
-        .is_none());
-    assert!(server
-        .get_handle::<AnimationClip3D>(runtime_clip_id)
-        .is_some());
-    assert!(world
-        .get_resource::<ImportedAnimationClipCache>()
-        .unwrap()
-        .ids
-        .is_empty());
+    assert!(
+        server
+            .get_handle::<AnimationClip3D>(replacement_clip_id)
+            .is_none()
+    );
+    assert!(
+        server
+            .get_handle::<AnimationClip3D>(runtime_clip_id)
+            .is_some()
+    );
+    assert!(
+        world
+            .get_resource::<ImportedAnimationClipCache>()
+            .unwrap()
+            .ids
+            .is_empty()
+    );
 }
 
 #[test]
@@ -377,11 +399,13 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .state(),
         HandleState::Failed
     );
-    assert!(world
-        .get_resource::<ImportedAnimationClipCache>()
-        .unwrap()
-        .ids
-        .contains(&clip_id));
+    assert!(
+        world
+            .get_resource::<ImportedAnimationClipCache>()
+            .unwrap()
+            .ids
+            .contains(&clip_id)
+    );
 
     cache.borrow_mut().insert(
         clip_id,
@@ -405,16 +429,20 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
         &HashSet::from([clip_id]),
         |id| cache.borrow().get(&id).cloned(),
     );
-    assert!(world
-        .get_resource::<AssetServer>()
-        .unwrap()
-        .get_handle::<AnimationClip3D>(clip_id)
-        .is_none());
-    assert!(world
-        .get_resource::<ImportedAnimationClipCache>()
-        .unwrap()
-        .ids
-        .contains(&clip_id));
+    assert!(
+        world
+            .get_resource::<AssetServer>()
+            .unwrap()
+            .get_handle::<AnimationClip3D>(clip_id)
+            .is_none()
+    );
+    assert!(
+        world
+            .get_resource::<ImportedAnimationClipCache>()
+            .unwrap()
+            .ids
+            .contains(&clip_id)
+    );
 
     cache.borrow_mut().insert(
         clip_id,
@@ -479,9 +507,11 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
             .state(),
         HandleState::Failed
     );
-    assert!(!world
-        .get_resource::<ImportedAnimationClipCache>()
-        .unwrap()
-        .ids
-        .contains(&clip_id));
+    assert!(
+        !world
+            .get_resource::<ImportedAnimationClipCache>()
+            .unwrap()
+            .ids
+            .contains(&clip_id)
+    );
 }

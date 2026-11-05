@@ -9,8 +9,8 @@
 use std::path::Path;
 
 use acacia_core::AssetId;
-use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::World;
+use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -21,20 +21,19 @@ use acacia_scripting_core::script_commands::{
     take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::ffi::{
-    acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
-    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_bounds,
-    acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile,
+    DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells,
+    acacia_tilemap3d_compress_bounds, acacia_tilemap3d_get_cast_shadows,
+    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile,
     acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
     acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
     acacia_tilemap3d_set_cast_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile,
-    DOMAIN_FFI_EXPORTS,
 };
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D,
     Tileset3D,
 };
-use acacia_tilemap::BoundsInt;
 use glam::{IVec3, Vec3};
 
 mod codec;

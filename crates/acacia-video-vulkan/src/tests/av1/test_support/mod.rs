@@ -1,5 +1,5 @@
 use super::sequence::SequenceHeader;
-use super::{bitstream, motion, params, ParseResult};
+use super::{ParseResult, bitstream, motion, params};
 
 pub(crate) fn subexp(bytes: &[u8], n: u32, k: u8) -> ParseResult<(u32, usize)> {
     bitstream::parse_subexp_for_test(bytes, n, k)

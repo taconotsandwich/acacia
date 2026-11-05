@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::world_ptr::with_world_mut;
-use acacia_scripting_core::{types::FfiEntity, StatusCode};
+use acacia_scripting_core::{StatusCode, types::FfiEntity};
 
 use super::super::Terrain2D;
 

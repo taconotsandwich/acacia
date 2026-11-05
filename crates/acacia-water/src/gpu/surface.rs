@@ -15,7 +15,7 @@ use bytemuck::Zeroable;
 use glam::Vec3;
 
 use super::GpuWaveField;
-use crate::{WaterKind, WaterSurface, OCEAN_CASCADES};
+use crate::{OCEAN_CASCADES, WaterKind, WaterSurface};
 
 /// The shortest wave that still roughens the water, m: capillary ripples
 /// finer than this barely tilt it.

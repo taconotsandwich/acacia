@@ -4,7 +4,7 @@ use acacia_physics2d::Collider2D;
 use glam::Vec2;
 
 use super::mesh::{mitre, outer_normal};
-use super::{outline, Terrain2D};
+use super::{Terrain2D, outline};
 
 #[derive(Component)]
 pub(super) struct ShapeColliderWarning;

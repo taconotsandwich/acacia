@@ -11,7 +11,7 @@ use std::sync::Arc;
 use acacia_video::decode::av1::Av1Backend;
 use acacia_video::{BackendId, BackendRegistry, DecodeBackend};
 use acacia_video_fixtures::conformance::{
-    committed_fixtures, BackendRun, ConformanceSuite, BACKEND_TOLERANCES, RAV1D_BACKEND_NAME,
+    BACKEND_TOLERANCES, BackendRun, ConformanceSuite, RAV1D_BACKEND_NAME, committed_fixtures,
 };
 
 use super::backend;

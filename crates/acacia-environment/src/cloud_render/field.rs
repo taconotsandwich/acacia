@@ -3,15 +3,15 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::{Active, World};
 use acacia_gpu::{
-    api::{Texture, TextureView},
     GpuDevice, GpuError, TextureHandle, TextureStore,
+    api::{Texture, TextureView},
 };
 use acacia_render::CurrentRenderZones;
 use acacia_shader::ShaderError;
 
 use super::{CloudRender, GpuClouds};
-use crate::cloud_noise_upload::CloudNoiseState;
 use crate::VolumetricClouds;
+use crate::cloud_noise_upload::CloudNoiseState;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct CloudKey {

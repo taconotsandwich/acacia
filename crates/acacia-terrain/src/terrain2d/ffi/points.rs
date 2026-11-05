@@ -1,7 +1,7 @@
-use acacia_scripting_core::{types::FfiEntity, StatusCode};
+use acacia_scripting_core::{StatusCode, types::FfiEntity};
 
 use super::access::{mutate, read};
-use super::types::{copy_outline, invalid, read_points, FfiShapePoint};
+use super::types::{FfiShapePoint, copy_outline, invalid, read_points};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
