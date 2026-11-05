@@ -33,9 +33,11 @@ fn preview_project_path_explains_invalid_project_names() {
     let state = test_state(temp.path().join("projects"));
 
     for name in ["!!!", "My Game", "my_game", "game--name"] {
-        assert!(state
-            .preview_project_path(name)
-            .contains("lowercase letters"));
+        assert!(
+            state
+                .preview_project_path(name)
+                .contains("lowercase letters")
+        );
     }
 }
 
@@ -205,7 +207,8 @@ fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups()
     let packages = rows.iter().filter(|row| !row.is_header).collect::<Vec<_>>();
     assert_eq!(packages.len(), 1);
     assert_eq!(packages[0].id.as_str(), "acacia-rendering2d");
-    assert!(rows
-        .iter()
-        .all(|row| !(row.is_header && row.name.as_str().contains("Platform"))));
+    assert!(
+        rows.iter()
+            .all(|row| !(row.is_header && row.name.as_str().contains("Platform")))
+    );
 }

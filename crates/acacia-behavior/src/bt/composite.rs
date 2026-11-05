@@ -1,8 +1,8 @@
 use crate::{LayerStatus, ParallelPolicy};
 
+use super::BtRuntimeNodeId;
 use super::runtime::BtRegionRuntime;
 use super::state::{Action, Yielded};
-use super::BtRuntimeNodeId;
 
 impl BtRegionRuntime {
     pub(super) fn sequence_continue(

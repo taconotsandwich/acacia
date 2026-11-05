@@ -1,8 +1,8 @@
 use acacia_gpu::api::{BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor};
 use acacia_gpu::{
-    test_helpers::try_init_gpu, BufferDescriptor, BufferHandle, BufferPool, BufferStore,
-    BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TexturePool, TextureStore, TextureUsages,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore,
+    TextureUsages, test_helpers::try_init_gpu,
 };
 
 #[test]

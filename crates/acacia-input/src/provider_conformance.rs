@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::mapping::ActionMapSet;
-use crate::types::{custom_value_type_id, ActionValue, ActionValueType, ControlBindingKind};
+use crate::types::{ActionValue, ActionValueType, ControlBindingKind, custom_value_type_id};
 
 use crate::control_path::{ControlPathInterner, DeviceId};
 use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};

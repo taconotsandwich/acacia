@@ -2,9 +2,9 @@ use acacia_gpu::api::{
     BufferDescriptor, CommandEncoderDescriptor, TexelCopyTextureInfo, TextureDescriptor,
 };
 use acacia_gpu::{
-    test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
     BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect,
     TextureDimension, TextureFormat, TextureUsages,
+    test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
 };
 
 /// Counters belong to a device, and the shared test device also counts the

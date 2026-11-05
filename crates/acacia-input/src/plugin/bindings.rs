@@ -1,6 +1,6 @@
 use super::InputResource;
 use crate::rebind::parts;
-use crate::rebind::slots::{bindings_for_action, find_binding, BindingIdentity, BindingSlotKey};
+use crate::rebind::slots::{BindingIdentity, BindingSlotKey, bindings_for_action, find_binding};
 use crate::rebind::{BindingError, InputBindingSlot, InputCompositePart};
 use crate::{ActionId, InputUser};
 

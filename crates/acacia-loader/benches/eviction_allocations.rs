@@ -6,8 +6,8 @@ mod allocation;
 #[path = "support/eviction_workload.rs"]
 mod workload;
 
-use allocation::{measure, CountingAllocator, Sample};
-use workload::{Workload, POOL_SIZES};
+use allocation::{CountingAllocator, Sample, measure};
+use workload::{POOL_SIZES, Workload};
 
 // The timing executable uses the normal allocator, without this instrumentation.
 #[global_allocator]

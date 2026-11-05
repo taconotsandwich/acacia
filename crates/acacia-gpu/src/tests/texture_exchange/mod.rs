@@ -211,10 +211,12 @@ fn the_producer_skips_a_frame_when_every_spare_slot_is_busy() {
     consumer.latest().expect("a published frame");
     publish_at(&mut producer, None);
 
-    assert!(producer
-        .acquire_at(4, 4, submission(u64::MAX))
-        .unwrap()
-        .is_none());
+    assert!(
+        producer
+            .acquire_at(4, 4, submission(u64::MAX))
+            .unwrap()
+            .is_none()
+    );
     assert!(
         producer.acquire_at(0, 4, None).unwrap().is_none(),
         "an empty frame is skipped"

@@ -9,9 +9,9 @@
 
 use acacia_gpu::api::TextureViewDescriptor;
 use acacia_gpu::{
-    read_texture_rgba8, read_texture_rgba8_into, test_helpers::try_init_gpu, Extent3d, GpuError,
-    RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureStore, TextureUsages,
+    Extent3d, GpuError, RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
+    read_texture_rgba8, read_texture_rgba8_into, test_helpers::try_init_gpu,
 };
 
 #[test]

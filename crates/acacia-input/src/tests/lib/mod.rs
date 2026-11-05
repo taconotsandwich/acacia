@@ -192,7 +192,9 @@ fn invalid_input_asset_does_not_mutate_input_resource() {
 
 #[test]
 fn typed_settings_round_trip_preserves_project_scheme_order() {
-    let settings=settings_from_source("[input.schemes.Zulu]\nrequires=[\"Gamepad\"]\ndefault=true\n[input.schemes.Alpha]\nrequires=[\"Keyboard\",\"Mouse\"]\n");
+    let settings = settings_from_source(
+        "[input.schemes.Zulu]\nrequires=[\"Gamepad\"]\ndefault=true\n[input.schemes.Alpha]\nrequires=[\"Keyboard\",\"Mouse\"]\n",
+    );
     let round_trip = settings.to_value_table().unwrap();
     assert_eq!(
         acacia_app::settings::settings_table_key_order(&round_trip, &["input", "schemes"]).unwrap(),

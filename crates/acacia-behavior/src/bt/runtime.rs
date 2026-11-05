@@ -1,6 +1,6 @@
 use crate::{BtNode, LayerStatus};
 
-use super::state::{flatten, Action, Operation, Pending, RuntimeNode, Value, Yielded};
+use super::state::{Action, Operation, Pending, RuntimeNode, Value, Yielded, flatten};
 use super::{BtCompletion, BtNodeSnapshot, BtRequest, BtResponse, BtRuntimeError, BtRuntimeNodeId};
 
 #[derive(Clone, Debug)]

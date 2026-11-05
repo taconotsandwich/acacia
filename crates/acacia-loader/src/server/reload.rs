@@ -268,9 +268,9 @@ impl AssetServer {
 
         match self.load_dependency(id) {
             Ok(()) => {
-                if let Some(h) = self.handles.get(&id) {
+                match self.handles.get(&id) { Some(h) => {
                     handles.push((id, h));
-                } else {
+                } _ => {
                     let handle = self.failed_group_untyped_handle(
                         id,
                         AssetError::Provider(
@@ -278,15 +278,15 @@ impl AssetServer {
                         ),
                     );
                     handles.push((id, handle));
-                }
+                }}
             }
             Err(err) => {
-                if let Some(h) = self.handles.get(&id) {
+                match self.handles.get(&id) { Some(h) => {
                     handles.push((id, h));
-                } else {
+                } _ => {
                     let handle = self.failed_group_untyped_handle(id, err);
                     handles.push((id, handle));
-                }
+                }}
             }
         }
     }

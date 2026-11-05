@@ -25,10 +25,11 @@ fn completed_readback_preserves_query_range_submission_and_counter_width() {
     };
     fixture.raw.respond(submission, Ok(Some(expected.clone())));
 
-    assert!(pool
-        .read_completed(&fixture.gpu, 4, submission)
-        .unwrap()
-        .is_none());
+    assert!(
+        pool.read_completed(&fixture.gpu, 4, submission)
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(
         pool.read_completed(&fixture.gpu, 4, submission).unwrap(),
         Some(expected)

@@ -1,8 +1,8 @@
 use crate::BtNodeKind;
 
+use super::BtRequest;
 use super::runtime::BtRegionRuntime;
 use super::state::{Action, Pending, Yielded};
-use super::BtRequest;
 
 impl BtRegionRuntime {
     pub(super) fn drive_teardown_action(&mut self, action: Action) -> Option<Yielded> {

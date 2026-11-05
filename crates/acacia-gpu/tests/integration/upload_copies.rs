@@ -4,8 +4,8 @@
 use acacia_benchmark_support::bytes_allocated_during;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    read_texture_rgba8, test_helpers::try_init_gpu, Extent3d, Origin3d, TexelCopyBufferLayout,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
+    Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureStore, TextureUsages, read_texture_rgba8, test_helpers::try_init_gpu,
 };
 
 #[test]

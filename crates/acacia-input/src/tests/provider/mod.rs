@@ -2,7 +2,7 @@ use crate::config::InputConfig;
 use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
 use crate::provider::*;
 use crate::provider_conformance as conformance;
-use crate::types::{custom_value_type_id, ActionValue, ActionValueType, ControlBindingKind};
+use crate::types::{ActionValue, ActionValueType, ControlBindingKind, custom_value_type_id};
 
 #[test]
 fn null_provider_poll_returns_empty() {

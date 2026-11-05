@@ -18,7 +18,7 @@ use crate::config::InputConfig;
 use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 #[cfg(feature = "action-maps")]
 use crate::mapping::{
-    cancel_inactive_bindings, context_maps, resolve_bindings_for_maps, ActionMapSet,
+    ActionMapSet, cancel_inactive_bindings, context_maps, resolve_bindings_for_maps,
 };
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;

@@ -1,9 +1,10 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
+use acacia_ecs::Phase;
 use acacia_ecs::system::param::Res;
 use acacia_ecs::system::param::ResMut;
-use acacia_ecs::Phase;
 
+use crate::GraphicsConfig;
 use crate::bind_group_store::BindGroupStore;
 use crate::buffer_pool::BufferPool;
 use crate::buffer_store::BufferStore;
@@ -11,7 +12,7 @@ use crate::buffer_store::BufferStore;
 use crate::compute_buffer::ComputeBufferRegistry;
 #[cfg(feature = "compute")]
 use crate::compute_shader::{
-    execute_compute_dispatches, ComputeDispatchContext, ComputeDispatchQueue, ComputeShaderRegistry,
+    ComputeDispatchContext, ComputeDispatchQueue, ComputeShaderRegistry, execute_compute_dispatches,
 };
 use crate::device::GpuDevice;
 use crate::error::GpuError;
@@ -26,7 +27,6 @@ use crate::sampler_cache::SamplerCache;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::texture_pool::TexturePool;
 use crate::texture_store::TextureStore;
-use crate::GraphicsConfig;
 
 pub struct GpuPlugin;
 

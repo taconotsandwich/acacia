@@ -9,8 +9,8 @@ use crate::api::{
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::{
-    BufferUsages, Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    COPY_BYTES_PER_ROW_ALIGNMENT,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TexelCopyBufferLayout,
+    TextureAspect,
 };
 
 const BYTES_PER_PIXEL: u32 = 4;

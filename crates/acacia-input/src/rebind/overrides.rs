@@ -1,7 +1,7 @@
 use crate::hash::HashMap;
 use crate::mapping::ActionMapSet;
 use crate::rebind::parts;
-use crate::rebind::slots::{find_binding_mut, BindingSlotKey};
+use crate::rebind::slots::{BindingSlotKey, find_binding_mut};
 
 #[derive(Debug, Clone, Default)]
 pub struct BindingOverrides {

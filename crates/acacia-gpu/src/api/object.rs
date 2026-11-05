@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::ops::{Bound, RangeBounds};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_rhi::{ObjectHandle, PipelineConstantType, RhiDevice, ShaderEntryPointId};
 

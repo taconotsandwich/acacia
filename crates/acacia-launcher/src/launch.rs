@@ -138,10 +138,10 @@ pub(crate) fn wait_for_editor_startup(
                     EditorStartup::Failed(format!(
                         "editor exited ({status}) without opening the project"
                     ))
-                })
+                });
             }
             Err(err) => {
-                return EditorStartup::Failed(format!("could not watch the editor process: {err}"))
+                return EditorStartup::Failed(format!("could not watch the editor process: {err}"));
             }
         }
         if Instant::now() >= deadline {

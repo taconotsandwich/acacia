@@ -1,11 +1,11 @@
 use acacia_ecs::Resource;
 
+use crate::BufferUsages;
 use crate::api::{Buffer, BufferDescriptor as DeviceBufferDescriptor, BufferInitDescriptor};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::handle::BufferHandle;
 use crate::slot_map::SlotMap;
-use crate::BufferUsages;
 
 pub struct BufferDescriptor<'a> {
     pub label: &'a str,

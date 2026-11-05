@@ -189,9 +189,11 @@ fn viable_open_failures_fall_through_in_rank_order() {
     assert_eq!(attempts.len(), 2);
     assert_eq!(attempts[0].adapter.as_ref().unwrap().name, "discrete");
     assert_eq!(attempts[1].adapter.as_ref().unwrap().name, "integrated");
-    assert!(attempts
-        .iter()
-        .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_))));
+    assert!(
+        attempts
+            .iter()
+            .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_)))
+    );
 }
 
 #[test]
@@ -222,9 +224,11 @@ fn allowing_software_tries_hardware_first_and_software_after() {
     assert_eq!(attempts.len(), 2);
     assert_eq!(attempts[0].adapter.as_ref().unwrap().name, "integrated");
     assert_eq!(attempts[1].adapter.as_ref().unwrap().name, "software");
-    assert!(attempts
-        .iter()
-        .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_))));
+    assert!(
+        attempts
+            .iter()
+            .all(|attempt| matches!(attempt.outcome, SelectionOutcome::OpenFailed(_)))
+    );
 }
 
 #[test]

@@ -339,7 +339,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         tag => {
             return Err(AssetError::Deserialize(format!(
                 "binary manifest: invalid engine dirty tag {tag}"
-            )))
+            )));
         }
     };
     let engine_identity = EngineBuildIdentity::new(engine_version, engine_commit, engine_dirty)

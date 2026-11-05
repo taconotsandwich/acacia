@@ -10,8 +10,8 @@ use crate::mapping::{
 };
 use crate::processor::Processor;
 use crate::types::{
-    custom_value_schema_hash, custom_value_type_id, AccessibilityMode, ActionType, ActionValueType,
-    CustomValueActuation, CustomValueActuationMode, CustomValueFieldSchema, CustomValueSchema,
+    AccessibilityMode, ActionType, ActionValueType, CustomValueActuation, CustomValueActuationMode,
+    CustomValueFieldSchema, CustomValueSchema, custom_value_schema_hash, custom_value_type_id,
 };
 
 // ---------------------------------------------------------------------------

@@ -12,10 +12,12 @@ fn sequence_and_selector_advance_immediate_children_with_full_delta_time() {
     });
     assert_eq!(status, LayerStatus::Success);
     assert_eq!(complete_requests(&requests).len(), 1);
-    assert!(sequence_runtime
-        .snapshot()
-        .iter()
-        .all(|node| node.status == LayerStatus::Success));
+    assert!(
+        sequence_runtime
+            .snapshot()
+            .iter()
+            .all(|node| node.status == LayerStatus::Success)
+    );
 
     let mut selector_runtime = BtRegionRuntime::new(&selector(vec![condition(0), wait(0.5)]));
     let (status, requests) = tick(&mut selector_runtime, 0.5, |request| match request {
