@@ -44,9 +44,7 @@ fn to_bottom() -> LinearDirection {
 /// The order matters only in that `none` is an identifier and would otherwise
 /// be offered to the url grammar, which reads a bare identifier as nothing at
 /// all rather than as a key.
-pub(crate) fn parse_background_image<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<BackgroundImage, ()> {
+pub(crate) fn parse_background_image<'i>(input: &mut Parser<'i>) -> Result<BackgroundImage, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(BackgroundImage::None);
     }
@@ -57,7 +55,7 @@ pub(crate) fn parse_background_image<'i, 't>(
 }
 
 /// `<gradient>`: one gradient function and its whole argument list.
-fn parse_gradient<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Gradient, ()> {
+fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
     let name = input
         .expect_function()
         .map_err(|_| ())?
@@ -72,14 +70,14 @@ fn parse_gradient<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Gradient, ()> {
     // reports as an error of its own; both ways out are the same refusal.
     input
         .parse_nested_block(|inner| {
-            Ok::<Option<Gradient>, ParseError<'i, ()>>(parse_gradient_body(inner, function).ok())
+            Ok::<Option<Gradient>, ParseError<()>>(parse_gradient_body(inner, function).ok())
         })
-        .map_err(|_: ParseError<'i, ()>| ())?
+        .map_err(|_: ParseError<()>| ())?
         .ok_or(())
 }
 
-fn parse_gradient_body<'i, 't>(
-    input: &mut Parser<'i, 't>,
+fn parse_gradient_body<'i>(
+    input: &mut Parser<'i>,
     function: GradientFunction,
 ) -> Result<Gradient, ()> {
     let geometry = match function {
@@ -95,7 +93,7 @@ fn parse_gradient_body<'i, 't>(
 /// The comma belongs to the prelude rather than to the stop list: without one
 /// there is no prelude, and an author who wrote a direction without it wrote a
 /// colour the colour grammar then refuses.
-fn parse_linear_geometry<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GradientGeometry, ()> {
+fn parse_linear_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
     let direction = input
         .try_parse(|input| {
             let direction = parse_linear_direction(input)?;
@@ -106,7 +104,7 @@ fn parse_linear_geometry<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GradientG
     Ok(GradientGeometry::Linear { direction })
 }
 
-fn parse_linear_direction<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LinearDirection, ()> {
+fn parse_linear_direction<'i>(input: &mut Parser<'i>) -> Result<LinearDirection, ()> {
     if let Ok(angle) = input.try_parse(crate::dimension::angle) {
         return Ok(LinearDirection::Angle(angle));
     }
@@ -127,7 +125,7 @@ fn parse_linear_direction<'i, 't>(input: &mut Parser<'i, 't>) -> Result<LinearDi
     })
 }
 
-fn parse_gradient_side<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GradientSide, ()> {
+fn parse_gradient_side<'i>(input: &mut Parser<'i>) -> Result<GradientSide, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "top" => Ok(GradientSide::Top),
@@ -155,7 +153,7 @@ fn side_angle(side: GradientSide) -> Angle {
 }
 
 /// `[ circle | ellipse ]? [ at <position> ]? ,` , or nothing at all.
-fn parse_radial_geometry<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GradientGeometry, ()> {
+fn parse_radial_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
     let prelude = input.try_parse(|input| {
         let shape = input.try_parse(parse_radial_shape).ok();
         let center = input
@@ -177,7 +175,7 @@ fn parse_radial_geometry<'i, 't>(input: &mut Parser<'i, 't>) -> Result<GradientG
     })
 }
 
-fn parse_radial_shape<'i, 't>(input: &mut Parser<'i, 't>) -> Result<RadialGradientShape, ()> {
+fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<RadialGradientShape, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "circle" => Ok(RadialGradientShape::Circle),
@@ -191,7 +189,7 @@ fn parse_radial_shape<'i, 't>(input: &mut Parser<'i, 't>) -> Result<RadialGradie
 /// A stop written with two positions is two stops of one colour, which is how
 /// CSS spells a band that starts and ends where it says: expanding it here
 /// leaves one shape of stop for everything downstream.
-fn parse_color_stops<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<GradientStop>, ()> {
+fn parse_color_stops<'i>(input: &mut Parser<'i>) -> Result<Vec<GradientStop>, ()> {
     let mut stops = Vec::new();
     loop {
         let color = parse_color(input)?;

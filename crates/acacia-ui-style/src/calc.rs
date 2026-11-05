@@ -193,53 +193,48 @@ fn chosen(left: Value, right: Value, pick: fn(f32, f32) -> f32) -> Result<Value,
 /// The value of the math function written here, or `Err` when there is no whole
 /// math function to read or it has no value. The parser is left where it was
 /// unless a value is returned.
-pub(crate) fn parse<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Value, ()> {
+pub(crate) fn parse<'i>(input: &mut Parser<'i>) -> Result<Value, ()> {
     input.try_parse(|input| parse_expression(input)?.evaluate().map_err(|_| ()))
 }
 
 /// The expression tree of the math function written here, unevaluated. The
 /// parser is left where it was unless a tree is returned.
-pub(crate) fn parse_expression<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ()> {
-    input
-        .try_parse(function)
-        .map_err(|_: ParseError<'i, ()>| ())
+pub(crate) fn parse_expression<'i>(input: &mut Parser<'i>) -> Result<Expression, ()> {
+    input.try_parse(function).map_err(|_: ParseError<()>| ())
 }
 
 /// `calc()`, `min()`, `max()`, or `clamp()`, whichever is written here.
-fn function<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i, ()>> {
-    let location = input.current_source_location();
+fn function<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
     let name = input.expect_function()?.clone();
     if name.eq_ignore_ascii_case("calc") {
         return input.parse_nested_block(sum);
     }
     if name.eq_ignore_ascii_case("min") {
         return folded(arguments(input)?, Expression::Minimum)
-            .ok_or_else(|| location.new_custom_error(()));
+            .ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("max") {
         return folded(arguments(input)?, Expression::Maximum)
-            .ok_or_else(|| location.new_custom_error(()));
+            .ok_or_else(|| ParseError::custom(()));
     }
     if name.eq_ignore_ascii_case("clamp") {
         let [minimum, value, maximum] = <[Expression; 3]>::try_from(arguments(input)?)
-            .map_err(|_| location.new_custom_error::<(), ()>(()))?;
+            .map_err(|_| ParseError::<()>::custom(()))?;
         return Ok(Expression::Clamped {
             minimum: Box::new(minimum),
             value: Box::new(value),
             maximum: Box::new(maximum),
         });
     }
-    Err(location.new_custom_error(()))
+    Err(ParseError::custom(()))
 }
 
 /// The comma-separated arguments of a math function, each a whole sum.
-fn arguments<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<Expression>, ParseError<'i, ()>> {
+fn arguments<'i>(input: &mut Parser<'i>) -> Result<Vec<Expression>, ParseError<()>> {
     input.parse_nested_block(comma_separated_sums)
 }
 
-fn comma_separated_sums<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<Expression>, ParseError<'i, ()>> {
+fn comma_separated_sums<'i>(input: &mut Parser<'i>) -> Result<Vec<Expression>, ParseError<()>> {
     input.parse_comma_separated(sum)
 }
 
@@ -255,7 +250,7 @@ fn folded(
 }
 
 /// `<calc-sum>`: products joined by `+` and `-`, left to right.
-fn sum<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i, ()>> {
+fn sum<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
     let mut left = product(input)?;
     while let Ok(operator) = input.try_parse(additive_operator) {
         let right = product(input)?;
@@ -289,25 +284,24 @@ fn dimension_leaf(value: f32, unit: &str) -> Option<Value> {
 /// The space is part of the operator: the tokenizer reads `10px -5px` as two
 /// lengths in a row, which is no expression at all, while `10px - 5px` is a
 /// subtraction. Skipping whitespace here would make the two the same.
-fn additive_operator<'i, 't>(input: &mut Parser<'i, 't>) -> Result<char, ParseError<'i, ()>> {
-    let location = input.current_source_location();
+fn additive_operator<'i>(input: &mut Parser<'i>) -> Result<char, ParseError<()>> {
     match input.next_including_whitespace()? {
         Token::WhiteSpace(_) => {}
-        _ => return Err(location.new_custom_error(())),
+        _ => return Err(ParseError::custom(())),
     }
     let operator = match input.next_including_whitespace()? {
         Token::Delim(delimiter @ ('+' | '-')) => *delimiter,
-        _ => return Err(location.new_custom_error(())),
+        _ => return Err(ParseError::custom(())),
     };
     match input.next_including_whitespace()? {
         Token::WhiteSpace(_) => Ok(operator),
-        _ => Err(location.new_custom_error(())),
+        _ => Err(ParseError::custom(())),
     }
 }
 
 /// `<calc-product>`: values joined by `*` and `/`, which bind tighter than `+`
 /// and `-` and need no whitespace around them.
-fn product<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i, ()>> {
+fn product<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
     let mut left = value(input)?;
     while let Ok(operator) = input.try_parse(multiplicative_operator) {
         let right = value(input)?;
@@ -320,11 +314,10 @@ fn product<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<
     Ok(left)
 }
 
-fn multiplicative_operator<'i, 't>(input: &mut Parser<'i, 't>) -> Result<char, ParseError<'i, ()>> {
-    let location = input.current_source_location();
+fn multiplicative_operator<'i>(input: &mut Parser<'i>) -> Result<char, ParseError<()>> {
     match input.next()? {
         Token::Delim(delimiter @ ('*' | '/')) => Ok(*delimiter),
-        _ => Err(location.new_custom_error(())),
+        _ => Err(ParseError::custom(())),
     }
 }
 
@@ -333,11 +326,10 @@ fn multiplicative_operator<'i, 't>(input: &mut Parser<'i, 't>) -> Result<char, P
 /// A unitless zero is a number here and nothing else. Outside a math function
 /// `0` is also a length, but inside one that shortcut would make `calc(0 + 1px)`
 /// mean two different things depending on which side the zero fell.
-fn value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i, ()>> {
+fn value<'i>(input: &mut Parser<'i>) -> Result<Expression, ParseError<()>> {
     if let Ok(nested) = input.try_parse(function) {
         return Ok(nested);
     }
-    let location = input.current_source_location();
     let token = input.next()?.clone();
     match token {
         Token::Number { value, .. } => Ok(Expression::Leaf(Value::Number(value))),
@@ -348,9 +340,9 @@ fn value<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Expression, ParseError<'i
             value, ref unit, ..
         } => dimension_leaf(value, unit)
             .map(Expression::Leaf)
-            .ok_or_else(|| location.new_custom_error(())),
+            .ok_or_else(|| ParseError::custom(())),
         Token::ParenthesisBlock => input.parse_nested_block(sum),
-        other => Err(location.new_unexpected_token_error(other)),
+        _ => Err(ParseError::unexpected_token()),
     }
 }
 

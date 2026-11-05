@@ -5,7 +5,7 @@ use super::*;
 ///
 /// Every shape is written against the box it clips rather than against the
 /// canvas, so nothing here needs to know where the box will land.
-pub(crate) fn parse_clip_path<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ClipPath, ()> {
+pub(crate) fn parse_clip_path<'i>(input: &mut Parser<'i>) -> Result<ClipPath, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(ClipPath::None);
     }
@@ -15,13 +15,11 @@ pub(crate) fn parse_clip_path<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Clip
         .as_ref()
         .to_ascii_lowercase();
     input
-        .parse_nested_block(|inner| -> Result<_, ParseError<'_, ()>> {
-            Ok(read_shape(&name, inner))
-        })
+        .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_shape(&name, inner)) })
         .unwrap_or(Err(()))
 }
 
-fn read_shape(name: &str, input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
+fn read_shape(name: &str, input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let shape = match name {
         "inset" => read_inset(input)?,
         "circle" => read_circle(input)?,
@@ -40,7 +38,7 @@ fn read_shape(name: &str, input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
 ///
 /// The insets read like `margin`: one value for every edge, then two, three or
 /// four in the usual order. The radii after `round` read like `border-radius`.
-fn read_inset(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
+fn read_inset(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let insets = sides_from_four(expand_four(parse_shorthand_lp(input)?)?);
     let radii = if input
         .try_parse(|i| i.expect_ident_matching("round"))
@@ -64,7 +62,7 @@ fn read_inset(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
     Ok(ClipPath::Inset { insets, radii })
 }
 
-fn read_corner_radii(input: &mut Parser<'_, '_>) -> Result<[LengthPercentage; 4], ()> {
+fn read_corner_radii(input: &mut Parser<'_>) -> Result<[LengthPercentage; 4], ()> {
     let values = parse_shorthand_lp(input)?;
     if values.iter().any(|value| match value {
         LengthPercentage::Px(value) | LengthPercentage::Percent(value) => *value < 0.0,
@@ -76,7 +74,7 @@ fn read_corner_radii(input: &mut Parser<'_, '_>) -> Result<[LengthPercentage; 4]
 }
 
 /// `circle( <shape-radius>? [ at <position> ]? )`.
-fn read_circle(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
+fn read_circle(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let radius = input.try_parse(parse_shape_radius).unwrap_or_default();
     Ok(ClipPath::Circle {
         radius,
@@ -88,7 +86,7 @@ fn read_circle(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
 ///
 /// The two radii come as a pair or not at all: an ellipse given one radius is
 /// a circle written the wrong way, and CSS refuses it rather than guessing.
-fn read_ellipse(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
+fn read_ellipse(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let radii = input
         .try_parse(|inner| -> Result<[ShapeRadius; 2], ()> {
             let x = parse_shape_radius(inner)?;
@@ -107,7 +105,7 @@ fn read_ellipse(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
 /// Three points are the fewest that enclose anything; fewer is refused rather
 /// than clipped to nothing, so a typo shows up as a parse error instead of a
 /// blank box.
-fn read_polygon(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
+fn read_polygon(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
     let rule = match input.try_parse(parse_fill_rule) {
         Ok(rule) => {
             input.expect_comma().map_err(|_| ())?;
@@ -132,7 +130,7 @@ fn read_polygon(input: &mut Parser<'_, '_>) -> Result<ClipPath, ()> {
 
 /// The `at <position>` a shape may end with. Left out, the shape sits in the
 /// middle of the box.
-fn read_shape_position(input: &mut Parser<'_, '_>) -> Result<BackgroundPosition, ()> {
+fn read_shape_position(input: &mut Parser<'_>) -> Result<BackgroundPosition, ()> {
     if input.try_parse(|i| i.expect_ident_matching("at")).is_err() {
         return Ok(centre());
     }
@@ -146,7 +144,7 @@ fn centre() -> BackgroundPosition {
     }
 }
 
-fn parse_shape_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ShapeRadius, ()> {
+fn parse_shape_radius<'i>(input: &mut Parser<'i>) -> Result<ShapeRadius, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident().map(|value| value.as_ref().to_owned()))
     {
         return match ident.to_ascii_lowercase().as_str() {
@@ -164,7 +162,7 @@ fn parse_shape_radius<'i, 't>(input: &mut Parser<'i, 't>) -> Result<ShapeRadius,
     }
 }
 
-fn parse_fill_rule<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FillRule, ()> {
+fn parse_fill_rule<'i>(input: &mut Parser<'i>) -> Result<FillRule, ()> {
     let ident = input
         .expect_ident()
         .map_err(|_| ())?

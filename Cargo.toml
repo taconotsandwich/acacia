@@ -261,8 +261,8 @@ tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 tracing-subscriber = { version = "=0.3.23" }
 glob = "=0.3.4"
 gilrs = "=0.11.2"
-cssparser = "=0.37.0"
-selectors = "=0.40.0"
+cssparser = "=0.38.0"
+selectors = "=0.42.0"
 html5ever = "=0.39.0"
 markup5ever = "=0.39.0"
 taffy = { version = "=0.15.1", default-features = false, features = [

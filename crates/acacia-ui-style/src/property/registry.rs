@@ -129,7 +129,7 @@ pub mod control {
 /// One longhand's value grammar.
 pub struct UiGrammar {
     /// Parses this longhand's value into the canonical typed declaration.
-    parse: for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<CssProperty, ()>,
+    parse: for<'i> fn(&mut Parser<'i>) -> Result<CssProperty, ()>,
     /// The closed keyword set this grammar accepts, in declaration order, or
     /// empty when the grammar is not a keyword set.
     keywords: &'static [&'static str],
@@ -144,9 +144,7 @@ impl UiGrammar {
     /// The one row that builds its grammar this way stores a declaration no
     /// canonical value describes, so it declares no value kinds either and the
     /// kind gate refuses a typed write before reaching the conversion.
-    pub const fn new(
-        parse: for<'i, 't> fn(&mut Parser<'i, 't>) -> Result<CssProperty, ()>,
-    ) -> Self {
+    pub const fn new(parse: for<'i> fn(&mut Parser<'i>) -> Result<CssProperty, ()>) -> Self {
         Self {
             parse,
             keywords: &[],
@@ -207,10 +205,7 @@ impl UiPropertyDescriptor {
     }
 
     /// Parse a value for this longhand into the canonical typed declaration.
-    pub fn parse<'i, 't>(
-        &self,
-        input: &mut Parser<'i, 't>,
-    ) -> Result<CssProperty, UiPropertyParseError> {
+    pub fn parse<'i>(&self, input: &mut Parser<'i>) -> Result<CssProperty, UiPropertyParseError> {
         (self.grammar.parse)(input).map_err(|()| UiPropertyParseError::InvalidValue {
             property: self.name,
         })
@@ -218,8 +213,7 @@ impl UiPropertyDescriptor {
 
     /// Parse a complete authored value, rejecting trailing junk.
     pub fn parse_value(&self, value: &str) -> Result<CssProperty, UiPropertyParseError> {
-        let mut input = cssparser::ParserInput::new(value);
-        let mut parser = Parser::new(&mut input);
+        let mut parser = cssparser::Parser::new(value);
         let parsed = self.parse(&mut parser)?;
         parser
             .expect_exhausted()
