@@ -47,9 +47,26 @@ impl Spatial {
     }
 }
 
+/// Both emitters, without the position a new one starts with.
+fn emptied() -> Spatial {
+    let spatial = Spatial::open(world);
+    for name in ["typed", "gizmo"] {
+        spatial.select(&spatial.node(name));
+        let stamp = spatial.row(EMITTER, POSITIONS).stamp;
+        let edited = spatial.session(move |session| {
+            session.edit_inspector_field(
+                &stamp,
+                InspectorFieldEdit::Array(ComponentArrayOp::Remove(0)),
+            )
+        });
+        assert!(edited.is_success(), "{edited:?}");
+    }
+    spatial
+}
+
 /// Both emitters, each given the same two positions through its rows.
 fn two_positions() -> Spatial {
-    let spatial = Spatial::open(world);
+    let spatial = emptied();
     for name in ["typed", "gizmo"] {
         spatial.select(&spatial.node(name));
         spatial.insert_position(["0", "2", "0"]);
@@ -61,7 +78,7 @@ fn two_positions() -> Spatial {
 #[test]
 fn a_position_added_in_a_row_gets_a_line_and_a_handle() {
     let _turn = managed_session_turn();
-    let spatial = Spatial::open(world);
+    let spatial = emptied();
     let gizmo = spatial.node("gizmo");
     spatial.select(&gizmo);
     assert!(spatial.drawn().is_empty(), "no list, nothing to drag");

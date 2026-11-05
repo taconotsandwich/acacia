@@ -8,6 +8,8 @@ mod materials;
 mod panel;
 #[path = "audio_spatial/paths.rs"]
 mod paths;
+#[path = "audio_spatial/played.rs"]
+mod played;
 #[path = "audio_spatial/reflections.rs"]
 mod reflections;
 #[path = "audio_spatial/rooms.rs"]
@@ -186,7 +188,20 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest.components = registry
         .descriptors()
-        .map(|descriptor| descriptor.component_descriptor.clone())
+        .map(|descriptor| {
+            // What the product's manifest builder harvests: a node made in the
+            // editor is stored with what the registered defaults hold.
+            let mut component = descriptor.component_descriptor.clone();
+            let defaults = descriptor.default_fn.as_ref().expect("a default factory");
+            let defaults = serde_json::to_value(defaults().unwrap()).unwrap();
+            for field in &mut component.fields {
+                field.default_value = defaults
+                    .get(&field.name)
+                    .cloned()
+                    .map(acacia_api_desc::DescriptorValue);
+            }
+            component
+        })
         .collect();
     manifest
 }
