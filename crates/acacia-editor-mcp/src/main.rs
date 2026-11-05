@@ -13,14 +13,16 @@
 //! all.
 //!
 //! Usage: `acacia-editor-mcp --host <live|headless>
-//! (--project <path> | --socket <path>) [--session <id>] [--http[=<addr>]]`, or
-//! the environment equivalents `ACACIA_EDITOR_MCP_PROJECT=<path>`,
+//! (--project <path> | --socket <path>) [--session <id>] [--http[=<addr>]]
+//! [--tls-cert <path> --tls-key <path>] [--allow-plain-http]`, or the environment
+//! equivalents `ACACIA_EDITOR_MCP_PROJECT=<path>`,
 //! `ACACIA_EDITOR_MCP_SOCKET=<path>` and `ACACIA_EDITOR_MCP_HTTP=<addr>`.
 //! `--project` finds the session registered for that project; `--socket` names a
 //! socket outright, and with `--project` also checks which project it has open.
 //! A missing or ambiguous target is an error rather than a guess.
 //! `ACACIA_EDITOR_MCP_HTTP_TOKEN=<token>` sets the bearer token HTTP requests
-//! must carry; it is taken from the environment only, so it never shows in a
+//! must carry, and `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN=<token>` one that can only
+//! read; they are taken from the environment only, so they never show in a
 //! process listing.
 
 #![forbid(unsafe_code)]
@@ -34,7 +36,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use acacia_editor_client::{resolve_target, EditorClient, HostMode, Target};
+use acacia_editor_client::{EditorClient, HostMode, Target, resolve_target};
 use rmcp::ServiceExt;
 
 use server::EditorMcpServer;
@@ -43,6 +45,7 @@ const PROJECT_ENV: &str = "ACACIA_EDITOR_MCP_PROJECT";
 const SOCKET_ENV: &str = "ACACIA_EDITOR_MCP_SOCKET";
 const HTTP_ENV: &str = "ACACIA_EDITOR_MCP_HTTP";
 const TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_TOKEN";
+const READ_TOKEN_ENV: &str = "ACACIA_EDITOR_MCP_HTTP_READ_TOKEN";
 
 /// Where a bare `--http` binds: loopback, port 8422. This transport hands
 /// whoever reaches it full control of a live editor, so it stays on the
@@ -74,7 +77,7 @@ async fn run() -> Result<(), String> {
     )?;
     let client = resolve_target(options.socket, options.target).await?;
     match options.http {
-        Some(address) => serve_http(address, client).await,
+        Some(address) => serve_http(address, options.tls, client).await,
         None => serve_stdio(client).await,
     }
 }
@@ -96,18 +99,25 @@ async fn serve_stdio(client: EditorClient) -> Result<(), String> {
 /// Bind the HTTP transport, settle the bearer token its bound address needs,
 /// and serve until the listener fails. Binding first means a port of 0 names
 /// the token file after the port it actually got.
-async fn serve_http(address: SocketAddr, client: EditorClient) -> Result<(), String> {
+async fn serve_http(
+    address: SocketAddr,
+    tls: Option<http::TlsFiles>,
+    client: EditorClient,
+) -> Result<(), String> {
     let listener = http::bind(address).await?;
     let bound = listener
         .local_addr()
         .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
-    let supplied = std::env::var(TOKEN_ENV)
-        .ok()
-        .filter(|token| !token.is_empty());
+    let token_from = |name| std::env::var(name).ok().filter(|token| !token.is_empty());
     let dir = acacia_paths::runtime::ensure_runtime_dir()
         .map_err(|err| format!("cannot prepare the runtime directory: {err}"))?;
-    let token = http::token_for(bound, supplied, &dir)?;
-    http::serve_on(listener, client, token).await
+    let access = http::access_for(
+        bound,
+        token_from(TOKEN_ENV),
+        token_from(READ_TOKEN_ENV),
+        &dir,
+    )?;
+    http::serve_on(listener, client, access, tls).await
 }
 
 /// What the command line and the environment asked this process to serve.
@@ -119,11 +129,14 @@ struct Options {
     /// `Some(address)` selects the streamable HTTP transport bound there;
     /// `None` keeps stdio.
     http: Option<SocketAddr>,
+    /// The certificate and key that put the HTTP transport behind TLS.
+    tls: Option<http::TlsFiles>,
 }
 
 /// Parse `--host <live|headless>`, `--project <path>`, `--socket <path>`,
-/// `--session <id>` and `--http` / `--http=<addr>`, with `=` forms of all but the
-/// bare `--http`. The project and socket fall back to their environment variables
+/// `--session <id>`, `--tls-cert <path>`, `--tls-key <path>`, `--allow-plain-http`
+/// and `--http` / `--http=<addr>`, with `=` forms of all but the bare flags. The
+/// project and socket fall back to their environment variables
 /// (an empty `ACACIA_EDITOR_MCP_HTTP` means the default address, so the transport
 /// can be selected without naming a port). The environment is passed in rather
 /// than read here, which keeps this a function of its inputs.
@@ -141,10 +154,17 @@ fn parse_options(
     let mut socket = None;
     let mut session = None;
     let mut http = None;
+    let mut tls_cert = None;
+    let mut tls_key = None;
+    let mut allow_plain_http = false;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
         if argument == "--http" {
             http = Some(DEFAULT_HTTP_ADDR);
+            continue;
+        }
+        if argument == "--allow-plain-http" {
+            allow_plain_http = true;
             continue;
         }
         if let Some(address) = argument.strip_prefix("--http=") {
@@ -155,7 +175,10 @@ fn parse_options(
             Some((name, value)) => (name, Some(value.to_owned())),
             None => (argument.as_str(), None),
         };
-        if !matches!(name, "--host" | "--project" | "--socket" | "--session") {
+        if !matches!(
+            name,
+            "--host" | "--project" | "--socket" | "--session" | "--tls-cert" | "--tls-key"
+        ) {
             return Err(format!("unknown argument '{argument}'"));
         }
         let value = match joined {
@@ -168,6 +191,8 @@ fn parse_options(
             "--host" => mode = Some(parse_host_mode(&value)?),
             "--project" => project = Some(PathBuf::from(value)),
             "--socket" => socket = Some(PathBuf::from(value)),
+            "--tls-cert" => tls_cert = Some(PathBuf::from(value)),
+            "--tls-key" => tls_key = Some(PathBuf::from(value)),
             _ => session = Some(value),
         }
     }
@@ -186,6 +211,21 @@ fn parse_options(
     if socket.is_none() && project.is_none() {
         return Err("Select a host with --socket or --project, optionally --session".into());
     }
+    let tls = match (tls_cert, tls_key) {
+        (Some(cert), Some(key)) => Some(http::TlsFiles { cert, key }),
+        (None, None) => None,
+        _ => return Err("--tls-cert and --tls-key go together".into()),
+    };
+    match http {
+        None if tls.is_some() => return Err("--tls-cert and --tls-key need --http".into()),
+        Some(address) if !address.ip().is_loopback() && tls.is_none() && !allow_plain_http => {
+            return Err(format!(
+                "serving {address} without TLS sends its bearer token in the clear; \
+                 pass --tls-cert and --tls-key, or --allow-plain-http"
+            ));
+        }
+        _ => {}
+    }
     Ok(Options {
         socket,
         target: Target {
@@ -194,6 +234,7 @@ fn parse_options(
             session,
         },
         http,
+        tls,
     })
 }
 

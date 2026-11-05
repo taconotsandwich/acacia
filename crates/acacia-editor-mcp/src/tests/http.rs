@@ -6,7 +6,7 @@ use axum::http::{Request, StatusCode};
 use serde_json::json;
 
 async fn initialize_status(bind: &str, host: &str, origin: Option<&str>) -> StatusCode {
-    let config = config(bind.parse().unwrap());
+    let config = config(bind.parse().unwrap(), "http");
     let cancellation = config.cancellation_token.clone();
     let service = StreamableHttpService::new(
         || {
@@ -78,9 +78,9 @@ async fn wildcard_binds_accept_native_clients_but_reject_foreign_origins() {
 fn a_loopback_listener_needs_a_token_only_when_one_is_supplied() {
     let dir = tempfile::tempdir().unwrap();
     let loopback: SocketAddr = "127.0.0.1:8422".parse().unwrap();
-    assert_eq!(token_for(loopback, None, dir.path()).unwrap(), None);
+    assert_eq!(token_for(loopback, None, false, dir.path()).unwrap(), None);
     assert_eq!(
-        token_for(loopback, Some("given".into()), dir.path())
+        token_for(loopback, Some("given".into()), false, dir.path())
             .unwrap()
             .unwrap()
             .as_str(),
@@ -95,7 +95,9 @@ fn an_off_loopback_listener_gets_a_fresh_private_token_file() {
 
     let dir = tempfile::tempdir().unwrap();
     let wildcard: SocketAddr = "0.0.0.0:9001".parse().unwrap();
-    let first = token_for(wildcard, None, dir.path()).unwrap().unwrap();
+    let first = token_for(wildcard, None, false, dir.path())
+        .unwrap()
+        .unwrap();
     let path = dir.path().join("mcp-http-9001.token");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), first.as_str());
     assert_eq!(
@@ -110,7 +112,9 @@ fn an_off_loopback_listener_gets_a_fresh_private_token_file() {
             .all(|digit| digit.is_ascii_hexdigit())
     );
 
-    let second = token_for(wildcard, None, dir.path()).unwrap().unwrap();
+    let second = token_for(wildcard, None, false, dir.path())
+        .unwrap()
+        .unwrap();
     assert_ne!(first, second, "every start gets a token of its own");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), second.as_str());
 }
@@ -121,4 +125,47 @@ fn secrets_match_only_when_identical() {
     assert!(!same_secret("abc", "abd"));
     assert!(!same_secret("abc", "abcd"));
     assert!(!same_secret("", "abc"));
+}
+
+#[test]
+fn a_tls_listener_trusts_its_https_origin() {
+    let config = config("127.0.0.2:8422".parse().unwrap(), "https");
+    assert!(
+        config
+            .allowed_origins
+            .iter()
+            .any(|origin| origin == "https://127.0.0.2:8422"),
+        "{:?}",
+        config.allowed_origins
+    );
+}
+
+/// With no full token, a request with no token at all would have more access than
+/// one carrying the read-only token.
+#[test]
+fn a_read_only_token_makes_a_full_token_mandatory_even_on_loopback() {
+    let dir = tempfile::tempdir().unwrap();
+    let loopback: SocketAddr = "127.0.0.1:8422".parse().unwrap();
+    let access = access_for(loopback, None, Some("reader".into()), dir.path()).unwrap();
+    assert_eq!(access.read_only.unwrap().as_str(), "reader");
+    let full = access.full.expect("a full token was generated");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("mcp-http-8422.token")).unwrap(),
+        full.as_str()
+    );
+}
+
+#[test]
+fn the_full_and_read_only_tokens_must_differ() {
+    let dir = tempfile::tempdir().unwrap();
+    let loopback: SocketAddr = "127.0.0.1:8422".parse().unwrap();
+    assert!(
+        access_for(
+            loopback,
+            Some("same".into()),
+            Some("same".into()),
+            dir.path()
+        )
+        .is_err()
+    );
 }

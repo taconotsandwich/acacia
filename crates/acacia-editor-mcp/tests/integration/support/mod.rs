@@ -110,6 +110,16 @@ impl McpProcess {
 
     /// [`Self::start`] with `ACACIA_EDITOR_MCP_HTTP_TOKEN` set to `token`.
     pub fn start_with_token(socket: &Path, options: &[&str], token: Option<&str>) -> Self {
+        Self::start_with_tokens(socket, options, token, None)
+    }
+
+    /// [`Self::start_with_token`], with `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` too.
+    pub fn start_with_tokens(
+        socket: &Path,
+        options: &[&str],
+        token: Option<&str>,
+        read_token: Option<&str>,
+    ) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"));
         command
             .args(["--host", "live"])
@@ -120,12 +130,16 @@ impl McpProcess {
             .env_remove("ACACIA_EDITOR_MCP_SOCKET")
             .env_remove("ACACIA_EDITOR_MCP_HTTP")
             .env_remove("ACACIA_EDITOR_MCP_HTTP_TOKEN")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         if let Some(token) = token {
             command.env("ACACIA_EDITOR_MCP_HTTP_TOKEN", token);
+        }
+        if let Some(token) = read_token {
+            command.env("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN", token);
         }
         Self {
             child: command.spawn().unwrap(),

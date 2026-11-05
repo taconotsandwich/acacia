@@ -65,11 +65,15 @@ fn a_bare_http_flag_binds_loopback() {
 #[test]
 fn an_explicit_http_address_is_honored() {
     assert_eq!(
-        parse(&["--http=0.0.0.0:9123"], None).unwrap().http,
+        parse(&["--http=0.0.0.0:9123", "--allow-plain-http"], None)
+            .unwrap()
+            .http,
         Some(SocketAddr::from(([0, 0, 0, 0], 9123)))
     );
     assert_eq!(
-        parse(&[], Some("192.168.4.7:1234")).unwrap().http,
+        parse(&["--allow-plain-http"], Some("192.168.4.7:1234"))
+            .unwrap()
+            .http,
         Some(SocketAddr::from(([192, 168, 4, 7], 1234)))
     );
     assert_eq!(
@@ -78,6 +82,47 @@ fn an_explicit_http_address_is_honored() {
             .http,
         Some(SocketAddr::from((Ipv4Addr::LOCALHOST, 1)))
     );
+}
+
+#[test]
+fn plain_http_off_loopback_needs_asking_for() {
+    for (list, environment) in [
+        (&["--http=0.0.0.0:9123"][..], None),
+        (&[][..], Some("192.168.4.7:1234")),
+    ] {
+        let error = parse(list, environment).err().unwrap();
+        assert!(error.contains("--allow-plain-http"), "{error}");
+    }
+    let tls = parse(
+        &[
+            "--http=0.0.0.0:9123",
+            "--tls-cert=/cert.pem",
+            "--tls-key=/key.pem",
+        ],
+        None,
+    )
+    .unwrap()
+    .tls;
+    assert_eq!(
+        tls,
+        Some(http::TlsFiles {
+            cert: "/cert.pem".into(),
+            key: "/key.pem".into(),
+        })
+    );
+    assert!(parse(&["--http=127.0.0.1:1"], None).unwrap().tls.is_none());
+}
+
+#[test]
+fn tls_needs_both_its_files_and_the_http_transport() {
+    for list in [
+        &["--http", "--tls-cert=/cert.pem"][..],
+        &["--http", "--tls-key=/key.pem"],
+        &["--tls-cert=/cert.pem", "--tls-key=/key.pem"],
+    ] {
+        let error = parse(list, None).err().unwrap();
+        assert!(error.contains("--tls-"), "{error}");
+    }
 }
 
 #[test]

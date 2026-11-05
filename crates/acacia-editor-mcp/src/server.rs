@@ -14,7 +14,7 @@ use rmcp::model::{
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::tools;
 use acacia_editor_client::EditorClient;
@@ -37,6 +37,7 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(35);
 #[derive(Clone)]
 pub struct EditorMcpServer {
     proxy: Arc<EditorClient>,
+    read_only: bool,
 }
 
 impl EditorMcpServer {
@@ -44,19 +45,34 @@ impl EditorMcpServer {
         proxy.disconnect();
         Self {
             proxy: Arc::new(proxy),
+            read_only: false,
+        }
+    }
+
+    /// A server whose callers can only read. It says so with each run, and the
+    /// session decides what counts as reading, since only it knows every tool.
+    pub fn read_only(proxy: EditorClient) -> Self {
+        Self {
+            read_only: true,
+            ..Self::new(proxy)
         }
     }
 }
 
 impl ServerHandler for EditorMcpServer {
     fn get_info(&self) -> ServerConfig {
+        let access = if self.read_only {
+            " This connection is read-only: editor.run accepts queries alone."
+        } else {
+            ""
+        };
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_protocol_version(ProtocolVersion::LATEST_WITH_INITIALIZE)
             .with_server_info(Implementation::new(
                 "acacia-editor-mcp",
                 env!("CARGO_PKG_VERSION"),
             ))
-            .with_instructions("Search editor.list, then request the chosen operation with schema=true before editor.run. This connection targets one explicit live or headless session. Live edits share unsaved editor state. Batches stop at the first error without rollback. Carry editor.observe cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.")
+            .with_instructions(format!("Search editor.list, then request the chosen operation with schema=true before editor.run. This connection targets one explicit live or headless session. Live edits share unsaved editor state. Batches stop at the first error without rollback. Carry editor.observe cursors forward, re-query state after a gap, and observe every returned jobId until terminal to obtain its result. Run session.status to learn whether the session is ready for work. Request cancellation through jobs.cancel; disconnects do not cancel work. An abandoned job ignored cancellation and may still be running; an interrupted job's session ended first, so its edits are partial. Never replay an edit with an uncertain outcome automatically.{access}"))
     }
 
     async fn list_tools(
@@ -73,7 +89,10 @@ impl ServerHandler for EditorMcpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let name = request.name.into_owned();
-        let arguments = Value::Object(request.arguments.unwrap_or_default());
+        let mut arguments = Value::Object(request.arguments.unwrap_or_default());
+        if self.read_only && name == "editor.run" {
+            arguments["readOnly"] = json!(true);
+        }
         let request = match tools::build_request(&name, &arguments) {
             Ok(request) => request,
             Err(message) => {
