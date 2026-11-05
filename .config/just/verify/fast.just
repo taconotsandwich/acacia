@@ -126,6 +126,14 @@ fast-dev-tests-inspect:
 fast-dev-tests-ltc-table:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ltc-table
 
+# workspace policy tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-policy", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-policy:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-policy
+
 # dev tool support unit tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.dev-tests-support", "timeout=3600", "host=unix-desktop", "kind=libtest")]

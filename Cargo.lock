@@ -586,12 +586,7 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
- "acacia-dev-catalog",
  "acacia-dev-support",
- "cargo_metadata",
- "serde_json",
- "syn 2.0.118",
- "tempfile",
 ]
 
 [[package]]
@@ -726,6 +721,18 @@ dependencies = [
  "tempfile",
  "toml_edit",
  "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-policy"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-catalog",
+ "acacia-dev-support",
+ "cargo_metadata",
+ "serde_json",
+ "syn 2.0.118",
+ "tempfile",
 ]
 
 [[package]]

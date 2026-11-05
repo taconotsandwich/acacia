@@ -18,6 +18,7 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-dev-fixtures",
     "acacia-dev-formal",
     "acacia-dev-inspect",
+    "acacia-dev-policy",
     "acacia-dev-probe",
     "acacia-dev-support",
     "acacia-ecs",

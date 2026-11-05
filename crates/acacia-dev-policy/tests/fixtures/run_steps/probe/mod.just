@@ -33,6 +33,6 @@ cargo:
     echo "    Blocking waiting for file lock on build directory" >&2
     touch "$RUN_STEPS_STATE/blocked"
     until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
-    echo "   Compiling acacia-dev v0.1.0" >&2
+    echo "   Compiling acacia-dev-probe v0.1.0" >&2
     echo "    Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 14.02s" >&2
-    echo "     Running \`target/debug/acacia-dev probe cargo\`" >&2
+    echo "     Running \`target/debug/acacia-dev-probe cargo\`" >&2

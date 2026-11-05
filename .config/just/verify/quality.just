@@ -29,7 +29,7 @@ quality-toolchain-pins:
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev --test integration -- dependency_contract::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [group("quality"), group("general")]

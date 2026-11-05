@@ -1,4 +1,4 @@
-# The step catalog crates/acacia-dev/tests/integration/run_steps.rs runs. Steps
+# The step catalog crates/acacia-dev-policy/tests/integration/run_steps.rs runs. Steps
 # leave what they did in $RUN_STEPS_STATE.
 #
 # A step that must start its work within a short timeout has sh read its script
