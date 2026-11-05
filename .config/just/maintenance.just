@@ -278,6 +278,7 @@ warnings-runtime:
         --features acacia-scripting-core/dimension-2d \
         --features acacia-scripting-core/dimension-3d \
         --features acacia-scripting-core/managed \
+        --features acacia-shader-aot/gpu-timings \
         --features acacia-shader/authoring \
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \

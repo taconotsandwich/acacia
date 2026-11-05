@@ -374,6 +374,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-shader-aot example `generate_compute_fixtures` is excluded from release correctness evidence because it manually rewrites baked compute test artifacts; the required acacia-gpu library step executes the generated fixtures and supplies runtime compute evidence.",
     },
     ExclusionRow {
+        package: "acacia-shader-aot",
+        target: "render_pass_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-shader-aot benchmark `render_pass_costs` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
         package: "acacia-terrain",
         target: "terrain_hot_paths",
         target_kind: "bench",

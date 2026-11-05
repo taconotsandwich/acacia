@@ -75,6 +75,7 @@ fn committed_targets_use_the_canonical_sample_contract() {
         ("network-replication", vec!["sample-core"]),
         ("network-replication-delta", vec!["sample-core"]),
         ("package-resolver", vec!["sample-core"]),
+        ("render-pass-costs", vec!["sample-3d-minimal"]),
         ("render3d-frame-preparation", vec!["sample-3d-minimal"]),
         ("scripting-cs-managed", vec!["sample-core"]),
         ("scripting-rs-command-queue", vec!["sample-core"]),
@@ -89,11 +90,14 @@ fn committed_targets_use_the_canonical_sample_contract() {
     for (id, samples) in expected {
         assert_eq!(registry.targets[id].samples, samples, "{id}");
     }
-    assert_eq!(registry.targets["gpu-hot-paths"].capabilities, ["gpu"]);
+    let gpu_targets = ["gpu-hot-paths", "render-pass-costs"];
+    for id in gpu_targets {
+        assert_eq!(registry.targets[id].capabilities, ["gpu"], "{id}");
+    }
     assert!(registry
         .targets
         .iter()
-        .filter(|(id, _)| id.as_str() != "gpu-hot-paths")
+        .filter(|(id, _)| !gpu_targets.contains(&id.as_str()))
         .all(|(_, target)| target.capabilities.is_empty()));
 }
 

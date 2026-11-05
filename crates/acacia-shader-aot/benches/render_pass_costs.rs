@@ -1,0 +1,144 @@
+//! What the GPU spends on each render pass, read from its timestamps.
+
+use std::hint::black_box;
+use std::time::Duration;
+
+use acacia_app::App;
+use acacia_benchmark_support::{criterion_case, BenchmarkSamples};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::GpuProfiler;
+use criterion::{criterion_group, criterion_main, Bencher, Criterion, SamplingMode};
+
+mod render_pass_scenes;
+
+use render_pass_scenes as scenes;
+
+const GPU_UNAVAILABLE: &str = "ACACIA_BENCH_UNAVAILABLE:gpu";
+
+fn gpu_or_exit() -> GpuDevice {
+    match GpuDevice::new(None) {
+        Ok(gpu) => gpu,
+        Err(GpuError::NoAdapter(_)) => {
+            eprintln!("{GPU_UNAVAILABLE}");
+            std::process::exit(1);
+        }
+        Err(error) => panic!("initialize benchmark GPU: {error}"),
+    }
+}
+
+/// Report the GPU time of the passes `selects` names as the time of each frame.
+fn time_passes(
+    bencher: &mut Bencher<'_>,
+    app: &mut App,
+    gpu: &GpuDevice,
+    selects: impl Fn(&str) -> bool,
+) {
+    bencher.iter_custom(|frames| {
+        let mut micros = 0.0;
+        for _ in 0..frames {
+            let passes = scenes::frame_passes(app, gpu);
+            let frame = scenes::pass_time(&passes, &selects);
+            assert!(frame > 0.0, "the timed passes must run in every frame");
+            micros += frame;
+        }
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+        Duration::from_secs_f64(micros / 1e6)
+    });
+}
+
+fn is_cascade_map(name: &str) -> bool {
+    name.starts_with("shadow_")
+}
+
+fn is_deferred_lighting(name: &str) -> bool {
+    name.contains("deferred_lighting")
+}
+
+fn is_forward_lighting(name: &str) -> bool {
+    name == "forward_opaque_pbr"
+}
+
+fn benchmark_suite(c: &mut Criterion) {
+    let samples = BenchmarkSamples::require(&["sample-3d-minimal"])
+        .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
+    black_box(samples.workload_seed("sample-3d-minimal").unwrap());
+    let gpu = gpu_or_exit();
+
+    let mut group = c.benchmark_group("render-pass");
+    // Criterion plans its frames from the time it is told, and a pass takes
+    // far less of that than a frame takes of the wall clock: a default target
+    // of seconds of pass time would render for many minutes.
+    group.sampling_mode(SamplingMode::Flat);
+    group.sample_size(10);
+    group.warm_up_time(Duration::from_millis(50));
+    group.measurement_time(Duration::from_millis(50));
+
+    {
+        let (mut app, light) = scenes::shadow_scene(&gpu, false);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.directional-pcss.cascade-maps", |b| {
+            time_passes(b, &mut app, &gpu, is_cascade_map);
+        });
+        criterion_case!(group, "render-pass.directional-pcss.lighting", |b| {
+            time_passes(b, &mut app, &gpu, is_deferred_lighting);
+        });
+        scenes::set_cascades(&mut app, light, false);
+        criterion_case!(
+            group,
+            "render-pass.directional-pcss.lighting-unshadowed",
+            |b| {
+                time_passes(b, &mut app, &gpu, is_deferred_lighting);
+            }
+        );
+    }
+    {
+        let (mut app, _) = scenes::shadow_scene(&gpu, true);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.contact-shadows.compute", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "contact_shadows");
+        });
+    }
+    {
+        let (mut app, lights) = scenes::rect_light_scene(&gpu, false);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.rect-lights.deferred", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "deferred_lighting");
+        });
+        scenes::set_rect_lights(&mut app, lights, false);
+        criterion_case!(group, "render-pass.rect-lights.deferred-baseline", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "deferred_lighting");
+        });
+    }
+    {
+        let (mut app, lights) = scenes::rect_light_scene(&gpu, true);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.rect-lights.forward", |b| {
+            time_passes(b, &mut app, &gpu, is_forward_lighting);
+        });
+        scenes::set_rect_lights(&mut app, lights, false);
+        criterion_case!(group, "render-pass.rect-lights.forward-baseline", |b| {
+            time_passes(b, &mut app, &gpu, is_forward_lighting);
+        });
+    }
+    {
+        let mut app = scenes::subsurface_scene(&gpu);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.subsurface.gather", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "subsurface");
+        });
+        criterion_case!(group, "render-pass.subsurface.lighting", |b| {
+            time_passes(b, &mut app, &gpu, is_deferred_lighting);
+        });
+        scenes::set_subsurface(&mut app, false);
+        criterion_case!(group, "render-pass.subsurface.lighting-baseline", |b| {
+            time_passes(b, &mut app, &gpu, is_deferred_lighting);
+        });
+    }
+    group.finish();
+
+    gpu.poll_and_destroy()
+        .expect("destroy benchmark GPU after completion");
+}
+
+criterion_group!(benches, benchmark_suite);
+criterion_main!(benches);
