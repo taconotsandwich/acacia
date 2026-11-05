@@ -13,7 +13,7 @@ submit-validation = []
 acacia-rhi = { path = "../acacia-rhi" }
 naga = { version = "=29.0.4", features = ["wgsl-in"] }
 parking_lot.workspace = true
-unicode-ident = "=1.0.24"
+unicode-ident = "=1.0.27"
 
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))'.dependencies]
 acacia-rhi-ash = { path = "../acacia-rhi-ash", default-features = false }

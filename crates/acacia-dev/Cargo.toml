@@ -48,7 +48,7 @@ acacia-build = { path = "../acacia-build" }
 # runtime dependency above keeps gated behind `authoring`.
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
-roxmltree = "=0.21.1"
+roxmltree = "=0.21.2"
 
 [[bin]]
 name = "acacia-dev"
