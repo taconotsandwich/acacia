@@ -12,13 +12,13 @@ use serde::{Deserialize, Serialize};
 
 pub use acacia_asset::Sha256Digest;
 pub use failure::{
-    validate_failure_match, ImportFailure, ImportFailureContext, ImportFailureContractError,
-    ImportFailureKind, ImportFailureMatchError, ImportFailurePhase,
+    ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
+    ImportFailureMatchError, ImportFailurePhase, validate_failure_match,
 };
 pub use framing::{
-    decode_importer_request, decode_importer_response, encode_importer_request,
-    encode_importer_response, read_coordinator_frame, read_worker_frame, read_worker_hello,
-    write_coordinator_frame, write_worker_frame, write_worker_hello, FrameError, MAX_FRAME_BYTES,
+    FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response,
+    encode_importer_request, encode_importer_response, read_coordinator_frame, read_worker_frame,
+    read_worker_hello, write_coordinator_frame, write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
 pub use native::{NativeImporterArtifact, NativeImporterHostRole};
@@ -155,9 +155,7 @@ pub enum WorkerInitializationError {
         artifact_key: String,
         library_path: String,
     },
-    #[error(
-        "native importer artifacts must be strictly sorted; `{previous}` precedes `{current}`"
-    )]
+    #[error("native importer artifacts must be strictly sorted; `{previous}` precedes `{current}`")]
     UnsortedArtifacts { previous: String, current: String },
     #[error("native importer artifact key `{artifact_key}` is listed more than once")]
     DuplicateArtifact { artifact_key: String },
@@ -445,13 +443,13 @@ fn validate_sorted_engine_packages(packages: &[String]) -> Result<(), WorkerInit
             std::cmp::Ordering::Equal => {
                 return Err(WorkerInitializationError::DuplicateEnginePackage {
                     package: pair[0].clone(),
-                })
+                });
             }
             std::cmp::Ordering::Greater => {
                 return Err(WorkerInitializationError::UnsortedEnginePackages {
                     previous: pair[0].clone(),
                     current: pair[1].clone(),
-                })
+                });
             }
         }
     }

@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use acacia_module_files::{
-    aliases_include, hidden_wiring, included_file, is_ident, is_include, macro_attributes,
-    DeclaredModule, ModuleContext,
+    DeclaredModule, ModuleContext, aliases_include, hidden_wiring, included_file, is_ident,
+    is_include, macro_attributes,
 };
 use syn::ext::IdentExt;
 

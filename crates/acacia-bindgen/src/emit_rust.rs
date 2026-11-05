@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use crate::loader::ApiModel;
 use crate::schema::TypeKind;
 use crate::type_size::{
-    compute_struct_size, field_alignment, field_size, to_screaming_snake_case, FieldSize,
+    FieldSize, compute_struct_size, field_alignment, field_size, to_screaming_snake_case,
 };
 
 pub fn emit_rust_assertions(model: &ApiModel) -> String {

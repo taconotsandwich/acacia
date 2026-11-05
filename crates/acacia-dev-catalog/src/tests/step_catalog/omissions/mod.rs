@@ -47,9 +47,11 @@ fn deferred_target_ledger_requires_exact_sorted_rationalized_omissions() {
 
     let stale = format!("{target}\t{rationale}\nfixture:test:stale\t{rationale}\n");
     let stale_errors = validate_deferred_target_ledger_text(&inventory, &none, &stale);
-    assert!(stale_errors
-        .iter()
-        .any(|error| error.contains("no longer omitted")));
+    assert!(
+        stale_errors
+            .iter()
+            .any(|error| error.contains("no longer omitted"))
+    );
 
     for invalid in [
         format!("{target}\n"),

@@ -167,7 +167,11 @@ pub fn rust_parameters(model: &ApiModel) -> String {
                 snake(&field.name)
             );
         }
-        let _ = writeln!(out, "        if activation_changed {{\n            let flag = crate::material::MATERIAL_FLAG_{};\n            self.lobe_flags = (self.lobe_flags & !flag) | if {} {{ flag }} else {{ 0 }};\n        }}\n    }}\n", slot.flag, slot.active);
+        let _ = writeln!(
+            out,
+            "        if activation_changed {{\n            let flag = crate::material::MATERIAL_FLAG_{};\n            self.lobe_flags = (self.lobe_flags & !flag) | if {} {{ flag }} else {{ 0 }};\n        }}\n    }}\n",
+            slot.flag, slot.active
+        );
     }
     out.push_str("    pub fn shading_path(&self) -> ShadingPath {\n        use crate::material::{Material, MaterialPassMask};\n        let passes = self.pass_info().passes;\n        if passes.contains(MaterialPassMask::TRANSPARENT) {\n            ShadingPath::Transparent\n        } else if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) {\n            ShadingPath::ForwardTransmissive\n        } else if passes.contains(MaterialPassMask::FORWARD_PBR) {\n            ShadingPath::ForwardOpaque\n        } else {\n            ShadingPath::Deferred\n        }\n    }\n}\n");
     out
@@ -209,7 +213,11 @@ pub fn rust_slots(model: &ApiModel) -> String {
                     }
                 }
                 MaterialSlotKind::Texture | MaterialSlotKind::Asset => {
-                    let _ = writeln!(out, "            write_asset_words(mat.{native}.as_ref(), &mut words[{offset}..{}]);", offset + 4);
+                    let _ = writeln!(
+                        out,
+                        "            write_asset_words(mat.{native}.as_ref(), &mut words[{offset}..{}]);",
+                        offset + 4
+                    );
                 }
             }
             offset += width(field);
@@ -231,12 +239,29 @@ pub fn rust_slots(model: &ApiModel) -> String {
         for field in &slot.fields {
             let value = match field.kind {
                 MaterialSlotKind::Float => format!("f32::from_bits(words[{offset}])"),
-                MaterialSlotKind::Color => format!("[f32::from_bits(words[{offset}]), f32::from_bits(words[{}]), f32::from_bits(words[{}])]", offset+1, offset+2),
-                MaterialSlotKind::Texture | MaterialSlotKind::Asset => format!("read_asset_words(&words[{offset}..{}])",offset+4),
-                MaterialSlotKind::Bool => { let _ = writeln!(out, "            if words[{offset}] > 1 {{ return false; }}"); format!("words[{offset}] != 0") },
+                MaterialSlotKind::Color => format!(
+                    "[f32::from_bits(words[{offset}]), f32::from_bits(words[{}]), f32::from_bits(words[{}])]",
+                    offset + 1,
+                    offset + 2
+                ),
+                MaterialSlotKind::Texture | MaterialSlotKind::Asset => {
+                    format!("read_asset_words(&words[{offset}..{}])", offset + 4)
+                }
+                MaterialSlotKind::Bool => {
+                    let _ = writeln!(
+                        out,
+                        "            if words[{offset}] > 1 {{ return false; }}"
+                    );
+                    format!("words[{offset}] != 0")
+                }
                 MaterialSlotKind::Uint => format!("words[{offset}]"),
-                MaterialSlotKind::Model => format!("{{ let Some(model) = acacia_material::ShadingModel::from_u32(words[{offset}]) else {{ return false; }}; model }}"),
-                MaterialSlotKind::Samplers => "{ let Some(samplers) = read_samplers(words) else { return false; }; samplers }".to_owned(),
+                MaterialSlotKind::Model => format!(
+                    "{{ let Some(model) = acacia_material::ShadingModel::from_u32(words[{offset}]) else {{ return false; }}; model }}"
+                ),
+                MaterialSlotKind::Samplers => {
+                    "{ let Some(samplers) = read_samplers(words) else { return false; }; samplers }"
+                        .to_owned()
+                }
                 MaterialSlotKind::Path => unreachable!(),
             };
             if slot.group {
@@ -292,7 +317,13 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
         } else {
             csharp_type(&slot.fields[0])
         };
-        let _ = writeln!(properties, "    public {ty} {}\n    {{\n        get\n        {{\n            uint[] words = ReadWords({}, {});",slot.name,slot.id,words(slot));
+        let _ = writeln!(
+            properties,
+            "    public {ty} {}\n    {{\n        get\n        {{\n            uint[] words = ReadWords({}, {});",
+            slot.name,
+            slot.id,
+            words(slot)
+        );
         if slot.group {
             let _ = writeln!(
                 properties,

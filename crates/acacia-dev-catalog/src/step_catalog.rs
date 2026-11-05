@@ -24,7 +24,7 @@ mod guard;
 #[path = "step_catalog/omissions.rs"]
 mod omissions;
 
-pub use cargo_test::{cargo_tests, CargoTest};
+pub use cargo_test::{CargoTest, cargo_tests};
 pub use dump::recipe_lines;
 pub use guard::validate as validate_cargo_test_targets;
 pub use omissions::target_matches;
@@ -380,11 +380,12 @@ fn row_step(row: &Row) -> CatalogStep {
             .iter()
             .map(|word| (*word).to_owned())
             .collect(),
-        lines: vec![row
-            .command()
-            .iter()
-            .map(|word| (*word).to_owned())
-            .collect()],
+        lines: vec![
+            row.command()
+                .iter()
+                .map(|word| (*word).to_owned())
+                .collect(),
+        ],
         dependencies: row.waits.iter().map(|id| (*id).to_owned()).collect(),
     }
 }

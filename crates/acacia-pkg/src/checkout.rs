@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::error::PkgError;
-use crate::git_cache::{git_in_bare, GitCache};
+use crate::git_cache::{GitCache, git_in_bare};
 
 /// Manages per-project read-only checkouts in `caches/packages/{name}/`.
 pub struct Checkout {

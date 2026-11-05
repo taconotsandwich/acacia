@@ -354,14 +354,16 @@ fn ready_catalog_provenance_matches_exact_worker_initialization() {
         "engine-build-42",
         ImportTarget::default(),
         vec!["core-package".to_string()],
-        vec![NativeImporterArtifact::new(
-            "model-import",
-            "model-package",
-            NativeImporterHostRole::Client,
-            "/plugins/model.dylib",
-            native_digest.clone(),
-        )
-        .unwrap()],
+        vec![
+            NativeImporterArtifact::new(
+                "model-import",
+                "model-package",
+                NativeImporterHostRole::Client,
+                "/plugins/model.dylib",
+                native_digest.clone(),
+            )
+            .unwrap(),
+        ],
     )
     .unwrap();
     let ready = WorkerReady::new(
@@ -397,14 +399,16 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
         "engine-build-42",
         ImportTarget::default(),
         vec!["core-package".to_string()],
-        vec![NativeImporterArtifact::new(
-            "model-import",
-            "model-package",
-            NativeImporterHostRole::Client,
-            "/plugins/model.dylib",
-            Sha256Digest::from_bytes([4; 32]),
-        )
-        .unwrap()],
+        vec![
+            NativeImporterArtifact::new(
+                "model-import",
+                "model-package",
+                NativeImporterHostRole::Client,
+                "/plugins/model.dylib",
+                Sha256Digest::from_bytes([4; 32]),
+            )
+            .unwrap(),
+        ],
     )
     .unwrap();
 

@@ -5,15 +5,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
-    command_selection, custom_harness_command_selection, default_executing_targets,
-    enabled_features, explicitly_selected_targets, resolved_target, selects_custom_harness,
-    test_groups, CargoCommandSelection, CargoTargetSelector, CommandSelection, ExecutingTarget,
-    ResolvedTargetSelection,
+    CargoCommandSelection, CargoTargetSelector, CommandSelection, ExecutingTarget,
+    ResolvedTargetSelection, command_selection, custom_harness_command_selection,
+    default_executing_targets, enabled_features, explicitly_selected_targets, resolved_target,
+    selects_custom_harness, test_groups,
 };
 
 use super::{
-    omissions::{executing_target_label, target_matches},
     CatalogStep,
+    omissions::{executing_target_label, target_matches},
 };
 
 /// A `cargo test` or `cargo nextest run` step's package and the targets it

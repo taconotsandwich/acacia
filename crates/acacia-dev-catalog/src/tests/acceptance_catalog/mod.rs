@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::step_catalog::{live_catalog_steps, CatalogStep, EnvValue};
+use crate::step_catalog::{CatalogStep, EnvValue, live_catalog_steps};
 
 /// The evidence paths the host-catalog step passes to `acacia-acceptance catalog`.
 fn host_catalog_paths(steps: &[CatalogStep]) -> Vec<&str> {

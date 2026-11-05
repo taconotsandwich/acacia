@@ -1,5 +1,5 @@
 use super::{Ignored, Test};
-use syn::{punctuated::Punctuated, Meta, Token};
+use syn::{Meta, Token, punctuated::Punctuated};
 
 /// Only compiler attributes whose role is gating or diagnostics leave a
 /// written API signature usable here. Unknown attribute expansion keeps union.

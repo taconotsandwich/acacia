@@ -77,12 +77,16 @@ fn merge_multiple_packages() {
     merge_package_assets(&mut project_reg, "pkg-a", &pkg_a).unwrap();
     merge_package_assets(&mut project_reg, "pkg-b", &pkg_b).unwrap();
 
-    assert!(project_reg
-        .lookup_by_path("pkg://pkg-a/effect.wgsl")
-        .is_some());
-    assert!(project_reg
-        .lookup_by_path("pkg://pkg-b/effect.wgsl")
-        .is_some());
+    assert!(
+        project_reg
+            .lookup_by_path("pkg://pkg-a/effect.wgsl")
+            .is_some()
+    );
+    assert!(
+        project_reg
+            .lookup_by_path("pkg://pkg-b/effect.wgsl")
+            .is_some()
+    );
     assert_ne!(
         project_reg
             .lookup_by_path("pkg://pkg-a/effect.wgsl")

@@ -3,8 +3,8 @@ use acacia_process_supervisor::{ProcessRunError, ProcessRunErrorKind};
 use std::{
     os::unix::fs::PermissionsExt,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -171,11 +171,11 @@ fn failed_clone_does_not_publish_a_partial_cache() {
     let url = missing.to_str().unwrap();
     assert!(cache.ensure_cloned("test-pkg", url).is_err());
     assert!(!cache.repo_dir("test-pkg", url).exists());
-    assert!(std::fs::read_dir(cache.cache_dir())
-        .unwrap()
-        .all(|entry| entry
+    assert!(std::fs::read_dir(cache.cache_dir()).unwrap().all(|entry| {
+        entry
             .unwrap()
             .path()
             .extension()
-            .is_some_and(|extension| extension == "lock")));
+            .is_some_and(|extension| extension == "lock")
+    }));
 }

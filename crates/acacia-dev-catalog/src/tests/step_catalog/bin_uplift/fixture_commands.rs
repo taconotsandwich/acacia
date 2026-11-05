@@ -4,7 +4,7 @@
 use super::effects::{Build, Effects, Env, Reader, Slot};
 use super::{before, beside};
 use crate::step_catalog::live_catalog_steps;
-use acacia_dev_fixtures::fixtures::{Fixture, FIXTURE_DEBUGINFO_ENV};
+use acacia_dev_fixtures::fixtures::{FIXTURE_DEBUGINFO_ENV, Fixture};
 
 impl Reader<'_> {
     /// Read a fully known fixture invocation from its runtime metadata. Other
@@ -64,7 +64,7 @@ impl Reader<'_> {
 
 #[test]
 fn a_selected_fixture_keeps_its_build_publication_and_real_conflicts() {
-    use super::{catalog_step, findings, Live};
+    use super::{Live, catalog_step, findings};
     use acacia_dev_fixtures::fixtures::{FIXTURE_TARGET, TARGET_DEVICE_RUNNER};
 
     let live = Live::load();
@@ -138,8 +138,11 @@ fn a_selected_fixture_keeps_its_build_publication_and_real_conflicts() {
     let steps = [producer, changed_build];
     let (effects, errors) = live.effects(&steps);
     assert!(errors.is_empty(), "{errors:?}");
-    assert!(findings(&steps, &effects, true)
-        .contains(&"stage and different-dev-build: target/debug/acacia-dev-fixtures".to_owned()));
+    assert!(
+        findings(&steps, &effects, true).contains(
+            &"stage and different-dev-build: target/debug/acacia-dev-fixtures".to_owned()
+        )
+    );
 
     let reader = Reader {
         root: &live.root,
@@ -172,10 +175,11 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
         .find(|step| step.id == "editor.play-child-fixture")
         .unwrap();
     assert!(host.dependencies.contains(&producer.id));
-    assert!(host
-        .dependencies
-        .iter()
-        .any(|id| id == "import.fixture-worker"));
+    assert!(
+        host.dependencies
+            .iter()
+            .any(|id| id == "import.fixture-worker")
+    );
     assert_eq!(host.probe.as_deref(), Some("gpu-adapter-hardware"));
     assert!(host.resources.iter().any(|resource| resource == "gpu"));
     assert_eq!(
@@ -252,8 +256,9 @@ fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
     );
     // The declarations step removes the output these tests load while it
     // rebuilds it, and the tests start dotnet builds of their own.
-    assert!(ui
-        .resources
-        .iter()
-        .any(|resource| resource == "dotnet-output"));
+    assert!(
+        ui.resources
+            .iter()
+            .any(|resource| resource == "dotnet-output")
+    );
 }

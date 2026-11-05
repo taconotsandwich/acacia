@@ -6,13 +6,13 @@ use std::{
 use acacia_dev_support::cargo_target::CargoTestTarget;
 
 use crate::{
-    cargo_inventory::{possibly_contains_test, CargoInventory, InventoryKind, InventoryTarget},
+    cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget, possibly_contains_test},
     cargo_selection::{
-        command_selection, enabled_features, runs_test, CommandSelection, ExecutingTarget,
+        CommandSelection, ExecutingTarget, command_selection, enabled_features, runs_test,
     },
     gpu_sources::SourceTest,
     rows::{Host, Row, RowKind},
-    step_catalog::{cargo_tests, CatalogStep},
+    step_catalog::{CatalogStep, cargo_tests},
 };
 
 use super::leak;

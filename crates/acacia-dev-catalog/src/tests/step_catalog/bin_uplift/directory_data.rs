@@ -57,10 +57,12 @@ fn staging_directory_prefix_is_data_beside_an_unrelated_process() {
             effects[0].uses
         );
         let writer = step("writer", LINUX, &["cargo", "build", "-p", "fixture"]);
-        assert!(!fixture
-            .findings(&[directory, writer], true)
-            .iter()
-            .any(|finding| finding.ends_with(": target/debug/tool")));
+        assert!(
+            !fixture
+                .findings(&[directory, writer], true)
+                .iter()
+                .any(|finding| finding.ends_with(": target/debug/tool"))
+        );
     }
 }
 

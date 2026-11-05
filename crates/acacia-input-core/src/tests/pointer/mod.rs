@@ -43,7 +43,9 @@ fn explicit_requests_require_their_backend_capability() {
         capabilities.action(PointerOperation::Grab(CursorLockMode::None)),
         Ok(PointerAction::Apply)
     );
-    assert!(capabilities
-        .action(PointerOperation::Grab(CursorLockMode::Confined))
-        .is_err());
+    assert!(
+        capabilities
+            .action(PointerOperation::Grab(CursorLockMode::Confined))
+            .is_err()
+    );
 }

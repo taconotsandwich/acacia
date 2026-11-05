@@ -1,4 +1,4 @@
-use super::super::names::{logical_name, Argument};
+use super::super::names::{Argument, logical_name};
 use super::super::source::Kind;
 use super::{Id, Program};
 use std::collections::BTreeSet;

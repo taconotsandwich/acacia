@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, process::Command};
 
 use crate::step_catalog::dump;
-use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
 use super::{just, shell};
 

@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, path::Path, process::Command};
 use serde::Deserialize;
 use serde_json::Value;
 
-use acacia_dev_support::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
 use super::EnvValue;
 

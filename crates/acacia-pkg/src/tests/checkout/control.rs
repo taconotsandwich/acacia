@@ -2,7 +2,7 @@ use super::*;
 use crate::control::PackageControl;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -15,23 +15,27 @@ fn failed_revision_keeps_the_published_readonly_checkout() {
     let published = checkout
         .checkout(&cache, "test-pkg", bare.to_str().unwrap(), &sha)
         .unwrap();
-    assert!(checkout
-        .checkout(
-            &cache,
-            "test-pkg",
-            bare.to_str().unwrap(),
-            "missing-revision"
-        )
-        .is_err());
+    assert!(
+        checkout
+            .checkout(
+                &cache,
+                "test-pkg",
+                bare.to_str().unwrap(),
+                "missing-revision"
+            )
+            .is_err()
+    );
     assert!(checkout.verify("test-pkg", &sha));
     assert_eq!(
         std::fs::read_to_string(published.join("assets/test.txt")).unwrap(),
         "hello"
     );
-    assert!(std::fs::metadata(published.join("assets/test.txt"))
-        .unwrap()
-        .permissions()
-        .readonly());
+    assert!(
+        std::fs::metadata(published.join("assets/test.txt"))
+            .unwrap()
+            .permissions()
+            .readonly()
+    );
     assert_eq!(
         std::fs::read_dir(checkout.packages_dir()).unwrap().count(),
         2

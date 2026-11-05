@@ -1,5 +1,5 @@
 use super::*;
-use crate::{computed_to_taffy, LayoutTree};
+use crate::{LayoutTree, computed_to_taffy};
 use acacia_ui_style::{ComputedStyle, Display, FlexDirection, LengthPercentageAuto};
 
 fn flex_row() -> ComputedStyle {
@@ -27,9 +27,9 @@ fn children_are_traversed_by_order_then_source_position() {
     let children: Vec<u32> = orders.iter().map(|(node, _)| *node).collect();
     let mut visual = VisualOrder::default();
 
-    assert!(visual.record(0, &flex_row(), &children, |child| orders
-        [(child - 1) as usize]
-        .1));
+    assert!(visual.record(0, &flex_row(), &children, |child| {
+        orders[(child - 1) as usize].1
+    }));
 
     assert_eq!(
         visual.children(0, &children),

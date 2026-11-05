@@ -135,7 +135,7 @@ impl PackageRegistry {
                 return Err(PkgError::ManifestParseError {
                     path: self.index_path(name),
                     reason: format!("invalid version requirement: {e}"),
-                })
+                });
             }
         };
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::cargo_hack::matrix::{package_checks, Check, Package, Target};
+use crate::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use acacia_dev_fixtures::import_artifacts::IMPORT_FIXTURE_WORKER;
 
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {

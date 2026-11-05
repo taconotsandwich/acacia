@@ -246,9 +246,11 @@ fn dependency_scoped_cli_features_require_an_exact_workspace_feature() {
         features: vec!["fixture/gated"],
         ..CargoCommandSelection::default()
     };
-    assert!(enabled_features("fixture", &package, &package_local)
-        .unwrap()
-        .contains("gated"));
+    assert!(
+        enabled_features("fixture", &package, &package_local)
+            .unwrap()
+            .contains("gated")
+    );
 }
 
 #[test]

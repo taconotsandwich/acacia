@@ -65,8 +65,11 @@ fn emits_strongly_typed_csharp_bus_ids() {
     assert!(csharp.contains("public static AudioBusId Master => new(0u);"));
     assert!(csharp.contains("public static AudioBusId Sfx => new(1u);"));
     assert!(csharp.contains("public static AudioBusId AmbientForest => new(2u);"));
-    assert!(csharp
-        .contains("public static AudioBus AmbientForestBus => AudioMixer.GetBus(AmbientForest);"));
+    assert!(
+        csharp.contains(
+            "public static AudioBus AmbientForestBus => AudioMixer.GetBus(AmbientForest);"
+        )
+    );
 }
 
 #[test]

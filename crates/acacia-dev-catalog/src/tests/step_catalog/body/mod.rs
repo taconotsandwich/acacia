@@ -19,7 +19,9 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     assert_eq!(body.unset, ["A", "B"]);
     assert_eq!(
         body.command,
-        ["cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"]
+        [
+            "cargo", "test", "-p", "fixture", "--", "--exact", "a b", "", "ab cd"
+        ]
     );
 
     for check in [

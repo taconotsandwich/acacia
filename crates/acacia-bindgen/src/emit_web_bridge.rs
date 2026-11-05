@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 
 use crate::loader::ApiModel;
-use crate::schema::{parse_asset_ref, FunctionDesc, ParamDesc, TypeDef, TypeKind};
+use crate::schema::{FunctionDesc, ParamDesc, TypeDef, TypeKind, parse_asset_ref};
 use crate::type_size::{
-    field_alignment, field_size, parse_fixed_array, primitive_size, to_screaming_snake_case,
-    to_snake_case, FieldSize,
+    FieldSize, field_alignment, field_size, parse_fixed_array, primitive_size,
+    to_screaming_snake_case, to_snake_case,
 };
 
 include!("emit_web_bridge/emitters.rs");

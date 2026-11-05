@@ -320,32 +320,36 @@ fn duplicate_filters_and_a_second_testname_fail_closed() {
 
 #[test]
 fn standard_libtest_dialect_rejects_custom_harness_tags() {
-    assert!(command_selection(&[
-        "test",
-        "-p",
-        "synthetic-custom-harness",
-        "--test",
-        "fixture-runner",
-        "--",
-        "--tags",
-        "@fixture-only",
-    ])
-    .is_err());
+    assert!(
+        command_selection(&[
+            "test",
+            "-p",
+            "synthetic-custom-harness",
+            "--test",
+            "fixture-runner",
+            "--",
+            "--tags",
+            "@fixture-only",
+        ])
+        .is_err()
+    );
 }
 
 #[test]
 fn custom_harness_dialect_rejects_libtest_arguments() {
     for argument in ["--exact", "--ignored", "--nocapture", "libtest-filter"] {
-        assert!(custom_harness_command_selection(&[
-            "test",
-            "-p",
-            "acacia-acceptance",
-            "--test",
-            "acceptance",
-            "--",
-            argument,
-        ])
-        .is_err());
+        assert!(
+            custom_harness_command_selection(&[
+                "test",
+                "-p",
+                "acacia-acceptance",
+                "--test",
+                "acceptance",
+                "--",
+                argument,
+            ])
+            .is_err()
+        );
     }
 }
 

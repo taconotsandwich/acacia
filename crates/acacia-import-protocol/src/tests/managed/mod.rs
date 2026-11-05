@@ -106,11 +106,9 @@ fn managed_importer_runtime_rejects_malformed_declarations() {
 fn ready_catalog_provenance_requires_a_declared_managed_assembly() {
     let declared = Sha256Digest::from_bytes([1; 32]);
     let declaring = initialization().with_managed_importers(
-        runtime(vec![ManagedImporterAssembly::new(
-            "/project/a.dll",
-            declared.clone(),
-        )
-        .unwrap()])
+        runtime(vec![
+            ManagedImporterAssembly::new("/project/a.dll", declared.clone()).unwrap(),
+        ])
         .unwrap(),
     );
 

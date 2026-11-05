@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::cargo_inventory::{
     CargoInventory, FeaturePredicate, InventoryKind, InventoryPackage, InventoryTarget,
 };
-use crate::cargo_selection::{target_identity, ExecutingTarget};
+use crate::cargo_selection::{ExecutingTarget, target_identity};
 
 const DEFERRED_TARGET_LEDGER: &str = include_str!("deferred_targets.tsv");
 

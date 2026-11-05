@@ -16,11 +16,13 @@ fn exact_gpu_exclusion_preserves_cpu_prefix_siblings_and_runner_options() {
 fn exclusions_do_not_reinterpret_existing_substring_selection() {
     let names = BTreeSet::from(["tests::device".to_owned()]);
     assert!(exclude(&["test", "-p", "fixture", "--", "tests::"], &names).is_err());
-    assert!(exclude(
-        &["test", "-p", "fixture", "--", "--skip", "other::"],
-        &names
-    )
-    .is_err());
+    assert!(
+        exclude(
+            &["test", "-p", "fixture", "--", "--skip", "other::"],
+            &names
+        )
+        .is_err()
+    );
 }
 
 #[test]

@@ -13,7 +13,7 @@ use syn::{Expr, ImplItem, Item as SynItem, Lit, Meta, TraitItem};
 mod source_attributes;
 use source_attributes::{test_attribute, unknown_api_attributes};
 
-use super::names::{flatten, Names};
+use super::names::{Names, flatten};
 use crate::source_modules::requires_test;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

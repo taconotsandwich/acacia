@@ -99,14 +99,18 @@ fn policy_contains_only_the_three_exception_shapes() {
         fresh_ids.targets[0].target,
         CargoTestTarget::IntegrationTest("integration")
     );
-    assert!(catalog
-        .explicit
-        .iter()
-        .all(|entry| entry.name.is_some() && !entry.targets.is_empty()));
-    assert!(catalog
-        .variants
-        .iter()
-        .all(|entry| entry.name.is_none() && entry.targets.is_empty()));
+    assert!(
+        catalog
+            .explicit
+            .iter()
+            .all(|entry| entry.name.is_some() && !entry.targets.is_empty())
+    );
+    assert!(
+        catalog
+            .variants
+            .iter()
+            .all(|entry| entry.name.is_none() && entry.targets.is_empty())
+    );
     assert!(catalog.defaults.iter().all(|entry| {
         entry.args.is_some()
             || entry.timeout != 600
@@ -129,16 +133,20 @@ fn policy_parser_rejects_malformed_exception_rows() {
     let wrong_package = policy_fixture(
         "explicit\tbreadth.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n",
     );
-    assert!(policy::parse(wrong_package)
-        .unwrap_err()
-        .contains("exactly once"));
+    assert!(
+        policy::parse(wrong_package)
+            .unwrap_err()
+            .contains("exactly once")
+    );
 
     let unsorted_targets = policy_fixture(
         "explicit\tbreadth.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
     );
-    assert!(policy::parse(unsorted_targets)
-        .unwrap_err()
-        .contains("strictly sorted"));
+    assert!(
+        policy::parse(unsorted_targets)
+            .unwrap_err()
+            .contains("strictly sorted")
+    );
 }
 
 fn libtest(row: &Row) -> &Libtest {
@@ -265,17 +273,21 @@ fn policy_validation_rejects_stale_packages_and_features() {
         "default\t-\t-\tacacia-missing\t-\t-\t300\tnone\tnone\n",
     ))
     .unwrap();
-    assert!(generate_rows(&inventory, &stale_package, &breadth)
-        .unwrap_err()
-        .contains("absent from Cargo metadata"));
+    assert!(
+        generate_rows(&inventory, &stale_package, &breadth)
+            .unwrap_err()
+            .contains("absent from Cargo metadata")
+    );
 
     let stale_feature = policy::parse(policy_fixture(
         "default\t-\t-\tacacia-alpha\ttest|-p|acacia-alpha|--features|missing\t-\t600\tnone\tnone\n",
     ))
     .unwrap();
-    assert!(generate_rows(&inventory, &stale_feature, &breadth)
-        .unwrap_err()
-        .contains("unknown feature"));
+    assert!(
+        generate_rows(&inventory, &stale_feature, &breadth)
+            .unwrap_err()
+            .contains("unknown feature")
+    );
 }
 
 #[test]
@@ -359,13 +371,17 @@ fn rows_carry_fixture_and_capability_wiring() {
 
     let gpu = build_rows(&[fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
     assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
-    assert!(gpu[0]
-        .env
-        .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
-    assert!(!gpu[0]
-        .env
-        .iter()
-        .any(|(key, _)| *key == "RUST_TEST_THREADS"));
+    assert!(
+        gpu[0]
+            .env
+            .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware"))
+    );
+    assert!(
+        !gpu[0]
+            .env
+            .iter()
+            .any(|(key, _)| *key == "RUST_TEST_THREADS")
+    );
     assert_eq!(Capability::GpuAdapter.probe(), Some("gpu-adapter-hardware"));
     assert_eq!(Capability::MetalToolchain.probe(), None);
 }

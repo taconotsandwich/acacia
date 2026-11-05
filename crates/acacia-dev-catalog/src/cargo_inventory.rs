@@ -10,7 +10,7 @@ use acacia_dev_support::workspace_metadata;
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
-pub use feature_gate::{possibly_contains_test, FeaturePredicate, GatedModule, ModuleTest};
+pub use feature_gate::{FeaturePredicate, GatedModule, ModuleTest, possibly_contains_test};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum InventoryKind {

@@ -367,7 +367,7 @@ fn parse_pending_import(
                 return Err(format!(
                     "{} declares unmodelled option `{name}`",
                     kind.attribute()
-                ))
+                ));
             }
         }
     }

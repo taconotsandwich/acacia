@@ -8,8 +8,8 @@ use crate::cargo_inventory::{
 #[path = "cargo_selection/command.rs"]
 mod command;
 pub use command::{
-    cargo_command_selection, command_selection, custom_harness_command_selection,
     CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, CommandSelection,
+    cargo_command_selection, command_selection, custom_harness_command_selection,
 };
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -351,7 +351,7 @@ fn resolved_target_identity(target: &InventoryTarget) -> ResolvedTargetSelection
             return ResolvedTargetSelection::Unsupported(ExecutingTarget::Unsupported(format!(
                 "{}:{kind}",
                 target.name
-            )))
+            )));
         }
     };
     ResolvedTargetSelection::Selected(identity)

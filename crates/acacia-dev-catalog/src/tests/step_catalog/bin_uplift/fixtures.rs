@@ -414,7 +414,9 @@ fn a_bin_build_of_another_workspace_is_unread() {
     assert!(effects.writes.is_empty());
     assert_eq!(
         effects.errors,
-        ["`cargo build --manifest-path other/Cargo.toml --bin tool`: no workspace package at `other/Cargo.toml`"]
+        [
+            "`cargo build --manifest-path other/Cargo.toml --bin tool`: no workspace package at `other/Cargo.toml`"
+        ]
     );
 }
 

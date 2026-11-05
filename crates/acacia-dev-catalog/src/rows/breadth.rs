@@ -18,7 +18,7 @@ use super::{Host, Libtest, Row, RowKind, Suite};
 
 mod ownership;
 mod partition;
-pub use partition::{breadth_packages, coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES};
+pub use partition::{EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_packages, coverage_partition};
 mod policy;
 pub use policy::Capability;
 pub(super) use policy::ROWS_WITHOUT_TESTS;

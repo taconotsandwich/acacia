@@ -119,8 +119,8 @@ fn library_import_lib_name() {
     assert!(content.contains("private static partial Entity acacia_entity_create_native()"));
     assert!(content.contains("internal static Entity acacia_entity_create()"));
     assert!(content.contains(
-            "FfiCallProfiler.Record(\"Node\", FfiCallMode.Direct, \"acacia_entity_create\", __ffiStart)"
-        ));
+        "FfiCallProfiler.Record(\"Node\", FfiCallMode.Direct, \"acacia_entity_create\", __ffiStart)"
+    ));
     assert!(content.contains("typeof(CallConvCdecl)"));
     assert!(!content.contains("[DllImport("));
 }

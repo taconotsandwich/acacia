@@ -238,9 +238,11 @@ fn native_window_coverage_preserves_libtest_targets_and_accounts_for_manual_harn
     let inventory = live_inventory();
     let steps = live_catalog_steps();
     let tests = cargo_tests(&inventory, &steps).expect("the live cargo test steps");
-    assert!(!crate::rows::breadth_packages(&inventory)
-        .unwrap()
-        .contains("acacia-winit"));
+    assert!(
+        !crate::rows::breadth_packages(&inventory)
+            .unwrap()
+            .contains("acacia-winit")
+    );
     let window_omissions = target_omissions(&inventory, &covered_targets(&inventory, &tests))
         .into_iter()
         .filter(|target| target.starts_with("acacia-winit:"))
@@ -529,11 +531,13 @@ fn a_deferred_suite_is_exempt_from_the_module_check() {
         &["cargo", "test", "-p", "fixture", "--lib"],
     )];
     let tests = cargo_tests(&inventory, &steps).expect("cargo test steps");
-    assert!(validate_deferred_target_ledger_text(
-        &inventory,
-        &covered_targets(&inventory, &tests),
-        "fixture:test:suite\tDeferred until a step runs its gated module.\n",
-    )
-    .is_empty());
+    assert!(
+        validate_deferred_target_ledger_text(
+            &inventory,
+            &covered_targets(&inventory, &tests),
+            "fixture:test:suite\tDeferred until a step runs its gated module.\n",
+        )
+        .is_empty()
+    );
     assert_eq!(group_coverage(&inventory, &tests), Ok(()));
 }

@@ -3,14 +3,14 @@ use std::{
     path::Path,
 };
 
-use acacia_module_files::{included_file, is_ident, DeclaredModule};
+use acacia_module_files::{DeclaredModule, included_file, is_ident};
 use syn::{
-    ext::IdentExt, punctuated::Punctuated, AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList,
-    MetaNameValue, Token,
+    AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList, MetaNameValue, Token, ext::IdentExt,
+    punctuated::Punctuated,
 };
 
+pub use module_tests::{GatedModule, ModuleTest, possibly_contains_test};
 use module_tests::{module_tests, root_tests};
-pub use module_tests::{possibly_contains_test, GatedModule, ModuleTest};
 
 #[path = "module_tests.rs"]
 mod module_tests;

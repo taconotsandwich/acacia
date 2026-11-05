@@ -9,9 +9,9 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::loader::ApiModel;
-use crate::schema::{parse_asset_ref, TypeDef, TypeKind};
+use crate::schema::{TypeDef, TypeKind, parse_asset_ref};
 use crate::type_size::{
-    compute_struct_size, field_alignment, field_size, parse_fixed_array, FieldSize,
+    FieldSize, compute_struct_size, field_alignment, field_size, parse_fixed_array,
 };
 
 const PACKAGE: &str = "internal-particles";

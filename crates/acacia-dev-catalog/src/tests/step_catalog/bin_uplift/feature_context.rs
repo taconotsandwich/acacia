@@ -136,9 +136,11 @@ fn canonical_cli_without_editor_does_not_execute_editor_child() {
         );
         let (effects, errors) = live.effects(&[direct.clone(), writer.clone()]);
         assert!(errors.is_empty());
-        assert!(findings(&[direct, writer.clone()], &effects, true)
-            .iter()
-            .any(|finding| finding.ends_with("target/debug/acacia-play-child")));
+        assert!(
+            findings(&[direct, writer.clone()], &effects, true)
+                .iter()
+                .any(|finding| finding.ends_with("target/debug/acacia-play-child"))
+        );
     }
 }
 
@@ -267,10 +269,12 @@ fn a_multiple_root_command_does_not_invent_singleton_compiler_proof() {
         "{:?}",
         effects.errors
     );
-    assert!(fixture
-        .findings(&consumer_steps(true), true)
-        .iter()
-        .any(|finding| finding.ends_with("target/other/tool")));
+    assert!(
+        fixture
+            .findings(&consumer_steps(true), true)
+            .iter()
+            .any(|finding| finding.ends_with("target/other/tool"))
+    );
 }
 
 #[test]

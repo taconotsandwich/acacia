@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use acacia_ui_style::{keyword_identity, keyword_spellings, longhands};
 
 use super::{
-    emit_csharp_property_surfaces, pascal_case, CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH,
+    CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, pascal_case,
 };
 use crate::api_sources::workspace_root;
 

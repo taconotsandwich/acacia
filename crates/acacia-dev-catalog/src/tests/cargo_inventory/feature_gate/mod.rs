@@ -110,9 +110,11 @@ fn platform_conjunctions_keep_only_the_feature_axis() {
     .unwrap();
     assert_eq!(predicate.canonical(), "+native");
     assert!(predicate.matches(&BTreeSet::from(["native".to_owned()])));
-    assert!(parse(r#"#![cfg(all(unix, target_os = "linux"))]"#, &[])
-        .unwrap()
-        .is_none());
+    assert!(
+        parse(r#"#![cfg(all(unix, target_os = "linux"))]"#, &[])
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -178,12 +180,14 @@ fn cfg_attr_that_can_introduce_a_cfg_gate_fails_closed() {
     )
     .unwrap_err();
     assert!(error.contains("introduces `cfg` is not modeled"), "{error}");
-    assert!(parse(
-        "#![cfg_attr(feature = \"dynamic\", allow(dead_code))]",
-        &["dynamic"],
-    )
-    .unwrap()
-    .is_none());
+    assert!(
+        parse(
+            "#![cfg_attr(feature = \"dynamic\", allow(dead_code))]",
+            &["dynamic"],
+        )
+        .unwrap()
+        .is_none()
+    );
 }
 
 #[test]

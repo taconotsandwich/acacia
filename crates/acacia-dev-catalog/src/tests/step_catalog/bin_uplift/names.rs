@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::cargo_inventory::{attribute_gate, FeaturePredicate};
+use crate::cargo_inventory::{FeaturePredicate, attribute_gate};
 use syn::buffer::{Cursor, TokenBuffer};
 use syn::visit::{self, Visit};
 use syn::{Lit, Pat, UseTree};
@@ -573,13 +573,18 @@ fn tokens(mut cursor: Cursor<'_>, names: &mut Names) {
             after_dot = false;
             tokens(inside, names);
             cursor = next;
-        } else if let Some((_, next)) = cursor.token_tree() {
-            flush(&mut path, names, &mut reading, false, method, None);
-            method = false;
-            after_dot = false;
-            cursor = next;
         } else {
-            break;
+            match cursor.token_tree() {
+                Some((_, next)) => {
+                    flush(&mut path, names, &mut reading, false, method, None);
+                    method = false;
+                    after_dot = false;
+                    cursor = next;
+                }
+                _ => {
+                    break;
+                }
+            }
         }
     }
     flush(&mut path, names, &mut reading, false, method, None);

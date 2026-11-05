@@ -134,10 +134,15 @@ impl<'ast> Visit<'ast> for Audit<'_> {
                         return true;
                     }
                     cursor = next;
-                } else if let Some((_, next)) = cursor.token_tree() {
-                    cursor = next;
                 } else {
-                    break;
+                    match cursor.token_tree() {
+                        Some((_, next)) => {
+                            cursor = next;
+                        }
+                        _ => {
+                            break;
+                        }
+                    }
                 }
             }
             false

@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use acacia_bindgen::timeline_loader::TimelineApi;
 use acacia_bindgen::ApiModel;
+use acacia_bindgen::timeline_loader::TimelineApi;
 
 /// Where `--check` finds each committed output, relative to the API root.
 const RUST_OUTPUT_DIR: &str = "bindings/output";
@@ -362,7 +362,7 @@ fn binding_drift(
                 return Err(io::Error::new(
                     error.kind(),
                     format!("read {}: {error}", committed_path.display()),
-                ))
+                ));
             }
         }
     }

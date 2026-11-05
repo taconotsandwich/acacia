@@ -8,7 +8,7 @@ use acacia_asset::ProjectImportStore;
 
 pub mod counting_alloc;
 
-pub use counting_alloc::{allocations_during, bytes_allocated_during, ThreadCountingAllocator};
+pub use counting_alloc::{ThreadCountingAllocator, allocations_during, bytes_allocated_during};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
 const SAMPLE_IDS: [&str; 5] = [
@@ -22,14 +22,14 @@ const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]
 macro_rules! criterion_case {
-    ($group:expr, $id:literal, $routine:expr $(,)?) => {{
+    ($group:expr_2021, $id:literal, $routine:expr_2021 $(,)?) => {{
         $group.bench_function($id, $routine);
     }};
 }
 
 #[macro_export]
 macro_rules! criterion_parameterized_cases {
-    ($group:expr, [$(($id:literal, $parameter:expr)),+ $(,)?], $routine:expr $(,)?) => {{
+    ($group:expr_2021, [$(($id:literal, $parameter:expr_2021)),+ $(,)?], $routine:expr_2021 $(,)?) => {{
         $(
             let parameter = $parameter;
             $group.bench_with_input($id, &parameter, $routine);
@@ -40,10 +40,10 @@ macro_rules! criterion_parameterized_cases {
 #[macro_export]
 macro_rules! criterion_parameterized_cases_with_setup {
     (
-        $group:expr,
-        [$(($id:literal, $parameter:expr)),+ $(,)?],
-        $setup:expr,
-        $routine:expr $(,)?
+        $group:expr_2021,
+        [$(($id:literal, $parameter:expr_2021)),+ $(,)?],
+        $setup:expr_2021,
+        $routine:expr_2021 $(,)?
     ) => {{
         $(
             let parameter = $parameter;

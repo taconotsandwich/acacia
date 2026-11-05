@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use crate::loader::{namespace_to_subfolder, resolve_namespace, ApiModel, DEFAULT_NAMESPACE};
+use crate::loader::{ApiModel, DEFAULT_NAMESPACE, namespace_to_subfolder, resolve_namespace};
 use crate::schema::{FunctionDesc, TypeKind};
 
 mod enablement;

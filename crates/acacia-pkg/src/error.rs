@@ -20,7 +20,9 @@ pub enum PkgError {
     #[error("failed to parse lockfile: {0}")]
     LockfileParseError(String),
 
-    #[error("version conflict for package `{name}`:\n  {requirer_a} requires: {range_a}\n  {requirer_b} requires: {range_b}\n  no version satisfies both constraints")]
+    #[error(
+        "version conflict for package `{name}`:\n  {requirer_a} requires: {range_a}\n  {requirer_b} requires: {range_b}\n  no version satisfies both constraints"
+    )]
     VersionConflict {
         name: String,
         requirer_a: String,

@@ -419,7 +419,7 @@ fn locked_packages(root: &Path) -> Result<LockedPackages, String> {
     let text = match std::fs::read_to_string(root.join("Cargo.lock")) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(LockedPackages::default())
+            return Ok(LockedPackages::default());
         }
         Err(error) => return Err(format!("read Cargo.lock for API ownership: {error}")),
     };

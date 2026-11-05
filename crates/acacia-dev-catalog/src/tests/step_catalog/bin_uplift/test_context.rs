@@ -79,9 +79,11 @@ fn runtime_and_integration_dependencies_do_not_compile_test_trait_stubs() {
         LINUX,
         &["rm", "-f", "target/ordinary/debug/tool"],
     );
-    assert!(fixture
-        .findings(&[steps[0].clone(), replace], true)
-        .contains(&"runtime and replace: target/ordinary/debug/tool".to_owned()));
+    assert!(
+        fixture
+            .findings(&[steps[0].clone(), replace], true)
+            .contains(&"runtime and replace: target/ordinary/debug/tool".to_owned())
+    );
 }
 
 #[test]
@@ -135,7 +137,9 @@ mod possible {
         LINUX,
         &["rm", "-f", "target/possible/debug/tool"],
     );
-    assert!(fixture
-        .findings(&[steps[0].clone(), replace], true)
-        .contains(&"runtime and replace: target/possible/debug/tool".to_owned()));
+    assert!(
+        fixture
+            .findings(&[steps[0].clone(), replace], true)
+            .contains(&"runtime and replace: target/possible/debug/tool".to_owned())
+    );
 }

@@ -51,9 +51,11 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
         LINUX,
         &["target/vector-writer/debug/tool", "inspect"],
     );
-    assert!(known
-        .findings(&[steps[1].clone(), consumer], true)
-        .contains(&"consumer and stage: target/vector-writer/debug/tool".to_owned()));
+    assert!(
+        known
+            .findings(&[steps[1].clone(), consumer], true)
+            .contains(&"consumer and stage: target/vector-writer/debug/tool".to_owned())
+    );
 
     let changed = DISPATCH.replace("let Some(command)", "args.remove(0); let Some(command)");
     let shadowed = DISPATCH.replace("let Some(command)", "let args = std::iter::once(String::from(\"stage\")).collect::<Vec<_>>(); let Some(command)");
@@ -64,8 +66,7 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
     let configured_main = MAIN.replace(
         "dispatch(args);",
         "dispatch(args); dispatch(configuration());",
-    )
-        + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
+    ) + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
     let unknown_main = MAIN.replace(
         "env::args().skip(1)",
         "std::iter::once(std::env::var(\"MODE\").unwrap_or_default())",
@@ -73,8 +74,7 @@ fn collected_process_arguments_reach_only_the_proven_helper_arm() {
     let escaped_main = MAIN.replace(
         "dispatch(args);",
         "dispatch(args); let callback: fn(Vec<String>) = dispatch; callback(configuration());",
-    )
-        + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
+    ) + "fn configuration() -> Vec<String> { std::env::args().skip(2).collect() }";
     let cases = [
         ("changed", format!("{MAIN}{changed}")),
         ("shadowed", format!("{MAIN}{shadowed}")),
@@ -232,9 +232,11 @@ fn canonical_string_maps_select_only_the_proven_argument_arm() {
             LINUX,
             &["target/mapped-writer/debug/tool", "inspect"],
         );
-        assert!(fixture
-            .findings(&[steps[1].clone(), consumer], true)
-            .contains(&"consumer and writer: target/mapped-writer/debug/tool".to_owned()));
+        assert!(
+            fixture
+                .findings(&[steps[1].clone(), consumer], true)
+                .contains(&"consumer and writer: target/mapped-writer/debug/tool".to_owned())
+        );
     }
 
     let custom = r#"
@@ -398,10 +400,12 @@ impl Wrapper<std::string::String> {
         LINUX,
         &["target/mapped-writer/debug/tool", "inspect"],
     );
-    assert!(custom
-        .findings(&[reader.clone(), writer], true)
-        .iter()
-        .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool")));
+    assert!(
+        custom
+            .findings(&[reader.clone(), writer], true)
+            .iter()
+            .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool"))
+    );
     let raw_local = fixture(
         library,
         &mapped_main("type r#Vec<T> = fixture::Wrapper<T>;", "String"),
@@ -412,20 +416,22 @@ impl Wrapper<std::string::String> {
         mapped_writes(&raw_local.effects(std::slice::from_ref(&reader))[0]),
         "raw local alias still replaces inspect with build"
     );
-    assert!(raw_local
-        .findings(
-            &[
-                reader.clone(),
-                step(
-                    "raw-writer",
-                    LINUX,
-                    &["target/mapped-writer/debug/tool", "inspect"]
-                )
-            ],
-            true
-        )
-        .iter()
-        .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool")));
+    assert!(
+        raw_local
+            .findings(
+                &[
+                    reader.clone(),
+                    step(
+                        "raw-writer",
+                        LINUX,
+                        &["target/mapped-writer/debug/tool", "inspect"]
+                    )
+                ],
+                true
+            )
+            .iter()
+            .any(|finding| finding.ends_with(": target/mapped-writer/debug/tool"))
+    );
     let standard = fixture(
         library,
         &mapped_main("use std::vec::Vec;", "String"),

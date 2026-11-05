@@ -6,17 +6,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::effects::{Build, Effects, Env, Place, Reader, Slot, Via};
 use super::filters;
 use super::program::Compiler;
-use super::reach::{every_test, Target};
+use super::reach::{Target, every_test};
 use super::sites::Site;
 use super::variables::changes_build;
 use crate::cargo_inventory::InventoryKind;
 use crate::cargo_selection::{
+    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget,
     cargo_command_selection, command_selection, custom_harness_command_selection,
     default_executing_targets, enabled_features, explicitly_selected_targets,
-    CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, ExecutingTarget,
 };
-use crate::step_catalog::cargo_test::cargo_test;
 use crate::step_catalog::CatalogStep;
+use crate::step_catalog::cargo_test::cargo_test;
 
 /// Options before the subcommand that change nothing a bin depends on.
 const QUIET: [&str; 8] = [

@@ -15,7 +15,7 @@ use super::names::{Argument, Names};
 mod compiler_context;
 #[path = "program_reach.rs"]
 mod program_reach;
-pub(super) use compiler_context::{admitted as feature_admitted, Compiler, Features};
+pub(super) use compiler_context::{Compiler, Features, admitted as feature_admitted};
 #[path = "argument_proof.rs"]
 mod argument_proof;
 #[path = "directory_proof.rs"]

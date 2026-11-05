@@ -16,20 +16,23 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(projected, [
-        "acacia-cli:backend_conformance:none",
-        "acacia-cli:net_impairment:none",
-        "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",
-        "acacia-editor-runtime:integration:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
-        "acacia-light3d:integration:+shader-authoring",
-        "acacia-net:managed_play_admission:+script-replication",
-        "acacia-net:native_script_rpc:+native-script-replication",
-        "acacia-play-child:integration:+play-backend",
-        "acacia-process-supervisor:integration:none",
-        "acacia-script-cs:dotnet_hosting:+dotnet",
-        "acacia-script-cs:script_lifecycle:+dotnet",
-        "acacia-video-vulkan:acacia_video_vulkan:none",
-    ]);
+    assert_eq!(
+        projected,
+        [
+            "acacia-cli:backend_conformance:none",
+            "acacia-cli:net_impairment:none",
+            "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",
+            "acacia-editor-runtime:integration:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
+            "acacia-light3d:integration:+shader-authoring",
+            "acacia-net:managed_play_admission:+script-replication",
+            "acacia-net:native_script_rpc:+native-script-replication",
+            "acacia-play-child:integration:+play-backend",
+            "acacia-process-supervisor:integration:none",
+            "acacia-script-cs:dotnet_hosting:+dotnet",
+            "acacia-script-cs:script_lifecycle:+dotnet",
+            "acacia-video-vulkan:acacia_video_vulkan:none",
+        ]
+    );
     assert_eq!(
         roots
             .iter()

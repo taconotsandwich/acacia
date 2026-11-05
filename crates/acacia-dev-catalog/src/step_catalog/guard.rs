@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cargo_inventory::CargoInventory;
 use crate::cargo_selection::{command_selection, test_groups};
-use crate::rows::{coverage_partition, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES};
+use crate::rows::{EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, coverage_partition};
 
 use super::{
-    cargo_test::{cargo_tests, CargoTest},
-    omissions::{target_matches, validate_deferred_target_ledger, CoverageTarget},
     CatalogStep,
+    cargo_test::{CargoTest, cargo_tests},
+    omissions::{CoverageTarget, target_matches, validate_deferred_target_ledger},
 };
 
 pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(), String> {

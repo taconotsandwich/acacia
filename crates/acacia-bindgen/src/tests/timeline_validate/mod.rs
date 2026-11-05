@@ -87,9 +87,11 @@ fn transform_translation_with_quat_value_type_emits_error() {
         "#,
     );
     let d = validate(&api);
-    assert!(d.iter().any(|e| matches!(e.severity, Severity::Error)
-        && e.message
-            .contains("which is Vec3, but value_type is 'Quat'")));
+    assert!(d.iter().any(|e| {
+        matches!(e.severity, Severity::Error)
+            && e.message
+                .contains("which is Vec3, but value_type is 'Quat'")
+    }));
 }
 
 #[test]

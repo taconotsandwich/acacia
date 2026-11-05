@@ -1,4 +1,4 @@
-use crate::schema::{parse_asset_ref, FieldDesc, TypeDef, TypeKind};
+use crate::schema::{FieldDesc, TypeDef, TypeKind, parse_asset_ref};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldSize {

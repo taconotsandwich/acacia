@@ -51,15 +51,47 @@ fn unrelated_guarded_mutable_and_shadowed_matches_keep_real_writers() {
     let build = r#"std::process::Command::new("cargo")
         .args(["build", "-p", "fixture"]).status().unwrap();"#;
     let body = |setup: &str, pattern: &str| {
-        format!("fn main() {{ match std::env::args().nth(1).as_deref() {{ Some(\"inspect\") => {{}}, _ => {{}} }} {setup} match command.as_str() {{ {pattern} => {{}}, _ => {{ {build} }} }} }}")
+        format!(
+            "fn main() {{ match std::env::args().nth(1).as_deref() {{ Some(\"inspect\") => {{}}, _ => {{}} }} {setup} match command.as_str() {{ {pattern} => {{}}, _ => {{ {build} }} }} }}"
+        )
     };
     let argument = "let command = std::env::args().nth(1).unwrap_or_default();";
     let cases = [
-        ("state", body("let command = std::env::var(\"MODE\").unwrap_or_default();", "\"inspect\"")),
-        ("guarded", body(argument, "\"inspect\" if std::env::var_os(\"ALLOW\").is_some()")),
-        ("mutable", body("let mut command = std::env::args().nth(1).unwrap_or_default(); command = std::env::var(\"MODE\").unwrap_or_default();", "\"inspect\"")),
-        ("shadowed", body("let command = std::env::args().nth(1).unwrap_or_default(); let command = std::env::var(\"MODE\").unwrap_or_default();", "\"inspect\"")),
-        ("unsupported", format!("{} fn chosen() -> String {{ std::env::var(\"MODE\").unwrap_or_default() }}", body("let command = chosen();", "\"inspect\""))),
+        (
+            "state",
+            body(
+                "let command = std::env::var(\"MODE\").unwrap_or_default();",
+                "\"inspect\"",
+            ),
+        ),
+        (
+            "guarded",
+            body(
+                argument,
+                "\"inspect\" if std::env::var_os(\"ALLOW\").is_some()",
+            ),
+        ),
+        (
+            "mutable",
+            body(
+                "let mut command = std::env::args().nth(1).unwrap_or_default(); command = std::env::var(\"MODE\").unwrap_or_default();",
+                "\"inspect\"",
+            ),
+        ),
+        (
+            "shadowed",
+            body(
+                "let command = std::env::args().nth(1).unwrap_or_default(); let command = std::env::var(\"MODE\").unwrap_or_default();",
+                "\"inspect\"",
+            ),
+        ),
+        (
+            "unsupported",
+            format!(
+                "{} fn chosen() -> String {{ std::env::var(\"MODE\").unwrap_or_default() }}",
+                body("let command = chosen();", "\"inspect\"")
+            ),
+        ),
     ];
     for (name, main) in cases {
         let fixture = fixture("", &main, &[], None);

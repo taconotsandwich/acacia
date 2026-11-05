@@ -5,7 +5,7 @@ use acacia_pkg::dependency::PackageDependency;
 use acacia_pkg::error::PkgError;
 use acacia_pkg::local_overrides::LocalOverrides;
 use acacia_pkg::resolver::{InMemoryProvider, Resolver};
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 use semver::Version;
 
 fn registry_dependency(version: &str) -> PackageDependency {

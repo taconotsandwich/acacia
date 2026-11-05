@@ -5,7 +5,7 @@ pub mod tree;
 
 pub use convert::computed_to_taffy;
 pub use dirty::DirtyFlags;
-pub use order::{orders_children, VisualOrder};
+pub use order::{VisualOrder, orders_children};
 pub use tree::{LayoutError, LayoutResult, LayoutTree, UiNodeData};
 
 #[cfg(test)]

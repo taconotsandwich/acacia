@@ -26,16 +26,20 @@ fn action_value_as_bool() {
     assert!(!ActionValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_bool());
     assert!(ActionValue::Quaternion([0.0, 0.0, 1.0, 0.0]).as_bool());
 
-    assert!(!ActionValue::Pose {
-        position: [0.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-    }
-    .as_bool());
-    assert!(ActionValue::Pose {
-        position: [1.0, 0.0, 0.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-    }
-    .as_bool());
+    assert!(
+        !ActionValue::Pose {
+            position: [0.0, 0.0, 0.0],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+        }
+        .as_bool()
+    );
+    assert!(
+        ActionValue::Pose {
+            position: [1.0, 0.0, 0.0],
+            rotation: [0.0, 0.0, 0.0, 1.0],
+        }
+        .as_bool()
+    );
 
     assert!(!ActionValue::custom(42, 99, []).as_bool());
     assert!(ActionValue::custom(42, 99, [1, 2, 3]).as_bool());

@@ -66,10 +66,12 @@ fn default_coverage_respects_opt_outs_and_required_features() {
     assert!(enabled.uses.is_empty());
 
     let explicit = coverage(&fixture, &["--test", "acceptance"]);
-    assert!(explicit
-        .uses
-        .keys()
-        .any(|slot| slot.folder == "target/debug" && slot.bin == "tool"));
+    assert!(
+        explicit
+            .uses
+            .keys()
+            .any(|slot| slot.folder == "target/debug" && slot.bin == "tool")
+    );
 }
 
 #[test]

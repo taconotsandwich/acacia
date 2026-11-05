@@ -12,12 +12,12 @@ mod breadth;
 mod feature_coverage;
 
 #[cfg(test)]
-pub use self::breadth::{breadth_packages, BUILD_IMPORT_WORKER_FIXTURE};
+pub use self::breadth::{BUILD_IMPORT_WORKER_FIXTURE, breadth_packages};
 #[cfg(test)]
 pub use self::feature_coverage::feature_row;
 pub use self::{
     breadth::{
-        breadth_rows, coverage_partition, Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES,
+        Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition,
     },
     feature_coverage::feature_coverage_rows,
 };
