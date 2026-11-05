@@ -81,7 +81,6 @@ fn a_group_enters_its_default_state_without_a_fade() {
     assert_eq!(active(&h), ["calm"]);
     let sample = now(&h);
     close_db(sampled_db(&mut h, sample), -24.0);
-    assert!(AudioStateGroup::require_runtime_support().is_ok());
 }
 
 #[test]

@@ -11,7 +11,6 @@ use crate::{AudioError, Fade};
 mod automation;
 mod compatibility;
 mod documents;
-mod gate;
 mod instruments;
 mod references;
 mod settings;

@@ -1,6 +1,5 @@
 //! The data contract of the event, mix, spatial, music, and delivery features.
 //! Everything here parses, serializes, and validates so editors can author it.
-//! `event::gate` names what the runtime cannot play yet.
 
 mod conversion;
 mod hdr;

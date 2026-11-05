@@ -18,11 +18,6 @@ pub struct SecondaryOutputConfig {
 }
 
 impl SecondaryOutputConfig {
-    /// Fails while the runtime cannot open secondary outputs.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::output::secondary_outputs()
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
         non_empty("bus", &self.bus)?;
@@ -48,11 +43,6 @@ impl Default for AmbisonicOrder {
 }
 
 impl AmbisonicOrder {
-    /// Fails while the runtime stops at first order.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::output::ambisonic_orders()
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         if !(1..=5).contains(&self.0) {
             return Err(invalid(format!(
@@ -79,11 +69,6 @@ pub struct AudioObjectConfig {
 }
 
 impl AudioObjectConfig {
-    /// Fails while the runtime has no object pipeline.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::output::audio_objects()
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("bus", &self.bus)?;
         if self.max_objects == 0 {

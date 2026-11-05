@@ -290,7 +290,7 @@ macro_rules! with_sync_exports {
             acacia_audio_sync_set_owner_parameter, acacia_audio_sync_set_state,
             acacia_audio_sync_unregister_state_group,
         };
-        container::with_container_exports! {
+        mix::with_mix_exports! {
             acacia_audio_sync_clear_owner_parameter,
             acacia_audio_sync_get_bus_binding_error,
             acacia_audio_sync_get_bus_meter_error,

@@ -6,9 +6,12 @@ use std::sync::Arc;
 use acacia_audio::event::{SequenceMode, SequenceSettings};
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, Region, SelectionMode};
 
+use crate::document::{DOCUMENT_CHECKS, Diagnostic};
+
+use super::super::EVENT_DATA_TYPE;
 use super::super::sequence::{
     CLIPS, EVENTS, ITEM_CROSSFADE, LOOP_COUNT, MODE_CONTINUOUS, MODE_OFF, MODE_STEP, apply_click,
-    apply_text, refused_loop_region,
+    apply_text, note,
 };
 use super::{EVENT, Runtime, SEED, authored, parse};
 
@@ -129,22 +132,40 @@ fn a_nested_event_takes_its_turn_after_the_clips() {
     assert_eq!(played, [4, 8, 16, 4]);
 }
 
+/// Why the checks a save runs refuse `text`. A save writes nothing when there is any.
+fn save_refusals(text: &str) -> Vec<String> {
+    DOCUMENT_CHECKS
+        .iter()
+        .filter(|check| check.data_type == EVENT_DATA_TYPE)
+        .flat_map(|check| (check.check)(text))
+        .filter(Diagnostic::is_error)
+        .map(|diagnostic| diagnostic.message)
+        .collect()
+}
+
 #[test]
-fn saving_refuses_the_loop_region_the_runtime_would() {
+fn the_panel_shows_why_a_loop_region_cannot_save_on_a_continuous_sequence() {
     let mut event = parse(&multi());
     event.timeline.loop_region = Some(Region {
         name: "loop".to_owned(),
         start: 0.0,
         end: 1.0,
     });
+    assert_eq!(note(&event), "");
     apply_click(&mut event, MODE_CONTINUOUS).unwrap();
-    // The definition alone reads as valid; only the runtime's gate refuses it.
-    event.validate().unwrap();
-    assert!(refused_loop_region(&event));
+
+    let reason = event.validate().unwrap_err().to_string();
+    assert!(reason.contains("loop region"), "{reason}");
+    assert_eq!(note(&event), reason);
+    let text = authored(&multi(), |draft| *draft = event.clone());
+    assert!(save_refusals(&text).contains(&reason));
     let mut runtime = Runtime::new(SEED);
-    assert!(runtime.events.create(Arc::new(event.clone())).is_err());
+    let refused = runtime.events.create(Arc::new(event.clone())).unwrap_err();
+    assert_eq!(refused.to_string(), reason);
 
     apply_click(&mut event, MODE_STEP).unwrap();
-    assert!(!refused_loop_region(&event));
+    assert_eq!(note(&event), "");
+    let text = authored(&multi(), |draft| *draft = event.clone());
+    assert!(!save_refusals(&text).contains(&reason));
     assert!(runtime.events.create(Arc::new(event)).is_ok());
 }

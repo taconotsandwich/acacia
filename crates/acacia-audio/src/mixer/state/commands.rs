@@ -279,15 +279,10 @@ impl MixerEngine {
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
             }
-            command @ (AudioCommand::Sync(_)
-            | AudioCommand::Container(_)
-            | AudioCommand::Mix(_)
+            command @ (AudioCommand::Mix(_)
             | AudioCommand::Spatial(_)
             | AudioCommand::Reflect(_)
-            | AudioCommand::Music(_)
-            | AudioCommand::Delivery(_)
-            | AudioCommand::Output(_)
-            | AudioCommand::Synth(_)) => self.apply_lane_command(command),
+            | AudioCommand::Output(_)) => self.apply_lane_command(command),
         }
     }
 

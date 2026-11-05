@@ -41,11 +41,6 @@ impl Default for HdrConfig {
 }
 
 impl HdrConfig {
-    /// Fails while the mixer cannot run HDR.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        crate::event::gate::mix::hdr()
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         if !self.threshold_db.is_finite() {
             return Err(invalid("threshold_db: must be finite"));

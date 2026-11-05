@@ -407,8 +407,10 @@ fn a_continuous_sequence_refuses_a_seek_and_a_loop_region() {
     });
     let mut event = continuous(&["a"], 1, Fade::NONE);
     event.timeline.loop_region = region.clone();
+    let refusal = event.validate().unwrap_err().to_string();
+    assert!(refusal.contains("loop region"), "{refusal}");
     let error = h.events.create(Arc::new(event)).unwrap_err().to_string();
-    assert!(error.contains("loop region"), "{error}");
+    assert_eq!(error, refusal);
 
     let mut event = sequence(SequenceMode::Step, &["a"], &[], 1, Fade::NONE);
     event.timeline.loop_region = region;

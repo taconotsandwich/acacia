@@ -34,11 +34,6 @@ impl AudioLanguageVariants {
         Ok(document)
     }
 
-    /// Banks select by language.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     /// The asset this document means in `language`.
     pub fn reference_for(&self, language: Option<&str>) -> &str {
         language

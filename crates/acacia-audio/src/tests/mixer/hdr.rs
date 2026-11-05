@@ -385,7 +385,6 @@ fn hdr_graph_reset_clears_every_window() {
 #[test]
 fn hdr_api_refuses_unknown_buses_and_invalid_windows() {
     let mut mix = Mix::new();
-    assert!(HdrConfig::require_runtime_support().is_ok());
     assert!(matches!(
         mix.audio.set_bus_hdr(BusId(999), Some(WINDOW)),
         Err(AudioError::InvalidBus(_))

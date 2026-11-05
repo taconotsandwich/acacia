@@ -2,15 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, BusId, Fade, VoiceId};
 
-#[path = "container.rs"]
-mod container;
-#[path = "delivery.rs"]
-mod delivery;
 mod finite;
 #[path = "mix.rs"]
 mod mix;
-#[path = "music.rs"]
-mod music;
 #[path = "output.rs"]
 mod output;
 mod payload;
@@ -18,10 +12,6 @@ mod payload;
 mod reflect;
 #[path = "spatial.rs"]
 mod spatial;
-#[path = "sync.rs"]
-mod sync;
-#[path = "synth.rs"]
-mod synth;
 pub(super) use payload::{EncodedCommand, Kind, encoded_size};
 
 macro_rules! value_commands {
@@ -157,7 +147,7 @@ macro_rules! value_commands {
 }
 
 value_commands! {
-    lanes: [Sync: sync, Container: container, Mix: mix, Spatial: spatial, Reflect: reflect, Music: music, Delivery: delivery, Output: output, Synth: synth],
+    lanes: [Mix: mix, Spatial: spatial, Reflect: reflect, Output: output],
     ClearMidiMessages { voice_id: VoiceId },
     SetMidiLooping { voice_id: VoiceId, looping: bool },
     SetAmbisonicRotation { voice_id: VoiceId, rotation: glam::Quat },
@@ -284,14 +274,9 @@ fn unavailable_kind(command: &AudioCommand) -> &'static str {
         | AudioCommand::SetDspClockPause { .. }
         | AudioCommand::SeekVoice { .. }
         | AudioCommand::SetVoiceLoop { .. } => "recorded",
-        AudioCommand::Sync(command) => sync::kind(command),
-        AudioCommand::Container(command) => container::kind(command),
         AudioCommand::Mix(command) => mix::kind(command),
         AudioCommand::Spatial(command) => spatial::kind(command),
         AudioCommand::Reflect(command) => reflect::kind(command),
-        AudioCommand::Music(command) => music::kind(command),
-        AudioCommand::Delivery(command) => delivery::kind(command),
         AudioCommand::Output(command) => output::kind(command),
-        AudioCommand::Synth(command) => synth::kind(command),
     }
 }

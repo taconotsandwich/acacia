@@ -17,6 +17,8 @@ mod container;
 mod ducking;
 #[path = "runtime/effects.rs"]
 mod effects;
+#[path = "runtime/every_instrument.rs"]
+mod every_instrument;
 #[cfg(feature = "ffi")]
 #[path = "runtime/ffi_notices.rs"]
 mod ffi_notices;

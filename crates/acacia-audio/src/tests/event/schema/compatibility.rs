@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use serde_json::json;
 
 use super::*;
+use crate::{AudioConfig, AudioState};
 
 /// A document written before the schema gained any of the new fields.
 fn existing_document() -> serde_json::Value {
@@ -39,7 +42,6 @@ fn existing_document() -> serde_json::Value {
 fn existing_documents_parse_and_create_as_before() {
     let definition: AudioEventDefinition = serde_json::from_value(existing_document()).unwrap();
     definition.validate().unwrap();
-    gate_accepts(&definition);
     assert_eq!(definition.automation[0].shape, CurveShape::Linear);
     assert_eq!(definition.timeline.tempo, None);
     assert_eq!(definition.timeline.cues, None);
@@ -50,10 +52,12 @@ fn existing_documents_parse_and_create_as_before() {
     };
     assert_eq!(layers[0].event, None);
     assert_eq!(layers[0].crossfade, None);
-}
 
-fn gate_accepts(definition: &AudioEventDefinition) {
-    crate::event::gate::check(definition).unwrap();
+    let config = AudioConfig::default();
+    let (sender, _receiver) = crossbeam_channel::bounded(16);
+    let audio = AudioState::new(sender, &config);
+    let mut runtime = AudioEvents::new(&audio, 8, 1).unwrap();
+    runtime.create(Arc::new(definition)).unwrap();
 }
 
 fn keys(object: &serde_json::Value) -> Vec<&str> {

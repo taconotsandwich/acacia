@@ -50,11 +50,6 @@ impl AudioReflectSettings {
         Ok(settings)
     }
 
-    /// The runtime renders reflections off declared rooms.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         if !(1..=4).contains(&self.max_order) {
             return Err(invalid("max_order: must be between 1 and 4"));
@@ -113,11 +108,6 @@ pub struct MultiPositionEmitter {
 }
 
 impl MultiPositionEmitter {
-    /// The runtime renders every position on one voice.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.positions.is_empty() || self.positions.len() > MAX_EMITTER_POSITIONS {
             return Err(invalid(format!(

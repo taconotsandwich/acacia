@@ -612,8 +612,3 @@ fn a_document_of_another_type_is_not_a_profile() {
     let error = import_error(&project);
     assert!(error.contains("not a conversion profile"), "{error}");
 }
-
-#[test]
-fn conversion_profiles_have_their_runtime() {
-    AudioConversionProfile::require_runtime_support().unwrap();
-}

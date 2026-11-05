@@ -136,7 +136,6 @@ impl AudioState {
         config: &SecondaryOutputConfig,
         kind: SinkKind,
     ) -> Result<(), AudioError> {
-        SecondaryOutputConfig::require_runtime_support()?;
         config.validate()?;
         super::validate_device_request(config.device.as_deref(), config.backend)?;
         if self.secondary_output(&config.name).is_some() {

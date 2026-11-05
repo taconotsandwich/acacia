@@ -51,11 +51,6 @@ impl AudioStateGroup {
         Ok(group)
     }
 
-    /// The runtime applies state groups: see `AudioEvents::register_audio_state_group`.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         self.states
             .iter()

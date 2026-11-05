@@ -88,11 +88,6 @@ pub struct AudioRoom {
 }
 
 impl AudioRoom {
-    /// The runtime applies rooms: see `RoomGraph`.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn asset_references(&self) -> impl Iterator<Item = &str> {
         self.room_tone
             .as_deref()
@@ -170,11 +165,6 @@ pub struct AudioPortal {
 }
 
 impl AudioPortal {
-    /// The runtime routes sound through portals: see `RoomGraph`.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
         validate_bounds(self.bounds)?;
@@ -213,11 +203,6 @@ impl Default for AudioDiffractionSettings {
 }
 
 impl AudioDiffractionSettings {
-    /// The runtime diffracts sound: see `RoomGraph`.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     /// The obstruction a route turning by `degrees` picks up. `shape` bends the
     /// way between two points, and the ends hold beyond the range.
     pub fn obstruction(&self, degrees: f32) -> f32 {

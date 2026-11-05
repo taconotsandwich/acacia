@@ -16,7 +16,6 @@ pub use ducking::{ConcurrencyDucking, DuckingMode};
 pub mod definition;
 mod effects;
 pub(crate) mod forward;
-pub(crate) mod gate;
 mod globals;
 mod inspection;
 pub mod instance;

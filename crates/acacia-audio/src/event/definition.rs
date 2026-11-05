@@ -268,6 +268,13 @@ impl AudioEventDefinition {
             nested_field(&format!("effects[{index}]"), effect.validate())?;
         }
         nested_field("timeline", self.timeline.validate())?;
+        // An entry of a continuous sequence plays once, and its length places the next.
+        if self.instrument.is_continuous_sequence() && self.timeline.loop_region.is_some() {
+            return Err(AudioError::InvalidEvent(
+                "timeline.loop_region: a continuous sequence plays each entry once, and its length places the next, so it cannot have a loop region. Remove the region or use step mode"
+                    .into(),
+            ));
+        }
         self.timeline.validate_transitions(self)
     }
 

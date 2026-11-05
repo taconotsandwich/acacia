@@ -6,15 +6,12 @@ use crate::{
     VcaId, VoiceId,
 };
 
-mod container;
 mod delivery;
 mod mix;
 mod music;
 mod output;
 mod reflect;
-mod spatial;
 mod sync;
-mod synth;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -175,14 +172,8 @@ pub enum AudioLiveEdit {
     Sync {
         edit: sync::SyncLiveEdit,
     },
-    Container {
-        edit: container::ContainerLiveEdit,
-    },
     Mix {
         edit: mix::MixLiveEdit,
-    },
-    Spatial {
-        edit: spatial::SpatialLiveEdit,
     },
     Reflect {
         edit: reflect::ReflectLiveEdit,
@@ -195,9 +186,6 @@ pub enum AudioLiveEdit {
     },
     Output {
         edit: output::OutputLiveEdit,
-    },
-    Synth {
-        edit: synth::SynthLiveEdit,
     },
 }
 
@@ -357,14 +345,11 @@ impl AudioLiveEdit {
                 .audio
                 .send_graph_edit(*voice, *graph_id, name, None, *at)?,
             Self::Sync { edit } => return edit.apply(context),
-            Self::Container { edit } => return edit.apply(context),
             Self::Mix { edit } => return edit.apply(context),
-            Self::Spatial { edit } => return edit.apply(context),
             Self::Reflect { edit } => return edit.apply(context),
             Self::Music { edit } => return edit.apply(context),
             Self::Delivery { edit } => return edit.apply(context),
             Self::Output { edit } => return edit.apply(context),
-            Self::Synth { edit } => return edit.apply(context),
         }
         Ok(AudioLiveEditResult::Accepted)
     }

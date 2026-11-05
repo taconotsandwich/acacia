@@ -33,12 +33,6 @@ impl AudioSurfaceMaterial {
         Ok(material)
     }
 
-    /// The runtime applies surface materials: see `AudioSurface` and
-    /// `AudioRoom::wall_material`.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     pub fn validate(&self) -> Result<(), AudioError> {
         non_empty("name", &self.name)?;
         nested_field("transmission", self.transmission.validate())?;

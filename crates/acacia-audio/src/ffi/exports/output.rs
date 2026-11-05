@@ -335,7 +335,7 @@ macro_rules! with_output_exports {
             acacia_audio_output_soundfield_decoding_matrix,
             acacia_audio_output_soundfield_encoding_matrix,
         };
-        synth::with_synth_exports! {
+        midi::with_midi_exports! {
             acacia_audio_output_start_haptic,
             acacia_audio_output_stop_haptic,
             acacia_audio_output_clear_objects,

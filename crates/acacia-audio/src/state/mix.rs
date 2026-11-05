@@ -3,9 +3,6 @@ use crate::mixer::topology::GraphLayout;
 use crate::voice::monitor::VoiceContribution;
 use crate::{AudioCommand, AudioError, AudioState, BusId, HdrConfig, VoiceId};
 
-#[derive(Default)]
-pub(crate) struct MixState;
-
 impl AudioState {
     /// Give a bus an HDR window, or take it away with `None`. The window keeps
     /// the reduction it holds, so a change while sounds play does not click. A

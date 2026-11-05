@@ -6,9 +6,7 @@ use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use crate::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, document_check, parse_document,
-};
+use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
 
 use super::EVENT_DATA_TYPE;
 use super::fields::{edit_event, error, fade_text, parse_fade, rows, show_part, whole};
@@ -25,8 +23,6 @@ const NOTE: &str = "sequence-note";
 const FIELDS: &str = "sequence-part-fields";
 const CONTINUOUS: &str = "sequence-part-continuous";
 
-const LOOP_REGION: &str = "A continuous sequence plays each entry once, and its length places the next, so the runtime refuses a loop region on it. Remove the region or use Step.";
-
 acacia_editor_rs::package_asset!("event/sequence.html");
 
 audio_panel! {
@@ -38,35 +34,6 @@ audio_panel! {
     order: 30,
     actions: &[MODE_OFF, MODE_STEP, MODE_CONTINUOUS, LOOP_COUNT, ITEM_CROSSFADE, CLIPS, EVENTS],
     make: || Box::new(SequencePanel),
-}
-
-document_check!(EVENT_DATA_TYPE, check_sequence);
-
-fn check_sequence(text: &str) -> Vec<Diagnostic> {
-    // A document that does not read is the general check's to report.
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
-        return Vec::new();
-    };
-    refused_loop_region(&event)
-        .then(|| error("timeline.loop_region", LOOP_REGION))
-        .into_iter()
-        .collect()
-}
-
-/// What the runtime's gate refuses when it creates the event.
-pub(super) fn refused_loop_region(event: &AudioEventDefinition) -> bool {
-    let continuous = matches!(
-        event.instrument,
-        Instrument::Multi {
-            selection: SelectionMode::Sequential,
-            sequence: Some(SequenceSettings {
-                mode: SequenceMode::Continuous,
-                ..
-            }),
-            ..
-        }
-    );
-    continuous && event.timeline.loop_region.is_some()
 }
 
 fn set_mode(
@@ -171,13 +138,20 @@ fn mode_text(sequence: Option<&SequenceSettings>) -> &'static str {
     }
 }
 
+/// What the panel says of the event as it stands. For a multi instrument that is
+/// what the runtime would say to it, and what a save refuses for.
+pub(super) fn note(event: &AudioEventDefinition) -> String {
+    match &event.instrument {
+        Instrument::Multi { .. } => event
+            .validate()
+            .err()
+            .map_or_else(String::new, |reason| reason.to_string()),
+        _ => "Only a multi instrument plays in sequence.".to_owned(),
+    }
+}
+
 fn show_note(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
-    let note = match &event.instrument {
-        Instrument::Multi { .. } if refused_loop_region(event) => LOOP_REGION,
-        Instrument::Multi { .. } => "",
-        _ => "Only a multi instrument plays in sequence.",
-    };
-    host.set_text(NOTE, note)
+    host.set_text(NOTE, &note(event))
 }
 
 fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {

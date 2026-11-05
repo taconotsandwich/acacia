@@ -42,7 +42,7 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
 macro_rules! with_mix_exports {
     ($($exports:tt)*) => {
         use mix::acacia_audio_mix_set_bus_hdr;
-        spatial::with_spatial_exports! {
+        reflect::with_reflect_exports! {
             acacia_audio_mix_set_bus_hdr,
             $($exports)*
         }

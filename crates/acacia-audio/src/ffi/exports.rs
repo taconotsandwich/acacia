@@ -1,15 +1,12 @@
 use super::*;
 
-mod container;
 mod delivery;
 mod midi;
 mod mix;
 mod music;
 mod output;
 mod reflect;
-mod spatial;
 mod sync;
-mod synth;
 
 sync::with_sync_exports! {
     acacia_audio_command_replay_get_loudness,

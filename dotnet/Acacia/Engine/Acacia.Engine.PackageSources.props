@@ -385,13 +385,10 @@
     <Compile Include="AudioModulation.cs" />
     <Compile Include="AudioVoiceMonitor.cs" />
     <Compile Include="AudioSync.cs" />
-    <Compile Include="AudioContainer.cs" />
     <Compile Include="AudioMix.cs" />
-    <Compile Include="AudioSpatial.cs" />
     <Compile Include="AudioReflect.cs" />
     <Compile Include="AudioMusic.cs" />
     <Compile Include="AudioDelivery.cs" />
-    <Compile Include="AudioSynth.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
     <Compile Include="Behavior/BehaviorDebug.cs" />

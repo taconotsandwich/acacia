@@ -128,11 +128,6 @@ impl AudioConversionProfile {
         Ok(profile)
     }
 
-    /// The import pipeline applies conversion profiles.
-    pub fn require_runtime_support() -> Result<(), AudioError> {
-        Ok(())
-    }
-
     /// The settings a build target encodes with: its override, else the profile's.
     pub fn settings_for(&self, target: &str) -> &AudioConversionSettings {
         self.targets
