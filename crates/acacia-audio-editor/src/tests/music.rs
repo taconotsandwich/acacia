@@ -6,6 +6,8 @@ mod rows;
 mod schedule;
 #[path = "music/segment.rs"]
 mod segment;
+#[path = "music/stinger.rs"]
+mod stinger;
 #[path = "music/strip.rs"]
 mod strip;
 

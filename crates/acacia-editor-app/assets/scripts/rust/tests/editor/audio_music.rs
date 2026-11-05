@@ -2,5 +2,7 @@
 
 #[path = "audio_music/segment.rs"]
 mod segment;
+#[path = "audio_music/stinger.rs"]
+mod stinger;
 #[path = "audio_music/timeline.rs"]
 mod timeline;

@@ -29,7 +29,7 @@ fn check_references(text: &str) -> Vec<Diagnostic> {
 
 /// The asset a reference names, in the forms the importer resolves. A package
 /// or builtin key names nothing in the project.
-pub(super) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, String> {
+pub(crate) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, String> {
     if reference.starts_with("pkg://") || reference.starts_with("builtin://") {
         return Ok(None);
     }

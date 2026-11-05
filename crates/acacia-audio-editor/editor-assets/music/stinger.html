@@ -1,0 +1,36 @@
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
+      .music-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+      .music-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
+      .music-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
+      .music-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
+      .music-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="audio-music-stinger" class="music-scroll">
+      <div class="music-body">
+        <div id="audio-doc-chrome" class="music-row">
+          <label id="audio-doc-title"></label>
+          <label id="audio-doc-status"></label>
+          <button id="audio-doc-save">Save</button>
+          <button id="audio-doc-reload">Reload</button>
+          <button id="audio-doc-undo">Undo</button>
+          <button id="audio-doc-redo">Redo</button>
+          <button id="audio-doc-next-panel">Next Panel</button>
+          <button id="audio-doc-close">Close</button>
+          <label id="audio-doc-diagnostics" class="music-text"></label>
+        </div>
+        <label>Stingers</label>
+        <label id="stinger-note" class="music-text"></label>
+        <div id="stinger-part-fields" class="music-part">
+          <label>One per line: trigger -> event reference</label>
+          <label>Then any of: sync=immediate, next_beat, next_bar, next_cue name or exit_cue; dont_repeat=seconds</label>
+          <textarea id="stinger-rows"></textarea>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
