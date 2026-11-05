@@ -173,7 +173,7 @@ pub(super) fn preflight_core_module(bytes: &[u8], limits: CoreWasmLimits) -> Res
             _ => {
                 return Err(format!(
                     "bounded core WebAssembly has unknown section id {section_id}"
-                ))
+                ));
             }
         }
     }

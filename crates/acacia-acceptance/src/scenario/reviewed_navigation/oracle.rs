@@ -1,9 +1,9 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use acacia_navigation_core::{
+    NavBvh,
     navmesh::{NavMesh3D, NavMeshPolygon},
     query::NavMeshQuery3D,
-    NavBvh,
 };
 use glam::Vec3;
 

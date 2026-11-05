@@ -1,13 +1,13 @@
 use crate::{
-    collect_host_capability_probes,
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease,
+    ExecutionTarget, ScenarioCapability, collect_host_capability_probes,
     contract::runner_capability,
     preflight_runner_capability_environment,
     scenario::reviewed_gpu::{
-        publish_worker_result, run_with_gpu_lease, worker_paths, GpuIdentityArtifact,
-        GpuReadbackSession, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult,
+        GpuIdentityArtifact, GpuReadbackSession, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult,
+        publish_worker_result, run_with_gpu_lease, worker_paths,
     },
-    validate_runner_capability_declaration_environment, AcceptanceEnvironment, AutomationMode,
-    CapabilityPreflightOutcome, CapabilityProbeLease, ExecutionTarget, ScenarioCapability,
+    validate_runner_capability_declaration_environment,
 };
 
 #[test]

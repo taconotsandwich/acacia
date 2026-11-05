@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::{
     play::PlayViewport,
-    presentation::{game_view::GameViewScale, GameViewSize},
+    presentation::{GameViewSize, game_view::GameViewScale},
 };
 
 fn scaled(play: &mut Play, display: f64) {
@@ -100,10 +100,12 @@ fn middle_drag_and_modified_wheel_pan_without_reaching_game_input_or_resizing() 
             .pan,
         [before[0] + 20.0, before[1] + 10.0]
     );
-    assert!(!play
-        .sent()
-        .iter()
-        .any(|input| matches!(input, PlayInput::Pointer { .. })));
+    assert!(
+        !play
+            .sent()
+            .iter()
+            .any(|input| matches!(input, PlayInput::Pointer { .. }))
+    );
     play.keys(&[("ShiftLeft", true)]);
     play.sent();
     play.wheel(point, 1.0);

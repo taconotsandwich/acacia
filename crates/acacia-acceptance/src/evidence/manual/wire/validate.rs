@@ -8,15 +8,15 @@ use acacia_validation::{
 };
 
 use crate::{
-    evidence::manual::manual_subject_digest, fixture::fixture_content_digest,
     AcceptanceEnvironment, AutomationMode, ClockControl, ExecutionTarget, FixtureFileIdentity,
     FixtureSourceKind, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
     ScenarioCapability, ScenarioCaseId, ScenarioExecutionId, ScenarioReviewStatus,
+    evidence::manual::manual_subject_digest, fixture::fixture_content_digest,
 };
 
 use super::{
-    binding_digest, scenario_digest, ManualWireDocument, WireArtifact, WireExecutionIdentity,
-    WireFixture, WireManualJudgment, WireScenario, WireScenarioMetadata, WireSubject, WireTarget,
+    ManualWireDocument, WireArtifact, WireExecutionIdentity, WireFixture, WireManualJudgment,
+    WireScenario, WireScenarioMetadata, WireSubject, WireTarget, binding_digest, scenario_digest,
 };
 
 impl ManualWireDocument {

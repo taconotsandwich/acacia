@@ -1,7 +1,7 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_ui::dock::DockAction;
-use acacia_window::{WindowId, WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState};
 
 #[cfg(test)]
 #[path = "../tests/native_windows/actions/mod.rs"]

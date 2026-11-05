@@ -3,15 +3,16 @@ use std::collections::BTreeMap;
 use acacia_validation::EvidenceDigest;
 
 use crate::{
-    evidence::{manual_subject_digest, ManualQualificationProjection},
-    fixture_inventory_digest, AutomationMode, FixtureIdentity, ManualEvidenceSubmission,
-    ReviewedFeatureCorpus, ScenarioReviewStatus,
+    AutomationMode, FixtureIdentity, ManualEvidenceSubmission, ReviewedFeatureCorpus,
+    ScenarioReviewStatus,
+    evidence::{ManualQualificationProjection, manual_subject_digest},
+    fixture_inventory_digest,
 };
 
 use super::{
-    catalog_from_metadata, invalid_input, report_mapping::evidence_from_manual_projection,
-    repository::TrustedRepository, require_exact_named_digest, require_fixture_inventory,
-    require_nonempty, AcceptanceQualification, AcceptanceQualificationError,
+    AcceptanceQualification, AcceptanceQualificationError, catalog_from_metadata, invalid_input,
+    report_mapping::evidence_from_manual_projection, repository::TrustedRepository,
+    require_exact_named_digest, require_fixture_inventory, require_nonempty,
 };
 
 pub fn qualify_manual_evidence(

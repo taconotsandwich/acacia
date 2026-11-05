@@ -2,8 +2,8 @@ use std::path::Path;
 
 use super::fixture::ManagedSdkFixture;
 use crate::scenario::{
-    reviewed_cli::{run_cli, CliOutput},
     ScenarioScope,
+    reviewed_cli::{CliOutput, run_cli},
 };
 
 #[derive(Debug)]

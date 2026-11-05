@@ -299,11 +299,13 @@ fn select_camera(session: &mut Session) {
         .expect("the world has a node")
         .id
         .clone();
-    assert!(session
-        .thread
-        .handle()
-        .command(move |editor| editor.select_node(&node))
-        .is_some_and(|result| result.is_success()));
+    assert!(
+        session
+            .thread
+            .handle()
+            .command(move |editor| editor.select_node(&node))
+            .is_some_and(|result| result.is_success())
+    );
     run_until_idle(&mut session.app);
 }
 

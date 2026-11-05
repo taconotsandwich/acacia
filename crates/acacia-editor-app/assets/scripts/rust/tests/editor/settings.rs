@@ -7,10 +7,10 @@ use acacia_editor::{
     settings_fields::SettingsCategory, state::EditorState,
 };
 use acacia_editor_host::managed_editor::{
-    fixture::{build_fixture_assembly, managed_editor_dir},
-    presentation::EditorDeclarationSnapshot,
     EditorSettingsPageDeclaration, ExtensionProvider, LoadedEditorDeclarations,
     ManagedEditorDeclarations,
+    fixture::{build_fixture_assembly, managed_editor_dir},
+    presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_ui::UICanvasMount;
@@ -197,14 +197,16 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
         None,
         "clicking the open page's header leaves it"
     );
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .inspector
-        .settings_search
-        .is_empty());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .inspector
+            .settings_search
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -527,14 +529,18 @@ fn settings_gui(rust: bool) {
         "32",
         "the Inspector's grid section reads the edit from its settings file"
     );
-    assert!(acacia_app::SettingsScope::Project
-        .file(&project, None, "grid")
-        .is_some_and(|file| file.is_file()));
-    assert!(thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap()
-        .is_success());
+    assert!(
+        acacia_app::SettingsScope::Project
+            .file(&project, None, "grid")
+            .is_some_and(|file| file.is_file())
+    );
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.undo())
+            .unwrap()
+            .is_success()
+    );
     assert_eq!(grid_size(&thread), "24", "the edit is undoable");
 
     click_header(&mut app, &thread, entity, "Preferences/Other");
@@ -551,16 +557,20 @@ fn settings_gui(rust: bool) {
         "the left page's document is no longer presented"
     );
 
-    assert!(thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap()
-        .is_success());
-    assert!(thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.new_world(None))
+            .unwrap()
+            .is_success()
+    );
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     carry_declarations(&mut app, &thread);
     assert_eq!(
         drain(&marker),

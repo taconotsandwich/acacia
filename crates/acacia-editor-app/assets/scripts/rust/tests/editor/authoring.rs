@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor_host::managed_editor::{
-    presentation::EditorDeclarationSnapshot, NodeCreationDeclaration,
+    NodeCreationDeclaration, presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_window::WindowMenus;
@@ -47,10 +47,11 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     let after = thread.handle().read().snapshot;
     assert_eq!(after.nodes.len(), before.len() + 1);
     assert_eq!(after.selected_node_name, "Test Node");
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "undo", false));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "undo", false)
+    );
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     menus::open(&mut app, entity, "menu-assets");
@@ -63,16 +64,20 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     click_at(&mut app, create);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("menu-asset-create").unwrap())
-            .unwrap()
-    ));
-    assert!(!document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("menu-node-create").unwrap())
-            .unwrap()
-    ));
+    assert!(
+        document.view().is_open_popup(
+            document
+                .resolve(document.element_handle("menu-asset-create").unwrap())
+                .unwrap()
+        )
+    );
+    assert!(
+        !document.view().is_open_popup(
+            document
+                .resolve(document.element_handle("menu-node-create").unwrap())
+                .unwrap()
+        )
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

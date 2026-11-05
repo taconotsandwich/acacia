@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, path::Path};
 
-use acacia_asset::{hash_file, AssetKey, ImportTarget, ImporterSettingValue, ProjectImportStore};
+use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ProjectImportStore, hash_file};
 use acacia_import::ProjectImportService;
-use acacia_import_cli::{cmd_import_model_with_service, ImportModelReport, StagedDependencyKind};
+use acacia_import_cli::{ImportModelReport, StagedDependencyKind, cmd_import_model_with_service};
 
 use super::{fixture::ReviewedModelSource, qualified_text};
 use crate::ObservationValue;

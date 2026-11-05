@@ -5,11 +5,11 @@ use std::{
 
 use super::super::AndroidNdkExecutableIdentities;
 use super::{
-    toolchain::{
-        canonical_directory, observed_executable_identity, resolve_rust_target, run_required,
-        HostProbeSystem, ProbeIssue, ProbeSystem, ANDROID_RUST_TARGET,
-    },
     AndroidToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
+    toolchain::{
+        ANDROID_RUST_TARGET, HostProbeSystem, ProbeIssue, ProbeSystem, canonical_directory,
+        observed_executable_identity, resolve_rust_target, run_required,
+    },
 };
 use crate::executable_artifact::ExecutableFileIdentity;
 
@@ -242,10 +242,16 @@ fn verify_ndk_tools(
             &format!("Android NDK tool `{name}`"),
         )?);
     }
-    let [target_clang_wrapper, target_clangxx_wrapper, clang_driver, clangxx_driver, lld_linker, llvm_ar] =
-        identities.try_into().map_err(|_| {
-            ProbeIssue::failed("Android NDK probe did not retain exactly six executable identities")
-        })?;
+    let [
+        target_clang_wrapper,
+        target_clangxx_wrapper,
+        clang_driver,
+        clangxx_driver,
+        lld_linker,
+        llvm_ar,
+    ] = identities.try_into().map_err(|_| {
+        ProbeIssue::failed("Android NDK probe did not retain exactly six executable identities")
+    })?;
     Ok(AndroidNdkExecutableIdentities::new(
         target_clang_wrapper,
         target_clangxx_wrapper,

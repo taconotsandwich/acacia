@@ -34,8 +34,7 @@ const ROUTE_PROJECTION: &str = "exact reviewed edited project projection";
 const ROUTE_PARITY: &str =
     "direct and NDJSON response sequences and final projections are identical";
 const MALFORMED_RESPONSE: &str = "InvalidArguments naming the missing name argument";
-const MALFORMED_UNCHANGED: &str =
-    "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values";
+const MALFORMED_UNCHANGED: &str = "world, selection, undo, redo, dirty-state, and disk projections equal their recorded pre-request values";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum EditorAction {
@@ -422,7 +421,7 @@ impl AcceptanceWorld {
                 (assertion, Some(state)) => {
                     return Err(format!(
                         "reviewed editor assertion {assertion:?} does not belong to state {state:?}"
-                    ))
+                    ));
                 }
             };
             self.record_editor_observations(observations)

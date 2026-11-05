@@ -17,9 +17,9 @@ use std::io::{self, BufRead, Write};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 
+use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
-use acacia_editor_play::PlayModeBackend;
 
 use crate::play_loop::PlayLoop;
 

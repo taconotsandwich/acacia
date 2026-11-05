@@ -1,8 +1,8 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::{PublishedSurface, ViewportRenderer};
 use acacia_gpu::{
-    texture_exchange, Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    TextureExchangeDescriptor, TextureFormat, TextureUsages, MAX_TEXTURE_EXCHANGE_SLOTS,
+    Extent3d, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect,
+    TextureExchangeDescriptor, TextureFormat, TextureUsages, texture_exchange,
 };
 use acacia_loader::Handle;
 use acacia_ui::{UICanvas, UiDocumentStore};

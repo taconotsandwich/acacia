@@ -1,8 +1,8 @@
 use crate::{AcceptanceWorld, ObservationUnit, ObservationValue};
 
 use super::{
-    require_frame, reviewed_runtime_projection, validate_core_root_projection, LifecycleState,
-    ReviewedRuntimeAssertion, RuntimeResult,
+    LifecycleState, ReviewedRuntimeAssertion, RuntimeResult, require_frame,
+    reviewed_runtime_projection, validate_core_root_projection,
 };
 
 impl AcceptanceWorld {

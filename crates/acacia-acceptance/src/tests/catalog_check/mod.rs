@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{require_exact_paths, ACCEPTANCE_CATALOG_PATHS};
+use super::{ACCEPTANCE_CATALOG_PATHS, require_exact_paths};
 
 #[test]
 fn host_catalog_command_requires_every_exact_path_once_and_in_order() {

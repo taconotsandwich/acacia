@@ -7,9 +7,9 @@ use std::{
 
 use super::*;
 use crate::{
-    contract::runner_capability, AcceptanceEnvironment, AcceptanceWorld,
-    CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
-    ProcessContainmentGuarantee, ReviewedHierarchyAssertion,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
+    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedHierarchyAssertion,
+    contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;

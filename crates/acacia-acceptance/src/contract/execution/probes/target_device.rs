@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
 use super::{
+    ANDROID_TARGET_DEVICE_PROBE_ID, ConcreteProbeResult, ExecutionTarget,
+    IOS_TARGET_DEVICE_PROBE_ID, TargetDeviceOwner, WINDOWS_TARGET_DEVICE_PROBE_ID,
     android::android_adb,
     toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem},
-    ConcreteProbeResult, ExecutionTarget, TargetDeviceOwner, ANDROID_TARGET_DEVICE_PROBE_ID,
-    IOS_TARGET_DEVICE_PROBE_ID, WINDOWS_TARGET_DEVICE_PROBE_ID,
 };
 use crate::{
-    PlatformTarget, ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, TARGET_DEVICE_RUNNER_PATH_ENV,
+    ANDROID_DEVICE_ID_ENV, IOS_DEVICE_ID_ENV, PlatformTarget, TARGET_DEVICE_RUNNER_PATH_ENV,
     WINDOWS_DEVICE_ID_ENV,
 };
 

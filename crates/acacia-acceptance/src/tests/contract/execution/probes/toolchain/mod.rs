@@ -1,6 +1,6 @@
 use super::{
-    resolve_rust_target, test_support::TestProbeSystem, HostProbeSystem, ProbeIssue, ProbeSystem,
-    MAX_PROBE_DIRECTORY_ENTRIES, WEB_RUST_TARGET,
+    HostProbeSystem, MAX_PROBE_DIRECTORY_ENTRIES, ProbeIssue, ProbeSystem, WEB_RUST_TARGET,
+    resolve_rust_target, test_support::TestProbeSystem,
 };
 
 fn binary(name: &str) -> String {

@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_process_supervisor::{child_has_exited, wait_error_means_reaped, ProcessContainment};
+use acacia_process_supervisor::{ProcessContainment, child_has_exited, wait_error_means_reaped};
 
 use super::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport};
 

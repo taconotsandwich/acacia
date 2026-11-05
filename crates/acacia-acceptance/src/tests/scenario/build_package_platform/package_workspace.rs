@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, fs, path::Path};
 
 use super::{inventory::read_bounded_artifact_file, local_registry::LocalRegistry};
-use crate::{identify_fixture_source, FixtureSourceKind, FixtureWorkspace};
+use crate::{FixtureSourceKind, FixtureWorkspace, identify_fixture_source};
 
 const FIXTURE_NAME: &str = "c11_package_registry";
 const REGISTRY_FILE: &str = "registry.json";

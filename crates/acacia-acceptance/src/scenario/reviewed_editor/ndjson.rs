@@ -1,13 +1,13 @@
 use acacia_editor::host::EditorHost;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
-use crate::{scenario::read_bounded_regular_file, ScenarioScope};
+use crate::{ScenarioScope, scenario::read_bounded_regular_file};
 
 use super::{
     fixture::WORLD_PATH,
     projection::{
-        capture_session, expected_protocol_edited, expected_protocol_initial, initial_projection,
-        protocol_projection, qualify_project_root, ProtocolProjection, SessionProjection,
+        ProtocolProjection, SessionProjection, capture_session, expected_protocol_edited,
+        expected_protocol_initial, initial_projection, protocol_projection, qualify_project_root,
     },
     protocol,
 };

@@ -1,6 +1,6 @@
 use acacia_input::{
-    plugin::{DeviceConnectedEvent, DeviceDisconnectedEvent},
     ActionId, ActionPhase, ActionValue, FrameInput, InputResource,
+    plugin::{DeviceConnectedEvent, DeviceDisconnectedEvent},
 };
 
 pub(in crate::scenario) const ROUTING_CONFIG: &str = r#"
@@ -43,8 +43,7 @@ pub(in crate::scenario) const JUMP_PHASE_SEQUENCE: &str =
 pub(in crate::scenario) const JUMP_EVENT_SEQUENCE: &str =
     "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values";
 pub(in crate::scenario) const UNRELATED_PHASE_SEQUENCE: &str = "Waiting on frames 1,2,3,4,5";
-pub(in crate::scenario) const MALFORMED_PROJECTION_UNCHANGED: &str =
-    "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one";
+pub(in crate::scenario) const MALFORMED_PROJECTION_UNCHANGED: &str = "devices, raw controls, actions, and pending events equal the recorded pre-submit projection, and the frame advanced by one";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::scenario) enum ReviewedPhase {

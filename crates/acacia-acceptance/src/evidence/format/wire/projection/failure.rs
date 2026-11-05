@@ -15,8 +15,8 @@ use super::super::failure::{
     WireProcessTerminal, WireScenarioFailure, WireStepErrorKind, WireStepKind, WireStepPhase,
 };
 use super::{
-    adapter, capability, control, fixture, fixture_source, observation, teardown_phase,
     QualificationCapabilityDecision, QualificationFixture, QualificationValidatedObservation,
+    adapter, capability, control, fixture, fixture_source, observation, teardown_phase,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

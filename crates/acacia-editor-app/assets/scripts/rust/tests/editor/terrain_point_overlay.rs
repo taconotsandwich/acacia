@@ -6,9 +6,9 @@ use acacia_editor::{
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{
+        ToolModifiers,
         fixture::{build_fixture_assembly, managed_editor_dir},
         presentation::EditorDeclarationSnapshot,
-        ToolModifiers,
     },
     render_coordinator::VisibleRenderers,
     viewport_contract::{ViewportRenderer, ViewportViewMode},
@@ -110,16 +110,20 @@ impl PointEditor {
             .handle()
             .with_services(move |services| {
                 services.reload_extensions(Some(&assembly)).unwrap();
-                assert!(services
-                    .session()
-                    .borrow_mut()
-                    .select_node(NODE)
-                    .is_success());
-                assert!(services
-                    .session()
-                    .borrow_mut()
-                    .activate_tool("acacia.terrain2d.shape")
-                    .is_success());
+                assert!(
+                    services
+                        .session()
+                        .borrow_mut()
+                        .select_node(NODE)
+                        .is_success()
+                );
+                assert!(
+                    services
+                        .session()
+                        .borrow_mut()
+                        .activate_tool("acacia.terrain2d.shape")
+                        .is_success()
+                );
                 services.sync_active_tool();
                 services.sync_viewport_overlays();
             })
@@ -231,12 +235,13 @@ impl PointEditor {
     }
 
     fn undo(&mut self) {
-        assert!(self
-            .thread
-            .handle()
-            .command(|session| session.undo())
-            .unwrap()
-            .is_success());
+        assert!(
+            self.thread
+                .handle()
+                .command(|session| session.undo())
+                .unwrap()
+                .is_success()
+        );
         self.refresh();
     }
 }

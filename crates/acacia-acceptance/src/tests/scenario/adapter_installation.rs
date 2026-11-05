@@ -353,9 +353,11 @@ fn undeclared_adapter_installation_is_rejected() {
 
     assert!(error.contains("not declared"));
     assert!(!report.is_success());
-    assert!(report
-        .failures()
-        .any(|failure| failure.message.contains("not declared")));
+    assert!(
+        report
+            .failures()
+            .any(|failure| failure.message.contains("not declared"))
+    );
 }
 
 #[test]
@@ -368,9 +370,11 @@ fn duplicate_adapter_installation_is_rejected() {
 
     assert!(error.contains("installed more than once"));
     assert!(!report.is_success());
-    assert!(report
-        .failures()
-        .any(|failure| failure.message.contains("installed more than once")));
+    assert!(
+        report
+            .failures()
+            .any(|failure| failure.message.contains("installed more than once"))
+    );
 }
 
 #[test]

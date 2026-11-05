@@ -1,8 +1,8 @@
 use acacia_validation::EvidenceDigest;
 
 use super::{
-    binding_digest, CanonicalWireDocument, WireCompletion, WireOutcomeCounts, WireRecord,
-    WireRunFailure, WireSubject, SCHEMA_ID,
+    CanonicalWireDocument, SCHEMA_ID, WireCompletion, WireOutcomeCounts, WireRecord,
+    WireRunFailure, WireSubject, binding_digest,
 };
 use crate::evidence::format::wire::scalar::{WireAutomationMode, WireEnvironment, WireTarget};
 
@@ -64,10 +64,12 @@ fn completion_rejects_duplicate_run_failure_pairs() {
         run_failures: vec![failure.clone(), failure],
     };
 
-    assert!(completion
-        .validate()
-        .unwrap_err()
-        .contains("ordered by code and diagnostic"));
+    assert!(
+        completion
+            .validate()
+            .unwrap_err()
+            .contains("ordered by code and diagnostic")
+    );
 }
 
 #[test]
@@ -115,10 +117,12 @@ fn record_deserialization_rejects_unknown_fields() {
 fn document_requires_the_exact_record_order() {
     let source = format!("{{\"record\":\"schema\",\"schema\":\"{SCHEMA_ID}\"}}\n");
 
-    assert!(CanonicalWireDocument::parse(source.as_bytes())
-        .unwrap_err()
-        .to_string()
-        .contains("schema then subject"));
+    assert!(
+        CanonicalWireDocument::parse(source.as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("schema then subject")
+    );
 }
 
 #[test]

@@ -8,12 +8,12 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
+    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget,
+    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
     collect_host_capability_probes,
     contract::runner_capability,
     preflight_runner_capability_environment, qualify_quadrant_readback, qualify_resize_readback,
     scenario::reviewed_gpu::{GpuWorkerCase, GpuWorkerResult},
-    AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget,
-    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(60);
@@ -30,8 +30,10 @@ impl EnvironmentGuard {
             worker: std::env::var_os(worker_name),
             gpu: std::env::var_os(GPU_CAPABILITY_ENV),
         };
-        std::env::set_var(worker_name, worker);
-        std::env::set_var(GPU_CAPABILITY_ENV, GPU_CAPABILITY_ENV_VALUE);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(worker_name, worker) };
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(GPU_CAPABILITY_ENV, GPU_CAPABILITY_ENV_VALUE) };
         guard
     }
 }
@@ -220,8 +222,10 @@ fn exact_worker_copy(parent: &Path) -> PathBuf {
 
 fn restore_environment(name: &str, previous: Option<&OsString>) {
     if let Some(previous) = previous {
-        std::env::set_var(name, previous);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, previous) };
     } else {
-        std::env::remove_var(name);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var(name) };
     }
 }

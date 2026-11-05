@@ -1,5 +1,5 @@
 use crate::{
-    dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails, EditorShell,
+    EditorShell, dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails,
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;

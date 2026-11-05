@@ -7,14 +7,14 @@ use std::{
 };
 
 use super::{
-    prepare_command_environment, set_controlled_command_path, InstalledAdapterReport,
-    InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
-    scenario::ScenarioScope,
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter, ScenarioCapability,
+    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    scenario::ScenarioScope,
 };
 
 const RESOURCE_NAME: &str = "editor-ui";

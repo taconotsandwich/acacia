@@ -13,14 +13,14 @@ use acacia_validation::{
 
 use super::{accumulator::EvidenceSeed, *};
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
-    fixture::fixture_content_digest,
-    scenario::ScenarioCompletionDraft,
     AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl,
     ExecutionTarget, FixedTimestep, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
     GherkinScenarioId, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
     ScenarioReviewStatus, ScenarioTeardownReport,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
+    fixture::fixture_content_digest,
+    scenario::ScenarioCompletionDraft,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -338,10 +338,12 @@ fn missing_completion_is_a_red_record_instead_of_an_omission() {
     assert_eq!(report.summary().failed(), 1);
     assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Failed);
     assert_eq!(outcome(&report).attempt(), 0);
-    assert!(outcome(&report)
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract));
+    assert!(
+        outcome(&report)
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract)
+    );
 }
 
 #[test]
@@ -511,10 +513,12 @@ fn runtime_tag_drift_is_retained_as_structured_red_evidence() {
 
     let report = accumulator.finish().unwrap();
     assert_eq!(outcome(&report).outcome(), ScenarioOutcome::Failed);
-    assert!(outcome(&report)
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract));
+    assert!(
+        outcome(&report)
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract)
+    );
 }
 
 #[test]
@@ -538,10 +542,12 @@ fn fixture_substitution_is_a_typed_fixture_binding_failure() {
     accumulator.mark_run_finished();
 
     let report = accumulator.finish().unwrap();
-    assert!(outcome(&report)
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::FixtureBinding));
+    assert!(
+        outcome(&report)
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::FixtureBinding)
+    );
 }
 
 pub(super) fn clock() -> ClockControl {

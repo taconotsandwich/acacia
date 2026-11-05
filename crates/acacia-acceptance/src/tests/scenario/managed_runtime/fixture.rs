@@ -309,11 +309,13 @@ fn configure_dotnet_command(
     repository_root: &Path,
     cli_home: &Path,
 ) {
-    let mut paths = vec![toolchain
-        .dotnet
-        .parent()
-        .expect("dotnet executable has a parent")
-        .to_owned()];
+    let mut paths = vec![
+        toolchain
+            .dotnet
+            .parent()
+            .expect("dotnet executable has a parent")
+            .to_owned(),
+    ];
     paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
     command
         .current_dir(repository_root)
@@ -447,7 +449,8 @@ pub(super) struct ScopedEnvironment {
 impl ScopedEnvironment {
     pub(super) fn set(name: &'static str, value: &OsStr) -> Self {
         let previous = env::var_os(name);
-        env::set_var(name, value);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { env::set_var(name, value) };
         Self { name, previous }
     }
 }
@@ -455,9 +458,11 @@ impl ScopedEnvironment {
 impl Drop for ScopedEnvironment {
     fn drop(&mut self) {
         if let Some(previous) = &self.previous {
-            env::set_var(self.name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { env::set_var(self.name, previous) };
         } else {
-            env::remove_var(self.name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { env::remove_var(self.name) };
         }
     }
 }

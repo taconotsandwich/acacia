@@ -2,8 +2,8 @@ use std::{collections::BTreeSet, path::Path};
 
 use acacia_validation::EvidenceDigest;
 use serde::{
-    de::{self, DeserializeSeed, SeqAccess, Visitor},
     Deserialize, Deserializer, Serialize,
+    de::{self, DeserializeSeed, SeqAccess, Visitor},
 };
 
 use super::{
@@ -225,15 +225,19 @@ mod tests {
 
         let mut wrong_digest = reviewed.clone();
         wrong_digest.files[0].digest = EvidenceDigest::from_bytes(b"wrong");
-        assert!(qualify_manifest(&wrong_digest, &reviewed.files)
-            .unwrap_err()
-            .contains("does not bind the exact reviewed bundle inventory"));
+        assert!(
+            qualify_manifest(&wrong_digest, &reviewed.files)
+                .unwrap_err()
+                .contains("does not bind the exact reviewed bundle inventory")
+        );
 
         let mut missing = reviewed.clone();
         missing.files.pop();
-        assert!(qualify_manifest(&missing, &reviewed.files)
-            .unwrap_err()
-            .contains("does not bind the exact reviewed bundle inventory"));
+        assert!(
+            qualify_manifest(&missing, &reviewed.files)
+                .unwrap_err()
+                .contains("does not bind the exact reviewed bundle inventory")
+        );
     }
 
     #[test]

@@ -205,8 +205,10 @@ fn gizmo_drawers_are_emitted_by_type_then_method() {
             "gizmos_plugin::Turret gizmos::z::range",
         ]
     );
-    assert!(document
-        .gizmos
-        .iter()
-        .all(|drawer| drawer.selected && !drawer.not_selected));
+    assert!(
+        document
+            .gizmos
+            .iter()
+            .all(|drawer| drawer.selected && !drawer.not_selected)
+    );
 }

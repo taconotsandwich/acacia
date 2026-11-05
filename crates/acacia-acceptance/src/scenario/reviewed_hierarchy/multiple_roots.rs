@@ -2,8 +2,8 @@
 use super::contract::{CallbackCommandProjection, CallbackRefreshHint};
 use super::{
     contract::{
-        finish, qualify_callback_identity, require_equal, CallbackDropZone, CallbackStatus,
-        HierarchyCallbackObservation, HierarchyUiOracleError,
+        CallbackDropZone, CallbackStatus, HierarchyCallbackObservation, HierarchyUiOracleError,
+        finish, qualify_callback_identity, require_equal,
     },
     expected::{initial_rows, initial_state, moved_camera_rows, moved_camera_state},
     fixture::{CAMERA_ID, WORLD_CHILD_ID, WORLD_ROOT_ID},

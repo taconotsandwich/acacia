@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use acacia_import_cli::{import_model::stage_external_model, ImportCliError};
+use acacia_import_cli::{ImportCliError, import_model::stage_external_model};
 
 use super::support::{PublicationProjection, TestDirectory};
 

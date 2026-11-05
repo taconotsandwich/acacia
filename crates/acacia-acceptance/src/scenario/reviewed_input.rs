@@ -3,9 +3,9 @@ mod oracle;
 use std::collections::BTreeSet;
 
 use acacia_input::{
-    provider::{MockProvider, QueuedInputEvent},
-    types::{custom_value_type_id, ActionValue},
     ActionId, DeviceId, InputContextDescriptor, InputPollError,
+    provider::{MockProvider, QueuedInputEvent},
+    types::{ActionValue, custom_value_type_id},
 };
 
 use crate::{
@@ -13,12 +13,12 @@ use crate::{
 };
 #[cfg(test)]
 pub(in crate::scenario) use oracle::{
-    action_id, drive_and_project, reviewed_routing_projection, InputProjection, CUSTOM_CONFIG,
-    ROUTING_CONFIG,
+    CUSTOM_CONFIG, InputProjection, ROUTING_CONFIG, action_id, drive_and_project,
+    reviewed_routing_projection,
 };
 use oracle::{
-    jump_event_observation, jump_phase_observation, malformed_projection_observation,
-    unrelated_event_count, unrelated_phase_observation, RoutingFrameProjection,
+    RoutingFrameProjection, jump_event_observation, jump_phase_observation,
+    malformed_projection_observation, unrelated_event_count, unrelated_phase_observation,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

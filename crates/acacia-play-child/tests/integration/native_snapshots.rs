@@ -63,12 +63,14 @@ pub(super) fn member_fields_reach_the_live_inspector(project: &Path) {
     assert!(edit.is_success(), "{edit:?}");
     session.step_play_mode(1).unwrap();
     session.step_play_mode(1).unwrap();
-    assert!(!session
-        .play_snapshot()
-        .unwrap()
-        .nodes
-        .iter()
-        .any(|node| node.id.to_string() == member));
+    assert!(
+        !session
+            .play_snapshot()
+            .unwrap()
+            .nodes
+            .iter()
+            .any(|node| node.id.to_string() == member)
+    );
     let authored = session.to_node_file().unwrap();
     let root = authored
         .nodes

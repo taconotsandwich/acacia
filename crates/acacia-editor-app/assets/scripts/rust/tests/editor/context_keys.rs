@@ -91,13 +91,15 @@ fn right_and_left_open_and_close_a_context_submenu() {
     assert!(current(&app, entity, "asset-context-view", "asset-list"));
     key(&mut app, "Enter");
     assert!(!is_open(&app, entity, "asset-context"));
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .assets
-        .is_list());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .assets
+            .is_list()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

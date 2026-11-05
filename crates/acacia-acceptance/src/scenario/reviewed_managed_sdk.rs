@@ -13,8 +13,7 @@ use fixture::{ArchiveMutation, DotnetInvocation, ManagedSdkFixture, SDK_VERSION}
 use process::ManagedSdkExecution;
 
 const FIXTURE_NAME: &str = "managed_sdk";
-const PACKAGE_PIN_PROJECTION: &str =
-    "the C# package global.json selects SDK 10.0.403 with rollForward disable and stable-only resolution";
+const PACKAGE_PIN_PROJECTION: &str = "the C# package global.json selects SDK 10.0.403 with rollForward disable and stable-only resolution";
 const RUST_PIN_PROJECTION: &str = "the Rust-only project has no global.json SDK pin";
 const REJECTION_PROJECTION: &str =
     "the reviewed untrusted SDK input is rejected by its typed provisioner boundary";
@@ -272,7 +271,7 @@ impl AcceptanceWorld {
             (_, assertion) => {
                 return Err(format!(
                     "reviewed managed SDK assertion {assertion:?} does not belong to {scenario:?}"
-                ))
+                ));
             }
         };
         self.record_managed_sdk_observation(id, unit, value)
@@ -560,7 +559,7 @@ fn rejection_projection(
             ("invalid-install", "invalid provisioned .NET SDK")
         }
         Some(ArchiveMutation::Valid) | None => {
-            return ObservationValue::Text("rejection has no reviewed mutation".to_owned())
+            return ObservationValue::Text("rejection has no reviewed mutation".to_owned());
         }
     };
     if declared_class == expected.0

@@ -1,6 +1,6 @@
 use acacia_loader::{AssetEvent, HandleState, Text};
 
-use super::reload_support::{asset_scope, reload_catalog, reload_id, PrefixLoader};
+use super::reload_support::{PrefixLoader, asset_scope, reload_catalog, reload_id};
 
 #[test]
 fn catalogued_reload_uses_the_exact_selected_loader() {

@@ -1,5 +1,5 @@
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId};
 use acacia_window::{TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, Windows};

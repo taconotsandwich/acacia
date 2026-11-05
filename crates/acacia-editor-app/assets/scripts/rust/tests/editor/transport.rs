@@ -10,8 +10,8 @@ use acacia_editor::{
 use acacia_editor_ui::workflow::EditorWorkflow;
 use acacia_node::NodeFile;
 use std::sync::{
-    atomic::{AtomicBool, AtomicUsize, Ordering},
     Arc, Mutex,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 #[derive(Debug, Default)]

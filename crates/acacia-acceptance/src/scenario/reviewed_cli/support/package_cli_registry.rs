@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use acacia_pkg::registry::{PackageRegistry, RegistryEntry, REGISTRY_API_V1};
+use acacia_pkg::registry::{PackageRegistry, REGISTRY_API_V1, RegistryEntry};
 use semver::Version;
 
 use super::local_registry::LocalRegistry;

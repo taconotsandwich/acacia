@@ -6,8 +6,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId,
+    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee,
+    ScenarioExecutionId, contract::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -66,7 +66,8 @@ impl EnvironmentGuard {
         let previous = Self {
             worker: std::env::var_os(worker_name),
         };
-        std::env::set_var(worker_name, worker);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(worker_name, worker) };
         previous
     }
 }
@@ -82,9 +83,11 @@ impl Drop for EnvironmentGuard {
 
 fn restore_environment(name: &str, value: Option<&OsString>) {
     if let Some(value) = value {
-        std::env::set_var(name, value);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, value) };
     } else {
-        std::env::remove_var(name);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var(name) };
     }
 }
 
@@ -123,9 +126,11 @@ fn fixture_hosts_and_revalidates_exact_worker_artifact() {
 
     let identity = adapter.identity().unwrap();
     assert_eq!(identity.worker_source_path, fixture.worker);
-    assert!(identity
-        .worker_hosted_path
-        .starts_with(&fixture.scenario_root));
+    assert!(
+        identity
+            .worker_hosted_path
+            .starts_with(&fixture.scenario_root)
+    );
     assert_eq!(
         identity.worker_byte_length,
         fixture.worker.metadata().unwrap().len()

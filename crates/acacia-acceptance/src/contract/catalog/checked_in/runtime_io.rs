@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, integer, text, ClockSpec, ControlSpec, ScenarioSpec};
+use super::{ClockSpec, ControlSpec, ScenarioSpec, count, entry, integer, text};
 use crate::{AcceptanceEnvironment, ScenarioAdapter, ScenarioCapability};
 
 pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
@@ -15,14 +15,9 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             environment: AcceptanceEnvironment::Headless,
             platform_target: None,
             adapters: &[ScenarioAdapter::RuntimePlay],
-            capabilities: &[
-                ScenarioCapability::CompleteDescendantContainment,
-            ],
+            capabilities: &[ScenarioCapability::CompleteDescendantContainment],
             observations: &[
-                text(
-                    "native.trace",
-                    "Attach, Update(1), Update(2), Destroy",
-                ),
+                text("native.trace", "Attach, Update(1), Update(2), Destroy"),
                 count("scripted-entity.count", 0),
                 count("native-script-failure.count", 0),
             ],
@@ -90,10 +85,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "save.typed-fields",
                     "level=forest-temple; score=4200; health=87; inventory=[bronze-key,healing-herb,moon-shard]",
                 ),
-                text(
-                    "save.metadata",
-                    "character=Aria; checkpoint=forest-gate",
-                ),
+                text("save.metadata", "character=Aria; checkpoint=forest-gate"),
                 text(
                     "live-state.projection-digest",
                     "equals the recorded pre-save live-state projection digest",
@@ -135,35 +127,32 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "live-state.projection-digest",
                     "equals the recorded pre-load live-state projection digest",
                 ),
-                text("save-slot.digest", "equals recorded corrupt payload digest D"),
+                text(
+                    "save-slot.digest",
+                    "equals recorded corrupt payload digest D",
+                ),
             ],
             controls: &[
                 ControlSpec {
                     id: "control.persistence-corrupt-rollback.accepts-malformed-slot",
-                    mutation_id:
-                        "mutation.persistence-corrupt-rollback.accepts-malformed-slot",
+                    mutation_id: "mutation.persistence-corrupt-rollback.accepts-malformed-slot",
                     observation_id: "load.error-class",
                     mutation: "replace the typed invalid-data outcome with an accepted malformed-slot outcome",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the non-InvalidData outcome",
+                    expected_detection: "the shared rollback qualifier rejects the non-InvalidData outcome",
                 },
                 ControlSpec {
                     id: "control.persistence-corrupt-rollback.commits-live-state",
                     mutation_id: "mutation.persistence-corrupt-rollback.commits-live-state",
                     observation_id: "live-state.projection-digest",
-                    mutation:
-                        "replace the post-load live projection and digest with the reviewed loaded state",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the changed live projection",
+                    mutation: "replace the post-load live projection and digest with the reviewed loaded state",
+                    expected_detection: "the shared rollback qualifier rejects the changed live projection",
                 },
                 ControlSpec {
                     id: "control.persistence-corrupt-rollback.rewrites-slot",
                     mutation_id: "mutation.persistence-corrupt-rollback.rewrites-slot",
                     observation_id: "save-slot.digest",
-                    mutation:
-                        "replace the post-load slot length and digest with different valid save bytes",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the changed slot projection",
+                    mutation: "replace the post-load slot length and digest with different valid save bytes",
+                    expected_detection: "the shared rollback qualifier rejects the changed slot projection",
                 },
             ],
         }),
@@ -195,33 +184,24 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             controls: &[
                 ControlSpec {
                     id: "control.persistence-unsupported-schema-rollback.accepts-schema-two",
-                    mutation_id:
-                        "mutation.persistence-unsupported-schema-rollback.accepts-schema-two",
+                    mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-schema-two",
                     observation_id: "load.error-class",
-                    mutation:
-                        "replace the typed schema-2 rejection with an accepted load outcome",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the accepted schema-2 outcome",
+                    mutation: "replace the typed schema-2 rejection with an accepted load outcome",
+                    expected_detection: "the shared rollback qualifier rejects the accepted schema-2 outcome",
                 },
                 ControlSpec {
                     id: "control.persistence-unsupported-schema-rollback.commits-live-state",
-                    mutation_id:
-                        "mutation.persistence-unsupported-schema-rollback.commits-live-state",
+                    mutation_id: "mutation.persistence-unsupported-schema-rollback.commits-live-state",
                     observation_id: "live-state.projection-digest",
-                    mutation:
-                        "replace the post-load live projection and digest with the reviewed loaded state",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the changed live projection",
+                    mutation: "replace the post-load live projection and digest with the reviewed loaded state",
+                    expected_detection: "the shared rollback qualifier rejects the changed live projection",
                 },
                 ControlSpec {
                     id: "control.persistence-unsupported-schema-rollback.rewrites-slot",
-                    mutation_id:
-                        "mutation.persistence-unsupported-schema-rollback.rewrites-slot",
+                    mutation_id: "mutation.persistence-unsupported-schema-rollback.rewrites-slot",
                     observation_id: "save-slot.digest",
-                    mutation:
-                        "replace the post-load slot length and digest with schema-1 save bytes",
-                    expected_detection:
-                        "the shared rollback qualifier rejects the changed slot projection",
+                    mutation: "replace the post-load slot length and digest with schema-1 save bytes",
+                    expected_detection: "the shared rollback qualifier rejects the changed slot projection",
                 },
             ],
         }),
@@ -263,10 +243,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                     "jump.event-sequence",
                     "frames=[2,2,4] with exact reviewed Started, Performed, and Canceled values",
                 ),
-                text(
-                    "unrelated.phase-sequence",
-                    "Waiting on frames 1,2,3,4,5",
-                ),
+                text("unrelated.phase-sequence", "Waiting on frames 1,2,3,4,5"),
                 count("unrelated.event-count", 0),
             ],
             controls: &[],

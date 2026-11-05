@@ -7,9 +7,8 @@ use acacia_validation::{
 };
 
 use super::{
-    policy::ScenarioEvidencePolicyError, ScenarioCatalog, ScenarioCatalogEntry,
-    ScenarioEvidencePolicy, ScenarioInputAuthority, ScenarioNegativeControlBinding,
-    ScenarioReviewStatus,
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidencePolicy, ScenarioInputAuthority,
+    ScenarioNegativeControlBinding, ScenarioReviewStatus, policy::ScenarioEvidencePolicyError,
 };
 use crate::{
     contract::{
@@ -244,9 +243,11 @@ fn catalog_rejects_global_policy_identity_collisions() {
             OracleIndependence::IndependentlyDerived,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![first.clone(), duplicate_oracle])
-        .unwrap_err()
-        .contains("duplicate oracle ID `oracle.first`"));
+    assert!(
+        ScenarioCatalog::new(vec![first.clone(), duplicate_oracle])
+            .unwrap_err()
+            .contains("duplicate oracle ID `oracle.first`")
+    );
 
     let duplicate_evidence = catalog_entry(
         "policy-second-001",
@@ -260,9 +261,11 @@ fn catalog_rejects_global_policy_identity_collisions() {
             OracleIndependence::IndependentlyDerived,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![first, duplicate_evidence])
-        .unwrap_err()
-        .contains("duplicate evidence ID `acceptance.policy-first`"));
+    assert!(
+        ScenarioCatalog::new(vec![first, duplicate_evidence])
+            .unwrap_err()
+            .contains("duplicate evidence ID `acceptance.policy-first`")
+    );
 
     let first_control = negative_control(
         "control.shared",
@@ -342,9 +345,11 @@ fn catalog_rejects_global_policy_identity_collisions() {
             OracleIndependence::IndependentlyDerived,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![mutated_first, mutated_second])
-        .unwrap_err()
-        .contains("duplicate mutation ID `mutation.shared`"));
+    assert!(
+        ScenarioCatalog::new(vec![mutated_first, mutated_second])
+            .unwrap_err()
+            .contains("duplicate mutation ID `mutation.shared`")
+    );
 }
 
 #[test]
@@ -366,9 +371,11 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             OracleIndependence::ImplementationCoupled,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![coupled])
-        .unwrap_err()
-        .contains("requires an independent oracle"));
+    assert!(
+        ScenarioCatalog::new(vec![coupled])
+            .unwrap_err()
+            .contains("requires an independent oracle")
+    );
 
     let weak = catalog_entry(
         "critical-weak-001",
@@ -387,9 +394,11 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             OracleIndependence::IndependentlyDerived,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![weak])
-        .unwrap_err()
-        .contains("cannot qualify critical evidence"));
+    assert!(
+        ScenarioCatalog::new(vec![weak])
+            .unwrap_err()
+            .contains("cannot qualify critical evidence")
+    );
 
     let uncontrolled = catalog_entry(
         "critical-uncontrolled-001",
@@ -403,9 +412,11 @@ fn approved_critical_policy_requires_a_qualified_controlled_oracle() {
             OracleIndependence::IndependentlyDerived,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![uncontrolled])
-        .unwrap_err()
-        .contains("requires a negative control"));
+    assert!(
+        ScenarioCatalog::new(vec![uncontrolled])
+            .unwrap_err()
+            .contains("requires a negative control")
+    );
 
     let qualified = catalog_entry(
         "critical-qualified-001",
@@ -442,9 +453,11 @@ fn disputed_status_cannot_bypass_critical_oracle_controls() {
         ),
     );
 
-    assert!(ScenarioCatalog::new(vec![entry])
-        .unwrap_err()
-        .contains("requires a negative control"));
+    assert!(
+        ScenarioCatalog::new(vec![entry])
+            .unwrap_err()
+            .contains("requires a negative control")
+    );
 }
 
 #[test]

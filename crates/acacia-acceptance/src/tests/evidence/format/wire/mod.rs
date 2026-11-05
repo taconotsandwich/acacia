@@ -10,8 +10,8 @@ use super::{
         WireNegativeControlAttempt,
     },
     fixture::{WireArtifact, WireFixture, WireFixtureFile, WireFixtureSourceKind},
-    observation::{validate_typed_observation_set, WireValidatedObservation},
-    scalar::{canonical_relative_path, WireBytes, WireCapability},
+    observation::{WireValidatedObservation, validate_typed_observation_set},
+    scalar::{WireBytes, WireCapability, canonical_relative_path},
     scenario::WireExecutionIdentity,
 };
 
@@ -179,15 +179,19 @@ fn unix_editor_host_capability_is_typed_and_closed_on_the_wire() {
     );
 
     decision.capability = WireCapability::Gpu;
-    assert!(decision
-        .validate()
-        .unwrap_err()
-        .contains("canonical mapping"));
+    assert!(
+        decision
+            .validate()
+            .unwrap_err()
+            .contains("canonical mapping")
+    );
     decision.environment_variable = crate::GPU_CAPABILITY_ENV.to_owned();
-    assert!(decision
-        .validate()
-        .unwrap_err()
-        .contains("different capability"));
+    assert!(
+        decision
+            .validate()
+            .unwrap_err()
+            .contains("different capability")
+    );
 }
 
 #[test]
@@ -221,9 +225,11 @@ fn fixture_binds_name_inventory_mode_path_and_bytes_without_host_path() {
     };
 
     assert!(fixture.validate().is_ok());
-    assert!(!serde_json::to_string(&fixture)
-        .unwrap()
-        .contains("source_path"));
+    assert!(
+        !serde_json::to_string(&fixture)
+            .unwrap()
+            .contains("source_path")
+    );
 
     let mut tampered = fixture;
     tampered.files[0].permission_mode = 0o755;
@@ -245,9 +251,11 @@ fn typed_verdict_is_rederived_from_its_contract() {
         "match",
     );
     assert!(matching.validate().is_ok());
-    assert!(matching
-        .validate_typed_verdict(std::slice::from_ref(&matching))
-        .is_ok());
+    assert!(
+        matching
+            .validate_typed_verdict(std::slice::from_ref(&matching))
+            .is_ok()
+    );
 
     let forged = typed_observation(
         "scenario.result",
@@ -257,9 +265,11 @@ fn typed_verdict_is_rederived_from_its_contract() {
         3,
         "mismatch",
     );
-    assert!(forged
-        .validate_typed_verdict(std::slice::from_ref(&forged))
-        .is_err());
+    assert!(
+        forged
+            .validate_typed_verdict(std::slice::from_ref(&forged))
+            .is_err()
+    );
 }
 
 #[test]
@@ -287,10 +297,12 @@ fn relational_observation_requires_matching_unit_and_value_kind() {
         "match",
     );
 
-    assert!(relational
-        .validate_typed_verdict(&[reference, relational.clone()])
-        .unwrap_err()
-        .contains("different unit or value kind"));
+    assert!(
+        relational
+            .validate_typed_verdict(&[reference, relational.clone()])
+            .unwrap_err()
+            .contains("different unit or value kind")
+    );
 }
 
 #[test]
@@ -318,9 +330,11 @@ fn relational_observation_contracts_reject_cycles() {
         "match",
     );
 
-    assert!(validate_typed_observation_set(&[first, second], &[])
-        .unwrap_err()
-        .contains("cycle"));
+    assert!(
+        validate_typed_observation_set(&[first, second], &[])
+            .unwrap_err()
+            .contains("cycle")
+    );
 }
 
 #[test]
@@ -330,24 +344,30 @@ fn negative_control_recomputes_attempt_mutation_and_binding_digests() {
 
     let mut attempt_tamper = control.clone();
     attempt_tamper.attempt.attempt_digest = EvidenceDigest::from_bytes(b"tampered");
-    assert!(attempt_tamper
-        .validate(&execution, &authority, &policy)
-        .unwrap_err()
-        .contains("attempt digest"));
+    assert!(
+        attempt_tamper
+            .validate(&execution, &authority, &policy)
+            .unwrap_err()
+            .contains("attempt digest")
+    );
 
     let mut mutation_tamper = control.clone();
     mutation_tamper.mutation.digest = EvidenceDigest::from_bytes(b"tampered");
-    assert!(mutation_tamper
-        .validate(&execution, &authority, &policy)
-        .unwrap_err()
-        .contains("mutation digest"));
+    assert!(
+        mutation_tamper
+            .validate(&execution, &authority, &policy)
+            .unwrap_err()
+            .contains("mutation digest")
+    );
 
     let mut binding_tamper = control;
     binding_tamper.mutation.oracle_input_digest = EvidenceDigest::from_bytes(b"tampered");
-    assert!(binding_tamper
-        .validate(&execution, &authority, &policy)
-        .unwrap_err()
-        .contains("exact attempt digest"));
+    assert!(
+        binding_tamper
+            .validate(&execution, &authority, &policy)
+            .unwrap_err()
+            .contains("exact attempt digest")
+    );
 }
 
 #[test]
@@ -368,8 +388,10 @@ fn negative_control_rejects_duplicate_artifact_logical_paths() {
         },
     ];
 
-    assert!(control
-        .validate(&execution, &authority, &policy)
-        .unwrap_err()
-        .contains("unique logical paths"));
+    assert!(
+        control
+            .validate(&execution, &authority, &policy)
+            .unwrap_err()
+            .contains("unique logical paths")
+    );
 }

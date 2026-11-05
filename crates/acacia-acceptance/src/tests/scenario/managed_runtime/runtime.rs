@@ -5,9 +5,9 @@ use std::{
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_scripting_core::{
-    field_tlv::{encode_fields, AuthoredValue},
-    script_host::ScriptTypeId,
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptTypeMap,
+    field_tlv::{AuthoredValue, encode_fields},
+    script_host::ScriptTypeId,
 };
 
 use super::fixture::{BuiltManagedFixture, ScopedEnvironment};

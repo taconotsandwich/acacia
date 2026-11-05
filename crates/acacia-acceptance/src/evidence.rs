@@ -38,12 +38,12 @@ pub use failure::{
     ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
 };
 pub use format::FINAL_MARKER;
-pub(crate) use manual::{
-    manual_subject_digest, ManualQualificationProjection, ManualQualificationScenario,
-};
 pub use manual::{
-    ManualEvidenceSubmission, ManualJudgment, ManualJudgmentArtifact, ManualJudgmentSummary,
-    ManualReviewerIdentityBasis, ManualScenarioJudgment, MANUAL_EVIDENCE_MEDIA_TYPE,
+    MANUAL_EVIDENCE_MEDIA_TYPE, ManualEvidenceSubmission, ManualJudgment, ManualJudgmentArtifact,
+    ManualJudgmentSummary, ManualReviewerIdentityBasis, ManualScenarioJudgment,
+};
+pub(crate) use manual::{
+    ManualQualificationProjection, ManualQualificationScenario, manual_subject_digest,
 };
 pub use model::{
     CapabilityDecision, CapabilityDecisionEvidence, CapabilityDecisionEvidenceError,
@@ -61,7 +61,7 @@ pub use observation::{
     ObservedObservation, TypedObservation, TypedObservationSet,
 };
 pub use outcome::{ScenarioOutcome, ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError};
-pub use output::{EvidenceOutput, EVIDENCE_ENV};
+pub use output::{EVIDENCE_ENV, EvidenceOutput};
 pub use record::AutomatedEvidenceReport;
 #[cfg(test)]
 pub(crate) use record::ScenarioAuthorityRecord;
@@ -85,16 +85,20 @@ pub(crate) fn test_run_provenance(
         ],
         features: Vec::new(),
         seed: None,
-        fixture_digests: vec![acacia_validation::NamedDigest::new(
-            "fixture-inventory",
-            acacia_validation::EvidenceDigest::from_bytes(b"test fixtures"),
-        )
-        .unwrap()],
-        log_digests: vec![acacia_validation::NamedDigest::new(
-            "acceptance-report",
-            acacia_validation::EvidenceDigest::from_bytes(b"test report"),
-        )
-        .unwrap()],
+        fixture_digests: vec![
+            acacia_validation::NamedDigest::new(
+                "fixture-inventory",
+                acacia_validation::EvidenceDigest::from_bytes(b"test fixtures"),
+            )
+            .unwrap(),
+        ],
+        log_digests: vec![
+            acacia_validation::NamedDigest::new(
+                "acceptance-report",
+                acacia_validation::EvidenceDigest::from_bytes(b"test report"),
+            )
+            .unwrap(),
+        ],
     })
     .unwrap()
 }

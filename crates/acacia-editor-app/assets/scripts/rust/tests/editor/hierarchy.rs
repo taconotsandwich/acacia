@@ -106,20 +106,23 @@ fn native_hierarchy_menu_uses_the_captured_selection_and_rejects_stale_results()
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert!(!document.view().is_open_popup(
-            document
-                .resolve(document.element_handle("hierarchy-menu").unwrap())
-                .unwrap()
-        ));
+        assert!(
+            !document.view().is_open_popup(
+                document
+                    .resolve(document.element_handle("hierarchy-menu").unwrap())
+                    .unwrap()
+            )
+        );
     }
-    assert!(app
-        .world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("hierarchy-duplicate".into()))
-        ));
+    assert!(
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .finish_context(
+                request.window,
+                request.id,
+                Ok(Some("hierarchy-duplicate".into()))
+            )
+    );
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before + 1);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -177,11 +180,12 @@ fn a_secondary_press_below_the_rows_opens_no_menu_and_a_click_there_clears_the_s
         run_until_idle(&mut app);
         secondary(&mut app, blank);
         assert!(!menu_open(&app, entity), "native: {native}");
-        assert!(app
-            .world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .take_context_requests()
-            .is_empty());
+        assert!(
+            app.world
+                .resource_mut::<acacia_window::WindowMenus>()
+                .take_context_requests()
+                .is_empty()
+        );
         assert_eq!(
             thread.handle().read().snapshot.selected_node_ids,
             vec![second.clone()]
@@ -223,11 +227,12 @@ fn a_secondary_press_on_the_chevron_opens_no_menu_and_keeps_the_selection() {
         let point = center(&app, entity, chevron.element);
         secondary(&mut app, point);
         assert!(!menu_open(&app, entity), "native: {native}");
-        assert!(app
-            .world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .take_context_requests()
-            .is_empty());
+        assert!(
+            app.world
+                .resource_mut::<acacia_window::WindowMenus>()
+                .take_context_requests()
+                .is_empty()
+        );
         assert_eq!(
             thread.handle().read().snapshot.selected_node_ids,
             vec![child.clone()]
@@ -297,14 +302,15 @@ fn hierarchy_menu_matches_the_slint_items_and_their_enable_rules() {
     let request = native_request(&mut app);
     assert_eq!(entries(&request.menu), expected(true, ""));
     let before = thread.handle().read().snapshot.nodes.clone();
-    assert!(app
-        .world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .finish_context(
-            request.window,
-            request.id,
-            Ok(Some("hierarchy-create".into()))
-        ));
+    assert!(
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .finish_context(
+                request.window,
+                request.id,
+                Ok(Some("hierarchy-create".into()))
+            )
+    );
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
 

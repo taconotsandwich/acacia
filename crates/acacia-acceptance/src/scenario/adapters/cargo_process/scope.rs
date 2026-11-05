@@ -1,5 +1,5 @@
 use super::CargoProcessAdapter;
-use crate::{scenario::ScenarioScope, ScenarioAdapter};
+use crate::{ScenarioAdapter, scenario::ScenarioScope};
 
 impl ScenarioScope {
     pub fn install_cargo_process(&mut self) -> Result<(), String> {

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_host::managed_editor::{
-    presentation::EditorDeclarationSnapshot, CommandDeclaration, EditorWindowDeclaration,
-    ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations, ShortcutDeclaration,
+    CommandDeclaration, EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations,
+    ManagedEditorDeclarations, ShortcutDeclaration, presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
 
@@ -213,7 +213,7 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
 #[test]
 fn declared_shortcuts_replace_builtin_chords_and_report_once() {
     use acacia_editor_host::managed_editor::MenuItemDeclaration;
-    use acacia_window::{WindowMenus, PRIMARY_WINDOW_ID};
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowMenus};
 
     let (mut app, thread, entity) = service_fixture();
     thread

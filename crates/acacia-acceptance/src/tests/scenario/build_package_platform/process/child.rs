@@ -10,13 +10,13 @@ use super::path_entry_exists;
 use crate::scenario::{
     adapters::{PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV},
     reviewed_platform_build::{
+        RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
         artifact::{
             PlatformBuildArtifact, PlatformBuildCase, PlatformBuildObservations, RESULT_SCHEMA,
             RESULT_VERSION,
         },
         inventory::{capture_tree, relative_to_workspace},
         worker_host::observed_toolchain_executable_identity,
-        RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
     },
 };
 

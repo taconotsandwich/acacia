@@ -68,7 +68,7 @@ impl ScaleControl {
                     session
                         .with_session(|session| session.set_game_view_scale(GameViewScale::Fit))
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
-                )
+                );
             }
             ("game-scale", UiActionKind::ValueChanged, Some(UiActionPayloadData::Value(value))) => {
                 let Ok(UiValueData::Number(value)) = value.data() else {

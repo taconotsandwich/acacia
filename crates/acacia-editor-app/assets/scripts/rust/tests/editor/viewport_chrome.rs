@@ -214,11 +214,13 @@ fn a_project_without_rendering_has_no_view_chips() {
         (true, false, false),
         "nothing is selected to frame"
     );
-    assert!(thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     assert_eq!(state(&app, entity, "viewport-frame"), (true, true, false));
     press(&mut app, entity, "viewport-tool-move");

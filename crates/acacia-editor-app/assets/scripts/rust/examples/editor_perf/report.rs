@@ -8,7 +8,7 @@ use std::path::Path;
 use acacia_gpu::GpuDevice;
 use serde::{Deserialize, Serialize};
 
-use crate::measure::{Phases, Stats, SETTLE};
+use crate::measure::{Phases, SETTLE, Stats};
 use crate::rig::Rig;
 use crate::scenarios::{self, Measured, Scenario};
 

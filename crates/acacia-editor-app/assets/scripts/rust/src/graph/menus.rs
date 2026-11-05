@@ -384,7 +384,7 @@ impl Menus {
                     took = true;
                 }
                 "Keyboard/Enter" if current == "graph-create-popup" => {
-                    return Some(self.choose(session, None))
+                    return Some(self.choose(session, None));
                 }
                 _ => {}
             }

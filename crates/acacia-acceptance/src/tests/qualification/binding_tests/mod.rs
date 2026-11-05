@@ -3,15 +3,16 @@ use std::{fs, path::Path};
 use acacia_validation::ValidationOutcome;
 
 use super::test_support::{
-    approved_catalog, automated, automated_report, catalog_with_statuses, envelope_for_reviewed,
-    feature_snapshot, fixtures, reviewed_corpus, scenario, TempRepository, TEST_REVISION,
+    TEST_REVISION, TempRepository, approved_catalog, automated, automated_report,
+    catalog_with_statuses, envelope_for_reviewed, feature_snapshot, fixtures, reviewed_corpus,
+    scenario,
 };
-use super::{qualify_acceptance_report, qualify_acceptance_reports, AcceptanceEvidenceSubmission};
+use super::{AcceptanceEvidenceSubmission, qualify_acceptance_report, qualify_acceptance_reports};
 use crate::{
+    AcceptanceEnvironment, ExecutionPartition, FeatureCorpusSnapshot, ScenarioCatalog,
+    ScenarioEvidenceCollector, ScenarioMetadata, ScenarioOutcome, ScenarioReviewStatus,
     checked_in_scenario_catalog, contract::TestAuthorityScenario, fixture::fixture_content_digest,
-    review_feature_corpus, AcceptanceEnvironment, ExecutionPartition, FeatureCorpusSnapshot,
-    ScenarioCatalog, ScenarioEvidenceCollector, ScenarioMetadata, ScenarioOutcome,
-    ScenarioReviewStatus,
+    review_feature_corpus,
 };
 
 #[test]
@@ -42,9 +43,11 @@ fn approved_and_disputed_rows_coexist_without_fake_passing_or_cross_blocking() {
         partition.scenario_ids(),
         &std::collections::BTreeSet::from([approved.scenario_id.to_string()])
     );
-    assert!(!partition
-        .scenario_ids()
-        .contains(disputed.scenario_id.as_str()));
+    assert!(
+        !partition
+            .scenario_ids()
+            .contains(disputed.scenario_id.as_str())
+    );
 
     let capability_plan = crate::plan_runner_capability_environment(
         reviewed.metadata(),

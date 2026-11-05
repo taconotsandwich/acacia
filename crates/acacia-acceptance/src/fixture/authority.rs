@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, path::Path};
 use crate::contract::{FixtureLayout, ReviewedFeatureCorpus, ScenarioInputAuthority};
 
 use super::{
-    collect_scenario_fixture_selections, identify_fixture_directory_source,
-    identify_fixture_source, FixtureIdentity, FixtureIsolationError, FixtureSourceKind,
+    FixtureIdentity, FixtureIsolationError, FixtureSourceKind, collect_scenario_fixture_selections,
+    identify_fixture_directory_source, identify_fixture_source,
 };
 
 pub fn resolve_scenario_fixtures(

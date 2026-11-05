@@ -7,7 +7,7 @@ use acacia_script_rs::ScriptCtx;
 use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
-use crate::{menus::MenuFrame, EditorShell};
+use crate::{EditorShell, menus::MenuFrame};
 
 impl EditorShell {
     /// Runs this frame's keys and the open menu's timers. Each scope claims

@@ -8,8 +8,8 @@ use std::{
 };
 
 use super::{
-    command_detail, ProbeCommandOutput, ProbeIssue, ProbeSystem, ANDROID_RUST_TARGET,
-    WEB_RUST_TARGET,
+    ANDROID_RUST_TARGET, ProbeCommandOutput, ProbeIssue, ProbeSystem, WEB_RUST_TARGET,
+    command_detail,
 };
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file, bounded_wasm::validate_bounded_core_wasm,
@@ -125,7 +125,7 @@ fn compile_inputs(workspace: &Path, target: &str) -> io::Result<(PathBuf, PathBu
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!("unsupported Rust target probe `{target}`"),
-            ))
+            ));
         }
     };
     let arguments = vec![

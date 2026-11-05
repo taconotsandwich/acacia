@@ -19,13 +19,13 @@ use super::super::executable_artifacts::ExecutableRole;
 use super::super::{metadata_with, test_evidence_authority};
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
-    collect_host_capability_probes, contract::runner_capability, identify_fixture_source,
-    preflight_runner_capability_environment, validate_runner_capability_declaration_environment,
     AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, CapabilityPreflightOutcome,
     CapabilityPreflightReason, ClockControl, ExecutionTarget, FixtureIdentity, FixtureSourceKind,
     FixtureWorkspace, GherkinScenarioId, PlatformTarget, RandomnessControl, ScenarioAdapter,
     ScenarioCapability, ScenarioCompletionSink, ScenarioExecutionId, ScenarioMetadata,
-    ScenarioPlan, ScenarioScope,
+    ScenarioPlan, ScenarioScope, collect_host_capability_probes, contract::runner_capability,
+    identify_fixture_source, preflight_runner_capability_environment,
+    validate_runner_capability_declaration_environment,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";
@@ -40,7 +40,8 @@ struct EnvironmentGuard {
 impl EnvironmentGuard {
     fn install(name: &'static str, value: &Path) -> Self {
         let previous = std::env::var_os(name);
-        std::env::set_var(name, value);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, value) };
         Self { name, previous }
     }
 }
@@ -48,9 +49,11 @@ impl EnvironmentGuard {
 impl Drop for EnvironmentGuard {
     fn drop(&mut self) {
         if let Some(previous) = &self.previous {
-            std::env::set_var(self.name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(self.name, previous) };
         } else {
-            std::env::remove_var(self.name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(self.name) };
         }
     }
 }

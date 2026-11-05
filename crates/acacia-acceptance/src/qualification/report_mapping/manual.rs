@@ -6,13 +6,13 @@ use acacia_validation::{
 };
 
 use crate::{
-    evidence::{
-        ManualQualificationProjection, ManualQualificationScenario, MANUAL_EVIDENCE_MEDIA_TYPE,
-    },
     FixtureIdentity, ManualJudgment, ReviewedFeatureCorpus, ScenarioExecutionId, ScenarioMetadata,
+    evidence::{
+        MANUAL_EVIDENCE_MEDIA_TYPE, ManualQualificationProjection, ManualQualificationScenario,
+    },
 };
 
-use crate::qualification::{invalid_input, AcceptanceQualificationError};
+use crate::qualification::{AcceptanceQualificationError, invalid_input};
 
 pub(in crate::qualification) fn evidence_from_manual_projection(
     reviewed: &ReviewedFeatureCorpus,

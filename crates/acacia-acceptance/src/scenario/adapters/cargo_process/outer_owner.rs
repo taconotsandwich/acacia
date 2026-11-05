@@ -90,10 +90,7 @@ impl RetainedOuterProcessOwner {
             {
                 return Err(format!(
                     "{} outer verifier process ownership changed: expected process {}, group {}, marker owner {}; observed process {process_pid}, group {process_group}, marker owner {marker_owner_pid}",
-                    self.boundary,
-                    self.process_pid,
-                    self.process_group,
-                    self.marker_owner_pid
+                    self.boundary, self.process_pid, self.process_group, self.marker_owner_pid
                 ));
             }
         }

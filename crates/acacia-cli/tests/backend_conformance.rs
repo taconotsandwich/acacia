@@ -16,9 +16,9 @@ mod support;
 
 use std::{env, fs};
 
-use build::{assert_dependency_slices, build_cli, build_product, CargoLockSnapshot};
+use build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product};
 use scenario::{require_virtual_display_wrapper, run_transport_scenario};
-use support::{copy_dir_recursive, fixture_root, workspace_root, Transport};
+use support::{Transport, copy_dir_recursive, fixture_root, workspace_root};
 
 #[test]
 #[ignore = "builds and launches real Linux client and dedicated-server products"]

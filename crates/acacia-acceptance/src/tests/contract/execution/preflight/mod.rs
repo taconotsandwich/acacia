@@ -157,10 +157,12 @@ fn available_registration_requires_matching_closed_facts_and_is_duplicate_safe()
 
     let mut probes = CapabilityProbeRegistry::default();
     probes.register_available(gpu_lease()).unwrap();
-    assert!(probes
-        .register_failed(ScenarioCapability::Gpu, "second", "must not replace")
-        .unwrap_err()
-        .contains("more than one"));
+    assert!(
+        probes
+            .register_failed(ScenarioCapability::Gpu, "second", "must not replace")
+            .unwrap_err()
+            .contains("more than one")
+    );
     let summary = preflight_runner_capability_values(
         &[requirement(ScenarioCapability::Gpu, GPU_CAPABILITY_ENV)],
         &probes,

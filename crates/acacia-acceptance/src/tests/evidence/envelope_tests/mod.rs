@@ -11,15 +11,16 @@ use acacia_validation::{
 };
 
 use super::{
-    outcome::{CompletedScenarioEvidence, ScenarioOutcomeEvidence},
-    outcome_tests, AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject,
+    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunSubject,
     AutomatedScenarioEvidenceRecord, ScenarioArtifactSet,
+    outcome::{CompletedScenarioEvidence, ScenarioOutcomeEvidence},
+    outcome_tests,
 };
 use crate::{
-    fixture::fixture_content_digest, fixture_inventory_digest, AcceptanceEnvironment,
-    AutomationMode, ExecutionTarget, FixtureFileIdentity, FixtureIdentity, FixtureSourceKind,
-    GherkinScenarioId, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapter, ScenarioReviewStatus,
+    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FixtureFileIdentity, FixtureIdentity,
+    FixtureSourceKind, GherkinScenarioId, InstalledAdapterReport, InstalledClockControl,
+    InstalledRandomnessControl, ScenarioAdapter, ScenarioReviewStatus,
+    fixture::fixture_content_digest, fixture_inventory_digest,
 };
 
 fn subject(target: ExecutionTarget) -> AutomatedRunSubject {
@@ -130,11 +131,13 @@ fn envelope_for(
         tool_versions: vec![ToolVersion::new("acacia-acceptance", "test").unwrap()],
         features: Vec::new(),
         seed: None,
-        fixture_digests: vec![NamedDigest::new(
-            "fixture-inventory",
-            subject.fixture_inventory_digest().clone(),
-        )
-        .unwrap()],
+        fixture_digests: vec![
+            NamedDigest::new(
+                "fixture-inventory",
+                subject.fixture_inventory_digest().clone(),
+            )
+            .unwrap(),
+        ],
         log_digests: vec![NamedDigest::new("acceptance-report", payload.clone()).unwrap()],
     })
     .unwrap();
@@ -192,9 +195,11 @@ fn canonical_dev_fixtures_are_exact_deterministic_codec_output() {
             parsed.is_success(),
             fixture_outcome == FixtureOutcome::Passed
         );
-        assert!(parsed
-            .marker()
-            .ends_with(&format!("binding={}", parsed.binding_digest())));
+        assert!(
+            parsed
+                .marker()
+                .ends_with(&format!("binding={}", parsed.binding_digest()))
+        );
     }
 }
 
@@ -209,9 +214,11 @@ fn automated_envelope_round_trips_exact_canonical_bytes() {
     assert!(parsed.run().matches_identity(&run));
     assert!(parsed.is_success());
     assert!(parsed.marker().contains("unavailable=0"));
-    assert!(parsed
-        .marker()
-        .ends_with(&format!("binding={}", parsed.binding_digest())));
+    assert!(
+        parsed
+            .marker()
+            .ends_with(&format!("binding={}", parsed.binding_digest()))
+    );
 }
 
 #[test]
@@ -221,12 +228,16 @@ fn final_marker_binds_the_exact_canonical_document() {
 
     assert_ne!(first.binding_digest(), second.binding_digest());
     assert_ne!(first.marker(), second.marker());
-    assert!(first
-        .marker()
-        .ends_with(&format!("binding={}", first.binding_digest())));
-    assert!(second
-        .marker()
-        .ends_with(&format!("binding={}", second.binding_digest())));
+    assert!(
+        first
+            .marker()
+            .ends_with(&format!("binding={}", first.binding_digest()))
+    );
+    assert!(
+        second
+            .marker()
+            .ends_with(&format!("binding={}", second.binding_digest()))
+    );
 }
 
 #[test]

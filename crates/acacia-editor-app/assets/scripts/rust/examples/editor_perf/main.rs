@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use report::Report;
-use scenarios::{Scenario, MIN_FRAMES};
+use scenarios::{MIN_FRAMES, Scenario};
 
 const USAGE: &str = "usage: editor-perf [--project <dir>] [--scenario <name>]... \
                      [--frames <n>] [--out <report.json>]\n\
@@ -70,7 +70,7 @@ impl Options {
                 }
                 "--out" => options.out = PathBuf::from(value()?),
                 "--compare" => {
-                    return Err("--compare takes two reports and nothing else".to_owned())
+                    return Err("--compare takes two reports and nothing else".to_owned());
                 }
                 _ => return Err(format!("unknown argument `{arg}`")),
             }

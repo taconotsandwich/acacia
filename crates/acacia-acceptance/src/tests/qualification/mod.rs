@@ -6,20 +6,20 @@ use acacia_validation::{
 };
 
 use super::{
-    acceptance_catalog, catalog_from_metadata, qualify_acceptance_report,
+    TrustedRepository, acceptance_catalog, catalog_from_metadata, qualify_acceptance_report,
     test_support::{
-        approved_catalog, automated, automated_report, automated_report_with_catalog_digest,
-        catalog_with_statuses, envelope_for_reviewed, exact_run_provenance, feature_snapshot,
-        fixture, fixtures, qualify, reviewed_corpus, scenario, TempRepository, TEST_REVISION,
+        TEST_REVISION, TempRepository, approved_catalog, automated, automated_report,
+        automated_report_with_catalog_digest, catalog_with_statuses, envelope_for_reviewed,
+        exact_run_provenance, feature_snapshot, fixture, fixtures, qualify, reviewed_corpus,
+        scenario,
     },
-    TrustedRepository,
 };
 use crate::{
-    contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding, TestAuthorityScenario},
-    fixture::fixture_content_digest,
     AcceptanceEnvironment, ExpectedValueAuthority, ObservationContract, ObservationExpectation,
     ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
     ObservationValue, ScenarioReviewStatus,
+    contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding, TestAuthorityScenario},
+    fixture::fixture_content_digest,
 };
 
 #[test]
@@ -213,11 +213,13 @@ fn other_execution_targets_do_not_poison_a_complete_partition() {
         qualification.catalog.requirements[0].id,
         deterministic.requirement_id
     );
-    assert!(qualification
-        .assessment
-        .requirements
-        .iter()
-        .all(|assessment| assessment.requirement_id != manual.requirement_id));
+    assert!(
+        qualification
+            .assessment
+            .requirements
+            .iter()
+            .all(|assessment| assessment.requirement_id != manual.requirement_id)
+    );
     assert_eq!(
         qualification.assessment.outcome(),
         ValidationOutcome::Passed
@@ -534,9 +536,11 @@ fn missing_fixture_identity_fails_before_assessment() {
     let repository = TempRepository::new();
     let metadata = vec![scenario(&repository, TestAuthorityScenario::HeadlessA)];
     let error = qualify(&repository, &metadata, &BTreeMap::new()).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("fixture identity inventory differs from explicit reviewed bindings"));
+    assert!(
+        error
+            .to_string()
+            .contains("fixture identity inventory differs from explicit reviewed bindings")
+    );
 }
 
 #[test]
@@ -547,9 +551,11 @@ fn extra_fixture_identity_fails_before_assessment() {
     expected_fixtures.insert("fixture-extra-001".to_owned(), fixture("fixture-extra-001"));
 
     let error = qualify(&repository, &metadata, &expected_fixtures).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("fixture identity inventory differs from explicit reviewed bindings"));
+    assert!(
+        error
+            .to_string()
+            .contains("fixture identity inventory differs from explicit reviewed bindings")
+    );
 }
 
 fn tolerance_policy(scenario: TestAuthorityScenario, tolerance: f64) -> ScenarioEvidencePolicy {
@@ -566,19 +572,21 @@ fn tolerance_policy_with_bindings(
         EvidenceDefinitionId::parse(format!("acceptance.{}", scenario.id())).unwrap(),
         scenario.oracle_id(),
         vec![observation_id.clone()],
-        ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id,
-            ObservationRequirement::Required,
-            ObservationUnit::WorldUnits,
-            ObservationExpectation::WithinAbsolute {
-                expected: ObservationValue::from_f64(10.0),
-                tolerance: ObservationValue::from_f64(tolerance),
-            },
-            ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                scenario.source().as_bytes(),
-            )),
-        )
-        .unwrap()])
+        ObservationSetContract::new(vec![
+            ObservationContract::new(
+                observation_id,
+                ObservationRequirement::Required,
+                ObservationUnit::WorldUnits,
+                ObservationExpectation::WithinAbsolute {
+                    expected: ObservationValue::from_f64(10.0),
+                    tolerance: ObservationValue::from_f64(tolerance),
+                },
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
+                    scenario.source().as_bytes(),
+                )),
+            )
+            .unwrap(),
+        ])
         .unwrap(),
         negative_control_bindings,
     )

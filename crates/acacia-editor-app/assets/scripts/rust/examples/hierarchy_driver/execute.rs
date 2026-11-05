@@ -2,11 +2,11 @@ use acacia_app::ControlledClock;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_test::{TestCommand, TestPresentation, WindowTestAction};
-use acacia_test_host::{runtime_host::ApplicationHost, Host};
+use acacia_test_host::{Host, runtime_host::ApplicationHost};
 
 use super::{
     fault, paths,
-    projection::{project_command, project_state, WorldMetadata},
+    projection::{WorldMetadata, project_command, project_state},
     protocol::{
         DriverErrorCode, DriverErrorProjection, HierarchyCallbackObservation,
         HierarchyCallbackRequest,

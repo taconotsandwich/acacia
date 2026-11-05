@@ -1,12 +1,12 @@
 use acacia_input::{
+    DeviceId, InputContextDescriptor, InputPollError, InputResource, InputValueLocation,
     config::InputConfig,
     provider::{MockProvider, QueuedInputEvent},
-    types::{custom_value_type_id, ActionValue},
-    DeviceId, InputContextDescriptor, InputPollError, InputResource, InputValueLocation,
+    types::{ActionValue, custom_value_type_id},
 };
 
 use super::contained::{require_contained_helper_passes, require_helper_marker};
-use crate::scenario::reviewed_input::{action_id, InputProjection, CUSTOM_CONFIG};
+use crate::scenario::reviewed_input::{CUSTOM_CONFIG, InputProjection, action_id};
 
 const HELPER_ENV: &str = "ACACIA_ACCEPTANCE_MALFORMED_INPUT_HELPER";
 const HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::input_ui::malformed_input::\

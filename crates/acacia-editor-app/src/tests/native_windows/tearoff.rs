@@ -108,9 +108,13 @@ fn measure_secondary_canvas_phases() {
                 .bounds
                 .get(&window.0)
                 .copied();
-            eprintln!("phase trial={trial} tick={tick} update_us={update_us} paint_us={paint_us} chrome={chrome} presentable={presentable} layout={layout:?} main_batches={main_batches} secondary_batches={secondary_batches} bounds={bounds:?}");
+            eprintln!(
+                "phase trial={trial} tick={tick} update_us={update_us} paint_us={paint_us} chrome={chrome} presentable={presentable} layout={layout:?} main_batches={main_batches} secondary_batches={secondary_batches} bounds={bounds:?}"
+            );
         }
-        eprintln!("summary trial={trial} first_layout={first_layout:?} first_paint={first_paint:?} first_content={first_content:?} first_presentable={first_presentable:?} eligible_paint_frames={eligible_paint_frames} eligible_background_frames={eligible_background_frames} main_paint_frames={main_paint_frames}");
+        eprintln!(
+            "summary trial={trial} first_layout={first_layout:?} first_paint={first_paint:?} first_content={first_content:?} first_presentable={first_presentable:?} eligible_paint_frames={eligible_paint_frames} eligible_background_frames={eligible_background_frames} main_paint_frames={main_paint_frames}"
+        );
         app.world.despawn(canvas);
         app.world.resource_mut::<Windows>().remove(window);
     }
@@ -197,7 +201,9 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                 first_present = Some(tick);
                 break;
             }
-            eprintln!("first present: panel={panel} scale={scale} tick={first_present:?} main_frames={main_frames}");
+            eprintln!(
+                "first present: panel={panel} scale={scale} tick={first_present:?} main_frames={main_frames}"
+            );
             assert!(first_present.is_some(), "{title} never became presentable");
             assert_eq!(main_frames, first_present.unwrap());
             app.shutdown().unwrap();
@@ -209,7 +215,10 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
 fn print_schedule(trial: usize, tick: usize, half: &str) {
     if let Some(timing) = acacia_ecs::schedule::take_frame_timings() {
         for (index, entry) in timing.system_timings.iter().enumerate() {
-            eprintln!("system trial={trial} tick={tick} half={half} index={index} phase={} name={} us={:.3}", entry.phase, entry.name, entry.duration_us);
+            eprintln!(
+                "system trial={trial} tick={tick} half={half} index={index} phase={} name={} us={:.3}",
+                entry.phase, entry.name, entry.duration_us
+            );
         }
     }
 }

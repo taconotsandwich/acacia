@@ -5,8 +5,8 @@ use std::{
 };
 
 use acacia_validation::{
-    target_runtime::{TargetRuntimeFileIdentity, TargetRuntimeInputArtifact},
     EvidenceDigest,
+    target_runtime::{TargetRuntimeFileIdentity, TargetRuntimeInputArtifact},
 };
 
 use crate::bounded_file::read_bounded_nofollow_regular_file;

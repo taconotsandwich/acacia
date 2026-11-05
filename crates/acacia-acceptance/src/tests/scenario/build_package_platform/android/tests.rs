@@ -138,15 +138,19 @@ fn android_oracle_accepts_a_crafted_loadable_arm64_shared_library_shape() {
 
 #[test]
 fn android_oracle_rejects_fake_and_wrong_architecture_libraries() {
-    assert!(inspect_control(b"fake-runtime")
-        .unwrap_err()
-        .contains("not a parseable ELF object"));
+    assert!(
+        inspect_control(b"fake-runtime")
+            .unwrap_err()
+            .contains("not a parseable ELF object")
+    );
 
     let mut x86_64 = crafted_shared_object(STV_DEFAULT);
     write_u16(&mut x86_64, 18, 62);
-    assert!(inspect_control(&x86_64)
-        .unwrap_err()
-        .contains("not a little-endian ELF64 AArch64 dynamic object"));
+    assert!(
+        inspect_control(&x86_64)
+            .unwrap_err()
+            .contains("not a little-endian ELF64 AArch64 dynamic object")
+    );
 }
 
 #[test]
@@ -164,9 +168,11 @@ fn android_oracle_rejects_interpreter_bearing_pie() {
     );
     interpreted[240..248].copy_from_slice(b"/ld.so\0\0");
 
-    assert!(inspect_control(&interpreted)
-        .unwrap_err()
-        .contains("PIE/interpreter-bearing object"));
+    assert!(
+        inspect_control(&interpreted)
+            .unwrap_err()
+            .contains("PIE/interpreter-bearing object")
+    );
 
     let mut flagged_pie = crafted_shared_object(STV_DEFAULT);
     write_dynamic_entry(
@@ -175,17 +181,21 @@ fn android_oracle_rejects_interpreter_bearing_pie() {
         goblin::elf::dynamic::DT_FLAGS_1,
         DF_1_PIE,
     );
-    assert!(inspect_control(&flagged_pie)
-        .unwrap_err()
-        .contains("PIE/interpreter-bearing object"));
+    assert!(
+        inspect_control(&flagged_pie)
+            .unwrap_err()
+            .contains("PIE/interpreter-bearing object")
+    );
 }
 
 #[test]
 fn android_oracle_rejects_hidden_dynamic_export() {
     let hidden = crafted_shared_object(goblin::elf::sym::STV_HIDDEN);
-    assert!(inspect_control(&hidden)
-        .unwrap_err()
-        .contains("no mapped exported function"));
+    assert!(
+        inspect_control(&hidden)
+            .unwrap_err()
+            .contains("no mapped exported function")
+    );
 }
 
 #[test]
@@ -194,16 +204,20 @@ fn android_oracle_rejects_invalid_load_file_ranges() {
     let out_of_file_size = u64::try_from(out_of_file.len()).unwrap() + 1;
     write_u64(&mut out_of_file, LOAD_FILE_SIZE_OFFSET, out_of_file_size);
     write_u64(&mut out_of_file, LOAD_MEMORY_SIZE_OFFSET, out_of_file_size);
-    assert!(inspect_control(&out_of_file)
-        .unwrap_err()
-        .contains("file range extends past the object bytes"));
+    assert!(
+        inspect_control(&out_of_file)
+            .unwrap_err()
+            .contains("file range extends past the object bytes")
+    );
 
     let mut file_larger_than_memory = crafted_shared_object(STV_DEFAULT);
     write_u64(&mut file_larger_than_memory, LOAD_FILE_SIZE_OFFSET, 480);
     write_u64(&mut file_larger_than_memory, LOAD_MEMORY_SIZE_OFFSET, 479);
-    assert!(inspect_control(&file_larger_than_memory)
-        .unwrap_err()
-        .contains("file size exceeds its memory size"));
+    assert!(
+        inspect_control(&file_larger_than_memory)
+            .unwrap_err()
+            .contains("file size exceeds its memory size")
+    );
 }
 
 #[test]

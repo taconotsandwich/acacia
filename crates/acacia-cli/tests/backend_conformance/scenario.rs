@@ -14,7 +14,7 @@ use serde_json::Value;
 use super::{
     http::{http_request, metric_value, try_http_request, wait_for_status},
     process::ProcessGuard,
-    support::{free_network_port_except, free_service_ports, Transport},
+    support::{Transport, free_network_port_except, free_service_ports},
 };
 
 const CLIENT_RESULT_MARKER: &str = "ACACIA_BACKEND_CONFORMANCE_CLIENT ";

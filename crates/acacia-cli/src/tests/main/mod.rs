@@ -176,11 +176,13 @@ fn default_server_target_requires_the_host_architecture() {
         assert_eq!(resolved.unwrap(), os_target);
     } else {
         let error = resolved.unwrap_err().to_string();
-        assert!(error.contains(
-            os_target
-                .fixed_architecture()
-                .expect("detected host platforms have a fixed architecture")
-        ));
+        assert!(
+            error.contains(
+                os_target
+                    .fixed_architecture()
+                    .expect("detected host platforms have a fixed architecture")
+            )
+        );
         assert!(error.contains(std::env::consts::ARCH));
     }
 }

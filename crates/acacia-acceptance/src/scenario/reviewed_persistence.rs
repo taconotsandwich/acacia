@@ -10,16 +10,16 @@ pub use driver::{
     ReviewedPersistenceAction, ReviewedPersistenceAssertion, ReviewedPersistenceGiven,
 };
 pub(in crate::scenario) use inspector::{
-    inspect_reviewed_save, inspect_save, InspectedSave, InspectedValue, ReviewedSaveError,
-    REVIEWED_FORMAT, REVIEWED_SCHEMA,
+    InspectedSave, InspectedValue, REVIEWED_FORMAT, REVIEWED_SCHEMA, ReviewedSaveError,
+    inspect_reviewed_save, inspect_save,
 };
 pub(in crate::scenario) use rollback::{
-    observe_rollback, qualify_rollback, RecordedLiveProjection, RecordedSlotProjection,
-    RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
+    RecordedLiveProjection, RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome,
+    RollbackObservation, RollbackViolation, observe_rollback, qualify_rollback,
 };
-pub(in crate::scenario) use state::{apply_slot, LivePersistenceState};
 #[cfg(test)]
 pub(in crate::scenario) use state::{FixtureLoadError, ProjectionError};
+pub(in crate::scenario) use state::{LivePersistenceState, apply_slot};
 
 pub(in crate::scenario) fn expected_inspection(timestamp_unix_seconds: i64) -> InspectedSave {
     InspectedSave {

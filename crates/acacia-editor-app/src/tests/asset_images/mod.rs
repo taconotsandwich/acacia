@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use acacia_app::FrameDemand;
@@ -20,7 +20,7 @@ use acacia_ui::{MountedUiInstance, UICanvas, UiDocumentStore};
 use acacia_ui_paint::UiDynamicImageSources;
 use acacia_window::PRIMARY_WINDOW_ID;
 
-use super::{tick, ThumbnailFrames};
+use super::{ThumbnailFrames, tick};
 
 /// Two asset tiles, each an image in a container.
 const TILES: &str = r#"<html><body>

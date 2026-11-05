@@ -7,9 +7,9 @@ use std::{
 
 use super::*;
 use crate::{
-    contract::{runner_capability, RunnerCapability},
-    contract::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner},
     CapabilityPreflightOutcome,
+    contract::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner},
+    contract::{RunnerCapability, runner_capability},
 };
 
 mod cargo_environment;

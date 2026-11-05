@@ -1,7 +1,7 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use acacia_validation::target_runtime::{
-    TargetRuntimeRequest, TargetRuntimeResult, CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION,
-    REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT,
+    CONTROLLED_FRAME_COUNT, PROTOCOL_VERSION, REQUEST_LIMIT, REQUEST_SCHEMA, RESULT_LIMIT,
+    TargetRuntimeRequest, TargetRuntimeResult,
 };
 use std::{
     fs::OpenOptions,
@@ -15,11 +15,11 @@ use super::files::TargetRuntimeArtifacts;
 use crate::{
     bounded_file::read_bounded_nofollow_regular_file,
     scenario::{
+        ScenarioScope,
         process_observation::{
             drain_worker_processes, path_entry_exists, read_bounded_regular_file,
             wait_for_worker_exit,
         },
-        ScenarioScope,
     },
 };
 

@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, frames, text, ClockSpec, ScenarioSpec};
+use super::{ClockSpec, ScenarioSpec, count, entry, frames, text};
 use crate::{AcceptanceEnvironment, ScenarioAdapter};
 
 pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
@@ -140,17 +140,11 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 text("sync.graph", "exact reviewed diamond dependency graph"),
                 text("sync.payloads", "exact reviewed asset payloads"),
                 text("sync.handle-states", "exact reviewed loaded handle states"),
-                text(
-                    "sync.dependencies",
-                    "exact reviewed dependency projection",
-                ),
+                text("sync.dependencies", "exact reviewed dependency projection"),
                 text("async.graph", "exact reviewed diamond dependency graph"),
                 text("async.payloads", "exact reviewed asset payloads"),
                 text("async.handle-states", "exact reviewed loaded handle states"),
-                text(
-                    "async.dependencies",
-                    "exact reviewed dependency projection",
-                ),
+                text("async.dependencies", "exact reviewed dependency projection"),
                 text(
                     "sync-async.full-projection",
                     "sync and async graph, payload, handle-state, and dependency projections are identical",

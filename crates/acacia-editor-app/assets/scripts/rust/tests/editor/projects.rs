@@ -86,12 +86,13 @@ fn the_error_row_shows_only_with_an_error() {
         height(&app)
     );
     type_name(&mut app, entity, "a");
-    assert!(app
-        .world
-        .resource::<EditorPlatform>()
-        .new_project
-        .error
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<EditorPlatform>()
+            .new_project
+            .error
+            .is_empty()
+    );
     assert!(!error(&app));
     assert_eq!(height(&app), fresh);
     app.shutdown().unwrap();
@@ -118,10 +119,11 @@ fn new_project_cancel_discards_the_form_without_changing_the_document() {
         app.world.resource::<EditorPlatform>().new_project.name,
         "uncreated-project"
     );
-    assert!(!app
-        .world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "undo", false));
+    assert!(
+        !app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "undo", false)
+    );
     let cancel = menus::point(&app, entity, "new-project-cancel", None);
     click_at(&mut app, cancel);
     let platform = app.world.resource::<EditorPlatform>();
@@ -130,12 +132,13 @@ fn new_project_cancel_discards_the_form_without_changing_the_document() {
     drop(platform);
     assert_eq!(thread.handle().read().snapshot.nodes, before.nodes);
     begin(&mut app, entity);
-    assert!(app
-        .world
-        .resource::<EditorPlatform>()
-        .new_project
-        .name
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<EditorPlatform>()
+            .new_project
+            .name
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

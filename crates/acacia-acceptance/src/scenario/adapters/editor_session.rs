@@ -12,10 +12,10 @@ use super::{
     ScenarioAdapterResources,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
-    scenario::ScenarioScope,
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter, ScenarioCapability,
+    executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
+    scenario::ScenarioScope,
 };
 
 const RESOURCE_NAME: &str = "editor-session";

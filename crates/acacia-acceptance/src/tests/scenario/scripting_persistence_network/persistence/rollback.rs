@@ -4,9 +4,9 @@ use acacia_validation::{
 
 use super::support::*;
 use crate::scenario::reviewed_persistence::{
+    REVIEWED_SCHEMA, RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError,
+    RollbackExpectation, RollbackLoadOutcome, RollbackObservation, RollbackViolation,
     inspect_reviewed_save, inspect_save, observe_rollback, qualify_rollback,
-    RecordedLiveProjection, RecordedSlotProjection, ReviewedSaveError, RollbackExpectation,
-    RollbackLoadOutcome, RollbackObservation, RollbackViolation, REVIEWED_SCHEMA,
 };
 
 const CORRUPT_SCENARIO_ID: &str = "runtime-persistence-corrupt-rollback-001";

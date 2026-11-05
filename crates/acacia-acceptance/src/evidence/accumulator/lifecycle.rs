@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    evidence::AutomatedRunFailure, HarnessContractCode, ScenarioExecutionId, ScenarioFailure,
+    HarnessContractCode, ScenarioExecutionId, ScenarioFailure, evidence::AutomatedRunFailure,
 };
 
 pub(super) fn fixture_selection_failure(

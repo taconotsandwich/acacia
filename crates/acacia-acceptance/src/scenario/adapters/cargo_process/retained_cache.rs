@@ -101,7 +101,7 @@ fn prepare_target_directory(target_root: &Path) -> Result<PathBuf, String> {
             return Err(format!(
                 "retained Cargo target directory `{}` is not a real directory",
                 candidate.display()
-            ))
+            ));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => match fs::create_dir(&candidate) {
@@ -111,14 +111,14 @@ fn prepare_target_directory(target_root: &Path) -> Result<PathBuf, String> {
                 return Err(format!(
                     "create retained Cargo target directory `{}`: {error}",
                     candidate.display()
-                ))
+                ));
             }
         },
         Err(error) => {
             return Err(format!(
                 "inspect retained Cargo target directory `{}`: {error}",
                 candidate.display()
-            ))
+            ));
         }
     }
     validate_real_canonical_directory(&candidate, "retained Cargo target directory")?;
@@ -164,14 +164,14 @@ fn require_no_root_authority(cargo_home: &Path) -> Result<(), String> {
                 return Err(format!(
                     "retained Cargo home contains ambient Cargo {authority} at {}",
                     configuration.display()
-                ))
+                ));
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => {
                 return Err(format!(
                     "inspect retained Cargo home configuration `{}`: {error}",
                     configuration.display()
-                ))
+                ));
             }
         }
     }

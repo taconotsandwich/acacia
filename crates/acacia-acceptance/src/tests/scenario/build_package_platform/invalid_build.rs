@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     path::Path,
     process::{Command, Stdio},
@@ -15,9 +15,9 @@ use super::{
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
     identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
 };
 
 const FIXTURE_NAME: &str = "c11_platform_build";

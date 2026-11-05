@@ -3,10 +3,10 @@ use std::collections::BTreeSet;
 use crate::ScenarioExecutionId;
 
 use super::super::{
-    collector::EvidenceAggregationError, outcome::CompletedScenarioEvidence,
     AutomatedEvidenceReport, ScenarioFailure, ScenarioOutcomeEvidence, ScenarioSkip,
+    collector::EvidenceAggregationError, outcome::CompletedScenarioEvidence,
 };
-use super::{lifecycle, state::ScenarioCompletion, EvidenceAccumulator};
+use super::{EvidenceAccumulator, lifecycle, state::ScenarioCompletion};
 
 impl EvidenceAccumulator {
     pub(in crate::evidence) fn finish(

@@ -4,7 +4,7 @@ use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
 
 use super::*;
-use crate::{identify_fixture_source, project_named_3d_node, FixtureSourceKind};
+use crate::{FixtureSourceKind, identify_fixture_source, project_named_3d_node};
 
 const FALLING_BODY_FIXTURE: &str = "falling_body";
 const FALLING_BODY_NODE: &str = "FallingBody";

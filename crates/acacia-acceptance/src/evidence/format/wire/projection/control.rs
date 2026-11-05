@@ -5,7 +5,7 @@ use super::super::control::{
     WireNegativeControlAttempt,
 };
 use super::{
-    artifact, execution_id, observation, QualificationArtifact, QualificationValidatedObservation,
+    QualificationArtifact, QualificationValidatedObservation, artifact, execution_id, observation,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

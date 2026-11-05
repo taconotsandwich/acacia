@@ -116,13 +116,15 @@ fn folder_tiles_scope_assets_and_filtering_keeps_the_selected_asset() {
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert!(!acacia_ui::presentation_collection(
-            document,
-            acacia_ui_api::UiCollectionId::from_name("assets")
-        )
-        .unwrap()
-        .iter()
-        .any(|row| row.key == acacia_ui::UiSelectionKey::Text(format!("asset:{}", asset.id))));
+        assert!(
+            !acacia_ui::presentation_collection(
+                document,
+                acacia_ui_api::UiCollectionId::from_name("assets")
+            )
+            .unwrap()
+            .iter()
+            .any(|row| row.key == acacia_ui::UiSelectionKey::Text(format!("asset:{}", asset.id)))
+        );
     }
     // A filtered browser lists matching assets alone, never folder tiles.
     assert!(!super::activity::rows(&app, entity, "assets").iter().any(
@@ -163,13 +165,15 @@ fn density_slider_reflows_the_same_assets_and_folder_splitter_clamps() {
     pointer_frame(&mut app, [slider.x - 10.0, y], true);
     pointer_frame(&mut app, [slider.x - 10.0, y], false);
     run_until_idle(&mut app);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .assets
-        .is_list());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .assets
+            .is_list()
+    );
     assert_eq!(
         rect(&app, entity, "asset-entry", Some(&key)).height.get(),
         acacia_editor_theme::ASSET_GRID_ROW_HEIGHT

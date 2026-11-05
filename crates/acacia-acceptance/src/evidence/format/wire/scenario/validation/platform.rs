@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    validate_unique_by, WireAdapter, WireAutomationMode, WireCapability, WireCapabilityDecision,
-    WireScenarioOutcome, WireTarget,
+    WireAdapter, WireAutomationMode, WireCapability, WireCapabilityDecision, WireScenarioOutcome,
+    WireTarget, validate_unique_by,
 };
 use crate::evidence::format::wire::capability::{WireCapabilityFacts, WireCapabilityResult};
 

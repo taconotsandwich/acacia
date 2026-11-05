@@ -7,8 +7,8 @@ use std::{
 };
 
 use super::{
-    capture::{open_directory_no_follow, same_file_identity},
     ExecutableRole, RequiredExecutableArtifact,
+    capture::{open_directory_no_follow, same_file_identity},
 };
 
 #[derive(Debug)]

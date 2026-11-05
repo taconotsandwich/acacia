@@ -6,11 +6,11 @@ use acacia_validation::GherkinScenarioId;
 use cucumber::gherkin::{Feature, Scenario};
 
 use super::{
+    FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
     execution::{validate_allow_skipped, validate_automation_oracle, validate_retry_tags},
     execution_identity::valid_case_id,
     expand_feature_examples,
     steps::validate_scenario_step_phases,
-    FeatureContractError, ScenarioCaseId, ScenarioCaseMetadata, ScenarioMetadata,
 };
 use metadata_values::*;
 

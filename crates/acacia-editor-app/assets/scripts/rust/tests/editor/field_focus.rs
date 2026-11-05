@@ -177,9 +177,11 @@ fn tuning() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&node, "Tuning")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&node, "Tuning")
+                .is_success()
+        );
         for array in ["samples", "waypoints"] {
             let result = session.mutate_node_component_array(
                 &node,

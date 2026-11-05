@@ -22,9 +22,11 @@ pub(super) fn fixture_icon(
         session.set_component_manifest(manifest);
         if !attached {
             let node = session.snapshot().selected_node_id;
-            assert!(session
-                .remove_component_from_node(&node, "Health")
-                .is_success());
+            assert!(
+                session
+                    .remove_component_from_node(&node, "Health")
+                    .is_success()
+            );
         }
         session
     })
@@ -61,11 +63,13 @@ pub(super) fn assert_icon(
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.resolve(element).unwrap();
-    assert!(document
-        .view()
-        .classes(node)
-        .iter()
-        .any(|class| class == name));
+    assert!(
+        document
+            .view()
+            .classes(node)
+            .iter()
+            .any(|class| class == name)
+    );
     assert_ne!(
         document.style(node).background_image,
         acacia_ui_style::BackgroundImage::None
@@ -92,19 +96,20 @@ fn inspector_draws_the_descriptor_editor_icon() {
         "field-icon-default",
     );
     assert_icon(&app, entity, icon, "camera", 16.0);
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .all(|target| target.image
-            != item(
-                &app,
-                entity,
-                "inspector-fields",
-                &health.key,
-                "field-icon-image"
-            )));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .all(|target| target.image
+                != item(
+                    &app,
+                    entity,
+                    "inspector-fields",
+                    &health.key,
+                    "field-icon-image"
+                ))
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

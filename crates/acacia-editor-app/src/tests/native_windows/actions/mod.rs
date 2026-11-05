@@ -106,10 +106,12 @@ fn floating_tab_drop_translates_displays_and_redocks_once() {
 fn a_missing_window_origin_cancels_instead_of_docking_at_a_wrong_position() {
     let services = services();
     let owner = DockWindow::Floating("assets".into());
-    assert!(services
-        .dock()
-        .borrow_mut()
-        .begin_panel_drag(owner.clone(), "assets"));
+    assert!(
+        services
+            .dock()
+            .borrow_mut()
+            .begin_panel_drag(owner.clone(), "assets")
+    );
     let mut windows = windows();
     windows.get_mut(&WindowId(7)).unwrap().desktop_origin = None;
     let mut finish = DockAction::FinishPanelDrag([320.0, 240.0]);

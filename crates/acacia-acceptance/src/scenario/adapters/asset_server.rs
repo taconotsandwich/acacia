@@ -11,7 +11,7 @@ use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     ScenarioAdapterResources,
 };
-use crate::{scenario::ScenarioScope, ScenarioAdapter};
+use crate::{ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "asset-server";
 

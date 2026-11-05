@@ -1,6 +1,6 @@
 use acacia_validation::{
-    target_runtime::{PROTOCOL_VERSION, RESULT_SCHEMA},
     EvidenceDigest,
+    target_runtime::{PROTOCOL_VERSION, RESULT_SCHEMA},
 };
 
 use super::*;
@@ -41,15 +41,21 @@ fn world_artifact_and_device_mutations_survive_as_independent_mismatches() {
 
     let observed = project_result(&authority, &result);
     assert_eq!(observed.frame_count, 2);
-    assert!(observed
-        .world_projection
-        .contains("world projection differs"));
-    assert!(observed
-        .package_provenance
-        .contains("producer identities differ"));
-    assert!(observed
-        .device_provenance
-        .contains("lease projection differs"));
+    assert!(
+        observed
+            .world_projection
+            .contains("world projection differs")
+    );
+    assert!(
+        observed
+            .package_provenance
+            .contains("producer identities differ")
+    );
+    assert!(
+        observed
+            .device_provenance
+            .contains("lease projection differs")
+    );
 }
 
 #[test]

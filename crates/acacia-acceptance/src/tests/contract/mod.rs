@@ -2,8 +2,9 @@ use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality, RequirementId};
 use cucumber::{
+    World,
     gherkin::{Feature, GherkinEnv},
-    given, then, when, World,
+    given, then, when,
 };
 
 use super::*;
@@ -200,18 +201,22 @@ fn platform_target_is_closed_and_environment_bound() {
         .replace("@environment:headless", "@environment:platform")
         .replace("@adapter:runtime-play", "@adapter:platform-build")
         + " @target:linux";
-    assert!(validate_feature_schema(&[parse(&unknown, VALID_STEPS)])
-        .unwrap_err()
-        .to_string()
-        .contains("unknown platform target"));
+    assert!(
+        validate_feature_schema(&[parse(&unknown, VALID_STEPS)])
+            .unwrap_err()
+            .to_string()
+            .contains("unknown platform target")
+    );
 
     let missing = VALID_TAGS
         .replace("@environment:headless", "@environment:platform")
         .replace("@adapter:runtime-play", "@adapter:platform-build");
-    assert!(validate_feature_schema(&[parse(&missing, VALID_STEPS)])
-        .unwrap_err()
-        .to_string()
-        .contains("requires an exact"));
+    assert!(
+        validate_feature_schema(&[parse(&missing, VALID_STEPS)])
+            .unwrap_err()
+            .to_string()
+            .contains("requires an exact")
+    );
 
     let duplicate = format!("{} @target:android @target:android-arm64", missing);
     assert!(validate_feature_schema(&[parse(&duplicate, VALID_STEPS)]).is_err());
@@ -405,18 +410,22 @@ fn metadata_must_be_scenario_local_and_ids_unique() {
     let mut inherited = valid_feature();
     inherited.tags = inherited.scenarios[0].tags.clone();
     inherited.scenarios[0].tags.clear();
-    assert!(validate_feature_schema(&[inherited])
-        .unwrap_err()
-        .to_string()
-        .contains("must be declared on each scenario"));
+    assert!(
+        validate_feature_schema(&[inherited])
+            .unwrap_err()
+            .to_string()
+            .contains("must be declared on each scenario")
+    );
 
     let first = valid_feature();
     let mut second = valid_feature();
     second.name = "Second feature".to_owned();
-    assert!(validate_feature_schema(&[first, second])
-        .unwrap_err()
-        .to_string()
-        .contains("duplicate scenario ID"));
+    assert!(
+        validate_feature_schema(&[first, second])
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate scenario ID")
+    );
 }
 
 #[test]
@@ -425,10 +434,12 @@ fn step_phases_and_registry_matches_fail_closed() {
         VALID_TAGS,
         "    Given a registered step\n    Then observed\n    When an action",
     );
-    assert!(validate_feature_schema(&[invalid_phases])
-        .unwrap_err()
-        .to_string()
-        .contains("regresses"));
+    assert!(
+        validate_feature_schema(&[invalid_phases])
+            .unwrap_err()
+            .to_string()
+            .contains("regresses")
+    );
 
     let feature = parse(
         VALID_TAGS,
@@ -462,10 +473,12 @@ fn duplicate_scenario_ids_across_features_are_rejected() {
     let first = valid_feature();
     let mut second = valid_feature();
     second.name = "Second feature".to_owned();
-    assert!(validate_feature_schema(&[first, second])
-        .unwrap_err()
-        .to_string()
-        .contains("duplicate scenario ID"));
+    assert!(
+        validate_feature_schema(&[first, second])
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate scenario ID")
+    );
 }
 
 #[test]
@@ -491,10 +504,12 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
     )
     .unwrap();
     rule.path = Some(PathBuf::from("rule-fixture.feature"));
-    assert!(validate_feature_schema(&[rule])
-        .unwrap_err()
-        .to_string()
-        .contains("@allow.skipped.because"));
+    assert!(
+        validate_feature_schema(&[rule])
+            .unwrap_err()
+            .to_string()
+            .contains("@allow.skipped.because")
+    );
 
     let mut examples = Feature::parse(
         format!(
@@ -506,10 +521,12 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
     )
     .unwrap();
     examples.path = Some(PathBuf::from("outline-fixture.feature"));
-    assert!(validate_feature_schema(&[examples])
-        .unwrap_err()
-        .to_string()
-        .contains("@allow_skipped"));
+    assert!(
+        validate_feature_schema(&[examples])
+            .unwrap_err()
+            .to_string()
+            .contains("@allow_skipped")
+    );
 }
 
 #[test]
@@ -580,9 +597,11 @@ fn feature_inventory_rejects_symlinks_and_special_entries() {
 
     let socket = root.join("inventory.socket");
     let listener = UnixListener::bind(&socket).unwrap();
-    assert!(load_features(&root)
-        .unwrap_err()
-        .contains("neither a regular file nor a directory"));
+    assert!(
+        load_features(&root)
+            .unwrap_err()
+            .contains("neither a regular file nor a directory")
+    );
     drop(listener);
     fs::remove_file(socket).unwrap();
     fs::remove_file(feature).unwrap();
@@ -591,14 +610,18 @@ fn feature_inventory_rejects_symlinks_and_special_entries() {
 
 #[test]
 fn empty_and_in_memory_suites_do_not_pass() {
-    assert!(validate_feature_schema(&[])
-        .unwrap_err()
-        .to_string()
-        .contains("contains no scenarios"));
+    assert!(
+        validate_feature_schema(&[])
+            .unwrap_err()
+            .to_string()
+            .contains("contains no scenarios")
+    );
     let mut feature = valid_feature();
     feature.path = None;
-    assert!(validate_feature_schema(&[feature])
-        .unwrap_err()
-        .to_string()
-        .contains("source path is unavailable"));
+    assert!(
+        validate_feature_schema(&[feature])
+            .unwrap_err()
+            .to_string()
+            .contains("source path is unavailable")
+    );
 }

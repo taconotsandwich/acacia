@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::scenario::{read_bounded_regular_file, ScenarioScope};
+use crate::scenario::{ScenarioScope, read_bounded_regular_file};
 
 const TEXT_LIMIT: u64 = 512 * 1024;
 

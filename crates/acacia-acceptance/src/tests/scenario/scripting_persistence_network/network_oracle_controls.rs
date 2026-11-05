@@ -2,10 +2,10 @@ use acacia_core::Entity;
 use acacia_net::{ChannelKind, ConnectionId};
 
 use crate::scenario::{
-    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
     AppliedReplicationEntryProjection, AppliedReplicationMessageProjection,
     ExpectedOnePumpReplication, MalformedPacketCounterObservation, NetworkHealthProjection,
     NetworkStateProjection, OnePumpReplicationObservation,
+    qualify_malformed_packet_counter_atomicity, qualify_one_pump_replication,
 };
 
 const NETWORK_ID: u64 = 11;
@@ -74,14 +74,18 @@ fn one_pump_oracle_rejects_wrong_health_and_mapping_cardinality() {
 
     let error = qualify_one_pump_replication(&observation, expected()).unwrap_err();
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("client health projection")));
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("client mapping count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("client health projection"))
+    );
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("client mapping count"))
+    );
 }
 
 #[test]
@@ -89,18 +93,22 @@ fn one_pump_oracle_rejects_unrelated_messages_and_structural_traffic() {
     let mut extra_message = observation();
     extra_message.applied_messages.push(message());
     let error = qualify_one_pump_replication(&extra_message, expected()).unwrap_err();
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("message count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("message count"))
+    );
 
     let mut structural = observation();
     structural.applied_messages[0].spawns.push(NETWORK_ID);
     let error = qualify_one_pump_replication(&structural, expected()).unwrap_err();
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("spawns")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("spawns"))
+    );
 }
 
 #[test]
@@ -117,10 +125,12 @@ fn one_pump_oracle_rejects_an_unrelated_component_entry() {
 
     let error = qualify_one_pump_replication(&observation, expected()).unwrap_err();
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("entry count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("entry count"))
+    );
 }
 
 #[test]
@@ -142,16 +152,22 @@ fn malformed_counter_oracle_rejects_missing_counter_and_state_mutation() {
 
     let error = qualify_malformed_packet_counter_atomicity(&observation).unwrap_err();
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("typed decode error counter")));
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("network state")));
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("applied messages")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("typed decode error counter"))
+    );
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("network state"))
+    );
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("applied messages"))
+    );
 }

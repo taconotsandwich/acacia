@@ -16,7 +16,7 @@ use crate::{
     presentation::{flag, text},
 };
 use acacia_ui_controls::field::FieldEvent;
-use draft::{commit, Draft, Edit};
+use draft::{Draft, Edit, commit};
 
 mod draft;
 mod fields;

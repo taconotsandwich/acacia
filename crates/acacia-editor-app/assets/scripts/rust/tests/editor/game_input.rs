@@ -2,7 +2,7 @@
 //! pointer reach the game only while the Game View has focus, which counts as
 //! the focus of the game's own window in a built game.
 
-use super::transport::{enter, held_cursor, project, Backend};
+use super::transport::{Backend, enter, held_cursor, project};
 use super::*;
 use acacia_editor::play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
 use acacia_window::{

@@ -14,13 +14,6 @@ use acacia_validation::{
 
 use super::{AcceptanceQualification, AcceptanceQualificationError, INVENTORY_DOCUMENT};
 use crate::{
-    contract::TestAuthorityScenario,
-    evidence::{
-        outcome::CompletedScenarioEvidence, AutomatedScenarioEvidenceRecord,
-        ScenarioOutcomeEvidence,
-    },
-    fixture::fixture_content_digest,
-    scenario::ScenarioCompletionDraft,
     AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
     AutomatedRunAuthority, AutomatedRunSubject, AutomationMode, CapabilityExecutionDecision,
     ClockControl, ExecutionTarget, FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity,
@@ -28,6 +21,13 @@ use crate::{
     ObservationId, ObservationUnit, ObservationValue, ObservedObservation, RandomnessControl,
     ReviewedFeatureCorpus, ScenarioArtifactSet, ScenarioCatalog, ScenarioMetadata,
     ScenarioReviewStatus, ScenarioTeardownReport,
+    contract::TestAuthorityScenario,
+    evidence::{
+        AutomatedScenarioEvidenceRecord, ScenarioOutcomeEvidence,
+        outcome::CompletedScenarioEvidence,
+    },
+    fixture::fixture_content_digest,
+    scenario::ScenarioCompletionDraft,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);

@@ -62,11 +62,13 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
     let scenario_root = install_planned_workspace(&mut scope);
     let working_root = scope.fixture().unwrap().working_root().to_owned();
 
-    assert!(scope
-        .navigation_query()
-        .unwrap()
-        .with_query(|mesh, _| mesh.polygons().len())
-        .is_err());
+    assert!(
+        scope
+            .navigation_query()
+            .unwrap()
+            .with_query(|mesh, _| mesh.polygons().len())
+            .is_err()
+    );
     scope
         .navigation_query()
         .unwrap()
@@ -80,12 +82,14 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
             .unwrap(),
         0
     );
-    assert!(scope
-        .navigation_query()
-        .unwrap()
-        .mount_mesh(NavMesh3D::new(0))
-        .unwrap_err()
-        .contains("more than one mesh"));
+    assert!(
+        scope
+            .navigation_query()
+            .unwrap()
+            .mount_mesh(NavMesh3D::new(0))
+            .unwrap_err()
+            .contains("more than one mesh")
+    );
     let reports = scope.installed_adapter_reports();
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].adapter(), ScenarioAdapter::NavigationQuery);
@@ -95,11 +99,13 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
 
     let report = scope.teardown().unwrap();
     assert!(report.is_success(), "{report}");
-    assert!(scope
-        .navigation_query()
-        .unwrap()
-        .with_query(|mesh, _| mesh.polygons().len())
-        .is_err());
+    assert!(
+        scope
+            .navigation_query()
+            .unwrap()
+            .with_query(|mesh, _| mesh.polygons().len())
+            .is_err()
+    );
     assert!(!scenario_root.exists());
     let close = report
         .phases()
@@ -163,12 +169,14 @@ fn semantic_ui_owns_one_headless_canvas_and_reports_no_controls() {
         canvas.click([10.0, 10.0]).unwrap();
         assert_eq!(canvas.click_recipients().unwrap(), [button]);
     }
-    assert!(scope
-        .semantic_ui()
-        .unwrap()
-        .mount_document(SEMANTIC_UI_DOCUMENT, 100, 100)
-        .unwrap_err()
-        .contains("more than one document"));
+    assert!(
+        scope
+            .semantic_ui()
+            .unwrap()
+            .mount_document(SEMANTIC_UI_DOCUMENT, 100, 100)
+            .unwrap_err()
+            .contains("more than one document")
+    );
     let reports = scope.installed_adapter_reports();
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].adapter(), ScenarioAdapter::SemanticUi);
@@ -245,12 +253,14 @@ fn input_frame_owns_configured_resource_and_fixed_clock_readback() {
         f64::from(1.0_f32 / 60.0).to_bits()
     );
     drop(resource);
-    assert!(scope
-        .input_frame()
-        .unwrap()
-        .configure_from_toml(INPUT_CONFIG)
-        .unwrap_err()
-        .contains("configured more than once"));
+    assert!(
+        scope
+            .input_frame()
+            .unwrap()
+            .configure_from_toml(INPUT_CONFIG)
+            .unwrap_err()
+            .contains("configured more than once")
+    );
     let reports = scope.installed_adapter_reports();
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].adapter(), ScenarioAdapter::InputFrame);
@@ -320,11 +330,13 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
         scope.runtime_play().unwrap().user_data_root(),
         expected_user_root
     );
-    assert!(scope
-        .runtime_play()
-        .unwrap()
-        .user_data_root()
-        .starts_with(&scenario_root));
+    assert!(
+        scope
+            .runtime_play()
+            .unwrap()
+            .user_data_root()
+            .starts_with(&scenario_root)
+    );
     assert!(!expected_user_root.starts_with(&working_root));
 
     assert!(scope.teardown().unwrap().is_success());
@@ -357,11 +369,13 @@ fn runtime_and_persistence_adapters_install_scenario_owned_user_paths() {
 
     let report = persistence_scope.teardown().unwrap();
     assert!(report.is_success(), "{report}");
-    assert!(persistence_scope
-        .persistence_store()
-        .unwrap()
-        .manager()
-        .is_err());
+    assert!(
+        persistence_scope
+            .persistence_store()
+            .unwrap()
+            .manager()
+            .is_err()
+    );
     assert!(!persistence_root.exists());
     let close = report
         .phases()

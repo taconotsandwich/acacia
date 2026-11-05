@@ -4,8 +4,8 @@ use acacia_asset::Sha256Digest;
 
 use super::{CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease};
 use crate::{
-    executable_artifact::{ExecutableFileIdentity, ExecutableRole, RequiredExecutableArtifact},
     PlatformTarget, ScenarioCapability,
+    executable_artifact::{ExecutableFileIdentity, ExecutableRole, RequiredExecutableArtifact},
 };
 
 #[derive(Debug, Eq, PartialEq)]

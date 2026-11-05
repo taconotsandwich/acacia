@@ -17,21 +17,20 @@ use acacia_validation::{
     RequirementCriticality, RequirementId,
 };
 use cucumber::{
-    given,
+    World, given,
     writer::Verbosity,
-    writer::{basic::Coloring, Basic},
-    World,
+    writer::{Basic, basic::Coloring},
 };
 use futures::FutureExt as _;
 
 use super::*;
 use crate::{
+    AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision, ClockControl,
+    ExpectedValueAuthority, FixedTimestep, ObservationContract, ObservationExpectation,
+    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
+    ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioReviewStatus,
     contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
-    identify_fixture_source, AcceptanceEnvironment, AutomationMode, CapabilityExecutionDecision,
-    ClockControl, ExpectedValueAuthority, FixedTimestep, ObservationContract,
-    ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
-    ObservationUnit, ObservationValue, RandomnessControl, ScenarioAdapter, ScenarioCapability,
-    ScenarioReviewStatus,
+    identify_fixture_source,
 };
 
 mod adapter_installation;
@@ -111,16 +110,18 @@ fn test_evidence_policy() -> ScenarioEvidencePolicy {
         EvidenceDefinitionId::parse("acceptance.runtime-scenario-scope-001").unwrap(),
         OracleId::parse("runtime-scenario-scope-001").unwrap(),
         vec![observation_id.clone()],
-        ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id,
-            ObservationRequirement::Required,
-            ObservationUnit::Unitless,
-            ObservationExpectation::Exact(ObservationValue::Bool(true)),
-            ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                b"scenario scope reviewed result",
-            )),
-        )
-        .unwrap()])
+        ObservationSetContract::new(vec![
+            ObservationContract::new(
+                observation_id,
+                ObservationRequirement::Required,
+                ObservationUnit::Unitless,
+                ObservationExpectation::Exact(ObservationValue::Bool(true)),
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
+                    b"scenario scope reviewed result",
+                )),
+            )
+            .unwrap(),
+        ])
         .unwrap(),
         Vec::new(),
     )
@@ -269,11 +270,12 @@ fn scenario_teardown_terminates_child_process_tree() {
         .iter()
         .find(|phase| phase.phase == ScenarioTeardownPhase::ReapProcesses)
         .unwrap();
-    assert!(reap
-        .observations
-        .iter()
-        .any(|observation| observation.detail.contains("containment")
-            && observation.detail.contains("empty")));
+    assert!(
+        reap.observations
+            .iter()
+            .any(|observation| observation.detail.contains("containment")
+                && observation.detail.contains("empty"))
+    );
     let _ = fs::remove_file(pid_file);
 }
 

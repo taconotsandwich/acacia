@@ -189,9 +189,11 @@ fn negative_control_source_binds_the_exact_policy_and_control() {
             .map(ScenarioNegativeControlBinding::oracle_observation_id),
         Some(&position_id)
     );
-    assert!(policy
-        .negative_control_binding(&NegativeControlId::parse("control.unknown").unwrap())
-        .is_none());
+    assert!(
+        policy
+            .negative_control_binding(&NegativeControlId::parse("control.unknown").unwrap())
+            .is_none()
+    );
 }
 
 fn digest_policy(

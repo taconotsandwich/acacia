@@ -57,7 +57,7 @@ impl CustomEditor {
                     session
                         .with_session(move |session| session.remove_game_view_custom(index))
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
-                )
+                );
             }
             _ => return None,
         }

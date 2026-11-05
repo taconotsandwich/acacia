@@ -7,8 +7,8 @@ use std::{
 use acacia_validation::EvidenceDigest;
 
 use super::inventory::{
-    next_inventory_depth, read_bounded_artifact_file, require_inventory_depth, InventoryBudget,
-    InventoryLimits, REVIEWED_INVENTORY_LIMITS,
+    InventoryBudget, InventoryLimits, REVIEWED_INVENTORY_LIMITS, next_inventory_depth,
+    read_bounded_artifact_file, require_inventory_depth,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

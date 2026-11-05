@@ -15,15 +15,15 @@ use std::{
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 use super::{
-    prepare_command_environment, set_controlled_command_path, InstalledAdapterReport,
-    InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
-    scenario::{read_bounded_regular_file, ScenarioScope},
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, FixtureIdentity,
     FixtureWorkspace, RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioProcessId,
     ScenarioProcessRegistry,
+    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    scenario::{ScenarioScope, read_bounded_regular_file},
 };
 
 const CHILD_EXIT_TIMEOUT: Duration = Duration::from_secs(60);

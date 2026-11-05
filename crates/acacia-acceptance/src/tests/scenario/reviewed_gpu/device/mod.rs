@@ -1,5 +1,5 @@
 use std::{
-    panic::{catch_unwind, AssertUnwindSafe},
+    panic::{AssertUnwindSafe, catch_unwind},
     rc::Rc,
 };
 
@@ -8,15 +8,15 @@ use acacia_gpu::api::{
     RenderPassDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
 };
 use acacia_gpu::{
-    read_texture_rgba8, BufferUsages, Color, Extent3d, GpuDevice, LoadOp, Operations, Origin3d,
-    StoreOp, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureHandle, TextureStore, TextureUsages, COPY_BYTES_PER_ROW_ALIGNMENT,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, GpuDevice, LoadOp, Operations,
+    Origin3d, StoreOp, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureHandle, TextureStore, TextureUsages, read_texture_rgba8,
 };
 
 use super::GpuTeardownArtifact;
 use crate::{
-    scenario::panic_payload, CapabilityProbeLease, QuadrantReadbackObservation,
-    ResizeReadbackObservation, Rgba8ReadbackProjection,
+    CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation,
+    Rgba8ReadbackProjection, scenario::panic_payload,
 };
 
 const RGBA8_BYTES_PER_PIXEL: u32 = 4;

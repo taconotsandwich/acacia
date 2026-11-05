@@ -14,8 +14,7 @@ const VALID_TAGS: &str = "@scenario:runtime-play-smoke-001 \
     @randomness:none \
     @environment:headless \
     @adapter:runtime-play";
-const VALID_STEPS: &str =
-    "    Given an immutable setup\n    When one product action occurs\n    Then a public result is observed";
+const VALID_STEPS: &str = "    Given an immutable setup\n    When one product action occurs\n    Then a public result is observed";
 
 fn parse(tags: &str) -> Feature {
     parse_with_steps(tags, VALID_STEPS)
@@ -75,19 +74,23 @@ fn catalog_rejects_unknown_and_mismatched_requirements() {
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.play-mode.invented",
     );
-    assert!(validate_feature_metadata(&[parse(&unknown)])
-        .unwrap_err()
-        .to_string()
-        .contains("unknown requirement ID"));
+    assert!(
+        validate_feature_metadata(&[parse(&unknown)])
+            .unwrap_err()
+            .to_string()
+            .contains("unknown requirement ID")
+    );
 
     let mismatch = VALID_TAGS.replace(
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.physics.zero-gravity-invariant",
     );
-    assert!(validate_feature_metadata(&[parse(&mismatch)])
-        .unwrap_err()
-        .to_string()
-        .contains("catalog-bound to requirement"));
+    assert!(
+        validate_feature_metadata(&[parse(&mismatch)])
+            .unwrap_err()
+            .to_string()
+            .contains("catalog-bound to requirement")
+    );
 }
 
 #[test]
@@ -428,10 +431,12 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
 
 #[test]
 fn scenario_without_requirement_tag_is_rejected() {
-    assert!(without_tag("@requirement:runtime.play-mode.snapshot")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing requirement ID tag")));
+    assert!(
+        without_tag("@requirement:runtime.play-mode.snapshot")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing requirement ID tag"))
+    );
 }
 
 #[test]
@@ -440,10 +445,12 @@ fn unknown_requirement_tag_is_rejected() {
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.play-mode.invented",
     );
-    assert!(validate_feature_metadata(&[parse(&tags)])
-        .unwrap_err()
-        .to_string()
-        .contains("unknown requirement ID `runtime.play-mode.invented`"));
+    assert!(
+        validate_feature_metadata(&[parse(&tags)])
+            .unwrap_err()
+            .to_string()
+            .contains("unknown requirement ID `runtime.play-mode.invented`")
+    );
 }
 
 #[test]
@@ -452,10 +459,12 @@ fn known_but_mismatched_requirement_tag_is_rejected() {
         "@requirement:runtime.play-mode.snapshot",
         "@requirement:runtime.physics.zero-gravity-invariant",
     );
-    assert!(validate_feature_metadata(&[parse(&tags)])
-        .unwrap_err()
-        .to_string()
-        .contains("catalog-bound to requirement"));
+    assert!(
+        validate_feature_metadata(&[parse(&tags)])
+            .unwrap_err()
+            .to_string()
+            .contains("catalog-bound to requirement")
+    );
 }
 
 #[test]
@@ -463,66 +472,82 @@ fn duplicate_scenario_id_is_rejected() {
     let first = parse(VALID_TAGS);
     let mut second = parse(VALID_TAGS);
     second.path = Some(PathBuf::from("second-schema-fixture.feature"));
-    assert!(validate_feature_schema(&[first, second])
-        .unwrap_err()
-        .to_string()
-        .contains("duplicate scenario ID"));
+    assert!(
+        validate_feature_schema(&[first, second])
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate scenario ID")
+    );
 }
 
 #[test]
 fn scenario_without_criticality_tag_is_rejected() {
-    assert!(without_tag("@criticality:required")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing requirement criticality tag")));
+    assert!(
+        without_tag("@criticality:required")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing requirement criticality tag"))
+    );
 }
 
 #[test]
 fn scenario_without_oracle_tag_is_rejected() {
-    assert!(without_tag("@oracle:state-transition")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing oracle class tag")));
+    assert!(
+        without_tag("@oracle:state-transition")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing oracle class tag"))
+    );
 }
 
 #[test]
 fn scenario_without_oracle_independence_tag_is_rejected() {
-    assert!(without_tag("@independence:independently-derived")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing oracle independence tag")));
+    assert!(
+        without_tag("@independence:independently-derived")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing oracle independence tag"))
+    );
 }
 
 #[test]
 fn scenario_without_environment_tag_is_rejected() {
-    assert!(without_tag("@environment:headless")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing environment tag")));
+    assert!(
+        without_tag("@environment:headless")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing environment tag"))
+    );
 }
 
 #[test]
 fn scenario_without_automation_tag_is_rejected() {
-    assert!(without_tag("@automation:automated")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("missing automation tag")));
+    assert!(
+        without_tag("@automation:automated")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("missing automation tag"))
+    );
 }
 
 #[test]
 fn scenario_without_clock_control_is_rejected() {
-    assert!(without_tag("@timestep:1/60")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("declare exactly one clock control")));
+    assert!(
+        without_tag("@timestep:1/60")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("declare exactly one clock control"))
+    );
 }
 
 #[test]
 fn scenario_without_randomness_control_is_rejected() {
-    assert!(without_tag("@randomness:none")
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("declare exactly one randomness control")));
+    assert!(
+        without_tag("@randomness:none")
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("declare exactly one randomness control"))
+    );
 }
 
 #[test]
@@ -545,10 +570,12 @@ fn conflicting_randomness_controls_are_rejected() {
 #[test]
 fn noncanonical_seed_is_rejected() {
     let tags = VALID_TAGS.replace("@randomness:none", "@seed:07");
-    assert!(validate_feature_schema(&[parse(&tags)])
-        .unwrap_err()
-        .to_string()
-        .contains("canonical decimal"));
+    assert!(
+        validate_feature_schema(&[parse(&tags)])
+            .unwrap_err()
+            .to_string()
+            .contains("canonical decimal")
+    );
 }
 
 #[test]
@@ -613,10 +640,12 @@ fn scenario_without_then_is_rejected() {
         VALID_TAGS,
         "    Given an immutable setup\n    When one product action occurs",
     );
-    assert!(validate_feature_schema(&[feature])
-        .unwrap_err()
-        .to_string()
-        .contains("no Then assertion"));
+    assert!(
+        validate_feature_schema(&[feature])
+            .unwrap_err()
+            .to_string()
+            .contains("no Then assertion")
+    );
 }
 
 #[test]
@@ -625,8 +654,10 @@ fn scenario_id_requires_numeric_ordinal_suffix() {
         "@scenario:runtime-play-smoke-001",
         "@scenario:runtime-play-smoke",
     );
-    assert!(validate_feature_schema(&[parse(&tags)])
-        .unwrap_err()
-        .to_string()
-        .contains("numeric ordinal suffix"));
+    assert!(
+        validate_feature_schema(&[parse(&tags)])
+            .unwrap_err()
+            .to_string()
+            .contains("numeric ordinal suffix")
+    );
 }

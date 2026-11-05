@@ -4,8 +4,8 @@ use acacia_storage::{PersistenceError, PersistenceManager};
 use acacia_validation::EvidenceDigest;
 
 use super::{
-    inspector::{inspect_reviewed_save, ReviewedSaveError},
-    state::{apply_slot, live_projection_digest, FixtureLoadError, LivePersistenceState},
+    inspector::{ReviewedSaveError, inspect_reviewed_save},
+    state::{FixtureLoadError, LivePersistenceState, apply_slot, live_projection_digest},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

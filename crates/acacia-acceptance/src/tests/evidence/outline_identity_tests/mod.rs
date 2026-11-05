@@ -70,10 +70,12 @@ fn outline_rows_keep_distinct_running_completion_and_report_identities() {
             .collect::<Vec<_>>(),
         ["first-case", "second-case"]
     );
-    assert!(report
-        .scenarios()
-        .iter()
-        .all(|record| record.outcome() == ScenarioOutcome::Passed));
+    assert!(
+        report
+            .scenarios()
+            .iter()
+            .all(|record| record.outcome() == ScenarioOutcome::Passed)
+    );
 }
 
 #[test]

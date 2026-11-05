@@ -5,7 +5,7 @@ use std::{
 
 use acacia_project::{
     manifest::{GraphicsSoftwareAdapterPolicy, ProjectManifest},
-    scaffold::{create_project, ScaffoldOptions},
+    scaffold::{ScaffoldOptions, create_project},
 };
 
 pub(super) fn stage_inspection_project(

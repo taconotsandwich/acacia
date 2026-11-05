@@ -28,7 +28,7 @@ use acacia_editor_host::{
     session_thread::{SessionHandle, SessionThread},
 };
 use acacia_ui::{UICanvas, UiDocumentStore};
-use acacia_window::{WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]
 mod support;
@@ -179,16 +179,20 @@ fn driver_fails_a_runaway_frame_demand_after_16_frames() {
 #[test]
 fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     let (mut app, thread, entity) = fixture();
-    assert!(thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap()
-        .is_success());
-    assert!(thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.new_world(None))
+            .unwrap()
+            .is_success()
+    );
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     let before = thread
         .handle()
@@ -249,13 +253,15 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     );
     let snapshot = thread.handle().read();
     assert_eq!(snapshot.snapshot.selected_node_position, after);
-    assert!(!snapshot
-        .snapshot
-        .presentation
-        .inspector
-        .field_feedback
-        .message
-        .is_empty());
+    assert!(
+        !snapshot
+            .snapshot
+            .presentation
+            .inspector
+            .field_feedback
+            .message
+            .is_empty()
+    );
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(
         thread.handle().read().snapshot.selected_node_position,
@@ -304,15 +310,17 @@ fn inspector_draft_cannot_edit_a_new_selection() {
         thread.handle().read().snapshot.selected_node_position,
         before
     );
-    assert!(!thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .inspector
-        .field_feedback
-        .message
-        .is_empty());
+    assert!(
+        !thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .inspector
+            .field_feedback
+            .message
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -368,12 +376,14 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
         snapshot.nodes.iter().all(|node| node.name != "Parked"),
         "the edit commits to neither node"
     );
-    assert!(snapshot
-        .presentation
-        .inspector
-        .field_feedback
-        .message
-        .is_empty());
+    assert!(
+        snapshot
+            .presentation
+            .inspector
+            .field_feedback
+            .message
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

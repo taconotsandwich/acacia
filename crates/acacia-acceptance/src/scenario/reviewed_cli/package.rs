@@ -6,29 +6,30 @@ use std::{
 use acacia_pkg::lockfile::Lockfile;
 
 use super::{
+    CliOutput,
     artifact::PlatformFileArtifact,
     inventory::capture_tree,
     local_registry::LocalRegistry,
     package_cache_oracle::{
-        inspect_cache_repositories_at_boundary, require_cache_boundary_absent,
-        reviewed_cache_repositories, CacheRepositoryProjection,
+        CacheRepositoryProjection, inspect_cache_repositories_at_boundary,
+        require_cache_boundary_absent, reviewed_cache_repositories,
     },
-    package_cli_checkout::{inspect_checkouts, reviewed_checkout_identities, CheckoutIdentity},
+    package_cli_checkout::{CheckoutIdentity, inspect_checkouts, reviewed_checkout_identities},
     package_cli_environment::ChildEnvironment,
     package_cli_registry::{seed_production_registry, validate_production_registry},
     package_model::{
-        cache_graph, read_lockfile, reviewed_diamond_lockfile, write_project_manifest,
-        ObservedLockfile, ReviewedLockfile,
+        ObservedLockfile, ReviewedLockfile, cache_graph, read_lockfile, reviewed_diamond_lockfile,
+        write_project_manifest,
     },
     package_oracle::{
-        capture_project_tree, validate_no_publication, validate_publication_delta,
-        ProjectTreeSnapshot,
+        ProjectTreeSnapshot, capture_project_tree, validate_no_publication,
+        validate_publication_delta,
     },
-    run_cli, CliOutput,
+    run_cli,
 };
 use crate::{
-    scenario::process_observation::path_entry_exists, ObservationUnit, ObservationValue,
-    ScenarioScope,
+    ObservationUnit, ObservationValue, ScenarioScope,
+    scenario::process_observation::path_entry_exists,
 };
 
 const REVIEWED_GRAPH: &str = "the exact reviewed highest-compatible c11-shared graph";

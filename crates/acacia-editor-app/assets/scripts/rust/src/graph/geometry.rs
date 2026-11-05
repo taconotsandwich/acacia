@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use acacia_editor_host::graph_projection::{minimap_transform, GraphRect, MinimapTransform};
+use acacia_editor_host::graph_projection::{GraphRect, MinimapTransform, minimap_transform};
 use acacia_ui::script::UiPresentationCommands;
 use acacia_ui_api::{
     UiElementId, UiLengthPercentage, UiPosition2, UiStyleValue, UiStyleValueData, UiTransformList,

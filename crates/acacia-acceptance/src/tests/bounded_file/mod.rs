@@ -34,9 +34,11 @@ fn bounded_reader_rejects_expected_length_mismatch() {
     fs::write(&artifact, b"elf").unwrap();
 
     let error = read_bounded_nofollow_regular_file(&artifact, "artifact", 16, Some(4)).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("length 3 differs from expected 4"));
+    assert!(
+        error
+            .to_string()
+            .contains("length 3 differs from expected 4")
+    );
 }
 
 #[test]

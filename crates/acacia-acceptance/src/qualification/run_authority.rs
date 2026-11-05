@@ -13,11 +13,11 @@ use acacia_validation::{
     RunProvenanceInput, ToolVersion,
 };
 
-use super::{acceptance_catalog_digest, require_fixture_inventory, INVENTORY_DOCUMENT};
+use super::{INVENTORY_DOCUMENT, acceptance_catalog_digest, require_fixture_inventory};
 use crate::{
-    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedEvidenceReport,
-    AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget, FeatureCorpusSnapshot,
-    FixtureIdentity, ReviewedFeatureCorpus,
+    AutomatedEvidenceEnvelope, AutomatedEvidenceReport, AutomatedRunAuthority, AutomatedRunSubject,
+    ExecutionTarget, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
+    fixture_inventory_digest,
 };
 
 const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
@@ -78,11 +78,13 @@ impl AcceptanceRunAuthoritySeed {
             ],
             features: Vec::new(),
             seed: None,
-            fixture_digests: vec![NamedDigest::new(
-                "fixture-inventory",
-                self.subject.fixture_inventory_digest().clone(),
-            )
-            .map_err(|error| format!("construct acceptance fixture provenance: {error}"))?],
+            fixture_digests: vec![
+                NamedDigest::new(
+                    "fixture-inventory",
+                    self.subject.fixture_inventory_digest().clone(),
+                )
+                .map_err(|error| format!("construct acceptance fixture provenance: {error}"))?,
+            ],
             log_digests: vec![
                 NamedDigest::new("acceptance-report", payload_digest.clone())
                     .map_err(|error| format!("construct acceptance report provenance: {error}"))?,

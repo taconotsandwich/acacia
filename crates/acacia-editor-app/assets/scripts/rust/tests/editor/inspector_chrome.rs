@@ -242,13 +242,15 @@ fn component_picker_search_attaches_the_chosen_component_and_closes_on_selection
     click_at(&mut app, point);
     assert!(!popup_open(&app, entity, "component-picker-popup"));
     let snapshot = thread.handle().read().snapshot;
-    assert!(snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == snapshot.selected_node_id)
-        .unwrap()
-        .components
-        .contains_key("RenderLayers"));
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == snapshot.selected_node_id)
+            .unwrap()
+            .components
+            .contains_key("RenderLayers")
+    );
     thread.handle().command(|session| session.undo()).unwrap();
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     run_until_idle(&mut app);
@@ -390,9 +392,11 @@ pub(super) fn mixed() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&node, "Mixed")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&node, "Mixed")
+                .is_success()
+        );
         session
     })
     .unwrap();
@@ -622,10 +626,12 @@ fn a_fieldless_component_shows_its_header_alone() {
         Some("inspector-remove-component"),
     );
     click_at(&mut app, remove);
-    assert!(!fields::panel(&thread)
-        .rows
-        .iter()
-        .any(|row| row.component == "YSort"));
+    assert!(
+        !fields::panel(&thread)
+            .rows
+            .iter()
+            .any(|row| row.component == "YSort")
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

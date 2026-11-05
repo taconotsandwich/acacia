@@ -4,17 +4,17 @@ use std::{
     io::{self, Read, Seek as _, SeekFrom, Write},
 };
 
-use acacia_asset::{hash_bytes, Sha256Digest};
+use acacia_asset::{Sha256Digest, hash_bytes};
 use sha2::{Digest as _, Sha256};
 
 pub(crate) mod capture;
 mod error;
 
-use capture::{capture_executable, PermissionIdentity, PlatformFileIdentity, MAX_EXECUTABLE_BYTES};
 use capture::{
-    permission_identity, platform_file_identity, same_file_identity, stable_metadata,
-    CapturedExecutable,
+    CapturedExecutable, permission_identity, platform_file_identity, same_file_identity,
+    stable_metadata,
 };
+use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, capture_executable};
 pub(crate) use error::ExecutableArtifactError;
 use error::{prepare_host_destination, validate_hosted_path};
 

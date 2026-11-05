@@ -92,11 +92,13 @@ fn stats_editor(
         })
         .unwrap()
         .unwrap();
-    assert!(thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.new_world(None))
+            .unwrap()
+            .is_success()
+    );
     thread
         .handle()
         .with_services(|services| services.sync_viewport_overlays())

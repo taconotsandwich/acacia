@@ -22,7 +22,9 @@ fn materialized_lock_snapshot_remains_authority_when_workspace_lock_moves() {
     .unwrap();
 
     validate_lock_graph(&resolved, &reviewed).unwrap();
-    assert!(validate_lock_graph(&resolved, &moved_workspace_lock)
-        .unwrap_err()
-        .contains("absent from the reviewed workspace lock graph"));
+    assert!(
+        validate_lock_graph(&resolved, &moved_workspace_lock)
+            .unwrap_err()
+            .contains("absent from the reviewed workspace lock graph")
+    );
 }

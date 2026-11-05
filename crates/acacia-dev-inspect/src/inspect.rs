@@ -1,7 +1,7 @@
 #[cfg(unix)]
 use std::sync::{
-    atomic::{AtomicI32, Ordering},
     Mutex, MutexGuard,
+    atomic::{AtomicI32, Ordering},
 };
 use std::{
     io::Read,
@@ -12,7 +12,7 @@ use std::{
 
 use acacia_project::{
     manifest::GraphicsSoftwareAdapterPolicy,
-    scaffold::{bundled_template_presets, TemplatePreset},
+    scaffold::{TemplatePreset, bundled_template_presets},
 };
 use wait_timeout::ChildExt;
 
@@ -21,8 +21,7 @@ mod staging;
 use staging::stage_inspection_project;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
-const INSPECT_USAGE: &str =
-    "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
+const INSPECT_USAGE: &str = "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
 
 pub(super) fn inspect(
     args: Vec<String>,

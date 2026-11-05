@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use super::super::super::{unique_feature_directory, ScenarioProcessRegistry};
+use super::super::super::{ScenarioProcessRegistry, unique_feature_directory};
 
 const HELPER_TIMEOUT: Duration = Duration::from_secs(60);
 

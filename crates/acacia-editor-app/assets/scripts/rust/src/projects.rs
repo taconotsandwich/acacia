@@ -1,6 +1,6 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui::script::{
-    arena_str, UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands,
+    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, arena_str,
 };
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 

@@ -12,15 +12,15 @@ use std::{
 };
 
 use acacia_acceptance::{
-    checked_in_scenario_catalog, default_features_path, default_local_fixtures_path,
-    default_shared_samples_path, load_features, resolve_scenario_fixtures, review_feature_corpus,
-    validate_feature_metadata, validate_feature_suite, AcceptanceEnvironment, AcceptanceWorld,
-    AutomationMode, ClockControl, ExecutionPartition, ExecutionTarget, FeatureCorpusSnapshot,
-    GherkinScenarioId, OracleClass, OracleIndependence, PlatformTarget, RandomnessControl,
-    RequirementCriticality, RequirementId, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
-    ScenarioReviewStatus,
+    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, ClockControl, ExecutionPartition,
+    ExecutionTarget, FeatureCorpusSnapshot, GherkinScenarioId, OracleClass, OracleIndependence,
+    PlatformTarget, RandomnessControl, RequirementCriticality, RequirementId, ScenarioAdapter,
+    ScenarioCapability, ScenarioMetadata, ScenarioReviewStatus, checked_in_scenario_catalog,
+    default_features_path, default_local_fixtures_path, default_shared_samples_path, load_features,
+    resolve_scenario_fixtures, review_feature_corpus, validate_feature_metadata,
+    validate_feature_suite,
 };
-use cucumber::{feature::Ext as _, World};
+use cucumber::{World, feature::Ext as _};
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -63,17 +63,21 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         })
         .collect::<BTreeSet<_>>();
     assert_eq!(targets.len(), 10);
-    assert!(reviewed
-        .metadata()
-        .iter()
-        .all(|scenario| { targets.iter().any(|target| target.matches(scenario)) }));
-    assert!(checked_in_scenario_catalog()
-        .entries()
-        .iter()
-        .all(
-            |entry| entry.review_status() == ScenarioReviewStatus::Approved
-                && entry.reviewed_source_digest().is_some()
-        ));
+    assert!(
+        reviewed
+            .metadata()
+            .iter()
+            .all(|scenario| { targets.iter().any(|target| target.matches(scenario)) })
+    );
+    assert!(
+        checked_in_scenario_catalog()
+            .entries()
+            .iter()
+            .all(
+                |entry| entry.review_status() == ScenarioReviewStatus::Approved
+                    && entry.reviewed_source_digest().is_some()
+            )
+    );
     let fixtures = resolve_scenario_fixtures(
         &reviewed,
         &default_local_fixtures_path(),
@@ -87,34 +91,48 @@ fn checked_in_automated_partitions_exactly_cover_the_approved_corpus() {
         fixtures["import-supported-gltf-001"].name,
         "c9_import_workflows"
     );
-    assert!(fixtures["import-supported-gltf-001"]
-        .files
-        .iter()
-        .any(|file| file.relative_path == "reviewed-textured.gltf"));
+    assert!(
+        fixtures["import-supported-gltf-001"]
+            .files
+            .iter()
+            .any(|file| file.relative_path == "reviewed-textured.gltf")
+    );
     assert_eq!(fixtures["rust-facade-core-001"].name, "rust_facade");
-    assert!(fixtures["rust-facade-core-001"]
-        .files
-        .iter()
-        .any(|file| file.relative_path == "Cargo.toml.template"));
+    assert!(
+        fixtures["rust-facade-core-001"]
+            .files
+            .iter()
+            .any(|file| file.relative_path == "Cargo.toml.template")
+    );
     assert_eq!(fixtures["managed-sdk-project-pin-001"].name, "managed_sdk");
-    assert!(fixtures["managed-sdk-project-pin-001"]
-        .files
-        .iter()
-        .any(|file| file.relative_path == "dotnet-10.0.403.sh"));
-    assert!(fixtures["managed-sdk-provision-001"]
-        .files
-        .iter()
-        .any(|file| file.relative_path == "managed-project/acacia.toml"));
-    assert!(fixtures["managed-sdk-provision-001"]
-        .files
-        .iter()
-        .any(|file| {
-            file.relative_path == "managed-project/assets/scripts/csharp/ManagedSdkFixture.csproj"
-        }));
-    assert!(fixtures["managed-sdk-provision-001"]
-        .files
-        .iter()
-        .any(|file| file.relative_path == "managed-project/assets/scripts/csharp/FixtureEntry.cs"));
+    assert!(
+        fixtures["managed-sdk-project-pin-001"]
+            .files
+            .iter()
+            .any(|file| file.relative_path == "dotnet-10.0.403.sh")
+    );
+    assert!(
+        fixtures["managed-sdk-provision-001"]
+            .files
+            .iter()
+            .any(|file| file.relative_path == "managed-project/acacia.toml")
+    );
+    assert!(
+        fixtures["managed-sdk-provision-001"]
+            .files
+            .iter()
+            .any(|file| {
+                file.relative_path
+                    == "managed-project/assets/scripts/csharp/ManagedSdkFixture.csproj"
+            })
+    );
+    assert!(
+        fixtures["managed-sdk-provision-001"]
+            .files
+            .iter()
+            .any(|file| file.relative_path
+                == "managed-project/assets/scripts/csharp/FixtureEntry.cs")
+    );
     for target in targets {
         let partition = ExecutionPartition::from_reviewed(&reviewed, target).unwrap();
         assert_eq!(partition.target(), target);

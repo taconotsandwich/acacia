@@ -47,13 +47,15 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let document = store.get(entity).unwrap();
     let tree = document.element_handle("asset-structure").unwrap();
     for index in 0..3 {
-        assert!(document
-            .collection_item_handle(
-                tree,
-                &acacia_ui::UiSelectionKey::Text(format!("unidentified:{index}")),
-                "structure-row"
-            )
-            .is_some());
+        assert!(
+            document
+                .collection_item_handle(
+                    tree,
+                    &acacia_ui::UiSelectionKey::Text(format!("unidentified:{index}")),
+                    "structure-row"
+                )
+                .is_some()
+        );
     }
     let view = document.element_handle("inspector-fields").unwrap();
     let records = acacia_ui::presentation_collection(

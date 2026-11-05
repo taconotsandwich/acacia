@@ -10,9 +10,9 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
     CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
     ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
+    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
@@ -30,7 +30,8 @@ impl EnvironmentGuard {
     fn install(worker: &Path) -> Self {
         let name = ExecutableRole::AcceptanceTest.environment_variable();
         let previous = std::env::var_os(name);
-        std::env::set_var(name, worker);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, worker) };
         Self { name, previous }
     }
 }
@@ -38,9 +39,11 @@ impl EnvironmentGuard {
 impl Drop for EnvironmentGuard {
     fn drop(&mut self) {
         if let Some(previous) = &self.previous {
-            std::env::set_var(self.name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(self.name, previous) };
         } else {
-            std::env::remove_var(self.name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(self.name) };
         }
     }
 }

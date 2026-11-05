@@ -1,15 +1,15 @@
 use std::{collections::BTreeSet, ffi::OsString};
 
 use super::{
-    CapabilityProbeRegistry, ExecutionTarget, HostCapabilityProbeCollectionError, RunnerCapability,
-    ANDROID_TOOLCHAIN_PROBE_ID, BARE_TOOLCHAIN_PROBE_ID, WEB_TOOLCHAIN_PROBE_ID,
+    ANDROID_TOOLCHAIN_PROBE_ID, BARE_TOOLCHAIN_PROBE_ID, CapabilityProbeRegistry, ExecutionTarget,
+    HostCapabilityProbeCollectionError, RunnerCapability, WEB_TOOLCHAIN_PROBE_ID,
 };
 use crate::contract::{
-    execution::{
-        preflight::preflight_runner_capability_values, CapabilityPreflightOutcome,
-        CapabilityPreflightReason, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
-    },
     ScenarioCapability,
+    execution::{
+        COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, CapabilityPreflightOutcome,
+        CapabilityPreflightReason, preflight::preflight_runner_capability_values,
+    },
 };
 
 const CONTAINMENT_REQUIREMENT: RunnerCapability = RunnerCapability {

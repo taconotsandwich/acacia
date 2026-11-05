@@ -411,9 +411,11 @@ mod tests {
     #[test]
     fn elf_file_and_table_values_are_bounded_at_exact_limits() {
         require_file_size(MAX_ELF_FILE_BYTES, "control").unwrap();
-        assert!(require_file_size(MAX_ELF_FILE_BYTES + 1, "control")
-            .unwrap_err()
-            .contains("ELF parser limit"));
+        assert!(
+            require_file_size(MAX_ELF_FILE_BYTES + 1, "control")
+                .unwrap_err()
+                .contains("ELF parser limit")
+        );
         require_count(MAX_ELF_SYMBOLS, MAX_ELF_SYMBOLS, "control", "symbol").unwrap();
         assert!(
             require_count(MAX_ELF_SYMBOLS + 1, MAX_ELF_SYMBOLS, "control", "symbol",)
@@ -427,14 +429,16 @@ mod tests {
             "section",
         )
         .unwrap();
-        assert!(require_table_bytes(
-            MAX_ELF_SECTION_BYTES + 1,
-            MAX_ELF_SECTION_BYTES,
-            "control",
-            "section",
-        )
-        .unwrap_err()
-        .contains("section is"));
+        assert!(
+            require_table_bytes(
+                MAX_ELF_SECTION_BYTES + 1,
+                MAX_ELF_SECTION_BYTES,
+                "control",
+                "section",
+            )
+            .unwrap_err()
+            .contains("section is")
+        );
     }
 
     #[test]
@@ -453,9 +457,11 @@ mod tests {
             56,
             u16::try_from(MAX_ELF_PROGRAM_HEADERS + 1).unwrap(),
         );
-        assert!(preflight_aarch64_elf(&over_limit, "control")
-            .unwrap_err()
-            .contains("program-header count 257"));
+        assert!(
+            preflight_aarch64_elf(&over_limit, "control")
+                .unwrap_err()
+                .contains("program-header count 257")
+        );
     }
 
     #[test]
@@ -474,8 +480,10 @@ mod tests {
             60,
             u16::try_from(MAX_ELF_SECTION_HEADERS + 1).unwrap(),
         );
-        assert!(preflight_aarch64_elf(&over_limit, "control")
-            .unwrap_err()
-            .contains("section-header count 8193"));
+        assert!(
+            preflight_aarch64_elf(&over_limit, "control")
+                .unwrap_err()
+                .contains("section-header count 8193")
+        );
     }
 }

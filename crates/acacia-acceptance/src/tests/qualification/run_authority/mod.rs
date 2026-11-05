@@ -4,13 +4,13 @@ use acacia_validation::{EvidenceDigest, GitCommit, RepositoryState};
 
 use super::*;
 use crate::{
+    AcceptanceEnvironment, AutomationMode,
     contract::TestAuthorityScenario,
     fixture_inventory_digest,
     qualification::test_support::{
-        automated, automated_report, automated_report_with_catalog_digest, fixtures,
-        reviewed_corpus, scenario, TempRepository, TEST_REVISION,
+        TEST_REVISION, TempRepository, automated, automated_report,
+        automated_report_with_catalog_digest, fixtures, reviewed_corpus, scenario,
     },
-    AcceptanceEnvironment, AutomationMode,
 };
 
 fn commit(digit: char) -> GitCommit {
@@ -102,9 +102,11 @@ fn target_validation_rejects_manual_and_unauthored_targets() {
     let reviewed = reviewed_corpus(&repository);
 
     let manual = ExecutionTarget::new(AutomationMode::Manual, AcceptanceEnvironment::Headless);
-    assert!(require_automated_authored_target(&reviewed, manual)
-        .unwrap_err()
-        .contains("requires an automated target"));
+    assert!(
+        require_automated_authored_target(&reviewed, manual)
+            .unwrap_err()
+            .contains("requires an automated target")
+    );
     assert!(
         require_automated_authored_target(&reviewed, automated(AcceptanceEnvironment::Gpu))
             .unwrap_err()
@@ -161,10 +163,11 @@ fn binding_rejects_target_or_closed_catalog_drift() {
         headless,
         EvidenceDigest::from_bytes(b"stale-closed-catalog"),
     );
-    assert!(seed
-        .bind(&stale)
-        .unwrap_err()
-        .contains("captured closed catalog"));
+    assert!(
+        seed.bind(&stale)
+            .unwrap_err()
+            .contains("captured closed catalog")
+    );
 }
 
 #[test]

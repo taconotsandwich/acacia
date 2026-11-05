@@ -17,9 +17,9 @@ use super::{
     lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
 };
 use crate::{
+    ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
     bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::capture::MAX_EXECUTABLE_BYTES, scenario::fixed_timestep_seconds,
-    ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
 };
 
 pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {

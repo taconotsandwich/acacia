@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::codec::{
-    decode_base64, decode_document, encode_base64, encode_document, CanonicalCodecError,
+    CanonicalCodecError, decode_base64, decode_document, encode_base64, encode_document,
 };
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]

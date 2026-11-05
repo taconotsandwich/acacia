@@ -2,8 +2,8 @@ use super::*;
 use acacia_core::Entity;
 use acacia_editor::state::{BuiltinTool, ToolId};
 use acacia_editor_host::managed_editor::{
-    presentation::EditorDeclarationSnapshot, CommandDeclaration, ExtensionProvider,
-    LoadedEditorDeclarations, ManagedEditorDeclarations, ShortcutDeclaration,
+    CommandDeclaration, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
+    ShortcutDeclaration, presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
 
@@ -46,9 +46,11 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     let before = thread.handle().read().snapshot.active_tool.clone();
     viewport::keys(&mut app, &[("KeyW", true), ("KeyW", false)]);
     assert_eq!(thread.handle().read().snapshot.active_tool, before);
-    assert!(notifications::toasts(&app, entity)
-        .iter()
-        .any(|toast| toast.0.contains("fixture.claim")));
+    assert!(
+        notifications::toasts(&app, entity)
+            .iter()
+            .any(|toast| toast.0.contains("fixture.claim"))
+    );
     viewport::keys(
         &mut app,
         &[
@@ -67,17 +69,19 @@ fn a_declared_letter_claims_its_key_without_blocking_another_tool_key() {
     frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
     app.update();
     viewport::keys(&mut app, &[("KeyW", true)]);
-    assert!(thread
-        .handle()
-        .with_services(|services| {
-            services
-                .viewport_input()
-                .borrow()
-                .fly_dir()
-                .length_squared()
-                == 0.0
-        })
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .viewport_input()
+                    .borrow()
+                    .fly_dir()
+                    .length_squared()
+                    == 0.0
+            })
+            .unwrap()
+    );
     viewport::keys(&mut app, &[("KeyW", false)]);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -98,10 +102,12 @@ fn camera_with_selection(app: &mut App, thread: &SessionThread, entity: Entity) 
     frames.begin_frame();
     frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
     app.update();
-    assert!(thread
-        .handle()
-        .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
+            .unwrap()
+    );
     node
 }
 
@@ -112,13 +118,17 @@ fn a_declared_escape_precedes_both_selection_scope_and_viewport_cancellation() {
     let node = camera_with_selection(&mut app, &thread, entity);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert_eq!(thread.handle().read().snapshot.selected_node_id, node);
-    assert!(thread
-        .handle()
-        .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
-        .unwrap());
-    assert!(notifications::toasts(&app, entity)
-        .iter()
-        .any(|toast| toast.0.contains("fixture.claim")));
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
+            .unwrap()
+    );
+    assert!(
+        notifications::toasts(&app, entity)
+            .iter()
+            .any(|toast| toast.0.contains("fixture.claim"))
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -129,15 +139,19 @@ fn builtin_selection_escape_precedes_viewport_cancellation() {
     camera_with_selection(&mut app, &thread, entity);
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
     assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
-    assert!(thread
-        .handle()
-        .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.viewport_input().borrow().drag_mode().is_some())
+            .unwrap()
+    );
     viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]);
-    assert!(thread
-        .handle()
-        .with_services(|services| services.viewport_input().borrow().drag_mode().is_none())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.viewport_input().borrow().drag_mode().is_none())
+            .unwrap()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

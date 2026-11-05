@@ -177,9 +177,11 @@ fn non_regular_fixture_entries_fail_closed() {
     populate_source_fixture(&source);
     let _listener = UnixListener::bind(source.path().join("fixture.socket")).unwrap();
     let error = FixtureWorkspace::copy_from(source.path()).unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("not a regular file or directory"));
+    assert!(
+        error
+            .to_string()
+            .contains("not a regular file or directory")
+    );
 }
 
 #[cfg(unix)]
@@ -522,9 +524,11 @@ fn fixture_identity_and_isolation_reject_permission_only_drift() {
     assert_ne!(after.content_digest, before.content_digest);
     let error = FixtureWorkspace::copy_from_identity(&before)
         .expect_err("permission-only drift must invalidate a captured identity");
-    assert!(error
-        .to_string()
-        .contains("does not match its resolved source identity"));
+    assert!(
+        error
+            .to_string()
+            .contains("does not match its resolved source identity")
+    );
 }
 
 #[test]
@@ -552,9 +556,11 @@ fn isolated_fixture_must_match_the_pre_run_identity() {
     fs::write(fixture.join("assets/data.bin"), [0, 1, 9, 0xff, 0x7f]).unwrap();
     let error = FixtureWorkspace::copy_from_identity(&identity)
         .expect_err("same-length source mutation must not reach the scenario");
-    assert!(error
-        .to_string()
-        .contains("does not match its resolved source identity"));
+    assert!(
+        error
+            .to_string()
+            .contains("does not match its resolved source identity")
+    );
 }
 
 #[cfg(unix)]

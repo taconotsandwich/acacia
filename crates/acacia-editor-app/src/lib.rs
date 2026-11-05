@@ -9,7 +9,7 @@ use std::time::Duration;
 use acacia_app::{App, FrameDemand};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::startup::paths;
-use acacia_runtime::application::{ApplicationPlugin, APPLICATION_PLUGINS};
+use acacia_runtime::application::{APPLICATION_PLUGINS, ApplicationPlugin};
 use acacia_runtime::{AppBootInfo, NativeScriptHost};
 
 mod arguments;

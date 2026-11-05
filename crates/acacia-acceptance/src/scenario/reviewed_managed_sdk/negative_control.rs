@@ -5,9 +5,9 @@ use crate::{
 };
 
 use super::{
-    exact_count, invocation_projection, qualify_executables, rejection_projection, ArchiveMutation,
-    ManagedSdkExecution, ManagedSdkFixture, ReviewedManagedSdkScenario, DOTNET_ROOT_PROJECTION,
-    EXECUTABLE_PROJECTION, REJECTION_PROJECTION,
+    ArchiveMutation, DOTNET_ROOT_PROJECTION, EXECUTABLE_PROJECTION, ManagedSdkExecution,
+    ManagedSdkFixture, REJECTION_PROJECTION, ReviewedManagedSdkScenario, exact_count,
+    invocation_projection, qualify_executables, rejection_projection,
 };
 use crate::scenario::ScenarioScope;
 
@@ -33,7 +33,7 @@ pub(super) fn record(
         _ => {
             return Err(format!(
                 "managed SDK negative control does not belong to {scenario:?}"
-            ))
+            ));
         }
     };
     scope.record_negative_control(

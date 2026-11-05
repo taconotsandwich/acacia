@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     collections::BTreeSet,
     process::{Command, Stdio},
@@ -228,7 +228,7 @@ impl AcceptanceWorld {
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
             Some(ReviewedCliObservation::Package(_)) => {
-                return Err("invalid-build Then observed a package result".to_owned())
+                return Err("invalid-build Then observed a package result".to_owned());
             }
             None => return Err("invalid-build Then ran before When".to_owned()),
         };
@@ -244,7 +244,7 @@ impl AcceptanceWorld {
         let observation = match self.reviewed_cli.observation.as_ref() {
             Some(ReviewedCliObservation::InvalidBuild(observation)) => observation,
             Some(ReviewedCliObservation::Package(_)) => {
-                return Err("invalid host-build Then observed a package result".to_owned())
+                return Err("invalid host-build Then observed a package result".to_owned());
             }
             None => return Err("invalid host-build Then ran before When".to_owned()),
         };
@@ -294,7 +294,7 @@ impl AcceptanceWorld {
             _ => {
                 return Err(format!(
                     "reviewed CLI assertion {assertion:?} does not belong to the active result"
-                ))
+                ));
             }
         };
         self.record_reviewed_cli_observations(observations)

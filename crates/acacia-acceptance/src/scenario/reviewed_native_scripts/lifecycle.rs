@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     fs::OpenOptions,
     io::Write as _,
@@ -17,10 +17,10 @@ use super::{
     fixture::trace_projection,
 };
 use crate::{
+    FixedTimestep, ScenarioFailure, ScenarioScope,
     bounded_file::read_bounded_nofollow_regular_file,
     scenario::native_worker_fixture::NativeWorkerFixtureIdentity,
     scenario::process_observation::{drain_worker_processes, wait_for_worker_exit},
-    FixedTimestep, ScenarioFailure, ScenarioScope,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(60);

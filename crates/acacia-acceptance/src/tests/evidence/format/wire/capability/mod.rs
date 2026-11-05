@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    CompleteDescendantContainmentFacts, ProcessContainmentBackend, ProcessContainmentGuarantee,
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
+    ProcessContainmentBackend, ProcessContainmentGuarantee,
 };
 
 #[test]

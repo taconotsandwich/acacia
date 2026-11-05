@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use acacia_node::{parse_node_file, read_node_file, NodeFile};
+use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use crate::{
-    project_complete_node_file, project_named_3d_node, project_world_roots, AcceptanceWorld,
-    FixtureIdentity, FixtureWorkspace, ObservationId, ObservedObservation, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimeWorldRootsProjection,
+    AcceptanceWorld, FixtureIdentity, FixtureWorkspace, ObservationId, ObservedObservation,
+    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimeWorldRootsProjection,
+    project_complete_node_file, project_named_3d_node, project_world_roots,
 };
 
 mod observations;

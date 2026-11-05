@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use super::{CargoMetadata, MetadataNodeDependency, MetadataPackage, FACADE_PACKAGE};
+use super::{CargoMetadata, FACADE_PACKAGE, MetadataNodeDependency, MetadataPackage};
 
 impl MetadataNodeDependency {
     fn is_compilation(&self) -> bool {

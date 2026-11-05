@@ -188,9 +188,11 @@ fn a_dragged_tab_keeps_its_drag_and_its_hover_fill_while_its_window_draws_the_av
         requests.last().map(|request| &request.action),
         Some(DockAction::FinishPanelDrag(position)) if *position == away
     ));
-    assert!(!requests
-        .iter()
-        .any(|request| matches!(request.action, DockAction::CancelPanelDrag)));
+    assert!(
+        !requests
+            .iter()
+            .any(|request| matches!(request.action, DockAction::CancelPanelDrag))
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

@@ -1,10 +1,10 @@
 use super::{
-    runtime::{ManagedRuntimeHarness, LIFECYCLE_SCRIPT_NAME, LIFECYCLE_SCRIPT_TYPE_ID},
+    runtime::{LIFECYCLE_SCRIPT_NAME, LIFECYCLE_SCRIPT_TYPE_ID, ManagedRuntimeHarness},
     worker::ManagedWorkerScenario,
 };
 use crate::scenario::reviewed_managed::{
-    publish_worker_result, worker_paths, ManagedWorkerArtifact, ManagedWorkerCase,
-    ManagedWorkerResult,
+    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult, publish_worker_result,
+    worker_paths,
 };
 
 const EXPECTED_TRACE: &[&str] = &[

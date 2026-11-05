@@ -10,11 +10,11 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
+    AcceptanceEnvironment, AcceptanceWorld, AutomationMode, CapabilityPreflightOutcome,
+    CapabilityProbeLease, ExecutionTarget, FeatureCorpusSnapshot, ProcessContainmentGuarantee,
+    ReviewedFeatureCorpus, ReviewedGpuAssertion, ScenarioExecutionId,
     collect_host_capability_probes, contract::runner_capability,
-    preflight_runner_capability_environment, AcceptanceEnvironment, AcceptanceWorld,
-    AutomationMode, CapabilityPreflightOutcome, CapabilityProbeLease, ExecutionTarget,
-    FeatureCorpusSnapshot, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
-    ReviewedGpuAssertion, ScenarioExecutionId,
+    preflight_runner_capability_environment,
 };
 
 struct EnvironmentGuard {
@@ -33,7 +33,8 @@ impl EnvironmentGuard {
             .iter()
             .map(|(name, value)| {
                 let prior = std::env::var_os(name);
-                std::env::set_var(name, value);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::set_var(name, value) };
                 (*name, prior)
             })
             .collect();
@@ -45,9 +46,11 @@ impl Drop for EnvironmentGuard {
     fn drop(&mut self) {
         for (name, previous) in self.previous.iter().rev() {
             if let Some(previous) = previous {
-                std::env::set_var(name, previous);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::set_var(name, previous) };
             } else {
-                std::env::remove_var(name);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::remove_var(name) };
             }
         }
     }

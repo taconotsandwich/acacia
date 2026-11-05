@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -15,14 +15,14 @@ use super::{
     },
     inventory::read_bounded_artifact_file,
     local_registry::LocalRegistry,
-    packages::{observe_component_diamond, DiamondPublication},
+    packages::{DiamondPublication, observe_component_diamond},
     process::{drain_worker_processes, read_bounded_regular_file, wait_for_worker_exit},
 };
 use crate::{
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
     executable_artifact::ExecutableFileIdentity,
     identify_fixture_source,
     scenario::{prepare_command_environment, set_controlled_command_path},
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
 };
 
 const FIXTURE_NAME: &str = "c11_package_registry";
@@ -409,9 +409,11 @@ mod tests {
     fn component_result_rejects_noncanonical_or_oversized_bytes() {
         let mut noncanonical = serde_json::to_vec(&artifact()).unwrap();
         noncanonical.push(b'\n');
-        assert!(decode_result(&noncanonical)
-            .unwrap_err()
-            .contains("not exact canonical JSON"));
+        assert!(
+            decode_result(&noncanonical)
+                .unwrap_err()
+                .contains("not exact canonical JSON")
+        );
 
         let oversized = vec![b' '; RESULT_LIMIT as usize + 1];
         assert!(decode_result(&oversized).unwrap_err().contains("outside"));

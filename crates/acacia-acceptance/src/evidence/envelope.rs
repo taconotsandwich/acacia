@@ -1,6 +1,6 @@
 use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 
-use super::{format::CanonicalWireDocument, AutomatedEvidenceReport};
+use super::{AutomatedEvidenceReport, format::CanonicalWireDocument};
 use crate::{ExecutionTarget, PlatformTarget};
 
 pub(crate) use super::format::{

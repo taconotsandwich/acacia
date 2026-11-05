@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::play::PlayComposition;
 use acacia_editor_host::managed_editor::ToolModifiers;
-use acacia_editor_host::viewport_input::{frame_selection, ViewportKeyAction};
+use acacia_editor_host::viewport_input::{ViewportKeyAction, frame_selection};
 use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, WindowTextEvent, Windows};
 
 impl Viewport {

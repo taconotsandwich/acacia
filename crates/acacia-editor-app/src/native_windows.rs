@@ -9,7 +9,7 @@ use acacia_editor_ui::dock::{DockAction, DockFrame, EditorDock};
 use acacia_scripting_core::PendingScriptFields;
 use acacia_ui::{UICanvas, UiDocumentStore};
 use acacia_window::{
-    WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, WindowDescriptor, WindowId, Windows,
 };
 
 mod actions;

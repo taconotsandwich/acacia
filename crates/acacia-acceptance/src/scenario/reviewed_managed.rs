@@ -16,7 +16,7 @@ use crate::{
 
 #[cfg(test)]
 pub(in crate::scenario) use abi::{
-    observe_managed_abi, qualify_managed_abi, ManagedAbiObservation, ManagedAbiViolation,
+    ManagedAbiObservation, ManagedAbiViolation, observe_managed_abi, qualify_managed_abi,
 };
 #[cfg(test)]
 pub(in crate::scenario) use artifact::{
@@ -27,11 +27,11 @@ pub(in crate::scenario) use artifact::{
 pub(in crate::scenario) use artifact::{
     ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
 };
-#[cfg(test)]
-pub(in crate::scenario) use protocol::{publish_worker_result, worker_paths, PRODUCER_FILES};
 pub(in crate::scenario) use protocol::{
-    read_strict_result, MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
+    MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
 };
+#[cfg(test)]
+pub(in crate::scenario) use protocol::{PRODUCER_FILES, publish_worker_result, worker_paths};
 
 const FIXTURE_NAME: &str = "managed_runtime";
 

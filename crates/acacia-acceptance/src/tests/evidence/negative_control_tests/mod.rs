@@ -4,8 +4,8 @@ use acacia_validation::{
 };
 
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
     ScenarioReviewStatus,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 use super::{

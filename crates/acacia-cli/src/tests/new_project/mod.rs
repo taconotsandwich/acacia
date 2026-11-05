@@ -82,18 +82,22 @@ fn template_2d_scaffolds_the_2d_flavored_package_set() {
     .unwrap();
 
     let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
-    assert!(manifest
-        .engine
-        .packages
-        .enabled
-        .iter()
-        .any(|id| id == "acacia-rendering2d"));
-    assert!(!manifest
-        .engine
-        .packages
-        .enabled
-        .iter()
-        .any(|id| id == "acacia-rendering3d"));
+    assert!(
+        manifest
+            .engine
+            .packages
+            .enabled
+            .iter()
+            .any(|id| id == "acacia-rendering2d")
+    );
+    assert!(
+        !manifest
+            .engine
+            .packages
+            .enabled
+            .iter()
+            .any(|id| id == "acacia-rendering3d")
+    );
 }
 
 #[test]

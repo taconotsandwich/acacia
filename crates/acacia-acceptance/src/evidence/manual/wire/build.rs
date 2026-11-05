@@ -5,13 +5,14 @@ use acacia_validation::{EvidenceDigest, RunIdentity};
 use crate::{FixtureIdentity, ScenarioExecutionId};
 
 use super::{
-    binding_digest, scenario_digest, ManualWireDocument, WireArtifact, WireBinding, WireCompletion,
+    ManualWireDocument, SCHEMA_ID, WireArtifact, WireBinding, WireCompletion,
     WireExecutionIdentity, WireFixture, WireFixtureFile, WireJudgmentCounts, WireManualJudgment,
     WireRecord, WireReview, WireReviewerIdentityBasis, WireRun, WireScenario,
-    WireScenarioAuthority, WireScenarioMetadata, WireSubject, WireTarget, SCHEMA_ID,
+    WireScenarioAuthority, WireScenarioMetadata, WireSubject, WireTarget, binding_digest,
+    scenario_digest,
 };
 use crate::evidence::manual::{
-    manual_subject_digest, ManualJudgment, ManualPayloadInput, ManualRunInput,
+    ManualJudgment, ManualPayloadInput, ManualRunInput, manual_subject_digest,
 };
 
 impl ManualWireDocument {

@@ -10,14 +10,15 @@ use std::{
 use acacia_validation::RepositoryState;
 
 use crate::{
-    resolve_scenario_fixtures, review_feature_corpus, AutomatedEvidenceEnvelope,
-    FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
+    AutomatedEvidenceEnvelope, FeatureCorpusSnapshot, FixtureIdentity, ReviewedFeatureCorpus,
+    resolve_scenario_fixtures, review_feature_corpus,
 };
 
 use super::{
-    invalid_input, qualify_acceptance_report, qualify_complete_acceptance_catalog,
-    require_nonempty, run_authority, AcceptanceEvidenceSubmission, AcceptanceQualification,
-    AcceptanceQualificationError, CompleteAcceptanceCatalogQualification, INVENTORY_DOCUMENT,
+    AcceptanceEvidenceSubmission, AcceptanceQualification, AcceptanceQualificationError,
+    CompleteAcceptanceCatalogQualification, INVENTORY_DOCUMENT, invalid_input,
+    qualify_acceptance_report, qualify_complete_acceptance_catalog, require_nonempty,
+    run_authority,
 };
 
 const LOCAL_FIXTURES_DOCUMENT: &str = "crates/acacia-acceptance/tests/fixtures";

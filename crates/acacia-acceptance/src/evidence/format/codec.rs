@@ -1,7 +1,7 @@
 use std::{fmt, str};
 
-use base64::{engine::general_purpose::STANDARD, DecodeError, Engine as _};
-use serde::{de::DeserializeOwned, Serialize};
+use base64::{DecodeError, Engine as _, engine::general_purpose::STANDARD};
+use serde::{Serialize, de::DeserializeOwned};
 
 #[derive(Debug)]
 pub(in crate::evidence) enum CanonicalCodecError {

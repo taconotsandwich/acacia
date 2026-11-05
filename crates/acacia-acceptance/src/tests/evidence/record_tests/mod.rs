@@ -3,19 +3,20 @@ use std::{collections::BTreeSet, num::NonZeroUsize, path::PathBuf};
 use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, OracleId};
 
 use super::{
+    ArtifactLogicalPath, ArtifactMediaType, AutomatedEvidenceReport, AutomatedRunFailure,
+    AutomatedScenarioEvidenceRecord, ObservationSetContract, ObservationValue, ScenarioArtifact,
+    ScenarioArtifactId, ScenarioArtifactSet, ScenarioAuthorityRecord, ScenarioOutcome,
+    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
     model_tests::unavailable_gpu_execution_decision,
     outcome::{CompletedScenarioEvidence, ScenarioOutcomeEvidence},
-    outcome_tests, ArtifactLogicalPath, ArtifactMediaType, AutomatedEvidenceReport,
-    AutomatedRunFailure, AutomatedScenarioEvidenceRecord, ObservationSetContract, ObservationValue,
-    ScenarioArtifact, ScenarioArtifactId, ScenarioArtifactSet, ScenarioAuthorityRecord,
-    ScenarioOutcome, ScenarioSkip, ScenarioStepKind, ScenarioStepPhase,
+    outcome_tests,
 };
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
-    fixture::fixture_content_digest,
     AcceptanceEnvironment, CapabilityExecutionDecision, ExecutionTarget, FixtureFileIdentity,
     FixtureIdentity, FixtureSourceKind, GherkinScenarioId, ScenarioCapability, ScenarioMetadata,
     ScenarioReviewStatus,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
+    fixture::fixture_content_digest,
 };
 
 const ARTIFACT_BYTES: &[u8] = b"\0record artifact\n\xff";

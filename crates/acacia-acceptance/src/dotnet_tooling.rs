@@ -16,7 +16,7 @@ use std::{
     process::Command,
 };
 
-use acacia_script_cs::hosting::hostfxr::{discover_hostfxr_in, HostfxrError};
+use acacia_script_cs::hosting::hostfxr::{HostfxrError, discover_hostfxr_in};
 
 /// Hostfxr belonging to an SDK the host `dotnet` reports, without consulting
 /// the ambient `DOTNET_ROOT`.

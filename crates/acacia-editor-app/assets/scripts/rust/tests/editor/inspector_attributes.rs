@@ -42,9 +42,11 @@ fn attributes_fixture(fields: Vec<FieldDescriptor>) -> (App, SessionThread, acac
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&node, "Health")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&node, "Health")
+                .is_success()
+        );
         session
     })
     .unwrap();

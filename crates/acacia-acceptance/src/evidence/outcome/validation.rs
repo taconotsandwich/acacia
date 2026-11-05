@@ -1,10 +1,10 @@
 use std::{collections::BTreeSet, path::Path};
 
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
-    scenario::fixed_timestep_seconds,
     AutomationMode, ClockControl, InstalledAdapterReport, InstalledClockControl,
     InstalledRandomnessControl, RandomnessControl, ScenarioMetadata, ScenarioReviewStatus,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy},
+    scenario::fixed_timestep_seconds,
 };
 
 use super::ScenarioOutcomeEvidenceError;

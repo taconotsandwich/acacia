@@ -2,7 +2,7 @@ use std::{io::Write, path::Path};
 
 use acacia_validation::acceptance_summary::AcceptanceSummary;
 
-use crate::{acceptance_catalog, review_feature_corpus, FeatureCorpusSnapshot};
+use crate::{FeatureCorpusSnapshot, acceptance_catalog, review_feature_corpus};
 
 const USAGE: &str = "usage: acacia-acceptance summary <out.json>";
 

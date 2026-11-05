@@ -7,14 +7,14 @@ use std::{
 };
 
 use super::{
-    fixed_timestep_seconds, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources, fixed_timestep_seconds,
 };
 use crate::executable_artifact::ExecutableFileIdentity;
 use crate::scenario::reviewed_platform_build::PlatformBuildWorkerOwnership;
 use crate::{
-    contract::runner_capability, scenario::ScenarioScope, CapabilityExecutionDecision,
-    CapabilityProbeLease, ClockControl, PlatformTarget, ScenarioAdapter, ScenarioCapability,
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, PlatformTarget,
+    ScenarioAdapter, ScenarioCapability, contract::runner_capability, scenario::ScenarioScope,
 };
 
 #[path = "platform_build/environment.rs"]
@@ -23,8 +23,8 @@ pub(in crate::scenario) mod environment;
 mod target_device;
 
 use environment::{prepare_command_environment, set_controlled_command_path};
-use target_device::configuration_from_lease;
 pub use target_device::TargetDeviceConfiguration;
+use target_device::configuration_from_lease;
 #[cfg(test)]
 use target_device::{
     TARGET_DEVICE_ID_ENV, TARGET_DEVICE_PROBE_ENV, TARGET_DEVICE_TARGET_ENV,

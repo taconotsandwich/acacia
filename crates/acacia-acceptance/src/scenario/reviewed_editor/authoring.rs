@@ -6,13 +6,13 @@ use acacia_editor::{
 use crate::ScenarioScope;
 
 use super::{
+    EditorAction,
     fixture::{CAMERA_ID, DISABLED_ROOT_ID, WORLD_ROOT_ID},
     projection::{
-        capture_session, created_projection, disabled_projection, enabled_projection,
-        initial_projection, qualify_canonical_generated_node_id, qualify_plain_success,
-        qualify_project_root, renamed_projection, selected_projection, SessionProjection,
+        SessionProjection, capture_session, created_projection, disabled_projection,
+        enabled_projection, initial_projection, qualify_canonical_generated_node_id,
+        qualify_plain_success, qualify_project_root, renamed_projection, selected_projection,
     },
-    EditorAction,
 };
 
 const WORLD_EDIT_HINTS: &[EditorRefreshHint] = &[
@@ -110,7 +110,7 @@ impl AuthoringState {
             Ok(initial) => {
                 return Err(format!(
                     "initial editor projection differs from review: {initial:?}"
-                ))
+                ));
             }
             Err(error) => return Err(error.clone()),
         }

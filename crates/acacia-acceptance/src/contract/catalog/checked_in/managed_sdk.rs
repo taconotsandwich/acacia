@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, text, ClockSpec, ControlSpec, ScenarioSpec};
+use super::{ClockSpec, ControlSpec, ScenarioSpec, count, entry, text};
 use crate::{AcceptanceEnvironment, ScenarioAdapter};
 
 const ADAPTERS: &[ScenarioAdapter] = &[ScenarioAdapter::CliProcess];
@@ -57,8 +57,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 mutation_id: "mutation.managed-sdk-provision.uses-poison-host",
                 observation_id: "managed-host.executable",
                 mutation: "replace the private cached executable with the poison PATH dotnet",
-                expected_detection:
-                    "the executable projection rejects a host outside the published SDK root",
+                expected_detection: "the executable projection rejects a host outside the published SDK root",
             }],
         }),
         entry(ScenarioSpec {
@@ -87,8 +86,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 mutation_id: "mutation.managed-sdk-rejection.publishes-untrusted-archive",
                 observation_id: "provisioning.rejection",
                 mutation: "replace the typed archive rejection with a published install",
-                expected_detection:
-                    "the rejection oracle rejects an accepted untrusted SDK archive",
+                expected_detection: "the rejection oracle rejects an accepted untrusted SDK archive",
             }],
         }),
         entry(ScenarioSpec {

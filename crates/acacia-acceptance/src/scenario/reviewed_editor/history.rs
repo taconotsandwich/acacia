@@ -5,8 +5,8 @@ use crate::ScenarioScope;
 use super::{
     fixture::CAMERA_ID,
     projection::{
-        capture_session, initial_projection, qualify_plain_success, qualify_project_root,
-        renamed_projection, undone_rename_projection, SessionProjection,
+        SessionProjection, capture_session, initial_projection, qualify_plain_success,
+        qualify_project_root, renamed_projection, undone_rename_projection,
     },
 };
 

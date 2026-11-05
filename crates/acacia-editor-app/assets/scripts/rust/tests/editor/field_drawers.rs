@@ -70,9 +70,11 @@ fn draw(rust: bool) {
         })
         .clone();
     assert_eq!(gui.value, "assets/editor/Turret.html");
-    assert!(!rows
-        .iter()
-        .any(|row| row.component == gui.component && row.field_key == "arc"));
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.component == gui.component && row.field_key == "arc")
+    );
     super::component_guis::click_document(&mut app, entity, &gui);
     thread
         .handle()

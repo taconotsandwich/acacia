@@ -1,5 +1,5 @@
 use super::{
-    preflight::{preflight_core_module, CoreWasmLimits, REVIEWED_CORE_WASM_LIMITS},
+    preflight::{CoreWasmLimits, REVIEWED_CORE_WASM_LIMITS, preflight_core_module},
     validate_bounded_core_wasm, validate_bounded_core_wasm_with_limits,
 };
 
@@ -117,9 +117,11 @@ fn shared_validator_returns_exact_exports_and_code_count() {
 #[test]
 fn non_core_and_post_wasm2_features_are_rejected() {
     let component = b"\0asm\x0d\0\x01\0";
-    assert!(validate_bounded_core_wasm(component)
-        .unwrap_err()
-        .contains("not an executable core version-1 module"));
+    assert!(
+        validate_bounded_core_wasm(component)
+            .unwrap_err()
+            .contains("not an executable core version-1 module")
+    );
 
     let tail_call = function_module(local_body(&[], &[0x12, 0, 0x0b]), None);
     assert!(validate_bounded_core_wasm(&tail_call).is_err());
@@ -132,9 +134,11 @@ fn injected_file_section_byte_and_section_count_limits_are_exact() {
     exact.max_file_bytes = empty.len();
     validate_bounded_core_wasm_with_limits(&empty, exact).unwrap();
     exact.max_file_bytes -= 1;
-    assert!(validate_bounded_core_wasm_with_limits(&empty, exact)
-        .unwrap_err()
-        .contains("module bytes"));
+    assert!(
+        validate_bounded_core_wasm_with_limits(&empty, exact)
+            .unwrap_err()
+            .contains("module bytes")
+    );
 
     let two_custom = core_module([(0, vec![0]), (0, vec![0])]);
     let mut exact = limits();
@@ -142,14 +146,18 @@ fn injected_file_section_byte_and_section_count_limits_are_exact() {
     exact.max_section_bytes = 1;
     preflight_core_module(&two_custom, exact).unwrap();
     exact.max_sections = 1;
-    assert!(preflight_core_module(&two_custom, exact)
-        .unwrap_err()
-        .contains("section count 2"));
+    assert!(
+        preflight_core_module(&two_custom, exact)
+            .unwrap_err()
+            .contains("section count 2")
+    );
     exact.max_sections = 2;
     exact.max_section_bytes = 0;
-    assert!(preflight_core_module(&two_custom, exact)
-        .unwrap_err()
-        .contains("section byte length 1"));
+    assert!(
+        preflight_core_module(&two_custom, exact)
+            .unwrap_err()
+            .contains("section byte length 1")
+    );
 }
 
 #[test]
@@ -200,13 +208,17 @@ fn signature_per_type_and_aggregate_limits_are_exact() {
     preflight_core_module(&exact_module, exact).unwrap();
 
     let too_many_params = core_module([(1, function_types(&[(3, 2)]))]);
-    assert!(preflight_core_module(&too_many_params, exact)
-        .unwrap_err()
-        .contains("function parameter count 3"));
+    assert!(
+        preflight_core_module(&too_many_params, exact)
+            .unwrap_err()
+            .contains("function parameter count 3")
+    );
     let too_many_results = core_module([(1, function_types(&[(2, 3)]))]);
-    assert!(preflight_core_module(&too_many_results, exact)
-        .unwrap_err()
-        .contains("function result count 3"));
+    assert!(
+        preflight_core_module(&too_many_results, exact)
+            .unwrap_err()
+            .contains("function result count 3")
+    );
 
     let aggregate_module = core_module([(1, function_types(&[(2, 2), (2, 2)]))]);
     exact.max_types = 2;
@@ -214,14 +226,18 @@ fn signature_per_type_and_aggregate_limits_are_exact() {
     exact.max_aggregate_results = 4;
     preflight_core_module(&aggregate_module, exact).unwrap();
     exact.max_aggregate_params = 3;
-    assert!(preflight_core_module(&aggregate_module, exact)
-        .unwrap_err()
-        .contains("aggregate parameters 4"));
+    assert!(
+        preflight_core_module(&aggregate_module, exact)
+            .unwrap_err()
+            .contains("aggregate parameters 4")
+    );
     exact.max_aggregate_params = 4;
     exact.max_aggregate_results = 3;
-    assert!(preflight_core_module(&aggregate_module, exact)
-        .unwrap_err()
-        .contains("aggregate results 4"));
+    assert!(
+        preflight_core_module(&aggregate_module, exact)
+            .unwrap_err()
+            .contains("aggregate results 4")
+    );
 }
 
 #[test]
@@ -260,17 +276,21 @@ fn element_item_per_segment_and_aggregate_limits_are_exact() {
     exact.max_aggregate_element_items = 2;
     preflight_core_module(&exact_module, exact).unwrap();
     let over_module = core_module([(9, function_elements(&[3]))]);
-    assert!(preflight_core_module(&over_module, exact)
-        .unwrap_err()
-        .contains("element item count 3"));
+    assert!(
+        preflight_core_module(&over_module, exact)
+            .unwrap_err()
+            .contains("element item count 3")
+    );
 
     let aggregate_module = core_module([(9, function_elements(&[2, 2]))]);
     exact.max_aggregate_element_items = 4;
     preflight_core_module(&aggregate_module, exact).unwrap();
     exact.max_aggregate_element_items = 3;
-    assert!(preflight_core_module(&aggregate_module, exact)
-        .unwrap_err()
-        .contains("aggregate element items 4"));
+    assert!(
+        preflight_core_module(&aggregate_module, exact)
+            .unwrap_err()
+            .contains("aggregate element items 4")
+    );
 
     let mut malicious = vec![1, 1, 0];
     push_var_u32(&mut malicious, u32::MAX);
@@ -291,18 +311,22 @@ fn code_body_byte_and_aggregate_limits_are_exact() {
     exact.max_aggregate_code_bytes = body.len();
     preflight_core_module(&module, exact).unwrap();
     exact.max_code_body_bytes -= 1;
-    assert!(preflight_core_module(&module, exact)
-        .unwrap_err()
-        .contains("function body byte length 2"));
+    assert!(
+        preflight_core_module(&module, exact)
+            .unwrap_err()
+            .contains("function body byte length 2")
+    );
 
     let aggregate_module = core_module([(10, code_section(&[body.clone(), body]))]);
     exact.max_code_body_bytes = 2;
     exact.max_aggregate_code_bytes = 4;
     preflight_core_module(&aggregate_module, exact).unwrap();
     exact.max_aggregate_code_bytes = 3;
-    assert!(preflight_core_module(&aggregate_module, exact)
-        .unwrap_err()
-        .contains("aggregate function body bytes 4"));
+    assert!(
+        preflight_core_module(&aggregate_module, exact)
+            .unwrap_err()
+            .contains("aggregate function body bytes 4")
+    );
 }
 
 #[test]
@@ -319,9 +343,11 @@ fn local_group_per_body_local_and_aggregate_limits_are_exact() {
     push_var_u32(&mut malicious_body, u32::MAX);
     malicious_body.push(0x0b);
     let malicious = core_module([(10, code_section(&[malicious_body]))]);
-    assert!(preflight_core_module(&malicious, exact)
-        .unwrap_err()
-        .contains("local declaration groups 4294967295"));
+    assert!(
+        preflight_core_module(&malicious, exact)
+            .unwrap_err()
+            .contains("local declaration groups 4294967295")
+    );
 
     let locals = local_body(&[(2, 0x7f)], &[0x0b]);
     let locals_module = core_module([(10, code_section(std::slice::from_ref(&locals)))]);
@@ -329,19 +355,23 @@ fn local_group_per_body_local_and_aggregate_limits_are_exact() {
     exact.max_aggregate_locals = 2;
     preflight_core_module(&locals_module, exact).unwrap();
     let too_many_locals = local_body(&[(3, 0x7f)], &[0x0b]);
-    assert!(preflight_core_module(
-        &core_module([(10, code_section(&[too_many_locals]))]),
-        exact,
-    )
-    .unwrap_err()
-    .contains("function locals 3"));
+    assert!(
+        preflight_core_module(
+            &core_module([(10, code_section(&[too_many_locals]))]),
+            exact,
+        )
+        .unwrap_err()
+        .contains("function locals 3")
+    );
 
     let aggregate = core_module([(10, code_section(&[locals.clone(), locals]))]);
     exact.max_aggregate_local_groups = 2;
     exact.max_aggregate_locals = 4;
     preflight_core_module(&aggregate, exact).unwrap();
     exact.max_aggregate_locals = 3;
-    assert!(preflight_core_module(&aggregate, exact)
-        .unwrap_err()
-        .contains("aggregate locals 4"));
+    assert!(
+        preflight_core_module(&aggregate, exact)
+            .unwrap_err()
+            .contains("aggregate locals 4")
+    );
 }

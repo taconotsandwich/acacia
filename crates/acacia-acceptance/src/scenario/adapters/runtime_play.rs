@@ -1,5 +1,5 @@
 use std::{
-    panic::{catch_unwind, AssertUnwindSafe},
+    panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
 };
 
@@ -11,8 +11,8 @@ use acacia_node::NodeFile;
 use acacia_paths::AcaciaPaths;
 
 use super::{
-    installation::fixed_timestep_seconds, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    installation::fixed_timestep_seconds,
 };
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 

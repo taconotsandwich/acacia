@@ -12,9 +12,9 @@ use acacia_window::{
 };
 
 use crate::{
+    EditorShell,
     authoring::EditorAuthoring,
     dock::{DockFrame, EditorDock},
-    EditorShell,
 };
 
 /// The panel with focus in one window. Keyboard focus moving into a panel
@@ -309,7 +309,7 @@ fn configure_entries(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_editor_host::managed_editor::{presentation::RegisteredWindowView, ShortcutChord};
+    use acacia_editor_host::managed_editor::{ShortcutChord, presentation::RegisteredWindowView};
 
     #[test]
     fn a_window_shortcut_applies_to_each_instance_of_its_declaration() {

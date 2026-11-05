@@ -137,16 +137,22 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
                 .count(),
             2
         );
-        assert!(targets
-            .iter()
-            .any(|target| target.asset == "paint-icon" && target.container == containers[0]));
-        assert!(targets
-            .iter()
-            .any(|target| target.asset == "assets/icons/loose.png"
-                && target.container == containers[1]));
-        assert!(targets
-            .iter()
-            .all(|target| target.project == temp.path().to_string_lossy()));
+        assert!(
+            targets
+                .iter()
+                .any(|target| target.asset == "paint-icon" && target.container == containers[0])
+        );
+        assert!(
+            targets
+                .iter()
+                .any(|target| target.asset == "assets/icons/loose.png"
+                    && target.container == containers[1])
+        );
+        assert!(
+            targets
+                .iter()
+                .all(|target| target.project == temp.path().to_string_lossy())
+        );
     }
     let point = hierarchy::center(&app, entity, containers[0]);
     click_at(&mut app, point);
@@ -192,12 +198,13 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     let button = item("declared-tool");
     drop(store);
     component_icons::assert_icon(&app, entity, icon, "shape-edit", 16.0);
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .all(|target| target.container != button));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .all(|target| target.container != button)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

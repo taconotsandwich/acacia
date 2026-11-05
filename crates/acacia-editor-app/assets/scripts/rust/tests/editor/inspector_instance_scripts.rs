@@ -125,11 +125,13 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     fields::scroll(&mut app, entity, index as f32 * 26.0);
     assert!(header.is_modified);
     let mark = fields::element(&app, entity, header, "field-modified");
-    assert!(acacia_ui::presentation_visible(
-        app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
-        mark
-    )
-    .unwrap());
+    assert!(
+        acacia_ui::presentation_visible(
+            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            mark
+        )
+        .unwrap()
+    );
     scroll_to(&mut app, &thread, entity, "speed");
     let point = inspector_actions::row_point(&app, entity, &edited, "field-revert");
     click_at(&mut app, point);
@@ -157,10 +159,12 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     click_at(&mut app, point);
     assert_eq!(row(&thread, "speed").value, "3.500");
     assert_eq!(row(&thread, "scores").value, "2");
-    assert!(!fields::panel(&thread)
-        .rows
-        .iter()
-        .any(|row| row.script && row.is_overridden));
+    assert!(
+        !fields::panel(&thread)
+            .rows
+            .iter()
+            .any(|row| row.script && row.is_overridden)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

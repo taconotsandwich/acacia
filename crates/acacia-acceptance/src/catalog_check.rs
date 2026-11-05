@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::{
-    qualify_published_acceptance_catalog, CompleteAcceptanceCatalogQualification,
-    PublishedAcceptanceCatalogArtifact,
+    CompleteAcceptanceCatalogQualification, PublishedAcceptanceCatalogArtifact,
+    qualify_published_acceptance_catalog,
 };
 
 const ACCEPTANCE_CATALOG_PATHS: [&str; 7] = [

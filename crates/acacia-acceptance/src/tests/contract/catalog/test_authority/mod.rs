@@ -13,6 +13,7 @@ use super::{
     ScenarioInputAuthority, ScenarioReviewStatus,
 };
 use crate::{
+    FeatureCorpusSnapshot, FixtureSourceKind,
     contract::{
         AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, RandomnessControl,
         ScenarioAdapter, ScenarioMetadata,
@@ -22,7 +23,6 @@ use crate::{
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
         ScenarioArtifactId,
     },
-    FeatureCorpusSnapshot, FixtureSourceKind,
 };
 
 impl ScenarioCatalog {
@@ -189,14 +189,16 @@ impl ScenarioCatalog {
                     evidence_id.clone(),
                     scenario.oracle_id(),
                     vec![observation_id.clone()],
-                    ObservationSetContract::new(vec![ObservationContract::new(
-                        observation_id,
-                        ObservationRequirement::Required,
-                        ObservationUnit::Unitless,
-                        ObservationExpectation::Exact(ObservationValue::Bool(true)),
-                        authority,
-                    )
-                    .expect("fixed test authority observation contract is valid")])
+                    ObservationSetContract::new(vec![
+                        ObservationContract::new(
+                            observation_id,
+                            ObservationRequirement::Required,
+                            ObservationUnit::Unitless,
+                            ObservationExpectation::Exact(ObservationValue::Bool(true)),
+                            authority,
+                        )
+                        .expect("fixed test authority observation contract is valid"),
+                    ])
                     .expect("fixed test authority observation set is valid"),
                     Vec::new(),
                 )

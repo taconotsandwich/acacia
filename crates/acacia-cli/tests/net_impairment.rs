@@ -30,10 +30,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use build::{assert_dependency_slices, build_cli, build_product, CargoLockSnapshot};
+use build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product};
 use process::ProcessGuard;
 use scenario::ProfileMeasurement;
-use support::{copy_dir_recursive, fixture_root, free_service_ports, workspace_root, Transport};
+use support::{Transport, copy_dir_recursive, fixture_root, free_service_ports, workspace_root};
 
 const CHILD_SENTINEL_ENV: &str = "ACACIA_NET_IMPAIRMENT_CHILD";
 const CHILD_PROFILE_ENV: &str = "ACACIA_NET_IMPAIRMENT_PROFILE";

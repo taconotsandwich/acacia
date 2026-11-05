@@ -1,8 +1,9 @@
 use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, OracleId};
 
-use crate::{contract::ScenarioEvidencePolicy, ScenarioReviewStatus};
+use crate::{ScenarioReviewStatus, contract::ScenarioEvidencePolicy};
 
 use super::{
+    ObservationVerdict, ScenarioFailureCategory,
     artifact::{
         ArtifactLogicalPath, ArtifactMediaType, ScenarioArtifact, ScenarioArtifactId,
         ScenarioArtifactSet,
@@ -14,7 +15,6 @@ use super::{
     },
     outcome::ScenarioOutcome,
     outcome_tests::{completed, derive, metadata, observation_id},
-    ObservationVerdict, ScenarioFailureCategory,
 };
 
 #[test]
@@ -82,10 +82,12 @@ fn typed_observations_are_rebound_to_the_terminal_artifact_set() {
     .unwrap();
     assert_eq!(detached.outcome(), ScenarioOutcome::Failed);
     assert!(detached.observations().is_empty());
-    assert!(detached
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::ObservationContract));
+    assert!(
+        detached
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::ObservationContract)
+    );
 }
 
 #[test]

@@ -7,14 +7,16 @@ use acacia_validation::{
 };
 
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
     AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, InstalledAdapterReport,
     InstalledClockControl, InstalledRandomnessControl, RandomnessControl, ScenarioAdapter,
     ScenarioCapability, ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
     ScenarioTeardownPhase, ScenarioTeardownReport,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 use super::{
+    HarnessContractCode, ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioStepKind,
+    ScenarioStepPhase,
     artifact::ScenarioArtifactSet,
     model_tests::{failed_gpu_execution_decision, unavailable_gpu_execution_decision},
     negative_control::{NegativeControlAttemptEvidence, NegativeControlEvidence},
@@ -27,8 +29,6 @@ use super::{
         CompletedScenarioEvidence, CompletedScenarioEvidenceTestInput, ScenarioOutcome,
         ScenarioOutcomeEvidence, ScenarioOutcomeEvidenceError,
     },
-    HarnessContractCode, ScenarioFailure, ScenarioFailureCategory, ScenarioSkip, ScenarioStepKind,
-    ScenarioStepPhase,
 };
 
 const WORKSPACE_ROOT: &str = "/tmp/acacia-outcome-evidence";
@@ -250,10 +250,12 @@ fn zero_observations_cannot_become_passed_evidence() {
     )
     .unwrap();
     assert_eq!(evidence.outcome(), ScenarioOutcome::Failed);
-    assert!(evidence
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::ObservationInventory));
+    assert!(
+        evidence
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::ObservationInventory)
+    );
 }
 
 #[test]
@@ -385,10 +387,12 @@ fn partial_observations_before_a_runtime_skip_do_not_become_a_false_failure() {
     )
     .unwrap();
     assert_eq!(mismatch.outcome(), ScenarioOutcome::Failed);
-    assert!(mismatch
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::ObservationMismatch));
+    assert!(
+        mismatch
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::ObservationMismatch)
+    );
 }
 
 #[test]
@@ -403,10 +407,12 @@ fn every_negative_control_must_be_present_and_caught_for_pass() {
     )
     .unwrap();
     assert_eq!(missing_outcome.outcome(), ScenarioOutcome::Failed);
-    assert!(missing_outcome
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::EvidenceInventory));
+    assert!(
+        missing_outcome
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::EvidenceInventory)
+    );
 
     let mut caught = completed(vec![typed_observation(&policy, true)]);
     caught

@@ -1,5 +1,5 @@
-use super::{browser, fs, json, output, run, staging, Command, Duration, Path, ProcessGuard};
-use acacia_browser_test_support::{serve_isolated, IsolatedServer};
+use super::{Command, Duration, Path, ProcessGuard, browser, fs, json, output, run, staging};
+use acacia_browser_test_support::{IsolatedServer, serve_isolated};
 use serde_json::Value;
 use std::{ffi::OsString, path::PathBuf, time::Instant};
 

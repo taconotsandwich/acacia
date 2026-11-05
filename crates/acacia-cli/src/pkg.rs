@@ -9,7 +9,7 @@ use acacia_pkg::git_version_provider::RegistryVersionProvider;
 use acacia_pkg::local_overrides::LocalOverrides;
 use acacia_pkg::lockfile::{Lockfile, LockfileEntry};
 use acacia_pkg::manifest::PackageManifest;
-use acacia_pkg::registry::{PackageRegistry, DEFAULT_REGISTRY_URL};
+use acacia_pkg::registry::{DEFAULT_REGISTRY_URL, PackageRegistry};
 use acacia_pkg::resolver::Resolver;
 use semver::Version;
 

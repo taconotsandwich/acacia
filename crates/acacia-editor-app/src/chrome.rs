@@ -1,7 +1,7 @@
 use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_window::{WindowCommands, WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowState};
 
 #[derive(Default)]
 struct DocumentChrome {

@@ -194,21 +194,22 @@ fn build_menu_opens_the_panel_and_build_failures_use_the_shared_error_state() {
     run_until_idle(&mut app);
     click(&mut app, entity, "build-player");
     let snapshot = thread.handle().read();
-    assert!(snapshot
-        .snapshot
-        .presentation
-        .build
-        .error
-        .contains("'web' is not enabled"));
+    assert!(
+        snapshot
+            .snapshot
+            .presentation
+            .build
+            .error
+            .contains("'web' is not enabled")
+    );
     assert!(!app.world.resource::<EditorWorkflow>().is_building);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(acacia_ui::presentation_text(
-        document,
-        document.element_handle("build-error").unwrap()
-    )
-    .unwrap()
-    .contains("'web' is not enabled"));
+    assert!(
+        acacia_ui::presentation_text(document, document.element_handle("build-error").unwrap())
+            .unwrap()
+            .contains("'web' is not enabled")
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -228,12 +229,11 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
     ));
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(acacia_ui::presentation_text(
-        document,
-        document.element_handle("build-error").unwrap()
-    )
-    .unwrap()
-    .contains("No platform build targets"));
+    assert!(
+        acacia_ui::presentation_text(document, document.element_handle("build-error").unwrap())
+            .unwrap()
+            .contains("No platform build targets")
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

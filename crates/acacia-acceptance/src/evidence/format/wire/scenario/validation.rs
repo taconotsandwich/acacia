@@ -9,18 +9,18 @@ use super::{
         failure::WireScenarioFailure,
         fixture::{WireArtifact, WireFixture},
         observation::{
-            validate_typed_observation_set, WireObservationVerdict, WireRawObservation,
-            WireValidatedObservation,
+            WireObservationVerdict, WireRawObservation, WireValidatedObservation,
+            validate_typed_observation_set,
         },
         scalar::{
-            canonical_relative_path, WireAdapter, WireAutomationMode, WireCapability,
-            WireDeclaredClock, WireDeclaredRandomness, WireReviewStatus, WireTarget,
+            WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock,
+            WireDeclaredRandomness, WireReviewStatus, WireTarget, canonical_relative_path,
         },
     },
-    teardown::{WireTeardown, WireTeardownNotStartedReason},
     WireDeclaredControls, WireExecutionIdentity, WireInstalledAdapter, WireInstalledClock,
     WireInstalledRandomness, WireScenarioAuthority, WireScenarioBody, WireScenarioExecution,
     WireScenarioMetadata, WireScenarioOutcome, WireScenarioSkip,
+    teardown::{WireTeardown, WireTeardownNotStartedReason},
 };
 
 mod authority;

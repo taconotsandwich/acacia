@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -16,26 +16,26 @@ use super::{
     inventory::capture_tree,
     local_registry::LocalRegistry,
     package_cache_oracle::{
-        inspect_cache_repositories_at_boundary, require_cache_boundary_absent,
-        reviewed_cache_repositories, CacheRepositoryProjection,
+        CacheRepositoryProjection, inspect_cache_repositories_at_boundary,
+        require_cache_boundary_absent, reviewed_cache_repositories,
     },
-    package_cli_checkout::{inspect_checkouts, reviewed_checkout_identities, CheckoutIdentity},
+    package_cli_checkout::{CheckoutIdentity, inspect_checkouts, reviewed_checkout_identities},
     package_cli_environment::ChildEnvironment,
     package_cli_registry::{seed_production_registry, validate_production_registry},
     package_oracle::{
-        capture_project_tree, validate_no_publication, validate_publication_delta,
-        ProjectTreeSnapshot,
+        ProjectTreeSnapshot, capture_project_tree, validate_no_publication,
+        validate_publication_delta,
     },
     process::{drain_worker_processes, wait_for_worker_exit},
 };
 use crate::{
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
     identify_fixture_source,
     scenario::reviewed_cli::package_model::{
-        cache_graph, read_lockfile, reviewed_diamond_lockfile, write_project_manifest,
-        ObservedLockfile, ReviewedLockfile,
+        ObservedLockfile, ReviewedLockfile, cache_graph, read_lockfile, reviewed_diamond_lockfile,
+        write_project_manifest,
     },
     scenario::{prepare_command_environment, set_controlled_command_path},
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
 };
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(60);
@@ -153,15 +153,19 @@ fn exact_cli_registry_cycle_reports_closed_path_without_project_publication() {
     );
     assert!(observation.lockfile.is_none());
     assert!(observation.reviewed_lockfile.is_none());
-    assert!(observation
-        .checkouts
-        .expect("cycle checkout absence must be structurally inspectable")
-        .is_empty());
+    assert!(
+        observation
+            .checkouts
+            .expect("cycle checkout absence must be structurally inspectable")
+            .is_empty()
+    );
     assert!(observation.reviewed_cache_repositories.is_empty());
-    assert!(observation
-        .cache_repositories
-        .expect("cycle rejection must not publish the scenario-owned Git cache boundary")
-        .is_empty());
+    assert!(
+        observation
+            .cache_repositories
+            .expect("cycle rejection must not publish the scenario-owned Git cache boundary")
+            .is_empty()
+    );
     assert_eq!(
         observation.stderr,
         "error: circular dependency detected: c11-cycle-a -> c11-cycle-b -> c11-cycle-a\n",
