@@ -19,6 +19,7 @@ use crate::import_watcher::{
 };
 use crate::logs::LogService;
 use crate::model_thumbnails::ModelThumbnails;
+use crate::navigation_bakes::NavigationBakes;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 use crate::thumbnails::ThumbnailCache;
@@ -31,6 +32,7 @@ struct BackgroundWorkState {
     builds: BuildService,
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     lighting: crate::lighting_bakes::LightingBakes,
+    navigation: NavigationBakes,
     import_watcher: Option<ImportWatcher>,
     script_refresh: ScriptRefresh,
     imported_asset_actions: ImportedAssetActionTracker,
@@ -67,6 +69,7 @@ impl BackgroundWorkCoordinator {
                 builds: BuildService::new(),
                 #[cfg(feature = "editor-package-acacia-rendering3d")]
                 lighting: crate::lighting_bakes::LightingBakes::default(),
+                navigation: NavigationBakes::default(),
                 import_watcher: build_import_watcher(session),
                 script_refresh: ScriptRefresh::new(session),
                 imported_asset_actions: ImportedAssetActionTracker::new(session.assets()),
@@ -97,6 +100,20 @@ impl BackgroundWorkCoordinator {
             .borrow()
             .as_ref()
             .is_some_and(|state| state.builds.is_building())
+    }
+
+    pub(crate) fn request_navmesh_bake(
+        &self,
+        session: &mut EditorSession,
+        bake: acacia_editor::host::NavBakeRequest,
+    ) -> Option<EditorJobId> {
+        let mut owner = self.state.borrow_mut();
+        Some(owner.as_mut()?.navigation.request(session, bake))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_navmesh_baker(&self, baker: crate::navigation_bakes::NavmeshBaker) {
+        self.state.borrow_mut().as_mut().unwrap().navigation = NavigationBakes::with_baker(baker);
     }
 
     /// Whether assets can be imported on a worker in this session.
@@ -319,6 +336,9 @@ impl BackgroundWorkCoordinator {
         if state.builds.cancel_job(session, job_id) {
             return vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console];
         }
+        if state.navigation.cancel(session, job_id) {
+            return vec![EditorRefreshHint::Jobs];
+        }
         if state
             .import_watcher
             .as_mut()
@@ -369,6 +389,9 @@ impl BackgroundWorkCoordinator {
             &mut update.refresh_hints,
             &state.lighting.tick(session, render),
         );
+        if state.navigation.tick(session) {
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Jobs]);
+        }
         update.builds = state.builds.poll(session);
         update.is_building = state.builds.is_building();
         state.script_refresh.observe(session, now);

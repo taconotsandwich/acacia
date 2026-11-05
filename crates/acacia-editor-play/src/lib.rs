@@ -85,7 +85,7 @@ pub use inspection::{
     InspectionSnapshot, InspectionUnavailable, PlaySessionId,
 };
 pub use nav_bake::{NavBakeParams, NavBakeReport};
-pub use play_child::PlayChild;
+pub use play_child::{PlayChild, bake_navmesh_in_new_child};
 pub use text_input::PlayTextInput;
 pub use world_diff::{
     PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView,

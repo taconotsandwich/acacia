@@ -191,6 +191,9 @@ fn dispatch_host(
         HostRoute::Assets(
             AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport,
         ) => services.import_asset_route(host, spec, request),
+        HostRoute::Authoring(AuthoringRoute::AuthoringNavigationBake) => {
+            services.bake_navmesh_route(request)
+        }
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),

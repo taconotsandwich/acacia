@@ -329,7 +329,7 @@ fn agent_session_bakes_navmesh_from_geometry() {
         "bake error: {}",
         responses[0]
     );
-    let value = &responses[0]["value"];
+    let value = &responses[0]["value"]["result"];
     let polygons = value["polygonCount"]
         .as_u64()
         .expect("polygonCount present");

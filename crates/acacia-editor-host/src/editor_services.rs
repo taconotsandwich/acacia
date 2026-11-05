@@ -27,6 +27,7 @@ mod build_pipeline;
 mod component_guis;
 mod extensions;
 mod native_plugins;
+mod navigation_bake;
 mod overlays;
 mod panel_providers;
 mod player_build;

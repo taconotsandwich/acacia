@@ -52,6 +52,8 @@ pub(crate) mod model_assets;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod model_thumbnails;
 #[cfg(feature = "editor-package-acacia-editor")]
+pub(crate) mod navigation_bakes;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;
 #[cfg(all(
     feature = "editor-package-acacia-editor",

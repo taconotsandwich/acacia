@@ -527,7 +527,7 @@ expression: value
           "type": "bool"
         }
       ],
-      "kind": "command+value",
+      "kind": "job",
       "refresh": [],
       "requirements": [
         "runtime-backend",
@@ -538,7 +538,7 @@ expression: value
           ]
         }
       ],
-      "result": "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
+      "result": "object { jobId: u64 | null, message: string, result?: { polygonCount, vertexCount, boundsMin, boundsMax } }",
       "surfaces": [
         "host"
       ]

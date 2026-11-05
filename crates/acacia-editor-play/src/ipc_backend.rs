@@ -133,8 +133,12 @@ impl IpcPlayBackend {
 
     /// Spawn the child named by [`CHILD_PATH_VAR`].
     pub fn from_env() -> Result<Self, PlayError> {
+        Self::from_env_with_timeout(REQUEST_TIMEOUT)
+    }
+
+    pub(crate) fn from_env_with_timeout(timeout: Duration) -> Result<Self, PlayError> {
         let child = configured_child(std::env::var_os(CHILD_PATH_VAR))?;
-        Self::spawn(&child)
+        Self::spawn_with_timeout(&child, timeout)
     }
 
     /// Speak the protocol over an already-open transport.

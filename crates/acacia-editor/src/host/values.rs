@@ -2,10 +2,6 @@
 mod assets;
 #[path = "values/commands.rs"]
 mod commands;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
 #[path = "values/navigation.rs"]
 mod navigation;
 #[path = "values/runtime.rs"]
@@ -20,11 +16,7 @@ pub(crate) use assets::{
     asset_preview_dimensions, read_editor_import_manifest,
 };
 pub use commands::command_response;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) use navigation::{f32_list_arg, nav_bake_report_value, optional_f32_arg, u32_list_arg};
+pub use navigation::{NavBakeRequest, nav_bake_message, nav_bake_report_value, nav_bake_request};
 pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{
     parse_script_change_policy, script_change_policy_label, script_reload_result_value,

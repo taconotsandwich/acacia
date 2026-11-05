@@ -5,11 +5,12 @@
 //! selected.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use acacia_node::{NodeData, NodeFile};
 use acacia_paths::install::{InstallLayout, Tool};
 
-use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
+use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
     InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams,
     NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
@@ -291,10 +292,28 @@ impl PlayModeBackend for PlayChild {
 /// child is the one the editor's install ships, or the one beside a cargo dev
 /// build of the editor.
 fn spawn_child() -> Result<IpcPlayBackend, PlayError> {
+    spawn_child_with_timeout(REQUEST_TIMEOUT)
+}
+
+fn spawn_child_with_timeout(timeout: Duration) -> Result<IpcPlayBackend, PlayError> {
     if std::env::var_os(CHILD_PATH_VAR).is_some() {
-        return IpcPlayBackend::from_env();
+        return IpcPlayBackend::from_env_with_timeout(timeout);
     }
-    IpcPlayBackend::spawn(&installed_child()?)
+    IpcPlayBackend::spawn_with_timeout(&installed_child()?, timeout)
+}
+
+/// How long a bake in a child of its own may take. A bake's length follows its
+/// geometry, so it gets far longer than the deadline that catches a hung session.
+const NAV_BAKE_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Bake in a child of its own, which a caller can wait on from another thread
+/// while a session and its child carry on.
+pub fn bake_navmesh_in_new_child(
+    vertices: &[f32],
+    indices: &[u32],
+    params: &NavBakeParams,
+) -> Result<NavBakeReport, PlayError> {
+    spawn_child_with_timeout(NAV_BAKE_TIMEOUT)?.bake_navmesh(vertices, indices, params)
 }
 
 /// The play child that ships with the running editor.

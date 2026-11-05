@@ -20,8 +20,8 @@ mod navigation;
 ///
 /// Probe baking and shader-graph compilation are pure functions of the
 /// request, so they are answered by the snapshot query module and this table
-/// only forwards to it. Navmesh baking runs against the live play backend and
-/// is therefore a `RouteKind::CommandValue` route.
+/// only forwards to it. A bare session bakes navmeshes against its play backend;
+/// a running one bakes them as jobs before the route gets here.
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
     route: AuthoringRoute,
