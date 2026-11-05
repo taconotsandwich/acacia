@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
 use objc2::rc::Retained;
-use objc2::{declare_class, mutability, ClassType, DeclaredClass};
-use objc2_foundation::{MainThreadMarker, NSObject, NSObjectProtocol};
+use objc2::{define_class, ClassType, MainThreadMarker, MainThreadOnly, Message};
+use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
     UICoordinateSpace, UIScene, UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView,
     UIWindow, UIWindowScene, UIWindowSceneDelegate, UIWindowSceneSessionRoleApplication,
@@ -54,35 +54,27 @@ fn set_active(scene: &UIScene, active: bool) {
     });
 }
 
-declare_class!(
+define_class!(
+    // SAFETY: NSObject has no subclassing requirements, and this class does not
+    // implement Drop.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "AcaciaSceneDelegate"]
     struct AcaciaSceneDelegate;
-
-    unsafe impl ClassType for AcaciaSceneDelegate {
-        type Super = NSObject;
-        type Mutability = mutability::MainThreadOnly;
-        const NAME: &'static str = "AcaciaSceneDelegate";
-    }
-
-    impl DeclaredClass for AcaciaSceneDelegate {
-        type Ivars = ();
-    }
 
     unsafe impl NSObjectProtocol for AcaciaSceneDelegate {}
 
     unsafe impl UISceneDelegate for AcaciaSceneDelegate {
-        #[method(scene:willConnectToSession:options:)]
+        #[unsafe(method(scene:willConnectToSession:options:))]
         fn connect(&self, scene: &UIScene, session: &UISceneSession, _options: &UISceneConnectionOptions) {
             // Only the primary application role is configured by the bundler.
             // Do not acquire an external-display scene or choose an arbitrary
             // element of UIApplication.connectedScenes.
-            let role = unsafe { session.role() };
+            let role = session.role();
             if &*role != unsafe { UIWindowSceneSessionRoleApplication } {
                 return;
             }
-            if !scene.isKindOfClass(UIWindowScene::class()) { return; }
-            // SAFETY: the public Objective-C class check above proves this is
-            // a UIWindowScene; the cast changes only the static Rust type.
-            let window_scene = unsafe { &*(scene as *const UIScene).cast::<UIWindowScene>() };
+            let Some(window_scene) = scene.downcast_ref::<UIWindowScene>() else { return; };
             HOST.with_borrow_mut(|host| {
                 if host.scene.is_some() {
                     if !matches_scene(host, scene) {
@@ -90,25 +82,25 @@ declare_class!(
                     }
                     return;
                 }
-                // SAFETY: UIKit owns this valid scene for the callback; retain
-                // it until its matching disconnect notification.
-                host.scene = unsafe { Retained::retain(window_scene as *const _ as *mut _) };
+                // UIKit owns this scene for the callback; retain it until its
+                // matching disconnect notification.
+                host.scene = Some(window_scene.retain());
                 host.generation = host.generation.checked_add(1).expect("scene generation exhausted");
                 host.active = false;
                 notify(host);
             });
         }
 
-        #[method(sceneDidBecomeActive:)]
+        #[unsafe(method(sceneDidBecomeActive:))]
         fn activated(&self, scene: &UIScene) { set_active(scene, true); }
 
-        #[method(sceneWillResignActive:)]
+        #[unsafe(method(sceneWillResignActive:))]
         fn deactivated(&self, scene: &UIScene) { set_active(scene, false); }
 
-        #[method(sceneDidEnterBackground:)]
+        #[unsafe(method(sceneDidEnterBackground:))]
         fn backgrounded(&self, scene: &UIScene) { set_active(scene, false); }
 
-        #[method(sceneDidDisconnect:)]
+        #[unsafe(method(sceneDidDisconnect:))]
         fn disconnected(&self, scene: &UIScene) {
             HOST.with_borrow_mut(|host| {
                 if matches_scene(host, scene) {
@@ -146,37 +138,33 @@ pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result
         .with_borrow(|host| host.scene.clone())
         .ok_or("no connected application scene")?;
     let native = native_window(window)?;
-    unsafe {
-        // An ordinary activation retains its window association and key
-        // status. Do not refocus every window while resuming its surface.
-        let attachment = super::WindowAttachment::for_scene(
-            native.windowScene().as_deref() == Some(&*scene),
-            make_key,
-        );
-        if attachment == super::WindowAttachment::Unchanged {
-            return Ok(());
-        }
-        native.setWindowScene(Some(&scene));
-        native.setFrame(scene.coordinateSpace().bounds());
-        if attachment == super::WindowAttachment::KeyAndVisible {
-            native.makeKeyAndVisible();
-        } else {
-            native.setHidden(false);
-        }
-        native.layoutIfNeeded();
-        if native.windowScene().as_deref() != Some(&*scene) {
-            return Err("UIKit did not attach the window to its application scene");
-        }
+    // An ordinary activation retains its window association and key
+    // status. Do not refocus every window while resuming its surface.
+    let attachment = super::WindowAttachment::for_scene(
+        native.windowScene().as_deref() == Some(&*scene),
+        make_key,
+    );
+    if attachment == super::WindowAttachment::Unchanged {
+        return Ok(());
+    }
+    native.setWindowScene(Some(&scene));
+    native.setFrame(scene.coordinateSpace().bounds());
+    if attachment == super::WindowAttachment::KeyAndVisible {
+        native.makeKeyAndVisible();
+    } else {
+        native.setHidden(false);
+    }
+    native.layoutIfNeeded();
+    if native.windowScene().as_deref() != Some(&*scene) {
+        return Err("UIKit did not attach the window to its application scene");
     }
     Ok(())
 }
 
 pub(in super::super) fn detach_window(window: &Window) -> Result<(), &'static str> {
     let native = native_window(window)?;
-    unsafe {
-        native.setHidden(true);
-        native.setWindowScene(None);
-    }
+    native.setHidden(true);
+    native.setWindowScene(None);
     Ok(())
 }
 
