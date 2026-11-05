@@ -66,6 +66,38 @@ fn a_montage_row_shows_its_blend_and_its_section_progress() {
     near(scene.reading().blending.montages[0].weight, 1.0);
 }
 
+/// A slot over the whole pose lerps it, so what the clips weigh says what the pose shows.
+#[test]
+fn a_montage_leaves_only_what_shows_through_of_the_pose_beneath_it() {
+    let mut scene = scene(true);
+    let (id, montage) = load(&mut scene);
+    let (idle, fall) = (scene.idle, scene.fall);
+    let weight = |scene: &Scene, clip: AssetId| -> f32 {
+        let reading = scene.reading();
+        let clips = reading.blending.clips.iter();
+        let of_clip = clips.filter(|contribution| contribution.clip == clip);
+        of_clip.map(|contribution| contribution.weight).sum()
+    };
+    scene.play(IDLE, 0.0);
+    scene.tick(2);
+    near(weight(&scene, idle), 1.0);
+
+    scene.animator().play_montage(&montage, id, options());
+    scene.tick(1);
+    near(weight(&scene, idle), 0.5);
+    near(weight(&scene, fall), 0.5);
+
+    scene.tick(2);
+    near(weight(&scene, idle), 0.0);
+    near(weight(&scene, fall), 1.0);
+
+    // Half of the one fading shows under half of the one replacing it.
+    scene.animator().play_montage(&montage, id, options());
+    scene.tick(1);
+    near(weight(&scene, idle), 0.25);
+    near(weight(&scene, fall), 0.75);
+}
+
 #[test]
 fn a_replaced_montage_reads_as_outgoing_with_its_weight() {
     let mut scene = scene(true);

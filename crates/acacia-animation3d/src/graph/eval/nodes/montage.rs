@@ -62,8 +62,15 @@ impl Evaluation<'_, '_, '_, '_> {
                     };
                     delta = blend_root_motion(delta, montage_delta, sample.weight);
                     let montage_clips = sampled.range.into_iter().collect();
+                    // Bones outside a mask keep the source, so only a slot over the whole pose
+                    // covers it.
+                    let beneath = if mask.is_some() {
+                        1.0
+                    } else {
+                        1.0 - sample.weight
+                    };
                     clips = combine_weighted_sampled_clips(
-                        &[(clips, 1.0), (montage_clips, sample.weight)],
+                        &[(clips, beneath), (montage_clips, sample.weight)],
                         false,
                     );
                 }
