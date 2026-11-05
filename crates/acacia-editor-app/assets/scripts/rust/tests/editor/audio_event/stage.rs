@@ -12,7 +12,7 @@ use acacia_app::App;
 use acacia_audio_editor::audio::{
     AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec,
     AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer,
-    AudioNotice, AudioPlugin, AudioState, AudioVoiceInspection, Quantization,
+    AudioNotice, AudioPlugin, AudioState, AudioVoiceInspection, Quantization, SnapshotData,
 };
 use acacia_audio_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
@@ -141,6 +141,22 @@ impl Stage {
 
     fn reference(&self, name: &str) -> String {
         format!("bank:{}/{name}", self.bank.0)
+    }
+
+    /// Put a snapshot in the bank, and say how a state names it.
+    pub(in crate::audio_authoring) fn snapshot(&self, name: &str, text: &str) -> String {
+        let snapshot = parse_valid(text, SnapshotData::validate).unwrap();
+        self.app
+            .world
+            .resource::<AudioState>()
+            .banks()
+            .insert(
+                self.bank,
+                name,
+                AudioBankAsset::Snapshot(AssetId::new(), Arc::new(snapshot)),
+            )
+            .unwrap();
+        self.reference(name)
     }
 
     /// Put a sound in the bank, and say how an event names it.

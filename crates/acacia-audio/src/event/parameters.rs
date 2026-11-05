@@ -166,17 +166,22 @@ impl AudioEvents {
         &mut self,
         audio: &crate::AudioState,
         mixer: &mut crate::AudioMixer,
-        resolve_snapshot: impl FnMut(
+        mut resolve_snapshot: impl FnMut(
             &str,
-        )
-            -> Result<acacia_loader::Handle<super::SnapshotData>, AudioError>,
+        ) -> Result<
+            acacia_loader::Handle<super::SnapshotData>,
+            AudioError,
+        >,
     ) {
         self.advance_owner_parameters();
         self.update_bus_bindings(mixer);
         let sample = audio.clock_handle().current_samples();
-        self.syncs
-            .state_groups
-            .update(sample, mixer, resolve_snapshot);
+        let banks = audio.banks().clone();
+        self.syncs.state_groups.update(sample, mixer, |path: &str| {
+            banks
+                .resolve(path)
+                .unwrap_or_else(|| resolve_snapshot(path))
+        });
     }
 }
 

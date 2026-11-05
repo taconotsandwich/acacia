@@ -6,31 +6,31 @@ use super::{DIAGNOSTICS, REDO, UNDO};
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, run_until_idle};
 
-const STATES: &str = "mixer-state-group-states";
-const TRANSITIONS: &str = "mixer-state-group-transitions";
-const STATE: &str = "mixer-state-group-state";
-const RENAME_TO: &str = "mixer-state-group-rename-to";
-const SNAPSHOT: &str = "mixer-state-group-snapshot";
+pub(super) const STATES: &str = "mixer-state-group-states";
+pub(super) const TRANSITIONS: &str = "mixer-state-group-transitions";
+pub(super) const STATE: &str = "mixer-state-group-state";
+pub(super) const RENAME_TO: &str = "mixer-state-group-rename-to";
+pub(super) const SNAPSHOT: &str = "mixer-state-group-snapshot";
 const FROM: &str = "mixer-state-group-from";
 const TO: &str = "mixer-state-group-to";
-const SECONDS: &str = "mixer-state-group-seconds";
-const SHAPE: &str = "mixer-state-group-shape";
+pub(super) const SECONDS: &str = "mixer-state-group-seconds";
+pub(super) const SHAPE: &str = "mixer-state-group-shape";
 const ADD: &str = "mixer-state-group-add";
 const REMOVE: &str = "mixer-state-group-remove";
-const RENAME: &str = "mixer-state-group-rename";
-const MAKE_DEFAULT: &str = "mixer-state-group-make-default";
-const MAP: &str = "mixer-state-group-map";
+pub(super) const RENAME: &str = "mixer-state-group-rename";
+pub(super) const MAKE_DEFAULT: &str = "mixer-state-group-make-default";
+pub(super) const MAP: &str = "mixer-state-group-map";
 const CLEAR_MAP: &str = "mixer-state-group-clear-map";
 const SET_TRANSITION: &str = "mixer-state-group-set-transition";
 const REMOVE_TRANSITION: &str = "mixer-state-group-remove-transition";
-const SET_DEFAULT_FADE: &str = "mixer-state-group-set-default-fade";
+pub(super) const SET_DEFAULT_FADE: &str = "mixer-state-group-set-default-fade";
 
-const GROUP_PATH: &str = "assets/audio/combat.acaciadata";
-const SNAPSHOT_PATH: &str = "assets/audio/underwater.acaciadata";
-const GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\nfuture_key = \"kept\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\n";
+pub(super) const GROUP_PATH: &str = "assets/audio/combat.acaciadata";
+pub(super) const SNAPSHOT_PATH: &str = "assets/audio/underwater.acaciadata";
+pub(super) const GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\nfuture_key = \"kept\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\n";
 const DANGLING: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\nsnapshot = \"project://assets/audio/gone.acaciadata\"\n";
 
-fn group_page(text: &'static str) -> Documents {
+pub(super) fn group_page(text: &'static str) -> Documents {
     let write = move |session: &mut acacia_editor::session::EditorSession| {
         let path = std::path::Path::new(session.project_path()).join(GROUP_PATH);
         std::fs::write(path, text).unwrap();
@@ -60,7 +60,7 @@ fn group_page(text: &'static str) -> Documents {
     editor
 }
 
-fn add_state(editor: &mut Documents, name: &str) {
+pub(super) fn add_state(editor: &mut Documents, name: &str) {
     editor.type_into(STATE, name);
     editor.click(ADD);
     let shown = format!("{name}: ");
@@ -69,7 +69,13 @@ fn add_state(editor: &mut Documents, name: &str) {
     });
 }
 
-fn set_transition(editor: &mut Documents, from: &str, to: &str, seconds: &str, shape: &str) {
+pub(super) fn set_transition(
+    editor: &mut Documents,
+    from: &str,
+    to: &str,
+    seconds: &str,
+    shape: &str,
+) {
     editor.type_into(FROM, from);
     editor.type_into(TO, to);
     editor.type_into(SECONDS, seconds);

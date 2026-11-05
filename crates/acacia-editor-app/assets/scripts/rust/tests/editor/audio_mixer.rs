@@ -12,6 +12,8 @@ mod hdr;
 mod output;
 #[path = "audio_mixer/played_concurrency.rs"]
 mod played_concurrency;
+#[path = "audio_mixer/played_state.rs"]
+mod played_state;
 #[path = "audio_mixer/rack.rs"]
 mod rack;
 #[path = "audio_mixer/routing.rs"]
