@@ -1014,6 +1014,7 @@ dependencies = [
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
+ "acacia-editor-protocol",
  "acacia-project",
  "libc",
  "tempfile",

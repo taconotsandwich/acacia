@@ -36,6 +36,11 @@ mod import_refresh;
 mod inspection;
 mod logs;
 mod native_plugins;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
+mod navmesh;
 mod package_parity;
 #[cfg(feature = "editor-package-acacia-rendering")]
 mod present;

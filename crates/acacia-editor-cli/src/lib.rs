@@ -5,9 +5,9 @@ pub mod error;
 
 pub use acacia_editor::project::EnvOverrides;
 pub use acacia_editor_host::managed_editor::enable_modifiable_assemblies;
-pub use editor::{InternalEditorAction, cmd_internal_editor};
+pub use editor::{InternalEditorAction, cmd_internal_editor, open_in_process};
 mod host;
 mod interface;
 pub use error::EditorCliError;
 pub use host::serve_headless;
-pub use interface::{cmd_editor, EditorAction};
+pub use interface::{EditorAction, cmd_editor};

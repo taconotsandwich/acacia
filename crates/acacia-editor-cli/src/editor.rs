@@ -23,15 +23,8 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::EditorCliError as CliError;
 
-mod inspect;
-
-use inspect::inspect_project;
-
 #[derive(Subcommand)]
 pub enum InternalEditorAction {
-    /// Open, play, step, snapshot, and stop a project without a window.
-    Inspect,
-
     /// Run a stateful session: read line-delimited JSON requests on stdin and
     /// write one compact JSON response per request on stdout, against a single
     /// long-lived editor host so mutations persist across requests.
@@ -88,7 +81,7 @@ fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorMa
 ///
 /// It takes an already resolved manifest rather than a project path so that the
 /// session thread's constructor -- which must be `Send` and cannot fail -- can
-/// own it and build the very same session the in-process verbs build.
+/// own it.
 pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSession {
     let mut session = EditorSession::new();
     session.set_component_manifest_resolver(resolve_component_manifest_for_project);
@@ -96,12 +89,10 @@ pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSessi
     session
 }
 
-/// Build the editor this process drives directly, install the play backend, and
-/// open `project` when one was named.
-///
-/// The stateless verbs use this. `session` and `replay` build the same session
-/// on a thread of its own instead, through [`SessionDriver::start`].
-fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSession), CliError> {
+/// Build an editor the caller drives directly, install the play backend, and open
+/// `project` when one was named. `session` and `replay` build the same session on
+/// a thread of its own instead, through [`SessionDriver::start`].
+pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSession), CliError> {
     let mut session = session_with_manifest(component_manifest_for_project(project)?);
     // Drive real headless play mode: load the current world document, step
     // frames, and read state back. The engine runs in the play child, exactly as
@@ -221,17 +212,6 @@ pub fn cmd_internal_editor(
             max_steps,
             max_payload_bytes,
         } => run_replay_action(project, &log, no_strict, max_steps, max_payload_bytes),
-        InternalEditorAction::Inspect => {
-            let (host, mut session) = open_in_process(project)?;
-            let project = project
-                .ok_or_else(|| CliError::Other("editor inspect requires --project".to_string()))?;
-            let node_count = inspect_project(&host, &mut session, project)?;
-            print_json(serde_json::json!({
-                "status": "ok",
-                "project": project.display().to_string(),
-                "nodes": node_count,
-            }))
-        }
     }
 }
 
