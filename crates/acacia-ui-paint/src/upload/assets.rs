@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_image::Texture;
 
-use super::resolvers::{ResolvedUiImage, UiImageResolveContext};
 use super::UiImageUploadInput;
+use super::resolvers::{ResolvedUiImage, UiImageResolveContext};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::instance::UiImageSource;
 

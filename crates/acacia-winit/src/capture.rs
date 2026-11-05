@@ -20,8 +20,8 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::{
-    BufferUsages, Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect,
-    TextureFormat, COPY_BYTES_PER_ROW_ALIGNMENT,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d,
+    TexelCopyBufferLayout, TextureAspect, TextureFormat,
 };
 
 #[derive(Debug, thiserror::Error)]

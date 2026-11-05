@@ -1,13 +1,13 @@
 //! The compositor's keymap labels each key, in the layout it has in effect.
 
-use std::ffi::{c_void, CStr};
+use std::ffi::{CStr, c_void};
 
 use xkbcommon_dl::xkb_keymap_format;
 
 use super::super::xkb::tests::keymap;
 use super::*;
 
-extern "C" {
+unsafe extern "C" {
     fn free(pointer: *mut c_void);
 }
 

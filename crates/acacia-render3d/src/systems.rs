@@ -1,14 +1,14 @@
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::RenderLayers;
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 
-use crate::camera3d::Camera3D;
 use crate::camera_selection3d::ExclusiveCamera3D;
+use crate::camera3d::Camera3D;
 use crate::components::MeshFilter3D;
-use crate::visibility::{bounding_sphere, VisibilityBitset3D};
+use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///

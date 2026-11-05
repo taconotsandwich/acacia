@@ -6,7 +6,7 @@ mod gpu;
 mod pipeline;
 
 pub use feature::{
-    depend_on_skinned_deformation, SkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY,
+    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation,
 };
 pub use gpu::SkinnedMeshGpuStore;
 pub use pipeline::SkinnedMeshDeformerGpu;

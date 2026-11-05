@@ -4,7 +4,7 @@ use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UiGradientDrawInstance, UiGradientGpuInstance, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL,
+    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
 };
 
 fn draw_instance(geometry: GradientGeometry, ramp_row: u32) -> UiGradientDrawInstance {

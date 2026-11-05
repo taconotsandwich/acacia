@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use acacia_render3d::shader_registry::VARIANT_SETS;
-use acacia_shader::{validate_variant_set, ComposedVariant};
+use acacia_shader::{ComposedVariant, validate_variant_set};
 
 fn defines(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|d| (*d).to_string()).collect()
@@ -31,9 +31,11 @@ fn every_registered_variant_validates() {
     let variants = compose_all();
     // Six gpu_cull variants plus the fixed skinned deformation shader.
     assert_eq!(variants.len(), 7);
-    assert!(variants
-        .iter()
-        .any(|variant| variant.set_name == "skinned_deform"));
+    assert!(
+        variants
+            .iter()
+            .any(|variant| variant.set_name == "skinned_deform")
+    );
 }
 
 #[test]
@@ -79,14 +81,16 @@ fn gpu_cull_define_sets_select_expected_entry_points() {
     let hiz = find(&["HAS_HIZ"]);
     assert!(hiz.wgsl.contains("fn cs_main"));
     assert!(hiz.wgsl.contains("fn hiz_cull"));
-    assert!(hiz
-        .wgsl
-        .contains("@group(0) @binding(4) var<storage, read> hiz_pyramid"));
+    assert!(
+        hiz.wgsl
+            .contains("@group(0) @binding(4) var<storage, read> hiz_pyramid")
+    );
 
     let mb = find(&["MULTI_BATCH"]);
-    assert!(mb
-        .wgsl
-        .contains("var<storage, read_write> indirect_args: array<DrawIndexedIndirectArgs>"));
+    assert!(
+        mb.wgsl
+            .contains("var<storage, read_write> indirect_args: array<DrawIndexedIndirectArgs>")
+    );
     let single_args = "var<storage, read_write> indirect_args: DrawIndexedIndirectArgs;";
     assert!(!mb.wgsl.contains(single_args));
     assert!(single.wgsl.contains(single_args));
@@ -96,14 +100,18 @@ fn gpu_cull_define_sets_select_expected_entry_points() {
     let phase1 = find(&["HAS_HIZ", "TWO_PHASE"]);
     assert!(phase1.wgsl.contains("fn cs_phase1"));
     assert!(!phase1.wgsl.contains("fn cs_main"));
-    assert!(phase1
-        .wgsl
-        .contains("@group(0) @binding(3) var<storage, read_write> rejected_indices"));
+    assert!(
+        phase1
+            .wgsl
+            .contains("@group(0) @binding(3) var<storage, read_write> rejected_indices")
+    );
 
     let phase2 = find(&["HAS_HIZ", "PHASE2"]);
     assert!(phase2.wgsl.contains("fn cs_phase2"));
     assert!(!phase2.wgsl.contains("fn cs_main"));
-    assert!(phase2
-        .wgsl
-        .contains("@group(0) @binding(2) var<storage, read> rejected_indices"));
+    assert!(
+        phase2
+            .wgsl
+            .contains("@group(0) @binding(2) var<storage, read> rejected_indices")
+    );
 }

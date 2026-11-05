@@ -13,11 +13,11 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use acacia_render::camera::ExposureMode;
 use acacia_render::settings::RenderPipelineSettings;
 
-use crate::camera3d::{shutter_frame_interval, Camera3D};
+use crate::camera3d::{Camera3D, shutter_frame_interval};
 
 mod zone;
 
-pub use zone::{camera3d_exposure_settings, ExposureOverride};
+pub use zone::{ExposureOverride, camera3d_exposure_settings};
 
 /// Bright outdoor daylight exposure, chosen to correctly render the default
 /// 100,000 lux directional light. Node files written before exposure existed
@@ -85,9 +85,11 @@ impl ExposureMetering {
 
 impl DescriptorField for ExposureMetering {
     fn descriptor_field_type() -> desc::FieldType {
-        desc::enum_field_type!(Self::ALL
-            .map(|metering| metering.name().to_string())
-            .to_vec())
+        desc::enum_field_type!(
+            Self::ALL
+                .map(|metering| metering.name().to_string())
+                .to_vec()
+        )
     }
 
     fn descriptor_default() -> Self {
@@ -272,10 +274,12 @@ impl DescriptorFieldGroup for ExposureSettings {
             desc::field_descriptor!(
                 format!("{field}Mode"),
                 format!("{_display} Mode"),
-                desc::enum_field_type!(std::iter::once(PROJECT_DEFAULT)
-                    .chain(ExposureMode::ALL.map(ExposureMode::name))
-                    .map(str::to_string)
-                    .collect()),
+                desc::enum_field_type!(
+                    std::iter::once(PROJECT_DEFAULT)
+                        .chain(ExposureMode::ALL.map(ExposureMode::name))
+                        .map(str::to_string)
+                        .collect()
+                ),
             ),
             number("Ev100", "EV100"),
             number("Compensation", "Compensation"),

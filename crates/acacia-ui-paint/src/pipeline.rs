@@ -14,7 +14,7 @@ mod planar;
 mod stencil;
 
 pub use formats::UiPipelines;
-pub use stencil::{UiStencilPipelines, UI_STENCIL_FORMAT};
+pub use stencil::{UI_STENCIL_FORMAT, UiStencilPipelines};
 
 pub struct UiPipelineRes {
     pub target_format: acacia_gpu::api::TextureFormat,

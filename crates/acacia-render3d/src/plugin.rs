@@ -10,15 +10,15 @@ use acacia_render::frame_target::FrameTarget;
 use acacia_render::plugin::RenderCorePlugin;
 use std::collections::HashSet;
 
-use crate::camera3d::{
-    camera3d_viewports_into, is_camera3d_target, Camera3D, CameraOverlayStack, Projection,
-};
 use crate::camera_serde::register_camera_descriptor;
+use crate::camera3d::{
+    Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, is_camera3d_target,
+};
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
-use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
-use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, LodIndex};
+use crate::instance_buffer::{InstanceBuffer, extract_instance_buffer_system};
+use crate::lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_select_system};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
@@ -26,7 +26,7 @@ use crate::node_descriptors::{
     register_skinned_mesh_renderer_descriptor,
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
-use crate::static_instances::{upload_static_instance_batches_system, StaticInstanceBatches};
+use crate::static_instances::{StaticInstanceBatches, upload_static_instance_batches_system};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
 use crate::visibility::VisibilityBitset3D;
 

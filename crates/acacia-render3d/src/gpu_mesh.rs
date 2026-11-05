@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
-    system::param::{EventReader, ResMut},
     Resource,
+    system::param::{EventReader, ResMut},
 };
 use acacia_gpu::{BufferHandle, BufferStore, GpuDevice};
 use acacia_loader::{AssetEvent, Handle, HandleState};

@@ -11,7 +11,7 @@
 //! every CI host -- including those without a usable GPU adapter.
 
 use acacia_render3d::{
-    dispatch_indirect_draws, should_use_multi_draw, IndirectDispatcher, INDIRECT_ARGS_STRIDE,
+    INDIRECT_ARGS_STRIDE, IndirectDispatcher, dispatch_indirect_draws, should_use_multi_draw,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

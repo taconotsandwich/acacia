@@ -1,5 +1,5 @@
 use super::*;
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat, SURFACE_VERTEX_STRIDE};
+use acacia_mesh::{BoundingBox, Mesh, SURFACE_VERTEX_STRIDE, VertexFormat};
 use glam::{Mat4, Vec3};
 
 fn read_f32(bytes: &[u8], offset: usize) -> f32 {

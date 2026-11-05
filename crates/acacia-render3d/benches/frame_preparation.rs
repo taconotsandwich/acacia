@@ -1,6 +1,6 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 use glam::Mat4;
 use std::hint::black_box;
 

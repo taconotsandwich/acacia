@@ -1,13 +1,13 @@
 use super::*;
 use acacia_app::SettingsProvider;
 use acacia_core::AssetId;
-use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::Active;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_node::{
-    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
 };
 use acacia_render::graph::RenderGraph;
 use acacia_render::settings::RenderPipelineSettings;
@@ -34,11 +34,12 @@ fn render_core_plugin_registers_render_pipeline_settings() {
     let _ = app.world.resource::<RenderPipelineSettings>();
     assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
     assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
-    assert!(app
-        .world
-        .component_registry()
-        .get(acacia_core::ComponentTypeId::of::<Camera3D>())
-        .is_none());
+    assert!(
+        app.world
+            .component_registry()
+            .get(acacia_core::ComponentTypeId::of::<Camera3D>())
+            .is_none()
+    );
     let registry = app.world.resource::<acacia_app::SettingsRegistry>();
     assert!(registry.get(RenderPipelineSettings::KEY).is_some());
 }
@@ -76,11 +77,12 @@ fn mesh_gpu_eviction_reuses_live_id_scratch() {
         .live_ids_scratch
         .capacity();
     assert!(capacity >= 48);
-    assert!(app
-        .world
-        .resource::<MeshGpuEvictionTick>()
-        .live_ids_scratch
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<MeshGpuEvictionTick>()
+            .live_ids_scratch
+            .is_empty()
+    );
 
     app.update();
     let tick = app.world.resource::<MeshGpuEvictionTick>();
@@ -208,33 +210,45 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .get_component::<MeshRenderer3D>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material);
-    assert!(loaded_app
-        .world
-        .query_one::<&MeshRenderer3D, Active, ()>(loaded)
-        .is_none());
-    assert!(loaded_app
-        .world
-        .query_one::<&PointLight3D, Active, ()>(loaded)
-        .is_none());
+    assert!(
+        loaded_app
+            .world
+            .query_one::<&MeshRenderer3D, Active, ()>(loaded)
+            .is_none()
+    );
+    assert!(
+        loaded_app
+            .world
+            .query_one::<&PointLight3D, Active, ()>(loaded)
+            .is_none()
+    );
     assert_eq!(loaded_renderer.sort_layer, 2);
     assert_eq!(loaded_renderer.sort_order, 7);
     assert!(!loaded_renderer.casts_shadows);
-    assert!(loaded_app
-        .world
-        .get_component::<BillboardRenderer>(loaded)
-        .is_some());
-    assert!(loaded_app
-        .world
-        .get_component::<DirectionalLight3D>(loaded)
-        .is_some());
-    assert!(loaded_app
-        .world
-        .get_component::<PointLight3D>(loaded)
-        .is_some());
-    assert!(loaded_app
-        .world
-        .get_component::<SpotLight3D>(loaded)
-        .is_some());
+    assert!(
+        loaded_app
+            .world
+            .get_component::<BillboardRenderer>(loaded)
+            .is_some()
+    );
+    assert!(
+        loaded_app
+            .world
+            .get_component::<DirectionalLight3D>(loaded)
+            .is_some()
+    );
+    assert!(
+        loaded_app
+            .world
+            .get_component::<PointLight3D>(loaded)
+            .is_some()
+    );
+    assert!(
+        loaded_app
+            .world
+            .get_component::<SpotLight3D>(loaded)
+            .is_some()
+    );
     let sun = loaded_app
         .world
         .get_component::<DirectionalLight3D>(loaded)

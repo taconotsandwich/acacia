@@ -84,8 +84,8 @@ mod macos {
     use super::*;
     use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem};
     use muda::{
-        accelerator::{Accelerator, Code, Modifiers},
         CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
+        accelerator::{Accelerator, Code, Modifiers},
     };
 
     #[derive(Default)]

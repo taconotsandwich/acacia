@@ -17,8 +17,8 @@
 use acacia_ecs::World;
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
-    dispatch_indirect_draws, DrawIndexedIndirectArgs, GpuCullFeature, IndirectDispatcher,
-    IndirectDrawBuffer, InstanceBuffer,
+    DrawIndexedIndirectArgs, GpuCullFeature, IndirectDispatcher, IndirectDrawBuffer,
+    InstanceBuffer, dispatch_indirect_draws,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

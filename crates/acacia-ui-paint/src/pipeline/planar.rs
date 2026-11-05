@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub struct UiPlanarPipelines {

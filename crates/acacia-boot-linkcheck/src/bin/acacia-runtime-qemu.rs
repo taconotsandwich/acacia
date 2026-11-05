@@ -8,11 +8,11 @@ extern crate acacia_boot_linkcheck;
 #[cfg(target_os = "none")]
 use core::arch::{asm, global_asm};
 
+use acacia_boot::ArenaAllocator;
 #[cfg(target_os = "none")]
 use acacia_boot::ffi::{
-    acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick, ACACIA_HOST_OK,
+    ACACIA_HOST_OK, acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick,
 };
-use acacia_boot::ArenaAllocator;
 
 #[cfg(target_os = "none")]
 const CONTENT_ADDRESS: usize = 0x4800_0000;

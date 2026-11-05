@@ -13,6 +13,7 @@ use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_text::GlyphAtlas;
 
+use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiCanvasDrawEntry, UiDrawList};
 use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
@@ -23,7 +24,6 @@ use crate::instance::{
 };
 use crate::layer::ui_layer_view_end;
 use crate::pipeline::{UiPipelineRes, UiPipelines};
-use crate::UiPixelGrid;
 
 mod assets;
 mod background;

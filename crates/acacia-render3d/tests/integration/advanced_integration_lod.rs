@@ -14,8 +14,8 @@ use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::visibility::VisibilityBitset3D;
-use acacia_render3d::{lod_screen_size, lod_select_system, LodConfig, LodCrossfade, LodIndex};
 use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{LodConfig, LodCrossfade, LodIndex, lod_screen_size, lod_select_system};
 use glam::{Quat, Vec3};
 
 const VIEWPORT_HEIGHT: f32 = 1080.0;

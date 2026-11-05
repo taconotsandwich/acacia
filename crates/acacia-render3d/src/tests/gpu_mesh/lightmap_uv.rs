@@ -58,9 +58,11 @@ fn lightmap_uvs_upload_in_the_canonical_surface_stream() {
     );
 
     let plain_data = plain.get().expect("loaded mesh").surface_vertices();
-    assert!(plain_data
-        .iter()
-        .all(|vertex| vertex.lightmap_uv == [0.0; 2]));
+    assert!(
+        plain_data
+            .iter()
+            .all(|vertex| vertex.lightmap_uv == [0.0; 2])
+    );
 
     assert!(store.remove(lit.id(), &mut buffers));
     assert!(

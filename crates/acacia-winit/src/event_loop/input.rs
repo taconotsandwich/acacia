@@ -6,7 +6,7 @@ use acacia_input_core::key_labels::KeyLabels;
 use acacia_input_core::provider::{
     ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent,
 };
-use acacia_input_core::raw::{touch::MAX_FINGERS, TextInputEvent, KEY_NAMES};
+use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use acacia_window::{
     WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,

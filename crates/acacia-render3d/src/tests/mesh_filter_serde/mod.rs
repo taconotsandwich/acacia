@@ -1,8 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 
 /// The `DescriptorId` and the `FieldId` of `MeshFilter3D`, spelled out.
 ///

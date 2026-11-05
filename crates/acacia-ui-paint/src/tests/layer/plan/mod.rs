@@ -6,11 +6,11 @@
 
 use super::*;
 
+use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
 use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{UiFilterOp, UiLayerEffect, UiMaskMode};
-use crate::UiPixelGrid;
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {
@@ -78,9 +78,11 @@ fn empty_layers_keep_their_entry_when_same_entity_text_sorts_first() {
     );
     assert_eq!(plans.len(), 2);
     assert!(plans.iter().all(|plan| plan.canvas == owner.id()));
-    assert!(plans
-        .iter()
-        .all(|plan| plan.bounds == [0.0, 0.0, 48.0, 48.0]));
+    assert!(
+        plans
+            .iter()
+            .all(|plan| plan.bounds == [0.0, 0.0, 48.0, 48.0])
+    );
     assert_eq!(
         ui_canvas_steps(&list.layers, &plans, 0..1, text.id()),
         vec![UiLayerStep::Batches(0..1)],
@@ -371,10 +373,11 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
     assert_eq!(plans[1].filters.len(), 2);
     for plan in &plans {
         assert!(plan.surface.0 <= 127 && plan.surface.1 <= 127);
-        assert!(plan
-            .raster_scale
-            .iter()
-            .all(|scale| *scale > 0.0 && *scale < 1.0));
+        assert!(
+            plan.raster_scale
+                .iter()
+                .all(|scale| *scale > 0.0 && *scale < 1.0)
+        );
         assert!(plan.view_matrix().iter().all(|value| value.is_finite()));
     }
     assert_eq!(

@@ -2,13 +2,13 @@
 //! it has in effect.
 
 use std::ffi::c_void;
-use std::ptr::{null_mut, NonNull};
+use std::ptr::{NonNull, null_mut};
 
 use acacia_input_core::key_labels::KeyLabels;
 use x11_dl::xlib_xcb::Xlib_xcb;
 use xkbcommon_dl::x11::{
-    xkb_x11_setup_xkb_extension_flags, xkbcommon_x11_option, XkbCommonX11,
-    XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION,
+    XKB_X11_MIN_MAJOR_XKB_VERSION, XKB_X11_MIN_MINOR_XKB_VERSION, XkbCommonX11,
+    xkb_x11_setup_xkb_extension_flags, xkbcommon_x11_option,
 };
 use xkbcommon_dl::xkb_keymap_compile_flags;
 

@@ -11,7 +11,7 @@
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UiGradientDrawInstance, UiGradientGpuInstance, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL,
+    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
 };
 
 /// Turn every gradient in a draw list into the instance its shader reads.

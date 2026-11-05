@@ -5,8 +5,8 @@ use acacia_gpu::GpuDevice;
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
-    GpuLight2D, LightBuffer2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL,
-    LIGHT_2D_TYPE_POINT, MAX_LIGHTS_2D,
+    GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT,
+    LightBuffer2D, MAX_LIGHTS_2D,
 };
 use crate::shadow::ShadowPreparedFrame;
 

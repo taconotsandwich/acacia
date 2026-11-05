@@ -20,7 +20,7 @@ mod shader;
 
 use runtime::{active_camera_frustum, hiz_mip_count_from_buffer};
 #[cfg(test)]
-use shader::{cull_shader_source_guards, cull_shader_source_with, CullPhase};
+use shader::{CullPhase, cull_shader_source_guards, cull_shader_source_with};
 #[cfg(test)]
 use shader::{two_phase_cull_phase1_source, two_phase_cull_phase2_source};
 

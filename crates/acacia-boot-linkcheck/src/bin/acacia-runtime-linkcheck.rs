@@ -5,11 +5,11 @@
 // this crate has to be in the link even though no path here names it.
 extern crate acacia_boot_linkcheck;
 
+use acacia_boot::ArenaAllocator;
 #[cfg(target_os = "none")]
 use acacia_boot::ffi::{
     acacia_host_exit_code, acacia_host_init, acacia_host_shutdown, acacia_host_tick,
 };
-use acacia_boot::ArenaAllocator;
 
 #[global_allocator]
 static HEAP: ArenaAllocator<262_144> = ArenaAllocator::new();

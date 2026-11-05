@@ -6,11 +6,11 @@
 //! the 2D sprite pipeline.
 
 use acacia_ecs::World;
-use acacia_gpu::api::BufferUsages;
 use acacia_gpu::StreamedBuffer;
+use acacia_gpu::api::BufferUsages;
+use acacia_render::RenderTargetSettings;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderTargetSettings;
 
 use crate::components::LightViewport2D;
 

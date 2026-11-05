@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::gradient::{UiGradientRamps, RAMP_WIDTH};
+use crate::gradient::{RAMP_WIDTH, UiGradientRamps};
 
 impl UiGpuBuffers {
     /// Make the rasterized gradient ramps resident, uploading them when the

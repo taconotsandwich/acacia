@@ -1,4 +1,4 @@
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 
 use crate::{UiPathVertex, UiPipelineRes};
 

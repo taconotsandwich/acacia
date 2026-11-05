@@ -1,8 +1,8 @@
 use super::*;
 
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton,
-    WindowPointerKind, WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowId, WindowInputFrames,
+    WindowMouseButton, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -519,13 +519,15 @@ fn device_motion_produces_mouse_delta_while_locked() {
     assert_eq!(event.control_path, "Mouse/Delta");
     assert_eq!(event.value, ActionValue::Vector2([3.5, -2.0]));
     assert!(adapt_device_motion(&motion, false).is_none());
-    assert!(adapt_device_motion(
-        &winit::event::DeviceEvent::MouseWheel {
-            delta: winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
-        },
-        true
-    )
-    .is_none());
+    assert!(
+        adapt_device_motion(
+            &winit::event::DeviceEvent::MouseWheel {
+                delta: winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
+            },
+            true
+        )
+        .is_none()
+    );
 }
 
 /// Raw motion has no window of its own. It goes to the window with focus, as

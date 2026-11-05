@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use objc2::rc::Retained;
-use objc2::{define_class, ClassType, MainThreadMarker, MainThreadOnly, Message};
+use objc2::{ClassType, MainThreadMarker, MainThreadOnly, Message, define_class};
 use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
     UICoordinateSpace, UIScene, UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView,

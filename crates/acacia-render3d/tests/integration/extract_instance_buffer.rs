@@ -9,8 +9,8 @@ use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render3d::{
-    extract_instance_buffer_system, InstanceBuffer, LodCrossfade, LodIndex, MaterialId,
-    MeshFilter3D, MeshRenderer3D, VisibilityBitset3D,
+    InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshFilter3D, MeshRenderer3D,
+    VisibilityBitset3D, extract_instance_buffer_system,
 };
 use glam::{Quat, Vec3};
 

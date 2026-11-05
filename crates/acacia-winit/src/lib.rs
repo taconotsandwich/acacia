@@ -9,14 +9,14 @@ pub mod plugin;
 mod pointer;
 mod window_input;
 
+pub use event_loop::WinitError;
 #[cfg(target_os = "android")]
 pub use event_loop::run_android;
 #[cfg(target_arch = "wasm32")]
 pub use event_loop::run_web;
-pub use event_loop::WinitError;
+pub use plugin::WinitPlugin;
 #[cfg(not(target_arch = "wasm32"))]
 pub use plugin::run_winit;
-pub use plugin::WinitPlugin;
 pub use pointer::capabilities as pointer_capabilities;
 #[cfg(target_os = "android")]
 pub use winit::platform::android::activity::AndroidApp;

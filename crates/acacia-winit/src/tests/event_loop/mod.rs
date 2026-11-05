@@ -480,8 +480,8 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     // Regression guard for the runner wiring: `prepare_app` must *add* the
     // winit provider, not replace the registry, or the gamepad provider that
     // `InputPlugin` registered (gilrs) is silently dropped.
-    use acacia_input_core::provider::MockProvider;
     use acacia_input_core::InputProviderRegistry;
+    use acacia_input_core::provider::MockProvider;
 
     let mut registry = InputProviderRegistry::new();
     let pad = DeviceInfo {
@@ -533,10 +533,12 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
 
     assert!(!input_enabled);
     assert!(queue.lock().expect("input queue lock poisoned").is_empty());
-    assert!(window_only_app
-        .world
-        .get_resource::<CursorState>()
-        .is_some());
+    assert!(
+        window_only_app
+            .world
+            .get_resource::<CursorState>()
+            .is_some()
+    );
 }
 
 #[test]

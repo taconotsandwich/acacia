@@ -1,6 +1,6 @@
 use super::*;
-use crate::upload::text::resolve_text_instances_into;
 use crate::UiRectInstance;
+use crate::upload::text::resolve_text_instances_into;
 
 fn label(scale: f32, transform: Option<[f32; 6]>) -> (UiDrawList, UiGpuUploadScratch) {
     let mut list = UiDrawList::new();

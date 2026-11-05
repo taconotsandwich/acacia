@@ -2,8 +2,8 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_zone::{
-    register_zone_override, Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile,
-    ZoneShape3D, ZoneValue,
+    Zone3D, ZoneBlend, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape3D, ZoneValue,
+    register_zone_override,
 };
 use glam::{Quat, Vec3};
 

@@ -6,7 +6,7 @@ use glam::Mat4;
 
 use crate::components::{MeshFilter3D, MeshRenderer3D};
 use crate::lod::{LodCrossfade, LodIndex};
-use crate::visibility::{bounding_sphere, VisibilityBitset3D};
+use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
