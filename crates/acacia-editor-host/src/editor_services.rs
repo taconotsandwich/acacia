@@ -49,6 +49,9 @@ pub struct EditorServiceInputs {
 }
 
 pub struct EditorServices {
+    pub(crate) agentic_events: RefCell<crate::agentic::Events>,
+    pub(crate) headless: bool,
+    pub(crate) agentic_stop: Cell<bool>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
@@ -98,6 +101,41 @@ pub struct EditorServices {
 }
 
 impl EditorServices {
+    pub fn stop_requested(&self) -> bool {
+        self.agentic_stop.get()
+    }
+    pub(crate) fn uses_managed_extensions(&self) -> bool {
+        self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
+    }
+
+    pub fn headless(session: EditorSession) -> Result<Self, String> {
+        let (_, logs) = acacia_console::LogCollector::channel();
+        let renderer = || {
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
+            {
+                ViewportRenderer::new_without_gpu(1, 1)
+            }
+            #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+            {
+                ViewportRenderer::new(1, 1)
+            }
+        };
+        let mut services = Self::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(session)),
+            managed_editor: Rc::default(),
+            dock: DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+            },
+            thumbnail_renderer: renderer(),
+            logs,
+        })?;
+        services.headless = true;
+        Ok(services)
+    }
+
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
@@ -126,6 +164,9 @@ impl EditorServices {
         let play_presentation =
             PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
+            agentic_events: RefCell::default(),
+            headless: false,
+            agentic_stop: Cell::new(false),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
             project_windows,
@@ -190,6 +231,9 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
+        self.agentic_events
+            .borrow_mut()
+            .sample(&self.session.borrow().snapshot());
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows

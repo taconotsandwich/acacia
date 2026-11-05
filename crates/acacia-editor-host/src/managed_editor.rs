@@ -329,7 +329,7 @@ pub fn call_asset_preview(call_json: &str) -> Result<serde_json::Value, ManagedE
 }
 
 /// Call a startup entry that takes one string and returns JSON.
-fn invoke_startup_json<T: serde::de::DeserializeOwned>(
+pub(crate) fn invoke_startup_json<T: serde::de::DeserializeOwned>(
     entry: &str,
     input: &str,
 ) -> Result<T, ManagedEditorInvokeError> {

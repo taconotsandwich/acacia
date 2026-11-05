@@ -33,8 +33,7 @@ impl ViewportRenderer {
         Self::new_with_optional_gpu(width, height, crate::viewport_world::shared_test_gpu())
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    /// Build without a device for tests that only need the authoring world.
+    /// Build a windowless authoring service without acquiring a GPU device.
     pub fn new_without_gpu(width: u32, height: u32) -> Self {
         Self::new_with_optional_gpu(width, height, None)
     }

@@ -13,7 +13,7 @@
 //! handler.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,6 +24,7 @@ use std::time::Duration;
 use acacia_editor::protocol::session_error_json;
 
 pub mod dispatch;
+mod registration;
 
 /// How often a connected-but-idle client is polled so the server stays responsive
 /// to a shutdown request (`ControlGuard::drop`) without losing partial input.
@@ -84,6 +85,7 @@ pub struct ControlGuard {
     socket_path: PathBuf,
     socket_identity: (u64, u64),
     thread: Option<JoinHandle<()>>,
+    registration: Option<JoinHandle<()>>,
 }
 
 impl Drop for ControlGuard {
@@ -98,6 +100,10 @@ impl Drop for ControlGuard {
                 && (metadata.dev(), metadata.ino()) == self.socket_identity
         }) {
             let _ = std::fs::remove_file(&self.socket_path);
+        }
+        if let Some(thread) = self.registration.take() {
+            thread.thread().unpark();
+            let _ = thread.join();
         }
     }
 }
@@ -127,6 +133,7 @@ where
 {
     prepare_socket(&socket_path)?;
     let listener = UnixListener::bind(&socket_path)?;
+    std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o600))?;
     listener.set_nonblocking(true)?;
     let metadata = std::fs::symlink_metadata(&socket_path)?;
     let socket_identity = (metadata.dev(), metadata.ino());
@@ -142,6 +149,7 @@ where
         socket_path,
         socket_identity,
         thread: Some(thread),
+        registration: None,
     })
 }
 
@@ -280,6 +288,11 @@ fn handle_connection<H>(
                 };
                 line.clear();
                 if let Some(mut reply) = reply {
+                    if reply.len() >= acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
+                        reply = session_error_json(
+                            "Editor response exceeds 16 MiB; narrow the query or output limit",
+                        );
+                    }
                     reply.push('\n');
                     if !write_response(&mut writer, reply.as_bytes(), stop) {
                         return;

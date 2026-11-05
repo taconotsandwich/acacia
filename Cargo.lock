@@ -1321,6 +1321,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
+ "acacia-scripting-tools",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-terrain",

@@ -141,6 +141,8 @@ pub mod file_selection;
 pub mod dock_windows;
 
 #[cfg(feature = "editor-package-acacia-editor")]
+mod agentic;
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod editor_services;
 
 #[cfg(feature = "editor-package-acacia-editor")]

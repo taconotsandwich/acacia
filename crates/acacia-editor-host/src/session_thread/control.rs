@@ -12,7 +12,7 @@ impl SessionHandle {
     /// such as a rendered frame included, runs on the session thread.
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
-        crate::control::spawn(path, move |line, stop| {
+        let mut control = crate::control::spawn(path, move |line, stop| {
             if let Some(reply) = handle.answer_snapshot_query(line) {
                 return reply;
             }
@@ -22,7 +22,19 @@ impl SessionHandle {
                 Duration::from_secs(10),
                 |request| handle.post_control(request),
             )
-        })
+        })?;
+        let response = self.dispatch(EditorHostRequest::new("agentic.session"));
+        if response.is_success() {
+            let handle = self.clone();
+            control.track_session(
+                serde_json::to_value(response.value).map_err(std::io::Error::other)?,
+                move || {
+                    let project = handle.read().snapshot.project_path.clone();
+                    (!project.is_empty()).then(|| PathBuf::from(project))
+                },
+            )?;
+        }
+        Ok(control)
     }
 
     /// The reply to `line` from the published snapshot, when it is a request

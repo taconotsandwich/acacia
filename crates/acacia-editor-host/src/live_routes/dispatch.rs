@@ -49,6 +49,20 @@ pub fn dispatch_request(
     metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> RequestOutcome {
+    if let Some(target) = &request.target {
+        if let Err(error) = crate::agentic::validate_target(services, target) {
+            return RequestOutcome {
+                response: EditorHostResponse::error(EditorHostErrorKind::State, error),
+                dock_changed: false,
+            };
+        }
+    }
+    if let Some(response) = crate::agentic::dispatch(services, metrics, request) {
+        return RequestOutcome {
+            response,
+            dock_changed: false,
+        };
+    }
     let mut dock_changed = false;
     let response =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(

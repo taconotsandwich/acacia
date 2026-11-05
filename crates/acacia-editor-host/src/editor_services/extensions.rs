@@ -338,10 +338,6 @@ impl EditorServices {
         self.stop_native_plugins();
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
     fn shutdown_managed_session(&self) {
         if let Err(error) = crate::managed_editor::shutdown_startup_session() {
             self.session
@@ -352,13 +348,6 @@ impl EditorServices {
                 ));
         }
     }
-
-    /// Without the managed editor packages there is no session to stop.
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    fn shutdown_managed_session(&self) {}
 }
 
 #[cfg(test)]

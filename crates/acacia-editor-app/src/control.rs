@@ -10,14 +10,30 @@ struct LiveControl(ControlGuard);
 impl Resource for LiveControl {}
 
 /// Open the control endpoint `socket` asks for. The default one is named after
-/// `project`, the project the editor started on.
+/// `project`, the project the editor started on. An editor that asks for none
+/// still opens one named after this process, so `acacia editor live` can find
+/// it; that one failing costs a warning, not the editor.
 pub fn install(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), String> {
+    let requested = socket.is_some();
+    let opened = open(app, socket, project);
+    match opened {
+        Err(error) if !requested => {
+            tracing::warn!(%error, "editor control endpoint unavailable");
+            Ok(())
+        }
+        opened => opened,
+    }
+}
+
+fn open(app: &mut App, socket: Option<ControlSocket>, project: &Path) -> Result<(), String> {
+    let runtime_dir = || {
+        ensure_runtime_dir()
+            .map_err(|error| format!("prepare the editor control endpoint: {error}"))
+    };
     let path = match socket {
-        None => return Ok(()),
+        None => runtime_dir()?.join(format!("acacia-editor-{}.sock", std::process::id())),
         Some(ControlSocket::At(path)) => path,
-        Some(ControlSocket::Default) => ensure_runtime_dir()
-            .map_err(|error| format!("prepare the editor control endpoint: {error}"))?
-            .join(editor_control_socket_name(project)),
+        Some(ControlSocket::Default) => runtime_dir()?.join(editor_control_socket_name(project)),
     };
     let transport = app
         .world
