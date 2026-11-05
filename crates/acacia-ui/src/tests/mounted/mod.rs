@@ -12,8 +12,8 @@ use acacia_ui_api::{UiElementId, UiStateId};
 use crate::tests::number_value;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    intern_custom_state, parse_stylesheet, MediaEnvironment, PseudoState, StyleContext,
-    StyleResolver,
+    MediaEnvironment, PseudoState, StyleContext, StyleResolver, intern_custom_state,
+    parse_stylesheet,
 };
 
 use super::*;
@@ -76,10 +76,12 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
         Some("authored")
     );
     assert!(second.view().presentation(panel).is_empty());
-    assert!(!second
-        .classes_at(panel)
-        .iter()
-        .any(|class| class == "active"));
+    assert!(
+        !second
+            .classes_at(panel)
+            .iter()
+            .any(|class| class == "active")
+    );
     assert!(second.custom_states_at(panel).is_empty());
     assert_eq!(second.value_at(panel, "data-open"), None);
 
@@ -90,12 +92,16 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
             .as_deref(),
         Some("authored")
     );
-    assert!(crate::tests::fixture_dom(&document).nodes[panel as usize]
-        .classes
-        .is_empty());
-    assert!(crate::tests::fixture_dom(&document).nodes[panel as usize]
-        .inline_style
-        .is_empty());
+    assert!(
+        crate::tests::fixture_dom(&document).nodes[panel as usize]
+            .classes
+            .is_empty()
+    );
+    assert!(
+        crate::tests::fixture_dom(&document).nodes[panel as usize]
+            .inline_style
+            .is_empty()
+    );
     assert_eq!(
         crate::tests::fixture_dom(&document)
             .node(panel)
@@ -160,16 +166,20 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
 
     // The compiler states the slots: an element with one text run writes that
     // run, an element authored empty holds its text itself.
-    assert!(state
-        .text_slot_of(label)
-        .expect("a lone text run is a slot")
-        .text
-        .is_some());
-    assert!(state
-        .text_slot_of(empty)
-        .expect("an element authored empty is a slot")
-        .text
-        .is_none());
+    assert!(
+        state
+            .text_slot_of(label)
+            .expect("a lone text run is a slot")
+            .text
+            .is_some()
+    );
+    assert!(
+        state
+            .text_slot_of(empty)
+            .expect("an element authored empty is a slot")
+            .text
+            .is_none()
+    );
 
     assert_eq!(state.write_text_at(label, "written"), Ok(true));
     assert_eq!(
@@ -291,9 +301,11 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
 
     assert!(state.write_custom_state_at(panel, expanded, true));
 
-    assert!(state.nodes[panel as usize]
-        .dirty
-        .contains(DirtyFlags::STYLE_DIRTY));
+    assert!(
+        state.nodes[panel as usize]
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY)
+    );
     assert!(
         state.nodes[label as usize]
             .dirty

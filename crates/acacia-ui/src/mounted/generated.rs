@@ -16,8 +16,8 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
-use acacia_ui_style::{damage_between, ComputedStyle, GeneratedContent, PseudoElement};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_style::{ComputedStyle, GeneratedContent, PseudoElement, damage_between};
 use acacia_ui_text::ShapedText;
 
 use super::MountedUiInstance;

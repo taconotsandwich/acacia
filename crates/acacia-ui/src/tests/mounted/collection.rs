@@ -4,9 +4,9 @@ use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
 use acacia_ui_layout::DirtyFlags;
 
 use crate::{
-    apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
     MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionRecord, UiHandleRefusal,
-    UiSelectionKey,
+    UiSelectionKey, apply_presentation_collection_diff, presentation_collection,
+    replace_presentation_collection,
 };
 
 const MARKUP: &str = r#"<html><head><ui-template name="row">

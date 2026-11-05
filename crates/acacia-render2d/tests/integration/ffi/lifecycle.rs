@@ -38,9 +38,11 @@ fn runtime_sprites_grow_beyond_authored_pool_and_remove_independently() {
             StatusCode::ComponentNotFound
         );
         assert!(world.is_alive(entity.into()));
-        assert!(world
-            .get_component::<SpriteRenderer>(entity.into())
-            .is_none());
+        assert!(
+            world
+                .get_component::<SpriteRenderer>(entity.into())
+                .is_none()
+        );
     }
     clear_world_ptr();
 }

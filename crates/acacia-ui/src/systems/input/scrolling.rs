@@ -31,7 +31,7 @@ use super::popup::PopupStack;
 use super::publish::push_scroll;
 use super::scroll;
 use super::scroll::wheel::Reach;
-use super::{control_kind, ControlKind, UiActionSource};
+use super::{ControlKind, UiActionSource, control_kind};
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
 /// canvas. A host comes after the canvases mounted in it, and publishes what

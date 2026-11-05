@@ -11,16 +11,15 @@
 
 use std::path::Path;
 
+use acacia_cloth::ClothData;
 use acacia_cloth::ffi::{
-    acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
+    DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
     acacia_cloth_set_coefficients, acacia_cloth_set_damping,
     acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
     acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
     acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
-    DOMAIN_FFI_EXPORTS,
 };
-use acacia_cloth::ClothData;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;

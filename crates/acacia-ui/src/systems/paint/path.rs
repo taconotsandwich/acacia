@@ -1,16 +1,16 @@
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_paint::UiPathVertex;
 use lyon_tessellation::{
-    path::{
-        math::{point, vector, Point, Vector},
-        Path,
-    },
     BuffersBuilder, LineCap, LineJoin, StrokeOptions, StrokeTessellator, StrokeVertex,
     VertexBuffers,
+    path::{
+        Path,
+        math::{Point, Vector, point, vector},
+    },
 };
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 
-use super::{linear_rgba, MountedDom, NodeGeometry};
+use super::{MountedDom, NodeGeometry, linear_rgba};
 
 pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
     let first = vertices.first()?.position;

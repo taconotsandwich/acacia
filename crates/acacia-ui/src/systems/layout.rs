@@ -6,7 +6,7 @@ use acacia_ui_text::FontSystem;
 use crate::containers;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
-use super::style::{media_for_canvas, UiMediaPreferences};
+use super::style::{UiMediaPreferences, media_for_canvas};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod collections;

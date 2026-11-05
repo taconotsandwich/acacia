@@ -1,8 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::generate::apply_pinning;
 use crate::ClothSkinningCoefficient;
+use crate::generate::apply_pinning;
 
 use super::common::{
     require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut,

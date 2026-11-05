@@ -25,14 +25,16 @@ fn atlas_upload_registration_initializes_normal_bindings() {
     let mut app = App::new();
     register_atlas_upload_system(&mut app);
     assert!(app.world.get_resource::<SpriteAtlasTextures>().is_some());
-    assert!(app
-        .world
-        .get_resource::<SpriteNormalMapBindings>()
-        .is_some());
-    assert!(app
-        .world
-        .get_resource::<SpriteAtlasUploadScratch>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<SpriteNormalMapBindings>()
+            .is_some()
+    );
+    assert!(
+        app.world
+            .get_resource::<SpriteAtlasUploadScratch>()
+            .is_some()
+    );
 }
 
 #[test]

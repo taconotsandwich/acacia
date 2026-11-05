@@ -8,7 +8,7 @@
 use acacia_ui_api::{UiElementId, UiPropertyId, UiStateId, UiStyleValue};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
-use acacia_ui_style::{descriptor, presentation_declaration, Declaration};
+use acacia_ui_style::{Declaration, descriptor, presentation_declaration};
 
 use super::{MountedUiInstance, UiHandleRefusal};
 

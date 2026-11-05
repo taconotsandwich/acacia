@@ -8,11 +8,11 @@
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "render")]
 use acacia_image::Texture;
+#[cfg(feature = "render")]
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::server::AssetServer;
-#[cfg(feature = "render")]
-use acacia_loader::Handle;
 use glam::Vec2;
 
 use crate::sprite_asset::{AtlasSpriteEntry, StoredTextureAtlas, TextureAtlas};

@@ -7,7 +7,7 @@ pub mod anti_aliasing;
 #[cfg(feature = "post3d")]
 pub mod atmosphere_apply;
 #[cfg(feature = "post3d")]
-pub use atmosphere_apply::{build_atmosphere_apply, AtmosphereApplyPipelines};
+pub use atmosphere_apply::{AtmosphereApplyPipelines, build_atmosphere_apply};
 mod authored_features;
 pub mod bloom;
 #[cfg(feature = "post3d")]
@@ -63,10 +63,10 @@ pub use depth_copy::DepthCopyFeature;
 pub use dof::{DepthOfFieldConfig, DepthOfFieldFeature};
 #[cfg(feature = "post3d")]
 pub use exposure::{
-    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
     ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, view_luminance,
 };
-pub use fullscreen::{install_fullscreen_pipelines, FullscreenPipelineRes};
+pub use fullscreen::{FullscreenPipelineRes, install_fullscreen_pipelines};
 #[cfg(feature = "post3d")]
 pub use hiz::{HiZBuildFeature, HiZConfig};
 #[cfg(feature = "post3d")]
@@ -77,7 +77,7 @@ pub use ssao::SsaoFeature;
 pub use ssao_config::SsaoConfig;
 #[cfg(feature = "post3d")]
 pub use ssao_temporal::{
-    reproject_to_prev_uv, unproject_to_world, Reprojection, SsaoTemporalState,
+    Reprojection, SsaoTemporalState, reproject_to_prev_uv, unproject_to_world,
 };
 #[cfg(feature = "post3d")]
 pub use ssr::SsrFeature;
@@ -87,14 +87,14 @@ pub use ssr_config::SsrConfig;
 pub use ssr_temporal::SsrTemporalState;
 #[cfg(feature = "post3d")]
 pub use temporal_aa::{
-    TemporalAaConfig, TemporalAaFeature, TemporalAaQuality, TEMPORAL_AA, TEMPORAL_HDR,
+    TEMPORAL_AA, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAaQuality,
 };
 pub use tonemap::{TonemapConfig, TonemapFeature};
 #[cfg(feature = "post3d")]
 pub use volumetric::VolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
-pub use zone::{register_zone_overrides, BloomOverride, ColorGradingOverride, TonemapOverride};
+pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride, register_zone_overrides};
 #[cfg(feature = "post3d")]
 pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 

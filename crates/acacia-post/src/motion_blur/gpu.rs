@@ -12,7 +12,7 @@ use acacia_gpu::{
 };
 use acacia_render::RenderResources;
 
-use super::{Pass, DEPTH, MOTION, NEIGHBOURS, REACTIVE, TILES};
+use super::{DEPTH, MOTION, NEIGHBOURS, Pass, REACTIVE, TILES};
 use crate::pipeline_cache::PostPipelineKey;
 use crate::temporal_aa::gpu::{depth_view, texture_view};
 use crate::uniforms::MotionBlurParamsGpu;

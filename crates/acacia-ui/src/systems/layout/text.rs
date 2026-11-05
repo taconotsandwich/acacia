@@ -6,10 +6,10 @@ use acacia_ui_style::{
     ComputedStyle, Direction as AuthoredDirection, FontStyle as AuthoredFontStyle, TextOverflow,
 };
 use acacia_ui_text::{
-    prepare_inline_fragments, BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment,
-    InlinePreparation, LineOverflow, ShapedText, TextAttributes, TextShaper,
+    BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
+    ShapedText, TextAttributes, TextShaper, prepare_inline_fragments,
 };
-use std::collections::{hash_map::Entry, HashMap};
+use std::collections::{HashMap, hash_map::Entry};
 
 /// Round a candidate width to the nearest pixel for measure-cache keying.
 /// 1px granularity keeps the cache small while staying visually exact (sub-pixel

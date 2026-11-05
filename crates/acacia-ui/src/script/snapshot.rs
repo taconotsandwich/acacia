@@ -7,7 +7,7 @@ use acacia_ui_api::{
     UiDocumentInstanceId, UiElementId, UiElementSnapshot, UiOptionElementId,
 };
 
-use super::arena::{arena_slice, UiMessageArena};
+use super::arena::{UiMessageArena, arena_slice};
 use super::project::UiMountMark;
 
 /// One mounted document instance's published state.

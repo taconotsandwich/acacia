@@ -16,11 +16,12 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     let entity = app.world.spawn();
     app.world.add_component(entity, TextRenderer::default());
     frame(&mut app.world);
-    assert!(app
-        .world
-        .resource::<UiWorldSpaceDrawList>()
-        .entries
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<UiWorldSpaceDrawList>()
+            .entries
+            .is_empty()
+    );
     {
         let renderer = app.world.get_component_mut::<TextRenderer>(entity).unwrap();
         renderer.text = "120".into();
@@ -28,12 +29,13 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     }
     frame(&mut app.world);
     assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 3);
-    assert!(app
-        .world
-        .resource::<UiDrawList>()
-        .text_instances
-        .iter()
-        .all(|glyph| glyph.color == [1.0, 0.0, 0.0, 0.5]));
+    assert!(
+        app.world
+            .resource::<UiDrawList>()
+            .text_instances
+            .iter()
+            .all(|glyph| glyph.color == [1.0, 0.0, 0.0, 0.5])
+    );
     app.world
         .get_component_mut::<TextRenderer>(entity)
         .unwrap()
@@ -54,11 +56,12 @@ fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal(
     assert!(app.world.resource::<UiDrawList>().text_instances.is_empty());
     app.world.remove_component::<TextRenderer>(entity);
     frame(&mut app.world);
-    assert!(app
-        .world
-        .resource::<UiWorldSpaceDrawList>()
-        .entries
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<UiWorldSpaceDrawList>()
+            .entries
+            .is_empty()
+    );
 }
 
 #[test]
@@ -111,11 +114,12 @@ fn assigned_font_is_registered_through_the_same_ui_font_store() {
         },
     );
     frame(&mut app.world);
-    assert!(app
-        .world
-        .resource::<crate::canvas_state::UiFontAssets>()
-        .registered
-        .contains_key(&font_id));
+    assert!(
+        app.world
+            .resource::<crate::canvas_state::UiFontAssets>()
+            .registered
+            .contains_key(&font_id)
+    );
     assert!(!app.world.resource::<UiDrawList>().text_instances.is_empty());
 }
 
@@ -185,24 +189,30 @@ fn authoring_round_trip_and_invalid_settings_share_component_validation() {
     let decoded: TextRenderer = acacia_binary::from_value(value).unwrap();
     assert_eq!(decoded, original);
     assert!(decoded.validate().is_ok());
-    assert!(TextRenderer {
-        pixels_per_unit: 0.0,
-        ..Default::default()
-    }
-    .validate()
-    .is_err());
-    assert!(TextRenderer {
-        font_size: f32::NAN,
-        ..Default::default()
-    }
-    .validate()
-    .is_err());
-    assert!(TextRenderer {
-        max_width: -1.0,
-        ..Default::default()
-    }
-    .validate()
-    .is_err());
+    assert!(
+        TextRenderer {
+            pixels_per_unit: 0.0,
+            ..Default::default()
+        }
+        .validate()
+        .is_err()
+    );
+    assert!(
+        TextRenderer {
+            font_size: f32::NAN,
+            ..Default::default()
+        }
+        .validate()
+        .is_err()
+    );
+    assert!(
+        TextRenderer {
+            max_width: -1.0,
+            ..Default::default()
+        }
+        .validate()
+        .is_err()
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use super::{address, invalid, model::*, UiSnapshotError, SCHEMA};
+use super::{SCHEMA, UiSnapshotError, address, invalid, model::*};
 use crate::{MountedUiInstance, UiFocusModality, UiPopupAnchor};
 
 pub(super) fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {

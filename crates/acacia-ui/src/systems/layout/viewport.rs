@@ -12,7 +12,7 @@ use acacia_ui_paint::{
     UiCameraViewport, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
 };
 use acacia_ui_style::SafeArea;
-use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::mounted::MountedUiInstance;

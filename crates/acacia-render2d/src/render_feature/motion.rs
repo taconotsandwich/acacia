@@ -19,7 +19,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
 use crate::instance::SpriteInstance;
 use crate::pipeline::{
-    compile_sprite_shader, create_sprite_pipeline, SpritePipelineDescriptor, SpriteTargetSpace,
+    SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_shader, create_sprite_pipeline,
 };
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;

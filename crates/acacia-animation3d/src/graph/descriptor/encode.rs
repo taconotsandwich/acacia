@@ -5,10 +5,10 @@ use crate::graph::node::{ChainIKSolver, FBIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
-    AnimationCompareOp, AnimationConditionDescriptor, AnimationGraphDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationTransitionDescriptor,
-    AnimationTransitionSourceDescriptor, ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC,
+    ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC, AnimationCompareOp,
+    AnimationConditionDescriptor, AnimationGraphDescriptor, AnimationNodeDescriptor,
+    AnimationNodeId, AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
+    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
 };
 
 struct GraphWriter {

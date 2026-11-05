@@ -1,8 +1,8 @@
 use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::graph::node::{
-    FootPlacementConfig, LookAtConfig, MirrorAxis, MirrorMapping, MotionMatchConfig,
-    LOOK_AT_BONE_STATE_BYTES,
+    FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
+    MotionMatchConfig,
 };
 #[cfg(feature = "physics")]
 use crate::ik;
@@ -10,8 +10,8 @@ use crate::motion_matching::database::{MotionDatabase, PoseFeature, TrajectoryFe
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 
-use super::state_blob::{read_f32, write_f32};
 use super::EvalContext;
+use super::state_blob::{read_f32, write_f32};
 
 const LOOK_AT_SETTLE_ROTATION_DISTANCE_SQUARED: f32 = 1e-8;
 

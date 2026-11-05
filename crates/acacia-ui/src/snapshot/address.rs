@@ -1,8 +1,8 @@
-use crate::mounted::keyed_focus::CollectionFocus;
 use crate::MountedUiInstance;
+use crate::mounted::keyed_focus::CollectionFocus;
 use acacia_ui_core::compiled::CompiledNodeId;
 
-use super::{invalid, model::Address, UiSnapshotError};
+use super::{UiSnapshotError, invalid, model::Address};
 
 pub(super) fn capture(state: &MountedUiInstance, node: u32) -> Option<Address> {
     if let Some(compiled) = state.compiled_nodes.get(node as usize) {

@@ -16,12 +16,12 @@ use std::sync::Arc;
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::UiCollectionId;
 use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree, VisualOrder};
+use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder, computed_to_taffy};
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
 use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
-use crate::presentation::binding::drive;
 use crate::presentation::UiBindingValue;
+use crate::presentation::binding::drive;
 
 /// Geometry already measured by the source world of a presentation snapshot.
 pub(crate) struct ProjectionGeometry {

@@ -14,8 +14,8 @@
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
 use acacia_ui_core::CompiledItemSource;
 
-use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
 use crate::MountedUiInstance;
+use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
 
 /// What one collection currently holds, in projected order.
 pub fn presentation_collection(

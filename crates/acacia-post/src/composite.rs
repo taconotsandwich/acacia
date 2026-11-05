@@ -1,8 +1,8 @@
 //! Swapchain composite feature.
 
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::RenderGraph;
+use acacia_render::feature::{PipelineSlot, RenderFeature};
 
 use crate::fullscreen::FullscreenPipelineRes;
 

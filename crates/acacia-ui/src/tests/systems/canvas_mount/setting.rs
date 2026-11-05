@@ -2,7 +2,7 @@
 // draw a canvas inside itself, the way a document is never a frame of its own.
 
 use super::*;
-use crate::canvas::{set_canvas_mount, UiCanvasMountRefusal};
+use crate::canvas::{UiCanvasMountRefusal, set_canvas_mount};
 
 /// The mount of whatever `entity` carries.
 fn mount_of(world: &World, entity: acacia_core::Entity) -> Option<UICanvasMount> {

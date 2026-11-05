@@ -31,8 +31,8 @@ use acacia_render3d::{Camera3D, CameraEffects};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::DepthOfFieldParamsGpu;
 use gpu::{
-    bind_group, depth_view, linear_sampler, params_buffer, texture_view, CompositePipeline,
-    HalfPipelines,
+    CompositePipeline, HalfPipelines, bind_group, depth_view, linear_sampler, params_buffer,
+    texture_view,
 };
 
 /// The half-resolution scene colour, with each texel's circle of confusion.
@@ -139,11 +139,7 @@ pub(crate) fn lens_params(
 /// The sides of the aperture `blade_count` blades shape, or 0 for a round
 /// one when there are too few blades to close a polygon.
 fn aperture_sides(blade_count: u32) -> u32 {
-    if blade_count >= 3 {
-        blade_count
-    } else {
-        0
-    }
+    if blade_count >= 3 { blade_count } else { 0 }
 }
 
 /// The angle, in radians in the texture the gather reads (whose y runs

@@ -225,10 +225,12 @@ pub(super) fn bindings() {
     assert_eq!(state.value_at(node("input"), "readonly"), Some("true"));
     assert!(state.is_disabled(node("toggle")));
     assert!(!state.is_visible_at(node("panel")));
-    assert!(state
-        .classes_at(node("panel"))
-        .iter()
-        .any(|name| name == "ready"));
+    assert!(
+        state
+            .classes_at(node("panel"))
+            .iter()
+            .any(|name| name == "ready")
+    );
     assert_eq!(
         state.value_at(node("image"), "src"),
         Some(image.to_string().as_str())

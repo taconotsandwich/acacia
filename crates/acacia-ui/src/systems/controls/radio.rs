@@ -10,7 +10,7 @@ use acacia_ui_controls::{RadioMember, RadioPress};
 
 use crate::mounted::{MountedDom, MountedUiInstance};
 
-use super::{control_kind, is_within_disabled_control, ControlKind};
+use super::{ControlKind, control_kind, is_within_disabled_control};
 
 /// The tag an author groups radios with.
 const GROUP_TAG: &str = "radio-group";

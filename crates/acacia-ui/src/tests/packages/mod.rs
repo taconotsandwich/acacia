@@ -87,9 +87,11 @@ fn a_runtime_without_the_package_refuses_the_document() {
             owner: "acacia-video".to_owned(),
         }
     );
-    assert!(refusal
-        .to_string()
-        .contains("has no `acacia-video` package registered"));
+    assert!(
+        refusal
+            .to_string()
+            .contains("has no `acacia-video` package registered")
+    );
 }
 
 #[test]

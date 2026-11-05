@@ -1,6 +1,6 @@
 //! The canonical selection and immutable option projection of a select.
 
-use acacia_ui_api::{UiCommandError, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiSelectionMode};
 use acacia_ui_layout::DirtyFlags;
 
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};

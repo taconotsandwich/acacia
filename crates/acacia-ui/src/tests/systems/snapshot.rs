@@ -1,4 +1,4 @@
-use super::{input_canvas, ui_layout_system, ui_style_resolution_system, UiDocumentStore};
+use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::{UiCollectionId, UiCollectionRecord, UiSelectionKey};
 
 const MARKUP: &str = r#"<html><head><style>
@@ -195,9 +195,11 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             crate::presentation_selected_keys(state, list).unwrap(),
             vec![UiSelectionKey::Integer(0), UiSelectionKey::Integer(1)]
         );
-        assert!(state
-            .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
-            .is_none());
+        assert!(
+            state
+                .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
+                .is_none()
+        );
     }
     ui_style_resolution_system(&mut target_world);
     ui_layout_system(&mut target_world);

@@ -58,9 +58,9 @@ pub use graph::parameter::{AnimationParameters, ParameterLayout};
 pub use montage::MontageHandle;
 #[cfg(feature = "runtime")]
 pub use morph::{
-    morph_binding_signature, parse_scoped_morph_target_name, scoped_morph_target_name, MorphTarget,
-    MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
-    ScriptedMorphWeights,
+    MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
+    ScriptedMorphWeights, morph_binding_signature, parse_scoped_morph_target_name,
+    scoped_morph_target_name,
 };
 #[cfg(feature = "runtime-render")]
 pub use plugin::AnimationPlugin3D;

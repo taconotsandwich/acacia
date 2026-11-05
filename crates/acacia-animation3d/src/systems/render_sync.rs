@@ -15,13 +15,13 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         if skin_ref.skin.get().is_none() {
-            if let Some(handle) = server.get_handle::<Skin>(skin_id) {
+            match server.get_handle::<Skin>(skin_id) { Some(handle) => {
                 skin_ref.skin = handle;
-            } else if skin_ref.skin.state() == HandleState::NotLoaded
+            } _ => if skin_ref.skin.state() == HandleState::NotLoaded
                 && server.has_catalog_entry(skin_id)
             {
                 skin_ref.skin = server.load::<Skin>(skin_id);
-            }
+            }}
         }
 
         let Some(skin) = skin_ref.skin.get() else {
@@ -118,13 +118,13 @@ pub fn sync_morph_targets_to_render(
         }
 
         if morph_ref.morphs.get().is_none() {
-            if let Some(handle) = server.get_handle::<MorphTargetData>(morph_id) {
+            match server.get_handle::<MorphTargetData>(morph_id) { Some(handle) => {
                 morph_ref.morphs = handle;
-            } else if morph_ref.morphs.state() == HandleState::NotLoaded
+            } _ => if morph_ref.morphs.state() == HandleState::NotLoaded
                 && server.has_catalog_entry(morph_id)
             {
                 morph_ref.morphs = server.load::<MorphTargetData>(morph_id);
-            }
+            }}
         }
         let Some(morphs) = morph_ref.morphs.get() else {
             clear_morph_output(
@@ -196,13 +196,13 @@ pub fn sync_morph_targets_to_render(
 
         if mesh_filter.mesh.get().is_none() {
             let mesh_id = mesh_filter.mesh.id();
-            if let Some(handle) = server.get_handle::<Mesh>(mesh_id) {
+            match server.get_handle::<Mesh>(mesh_id) { Some(handle) => {
                 mesh_filter.mesh = handle;
-            } else if mesh_filter.mesh.state() == HandleState::NotLoaded
+            } _ => if mesh_filter.mesh.state() == HandleState::NotLoaded
                 && server.has_catalog_entry(mesh_id)
             {
                 mesh_filter.mesh = server.load::<Mesh>(mesh_id);
-            }
+            }}
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
             destroy_morph_vertex_override(

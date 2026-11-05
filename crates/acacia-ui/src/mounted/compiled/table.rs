@@ -1,5 +1,5 @@
 use acacia_ui_api::UiCollectionFieldId;
-use acacia_ui_core::compiled::{table::CompiledColumnWidth, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledUiDocument, table::CompiledColumnWidth};
 
 #[derive(Clone, Debug)]
 pub(crate) struct UiTableColumn {

@@ -7,13 +7,13 @@ use crate::graph::node::*;
 use crate::pose::BoneMask;
 
 use super::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
-    AnimationCompareOp, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
-    AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId,
-    AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
-    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
-    AnimationTwoBoneIKDescriptor, ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC,
+    ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry,
+    AnimationBlendSpace2DEntry, AnimationChainIKDescriptor, AnimationCompareOp,
+    AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor,
+    AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
+    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
+    AnimationStateDescriptor, AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
+    AnimationTwoBoneIKDescriptor,
 };
 
 #[derive(Debug, Error)]

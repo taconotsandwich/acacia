@@ -191,8 +191,8 @@ fn gpu_uniform_layouts_match_wgsl() {
 #[test]
 fn cameras_without_fog_do_not_build_volumetric_passes() {
     use acacia_render::{
-        camera::{CameraClearMode, CurrentRenderCameraOutput},
         EnvironmentEffects,
+        camera::{CameraClearMode, CurrentRenderCameraOutput},
     };
     for mask in [
         EnvironmentEffects::ALL,

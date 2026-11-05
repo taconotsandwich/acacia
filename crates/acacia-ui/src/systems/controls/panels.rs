@@ -1,8 +1,8 @@
 use acacia_ui_api::{UiCommandError, UiFocusDirection};
 use acacia_ui_layout::DirtyFlags;
 
-use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
 use crate::UiBindingValue;
+use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
 
 pub(crate) fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
     view.parent(tab)
@@ -133,7 +133,7 @@ pub(crate) fn shown(view: MountedDom<'_>, node: u32) -> bool {
     while let Some(parent) = view.parent(current) {
         match view.node(parent).tag.as_str() {
             "foldout" if view.node(current).tag != "header" && !expanded(view, parent) => {
-                return false
+                return false;
             }
             "tabs"
                 if view.node(current).tag != "tab"

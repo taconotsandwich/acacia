@@ -1,11 +1,11 @@
 use acacia_input::{
-    mapping::{ActionDef, ActionMap, Binding, BindingSource},
-    provider::{ControlInfo, DeviceInfo, MockProvider},
     ActionId, ActionPhase, ActionType, ActionValue, ActionValueType, ControlBindingKind, DeviceId,
     InputContextDescriptor, InputResource, QueuedInputEvent,
+    mapping::{ActionDef, ActionMap, Binding, BindingSource},
+    provider::{ControlInfo, DeviceInfo, MockProvider},
 };
 use acacia_ui::{
-    move_presentation_focus, UiActionKind, UiActionStream, UiDocumentStore, UiFocusDirection,
+    UiActionKind, UiActionStream, UiDocumentStore, UiFocusDirection, move_presentation_focus,
 };
 
 use super::fixture::Fixture;
@@ -88,10 +88,12 @@ fn mapped_navigation(fixture: &mut Fixture) {
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
     );
-    assert!(!fixture
-        .actions()
-        .iter()
-        .any(|record| record.event.kind == UiActionKind::Focus));
+    assert!(
+        !fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.kind == UiActionKind::Focus)
+    );
     assert_eq!(
         poll_and_route(fixture, Some(false)),
         Some(ActionPhase::Canceled)
@@ -100,10 +102,12 @@ fn mapped_navigation(fixture: &mut Fixture) {
         fixture.state().focused_node,
         Some(fixture.state().resolve(first).unwrap())
     );
-    assert!(!fixture
-        .actions()
-        .iter()
-        .any(|record| record.event.kind == UiActionKind::Focus));
+    assert!(
+        !fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.kind == UiActionKind::Focus)
+    );
     fixture
         .app
         .world

@@ -1,18 +1,18 @@
 use acacia_graph::{
-    validate_core, DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
-    GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
+    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
+    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, validate_core,
 };
 
 use crate::graph::descriptor::{
-    compile_descriptor, encode_animation_graph_descriptor, referenced_assets,
-    DescriptorCompileError,
+    DescriptorCompileError, compile_descriptor, encode_animation_graph_descriptor,
+    referenced_assets,
 };
 
 use super::keys::{
-    animation_graph_domain, ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY,
-    ANIMATION_GRAPH_DOMAIN_VERSION,
+    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
+    animation_graph_domain,
 };
-use super::lower::{lower, LoweredAnimationGraph};
+use super::lower::{LoweredAnimationGraph, lower};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnimationGraphCompiler;

@@ -8,10 +8,10 @@
 //! 2D-only composition can construct them.
 
 use acacia_binary::Table;
+use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::config::settings::{
     setting_f32, setting_f32_in_range, setting_non_negative_f32, setting_u32, setting_u32_at_least,
 };
-use acacia_render::config::RenderFeatureConstructorRegistry;
 
 use crate::{
     AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature,

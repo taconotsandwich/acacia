@@ -45,9 +45,11 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
         1,
         "reactivation must resolve the retired copy's visibility gate"
     );
-    assert!(!work
-        .iter()
-        .any(|event| matches!(event, Work::LayoutNode(_) | Work::Scaffold)));
+    assert!(
+        !work
+            .iter()
+            .any(|event| matches!(event, Work::LayoutNode(_) | Work::Scaffold))
+    );
     let state = canvas(&world, entity);
     assert_eq!(state.nodes[node as usize].taffy_node, layout);
     assert_ne!(state.style(node).display, acacia_ui_style::Display::None);
@@ -62,10 +64,12 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     assert_eq!(canvas(&world, entity).hovered_node, Some(node));
     pointer_frame(&mut world, point, &["LeftButton"]);
     pointer_frame(&mut world, point, &[]);
-    assert!(world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
-        .iter()
-        .any(|record| record.node == node && record.event.kind == UiActionKind::Command));
+    assert!(
+        world
+            .resource::<UiActionStream>()
+            .current_frame_actions()
+            .iter()
+            .any(|record| record.node == node && record.event.kind == UiActionKind::Command)
+    );
     assert_eq!(canvas(&world, entity).identify(node), fresh);
 }

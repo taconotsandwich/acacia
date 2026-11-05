@@ -6,11 +6,11 @@ use acacia_app::App;
 use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
-use acacia_post::{install_fullscreen_pipelines, CompositeFeature, FullscreenPipelineRes};
-use acacia_render::config::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
+use acacia_post::{CompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
+use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FeatureConfig, PipelineConfig, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline};
 use acacia_render2d::RenderPlugin2D;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package

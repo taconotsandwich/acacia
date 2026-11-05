@@ -13,8 +13,8 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::renderer::{
-    SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
-    FLAG_VISIBLE,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, SpriteRenderer,
+    SpriteRendererFlags,
 };
 use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
@@ -152,10 +152,9 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         // server is wired preserves the existing test fixtures that
         // hand-populate handles via `set_loaded`.
         let sprite = if sprite_id != AssetId::NIL {
-            if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
-                server.load::<Sprite>(sprite_id)
-            } else {
-                Handle::<Sprite>::new(sprite_id)
+            match world.get_resource::<acacia_loader::AssetServer>() {
+                Some(server) => server.load::<Sprite>(sprite_id),
+                _ => Handle::<Sprite>::new(sprite_id),
             }
         } else {
             Handle::<Sprite>::new(sprite_id)

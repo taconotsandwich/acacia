@@ -9,9 +9,9 @@ use acacia_ui_style::ScrollbarTrackPress;
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::absolute_node_coordinates;
-use crate::systems::scroll::{area, scroll_to, LINE};
+use crate::systems::scroll::{LINE, area, scroll_to};
 
-use super::{bars, BarHit, BarHover, Part};
+use super::{BarHit, BarHover, Part, bars};
 
 /// What a pointer holding a bar took hold of.
 #[derive(Clone, Copy, Debug, PartialEq)]

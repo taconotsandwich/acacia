@@ -7,8 +7,8 @@ mod values;
 
 pub use compiler::AnimationGraphCompiler;
 pub use keys::{
-    animation_graph_domain, AnimationGraphDescriptorKeys, ANIMATION_GRAPH_COMPILER_VERSION,
-    ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
+    ANIMATION_GRAPH_COMPILER_VERSION, ANIMATION_GRAPH_DOMAIN_KEY, ANIMATION_GRAPH_DOMAIN_VERSION,
+    AnimationGraphDescriptorKeys, animation_graph_domain,
 };
 
 #[cfg(test)]

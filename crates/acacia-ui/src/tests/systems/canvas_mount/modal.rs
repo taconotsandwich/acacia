@@ -3,7 +3,7 @@
 // had focused lets go, its chords answer nothing, and a press on it focuses
 // nothing. Once the scope goes away, focus comes back to where it was.
 
-use super::input::{input_world_of, mount_controls, press, sent, settle, CONTROLS_DOC, ON_FIELD};
+use super::input::{CONTROLS_DOC, ON_FIELD, input_world_of, mount_controls, press, sent, settle};
 use super::*;
 
 /// [`HOST_DOC`] whose menu holds an element that takes focus.

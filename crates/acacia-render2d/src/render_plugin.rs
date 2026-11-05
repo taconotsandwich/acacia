@@ -5,10 +5,10 @@
 //! pipeline can opt out by bundling only `SpritePlugin`.
 
 use acacia_app::{App, Plugin};
-use acacia_render::config::{insert_feature_in_canonical_order, RenderFeatureConstructorRegistry};
+use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, InterleavedCameraJobs, RenderOutputPreparers,
-    RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT,
+    CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs,
+    RenderOutputPreparers, RenderPipeline,
 };
 
 use crate::atlas_upload::register_atlas_upload_system;
@@ -17,7 +17,7 @@ use crate::camera_jobs::{
     render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::{RenderDrawRegistry2D, SpritesFeature, SPRITE_COLOR_TARGET};
+use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET, SpritesFeature};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
 

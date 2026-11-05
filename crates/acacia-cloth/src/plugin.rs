@@ -3,10 +3,10 @@ use acacia_ecs::Phase;
 use acacia_render3d::MeshVertexOverrideStore;
 
 use crate::mesh_output::{
-    cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
-    ClothMeshOutput,
+    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system,
+    cloth_mesh_output_upload_system,
 };
-use crate::mesh_source::{cloth_geometry_system, ClothGeometryCache};
+use crate::mesh_source::{ClothGeometryCache, cloth_geometry_system};
 use crate::simulation_plugin::ClothSimulationPlugin;
 
 /// Plugin that registers the cloth simulation component with the ECS.

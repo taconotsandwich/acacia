@@ -13,7 +13,7 @@ use acacia_ui_core::compiled::{
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
 
-use super::{derived_text_slots, push_compiled_node, UiTextSlot};
+use super::{UiTextSlot, derived_text_slots, push_compiled_node};
 
 /// One item template a collection projects.
 #[derive(Clone)]

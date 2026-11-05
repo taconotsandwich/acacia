@@ -10,7 +10,7 @@
 
 use acacia_core::Resource;
 use acacia_ui_api::UiAuthoringFragment;
-use acacia_ui_core::{compiled::CompiledPackageRequirement, CompiledUiDocument};
+use acacia_ui_core::{CompiledUiDocument, compiled::CompiledPackageRequirement};
 
 /// One engine package a runtime has registered.
 #[derive(Clone, Debug, PartialEq, Eq)]

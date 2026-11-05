@@ -8,8 +8,8 @@
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
+use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
@@ -18,7 +18,7 @@ use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
-use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
+use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, parallax_offset_system};
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
 use crate::sort_serde::{

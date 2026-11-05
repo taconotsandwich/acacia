@@ -2,7 +2,7 @@ use glam::Vec3;
 
 use super::shortest_signed_angle_difference;
 use crate::cloth_data::{BendConstraint, ClothParticle};
-use crate::constraint::{measure_dihedral, DihedralMeasurement};
+use crate::constraint::{DihedralMeasurement, measure_dihedral};
 
 pub(super) fn dihedral_angle_gradients(
     p1: Vec3,

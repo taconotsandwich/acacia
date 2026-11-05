@@ -31,7 +31,7 @@ use acacia_ui_api::{
 
 use acacia_ui_style::Visibility;
 
-use crate::popup::{authored, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag};
+use crate::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
 use crate::systems::popup::{self as manager, PopupOpening};
 
 use super::focus;

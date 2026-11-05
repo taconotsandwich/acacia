@@ -28,17 +28,17 @@ use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance, UiDocumentStore};
 
 pub use binding::{
-    apply_presentation_bindings, presentation_binding, set_presentation_binding, UiBindingValue,
-    UiBindingWrite,
+    UiBindingValue, UiBindingWrite, apply_presentation_bindings, presentation_binding,
+    set_presentation_binding,
 };
 pub use collection::{
     apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
+pub(crate) use focus::{FocusPath, focus_paths};
 pub use focus::{
     clear_presentation_focus, move_presentation_focus, presentation_focus_within,
     try_presentation_focus,
 };
-pub(crate) use focus::{focus_paths, FocusPath};
 pub use geometry::{presentation_element_rect, presentation_hit_test};
 pub use popup::{try_presentation_close_popup, try_presentation_open_popup};
 pub use scroll::{try_presentation_scroll_into_view, try_presentation_set_scroll_offset};

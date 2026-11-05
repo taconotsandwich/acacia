@@ -42,36 +42,48 @@ fn assert_fresh_animator(animator: &Animator3D, graph: AssetId, speed: f32, lod_
     assert_eq!(animator.graph_instance.graph.id(), graph);
     assert!(animator.graph_instance.state.is_empty());
     assert!(animator.graph_instance.runtime.inertializers.is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .motion_match_inertializers
-        .is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .state_machine_transition_poses
-        .is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .state_machine_transition_deltas
-        .is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .previous_previous_output_pose
-        .is_none());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .previous_output_pose
-        .is_none());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .previous_entity_global
-        .is_none());
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .motion_match_inertializers
+            .is_empty()
+    );
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .state_machine_transition_poses
+            .is_empty()
+    );
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .state_machine_transition_deltas
+            .is_empty()
+    );
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .previous_previous_output_pose
+            .is_none()
+    );
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .previous_output_pose
+            .is_none()
+    );
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .previous_entity_global
+            .is_none()
+    );
     assert!(animator.parameters.floats.is_empty());
     assert!(animator.parameters.bools.is_empty());
     assert!(animator.parameters.ints.is_empty());
@@ -189,10 +201,11 @@ fn pose_output_round_trips_the_complete_on_disk_table() {
 
     let pose = world.get_component::<PoseOutput>(entity).unwrap();
     assert_eq!(pose.local_transforms.len(), 3);
-    assert!(pose
-        .local_transforms
-        .iter()
-        .all(|transform| *transform == BoneTransform::IDENTITY));
+    assert!(
+        pose.local_transforms
+            .iter()
+            .all(|transform| *transform == BoneTransform::IDENTITY)
+    );
 
     let encoded = encoded_table(descriptor, &world, entity);
     assert_exact_keys(&encoded, &POSE_OUTPUT_KEYS);
@@ -213,10 +226,12 @@ fn skinning_data_round_trips_the_complete_on_disk_table() {
 
     let skinning = world.get_component::<SkinningData>(entity).unwrap();
     assert_eq!(skinning.matrices.len(), 3);
-    assert!(skinning
-        .matrices
-        .iter()
-        .all(|matrix| *matrix == glam::Mat4::IDENTITY));
+    assert!(
+        skinning
+            .matrices
+            .iter()
+            .all(|matrix| *matrix == glam::Mat4::IDENTITY)
+    );
 
     let encoded = encoded_table(descriptor, &world, entity);
     assert_exact_keys(&encoded, &SKINNING_DATA_KEYS);
@@ -310,11 +325,13 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
     let pose_entity = world.spawn();
     let pose_descriptor = registry.get_by_name("PoseOutput").unwrap();
     (pose_descriptor.deserialize_fn)(&mut world, pose_entity, &empty).unwrap();
-    assert!(world
-        .get_component::<PoseOutput>(pose_entity)
-        .unwrap()
-        .local_transforms
-        .is_empty());
+    assert!(
+        world
+            .get_component::<PoseOutput>(pose_entity)
+            .unwrap()
+            .local_transforms
+            .is_empty()
+    );
     let bone_count_default = bone_count_value(0);
     assert_exact_keys(bone_count_default.as_table().unwrap(), &POSE_OUTPUT_KEYS);
     assert_eq!(PoseOutput::default_component_value(), bone_count_default);
@@ -326,11 +343,13 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
     let skinning_entity = world.spawn();
     let skinning_descriptor = registry.get_by_name("SkinningData").unwrap();
     (skinning_descriptor.deserialize_fn)(&mut world, skinning_entity, &empty).unwrap();
-    assert!(world
-        .get_component::<SkinningData>(skinning_entity)
-        .unwrap()
-        .matrices
-        .is_empty());
+    assert!(
+        world
+            .get_component::<SkinningData>(skinning_entity)
+            .unwrap()
+            .matrices
+            .is_empty()
+    );
     assert_exact_keys(bone_count_default.as_table().unwrap(), &SKINNING_DATA_KEYS);
     assert_eq!(SkinningData::default_component_value(), bone_count_default);
     assert_eq!(
@@ -341,11 +360,13 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
     let morph_entity = world.spawn();
     let morph_descriptor = registry.get_by_name("MorphWeights").unwrap();
     (morph_descriptor.deserialize_fn)(&mut world, morph_entity, &empty).unwrap();
-    assert!(world
-        .get_component::<MorphWeights>(morph_entity)
-        .unwrap()
-        .weights
-        .is_empty());
+    assert!(
+        world
+            .get_component::<MorphWeights>(morph_entity)
+            .unwrap()
+            .weights
+            .is_empty()
+    );
     let morph_default = default_morph_weights_value();
     assert_exact_keys(morph_default.as_table().unwrap(), &MORPH_WEIGHTS_KEYS);
     assert_eq!(MorphWeights::default_component_value(), morph_default);

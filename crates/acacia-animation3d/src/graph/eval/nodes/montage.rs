@@ -5,8 +5,8 @@ impl Evaluation<'_, '_, '_, '_> {
         let Evaluation {
             arena,
             ctx,
-            ref mut slot_root_motion,
-            ref mut slot_sampled_clips,
+            slot_root_motion,
+            slot_sampled_clips,
             ..
         } = self;
         match node {

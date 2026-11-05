@@ -127,10 +127,12 @@ fn presentation_updates_mounted_state_without_touching_the_document() {
             acacia_ui_style::Display::None
         ))
     );
-    assert!(state
-        .classes_at(panel)
-        .iter()
-        .any(|class| class == "active"));
+    assert!(
+        state
+            .classes_at(panel)
+            .iter()
+            .any(|class| class == "active")
+    );
 
     // The document a second canvas would mount says what the author wrote.
     assert_eq!(state.dom().nodes.len(), node_count);

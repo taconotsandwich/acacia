@@ -23,9 +23,9 @@ use acacia_ui_api::{
 
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
-use crate::popup::{authored, UiPopupAnchor, UiPopupBehavior};
+use crate::popup::{UiPopupAnchor, UiPopupBehavior, authored};
 
-use super::{push_ui_action, UiActionKind, UiActionSource};
+use super::{UiActionKind, UiActionSource, push_ui_action};
 
 /// Open and close the popups the document says are open or closed.
 ///

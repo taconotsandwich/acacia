@@ -48,9 +48,11 @@ fn chart_layout_keeps_geometry_outside_its_changed_placement() {
             state.geometry_cache.get(node).is_some(),
             "unchanged geometry for {node} survives layout"
         );
-        assert!(!state.nodes[node as usize]
-            .dirty
-            .contains(DirtyFlags::PAINT_DIRTY));
+        assert!(
+            !state.nodes[node as usize]
+                .dirty
+                .contains(DirtyFlags::PAINT_DIRTY)
+        );
     }
 }
 

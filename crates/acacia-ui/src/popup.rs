@@ -33,7 +33,7 @@ use acacia_ui_style::Display;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub use authored::UiPopupTag;
-pub use place::{place_popup, place_popup_on_side, PlacedPopup};
+pub use place::{PlacedPopup, place_popup, place_popup_on_side};
 
 /// What a popup opens against.
 ///

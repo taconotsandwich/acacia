@@ -13,13 +13,13 @@
 //! what it now shows.
 
 use acacia_core::AssetId;
-use acacia_ui_api::{UiBindingId, UiCommandError, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiSelectionMode};
 use acacia_ui_core::{CompiledBindingKind, CompiledBindingTarget};
 
 use super::value::set_enabled_at;
-use crate::mounted::{MountedSelection, UiSelectionKey};
-use crate::systems::controls::{control_kind, set_checked, set_control_value, ControlKind};
 use crate::MountedUiInstance;
+use crate::mounted::{MountedSelection, UiSelectionKey};
+use crate::systems::controls::{ControlKind, control_kind, set_checked, set_control_value};
 
 /// One value a binding slot carries.
 ///

@@ -1,7 +1,7 @@
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_core::compiled::{
-    writable_text_slot, CompiledBindingKind, CompiledBindingTarget, CompiledNodeId,
-    CompiledNodeKind, CompiledUiDocument,
+    CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind,
+    CompiledUiDocument, writable_text_slot,
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
 use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};

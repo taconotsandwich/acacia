@@ -2,8 +2,8 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Borrow;
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader,
@@ -11,9 +11,9 @@ use acacia_ui::{
     UiElementId, UiPlugin,
 };
 use acacia_window::{
-    WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
+    PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind,
-    WindowId, WindowInputFrames, WindowState, Windows, PRIMARY_WINDOW_ID,
+    WindowId, WindowInputFrames, WindowState, Windows,
 };
 
 pub const SECONDARY: WindowId = WindowId(2);
@@ -88,16 +88,20 @@ impl Fixture {
             (PRIMARY_WINDOW_ID, WindowEventKind::Focused(true)),
             (SECONDARY, WindowEventKind::Focused(true)),
         ]);
-        assert!(fixture
-            .app
-            .world
-            .resource::<UiDocumentStore>()
-            .contains(primary));
-        assert!(fixture
-            .app
-            .world
-            .resource::<UiDocumentStore>()
-            .contains(secondary));
+        assert!(
+            fixture
+                .app
+                .world
+                .resource::<UiDocumentStore>()
+                .contains(primary)
+        );
+        assert!(
+            fixture
+                .app
+                .world
+                .resource::<UiDocumentStore>()
+                .contains(secondary)
+        );
         fixture
     }
 

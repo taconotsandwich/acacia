@@ -10,7 +10,7 @@ use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::{ScrollbarButtonShape, ScrollbarStyle};
 
 use super::motion::Icon;
-use super::{fill, BarHover, BarPaint, THUMB_FILL};
+use super::{BarHover, BarPaint, THUMB_FILL, fill};
 
 /// The lengths of a bar's buttons, read from its owner's style.
 #[derive(Clone, Copy, Debug, PartialEq)]

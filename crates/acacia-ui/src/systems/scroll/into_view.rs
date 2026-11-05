@@ -23,7 +23,7 @@ use acacia_ui_api::UiScrollAlignment;
 
 use crate::mounted::MountedUiInstance;
 
-use super::{area, rect_within, scroll_to, ScrollArea, AXES};
+use super::{AXES, ScrollArea, area, rect_within, scroll_to};
 
 /// Scroll every box between `node` and the root until `node` is shown, and
 /// report the pixels each one took.

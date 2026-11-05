@@ -41,7 +41,7 @@ mod tree;
 mod value;
 
 pub use action::{UiActionEvent, UiScriptActionCursor};
-pub use arena::{arena_slice, arena_str, UiMessageArena};
+pub use arena::{UiMessageArena, arena_slice, arena_str};
 pub use commands::UiPresentationCommands;
 pub use snapshot::{UiDocumentSnapshot, UiPresentationSnapshot, UiScriptCommandResults};
 pub use systems::{

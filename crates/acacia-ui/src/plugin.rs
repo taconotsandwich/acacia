@@ -2,10 +2,10 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    ensure_ui_camera_viewports, insert_ui_features, install_authored_feature_constructors,
-    register_ui_image_loader, ui_gpu_upload_system, UiDrawList, UiDynamicFramePumps,
-    UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    UiDrawList, UiDynamicFramePumps, UiDynamicImageSources, UiGpuBuffers, UiImageResolvers,
+    UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList, ensure_ui_camera_viewports,
+    insert_ui_features, install_authored_feature_constructors, register_ui_image_loader,
+    ui_gpu_upload_system,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
@@ -13,20 +13,20 @@ use acacia_window::WindowAccessibility;
 use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
-use crate::extension::{ui_extension_system, UiExtensionAttachments, UiMountedExtensions};
+use crate::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
 use crate::mounted::UiDocumentStore;
 use crate::script::{
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use crate::systems::{
-    ui_accessibility_action_system, ui_accessibility_publish_system,
-    ui_action_stream_begin_frame_system, ui_animation_system, ui_canvas_sync_system,
-    ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system, ui_frame_context_system,
-    ui_input_system, ui_layout_system, ui_motion_frame_system, ui_paint_system,
-    ui_popup_placement_system, ui_popup_state_system, ui_semantics_system,
+    UiFrameContext, UiPointerCapture, UiTransitionScratch, ui_accessibility_action_system,
+    ui_accessibility_publish_system, ui_action_stream_begin_frame_system, ui_animation_system,
+    ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system,
+    ui_frame_context_system, ui_input_system, ui_layout_system, ui_motion_frame_system,
+    ui_paint_system, ui_popup_placement_system, ui_popup_state_system, ui_semantics_system,
     ui_style_resolution_system, ui_surface_layout_system, ui_text_shaping_system,
-    ui_transition_system, UiFrameContext, UiPointerCapture, UiTransitionScratch,
+    ui_transition_system,
 };
 use acacia_ui_core::CompiledUiDocumentLoader;
 

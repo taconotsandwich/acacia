@@ -1,5 +1,5 @@
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{structural_matches, ComputedStyle, StructuralMatches};
+use acacia_ui_style::{ComputedStyle, StructuralMatches, structural_matches};
 
 use super::relations::TrackedDom;
 use crate::mounted::MountedUiInstance;

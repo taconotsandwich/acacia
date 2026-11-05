@@ -195,9 +195,11 @@ fn a_box_that_stops_being_derived_leaves_the_layout_tree() {
         children,
         "the owner is left with the children the document gave it"
     );
-    assert!(state.nodes[panel as usize]
-        .dirty
-        .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY));
+    assert!(
+        state.nodes[panel as usize]
+            .dirty
+            .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY)
+    );
 }
 
 #[test]
@@ -233,9 +235,11 @@ fn a_derived_box_that_is_restyled_keeps_its_layout_node() {
         taffy_node,
         "the box is the same box, restyled"
     );
-    assert!(state.nodes[panel as usize]
-        .dirty
-        .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY));
+    assert!(
+        state.nodes[panel as usize]
+            .dirty
+            .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY)
+    );
 }
 
 #[test]

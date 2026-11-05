@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::{take, Work};
+use crate::test_support::{Work, take};
 use crate::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
 use acacia_ui_api::{UiCollectionId, UiElementId};
 
@@ -135,8 +135,14 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
     let immediate = take();
     settle(&mut world);
     let settled = take();
-    assert_eq!(immediate.iter().filter(|work| matches!(work, Work::Structure(_))).count(), 0,
-        "writes change logical identity immediately; physical topology settles at the frame boundary");
+    assert_eq!(
+        immediate
+            .iter()
+            .filter(|work| matches!(work, Work::Structure(_)))
+            .count(),
+        0,
+        "writes change logical identity immediately; physical topology settles at the frame boundary"
+    );
     assert_eq!(
         settled
             .iter()
@@ -248,18 +254,22 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
         fresh_node, old_node,
         "the retired copy is reused with a new generation"
     );
-    assert!(!canvas(&world, entity)
-        .classes_at(fresh_node)
-        .iter()
-        .any(|name| name == "edited"));
+    assert!(
+        !canvas(&world, entity)
+            .classes_at(fresh_node)
+            .iter()
+            .any(|name| name == "edited")
+    );
     settle(&mut world);
     pointer_frame(&mut world, [122.5, 10.0], &[]);
     ui_paint_system(&mut world);
     let state = canvas(&world, entity);
     assert_eq!(state.hovered_node, Some(fresh_node));
-    assert!(state.nodes[fresh_node as usize]
-        .pseudo_state
-        .contains(acacia_ui_style::PseudoState::HOVER));
+    assert!(
+        state.nodes[fresh_node as usize]
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER)
+    );
     let fill = state.style(fresh_node).background_color;
     assert_eq!([fill.r, fill.g, fill.b, fill.a], [1.0, 0.0, 0.0, 1.0]);
     assert_eq!(state.identify(fresh_node), fresh);

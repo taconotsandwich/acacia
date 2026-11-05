@@ -46,9 +46,11 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
         canvas(&world, secondary).composition().unwrap().preedit,
         "候"
     );
-    assert!(canvas(&world, secondary)
-        .direct_text_content(node_index(&world, secondary, "#f"))
-        .is_none());
+    assert!(
+        canvas(&world, secondary)
+            .direct_text_content(node_index(&world, secondary, "#f"))
+            .is_none()
+    );
 
     begin(&mut world);
     ui_input_system(&mut world);
@@ -130,14 +132,18 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
         .iter()
         .find(|record| record.canvas == secondary && record.event.kind == UiActionKind::Focus)
         .unwrap();
-    assert!(primary_focus
-        .event
-        .modifiers
-        .contains(acacia_ui_api::UiActionModifiers::SHIFT));
-    assert!(!secondary_focus
-        .event
-        .modifiers
-        .contains(acacia_ui_api::UiActionModifiers::SHIFT));
+    assert!(
+        primary_focus
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UiActionModifiers::SHIFT)
+    );
+    assert!(
+        !secondary_focus
+            .event
+            .modifiers
+            .contains(acacia_ui_api::UiActionModifiers::SHIFT)
+    );
     drop(actions);
 
     begin(&mut world);
@@ -187,14 +193,18 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
         canvas(&world, primary).composition().unwrap().preedit,
         "one"
     );
-    assert!(canvas(&world, secondary)
-        .direct_text_content(node_index(&world, secondary, "#f"))
-        .is_none());
-    assert!(world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
-        .iter()
-        .all(|record| record.event.kind != UiActionKind::TextChanged));
+    assert!(
+        canvas(&world, secondary)
+            .direct_text_content(node_index(&world, secondary, "#f"))
+            .is_none()
+    );
+    assert!(
+        world
+            .resource::<UiActionStream>()
+            .current_frame_actions()
+            .iter()
+            .all(|record| record.event.kind != UiActionKind::TextChanged)
+    );
 }
 
 #[test]
@@ -220,9 +230,11 @@ fn gameplay_keyboard_is_neither_a_ui_source_nor_mutated_by_ui() {
         WindowTextEvent::Committed("secondary".into()),
     );
     ui_input_system(&mut world);
-    assert!(canvas(&world, primary)
-        .direct_text_content(node_index(&world, primary, "#f"))
-        .is_none());
+    assert!(
+        canvas(&world, primary)
+            .direct_text_content(node_index(&world, primary, "#f"))
+            .is_none()
+    );
     assert_eq!(
         canvas(&world, secondary)
             .direct_text_content(node_index(&world, secondary, "#f"))

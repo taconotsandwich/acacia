@@ -15,8 +15,8 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId};
 
 use crate::extension::{
-    ui_extension_system, UiExtensionAttachments, UiExtensionElement, UiExtensionElements,
-    UiExtensionFrame, UiExtensionRefusal, UiMountedExtension, UiMountedExtensions,
+    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame,
+    UiExtensionRefusal, UiMountedExtension, UiMountedExtensions, ui_extension_system,
 };
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 

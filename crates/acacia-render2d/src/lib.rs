@@ -70,23 +70,23 @@ pub mod view_uniform;
 #[cfg(feature = "render")]
 pub mod visibility;
 
-pub use atlas_loader::{decode_stored, register_texture_atlas_data_loaders, TextureAtlasLoader};
+pub use atlas_loader::{TextureAtlasLoader, decode_stored, register_texture_atlas_data_loaders};
 #[cfg(feature = "render")]
 pub use atlas_upload::{
-    upload_sprite_atlas_textures_system, SpriteAtlasTextures, SpriteAtlasUploadPlugin,
-};
-#[cfg(feature = "render")]
-pub use camera2d::{
-    active_camera2d_background, active_camera2d_clear_color, camera2d_target_size, screen_to_world,
-    srgb_to_linear, viewport_rect, viewport_rect_from_transform, world_to_screen, Camera2D,
-    ScreenSize, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM,
+    SpriteAtlasTextures, SpriteAtlasUploadPlugin, upload_sprite_atlas_textures_system,
 };
 #[cfg(feature = "render")]
 pub use camera_jobs::{camera2d_render_jobs, prepare_camera2d_job, render2d_pipeline_system};
 #[cfg(feature = "render")]
 pub use camera_selection::{
-    active_camera2d, active_camera2d_with_transform, active_render_camera2d, render2d_view,
-    select_active_camera2d, ExclusiveCamera2D, Render2DView, RenderCamera2D,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d,
+    active_camera2d_with_transform, active_render_camera2d, render2d_view, select_active_camera2d,
+};
+#[cfg(feature = "render")]
+pub use camera2d::{
+    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM, ScreenSize, active_camera2d_background,
+    active_camera2d_clear_color, camera2d_target_size, screen_to_world, srgb_to_linear,
+    viewport_rect, viewport_rect_from_transform, world_to_screen,
 };
 #[cfg(feature = "render")]
 pub use effective_sprite::{
@@ -98,54 +98,55 @@ pub use frame_prep::{
 };
 #[cfg(feature = "render")]
 pub use instance::{
+    INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y, SpriteInstance,
     pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, vertex_buffer_layout,
-    SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
 pub use loader::SpriteLoader;
 #[cfg(feature = "render")]
-pub use parallax::{parallax_offset_system, ParallaxOffset};
-#[cfg(feature = "render")]
-pub use pipeline::{
-    atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
-    create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
-    quad_vertex_buffer_layout, view_bind_group_layout, SpritePipelineDescriptor, SpriteQuadVertex,
-    SpriteTargetSpace, ViewUniform, SPRITE_NORMAL_FORMAT, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
-};
+pub use parallax::{ParallaxOffset, parallax_offset_system};
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
     RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS, SPRITE_SHADER_SRC,
     SPRITE_SHADER_VARIANTS,
 };
 #[cfg(feature = "render")]
+pub use pipeline::{
+    SPRITE_NORMAL_FORMAT, SpritePipelineDescriptor, SpriteQuadVertex, SpriteTargetSpace,
+    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, ViewUniform, atlas_bind_group_layout, blend_state_for,
+    compile_sprite_lit_shader, compile_sprite_shader, create_sprite_fill_pipeline,
+    create_sprite_pipeline, normal_bind_group_layout, quad_vertex_buffer_layout,
+    view_bind_group_layout,
+};
+#[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D,
-    RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D, SpritesFeature,
-    SPRITES_FEATURE_ID, SPRITE_NORMAL_TARGET, WORLD_SPRITES_FEATURE_ID,
+    CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D,
+    RenderDrawRegistry2D, RenderPassTarget2D, SPRITE_NORMAL_TARGET, SPRITES_FEATURE_ID,
+    SpritesFeature, WORLD_SPRITES_FEATURE_ID, collect_sprites,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    register_authored_feature_constructors, InterleavedCamera2DPlugin, RenderPlugin2D,
-    SpriteRenderPrepPlugin,
+    InterleavedCamera2DPlugin, RenderPlugin2D, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors,
 };
 #[cfg(feature = "render")]
 pub use render_resources::{SpritePipelines, SpriteRenderResources};
 #[cfg(feature = "render")]
 pub use renderer::{
-    PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
-    FLAG_VISIBLE,
+    FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE, PivotMode, SpriteRenderer,
+    SpriteRendererFlags,
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    apply_sort_settings, sort_depth, sprite_sort_key, IsometricProjection, IsometricSort,
-    ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
+    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
+    apply_sort_settings, sort_depth, sprite_sort_key,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{
-    bias_order, decode_atlas, decode_depth, decode_layer, decode_order, decode_tag,
-    decode_translucent, encode, MAX_ATLAS_INDEX,
+    MAX_ATLAS_INDEX, bias_order, decode_atlas, decode_depth, decode_layer, decode_order,
+    decode_tag, decode_translucent, encode,
 };
 pub use sprite_asset::{
     AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteMesh,
@@ -153,9 +154,9 @@ pub use sprite_asset::{
 };
 #[cfg(feature = "ui-integration")]
 pub use ui_integration::{register_ui_integration, resolve_sprite_ui_image};
-pub use units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
+pub use units::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 #[cfg(feature = "render")]
-pub use view_uniform::{build_view_projection, SpriteViewBuffer};
+pub use view_uniform::{SpriteViewBuffer, build_view_projection};
 #[cfg(feature = "render")]
 pub use visibility::VisibilityBitset2D;
 

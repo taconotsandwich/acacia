@@ -23,9 +23,9 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
-use acacia_ecs::RenderLayers;
 use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
 use acacia_render::camera_pass_rect;
@@ -35,16 +35,16 @@ use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::atlas_upload::SpriteAtlasTextures;
-use crate::camera2d::{camera2d_clear_color, camera2d_target_size, viewport_rect, PixelsPerUnit};
 use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{
-    active_render_camera2d, current_camera2d_job, render2d_view, Render2DView,
+    Render2DView, active_render_camera2d, current_camera2d_job, render2d_view,
 };
+use crate::camera2d::{PixelsPerUnit, camera2d_clear_color, camera2d_target_size, viewport_rect};
 use crate::effective_sprite::{
-    resolve_effective_sprite, snapshot_into, EffectiveSpriteContributor,
+    EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into,
 };
 use crate::instance::{
-    pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16, SpriteInstance,
+    SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16,
 };
 use crate::parallax::ParallaxOffset;
 use crate::pipeline::SpriteTargetSpace;

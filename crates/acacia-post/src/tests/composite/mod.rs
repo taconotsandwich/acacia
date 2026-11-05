@@ -3,9 +3,11 @@ use super::*;
 #[test]
 fn composite_feature_requires_ldr_and_produces_frame_target() {
     let feature = CompositeFeature;
-    assert!(feature
-        .requires()
-        .contains(&PipelineSlot::Color("ldr".into())));
+    assert!(
+        feature
+            .requires()
+            .contains(&PipelineSlot::Color("ldr".into()))
+    );
     assert!(feature.produces().contains(&PipelineSlot::Color(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into()
     )));

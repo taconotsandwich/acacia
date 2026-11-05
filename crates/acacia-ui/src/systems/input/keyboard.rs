@@ -1,6 +1,6 @@
 use super::{
-    frame::{KeyPress, KeyboardFrame},
     ClipboardIntent,
+    frame::{KeyPress, KeyboardFrame},
 };
 use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
 use acacia_ui_controls::StepOp;

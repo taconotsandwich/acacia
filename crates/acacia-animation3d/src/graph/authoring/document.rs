@@ -11,7 +11,7 @@ use crate::graph::descriptor::{
 };
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
-use super::values::{required_string, ValueResult};
+use super::values::{ValueResult, required_string};
 
 pub(super) fn skeleton_id(graph: &GraphDocument) -> ValueResult<AssetId> {
     let value = graph

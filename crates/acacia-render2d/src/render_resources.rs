@@ -16,15 +16,15 @@ use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 #[cfg(feature = "lighting-2d")]
 use acacia_gpu::{TextureDescriptor, TextureDimension};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{FrameTarget, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
 use acacia_render::{PipelineSlot, RenderPipeline};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
 use crate::pipeline::{
+    SpritePipelineDescriptor, SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
     atlas_bind_group_layout, compile_sprite_shader, create_sprite_fill_pipeline,
-    create_sprite_pipeline, view_bind_group_layout, SpritePipelineDescriptor, SpriteTargetSpace,
-    UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
+    create_sprite_pipeline, view_bind_group_layout,
 };
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};

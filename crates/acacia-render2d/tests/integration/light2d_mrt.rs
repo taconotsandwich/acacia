@@ -15,7 +15,7 @@ use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render2d::{AlphaMode, SpritePlugin, SpritesFeature, SPRITE_NORMAL_TARGET};
+use acacia_render2d::{AlphaMode, SPRITE_NORMAL_TARGET, SpritePlugin, SpritesFeature};
 
 #[test]
 fn sprite_normal_absent_without_light2d_active() {

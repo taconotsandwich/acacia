@@ -25,8 +25,8 @@ use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, StatusCode};
 
-use crate::sprite_asset::Sprite;
 use crate::SpriteRenderer;
+use crate::sprite_asset::Sprite;
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;

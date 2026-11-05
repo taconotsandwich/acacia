@@ -2,18 +2,18 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    descriptor, DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue,
+    DescriptorKey, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue,
     GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
     GraphEdge, GraphEndpoint, GraphId, GraphListValue, GraphMapValue, GraphNode, GraphPort,
     GraphTargetProfile, GraphValue, GraphVariable, NodeId, OpaqueTable, PortCapacity,
-    PortDirection, PortId, PropertyMap, VariableId, VariableScope,
+    PortDirection, PortId, PropertyMap, VariableId, VariableScope, descriptor,
 };
 
 use crate::graph::authoring::{
-    animation_graph_domain, AnimationGraphCompiler, AnimationGraphDescriptorKeys as Keys,
-    ANIMATION_GRAPH_DOMAIN_VERSION,
+    ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphCompiler, AnimationGraphDescriptorKeys as Keys,
+    animation_graph_domain,
 };
-use crate::graph::descriptor::{decode_animation_graph_descriptor, AnimationGraphDescriptor};
+use crate::graph::descriptor::{AnimationGraphDescriptor, decode_animation_graph_descriptor};
 
 pub(super) struct NodeHandle {
     pub(super) id: NodeId,

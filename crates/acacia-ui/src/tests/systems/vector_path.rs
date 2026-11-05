@@ -20,27 +20,32 @@ d="M 10 20 C 40 20 60 60 90 60" stroke-width="2" data-bind-path="wire-data" data
             .unwrap();
         assert_ne!(batch.clip, acacia_ui_paint::ClipId::ROOT);
         assert!(batch.transform.is_some());
-        assert!(list
-            .path_vertices
-            .iter()
-            .all(|v| v.color == [1.0, 0.0, 0.0, 0.5]));
+        assert!(
+            list.path_vertices
+                .iter()
+                .all(|v| v.color == [1.0, 0.0, 0.0, 0.5])
+        );
         assert!(list.path_vertices.iter().any(|v| v.center == [90.0, 60.0]));
     }
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        assert!(crate::set_presentation_binding(
-            state,
-            acacia_ui_api::UiBindingId::from_name("wire-data"),
-            crate::UiBindingValue::Text("M 10 20 L 70 20".into())
-        )
-        .is_ok());
-        assert!(crate::set_presentation_binding(
-            state,
-            acacia_ui_api::UiBindingId::from_name("wire-width"),
-            crate::UiBindingValue::Number(4.0)
-        )
-        .is_ok());
+        assert!(
+            crate::set_presentation_binding(
+                state,
+                acacia_ui_api::UiBindingId::from_name("wire-data"),
+                crate::UiBindingValue::Text("M 10 20 L 70 20".into())
+            )
+            .is_ok()
+        );
+        assert!(
+            crate::set_presentation_binding(
+                state,
+                acacia_ui_api::UiBindingId::from_name("wire-width"),
+                crate::UiBindingValue::Number(4.0)
+            )
+            .is_ok()
+        );
     }
     ui_paint_system(&mut world);
     let list = world.resource::<UiDrawList>();

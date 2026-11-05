@@ -36,7 +36,7 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::TemporalAaParamsGpu;
 use gpu::{
-    depth_view, params_buffer, resolve_bind_group, texture_view, ResolvePipeline, ResolveViews,
+    ResolvePipeline, ResolveViews, depth_view, params_buffer, resolve_bind_group, texture_view,
 };
 
 /// The id of [`TemporalAaFeature`].

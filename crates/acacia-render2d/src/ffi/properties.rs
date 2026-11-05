@@ -6,7 +6,7 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 use super::{
-    bool_from_ffi, read_sprite_renderer, update_sprite_renderer, FFI_ERROR_BOOL, FFI_ERROR_I32,
+    FFI_ERROR_BOOL, FFI_ERROR_I32, bool_from_ffi, read_sprite_renderer, update_sprite_renderer,
 };
 use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 

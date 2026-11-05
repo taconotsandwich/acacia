@@ -4,16 +4,16 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, World};
 use acacia_render::{
-    drive_render_pipeline, CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView,
-    PlannedOutput, RenderOutputDescriptor, RenderPipelineFrame,
+    CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput,
+    RenderOutputDescriptor, RenderPipelineFrame, drive_render_pipeline,
 };
 
-use crate::camera2d::{camera2d_target_size, Camera2D, PixelsPerUnit};
 use crate::camera_selection::{
-    camera2d_job, compare_camera2d_candidates, render2d_view, ExclusiveCamera2D, Render2DView,
-    RenderCamera2D,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates,
+    render2d_view,
 };
-use crate::frame_prep::{prepare_sprite_frame, PreparedRender2DView, SpritePreparedFrame};
+use crate::camera2d::{Camera2D, PixelsPerUnit, camera2d_target_size};
+use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{
     prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data,

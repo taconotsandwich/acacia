@@ -1,7 +1,7 @@
 use super::{samples, *};
 use acacia_ui_style::{
-    property::registry::{descriptor_by_name, longhands, shorthand_longhands},
     ComputedStyle,
+    property::registry::{descriptor_by_name, longhands, shorthand_longhands},
 };
 
 pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
@@ -42,7 +42,9 @@ fn declaration(name: &str, value: &str) {
         generated_content(value);
         return;
     }
-    let html = format!("<html><head><style>#sample {{ {name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>");
+    let html = format!(
+        "<html><head><style>#sample {{ {name}: {value}; }}</style></head><body><div id=\"sample\">Ag</div></body></html>"
+    );
     let state = resolved(&html);
     let node = state.dom().query_selector("#sample").unwrap();
     let authored = state.style(node);
@@ -77,7 +79,9 @@ fn declaration(name: &str, value: &str) {
 }
 
 fn generated_content(value: &str) {
-    let markup = format!("<html><head><style>#sample::before {{ content: {value}; }}</style></head><body><div id=\"sample\"></div></body></html>");
+    let markup = format!(
+        "<html><head><style>#sample::before {{ content: {value}; }}</style></head><body><div id=\"sample\"></div></body></html>"
+    );
     let (world, entity) = input_canvas(&markup, 200, 100);
     let state = canvas(&world, entity);
     let node = state.dom().query_selector("#sample").unwrap();
