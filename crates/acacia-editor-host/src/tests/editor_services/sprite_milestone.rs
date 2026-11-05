@@ -1,27 +1,14 @@
-//! The first acceptance milestone, as far as the editor reaches before behavior animation
-//! bindings can be authored: create a sprite clip, author a behavior graph that plays it,
-//! preview the clip, interrupt the state playing it, inspect the result, save, reopen, and
-//! undo and redo the edits.
+//! The first acceptance milestone: create a sprite clip, author a behavior graph that plays
+//! it, bind `Animator2D`, preview it, interrupt it, inspect its result, save, reopen, and undo
+//! and redo the edits.
 //!
-//! This drives session commands, below the UI. The Animation panel's controls have their
-//! own UI tests in the editor's `animation_sprite` suite. The graph commands are tested at
-//! this same level in `behavior_graphs`.
+//! This file proves what needs no script build, through session commands, below the UI: the
+//! clip, its preview, the machine, the history, the reopen, and the machine's own interruption
+//! on a bare VM running the bytes the import compiled. `play` proves the rest in the compiled
+//! child, where a brain runs the machine on a bound `Animator2D` and the inspectors answer.
 //!
-//! What it cannot cover without `feat(editor): author behavior animation bindings`:
-//!
-//! - The task row: it is written out here to mirror `PlaySpriteClipTask.Config`, where a
-//!   person would be offered the engine's task from a script build's manifest.
-//! - Choosing the animator target, binding graph parameters, picking only compatible clips,
-//!   and setting the replacement and completion policies. `Clip` is set here as a raw asset
-//!   value and the other rows keep their defaults.
-//! - Connecting a transition to the task's completion, with its success and failure. The
-//!   interruption here is an authored condition.
-//! - Static diagnostics for a clip of the wrong kind or an animator a task cannot own, and
-//!   navigating between the node and its clip.
-//! - Binding an `Animator2D` to the graph and previewing the two together. The preview here
-//!   plays the clip on its own, and the graph runs on a bare VM with no animator behind it,
-//!   so an interruption shows as the task's exit and not as a playback's result. What the
-//!   task does about that exit is covered by the managed task tests.
+//! The Animation panel's controls have their own UI tests in the editor's `animation_sprite`
+//! suite. The graph commands are tested at this same level in `behavior_graphs`.
 
 use std::path::Path;
 
@@ -31,13 +18,16 @@ use acacia_behavior::{
 };
 use acacia_core::AssetId;
 use acacia_editor::session::{AssetCreation, EditorSession};
-use acacia_graph::{EdgeId, GraphAssetValue, GraphValue};
+use acacia_graph::{EdgeId, GraphAssetValue, GraphValue, NodeId};
 
 use super::behavior_graph_tests::{
     connect, enter, errors, field, imported, imported_runtime_bytes, named, property_key, set_text,
     write_manifest,
 };
 use super::graph_schema_tests::{GRAPH_EDITOR, create, install, services};
+
+#[path = "sprite_milestone_play.rs"]
+mod play;
 
 const PACKAGES: [&str; 3] = ["acacia-graph", "acacia-behavior", "acacia-animation2d"];
 const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
@@ -129,6 +119,91 @@ fn set_condition(session: &mut EditorSession, edge: EdgeId, condition: &str) {
     assert!(edited.is_success(), "{}", edited.message);
 }
 
+/// A new clip of two imported frames, imported in turn. It stays selected.
+fn author_clip(session: &mut EditorSession, sprites: &[String]) -> String {
+    let created = session.create_and_select_asset(AssetCreation::SpriteClip);
+    assert!(created.is_success(), "{}", created.message);
+    let clip = session.snapshot().selected_asset_id;
+    add_frame(session, &sprites[0], "0.125");
+    add_frame(session, &sprites[1], "0.25");
+    let panel = session.snapshot().animation_panel.unwrap();
+    assert_eq!(panel.problems, Vec::<String>::new());
+    assert!((panel.duration - 0.375).abs() < 1e-4);
+    let reimported = session.reimport_asset(&clip);
+    assert!(reimported.is_success(), "{}", reimported.message);
+    clip
+}
+
+/// Preview the selected clip: a real Animator2D resolves the frame. It opens held on the
+/// selected frame, the one just added, and a restart plays from the first.
+fn preview_clip(session: &mut EditorSession, sprites: &[String]) {
+    session.sync_animation_preview(true);
+    assert_eq!(session.snapshot().animation_preview.unwrap().frame, Some(1));
+    session.restart_animation_preview();
+    assert_eq!(session.snapshot().animation_preview.unwrap().frame, Some(0));
+    assert!(session.advance_animation_preview(0.15));
+    let preview = session.snapshot().animation_preview.unwrap();
+    assert_eq!(preview.frame, Some(1));
+    assert_eq!(preview.frame_asset, sprites[1]);
+    session.pause_animation_preview();
+}
+
+/// What `author_machine` leaves to be edited further.
+struct Machine {
+    tree: NodeId,
+    play: NodeId,
+}
+
+/// A machine with a state whose tree plays the sprite task, and a transition out of it. The
+/// task's clip is left for the caller to pick.
+fn author_machine(session: &mut EditorSession) -> Machine {
+    let created =
+        session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
+    assert!(created.is_success(), "{}", created.message);
+    let document = session.graph_snapshot().unwrap().document;
+    enter(session, named(&document, "Gameplay").id);
+    let idle = named(&document, "Idle");
+    let attacking = create(session, Keys::NODE_STATE);
+    set_text(session, attacking.id, Keys::PROPERTY_NAME, "Attacking");
+    let attack = connect(session, &idle, &attacking);
+    set_condition(session, attack, "AttackPressed");
+    let interrupt = connect(session, &attacking, &idle);
+    set_condition(session, interrupt, "Hit");
+    enter(session, attacking.id);
+    let tree = create(session, Keys::NODE_BT);
+    set_text(session, tree.id, Keys::PROPERTY_NAME, "AttackTree");
+    enter(session, tree.id);
+    let sequence = create(session, Keys::NODE_SEQUENCE);
+    enter(session, sequence.id);
+    let play = create(session, PLAY_SPRITE_CLIP_NODE);
+    Machine {
+        tree: tree.id,
+        play: play.id,
+    }
+}
+
+fn pick_asset(session: &mut EditorSession, node: NodeId, property: &str, asset: AssetId) {
+    let (assigned, _) = session.set_graph_node_property(
+        node,
+        property_key(&field(property)),
+        Some(GraphValue::Asset(GraphAssetValue {
+            asset,
+            expected: None,
+        })),
+    );
+    assert!(assigned.is_success(), "{}", assigned.message);
+}
+
+/// Select `clip` and make its first frame longer.
+fn add_clip_key_edit(session: &mut EditorSession, clip: &str) {
+    let selected = session.select_asset(clip);
+    assert!(selected.is_success(), "{}", selected.message);
+    session.select_animation_key(0);
+    let stamp = session.snapshot().animation_selection.duration_stamp;
+    let timed = session.edit_animation_key_duration(&stamp, "0.25");
+    assert!(timed.is_success(), "{}", timed.message);
+}
+
 /// Ticks `vm` once, with `pressed` conditions true and every task still running. Returns
 /// the tasks that ran, with their configs, and why any task ended.
 fn tick(vm: &mut BehaviorVm, pressed: &[&str]) -> (Vec<(String, Vec<u8>)>, Vec<ExitCause>) {
@@ -172,59 +247,15 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
         let mut session = services_a.session().borrow_mut();
         let sprites = import_sprites(&mut session, &project);
 
-        // Create the clip and give it frames.
-        let created = session.create_and_select_asset(AssetCreation::SpriteClip);
-        assert!(created.is_success(), "{}", created.message);
-        let clip = session.snapshot().selected_asset_id;
-        add_frame(&mut session, &sprites[0], "0.125");
-        add_frame(&mut session, &sprites[1], "0.25");
-        let panel = session.snapshot().animation_panel.unwrap();
-        assert_eq!(panel.problems, Vec::<String>::new());
-        assert!((panel.duration - 0.375).abs() < 1e-4);
-        let reimported = session.reimport_asset(&clip);
-        assert!(reimported.is_success(), "{}", reimported.message);
-
-        // Preview it: a real Animator2D resolves the frame. It opens held on the
-        // selected frame, the one just added, and a restart plays from the first.
-        session.sync_animation_preview(true);
-        assert_eq!(session.snapshot().animation_preview.unwrap().frame, Some(1));
-        session.restart_animation_preview();
-        assert_eq!(session.snapshot().animation_preview.unwrap().frame, Some(0));
-        assert!(session.advance_animation_preview(0.15));
-        let preview = session.snapshot().animation_preview.unwrap();
-        assert_eq!(preview.frame, Some(1));
-        assert_eq!(preview.frame_asset, sprites[1]);
-        session.pause_animation_preview();
-
-        // Author a machine with a state whose tree plays it, and a transition out of it.
-        let created =
-            session.create_and_select_asset(AssetCreation::Graph(Keys::TEMPLATE_PARALLEL_REGIONS));
-        assert!(created.is_success(), "{}", created.message);
-        let document = session.graph_snapshot().unwrap().document;
-        enter(&mut session, named(&document, "Gameplay").id);
-        let idle = named(&document, "Idle");
-        let attacking = create(&mut session, Keys::NODE_STATE);
-        set_text(&mut session, attacking.id, Keys::PROPERTY_NAME, "Attacking");
-        let attack = connect(&mut session, &idle, &attacking);
-        set_condition(&mut session, attack, "AttackPressed");
-        let interrupt = connect(&mut session, &attacking, &idle);
-        set_condition(&mut session, interrupt, "Hit");
-        enter(&mut session, attacking.id);
-        let tree = create(&mut session, Keys::NODE_BT);
-        set_text(&mut session, tree.id, Keys::PROPERTY_NAME, "AttackTree");
-        enter(&mut session, tree.id);
-        let sequence = create(&mut session, Keys::NODE_SEQUENCE);
-        enter(&mut session, sequence.id);
-        let play = create(&mut session, PLAY_SPRITE_CLIP_NODE);
-        let (assigned, _) = session.set_graph_node_property(
-            play.id,
-            property_key(&field("Clip")),
-            Some(GraphValue::Asset(GraphAssetValue {
-                asset: clip.parse::<AssetId>().unwrap(),
-                expected: None,
-            })),
+        let clip = author_clip(&mut session, &sprites);
+        preview_clip(&mut session, &sprites);
+        let machine = author_machine(&mut session);
+        pick_asset(
+            &mut session,
+            machine.play,
+            "Clip",
+            clip.parse::<AssetId>().unwrap(),
         );
-        assert!(assigned.is_success(), "{}", assigned.message);
         imported(&session);
         assert_eq!(errors(&session), Vec::<String>::new());
 
@@ -243,13 +274,8 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
         imported(&session);
 
         // And an edit to the clip, in the same history.
-        let selected = session.select_asset(&clip);
-        assert!(selected.is_success(), "{}", selected.message);
-        session.select_animation_key(0);
         let before = std::fs::read(&clip_source).unwrap();
-        let stamp = session.snapshot().animation_selection.duration_stamp;
-        let timed = session.edit_animation_key_duration(&stamp, "0.25");
-        assert!(timed.is_success(), "{}", timed.message);
+        add_clip_key_edit(&mut session, &clip);
         let edited = std::fs::read(&clip_source).unwrap();
         assert_ne!(edited, before);
         assert!(session.undo().is_success());
