@@ -247,7 +247,7 @@ zeroize = "=1.9.1"
 winit = { version = "=0.30.13", default-features = false }
 semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.25.18"
-dirs = "=6.0.0"
+dirs = "=7.0.0"
 tempfile = "=3.27.0"
 memmap2 = "=0.9.12"
 object = { version = "=0.40.0", default-features = false, features = ["read_core", "pe", "std"] }
