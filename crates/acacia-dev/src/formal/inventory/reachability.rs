@@ -178,18 +178,18 @@ fn fixture_build_args(args: &[&str]) -> Option<Vec<&'static str>> {
     outer[0] = "build";
     let selection = cargo_command_selection(CargoSelectionCommand::Build, &outer).ok()?;
     let cargo = &selection.cargo;
-    if cargo.packages != ["acacia-dev"]
+    if cargo.packages != ["acacia-dev-fixtures"]
         || cargo.workspace
         || cargo.all_packages
         || !cargo.excludes.is_empty()
         || !matches!(
             cargo.targets.as_slice(),
-            [] | [CargoTargetSelector::Bin("acacia-dev")]
+            [] | [CargoTargetSelector::Bin("acacia-dev-fixtures")]
         )
     {
         return None;
     }
-    Some(crate::fixtures::Fixture::named(name)?.build_args())
+    Some(acacia_dev_fixtures::fixtures::Fixture::named(name)?.build_args())
 }
 
 fn selection_command(command: &str) -> Option<CargoSelectionCommand> {

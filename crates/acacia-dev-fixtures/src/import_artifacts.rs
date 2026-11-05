@@ -8,12 +8,12 @@ use std::{
 use crate::test_artifacts::{capture_cargo_artifacts, publish_executable, CargoArtifactSelector};
 
 #[cfg(windows)]
-pub(crate) const IMPORT_FIXTURE_WORKER: &str =
+pub const IMPORT_FIXTURE_WORKER: &str =
     "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker.exe";
 #[cfg(not(windows))]
-pub(crate) const IMPORT_FIXTURE_WORKER: &str =
+pub const IMPORT_FIXTURE_WORKER: &str =
     "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker";
-pub(crate) const IMPORT_FIXTURE_WORKER_BUILD_ARGS: &[&str] = &[
+pub const IMPORT_FIXTURE_WORKER_BUILD_ARGS: &[&str] = &[
     "build",
     "-p",
     "acacia-import",
@@ -31,7 +31,7 @@ const BUILD_FIXTURE_LABEL: &str = "acacia-build import fixture worker";
 // package's hosts build in their own cargo call, as the verify recipes run
 // them: one call over both packages would unify their features into a build
 // that no recipe runs.
-const CORECLR_LIBTEST_HOSTS: &[(&str, &[&str])] = &[
+pub const CORECLR_LIBTEST_HOSTS: &[(&str, &[&str])] = &[
     (
         "acacia-editor-runtime",
         &["input_injection", "runtime_api_probe", "scripted_play"],
@@ -59,7 +59,7 @@ const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifa
     test_profile: true,
 };
 
-pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
+pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("coreclr-import-fixture", &args)?;
     let root = acacia_dev_support::workspace_root()?;
     let mut directories = BTreeSet::new();
@@ -77,7 +77,7 @@ pub(crate) fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), 
     )
 }
 
-pub(crate) fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
+pub fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("build-import-fixture", &args)?;
     let root = acacia_dev_support::workspace_root()?;
     let mut command = locate_build_libtest_hosts(&root);

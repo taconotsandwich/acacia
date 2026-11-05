@@ -14,22 +14,22 @@ use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 /// The one build folder of every fixture executable. The rows build other
 /// packages and features into it, but each names its own executable, so no
 /// row's build replaces another row's.
-pub(crate) const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
+pub const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
 // Fixture executables are captured under the acceptance size cap, which measures
 // a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
-pub(crate) const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
+pub const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
 const FIXTURE_COMMAND: &str = "fixture";
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia.exe";
+pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
+pub const ACCEPTANCE_ACACIA_CLI: &str = "target/acacia-dev/acceptance-cli/debug/acacia";
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
+pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
+pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
@@ -38,20 +38,20 @@ const CONTROLLED_PLAY_CHILD_FIXTURE: &str =
 
 /// One fixture executable: the cargo build that makes it in [`FIXTURE_TARGET`],
 /// and the path its consumers read, where its step copies it.
-pub(crate) struct Fixture {
-    pub(crate) name: &'static str,
+pub struct Fixture {
+    pub name: &'static str,
     args: &'static [&'static str],
     executable: CargoArtifactSelector<'static>,
-    pub(crate) published: &'static str,
+    pub published: &'static str,
 }
 
-pub(crate) const IMPORT_WORKER: Fixture = Fixture {
+pub const IMPORT_WORKER: Fixture = Fixture {
     name: "import-worker",
     args: IMPORT_FIXTURE_WORKER_BUILD_ARGS,
     executable: binary("import fixture worker", &["acacia-import-worker"]),
     published: IMPORT_FIXTURE_WORKER,
 };
-pub(crate) const PLAY_CHILD: Fixture = Fixture {
+pub const PLAY_CHILD: Fixture = Fixture {
     name: "play-child",
     args: &[
         "build",
@@ -63,7 +63,7 @@ pub(crate) const PLAY_CHILD: Fixture = Fixture {
     executable: binary("Play child fixture", &["acacia-play-child"]),
     published: PLAY_CHILD_FIXTURE,
 };
-pub(crate) const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
+pub const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
     name: "controlled-play-child",
     args: &[
         "build",
@@ -80,7 +80,7 @@ pub(crate) const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
     },
     published: CONTROLLED_PLAY_CHILD_FIXTURE,
 };
-pub(crate) const ACACIA_CLI: Fixture = Fixture {
+pub const ACACIA_CLI: Fixture = Fixture {
     name: "acacia-cli",
     args: &[
         "build",
@@ -94,7 +94,7 @@ pub(crate) const ACACIA_CLI: Fixture = Fixture {
     executable: binary("acceptance Acacia CLI", &["acacia"]),
     published: ACCEPTANCE_ACACIA_CLI,
 };
-pub(crate) const EDITOR_UI_DRIVER: Fixture = Fixture {
+pub const EDITOR_UI_DRIVER: Fixture = Fixture {
     name: "editor-ui-driver",
     args: &[
         "build",
@@ -111,7 +111,7 @@ pub(crate) const EDITOR_UI_DRIVER: Fixture = Fixture {
     },
     published: ACCEPTANCE_EDITOR_UI_DRIVER,
 };
-pub(crate) const TEST_WORKER: Fixture = Fixture {
+pub const TEST_WORKER: Fixture = Fixture {
     name: "test-worker",
     args: &["test", "-p", "acacia-acceptance", "--lib", "--no-run"],
     executable: CargoArtifactSelector {
@@ -122,7 +122,7 @@ pub(crate) const TEST_WORKER: Fixture = Fixture {
     },
     published: ACCEPTANCE_TEST_WORKER,
 };
-pub(crate) const TARGET_DEVICE_RUNNER: Fixture = Fixture {
+pub const TARGET_DEVICE_RUNNER: Fixture = Fixture {
     name: "target-device-runner",
     args: &[
         "build",
@@ -135,7 +135,7 @@ pub(crate) const TARGET_DEVICE_RUNNER: Fixture = Fixture {
     published: ACCEPTANCE_TARGET_DEVICE_RUNNER,
 };
 
-pub(crate) const FIXTURES: [&Fixture; 7] = [
+pub const FIXTURES: [&Fixture; 7] = [
     &IMPORT_WORKER,
     &PLAY_CHILD,
     &CONTROLLED_PLAY_CHILD,
@@ -158,19 +158,19 @@ const fn binary(
 }
 
 impl Fixture {
-    pub(crate) fn named(name: &str) -> Option<&'static Self> {
+    pub fn named(name: &str) -> Option<&'static Self> {
         FIXTURES.into_iter().find(|fixture| fixture.name == name)
     }
 
     /// The build its step runs.
-    pub(crate) fn build_args(&self) -> Vec<&'static str> {
+    pub fn build_args(&self) -> Vec<&'static str> {
         let mut args = self.args.to_vec();
         args.extend(["--target-dir", FIXTURE_TARGET]);
         args
     }
 
     /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
-    pub(crate) fn build(&self, root: &Path) -> Result<PathBuf, String> {
+    pub fn build(&self, root: &Path) -> Result<PathBuf, String> {
         let label = self.executable.label;
         let mut command = Command::new("cargo");
         command
@@ -189,7 +189,7 @@ impl Fixture {
 
 /// Builds one fixture row in the shared folder and copies its executable to
 /// the path its consumers read.
-pub(crate) fn stage_fixture(args: Vec<String>) -> Result<(), String> {
+pub fn stage_fixture(args: Vec<String>) -> Result<(), String> {
     let fixture = match args.as_slice() {
         [name] => Fixture::named(name),
         _ => None,

@@ -1,0 +1,13 @@
+[package]
+name = "acacia-dev-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-validation = { path = "../acacia-validation" }
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+toml = { workspace = true, features = ["parse"] }

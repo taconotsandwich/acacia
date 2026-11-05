@@ -37,8 +37,8 @@ pub(super) fn inspect(
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
     let root = acacia_dev_support::workspace_root()?;
-    let play_child = crate::fixtures::PLAY_CHILD.build(&root)?;
-    let import_fixture_worker = crate::fixtures::IMPORT_WORKER.build(&root)?;
+    let play_child = acacia_dev_fixtures::fixtures::PLAY_CHILD.build(&root)?;
+    let import_fixture_worker = acacia_dev_fixtures::fixtures::IMPORT_WORKER.build(&root)?;
     let mut failures = Vec::new();
 
     for id in &ids {

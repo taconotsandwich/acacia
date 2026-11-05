@@ -2,7 +2,6 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-mod acceptance_artifacts;
 #[cfg(test)]
 #[path = "tests/acceptance_catalog/mod.rs"]
 mod acceptance_catalog;
@@ -19,10 +18,8 @@ mod complexity;
 mod dependency_contract;
 mod engine_packages;
 mod external_texture;
-mod fixtures;
 mod formal;
 mod gpu_sources;
-mod import_artifacts;
 mod inspect;
 mod kani;
 mod managed_contract;
@@ -35,9 +32,7 @@ mod source_modules;
 #[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
 mod step_catalog;
-mod target_device_artifacts;
 mod tasks;
-mod test_artifacts;
 mod toolchain;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
@@ -70,17 +65,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "acceptance-target-runtime-probe" => {
-            target_device_artifacts::stage_target_runtime_probe(args)
-        }
-        "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
-        "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "check" => tasks::check(args),
-        "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "packages" => tasks::packages(args),
         "external-texture" => external_texture::external_texture(args),
         "feature-check" => cargo_hack::feature_check(args),
-        "fixture" => fixtures::stage_fixture(args),
         "formal-materialize" => formal::materialize(args),
         "inspect" => inspect::inspect(
             args,

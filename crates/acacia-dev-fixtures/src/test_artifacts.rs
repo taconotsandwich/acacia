@@ -9,12 +9,12 @@ use std::{
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-pub(crate) struct CargoArtifactSelector<'a> {
-    pub(crate) label: &'a str,
+pub struct CargoArtifactSelector<'a> {
+    pub label: &'a str,
     /// Cargo target names, which use underscores even when the package name uses dashes.
-    pub(crate) target_names: &'a [&'a str],
-    pub(crate) target_kind: &'a str,
-    pub(crate) test_profile: bool,
+    pub target_names: &'a [&'a str],
+    pub target_kind: &'a str,
+    pub test_profile: bool,
 }
 
 impl CargoArtifactSelector<'_> {
@@ -40,7 +40,7 @@ impl CargoArtifactSelector<'_> {
     }
 }
 
-pub(crate) fn capture_cargo_artifacts(
+pub fn capture_cargo_artifacts(
     build_label: &str,
     selector: &CargoArtifactSelector<'_>,
     command: &mut Command,
@@ -122,11 +122,7 @@ fn observe_cargo_message(
     Ok(())
 }
 
-pub(crate) fn publish_executable(
-    label: &str,
-    source: &Path,
-    destination: &Path,
-) -> Result<(), String> {
+pub fn publish_executable(label: &str, source: &Path, destination: &Path) -> Result<(), String> {
     let mut input = fs::File::open(source)
         .map_err(|error| format!("open {label} {}: {error}", source.display()))?;
     let metadata = input
@@ -242,7 +238,7 @@ fn executable_digest(file: &mut fs::File) -> io::Result<[u8; 32]> {
 }
 
 /// The canonical `path`, when it lies inside `root`.
-pub(crate) fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String> {
+pub fn contained(path: &Path, root: &Path, label: &str) -> Result<PathBuf, String> {
     let path = fs::canonicalize(path)
         .map_err(|error| format!("canonicalize {label} {}: {error}", path.display()))?;
     let root = fs::canonicalize(root)

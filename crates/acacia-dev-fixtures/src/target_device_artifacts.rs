@@ -13,10 +13,10 @@ use crate::test_artifacts::{contained, publish_executable};
 use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+pub const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
     "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
+pub const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
     "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner";
 
 const TARGET_RUNTIME_ROOT: &str = "target/acacia-dev/acceptance-target-runtime";
@@ -39,7 +39,7 @@ const COPY_DEPENDENCY_ROOT: &str = "path = \"../../../../../../crates/";
 /// A packaged build of the target-runtime probe fixture, as the target-device
 /// runner launches it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TargetRuntimeProbe {
+pub enum TargetRuntimeProbe {
     Android,
     Ios,
 }
@@ -48,7 +48,7 @@ impl TargetRuntimeProbe {
     const ALL: [Self; 2] = [Self::Android, Self::Ios];
 
     /// The producer operand that selects this probe.
-    pub(crate) const fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Android => "android",
             Self::Ios => "ios",
@@ -62,7 +62,7 @@ impl TargetRuntimeProbe {
         }
     }
 
-    pub(crate) const fn package(self) -> &'static str {
+    pub const fn package(self) -> &'static str {
         match self {
             Self::Android => "target/acacia-dev/acceptance-target-runtime/android/app-debug.apk",
             Self::Ios => "target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip",
@@ -71,7 +71,7 @@ impl TargetRuntimeProbe {
 
     /// The runner finds this file by name inside the package: in the APK's
     /// arm64 library directory, or inside the iOS app bundle.
-    pub(crate) const fn executable(self) -> &'static str {
+    pub const fn executable(self) -> &'static str {
         match self {
             Self::Android => {
                 "target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so"
@@ -83,7 +83,7 @@ impl TargetRuntimeProbe {
 
 /// Packages the probe fixture for one target with the staged acceptance CLI
 /// and publishes the package and the executable the runner launches.
-pub(crate) fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String> {
+pub fn stage_target_runtime_probe(args: Vec<String>) -> Result<(), String> {
     let probe = parse_probe_operands(&args)?;
     let root = acacia_dev_support::workspace_root()?;
     let output = root.join(TARGET_RUNTIME_ROOT).join(probe.name());

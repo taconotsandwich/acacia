@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }

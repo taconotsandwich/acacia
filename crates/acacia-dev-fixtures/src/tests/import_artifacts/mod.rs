@@ -152,34 +152,3 @@ fn build_fixture_command_requires_its_exact_source() {
         require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()]).is_ok()
     );
 }
-
-#[test]
-fn every_staged_host_is_a_libtest_host_of_the_coreclr_tiers() {
-    let steps = crate::step_catalog::live_catalog_steps();
-    let mut hosts = BTreeSet::new();
-    for step in &steps {
-        let args = step.args();
-        if !step
-            .tiers
-            .iter()
-            .any(|tier| tier == "coreclr" || tier == "dogfood-runtime")
-            || !["acacia-editor-runtime", "acacia-play-child"]
-                .iter()
-                .any(|package| args.starts_with(&["test", "-p", package]))
-        {
-            continue;
-        }
-        let index = args
-            .iter()
-            .position(|arg| *arg == "--test")
-            .unwrap_or_else(|| panic!("{} names no cargo test target", step.id));
-        hosts.insert((args[2], args[index + 1]));
-    }
-    assert_eq!(
-        hosts,
-        CORECLR_LIBTEST_HOSTS
-            .iter()
-            .flat_map(|&(package, hosts)| hosts.iter().map(move |&host| (package, host)))
-            .collect::<BTreeSet<_>>()
-    );
-}

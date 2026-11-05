@@ -589,6 +589,7 @@ dependencies = [
  "acacia-browser-test-support",
  "acacia-build",
  "acacia-chrome-for-testing",
+ "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
  "acacia-engine-identity",
@@ -663,6 +664,18 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-fixtures"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "acacia-validation",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

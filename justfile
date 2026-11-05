@@ -92,7 +92,7 @@ perf *args:
 
 # Time the editor's orbit-to-Profiler session headless, window by window; `project` opens one read-only, `report` gets JSON lines.
 ui-spikes project="" report="":
-    cargo run --quiet -p acacia-dev -- fixture import-worker
+    cargo run --quiet -p acacia-dev-fixtures -- fixture import-worker
     ACACIA_IMPORT_FIXTURE_WORKER_PATH={{ quote(justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker") }} \
     ACACIA_UI_SPIKES_PROJECT={{ if project == "" { "''" } else { quote(join(invocation_directory(), project)) } }} \
     ACACIA_UI_SPIKES_REPORT={{ if report == "" { "''" } else { quote(join(invocation_directory(), report)) } }} \

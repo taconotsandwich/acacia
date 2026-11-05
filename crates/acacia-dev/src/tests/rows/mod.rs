@@ -1,10 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::{
-    cargo_hack::matrix::{package_checks, Check, Package, Target},
-    import_artifacts::IMPORT_FIXTURE_WORKER,
-};
+use crate::cargo_hack::matrix::{package_checks, Check, Package, Target};
+use acacia_dev_fixtures::import_artifacts::IMPORT_FIXTURE_WORKER;
 
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {
     let root = acacia_dev_support::workspace_root().unwrap();

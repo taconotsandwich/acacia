@@ -3,24 +3,24 @@ use std::{collections::BTreeSet, fs, path::Path, process::Command};
 use acacia_dev_support::workspace_artifacts::{require_produced, ArtifactKind};
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
+pub const ACCEPTANCE_TEST_WORKER: &str =
     "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_TEST_WORKER: &str =
+pub const ACCEPTANCE_TEST_WORKER: &str =
     "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
 
 #[cfg(windows)]
-pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
+pub const ACCEPTANCE_WASM_BINDGEN: &str =
     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen.exe";
 #[cfg(not(windows))]
-pub(crate) const ACCEPTANCE_WASM_BINDGEN: &str =
+pub const ACCEPTANCE_WASM_BINDGEN: &str =
     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
 
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 
 /// Installs the wasm-bindgen CLI that Cargo.lock pins, unless the staged one
 /// already reports that version.
-pub(crate) fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
+pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("acceptance-wasm-bindgen", &args)?;
     let root = acacia_dev_support::workspace_root()?;
     let lock = fs::read_to_string(root.join("Cargo.lock"))
@@ -68,7 +68,7 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
     }
 }
 
-pub(crate) fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
+pub fn require_no_args(command: &str, args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         Ok(())
     } else {

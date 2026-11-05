@@ -13,6 +13,7 @@ pub(crate) const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-dev",
     "acacia-dev-bench",
     "acacia-dev-docs",
+    "acacia-dev-fixtures",
     "acacia-dev-probe",
     "acacia-dev-support",
     "acacia-ecs",
