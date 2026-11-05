@@ -26,6 +26,7 @@ mod sessions;
 mod singing_session;
 mod subscriptions;
 mod suspension;
+mod synthetic;
 mod timestamps;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "../../input/web/storage.rs"]

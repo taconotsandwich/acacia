@@ -1,25 +1,23 @@
-//! The rig on a real engine and mixer. The runtime's capture and its permission
-//! answer need a device and a platform, so the microphone here is the test's:
-//! it says what a real one would say, and its samples go through the mixer as
-//! the runtime's monitor sends them, on a stream voice with the same options.
+//! The rig on a real engine, mixer and capture session. Only the device stream
+//! and the platform's permission answer are the test's: a synthetic microphone,
+//! attached to the engine's own `AudioInput`, opens in place of a device.
 
-use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
+use acacia_audio::input::testing::{SyntheticDevice, SyntheticMicrophone};
 use acacia_audio::{
-    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInputDiagnostics,
-    AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
-    AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingMode,
-    AudioInputProcessingState, AudioInputProcessingStatus, AudioMixer, AudioPcmOptions,
-    AudioPcmStream, AudioPcmStreamOptions, AudioState, BusId, Fade, VoiceId, VoiceState,
+    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioError, AudioInput, AudioInputDiagnostics,
+    AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
+    AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingState,
+    AudioInputProcessingStatus, AudioInputSession, AudioMixer, AudioPcmOptions, AudioState, BusId,
+    VoiceId, VoiceState,
 };
 
-use super::backend::{InputBackend, InputCapture, InputRecording, LiveInput};
+use super::backend::{InputBackend, LiveInput};
 use super::rig::{InputCommand, InputRig, spawn_input};
 use super::{InputForm, InputStatus, lines, next_mode};
 use crate::media::worker::Rig;
@@ -32,44 +30,30 @@ const MIXER: &str = "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"
 const DEVICE: &str = "test:microphone";
 const BLOCK: usize = 480;
 
-#[derive(Default)]
-struct Script {
-    permission: AudioInputPermission,
-    answer: AudioInputPermission,
-    asks: usize,
-    opened: Vec<AudioInputOptions>,
-    refuse_open: bool,
-    capturing: bool,
-    lost: Option<String>,
-    stops: usize,
-    stream: Option<AudioPcmStream>,
-    diagnostics: AudioInputDiagnostics,
-    take: recording::ScriptedTake,
-}
+/// The window's list of devices is the host's, which no test can fill. The rest
+/// is the live backend, with the microphone in whichever engine the rig holds: it
+/// builds a new one whenever a capture ends.
+struct Wired(SyntheticMicrophone);
 
-#[derive(Clone)]
-struct Microphone(Rc<RefCell<Script>>);
-
-impl Microphone {
-    /// Give the monitor constant samples, as a real microphone keeps giving
-    /// them between blocks.
-    fn speak(&self, level: f32) {
-        if let Some(stream) = self.0.borrow_mut().stream.as_mut() {
-            stream.write_interleaved(&[level; BLOCK]);
-        }
+impl Wired {
+    fn attach(&self, app: &App) {
+        app.world
+            .resources()
+            .borrow_mut::<AudioInput>()
+            .unwrap()
+            .attach_microphone(self.0.clone());
     }
 }
 
-impl InputBackend for Microphone {
-    fn permission(&self, _app: &App) -> AudioInputPermission {
-        self.0.borrow().permission
+impl InputBackend for Wired {
+    fn permission(&self, app: &App) -> AudioInputPermission {
+        self.attach(app);
+        LiveInput.permission(app)
     }
 
-    fn request_permission(&mut self, _app: &mut App) -> Result<(), AudioError> {
-        let mut script = self.0.borrow_mut();
-        script.asks += 1;
-        script.permission = script.answer;
-        Ok(())
+    fn request_permission(&mut self, app: &mut App) -> Result<(), AudioError> {
+        self.attach(app);
+        LiveInput.request_permission(app)
     }
 
     fn capabilities(&self) -> Result<AudioInputProcessingCapabilities, AudioError> {
@@ -81,142 +65,44 @@ impl InputBackend for Microphone {
     }
 
     fn inputs(&self) -> Result<Vec<AudioDeviceInfo>, AudioError> {
-        Ok(vec![AudioDeviceInfo {
-            id: DEVICE.to_owned(),
-            backend: AudioBackend::CoreAudio,
-            name: "Test Microphone".to_owned(),
-            kind: AudioDeviceKind::Input,
-            is_default: true,
-            channels: Some(1),
-            sample_rate: Some(48_000),
-        }])
+        Ok(inputs())
     }
 
     fn open(
         &mut self,
-        _app: &mut App,
+        app: &mut App,
         options: &AudioInputOptions,
-    ) -> Result<Box<dyn InputCapture>, AudioError> {
-        let mut script = self.0.borrow_mut();
-        script.opened.push(options.clone());
-        if script.refuse_open {
-            return Err(AudioError::InvalidParameter {
-                name: "device",
-                reason: "is busy",
-            });
-        }
-        script.capturing = true;
-        Ok(Box::new(self.clone()))
+    ) -> Result<AudioInputSession, AudioError> {
+        self.attach(app);
+        LiveInput.open(app, options)
     }
 }
 
-impl InputCapture for Microphone {
-    fn is_capturing(&self) -> bool {
-        let script = self.0.borrow();
-        script.capturing && script.lost.is_none()
-    }
-
-    fn is_suspended(&self) -> bool {
-        false
-    }
-
-    fn format(&self) -> Option<AudioInputFormat> {
-        Some(AudioInputFormat {
-            buffering: Default::default(),
-            device_id: DEVICE.to_owned(),
-            device_name: "Test Microphone".to_owned(),
-            device_sample_rate: 44_100,
-            device_channels: 2,
-            capture_sample_rate: 44_100,
-            capture_channels: 1,
-            sample_rate: 48_000,
-            channels: 1,
-        })
-    }
-
-    fn position(&self) -> AudioInputPosition {
-        AudioInputPosition {
-            captured: 960,
-            consumed: 480,
-            dsp_sample: 0,
-        }
-    }
-
-    fn diagnostics(&self) -> AudioInputDiagnostics {
-        self.0.borrow().diagnostics
-    }
-
-    fn processing_status(&self) -> Option<AudioInputProcessingStatus> {
-        Some(AudioInputProcessingStatus {
-            echo_cancellation: AudioInputProcessingState::Enabled,
-            noise_suppression: AudioInputProcessingState::Disabled,
-            automatic_gain_control: AudioInputProcessingState::Unknown,
-        })
-    }
-
-    fn error(&self) -> Option<String> {
-        self.0.borrow().lost.clone()
-    }
-
-    fn monitor(
-        &mut self,
-        audio: &mut AudioState,
-        options: &AudioInputMonitorOptions,
-    ) -> Result<VoiceId, AudioError> {
-        self.stop_monitor(audio)?;
-        let stream = audio.play_pcm_stream(AudioPcmStreamOptions {
-            sample_rate: audio.clock_handle().sample_rate(),
-            channels: 1,
-            latency_ms: options.latency_ms,
-            bus: options.bus,
-            volume: options.volume,
-            ..AudioPcmStreamOptions::default()
-        })?;
-        let voice = stream.voice();
-        self.0.borrow_mut().stream = Some(stream);
-        Ok(voice)
-    }
-
-    fn stop_monitor(&mut self, audio: &mut AudioState) -> Result<(), AudioError> {
-        if let Some(stream) = self.0.borrow_mut().stream.take() {
-            audio.stop(stream.voice(), Fade::NONE)?;
-        }
-        Ok(())
-    }
-
-    fn monitor_voice(&self) -> Option<VoiceId> {
-        self.0.borrow().stream.as_ref().map(AudioPcmStream::voice)
-    }
-
-    fn record(
-        &mut self,
-        file: &std::path::Path,
-        options: acacia_audio::AudioFileRecordingOptions,
-    ) -> Result<Box<dyn InputRecording>, AudioError> {
-        recording::record(self, file, options)
-    }
-
-    fn stop(&mut self) {
-        let mut script = self.0.borrow_mut();
-        script.capturing = false;
-        script.stops += 1;
-        script.stream = None;
-    }
+fn inputs() -> Vec<AudioDeviceInfo> {
+    vec![AudioDeviceInfo {
+        id: DEVICE.to_owned(),
+        backend: AudioBackend::CoreAudio,
+        name: "Test Microphone".to_owned(),
+        kind: AudioDeviceKind::Input,
+        is_default: true,
+        channels: Some(1),
+        sample_rate: Some(48_000),
+    }]
 }
 
 struct Bench {
     rig: InputRig,
-    microphone: Microphone,
+    microphone: SyntheticMicrophone,
     playing: Arc<AtomicBool>,
 }
 
 fn bench(permission: AudioInputPermission) -> Bench {
-    let microphone = Microphone(Rc::new(RefCell::new(Script {
-        permission,
-        ..Script::default()
-    })));
+    bench_on(SyntheticMicrophone::new(permission))
+}
+
+fn bench_on(microphone: SyntheticMicrophone) -> Bench {
     let playing = Arc::new(AtomicBool::new(false));
-    let mut rig = InputRig::new(Box::new(microphone.clone()), playing.clone());
+    let mut rig = InputRig::new(Box::new(Wired(microphone.clone())), playing.clone());
     rig.handle(InputCommand::Refresh {
         mixer: MIXER.to_owned(),
     });
@@ -228,6 +114,12 @@ fn bench(permission: AudioInputPermission) -> Bench {
 }
 
 impl Bench {
+    /// The monitor as the rig reports it, while one is running.
+    fn monitor_voice(&self) -> Option<VoiceId> {
+        let capture = self.rig.status().capture?;
+        Some(capture.monitor?.voice)
+    }
+
     fn start(&mut self, options: AudioInputOptions) {
         self.rig.handle(InputCommand::Start {
             options,
@@ -260,7 +152,7 @@ impl Bench {
         let (mut last, mut loudest_elsewhere) = (0.0_f32, 0.0_f32);
         let mut read = vec![0.0; 96_000];
         for _ in 0..50 {
-            self.microphone.speak(0.25);
+            self.microphone.speak(&[0.25; BLOCK]);
             self.rig.render(BLOCK);
             let frames = on_bus.read(&mut read).unwrap().frames;
             let channels = usize::from(on_bus.format().channels);
@@ -281,14 +173,21 @@ impl Bench {
 
 #[test]
 fn nothing_opens_until_start_is_asked_for() {
-    let mut bench = bench(AudioInputPermission::Granted);
+    // The source channel has to exist on the device, which the session checks.
+    let mut bench = bench_on(SyntheticMicrophone::on_device(
+        AudioInputPermission::Granted,
+        SyntheticDevice {
+            channels: 2,
+            ..Default::default()
+        },
+    ));
     for _ in 0..3 {
         bench.rig.tick();
     }
     bench.rig.handle(InputCommand::Refresh {
         mixer: MIXER.to_owned(),
     });
-    assert!(bench.microphone.0.borrow().opened.is_empty());
+    assert!(bench.microphone.opened().is_empty());
     assert_eq!(bench.rig.status().capture, None);
 
     let options = AudioInputOptions {
@@ -301,8 +200,12 @@ fn nothing_opens_until_start_is_asked_for() {
         ..AudioInputOptions::default()
     };
     bench.start(options.clone());
-    assert_eq!(bench.microphone.0.borrow().opened, [options]);
-    assert!(bench.rig.status().capture.is_some());
+    assert_eq!(bench.microphone.opened(), [options]);
+    let capture = bench.rig.status().capture.unwrap();
+    let format = capture.format.unwrap();
+    assert_eq!((format.sample_rate, format.channels), (44_100, 2));
+    assert_eq!(format.capture_channels, 1);
+    assert!(bench.microphone.is_open());
 }
 
 #[test]
@@ -310,12 +213,12 @@ fn a_denied_microphone_opens_nothing_and_says_what_to_do() {
     let mut bench = bench(AudioInputPermission::Denied);
     bench.start(AudioInputOptions::default());
     let status = bench.rig.status();
-    assert!(bench.microphone.0.borrow().opened.is_empty());
+    assert!(bench.microphone.opened().is_empty());
     assert_eq!(status.capture, None);
     assert_eq!(status.permission, AudioInputPermission::Denied);
     assert!(status.message.contains("system settings"), "{status:?}");
 
-    bench.microphone.0.borrow_mut().permission = AudioInputPermission::Granted;
+    bench.microphone.answer(AudioInputPermission::Granted);
     bench.start(AudioInputOptions::default());
     assert_eq!(bench.rig.status().message, "");
     assert!(bench.rig.status().capture.is_some());
@@ -326,29 +229,38 @@ fn asking_for_the_microphone_is_answered_either_way() {
     let mut bench = bench(AudioInputPermission::Undetermined);
     bench.start(AudioInputOptions::default());
     assert!(bench.rig.status().message.contains("Ask"));
-    assert_eq!(bench.microphone.0.borrow().asks, 0);
+    assert_eq!(bench.microphone.requests(), 0);
 
-    bench.microphone.0.borrow_mut().answer = AudioInputPermission::Denied;
     bench.rig.handle(InputCommand::Ask);
+    assert_eq!(bench.rig.status().permission, AudioInputPermission::Pending);
+    assert_eq!(bench.microphone.requests(), 1);
+    bench.start(AudioInputOptions::default());
+    assert!(bench.rig.status().message.contains("has not come"));
+
+    bench.microphone.answer(AudioInputPermission::Denied);
     assert_eq!(bench.rig.status().permission, AudioInputPermission::Denied);
     bench.start(AudioInputOptions::default());
-    assert!(bench.microphone.0.borrow().opened.is_empty());
+    assert!(bench.microphone.opened().is_empty());
 
-    bench.microphone.0.borrow_mut().answer = AudioInputPermission::Granted;
+    // The platform will not ask again, and only the system settings change it.
     bench.rig.handle(InputCommand::Ask);
+    assert!(bench.rig.status().message.contains("system settings"));
+    assert_eq!(bench.microphone.requests(), 1);
+
+    bench.microphone.answer(AudioInputPermission::Granted);
     bench.start(AudioInputOptions::default());
-    assert_eq!(bench.microphone.0.borrow().asks, 2);
     assert!(bench.rig.status().capture.is_some());
 }
 
 #[test]
 fn a_device_that_will_not_open_leaves_nothing_behind() {
     let mut bench = bench(AudioInputPermission::Granted);
-    bench.microphone.0.borrow_mut().refuse_open = true;
+    bench.microphone.refuse("device", "is busy");
     bench.start(AudioInputOptions::default());
     let status = bench.rig.status();
     assert_eq!(status.capture, None);
     assert!(status.message.contains("is busy"), "{status:?}");
+    assert!(!bench.microphone.is_open());
 }
 
 #[test]
@@ -362,20 +274,18 @@ fn a_lost_device_ends_the_capture_and_says_why() {
             bus: master,
             ..AudioInputMonitorOptions::default()
         }));
-    let voice = bench.microphone.monitor_voice().unwrap();
+    let voice = bench.monitor_voice().unwrap();
 
-    bench.microphone.0.borrow_mut().lost = Some("the cable came out".to_owned());
+    bench.microphone.lose("the cable came out");
     bench.rig.tick();
     let status = bench.rig.status();
     assert_eq!(status.capture, None);
     assert!(status.message.contains("the cable came out"), "{status:?}");
-    assert_eq!(bench.microphone.0.borrow().stops, 1);
-    assert!(bench.microphone.monitor_voice().is_none());
+    assert!(!bench.microphone.is_open());
     let audio = bench.rig.app().world.resource::<AudioState>();
     assert_eq!(audio.voice_state(voice), VoiceState::Inactive);
     drop(audio);
 
-    bench.microphone.0.borrow_mut().lost = None;
     bench.start(AudioInputOptions::default());
     assert_eq!(bench.rig.status().message, "");
     assert!(bench.rig.status().capture.is_some());
@@ -390,9 +300,9 @@ fn monitoring_ends_apart_from_the_capture_and_with_it() {
 
     bench.start(AudioInputOptions::default());
     bench.rig.handle(InputCommand::Monitor(options.clone()));
-    let voice = bench.microphone.monitor_voice().unwrap();
+    let voice = bench.monitor_voice().unwrap();
     for _ in 0..10 {
-        bench.microphone.speak(0.25);
+        bench.microphone.speak(&[0.25; BLOCK]);
         bench.rig.render(BLOCK);
     }
     let state = |bench: &mut Bench| {
@@ -408,19 +318,19 @@ fn monitoring_ends_apart_from_the_capture_and_with_it() {
     assert_eq!(state(&mut bench), VoiceState::Inactive);
     let capture = bench.rig.status().capture.unwrap();
     assert_eq!(capture.monitor, None);
-    assert_eq!(bench.microphone.0.borrow().stops, 0);
+    assert!(bench.microphone.is_open());
 
     bench.rig.handle(InputCommand::Monitor(options));
-    assert!(bench.microphone.monitor_voice().is_some());
+    assert!(bench.monitor_voice().is_some());
     bench.rig.handle(InputCommand::Stop);
     assert_eq!(bench.rig.status().capture, None);
-    assert_eq!(bench.microphone.0.borrow().stops, 1);
-    assert!(bench.microphone.monitor_voice().is_none());
+    assert!(!bench.microphone.is_open());
 
     bench.start(AudioInputOptions::default());
-    let script = bench.microphone.0.clone();
+    assert!(bench.microphone.is_open());
+    let microphone = bench.microphone.clone();
     drop(bench);
-    assert_eq!(script.borrow().stops, 2);
+    assert!(!microphone.is_open());
 }
 
 #[test]
@@ -448,7 +358,7 @@ fn the_game_takes_the_input_back() {
     let mut bench = bench(AudioInputPermission::Granted);
     bench.playing.store(true, Ordering::Release);
     bench.start(AudioInputOptions::default());
-    assert!(bench.microphone.0.borrow().opened.is_empty());
+    assert!(bench.microphone.opened().is_empty());
     assert!(bench.rig.status().message.contains("game"));
 
     bench.playing.store(false, Ordering::Release);
@@ -457,7 +367,7 @@ fn the_game_takes_the_input_back() {
     bench.playing.store(true, Ordering::Release);
     bench.rig.tick();
     assert_eq!(bench.rig.status().capture, None);
-    assert_eq!(bench.microphone.0.borrow().stops, 1);
+    assert!(!bench.microphone.is_open());
     assert!(bench.rig.status().message.contains("game"));
 }
 
@@ -472,16 +382,21 @@ fn a_mixer_that_will_not_load_is_reported() {
     assert!(status.buses.iter().any(|(_, path)| path == "Music"));
 }
 
+/// Position and format come from the session. The monitor counters and the
+/// processing state only a device and a platform can move, so those are set on
+/// the status the window reads.
 #[test]
 fn the_window_text_shows_format_counters_and_support() {
-    let mut bench = bench(AudioInputPermission::Granted);
+    let mut bench = bench_on(SyntheticMicrophone::on_device(
+        AudioInputPermission::Granted,
+        SyntheticDevice {
+            channels: 2,
+            sample_rate: 44_100,
+            ..Default::default()
+        },
+    ));
     bench.start(AudioInputOptions::default());
-    bench.microphone.0.borrow_mut().diagnostics = AudioInputDiagnostics {
-        overflow_frames: 64,
-        overflows: 2,
-        monitor_overflow_frames: 5,
-        monitor_underrun_frames: 7,
-    };
+    bench.microphone.speak(&[0.0; 960 * 2]);
     let music = bench.bus("Music");
     bench
         .rig
@@ -490,7 +405,19 @@ fn the_window_text_shows_format_counters_and_support() {
             volume: 0.5,
             ..AudioInputMonitorOptions::default()
         }));
-    let shown = lines(&bench.rig.status(), &InputForm::default(), "");
+    let mut status = bench.rig.status();
+    let capture = status.capture.as_mut().unwrap();
+    capture.diagnostics = AudioInputDiagnostics {
+        monitor_overflow_frames: 5,
+        monitor_underrun_frames: 7,
+        ..capture.diagnostics
+    };
+    capture.processing = Some(AudioInputProcessingStatus {
+        echo_cancellation: AudioInputProcessingState::Enabled,
+        noise_suppression: AudioInputProcessingState::Disabled,
+        automatic_gain_control: AudioInputProcessingState::Unknown,
+    });
+    let shown = lines(&status, &InputForm::default(), "");
     let line = |name: &str| {
         let found = shown.iter().find(|(binding, _)| *binding == name);
         found.map(|(_, text)| text.as_str()).unwrap()
@@ -500,7 +427,7 @@ fn the_window_text_shows_format_counters_and_support() {
     assert!(line("input-state").starts_with("Capturing: 960 frames"));
     assert!(line("input-format").contains("Test Microphone: 44100 Hz, 2 channels"));
     assert!(line("input-format").contains("48000 Hz, 1 channels delivered"));
-    assert!(line("input-counters").contains("Overflows: 2 (64 frames)"));
+    assert!(line("input-counters").contains("Overflows: 0 (0 frames)"));
     assert!(line("input-counters").contains("5 frames over, 7 frames under"));
     assert!(line("input-processing").contains("echo cancellation supported"));
     assert!(line("input-processing").contains("noise suppression not supported"));
@@ -520,6 +447,21 @@ fn the_window_text_shows_format_counters_and_support() {
     assert_eq!(line("input-counters"), "");
     assert_eq!(line("input-monitor"), "Monitor off.");
     assert_eq!(line("input-message"), "typed badly");
+}
+
+#[test]
+fn a_full_ring_counts_what_it_drops() {
+    let mut bench = bench(AudioInputPermission::Granted);
+    bench.start(AudioInputOptions {
+        latency_ms: 10,
+        ..AudioInputOptions::default()
+    });
+    bench.microphone.speak(&[0.0; 480 + 32]);
+    bench.microphone.speak(&[0.0; 32]);
+    let capture = bench.rig.status().capture.unwrap();
+    assert_eq!(capture.position.captured, 480);
+    assert_eq!(capture.diagnostics.overflows, 2);
+    assert_eq!(capture.diagnostics.overflow_frames, 64);
 }
 
 #[test]
@@ -573,7 +515,7 @@ fn the_form_means_the_runtime_defaults_until_it_is_filled_in() {
 
 #[test]
 fn the_device_and_the_modes_go_round() {
-    let inputs = Microphone(Rc::default()).inputs().unwrap();
+    let inputs = inputs();
     let mut form = InputForm::default();
     form.next_device(&inputs);
     assert_eq!(form.device.as_deref(), Some(DEVICE));

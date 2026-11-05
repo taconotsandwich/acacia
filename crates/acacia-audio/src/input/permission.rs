@@ -20,9 +20,9 @@ pub(super) mod android;
 pub use android::set_android_activity;
 #[cfg(all(not(test), any(target_os = "ios", target_os = "macos")))]
 mod apple;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "../tests/input/permission/fake.rs"]
-mod fake;
+pub(super) mod fake;
 #[cfg(all(not(test), target_arch = "wasm32"))]
 mod web;
 

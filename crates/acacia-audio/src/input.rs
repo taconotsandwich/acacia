@@ -43,6 +43,8 @@ pub use processing::{
 };
 pub(crate) mod ring;
 mod session;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 pub(crate) mod timestamp;
 mod types;
 pub use timestamp::{AudioPcmRead, AudioTimestampSource};
@@ -115,6 +117,8 @@ pub struct AudioInput {
     permission: Permission,
     permission_state: AudioInputPermission,
     permission_notified: AudioInputPermission,
+    #[cfg(any(test, feature = "test-support"))]
+    microphone: Option<testing::SyntheticMicrophone>,
 }
 
 impl acacia_ecs::Resource for AudioInput {}
@@ -140,6 +144,8 @@ impl AudioInput {
             permission: Default::default(),
             permission_state: AudioInputPermission::Undetermined,
             permission_notified: AudioInputPermission::Undetermined,
+            #[cfg(any(test, feature = "test-support"))]
+            microphone: None,
         };
         input.refresh_permission();
         input.permission_notified = input.permission_state;
@@ -159,13 +165,29 @@ impl AudioInput {
     /// it in the system settings.
     pub fn request_permission(&mut self) -> Result<(), AudioError> {
         self.error = None;
-        let outcome = self.permission.request();
+        let outcome = self.ask_permission();
         self.refresh_permission();
         outcome
     }
 
+    fn ask_permission(&mut self) -> Result<(), AudioError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(microphone) = &self.microphone {
+            return microphone.request();
+        }
+        self.permission.request()
+    }
+
+    fn poll_permission(&mut self) -> Result<AudioInputPermission, String> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(microphone) = &self.microphone {
+            return microphone.poll();
+        }
+        self.permission.poll()
+    }
+
     fn refresh_permission(&mut self) {
-        match self.permission.poll() {
+        match self.poll_permission() {
             Ok(state) => self.permission_state = state,
             Err(message) => {
                 self.permission_state = AudioInputPermission::Undetermined;
@@ -192,7 +214,7 @@ impl AudioInput {
         memory: &crate::AudioMemory,
     ) -> Result<AudioInputSession, AudioError> {
         options.validate()?;
-        if clock.0.manual_output() {
+        if clock.0.manual_output() && !self.runs_beside_a_manual_render() {
             return Err(AudioError::InvalidParameter {
                 name: "output_mode",
                 reason: "live input cannot start during manual rendering",
@@ -206,8 +228,7 @@ impl AudioInput {
             return Err(AudioError::InputPermission(self.permission_state));
         }
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());
-        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate, memory)?;
-        let device = opened.device;
+        let (owner, reader, device) = self.open_device(options, clock, sample_rate, memory)?;
         let capture_channels = options.capture_channels(device.channels)?;
         let format = AudioInputFormat {
             buffering: device.buffering,
@@ -225,11 +246,44 @@ impl AudioInput {
             capture_channels,
         };
         let session = AudioInputSession::new(
-            SessionState::from_capture(Some(opened.owner), opened.reader, format)?,
+            SessionState::from_capture(owner, reader, format)?,
             Arc::clone(&self.retired),
         );
         self.track(&session);
         Ok(session)
+    }
+
+    fn open_device(
+        &self,
+        options: &AudioInputOptions,
+        clock: &AudioClock,
+        sample_rate: u32,
+        memory: &crate::AudioMemory,
+    ) -> Result<(Option<backend::Owner>, CaptureReader, DeviceFormat), AudioError> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(microphone) = &self.microphone {
+            let (reader, device) = microphone.open(options, memory)?;
+            return Ok((None, reader, device));
+        }
+        let opened = backend::open(options, Arc::clone(&clock.0), sample_rate, memory)?;
+        Ok((Some(opened.owner), opened.reader, opened.device))
+    }
+
+    /// A real device keeps to real time, and a test's microphone to the test.
+    fn runs_beside_a_manual_render(&self) -> bool {
+        #[cfg(any(test, feature = "test-support"))]
+        if self.microphone.is_some() {
+            return true;
+        }
+        false
+    }
+
+    /// Answer for the platform and open `microphone` in place of a device, from
+    /// now on. Everything else about a session stays the real path.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn attach_microphone(&mut self, microphone: testing::SyntheticMicrophone) {
+        self.microphone = Some(microphone);
+        self.refresh_permission();
     }
 
     fn track(&mut self, session: &AudioInputSession) {

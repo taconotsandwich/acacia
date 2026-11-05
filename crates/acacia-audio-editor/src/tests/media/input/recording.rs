@@ -1,67 +1,35 @@
-//! Recording the input to a file, against the stand-in microphone: which file,
-//! which options, and what becomes of the take however it ends.
+//! Recording the input to a file through the session, whose worker writes a real
+//! WAV: which file, how many samples, and what becomes of the take however it
+//! ends. A write that fails is the one ending no test can bring about.
 
-use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCaptureFormat, AudioError, AudioFileRecording, AudioFileRecordingOptions,
-    AudioFileRecordingStatus, AudioInputOptions, AudioInputPermission,
+    AudioCaptureFormat, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioInputOptions, AudioInputPermission,
 };
 use tempfile::TempDir;
 
-use super::super::backend::InputRecording;
 use super::super::rig::InputCommand;
-use super::{Bench, InputForm, Microphone, Script, bench, lines};
+use super::{Bench, InputForm, bench, lines};
 use crate::media::worker::Rig;
-
-#[derive(Default)]
-pub(super) struct ScriptedTake {
-    refuse: bool,
-    started: Vec<(PathBuf, AudioFileRecordingOptions)>,
-    status: AudioFileRecordingStatus,
-    closed: usize,
-}
-
-struct Scripted(Rc<RefCell<Script>>);
-
-impl InputRecording for Scripted {
-    fn status(&self) -> AudioFileRecordingStatus {
-        self.0.borrow().take.status.clone()
-    }
-
-    fn finish(self: Box<Self>) -> AudioFileRecordingStatus {
-        let mut script = self.0.borrow_mut();
-        script.take.closed += 1;
-        script.take.status.finished = true;
-        script.take.status.clone()
-    }
-}
-
-pub(super) fn record(
-    microphone: &Microphone,
-    file: &Path,
-    options: AudioFileRecordingOptions,
-) -> Result<Box<dyn InputRecording>, AudioError> {
-    let mut script = microphone.0.borrow_mut();
-    if script.take.refuse {
-        return Err(AudioError::InvalidParameter {
-            name: "path",
-            reason: "already exists",
-        });
-    }
-    script.take.started.push((file.to_owned(), options));
-    Ok(Box::new(Scripted(microphone.0.clone())))
-}
 
 const OPTIONS: AudioFileRecordingOptions = AudioFileRecordingOptions {
     format: AudioCaptureFormat::Int16,
     buffer_ms: 500,
     max_frames: 96_000,
 };
+
+/// The samples in the file, by its header. `OPTIONS` writes 16 bits of one channel.
+fn samples_in(file: &Path) -> u64 {
+    let bytes = fs::read(file).unwrap();
+    let chunk = bytes.windows(4).position(|name| name == b"data").unwrap();
+    let size: [u8; 4] = bytes[chunk + 4..chunk + 8].try_into().unwrap();
+    u64::from(u32::from_le_bytes(size)) / 2
+}
 
 struct Booth {
     bench: Bench,
@@ -81,22 +49,34 @@ impl Booth {
     }
 
     fn record(&mut self) {
+        self.record_with(OPTIONS);
+    }
+
+    fn record_with(&mut self, options: AudioFileRecordingOptions) {
         self.bench.rig.handle(InputCommand::Record {
             file: self.file.clone(),
             name: "voice".to_owned(),
-            options: OPTIONS,
+            options,
         });
     }
 
-    /// As the runtime would have written by now: the file and its timing notes.
-    fn write(&self, frames: u64) {
-        fs::write(&self.file, b"RIFF").unwrap();
-        fs::write(AudioFileRecording::timing_path(&self.file), b"{}").unwrap();
-        self.script(|script| script.take.status.frames = frames);
+    fn speak(&self, frames: usize) {
+        self.bench.microphone.speak(&vec![0.25; frames]);
     }
 
-    fn script(&self, change: impl FnOnce(&mut Script)) {
-        change(&mut self.bench.microphone.0.borrow_mut());
+    /// Run frames until the runtime's worker has written `frames`.
+    fn until_written(&mut self, frames: u64) -> AudioFileRecordingStatus {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            self.bench.rig.tick();
+            let status = self.bench.rig.status();
+            let recording = status.recording.expect("the recording ended early");
+            if recording.frames == frames {
+                return recording;
+            }
+            assert!(Instant::now() < deadline, "{recording:?}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     fn assert_nothing_on_disk(&self) {
@@ -107,8 +87,9 @@ impl Booth {
 #[test]
 fn recording_needs_a_capture_to_record() {
     let mut bench = bench(AudioInputPermission::Granted);
+    let dir = TempDir::new().unwrap();
     bench.rig.handle(InputCommand::Record {
-        file: PathBuf::from("take.wav"),
+        file: dir.path().join("take.wav"),
         name: "take".to_owned(),
         options: OPTIONS,
     });
@@ -120,34 +101,35 @@ fn recording_needs_a_capture_to_record() {
             .contains("Start the capture first")
     );
     assert_eq!(bench.rig.status().recording, None);
-    assert!(bench.microphone.0.borrow().take.started.is_empty());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
 #[test]
 fn a_recording_writes_the_chosen_file_and_shows_its_counters() {
     let mut booth = Booth::new();
     booth.record();
-    assert_eq!(
-        booth.bench.microphone.0.borrow().take.started,
-        [(booth.file.clone(), OPTIONS)]
-    );
+    assert!(booth.file.exists());
+    assert!(AudioFileRecording::timing_path(&booth.file).exists());
 
     booth.record();
     assert!(booth.bench.rig.status().message.contains("already running"));
-    assert_eq!(booth.bench.microphone.0.borrow().take.started.len(), 1);
 
-    booth.script(|script| {
-        script.take.status = AudioFileRecordingStatus {
-            frames: 480,
-            max_frames: 96_000,
-            dropped_frames: 3,
-            queue_dropped_frames: 2,
-            discontinuities: 1,
-            ..AudioFileRecordingStatus::default()
-        };
-    });
-    let status = booth.bench.rig.status();
-    assert_eq!(status.recording.as_ref().unwrap().frames, 480);
+    booth.speak(480);
+    let written = booth.until_written(480);
+    assert_eq!(written.max_frames, 96_000);
+    let mut status = booth.bench.rig.status();
+    let shown = lines(&status, &InputForm::default(), "");
+    let state = shown.iter().find(|(key, _)| *key == "input-record-state");
+    assert_eq!(
+        state.unwrap().1,
+        "Recording: 480 of at most 96000 frames. Dropped: 0 frames, 0 from the queue, 0 breaks."
+    );
+
+    // A worker that keeps up drops nothing, so these are set by hand.
+    let recording = status.recording.as_mut().unwrap();
+    recording.dropped_frames = 3;
+    recording.queue_dropped_frames = 2;
+    recording.discontinuities = 1;
     let shown = lines(&status, &InputForm::default(), "");
     let state = shown.iter().find(|(key, _)| *key == "input-record-state");
     assert_eq!(
@@ -160,32 +142,34 @@ fn a_recording_writes_the_chosen_file_and_shows_its_counters() {
 fn stopping_hands_over_the_take_and_the_next_is_a_new_one() {
     let mut booth = Booth::new();
     booth.record();
-    booth.write(4_800);
-    booth.script(|script| script.take.status.dropped_frames = 2);
+    booth.speak(4_800);
 
     booth.bench.rig.handle(InputCommand::StopRecording);
 
     let status = booth.bench.rig.status();
     let take = status.finished.unwrap();
     assert_eq!((take.serial, take.name.as_str()), (1, "voice"));
-    assert_eq!((take.frames, take.dropped_frames), (4_800, 2));
+    assert_eq!((take.frames, take.dropped_frames), (4_800, 0));
     assert_eq!(take.file, booth.file);
     assert_eq!(status.recording, None);
     assert!(status.capture.is_some(), "the capture goes on");
-    assert_eq!(booth.bench.microphone.0.borrow().take.closed, 1);
-    assert!(booth.file.exists());
+    assert_eq!(samples_in(&booth.file), 4_800);
 
+    booth.file = booth.dir.path().join("second.wav");
     booth.record();
+    booth.speak(480);
     booth.bench.rig.handle(InputCommand::StopRecording);
-    assert_eq!(booth.bench.rig.status().finished.unwrap().serial, 2);
+    let take = booth.bench.rig.status().finished.unwrap();
+    assert_eq!((take.serial, take.frames), (2, 480));
+    assert_eq!(samples_in(&booth.file), 480);
 }
 
 #[test]
 fn losing_the_device_keeps_what_was_recorded() {
     let mut booth = Booth::new();
     booth.record();
-    booth.write(960);
-    booth.script(|script| script.lost = Some("unplugged".to_owned()));
+    booth.speak(960);
+    booth.bench.microphone.lose("unplugged");
 
     booth.bench.rig.tick();
 
@@ -194,32 +178,34 @@ fn losing_the_device_keeps_what_was_recorded() {
     assert_eq!(status.recording, None);
     assert!(status.message.contains("unplugged"));
     assert_eq!(status.finished.unwrap().frames, 960);
-    assert!(booth.file.exists());
+    assert_eq!(samples_in(&booth.file), 960);
 }
 
 #[test]
 fn stopping_the_capture_or_the_game_starting_keeps_it_too() {
     let mut booth = Booth::new();
     booth.record();
-    booth.write(100);
+    booth.speak(100);
     booth.bench.rig.handle(InputCommand::Stop);
     assert_eq!(booth.bench.rig.status().finished.unwrap().frames, 100);
+    assert_eq!(samples_in(&booth.file), 100);
 
     let mut booth = Booth::new();
     booth.record();
-    booth.write(200);
+    booth.speak(200);
     booth.bench.playing.store(true, Ordering::Release);
     booth.bench.rig.tick();
     let status = booth.bench.rig.status();
     assert_eq!(status.capture, None);
     assert_eq!(status.finished.unwrap().frames, 200);
+    assert_eq!(samples_in(&booth.file), 200);
 }
 
 #[test]
 fn cancelling_removes_the_file_and_its_timing_notes() {
     let mut booth = Booth::new();
     booth.record();
-    booth.write(960);
+    booth.speak(960);
 
     booth.bench.rig.handle(InputCommand::CancelRecording);
 
@@ -228,21 +214,20 @@ fn cancelling_removes_the_file_and_its_timing_notes() {
     assert_eq!(status.recording, None);
     assert!(status.capture.is_some(), "the capture goes on");
     assert!(status.message.contains("Nothing was kept"));
-    assert_eq!(booth.bench.microphone.0.borrow().take.closed, 1);
     booth.assert_nothing_on_disk();
 }
 
+/// The take is real, and only its ending is told: a full disk cannot be arranged.
 #[test]
 fn a_recording_whose_write_failed_says_so_and_keeps_nothing() {
     let mut booth = Booth::new();
     booth.record();
-    booth.write(960);
-    booth.script(|script| {
-        script.take.status.finished = true;
-        script.take.status.error = Some("the disk is full".to_owned());
-    });
+    booth.speak(960);
 
-    booth.bench.rig.tick();
+    booth
+        .bench
+        .rig
+        .finish_recording_with_error("the disk is full");
 
     let status = booth.bench.rig.status();
     assert_eq!((status.finished, status.recording), (None, None));
@@ -254,46 +239,49 @@ fn a_recording_whose_write_failed_says_so_and_keeps_nothing() {
 #[test]
 fn the_frame_limit_ends_the_recording_and_keeps_it() {
     let mut booth = Booth::new();
-    booth.record();
-    booth.write(96_000);
-    booth.script(|script| {
-        script.take.status.finished = true;
-        script.take.status.limit_reached = true;
-        script.take.status.max_frames = 96_000;
+    booth.record_with(AudioFileRecordingOptions {
+        max_frames: 960,
+        ..OPTIONS
     });
+    booth.speak(960);
 
-    booth.bench.rig.tick();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while booth.bench.rig.status().recording.is_some() {
+        assert!(Instant::now() < deadline);
+        booth.bench.rig.tick();
+        std::thread::sleep(Duration::from_millis(1));
+    }
 
     let status = booth.bench.rig.status();
-    assert!(status.message.contains("limit of 96000 frames"));
-    assert_eq!(status.finished.unwrap().frames, 96_000);
+    assert!(status.message.contains("limit of 960 frames"));
+    assert_eq!(status.finished.unwrap().frames, 960);
+    assert_eq!(samples_in(&booth.file), 960);
 }
 
 #[test]
 fn a_recording_refused_at_the_start_says_why() {
     let mut booth = Booth::new();
-    booth.script(|script| script.take.refuse = true);
+    fs::write(&booth.file, b"an earlier take").unwrap();
     booth.record();
     let status = booth.bench.rig.status();
     assert!(status.message.starts_with("The recording cannot start:"));
     assert_eq!(status.recording, None);
+    assert_eq!(fs::read(&booth.file).unwrap(), b"an earlier take");
 }
 
 #[test]
 fn closing_the_window_gives_up_a_running_recording() {
     let booth = Booth::new();
     let Booth { bench, dir, file } = booth;
-    let microphone = bench.microphone.clone();
     let mut rig = bench.rig;
     rig.handle(InputCommand::Record {
         file: file.clone(),
         name: "voice".to_owned(),
         options: OPTIONS,
     });
-    fs::write(&file, b"RIFF").unwrap();
+    assert!(file.exists());
 
     drop(rig);
 
-    assert_eq!(microphone.0.borrow().take.closed, 1);
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }

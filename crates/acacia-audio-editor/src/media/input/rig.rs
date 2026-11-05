@@ -10,13 +10,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecordingOptions, AudioFileRecordingStatus,
-    AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions,
-    AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities,
-    AudioInputProcessingStatus, AudioMixer, AudioState, BusId, VoiceId, VoiceState,
+    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions,
+    AudioFileRecordingStatus, AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions,
+    AudioInputOptions, AudioInputPermission, AudioInputPosition, AudioInputProcessingCapabilities,
+    AudioInputProcessingStatus, AudioInputSession, AudioMixer, AudioState, BusId, Fade, VoiceId,
+    VoiceState,
 };
 
-use super::backend::{InputBackend, InputCapture, InputRecording};
+use super::backend::InputBackend;
 use crate::media::recording::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};
 use crate::mixer::load_mixer;
@@ -79,7 +80,7 @@ pub struct MonitorStatus {
 
 /// A file being written, and what becomes of it.
 struct InputTake {
-    recording: Box<dyn InputRecording>,
+    recording: AudioFileRecording,
     file: PathBuf,
     name: String,
 }
@@ -90,7 +91,7 @@ pub(super) struct InputRig {
     output: PreviewOutput,
     mixer: AudioConfig,
     app: App,
-    capture: Option<Box<dyn InputCapture>>,
+    capture: Option<AudioInputSession>,
     monitor: Option<MonitorStatus>,
     take: Option<InputTake>,
     finished: Option<FinishedTake>,
@@ -204,7 +205,7 @@ impl InputRig {
             return;
         };
         let audio = self.app.world.resource_mut::<AudioState>();
-        if let Err(error) = capture.stop_monitor(audio) {
+        if let Err(error) = capture.stop_monitor(audio, Fade::NONE) {
             self.message = refusal(&error);
         }
         self.monitor = None;
@@ -219,7 +220,7 @@ impl InputRig {
             self.message = "A recording is already running.".to_owned();
             return;
         }
-        match capture.record(&file, options) {
+        match capture.start_file_recording(&file, options) {
             Ok(recording) => {
                 self.take = Some(InputTake {
                     recording,
@@ -239,8 +240,12 @@ impl InputRig {
             return;
         };
         let status = take.recording.finish();
+        self.settle(take.file, take.name, status);
+    }
+
+    fn settle(&mut self, file: PathBuf, name: String, status: AudioFileRecordingStatus) {
         if let Some(error) = status.error {
-            discard(&take.file);
+            discard(&file);
             self.message = format!("The recording stopped: {error}. Nothing was kept.");
             return;
         }
@@ -253,8 +258,8 @@ impl InputRig {
         self.serial += 1;
         self.finished = Some(FinishedTake {
             serial: self.serial,
-            name: take.name,
-            file: take.file,
+            name,
+            file,
             frames: status.frames,
             dropped_frames: status.dropped_frames,
         });
@@ -266,6 +271,16 @@ impl InputRig {
             discard(&take.file);
             self.message = "Cancelled. Nothing was kept.".to_owned();
         }
+    }
+
+    /// End the running take as a write that failed would: its worker reports the
+    /// error, and the rig decides what becomes of the file.
+    #[cfg(test)]
+    pub(super) fn finish_recording_with_error(&mut self, error: &str) {
+        let take = self.take.take().unwrap();
+        let mut status = take.recording.finish();
+        status.error = Some(error.to_owned());
+        self.settle(take.file, take.name, status);
     }
 
     /// Render by hand and run the frame the render asks for, for a test that

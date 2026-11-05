@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::clock::DspClock;
 use crate::voice::stream::StreamingVoiceProducer;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use super::AudioTimestampSource;
 use super::timestamp::{CaptureBlock, CaptureTimestamp};
 use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
@@ -275,7 +275,11 @@ pub(crate) struct CaptureWriter {
     producer: rtrb::Producer<f32>,
     blocks: rtrb::Producer<CaptureBlock>,
     device_frames: u64,
-    #[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
+    #[cfg(any(
+        test,
+        feature = "test-support",
+        all(not(target_arch = "wasm32"), not(target_os = "android"))
+    ))]
     sample_rate: u32,
     channels: usize,
     captured: u64,
@@ -298,7 +302,7 @@ impl CaptureWriter {
     /// find no room are dropped and counted. Nothing here allocates or
     /// blocks: a monitor being installed or taken at this moment misses the
     /// block, which counts as monitor overflow.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn write(&mut self, block: &[f32]) {
         self.write_at(
             block,
@@ -420,6 +424,12 @@ impl CaptureWriter {
 
     pub(crate) fn shared(&self) -> Arc<CaptureShared> {
         Arc::clone(&self.shared)
+    }
+
+    /// Whether the reader has gone, with whatever session held it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(super) fn abandoned(&self) -> bool {
+        self.producer.is_abandoned()
     }
 }
 

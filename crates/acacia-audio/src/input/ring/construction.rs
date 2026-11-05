@@ -114,7 +114,11 @@ fn ring(
         producer,
         blocks: block_tx,
         device_frames: 0,
-        #[cfg(any(test, all(not(target_arch = "wasm32"), not(target_os = "android"))))]
+        #[cfg(any(
+            test,
+            feature = "test-support",
+            all(not(target_arch = "wasm32"), not(target_os = "android"))
+        ))]
         sample_rate: sample_rate.max(1),
         channels,
         captured: 0,
