@@ -89,13 +89,12 @@ _snapshot root destination mode="commit" revision="HEAD":
         worktree)
             [[ $base == "$(git -C "$root" rev-parse HEAD)" ]] || die "worktree snapshots must use current HEAD"
             find "$checkout" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
-            git -C "$root" ls-files -z --cached --others --exclude-standard >"$temporary/names"
+            git -C "$root" ls-files -z --cached >"$temporary/names"
             sort -zu "$temporary/names" >"$temporary/sorted"
             while IFS= read -r -d '' name; do
                 relative_check "$name"
                 [[ -e $root/$name || -L $root/$name ]] || continue
                 inside "$root" "$root/$name"
-                [[ ! -d $root/$name || -L $root/$name ]] || die "nested repository is not a snapshot file: $name"
                 [[ -f $root/$name || -L $root/$name ]] || die "unsupported snapshot file: $name"
                 mkdir -p -- "$(dirname "$checkout/$name")"
                 cp -a -- "$root/$name" "$checkout/$name"

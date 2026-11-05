@@ -35,7 +35,9 @@ test:
     git -C "$root" add .
     git -C "$root" commit --quiet -m fixture
     printf 'edited\n' >"$root/tracked"
-    printf 'untracked\n' >"$root/new file"
+    printf 'added\n' >"$root/new file"
+    git -C "$root" add --intent-to-add 'new file'
+    printf 'untracked\n' >"$root/loose"
     printf 'ignored\n' >"$root/.env"
     commit=$(ci _snapshot "$root" "$temporary/commit.tar")
     worktree=$(ci _snapshot "$root" "$temporary/worktree.tar" worktree)
@@ -46,6 +48,7 @@ test:
     check test "$(cat "$temporary/commit/source/tracked")" = committed
     check test "$(cat "$temporary/worktree/source/tracked")" = edited
     check test -f "$temporary/worktree/source/new file"
+    check test ! -e "$temporary/worktree/source/loose"
     check test ! -e "$temporary/worktree/source/.env"
     check test "$(git -C "$temporary/worktree/source" rev-parse HEAD)" = "$(jq -r .revision <<<"$worktree")"
     record 'commit and worktree snapshots own independent Git state'
@@ -54,7 +57,9 @@ test:
     reject tar -tf "$temporary/deleted.tar" source/tracked
     record 'worktree deletion stays deleted'
     ln -s /etc/passwd "$root/outside"
+    git -C "$root" add --intent-to-add outside
     reject ci _snapshot "$root" "$temporary/escape.tar" worktree
+    git -C "$root" reset --quiet -- outside
     rm "$root/outside"
     record 'source links cannot escape the workspace'
     mkdir "$root/nested"
@@ -62,9 +67,10 @@ test:
     printf nested >"$root/nested/file"
     git -C "$root/nested" add .
     git -C "$root/nested" -c user.name=test -c user.email=ci@example.invalid commit --quiet -m fixture
-    reject ci _snapshot "$root" "$temporary/nested.tar" worktree
+    ci _snapshot "$root" "$temporary/nested.tar" worktree >/dev/null
+    reject tar -tf "$temporary/nested.tar" source/nested
     rm -rf "$root/nested"
-    record 'nested repositories require their own source contract'
+    record 'a nested repository the index does not name stays out of the snapshot'
     ci _test-source-layouts
     record 'both source modes reject staged, initialized and uninitialized gitlinks'
     mkdir "$temporary/artifacts"
@@ -138,6 +144,7 @@ test:
     check *args:
         @printf 'report\n' > report.txt
     JUST
+    git -C "$root" add --intent-to-add justfile
     spec=$(ci _capture --root "$root" --source worktree --artifact report.txt)
     name=$(jq -r .id <<<"$spec")
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/plan-workspace
