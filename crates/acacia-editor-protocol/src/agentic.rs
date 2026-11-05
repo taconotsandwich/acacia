@@ -27,6 +27,13 @@ pub struct RunArguments {
     pub args: Option<Value>,
     pub batch: Option<Vec<AgenticCall>>,
     pub max_bytes: Option<usize>,
+    /// Run every step in one tick as one undo step, and take them all back if
+    /// one fails.
+    #[serde(default)]
+    pub atomic: bool,
+    /// Start only if the world is at this revision, the one `world.changed`
+    /// reports, so an edit based on an old read cannot land on newer work.
+    pub expect_revision: Option<u64>,
 }
 
 impl RunArguments {

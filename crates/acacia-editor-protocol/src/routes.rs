@@ -1,6 +1,7 @@
 mod live;
 mod registry;
 mod similar;
+mod undoable;
 
 use std::collections::BTreeMap;
 

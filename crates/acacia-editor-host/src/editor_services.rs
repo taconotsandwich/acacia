@@ -59,6 +59,7 @@ pub struct EditorServices {
     pub(crate) agentic_pumping: Cell<bool>,
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
     pub(crate) agentic_stop: Cell<bool>,
+    pub(crate) agentic_atomic: Cell<bool>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
@@ -187,6 +188,7 @@ impl EditorServices {
             agentic_pumping: Cell::new(false),
             agentic_project: RefCell::default(),
             agentic_stop: Cell::new(false),
+            agentic_atomic: Cell::new(false),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
             project_windows,
@@ -301,6 +303,18 @@ impl EditorServices {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
                 "The invocation's project changed; editor access is unavailable while its old task retires",
+            );
+        }
+        if self.agentic_atomic.get()
+            && !acacia_editor_protocol::routes::route_spec(&request.api)
+                .is_some_and(|spec| spec.rolls_back())
+        {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                format!(
+                    "{} cannot be undone, so an atomic batch cannot call it",
+                    request.api
+                ),
             );
         }
         self.route_dispatches.set(self.route_dispatches.get() + 1);

@@ -117,3 +117,26 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
     assert_eq!(value.get("message"), Some(&"done".into()));
     assert_eq!(value.get("result"), Some(&7_u64.into()));
 }
+
+#[test]
+fn atomic_batches_admit_queries_and_undoable_routes_only() {
+    for api in [
+        api::WORLD_WORLD_NODES_CREATE_NODE,
+        api::INSPECTION_INSPECTOR_SET_VALUE,
+        api::ASSETS_EDITOR_ASSETS_WRITE_BYTES,
+        api::WORLD_WORLD_NODES_GET_NODE,
+    ] {
+        assert!(route_spec(api).unwrap().rolls_back(), "{api}");
+    }
+    for api in [
+        api::WORLD_SELECTION_SET,
+        api::WORLD_WORLD_DOCUMENT_SAVE,
+        api::UNDO_EDITOR_UNDO_UNDO,
+        api::UNDO_EDITOR_UNDO_CLEAR,
+        api::ASSETS_EDITOR_ASSETS_DELETE,
+        api::BUILD_BUILD_PLAYER,
+        api::ASSETS_EDITOR_ASSETS_IMPORT,
+    ] {
+        assert!(!route_spec(api).unwrap().rolls_back(), "{api}");
+    }
+}

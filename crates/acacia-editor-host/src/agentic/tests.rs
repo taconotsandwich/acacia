@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 mod abandoning;
 mod artifacts;
+mod atomic;
 mod baking;
 mod following;
 mod importing;

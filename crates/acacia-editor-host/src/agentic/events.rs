@@ -31,6 +31,10 @@ impl Events {
         &self.id
     }
 
+    pub fn world_revision(&self) -> u64 {
+        self.world_revision
+    }
+
     pub fn push(&mut self, topic: &str, mut data: Value) {
         let encoded = data.to_string();
         if encoded.len() > 8 * 1024 {
