@@ -419,6 +419,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
     "linux-x11",
     "linux-wayland",
     "linux-decorations",
+    "native-plugin-dylib",
     "parallel",
     "scripting",
 ] }
