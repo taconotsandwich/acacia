@@ -203,6 +203,8 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     }
 
     let config = app.world.resource::<AudioConfig>().clone();
+    // What a loaded file opened stands on the mix this build replaces.
+    mixer_settings::release_output_rows(&mut app.world);
     let mut effective_config = match app.world.get_resource::<AudioState>() {
         Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
         _ => config.clone(),

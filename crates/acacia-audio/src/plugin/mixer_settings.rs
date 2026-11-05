@@ -104,6 +104,13 @@ fn send_window(world: &mut World, bus: &str, window: Option<HdrConfig>) -> Resul
         .map_err(|error| error.to_string())
 }
 
+/// Let go of the rows the mix in the world runs, while it still runs, for
+/// [`install_output_rows`] to open on the mix that replaces it.
+pub(super) fn release_output_rows(world: &mut World) {
+    let declared = world.resource::<AudioConfig>().clone();
+    apply_output_rows(world, &declared, &AudioConfig::default());
+}
+
 /// Open the outputs, object routing and haptic buses a mixer declares.
 pub(super) fn install_output_rows(world: &mut World) {
     let declared = world.resource::<AudioConfig>().clone();

@@ -14,6 +14,8 @@ use crate::{
     HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind, PlayOptions, SpeakerLayout,
 };
 
+#[path = "mixer_settings/boot_rows.rs"]
+mod boot_rows;
 #[path = "mixer_settings/soundfield_cap.rs"]
 mod soundfield_cap;
 

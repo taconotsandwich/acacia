@@ -262,3 +262,6 @@ fn a_row_the_engine_refuses_leaves_the_file_and_a_row_can_be_replaced_or_removed
     settle_on(&mut editor, CHECK, TAKEN);
     editor.stop();
 }
+
+#[path = "output/played.rs"]
+mod played;
