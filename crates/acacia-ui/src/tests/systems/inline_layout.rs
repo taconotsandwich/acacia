@@ -240,24 +240,6 @@ fn inline_preparation_keeps_shaped_clusters_in_authored_offsets() {
     assert!(offsets.windows(2).all(|pair| pair[1] > pair[0]));
 }
 
-/// Where the lines `text` was shaped into live, in what its context `root`
-/// keeps from the width it was laid out at. Formatting the context again
-/// shapes them into a new allocation.
-fn kept_lines(
-    world: &World,
-    entity: acacia_core::Entity,
-    root: u32,
-    text: u32,
-) -> *const acacia_ui_text::ShapedLine {
-    canvas(world, entity)
-        .inline_layout
-        .formatted
-        .laid_out_shape(root, text)
-        .expect("a laid-out context keeps what it was formatted into")
-        .lines
-        .as_ptr()
-}
-
 const TWO_CONTEXTS: &str = r#"
     <style>
         html, body { display: flex; width: 100%; height: 100%; margin: 0; }
@@ -284,8 +266,7 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
             narrow,
         )
     };
-    let restyled_lines = kept_lines(&world, entity, restyled, restyled_text);
-    let untouched_lines = kept_lines(&world, entity, untouched, untouched_text);
+    crate::test_support::take();
 
     world
         .resource_mut::<UiDocumentStore>()
@@ -295,14 +276,13 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    assert_ne!(
-        kept_lines(&world, entity, restyled, restyled_text),
-        restyled_lines,
+    let work = crate::test_support::take();
+    assert!(
+        work.contains(&crate::test_support::Work::Shape(restyled_text)),
         "the restyled context is shaped again"
     );
-    assert_eq!(
-        kept_lines(&world, entity, untouched, untouched_text),
-        untouched_lines,
+    assert!(
+        !work.contains(&crate::test_support::Work::Shape(untouched_text)),
         "a context nothing it reads has moved keeps its shapes"
     );
     let state = canvas(&world, entity);
@@ -320,7 +300,7 @@ fn a_font_the_database_gains_reshapes_every_kept_inline_context() {
     let (mut world, entity) = input_canvas(TWO_CONTEXTS, 640, 160);
     let untouched = node_index(&world, entity, "#untouched");
     let text = canvas(&world, entity).dom().node(untouched).children[0];
-    let lines = kept_lines(&world, entity, untouched, text);
+    crate::test_support::take();
 
     let mut server = AssetServer::new();
     server.register_loader(acacia_ui_text::FontLoader);
@@ -341,9 +321,8 @@ fn a_font_the_database_gains_reshapes_every_kept_inline_context() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    assert_ne!(
-        kept_lines(&world, entity, untouched, text),
-        lines,
+    assert!(
+        crate::test_support::take().contains(&crate::test_support::Work::Shape(text)),
         "shapes made before the font arrived are not replayed"
     );
 }

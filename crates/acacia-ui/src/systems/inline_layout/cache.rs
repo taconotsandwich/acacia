@@ -191,16 +191,3 @@ fn box_revisions(state: &MountedUiInstance, node: u32, finite: bool) -> (u64, u6
         });
     (size, intrinsic)
 }
-
-#[cfg(test)]
-impl FormatCache {
-    /// The shape `node` took when `root` was last formatted at the width it was
-    /// laid out at. A context formatted again holds a newly allocated one.
-    pub(crate) fn laid_out_shape(
-        &self,
-        root: u32,
-        node: u32,
-    ) -> Option<&acacia_ui_text::ShapedText> {
-        self.entries.get(&(root, true))?.formatted.shapes.get(&node)
-    }
-}
