@@ -36,7 +36,9 @@ where
 
     let mut files = BTreeSet::new();
     for bytes in output.stdout.split(|byte| *byte == 0) {
-        if bytes.is_empty() {
+        // Git prints an untracked nested repository as one `path/` entry and
+        // does not descend into it, so the entry names no source file.
+        if bytes.is_empty() || bytes.ends_with(b"/") {
             continue;
         }
         let relative = std::str::from_utf8(bytes).map_err(|_| non_utf8_error.to_string())?;
@@ -46,3 +48,7 @@ where
     }
     Ok(files)
 }
+
+#[cfg(test)]
+#[path = "tests/git_source_files/mod.rs"]
+mod tests;
