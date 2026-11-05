@@ -8,8 +8,12 @@ use acacia_ui::UiDocumentStore;
 mod blend;
 #[path = "audio_event/instrument.rs"]
 mod instrument;
+#[path = "audio_event/played_switch.rs"]
+mod played_switch;
 #[path = "audio_event/sequence.rs"]
 mod sequence;
+#[path = "audio_event/stage.rs"]
+pub(super) mod stage;
 #[path = "audio_event/switch.rs"]
 mod switch;
 #[path = "audio_event/variants.rs"]
