@@ -15,7 +15,7 @@ use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
-const WINDOWS: &str = "mixer-hdr-windows";
+pub(super) const WINDOWS: &str = "mixer-hdr-windows";
 const VIEW_TEXT: &str = "mixer-hdr-view-text";
 const LIVE: &str = "mixer-hdr-live";
 const BUS: &str = "mixer-hdr-bus";
@@ -24,13 +24,13 @@ const RATIO: &str = "mixer-hdr-ratio";
 const ATTACK: &str = "mixer-hdr-attack";
 const RELEASE: &str = "mixer-hdr-release";
 const MODE: &str = "mixer-hdr-mode";
-const SET: &str = "mixer-hdr-set";
+pub(super) const SET: &str = "mixer-hdr-set";
 const REMOVE: &str = "mixer-hdr-remove";
 const VIEW: &str = "mixer-hdr-view";
 const SEND: &str = "mixer-hdr-send";
 const CHECK: &str = "mixer-hdr-check";
 
-const BARE: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+pub(super) const BARE: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
 const WINDOW: HdrConfig = HdrConfig {
     threshold_db: -12.0,
@@ -39,7 +39,7 @@ const WINDOW: HdrConfig = HdrConfig {
     release_seconds: 0.5,
     release_mode: HdrReleaseMode::Linear,
 };
-const SHOWN: &str = "Music: threshold -12 dB, ratio 4, attack 0 s, release 0.5 s linear";
+pub(super) const SHOWN: &str = "Music: threshold -12 dB, ratio 4, attack 0 s, release 0.5 s linear";
 /// At 0 dB, 12 dB over this window, it holds 9 dB.
 const VIEWED: &str = "0.0 dB, 9.0 dB, -9.0 dB";
 
@@ -53,7 +53,7 @@ fn hdr_page(text: &'static str) -> Documents {
     editor
 }
 
-fn type_window(editor: &mut Documents, bus: &str) {
+pub(super) fn type_window(editor: &mut Documents, bus: &str) {
     editor.type_into(BUS, bus);
     editor.type_into(THRESHOLD, "-12");
     editor.type_into(RATIO, "4");

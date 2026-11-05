@@ -56,7 +56,7 @@ fn bindings_page(text: &'static str) -> Documents {
     editor
 }
 
-fn declare(editor: &mut Documents, name: &str, min: &str, max: &str, default: &str) {
+pub(super) fn declare(editor: &mut Documents, name: &str, min: &str, max: &str, default: &str) {
     editor.type_into(NAME, name);
     editor.type_into(MIN, min);
     editor.type_into(MAX, max);
@@ -68,7 +68,7 @@ fn declare(editor: &mut Documents, name: &str, min: &str, max: &str, default: &s
     });
 }
 
-fn bind_volume(editor: &mut Documents, parameter: &str, bus: &str) {
+pub(super) fn bind_volume(editor: &mut Documents, parameter: &str, bus: &str) {
     editor.type_into(PARAMETER, parameter);
     editor.type_into(KIND, "volume");
     editor.type_into(BUS, bus);
@@ -81,7 +81,7 @@ fn bind_volume(editor: &mut Documents, parameter: &str, bus: &str) {
     });
 }
 
-fn meter(editor: &mut Documents, bus: &str, parameter: &str) {
+pub(super) fn meter(editor: &mut Documents, bus: &str, parameter: &str) {
     editor.type_into(METER_BUS, bus);
     editor.type_into(METER_PARAMETER, parameter);
     editor.type_into(ATTACK, "5");

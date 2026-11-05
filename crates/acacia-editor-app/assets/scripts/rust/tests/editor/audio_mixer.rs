@@ -10,6 +10,8 @@ mod console;
 mod hdr;
 #[path = "audio_mixer/output.rs"]
 mod output;
+#[path = "audio_mixer/played_bus.rs"]
+mod played_bus;
 #[path = "audio_mixer/played_concurrency.rs"]
 mod played_concurrency;
 #[path = "audio_mixer/played_state.rs"]
