@@ -10,7 +10,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
 dirs = { workspace = true }
-opener = { version = "=0.8.5", features = ["reveal"] }
+opener = { version = "=0.9.0", features = ["reveal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
