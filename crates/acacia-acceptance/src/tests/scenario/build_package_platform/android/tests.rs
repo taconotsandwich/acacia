@@ -254,3 +254,10 @@ fn android_projector_publishes_build_and_artifact_failures_as_mismatches() {
         "platform release build failed: linker error"
     );
 }
+
+#[test]
+fn android_tool_pins_resolve_from_this_checkout() {
+    let (compile_sdk, build_tools) = android_tool_pins().unwrap();
+    assert!(compile_sdk.parse::<u32>().is_ok(), "{compile_sdk}");
+    assert!(!build_tools.is_empty());
+}

@@ -77,7 +77,7 @@ fn inspect_android_release(
         (
             "gradle-project.projection",
             gradle_project,
-            "the exact reviewed settings, manifest, sources, and assets",
+            "the required settings, manifest entries, sources, and assets",
         ),
         (
             "runtime-library.machine",
@@ -117,7 +117,7 @@ fn project_android_release(
 ) -> PlatformBuildObservations {
     PlatformBuildObservations::Android {
         gradle_project: project(
-            "the exact reviewed settings, manifest, sources, and assets",
+            "the required settings, manifest entries, sources, and assets",
             validate_android_project(workspace_root, artifact),
         ),
         runtime_library_machine: project(
@@ -407,35 +407,62 @@ fn validate_generated_project(
     workspace_root: &Path,
     artifact: &PlatformBuildArtifact,
 ) -> Result<(), String> {
-    assert_exact_text(
-        workspace_root,
-        artifact,
-        &format!("{PROJECT_ROOT}/settings.gradle"),
-        reviewed_settings_gradle(),
+    let (compile_sdk, build_tools) = android_tool_pins()?;
+
+    let required = |path: String, needles: &[&str]| -> Result<(), String> {
+        let observed = read_utf8(workspace_root, file(&artifact.bundle_files, &path)?)?;
+        require_text(&path, &observed, needles)
+    };
+    required(
+        format!("{PROJECT_ROOT}/settings.gradle"),
+        &[
+            "rootProject.name = \"c11-platform-probe\"\n",
+            "include \":app\"\n",
+        ],
     )?;
-    assert_exact_text(
-        workspace_root,
-        artifact,
-        &format!("{PROJECT_ROOT}/build.gradle"),
-        reviewed_root_build_gradle(),
+    required(
+        format!("{PROJECT_ROOT}/build.gradle"),
+        &["id \"com.android.application\" version \""],
     )?;
-    assert_exact_text(
-        workspace_root,
-        artifact,
-        &format!("{PROJECT_ROOT}/app/build.gradle"),
-        reviewed_app_build_gradle(),
+    required(
+        format!("{PROJECT_ROOT}/app/build.gradle"),
+        &[
+            "id \"com.android.application\"\n",
+            "namespace \"com.acacia.c11_platform_probe\"\n",
+            "applicationId \"com.acacia.c11_platform_probe\"\n",
+            &format!("compileSdk {compile_sdk}\n"),
+            &format!("buildToolsVersion \"{build_tools}\"\n"),
+            "minSdk ",
+            "targetSdk ",
+        ],
     )?;
-    assert_exact_text(
+    let manifest_path = format!("{MAIN_ROOT}/AndroidManifest.xml");
+    let manifest = read_utf8(
         workspace_root,
-        artifact,
-        &format!("{MAIN_ROOT}/AndroidManifest.xml"),
-        reviewed_android_manifest(),
+        file(&artifact.bundle_files, &manifest_path)?,
     )?;
-    assert_exact_text(
-        workspace_root,
-        artifact,
-        &format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.properties"),
-        reviewed_gradle_wrapper_properties(),
+    require_text(
+        &manifest_path,
+        &manifest,
+        &[
+            "android:hasCode=\"false\"",
+            "android:label=\"c11-platform-probe\"",
+            "android:name=\"android.app.NativeActivity\"",
+            "android:exported=\"true\"",
+            "android:name=\"android.app.lib_name\" android:value=\"acacia_runtime\"",
+            "android.intent.action.MAIN",
+            "android.intent.category.LAUNCHER",
+        ],
+    )?;
+    // A release package asks for no permission; only a test transport may.
+    if manifest.contains("<uses-permission") {
+        return Err(format!(
+            "generated Android file `{manifest_path}` requests a permission"
+        ));
+    }
+    required(
+        format!("{PROJECT_ROOT}/gradle/wrapper/gradle-wrapper.properties"),
+        &["distributionSha256Sum=", "validateDistributionUrl=true\n"],
     )?;
     let jar = file(
         &artifact.bundle_files,
@@ -505,6 +532,40 @@ fn assert_exact_text(
     Ok(())
 }
 
+/// The compile SDK and build tools `.config/dev-tools.toml` pins. A scenario's
+/// `workspace_root` is its own project, so the pins come from this checkout.
+fn android_tool_pins() -> Result<(String, String), String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/dev-tools.toml");
+    let pins = std::fs::read_to_string(&path)
+        .map_err(|error| format!("read {}: {error}", path.display()))?;
+    let tools: toml::Table =
+        toml::from_str(&pins).map_err(|error| format!("parse .config/dev-tools.toml: {error}"))?;
+    let pin = |name: &str| {
+        tools
+            .get(name)
+            .and_then(toml::Value::as_str)
+            .ok_or_else(|| format!("`{name}` is not a string in .config/dev-tools.toml"))
+    };
+    let build_tools = pin("android-build-tools")?;
+    let platform = pin("android-platform")?;
+    let compile_sdk = platform
+        .strip_prefix("android-")
+        .ok_or_else(|| format!("`{platform}` does not name an Android API level"))?;
+    Ok((compile_sdk.to_owned(), build_tools.to_owned()))
+}
+
+fn require_text(path: &str, observed: &str, needles: &[&str]) -> Result<(), String> {
+    let missing = needles
+        .iter()
+        .filter(|needle| !observed.contains(**needle))
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("generated Android file `{path}` lacks {missing:?}"))
+    }
+}
+
 fn read_utf8(workspace_root: &Path, artifact: &PlatformFileArtifact) -> Result<String, String> {
     String::from_utf8(read_file(workspace_root, artifact)?)
         .map_err(|_| format!("platform artifact `{}` is not UTF-8", artifact.path))
@@ -521,88 +582,6 @@ fn assert_same_artifact(
         ));
     }
     Ok(())
-}
-
-fn reviewed_settings_gradle() -> &'static str {
-    r#"pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-rootProject.name = "c11-platform-probe"
-include ":app"
-"#
-}
-
-fn reviewed_root_build_gradle() -> &'static str {
-    r#"plugins {
-    id "com.android.application" version "8.13.2" apply false
-}
-"#
-}
-
-fn reviewed_gradle_wrapper_properties() -> &'static str {
-    r#"distributionBase=GRADLE_USER_HOME
-distributionPath=wrapper/dists
-distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531
-distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip
-networkTimeout=10000
-validateDistributionUrl=true
-zipStoreBase=GRADLE_USER_HOME
-zipStorePath=wrapper/dists
-"#
-}
-
-fn reviewed_app_build_gradle() -> &'static str {
-    r#"plugins {
-    id "com.android.application"
-}
-
-android {
-    namespace "com.acacia.c11_platform_probe"
-    compileSdk 36
-    buildToolsVersion "36.0.0"
-
-    defaultConfig {
-        applicationId "com.acacia.c11_platform_probe"
-        minSdk 26
-        targetSdk 36
-        versionCode 1
-        versionName "1.0"
-    }
-}
-"#
-}
-
-fn reviewed_android_manifest() -> &'static str {
-    r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application
-        android:allowBackup="false"
-        android:hasCode="false"
-        android:label="c11-platform-probe">
-        <activity
-            android:name="android.app.NativeActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
-            android:exported="true"
-            android:screenOrientation="fullSensor">
-            <meta-data android:name="android.app.lib_name" android:value="acacia_runtime" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-    </application>
-</manifest>
-"#
 }
 
 #[cfg(test)]

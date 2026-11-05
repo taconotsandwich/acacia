@@ -105,7 +105,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "gradle-project.projection",
-                    "the exact reviewed settings, manifest, sources, and assets",
+                    "the required settings, manifest entries, sources, and assets",
                 ),
                 text(
                     "runtime-library.machine",
