@@ -5,7 +5,7 @@ use acacia_scripting_core::FfiAudioNotice;
 
 /// # Safety
 /// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, capacity: i32) -> i32 {
     if capacity < 0 || (capacity > 0 && out.is_null()) {
         value::invalid("invalid audio notice output buffer");
@@ -105,7 +105,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
     id: u32,
     marker: u32,

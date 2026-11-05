@@ -9,7 +9,7 @@ use acacia_scripting_core::StatusCode;
 /// # Safety
 ///
 /// The world pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_pixel(
     handle: u64,
     x: i32,
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_texture2d_set_pixel(
 /// # Safety
 ///
 /// `out_r`, `out_g`, `out_b`, `out_a` must be valid, writable pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_pixel(
     handle: u64,
     x: i32,
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixel(
 /// # Safety
 ///
 /// `data` must point to at least `len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_set_pixels(
     handle: u64,
     data: *const u8,
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(
 /// # Safety
 ///
 /// `out_data` must point to at least `buf_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_pixels(
     handle: u64,
     out_data: *mut u8,

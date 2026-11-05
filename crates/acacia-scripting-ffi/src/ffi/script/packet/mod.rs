@@ -38,7 +38,7 @@ use self::transaction::PreparedTransactionRegistry;
 ///
 /// When non-null, `packet_ptr` must point to `packet_len` readable and writable
 /// bytes; the buffer is overwritten in place with the response.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     let capacity = packet_len as usize;
     if packet_ptr.is_null() || !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {

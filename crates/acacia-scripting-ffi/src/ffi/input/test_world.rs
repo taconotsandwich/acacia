@@ -15,7 +15,7 @@ use acacia_scripting_core::{FfiActionPhase, StatusCode};
 ///
 /// For the managed test suite, which has no engine world of its own; pair
 /// every install with [`acacia_input_test_world_uninstall`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
     let mut world = Box::new(World::new());
     world.insert_resource(InputResource::new());
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_input_test_world_install() -> u64 {
 /// # Safety
 /// `handle` must be zero or a value [`acacia_input_test_world_install`]
 /// returned on this thread and not yet uninstalled.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
     if handle == 0 || !clear_world_ptr() {
         return 0;
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
 /// id) enters `phase` for the user at `user_index`, and polls it, so the next
 /// event drain of that user reports it. Started and Performed leave the
 /// action actuated for that frame.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_inject_button(
     user_index: i32,
     action_id: u64,
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 ///
 /// # Safety
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
     name_ptr: *const u8,
     name_len: i32,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
 
 /// Advances the test world one input frame with no new input, so the changes
 /// made this frame become drainable.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
     write_resource::<InputResource, _>(|input| {
         input.resolve_current_raw_state(1.0 / 60.0);
@@ -165,7 +165,7 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 ///
 /// # Safety
 /// `json_ptr` must point to `json_len` valid UTF-8 bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_load_actions(
     json_ptr: *const u8,
     json_len: i32,
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(
 /// # Safety
 /// `names_ptr` must point to `names_len` valid UTF-8 bytes, or be null when
 /// `names_len` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
     names_ptr: *const u8,
     names_len: i32,
@@ -235,7 +235,7 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
 /// Enters the test world's next fixed step: its fixed clock's tick advances
 /// by one, as the scheduler's does before each fixed iteration. Input is not
 /// polled, so the step sees only the frames already resolved.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
     write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
         fixed.tick_count += 1;
@@ -256,7 +256,7 @@ pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
 /// # Safety
 /// `text_ptr` must point to `text_len` valid UTF-8 bytes, or be null when
 /// `text_len` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_text(
     kind: i32,
     text_ptr: *const u8,

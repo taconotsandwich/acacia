@@ -57,7 +57,7 @@ pub(crate) fn write_camera_2d(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiCamera2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera2d_get(
     entity: FfiEntity,
     out: *mut FfiCamera2D,
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_camera2d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiCamera2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera2d_set(
     entity: FfiEntity,
     data: *const FfiCamera2D,

@@ -6,7 +6,7 @@
 //! lookup. The collider entry points additionally take a reference to the
 //! entity that carries the shape, so two tests install a world and hold what
 //! that reference does to the list. One further test holds the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
@@ -190,7 +190,7 @@ fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

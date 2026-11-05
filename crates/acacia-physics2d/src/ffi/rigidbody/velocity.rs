@@ -12,7 +12,7 @@ use crate::resources::PhysicsWorlds2D;
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
 /// # Safety
 ///
 /// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec2,
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
     entity: FfiEntity,
     out: *mut f32,
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
 }
 
 /// Set the angular velocity (scalar in 2D) on the live rapier body.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
     entity: FfiEntity,
     velocity: f32,

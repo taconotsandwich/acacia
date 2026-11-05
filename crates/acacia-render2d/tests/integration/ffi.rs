@@ -3,7 +3,7 @@
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
 //! entry points exposed by `acacia_render2d::ffi`, and clears the pointer on the
 //! way out so other tests start clean. One further test holds the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
@@ -41,7 +41,7 @@ const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 const FFI_ERROR_I32: i32 = i32::MIN;
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

@@ -20,7 +20,7 @@ use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DET
 /// [`FfiNetEvent`] and exclusively writable for `capacity` records for this
 /// call. The records are out-only and may be uninitialized. No pointer is
 /// retained after the call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,
     capacity: i32,

@@ -75,7 +75,7 @@ struct TestEvent {
 
 /// # Safety
 /// `json_ptr` points to `json_len` UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_device_frame(
     json_ptr: *const u8,
     json_len: i32,

@@ -12,7 +12,7 @@ use acacia_scripting_core::FfiActionEvent;
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` `FfiActionEvent` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_events(
     user_index: i32,
     out_ptr: *mut FfiActionEvent,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_input_drain_events(
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
 /// `payload_ptr` must point to a writable byte buffer of `payload_capacity`, or be null.
 /// `out_payload_required` must point to writable storage, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
     user_index: i32,
     out_ptr: *mut FfiActionEvent,

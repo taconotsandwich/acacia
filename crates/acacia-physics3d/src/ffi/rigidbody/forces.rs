@@ -9,7 +9,7 @@ use super::vec3_from_ffi_checked;
 /// # Safety
 ///
 /// `force` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
     entity: FfiEntity,
     force: *const FfiVec3,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
 /// # Safety
 ///
 /// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec3,
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
 /// # Safety
 ///
 /// `torque` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
     entity: FfiEntity,
     torque: *const FfiVec3,
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
 /// # Safety
 ///
 /// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec3,
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
 ///
 /// `force` and `point` must each point to a valid, readable `FfiVec3`. Neither
 /// may be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
     entity: FfiEntity,
     force: *const FfiVec3,
@@ -301,7 +301,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
 ///
 /// `impulse` and `point` must each point to a valid, readable `FfiVec3`.
 /// Neither may be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
     entity: FfiEntity,
     impulse: *const FfiVec3,

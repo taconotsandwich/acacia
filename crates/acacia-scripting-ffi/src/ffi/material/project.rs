@@ -12,7 +12,7 @@ use super::{asset_id_from_ptr, material_id_from_halves};
 /// # Safety
 ///
 /// `words` must point to `word_count` readable `u32` values when `word_count` is nonzero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_set_uniform(
     id_lo: u64,
     id_hi: u64,
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
 /// # Safety
 ///
 /// `out_words` must point to `word_count` writable `u32` values when `word_count` is nonzero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_get_uniform(
     id_lo: u64,
     id_hi: u64,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
 /// # Safety
 ///
 /// `asset_id` must point to a readable 16-byte UUID. An all-zero UUID clears the texture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_set_texture(
     id_lo: u64,
     id_hi: u64,
@@ -189,7 +189,7 @@ pub unsafe extern "C" fn acacia_project_material_set_texture(
 /// # Safety
 ///
 /// `out_asset_id` must point to 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_get_texture(
     id_lo: u64,
     id_hi: u64,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn acacia_project_material_get_texture(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_project_material_clear_overrides(
     id_lo: u64,
     id_hi: u64,

@@ -9,7 +9,7 @@ use crate::types::{FfiBool, FfiEntity};
 ///
 /// Entity creation is always immediate (even in deferred mode) because the
 /// caller needs a valid handle to use in subsequent commands.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_create() -> FfiEntity {
     tracing::trace!("acacia_entity_create called");
     match access::spawn_entity() {
@@ -29,7 +29,7 @@ pub extern "C" fn acacia_entity_create() -> FfiEntity {
 ///
 /// If `count` is non-zero, `out_entities` must point to `count` writable
 /// [`FfiEntity`] values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_create_batch(
     out_entities: *mut FfiEntity,
     count: usize,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_entity_create_batch(
 /// if the entity is not alive, or `StatusCode::InternalError` if no World is set.
 ///
 /// In deferred mode the despawn is buffered and applied during flush.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
     CommandStatusScope::capture(|| {
         tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
 /// If `count` is non-zero, `entities` must point to `count` readable
 /// [`FfiEntity`] values. `statuses`, when non-null, must point to `count`
 /// writable [`StatusCode`] values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_destroy_batch(
     entities: *const FfiEntity,
     statuses: *mut StatusCode,
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
 
 /// Return whether the entity is currently alive.
 /// Returns `FfiBool::FALSE` if the entity is dead or no World is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_is_alive(entity: FfiEntity) -> FfiBool {
     tracing::trace!("acacia_entity_is_alive called entity={:?}", entity);
     let e = acacia_core::Entity::from(entity);
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_entity_is_alive(entity: FfiEntity) -> FfiBool {
 /// If `count` is non-zero, `entities` must point to `count` readable
 /// [`FfiEntity`] values and `out_values` must point to `count` writable
 /// [`FfiBool`] values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_is_alive_batch(
     entities: *const FfiEntity,
     out_values: *mut FfiBool,

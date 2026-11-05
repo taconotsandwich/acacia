@@ -66,10 +66,10 @@ pub use watcher::{LibWatcher, WatchEvent};
 /// ```ignore
 /// use acacia_dylib::export_lib;
 ///
-/// #[no_mangle]
+/// #[unsafe(no_mangle)]
 /// pub extern "C" fn add(a: i32, b: i32) -> i32 { a + b }
 ///
-/// #[no_mangle]
+/// #[unsafe(no_mangle)]
 /// pub extern "C" fn get_value() -> i32 { 42 }
 ///
 /// export_lib! {
@@ -96,7 +96,7 @@ macro_rules! export_lib {
         ///
         /// The manifest uses `extern "C-unwind"` so the loader can catch
         /// manifest panics before they cross into engine code.
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub extern "C-unwind" fn _acacia_manifest() -> $crate::LibManifest {
             $crate::LibManifest {
                 name: concat!($name, "\0").as_ptr(),
@@ -112,7 +112,7 @@ macro_rules! export_lib {
         ///
         /// Returns a pointer to a NUL-terminated UTF-8 string, or an empty
         /// string if no error has been set on the calling thread.
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub extern "C" fn acacia_plugin_get_last_error() -> *const u8 {
             $crate::get_last_error()
         }

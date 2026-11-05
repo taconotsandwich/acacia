@@ -135,7 +135,7 @@ pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(),
 /// Teardown succeeds only on the creator thread. Unknown, stale, random, and
 /// foreign-thread IDs are rejected; a foreign-thread call cannot free the
 /// owning App.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -> u32 {
     if inout_handle.is_null() {
         return status_invalid("standalone in/out handle is null");

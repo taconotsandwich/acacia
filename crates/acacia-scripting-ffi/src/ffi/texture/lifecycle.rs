@@ -10,7 +10,7 @@ use acacia_scripting_core::StatusCode;
 /// # Safety
 ///
 /// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_create(
     width: u32,
     height: u32,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_texture2d_create(
 }
 
 /// Destroy a runtime Texture2D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
@@ -80,7 +80,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 }
 
 /// Upload the texture to the GPU when GPU resources are available.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
     match with_world_mut(|world| {
         let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };

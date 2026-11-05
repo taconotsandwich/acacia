@@ -30,7 +30,7 @@ pub struct FfiScriptRpcRequest {
 /// # Safety
 /// The request must be readable for one record. The payload must be readable
 /// for length bytes, or null when the length is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_script_rpc_send(
     request: *const FfiScriptRpcRequest,
     payload: *const u8,

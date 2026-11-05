@@ -48,7 +48,7 @@ fn read_bus<T>(bus: u32, read: impl FnOnce(&crate::BusInfo) -> T) -> Option<T> {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_volume(
     bus_id: u32,
     volume: f32,
@@ -64,12 +64,12 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_volume(bus_id: u32) -> f32 {
     read_bus(bus_id, |bus| bus.volume).unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> StatusCode {
     if muted > 1 {
         set_last_error("muted must be 0 or 1");
@@ -78,12 +78,12 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
     mutate(|mixer| mixer.set_bus_muted(BusId(bus_id), muted != 0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_muted(bus_id: u32) -> u8 {
     read_bus(bus_id, |bus| u8::from(bus.muted)).unwrap_or(FFI_ERROR_BOOL)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> StatusCode {
     if paused > 1 {
         set_last_error("paused must be 0 or 1");
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
     mutate(|mixer| mixer.set_bus_paused(BusId(bus_id), paused != 0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
     read_bus(bus_id, |bus| u8::from(bus.paused)).unwrap_or(FFI_ERROR_BOOL)
 }

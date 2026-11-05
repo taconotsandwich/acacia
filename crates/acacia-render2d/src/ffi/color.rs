@@ -30,7 +30,7 @@ unsafe fn rgba_from_ptr(color: *const FfiColor, name: &str) -> Result<[f32; 4], 
 ///
 /// # Safety
 /// `color` must point to one readable `FfiColor`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_color(
     entity: FfiEntity,
     color: *const FfiColor,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_color(
 ///
 /// # Safety
 /// `out_color` must point to one writable `FfiColor`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_get_color(
     entity: FfiEntity,
     out_color: *mut FfiColor,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer_get_color(
 ///
 /// # Safety
 /// `fill` must point to one readable `FfiColor`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_fill(
     entity: FfiEntity,
     fill: *const FfiColor,
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_fill(
 ///
 /// # Safety
 /// `out_fill` must point to one writable `FfiColor`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_get_fill(
     entity: FfiEntity,
     out_fill: *mut FfiColor,

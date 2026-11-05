@@ -82,7 +82,7 @@ unsafe fn read_vec3(
 /// # Safety
 ///
 /// `out_cell_size` must be a valid, writable `FfiVec3` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_cell_size(
     entity: FfiEntity,
     out_cell_size: *mut FfiVec3,
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_cell_size(
 
 /// Set the size of one cell; every component must be finite and above
 /// zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_cell_size(
     entity: FfiEntity,
     cell_size: FfiVec3,
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_tilemap3d_set_cell_size(
 /// # Safety
 ///
 /// `out_tile_anchor` must be a valid, writable `FfiVec3` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_tile_anchor(
     entity: FfiEntity,
     out_tile_anchor: *mut FfiVec3,
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_tile_anchor(
 }
 
 /// Set where a tile sits in its cell; every component must be finite.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
     entity: FfiEntity,
     tile_anchor: FfiVec3,
@@ -135,7 +135,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
 /// # Safety
 ///
 /// `out_cast_shadows` must be a valid, writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_cast_shadows(
     entity: FfiEntity,
     out_cast_shadows: *mut u8,
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_cast_shadows(
 }
 
 /// Set whether the tiles cast shadows: any non-zero value turns them on.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_cast_shadows(
     entity: FfiEntity,
     cast_shadows: u8,

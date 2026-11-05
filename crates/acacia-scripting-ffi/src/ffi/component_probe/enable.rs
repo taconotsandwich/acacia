@@ -34,7 +34,7 @@ fn report(status: StatusCode) -> StatusCode {
 ///
 /// # Safety
 /// `out_enabled` must be null or point to writable `FfiBool` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[expect(
     clippy::disallowed_methods,
     reason = "the component enable FFI reads the raw enable bit"
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_component_get_enabled(
 }
 
 /// Set a component's own enable bit at the callback flush barrier.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[expect(
     clippy::disallowed_methods,
     reason = "the component enable FFI reads the raw enable bit"

@@ -122,7 +122,7 @@ fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
     Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
     NativeImporterManifest {
         abi_version: ABI_V1,

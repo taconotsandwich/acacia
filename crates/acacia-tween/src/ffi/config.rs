@@ -6,7 +6,7 @@ use glam::{Quat, Vec3, Vec4};
 use super::{ease_from_u8, loop_mode_from_u8, with_tween_mut};
 
 /// Set the easing function for a live tween.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_ease(index: u32, generation: u32, ease: u8) -> StatusCode {
     let Some(kind) = ease_from_u8(ease) else {
         return StatusCode::InvalidArgument;
@@ -19,7 +19,7 @@ pub extern "C" fn acacia_tween_set_ease(index: u32, generation: u32, ease: u8) -
 }
 
 /// Set the initial delay (seconds) before interpolation begins.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_delay(index: u32, generation: u32, delay: f32) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
         tween.delay = delay;
@@ -29,7 +29,7 @@ pub extern "C" fn acacia_tween_set_delay(index: u32, generation: u32, delay: f32
 
 /// Configure loop behaviour. `count == 0` with `Loop` or `PingPong` means
 /// infinite.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_loops(
     index: u32,
     generation: u32,
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_tween_set_loops(
 /// match the tween's property: Position/Scale take (x,y,z) as a Vec3,
 /// Rotation takes (x,y,z,w) as a Quat, UniformScale/Float read `x` as an
 /// `f32`, and Color takes (x,y,z,w) as a Vec4.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_from(
     index: u32,
     generation: u32,

@@ -8,7 +8,7 @@ use acacia_scripting_core::StatusCode;
 /// # Safety
 ///
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_register_type(
     type_id: u64,
     name_ptr: *const u8,

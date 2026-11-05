@@ -57,7 +57,7 @@ fn lock_registry() -> std::sync::MutexGuard<'static, HandleRegistry> {
 /// All out-pointers may be null (skipped) or point to writable memory of the
 /// declared size; `out_waypoints` must remain valid for at least `out_capacity`
 /// `FfiVec3` elements when non-null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_find_path(
     start: FfiVec3,
     goal: FfiVec3,
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_nav_find_path(
 /// # Safety
 ///
 /// Safe to call from any thread that has the world pointer set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_find_path_async(
     start: FfiVec3,
     goal: FfiVec3,
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_nav_find_path_async(
 /// # Safety
 ///
 /// Safe to call from any thread.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
     if handle == 0 {
         return false;
@@ -158,7 +158,7 @@ pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
 ///
 /// Out-pointers must be valid or null. `out_waypoints` must be valid for at
 /// least `out_capacity` `FfiVec3` elements when non-null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
     handle: u64,
     out_waypoints: *mut FfiVec3,
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
 }
 
 /// Release an async pathfind handle. No-op for handle 0 or unknown ids.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
     if handle == 0 {
         return;
@@ -216,7 +216,7 @@ pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
 /// # Safety
 ///
 /// `out_hit` may be null (in which case `false` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_sample_position(
     world_pos: FfiVec3,
     max_distance: f32,
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn acacia_nav_sample_position(
 /// # Safety
 ///
 /// `out_hit` may be null (in which case `false` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_raycast(
     start: FfiVec3,
     end: FfiVec3,
@@ -328,7 +328,7 @@ pub unsafe extern "C" fn acacia_nav_raycast(
 /// # Safety
 ///
 /// Safe to call from any thread that has the world pointer set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
     match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
@@ -346,7 +346,7 @@ pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_t
 }
 
 /// Set the traversal cost for an area on the given agent type's query engine.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_set_area_cost(
     agent_type_id: u32,
     area_index: u32,
@@ -377,7 +377,7 @@ pub extern "C" fn acacia_nav_set_area_cost(
 /// Read the traversal cost for an area on the given agent type's query engine.
 /// Returns NaN when no navmesh is loaded for the agent type, the area index is
 /// out of range, or no world pointer is installed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) -> f32 {
     if area_index > u8::MAX as u32 {
         set_last_error("area index out of range");

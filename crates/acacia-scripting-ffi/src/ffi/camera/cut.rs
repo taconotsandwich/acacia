@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{script_commands, FfiEntity, StatusCode};
 
 /// Restart this camera's temporal history on all of its outputs.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_cut(entity: FfiEntity) -> StatusCode {
     std::panic::catch_unwind(|| cut(Entity::from(entity))).unwrap_or_else(|_| {
         set_last_error("failed to cut Camera3D");

@@ -18,7 +18,7 @@ use super::{validate_non_negative_radius, vec3_is_finite};
 /// `points` must point to a readable array of at least `count` `Vec3`
 /// elements; `values` must point to a readable array of at least `count` `u64`
 /// elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_build(
     points: *const Vec3,
     values: *const u64,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(
 ///
 /// `tree` must either be null or have been returned by a prior call to
 /// [`acacia_collections_kd_tree_build`] and not yet disposed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_dispose(tree: *mut c_void) {
     if tree.is_null() {
         return;
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_dispose(tree: *mut c_void) {
 /// # Safety
 ///
 /// `tree` must point to a live `KdTree<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_len(tree: *const c_void) -> i32 {
     if tree.is_null() {
         return 0;
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_len(tree: *const c_void) -> 
 ///
 /// `tree` must point to a live `KdTree<u64>`; `out_result` must point to a
 /// writable `FfiNearestResult`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     tree: *const c_void,
     query: Vec3,
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
 ///
 /// `tree` must point to a live `KdTree<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `FfiNearestResult` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     tree: *const c_void,
     query: Vec3,
@@ -171,7 +171,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
 ///
 /// `tree` must point to a live `KdTree<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `FfiNearestResult` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     tree: *const c_void,
     query: Vec3,

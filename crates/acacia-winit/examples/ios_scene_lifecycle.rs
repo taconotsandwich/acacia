@@ -179,7 +179,7 @@ mod probe {
 }
 
 #[cfg(target_os = "ios")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     probe::run()
 }

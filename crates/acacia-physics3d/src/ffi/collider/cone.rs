@@ -6,7 +6,7 @@ use super::*;
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiConeCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cone_collider_get(
     entity: FfiEntity,
     out: *mut FfiConeCollider,
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiConeCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cone_collider_set(
     entity: FfiEntity,
     data: *const FfiConeCollider,

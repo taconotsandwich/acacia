@@ -14,7 +14,7 @@ use super::{
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast(
     origin: FfiVec3,
     direction: FfiVec3,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_physics_raycast(
 ///
 /// `out_buf` must point to a writable array of at least `buf_len`
 /// `FfiRaycastHit` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast_all(
     origin: FfiVec3,
     direction: FfiVec3,

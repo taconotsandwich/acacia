@@ -91,7 +91,7 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
 /// # Safety
 ///
 /// `out` must point to one writable `FfiTerrainSettings`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_settings(
     entity: FfiEntity,
     out: *mut FfiTerrainSettings,
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_terrain_get_settings(
 /// # Safety
 ///
 /// `settings` must point to one readable `FfiTerrainSettings`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_set_settings(
     entity: FfiEntity,
     settings: *const FfiTerrainSettings,

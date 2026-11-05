@@ -12,7 +12,7 @@ compile_error!(
 );
 
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
-// which references every API-described `#[no_mangle]` export so the linker
+// which references every API-described `#[unsafe(no_mangle)]` export so the linker
 // keeps it available for managed P/Invoke resolution. Regenerate with
 // acacia-bindgen (see emit_rust_ffi_retain).
 #[cfg(feature = "scripting")]
@@ -466,7 +466,7 @@ pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     Ok(exit.exit_code().unwrap_or(0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
     init_logging();
@@ -484,7 +484,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
     not(target_arch = "wasm32"),
     feature = "internal-window"
 ))]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     match run_native(AppBoot::default()) {
         Ok(exit_code) => exit_code,
@@ -496,7 +496,7 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
 }
 
 #[cfg(all(target_os = "android", feature = "internal-window"))]
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
     android::prepare_temp_dir(&android_app);

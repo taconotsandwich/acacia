@@ -11,12 +11,12 @@ use acacia_dylib::{
 };
 use acacia_import_protocol::{decode_importer_request, encode_importer_response};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn add(a: i32, b: i32) -> i32 {
     a + b
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn get_value() -> i32 {
     1
 }
@@ -121,7 +121,7 @@ fn copy_request_bytes(request: NativeBytes) -> Result<Vec<u8>, String> {
     Ok(unsafe { std::slice::from_raw_parts(request.data, request.len) }.to_vec())
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_importers() -> NativeImporterManifest {
     NativeImporterManifest {
         abi_version: ABI_V1,

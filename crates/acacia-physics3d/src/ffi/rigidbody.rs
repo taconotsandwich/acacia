@@ -33,7 +33,7 @@ pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiRigidbody3D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_get(
     entity: FfiEntity,
     out: *mut FfiRigidbody3D,
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiRigidbody3D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_set(
     entity: FfiEntity,
     data: *const FfiRigidbody3D,
@@ -158,7 +158,7 @@ pub use motion::{
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -261,7 +261,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> Status
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);

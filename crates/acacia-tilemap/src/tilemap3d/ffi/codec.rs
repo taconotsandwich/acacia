@@ -48,7 +48,7 @@ unsafe fn tile_data_mut<'a>(data: *mut c_void) -> Result<&'a mut TileData3D, Sta
 
 /// Allocate an empty `TileData3D`: no cells and empty bounds at the
 /// origin. Dispose with [`acacia_tilemap3d_tile_data_dispose`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_new() -> *mut c_void {
     into_handle(TileData3D::new())
 }
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_new() -> *mut c_void {
 ///
 /// `bytes_ptr` must point to `bytes_len` readable bytes; it may be null
 /// only when `bytes_len` is 0.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(
     bytes_ptr: *const u8,
     bytes_len: i32,
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(
 /// # Safety
 ///
 /// `data` must be null or a live handle that is not used again.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_dispose(data: *mut c_void) {
     if data.is_null() {
         return;
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_dispose(data: *mut c_void) {
 /// `data` must be a live handle; `out_buf` must point to at least
 /// `buf_len` writable bytes (it may be null only when `buf_len` is 0);
 /// `out_len` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
     data: *const c_void,
     out_buf: *mut u8,
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
 ///
 /// `data` must be a live handle; `out_bounds` must point to six writable
 /// `i32`s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
     data: *const c_void,
     out_bounds: *mut i32,
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
 ///
 /// `data` must be a live handle; `out_count` must be a valid, writable
 /// `i32` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
     data: *const c_void,
     out_count: *mut i32,
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
 /// `data` must be a live handle; `out_cells` must point to `capacity * 3`
 /// writable `i32`s (it may be null only when `capacity` is 0); `out_count`
 /// must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
     data: *const c_void,
     out_cells: *mut i32,
@@ -231,7 +231,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
 ///
 /// `data` must be a live handle; `out_tile` and `out_orientation` must be
 /// valid, writable pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_tile(
     data: *const c_void,
     x: i32,
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_tile(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_set_tile(
     data: *mut c_void,
     x: i32,
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_set_tile(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_box_fill(
     data: *mut c_void,
@@ -322,7 +322,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_box_fill(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
     data: *mut c_void,
     x: i32,
@@ -351,7 +351,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(
     data: *mut c_void,
 ) -> StatusCode {
@@ -373,7 +373,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(
 ///
 /// `data` must be a live handle; the outputs as for
 /// `acacia_tilemap3d_raycast`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_raycast(
     data: *const c_void,

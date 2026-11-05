@@ -70,7 +70,7 @@ impl Drop for RemovedComputeBufferGpuResources {
 /// # Safety
 ///
 /// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_create(
     count: i32,
     stride: i32,
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_create(
 /// # Safety
 ///
 /// `data_ptr` must point to at least `data_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_set_data(
     handle: u64,
     data_ptr: *const u8,
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(
 /// # Safety
 ///
 /// `out_ptr` must point to at least `buf_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_data(
     handle: u64,
     out_ptr: *mut u8,
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
 /// # Safety
 ///
 /// `out_count` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_count(
     handle: u64,
     out_count: *mut i32,
@@ -236,7 +236,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_count(
 /// # Safety
 ///
 /// `out_stride` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
     handle: u64,
     out_stride: *mut i32,
@@ -269,7 +269,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
 }
 
 /// Destroy a compute buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
@@ -306,7 +306,7 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 /// # Safety
 ///
 /// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_request_buffer(
     buffer_handle: u64,
     out_handle: *mut u64,
@@ -372,7 +372,7 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
 /// # Safety
 ///
 /// `out_status` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) -> StatusCode {
     if out_status.is_null() {
         set_last_error("null output pointer");
@@ -407,7 +407,7 @@ pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) 
 /// # Safety
 ///
 /// `out_ptr` must point to at least `buf_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_get_data(
     handle: u64,
     out_ptr: *mut u8,
@@ -444,7 +444,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(
 }
 
 /// Release a readback request, freeing its data.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ReadbackRegistry>();

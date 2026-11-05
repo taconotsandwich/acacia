@@ -264,7 +264,7 @@ fn set_blend_shape_weight_on_world(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_weight` must
 /// point to a valid, writable `f32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -324,7 +324,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
     entity: FfiEntity,
 ) -> StatusCode {
@@ -349,7 +349,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
 /// # Safety
 ///
 /// `out_state` must point to a valid, writable `u8`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     entity: FfiEntity,
     out_state: *mut u8,
@@ -378,7 +378,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
 /// # Safety
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     entity: FfiEntity,
     out_count: *mut u32,
@@ -407,7 +407,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
 /// # Safety
 ///
 /// `out_buf` must point to at least `out_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     entity: FfiEntity,
     index: u32,
@@ -441,7 +441,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_index` must
 /// point to a valid, writable `i32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -479,7 +479,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     entity: FfiEntity,
     index: u32,
@@ -509,7 +509,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
 /// # Safety
 ///
 /// `out_weight` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     entity: FfiEntity,
     index: u32,

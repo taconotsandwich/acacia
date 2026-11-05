@@ -47,7 +47,7 @@ pub(super) fn instance(events: &AudioEvents, id: u32) -> Result<&EventInstance, 
 
 /// # Safety
 /// `out` must point to a writable u32, or be null (rejected without creating an event).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_create(asset: u64, out: *mut u32) -> StatusCode {
     if out.is_null() {
         return value::invalid("event output pointer is null");
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_audio_event_create(asset: u64, out: *mut u32) ->
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_start(
     id: u32,
     quantization: u8,
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_audio_event_start(
     mutate(|events| events.start(AudioEventId(id), quantization))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     mutate(|events| {
         events.stop(
@@ -86,27 +86,27 @@ pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> S
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_key_off(id: u32) -> StatusCode {
     mutate(|events| events.key_off(AudioEventId(id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_pause(id: u32) -> StatusCode {
     mutate(|events| events.pause(AudioEventId(id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_resume(id: u32) -> StatusCode {
     mutate(|events| events.resume(AudioEventId(id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_release(id: u32) -> StatusCode {
     mutate(|events| events.release(AudioEventId(id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_is_released(id: u32) -> u8 {
     read(|events| {
         Ok(u8::from(
@@ -118,44 +118,44 @@ pub extern "C" fn acacia_audio_event_is_released(id: u32) -> u8 {
     .unwrap_or(super::FFI_ERROR_BOOL)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_state(id: u32) -> u8 {
     read(|events| Ok(instance(events, id)?.state() as u8)).unwrap_or(u8::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_volume(id: u32) -> f32 {
     read(|events| Ok(instance(events, id)?.volume())).unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_volume(id: u32, volume: f32) -> StatusCode {
     mutate(|events| events.set_volume(AudioEventId(id), volume))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_pitch(id: u32) -> f32 {
     read(|events| Ok(instance(events, id)?.pitch())).unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_pitch(id: u32, pitch: f32) -> StatusCode {
     mutate(|events| events.set_pitch(AudioEventId(id), pitch))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_paused(id: u32) -> u8 {
     read(|events| Ok(u8::from(instance(events, id)?.paused()))).unwrap_or(super::FFI_ERROR_BOOL)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
     read(|events| Ok(instance(events, id)?.timeline_position())).unwrap_or(f64::NAN)
 }
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_error(id: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
         Ok(unsafe { value::copy_text(instance(events, id)?.error().unwrap_or(""), out, capacity) })
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_error(id: u32, out: *mut u8, cap
     .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_programmer_clip(id: u32, asset: u64) -> StatusCode {
     let clip = match super::resolve_audio_clip_handle(asset) {
         Ok(clip) => clip,

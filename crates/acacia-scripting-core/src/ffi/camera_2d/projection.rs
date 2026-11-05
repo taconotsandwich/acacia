@@ -91,7 +91,7 @@ fn project_camera2d_point(
 /// # Safety
 ///
 /// `screen_point` and `out` must be valid non-null pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
     entity: FfiEntity,
     screen_point: *const FfiVec2,
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_camera2d_screen_to_world(
 /// # Safety
 ///
 /// `world_point` and `out` must be valid non-null pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
     entity: FfiEntity,
     world_point: *const FfiVec2,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_camera2d_world_to_screen(
 ///
 /// # Safety
 /// `world_size` and `out` must be valid non-null pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera2d_fit_zoom(
     entity: FfiEntity,
     world_size: *const FfiVec2,

@@ -4,7 +4,7 @@ use super::{
     no_mangle_exports_in_source, unregistered_domain_ffi_exports, DomainFfiExports, DomainFfiSymbol,
 };
 
-// Stand-ins for a domain crate's exports. Deliberately not `#[no_mangle]`:
+// Stand-ins for a domain crate's exports. Deliberately not `#[unsafe(no_mangle)]`:
 // the table records addresses, and this crate must not grow FFI symbols that
 // no API descriptor covers.
 extern "C" fn sample_domain_first() -> u32 {
@@ -23,20 +23,20 @@ crate::domain_ffi_exports! {
 const FIXTURE_SOURCE: &str = r#"
 //! A domain crate source file.
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fixture_export_first() -> u32 {
     1
 }
 
 /// Doc comment between the attribute and the item.
-#[no_mangle]
+#[unsafe(no_mangle)]
 // A line comment too.
 #[cfg(feature = "acacia-tweening")]
 pub unsafe extern "C" fn fixture_export_second(value: *mut u32) -> u32 {
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static FIXTURE_EXPORT_TABLE: u32 = 7;
 
 pub extern "C" fn fixture_not_exported() -> u32 {

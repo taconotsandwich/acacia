@@ -19,7 +19,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 /// Allocate a new `SpatialMap<u64>` with the given root bounds and
 /// subdivision configuration. Returns an opaque handle; dispose with
 /// [`acacia_collections_spatial_map_dispose`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_new(
     bounds: FfiAabb3D,
     max_leaf_elements: u32,
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_collections_spatial_map_new(
 ///
 /// `map` must either be null or have been returned by a prior call to
 /// [`acacia_collections_spatial_map_new`] and not yet disposed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void) {
     if map.is_null() {
         return;
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_handle` must point to a
 /// writable `FfiSpatialHandle`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
     map: *mut c_void,
     aabb: FfiAabb3D,
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_value` must point to a
 /// writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
     map: *mut c_void,
     handle: FfiSpatialHandle,
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_update(
     map: *mut c_void,
     handle: FfiSpatialHandle,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_update(
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_clear(map: *mut c_void) {
     if map.is_null() {
         return;
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_clear(map: *mut c_void) 
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_rebuild(map: *mut c_void) {
     if map.is_null() {
         return;
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_rebuild(map: *mut c_void
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) -> i32 {
     if map.is_null() {
         return 0;
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) 
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     map: *const c_void,
     query: FfiAabb3D,
@@ -231,7 +231,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     map: *const c_void,
     center: Vec3,

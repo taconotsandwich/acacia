@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiInputBindingKey, FfiInputRebindState};
 
 /// # Safety
 /// `key` points to a readable binding key.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_rebind_start(
     key: *const FfiInputBindingKey,
     cancel_path: u32,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_input_rebind_start(
 
 /// # Safety
 /// `out_state` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_rebind_get_state(
     user_index: i32,
     handle: u64,
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_input_rebind_get_state(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_rebind_cancel(user_index: i32, handle: u64) -> u8 {
     super::user_access::write_user(user_index, |input, user| {
         u8::from(input.cancel_rebind(InputRebind::from_raw(user, handle)))

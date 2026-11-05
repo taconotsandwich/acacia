@@ -9,7 +9,7 @@
 //! meaning "empty cell". The managed `TileData` codec decodes, edits and
 //! encodes `TileData` asset bytes through opaque handles.
 //!
-//! This crate owns the tilemap domain's `#[no_mangle] extern "C"` exports. The
+//! This crate owns the tilemap domain's `#[unsafe(no_mangle)] extern "C"` exports. The
 //! descriptors they are generated from live beside them in `api/tilemap.toml`,
 //! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
 //! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:

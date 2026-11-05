@@ -9,7 +9,7 @@ use acacia_scripting_core::StatusCode;
 /// # Safety
 ///
 /// `out` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_width(handle: u64, out: *mut u32) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_width(handle: u64, out: *mut u32) 
 /// # Safety
 ///
 /// `out` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_height(handle: u64, out: *mut u32) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_height(handle: u64, out: *mut u32)
 }
 
 /// Set the filter mode of a Texture2D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
     let filter = match FilterMode::from_u8(mode) {
         Some(f) => f,
@@ -103,7 +103,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
 }
 
 /// Set the wrap mode of a Texture2D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
     let wrap = match TextureWrapMode::from_u8(mode) {
         Some(w) => w,

@@ -141,7 +141,7 @@ pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
 /// # Safety
 ///
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i32) -> StatusCode {
     if path_ptr.is_null() || path_len < 0 {
         abort_registration_set();

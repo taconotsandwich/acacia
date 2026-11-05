@@ -59,7 +59,7 @@ fn report_error(error: &impl fmt::Display) {
 
 // Pointer validity is the C header contract; null and zero-length inputs are rejected before dereference, and Rust callers pass null or valid slices.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_init(
     content_ptr: *const u8,
     content_len: usize,
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_host_init(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_tick(delta_ns: u64) -> i32 {
     let mut host = HOST.lock();
     let Some(host) = host.as_mut() else {
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_host_tick(delta_ns: u64) -> i32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_shutdown() -> i32 {
     let Some(host) = HOST.lock().take() else {
         return ACACIA_HOST_ERR_NOT_INIT;
@@ -123,7 +123,7 @@ pub extern "C" fn acacia_host_shutdown() -> i32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_exit_code() -> i32 {
     let host = HOST.lock();
     let Some(host) = host.as_ref() else {

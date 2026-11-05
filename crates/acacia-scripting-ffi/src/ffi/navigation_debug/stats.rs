@@ -15,7 +15,7 @@ use super::FfiNavMeshStats;
 ///
 /// `out_ids` must point to a writable region of at least `out_capacity`
 /// `u32` elements, or be null when `out_capacity == 0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_ids: *mut u32,
     out_capacity: u32,
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
 ///
 /// `out_stats` must be writable for `sizeof(FfiNavMeshStats)` bytes, or
 /// null (in which case `0` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_debug_get_stats(
     agent_type_id: u32,
     out_stats: *mut FfiNavMeshStats,

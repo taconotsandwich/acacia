@@ -35,7 +35,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
             "{source}\n{}",
             r#"
 static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fixture_exchange(value: i32) -> i32 {
     VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
 }

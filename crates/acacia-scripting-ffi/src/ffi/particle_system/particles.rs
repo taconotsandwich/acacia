@@ -45,7 +45,7 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 ///
 /// `out_particles` must point to `capacity` writable `FfiParticle`s when
 /// `capacity > 0`, and `out_count` to a writable `i32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_particles(
     entity: FfiEntity,
     system_kind: u8,
@@ -76,7 +76,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 ///
 /// `particles` must point to `count` readable `FfiParticle`s when
 /// `count > 0`, and `out_written` to a writable `i32` or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_particles(
     entity: FfiEntity,
     system_kind: u8,

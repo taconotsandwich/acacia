@@ -22,7 +22,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// # Safety
 ///
 /// `out_height` must point to one writable `f32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_try_sample_height(
     entity: FfiEntity,
     world_x: f32,
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_terrain_try_sample_height(
 /// Returns `1` if the world-space `(x, z)` position falls on a
 /// terrain hole, `0` if the position is solid terrain, and `-1`
 /// on any error (entity dead, no `Terrain3D`, tile not loaded, OOB).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
 /// # Safety
 ///
 /// `out_nx`, `out_ny`, `out_nz` must each point to one writable `f32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_sample_normal(
     entity: FfiEntity,
     world_x: f32,
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
 ///
 /// `out_weights` must point to at least `max_weights` writable
 /// `f32` slots when `max_weights > 0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_sample_splat(
     entity: FfiEntity,
     world_x: f32,

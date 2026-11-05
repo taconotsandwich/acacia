@@ -79,14 +79,14 @@ pub use plugin::dispatch;
 #[macro_export]
 macro_rules! export_editor_plugin {
     () => {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub extern "C" fn acacia_editor_plugin_abi() -> u32 {
             $crate::native::ABI_VERSION
         }
 
         /// # Safety
         /// Buffers must reference the number of bytes named by their lengths.
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn acacia_editor_plugin_dispatch(
             request: *const u8,
             length: i32,

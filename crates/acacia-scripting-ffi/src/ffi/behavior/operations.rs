@@ -35,7 +35,7 @@ unsafe fn advance(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_tick(
     entity: FfiEntity,
     script_type_id: u64,
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_behavior_tick(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_resume_condition(
     entity: FfiEntity,
     script_type_id: u64,
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_behavior_resume_condition(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_resume_task(
     entity: FfiEntity,
     script_type_id: u64,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_behavior_resume_task(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_resume_action(
     entity: FfiEntity,
     script_type_id: u64,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_behavior_resume_action(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_continue_event(
     entity: FfiEntity,
     script_type_id: u64,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_behavior_continue_event(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_cancel(
     entity: FfiEntity,
     script_type_id: u64,
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_behavior_cancel(
 /// # Safety
 ///
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_reset(
     entity: FfiEntity,
     script_type_id: u64,
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn acacia_behavior_reset(
 /// When non-null, `region_ptr` and `state_ptr` must point to `region_len` and
 /// `state_len` readable UTF-8 bytes respectively. `out_yield` must point to a
 /// writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_force_state(
     entity: FfiEntity,
     script_type_id: u64,
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
 ///
 /// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
 /// `out_yield` must point to a writable `FfiBehaviorYield`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_swap(
     entity: FfiEntity,
     script_type_id: u64,

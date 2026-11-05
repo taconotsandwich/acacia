@@ -37,7 +37,7 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
 
 /// # Safety
 /// `out` must be writable for one `FfiProbeVolume`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_probe_volume_get(
     entity: FfiEntity,
     out: *mut FfiProbeVolume,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_probe_volume_get(
 
 /// # Safety
 /// `data` must be readable for one `FfiProbeVolume`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_probe_volume_set(
     entity: FfiEntity,
     data: *const FfiProbeVolume,
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_probe_volume_set(
 /// # Safety
 /// `out_dimensions`, when non-null, holds 3 u32 values. `out_ptr`, when
 /// non-null with positive `out_len`, holds that many non-overlapping u16 values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_probe_volume_data_values(
     handle: u64,
     out_dimensions: *mut u32,

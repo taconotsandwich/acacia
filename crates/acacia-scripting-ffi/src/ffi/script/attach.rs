@@ -317,7 +317,7 @@ pub unsafe fn acacia_script_attach_to_world(
 /// `StatusCode::MissingRequiredComponent` if any required script or native
 /// component (declared via `acacia_script_set_required_components` and
 /// `acacia_script_set_required_native_components`) is absent.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_attach(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,

@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 // System queries
 // ---------------------------------------------------------------------------
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_count() -> i32 {
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_input_device_count() -> i32 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
     if index < 0 {
         return u32::MAX;
@@ -34,7 +34,7 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_type(
     device_id: u32,
     out_ptr: *mut u8,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_input_device_type(
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_name(
     device_id: u32,
     out_ptr: *mut u8,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_input_device_name(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_name(
     device_id: u32,
     control_index: i32,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control_index: i32) -> u8 {
     if control_index < 0 {
         return 0;
@@ -153,7 +153,7 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_binding_kind(
     device_id: u32,
     control_index: i32,
@@ -180,7 +180,7 @@ pub extern "C" fn acacia_input_device_control_binding_kind(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_type_id(
     device_id: u32,
     control_index: i32,
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_input_device_control_value_type_id(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_schema_hash(
     device_id: u32,
     control_index: i32,

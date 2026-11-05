@@ -224,7 +224,7 @@ const fn fingerprint(parts: &[usize]) -> u64 {
 /// This compilation's layout for every type the contact scripts reinterpret
 /// across the boundary: the event, its contact-point element, and the component
 /// the response is written into.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
     fingerprint(&[
         size_of::<CollisionEvent3D>(),
@@ -250,82 +250,82 @@ pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
 
 /// The gravity scale a responding script writes, as raw `f32` bits, so the host
 /// asserts against the fixture's own sentinel instead of a copied literal.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_landed_gravity_bits() -> u32 {
     LANDED_GRAVITY_SCALE.to_bits()
 }
 
 /// Contacts the exclusive `Bouncer` has responded to.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_bouncer_hits() -> usize {
     BOUNCER_HITS.load(Ordering::SeqCst)
 }
 
 /// Contact points the exclusive `Bouncer` read out of those events.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_bouncer_contacts() -> usize {
     BOUNCER_CONTACTS.load(Ordering::SeqCst)
 }
 
 /// Contacts the declared `Bumper` has responded to.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_bumper_hits() -> usize {
     BUMPER_HITS.load(Ordering::SeqCst)
 }
 
 /// Contact points the declared `Bumper` read out of those events.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_bumper_contacts() -> usize {
     BUMPER_CONTACTS.load(Ordering::SeqCst)
 }
 
 /// Number of `Watcher::update` calls so far.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_update_count() -> usize {
     UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// How many `TriggerEvent3D`s the exclusive script saw on its last update.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_trigger_count() -> usize {
     TRIGGER_COUNT.load(Ordering::SeqCst)
 }
 
 /// `entity_a`'s index on the first trigger event of the last update, or
 /// `u32::MAX` when the stream was empty.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_trigger_entity() -> u32 {
     TRIGGER_ENTITY.load(Ordering::SeqCst)
 }
 
 /// The first trigger event's kind as `0 = Enter`, `1 = Stay`, `2 = Exit`, or
 /// `u32::MAX` when the stream was empty.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_trigger_kind() -> u32 {
     TRIGGER_KIND.load(Ordering::SeqCst)
 }
 
 /// Number of `Listener::update` calls so far (the declared arm).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_declared_update_count() -> usize {
     DECLARED_UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// How many `JointBrokenEvent3D`s the declared script saw on its last update.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_joint_count() -> usize {
     JOINT_COUNT.load(Ordering::SeqCst)
 }
 
 /// The first joint event's `breaking_force` as raw `f32` bits, or `u32::MAX`
 /// when the stream was empty.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_joint_force_bits() -> u32 {
     JOINT_FORCE_BITS.load(Ordering::SeqCst)
 }
 
 /// Reset every observation so a test starts from a known baseline.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_event_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     TRIGGER_COUNT.store(0, Ordering::SeqCst);

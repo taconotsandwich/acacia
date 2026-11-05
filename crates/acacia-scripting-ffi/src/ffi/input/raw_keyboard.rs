@@ -9,7 +9,7 @@ use acacia_scripting_core::FfiBool;
 
 /// # Safety
 /// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_down(
     key_ptr: *const u8,
     key_len: i32,
@@ -30,7 +30,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
 
 /// # Safety
 /// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_held(
     key_ptr: *const u8,
     key_len: i32,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(
 
 /// # Safety
 /// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len: i32) -> FfiBool {
     let Some(key) = (unsafe { decode_str(key_ptr, key_len) }) else {
         return FfiBool::FALSE;
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 
 /// # Safety
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 ///
 /// # Safety
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_key_name(
     index: i32,
     out_ptr: *mut u8,

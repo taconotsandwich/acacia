@@ -89,7 +89,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
 
 /// # Safety
 /// `out` must be writable for one `FfiReflectionProbe`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_reflection_probe_get(
     entity: FfiEntity,
     out: *mut FfiReflectionProbe,
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn acacia_reflection_probe_get(
 
 /// # Safety
 /// `data` must be readable for one `FfiReflectionProbe`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_reflection_probe_set(
     entity: FfiEntity,
     data: *const FfiReflectionProbe,
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn acacia_reflection_probe_set(
 }
 
 /// Queue one complete realtime probe capture through the existing reflection owner.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
     let entity = entity.into();
     if script_commands::is_deferred() {
@@ -211,7 +211,7 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
 /// # Safety
 /// `out_dimensions`, when non-null, holds 2 u32 values. `out_ptr`, when
 /// non-null with positive `out_len`, holds that many non-overlapping u16 values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_reflection_probe_data_values(
     handle: u64,
     out_dimensions: *mut u32,

@@ -26,7 +26,7 @@ use super::{
 /// A non-null callback must remain valid until it is replaced, cleared, or the
 /// owning World is destroyed. Foreign callbacks must contain language-level
 /// exceptions and report them through the returned status code.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_http_server_register_pump_callback(
     callback: Option<HttpPumpCallback>,
 ) -> u32 {
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_http_server_register_pump_callback(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// Input pointers must remain readable for their declared lengths and
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
     match with_server(HttpServer::clear_routes) {
         Ok(()) => ok(),
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `bind_addr_ptr` must remain readable for `bind_addr_len` bytes. `config`
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_http_server_start(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stop() -> u32 {
     match with_server(HttpServer::stop) {
         Ok(()) => ok(),
@@ -146,7 +146,7 @@ pub extern "C" fn acacia_http_server_stop() -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
     match with_server(HttpServer::begin_stop) {
         Ok(()) => ok(),
@@ -154,7 +154,7 @@ pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `message_ptr` must remain readable for `message_len` bytes.
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_http_server_report_fatal_error(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
     let ready = match ready {
         0 => false,
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `out_status` must point to writable `FfiHttpServerStatus` storage.
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn acacia_http_server_status(out_status: *mut FfiHttpServe
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `out_required` must point to writable `u64` storage. When
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
     ok()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `out_stats` must point to writable `FfiHttpStats` storage.

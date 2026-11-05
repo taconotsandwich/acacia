@@ -16,7 +16,7 @@ const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 ///
 /// Each pointer must be valid for reads of its paired length. `asset_id` must be
 /// valid UTF-8; `payload_ptr` must contain one binary `AVAL` value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_load(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_data_load(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> StatusCode {
     if asset_id_ptr.is_null() {
         set_last_error("null data asset id pointer");
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
 /// # Safety
 ///
 /// `asset_id_ptr` must point to valid UTF-8 bytes of length `asset_id_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_evict(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn acacia_data_evict(
 ///
 /// `asset_id_ptr` must be valid UTF-8 and `payload_ptr` must contain one binary
 /// `AVAL` value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_reload(
     asset_id_ptr: *const u8,
     asset_id_len: i32,

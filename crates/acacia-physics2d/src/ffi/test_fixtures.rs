@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// Register physics components in a world installed by the native test fixture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_2d_test_world_register_components() -> StatusCode {
     match with_world_mut(|world| {
         world.register_component::<Rigidbody2D>("Rigidbody2D");

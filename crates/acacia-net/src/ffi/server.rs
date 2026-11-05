@@ -31,7 +31,7 @@ pub struct FfiServerListener {
 /// retained. `out_validator_lease` points to one aligned, exclusively writable
 /// u64. The callback and nonzero context remain live until the returned lease
 /// is revoked after stopping the session.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_server_start(
     listeners: *const FfiServerListener,
     listener_count: i32,

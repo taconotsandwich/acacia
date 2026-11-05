@@ -33,7 +33,7 @@ unsafe fn read_required_str<'a>(ptr: *const u8, len: u32) -> Result<&'a str, Sta
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_profiler_begin_scope(
     name_ptr: *const u8,
     name_len: u32,
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_profiler_begin_scope(
 }
 
 /// End the most recent profiling scope from C#.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_profiler_end_scope() -> StatusCode {
     let result = panic::catch_unwind(|| {
         acacia_profiler::end();

@@ -9,7 +9,7 @@ fn snapshot(asset: u64) -> Result<Arc<SnapshotData>, StatusCode> {
         .ok_or_else(|| value::invalid("asset is not a loaded AudioSnapshotAsset"))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
     let snapshot = match snapshot(asset) {
         Ok(data) => data,
@@ -20,7 +20,7 @@ pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_activate(
     name: *const u8,
     len: i32,
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
     name: *const u8,
     len: i32,
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i32) -> u8 {
     let name = match unsafe { value::name(name, len) } {
         Ok(name) => name,
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_get_name(
     asset: u64,
     out: *mut u8,
@@ -78,14 +78,14 @@ pub unsafe extern "C" fn acacia_audio_snapshot_get_name(
         .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_in(asset: u64) -> f32 {
     snapshot(asset)
         .map(|data| data.fade_in_seconds)
         .unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_out(asset: u64) -> f32 {
     snapshot(asset)
         .map(|data| data.fade_out_seconds)

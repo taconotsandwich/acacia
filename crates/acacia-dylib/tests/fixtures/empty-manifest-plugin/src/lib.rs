@@ -1,6 +1,6 @@
 use acacia_dylib::{LibManifest, ABI_V1};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C-unwind" fn _acacia_manifest() -> LibManifest {
     LibManifest {
         name: b"empty_manifest_plugin\0".as_ptr(),

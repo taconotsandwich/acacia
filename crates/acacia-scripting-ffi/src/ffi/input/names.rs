@@ -8,7 +8,7 @@ pub(super) fn name(input: &InputResource, id: u32) -> Option<&str> {
 
 /// # Safety
 /// `text_ptr` points to `text_len` UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_intern_name(
     kind: u8,
     text_ptr: *const u8,
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_input_intern_name(
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_interned_name(
     id: u32,
     part: u8,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_input_interned_name(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
     write_resource::<InputResource, _>(|input| {
         let base = name(input, id)
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_is(id: u32, base: u32) -> u8 {
     read_resource::<InputResource, _>(|input| match (name(input, id), name(input, base)) {
         (Some(layout), Some(base)) => u8::from(input.layouts().is(layout, base)),

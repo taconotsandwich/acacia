@@ -10,7 +10,7 @@ use super::user_access::read_user;
 
 /// # Safety
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_find_action(
     user_index: i32,
     name_ptr: *const u8,
@@ -28,7 +28,7 @@ pub unsafe extern "C" fn acacia_input_find_action(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_kind(user_index: i32, action_id: u64) -> u8 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_input_action_value_kind(user_index: i32, action_id: u64
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_type_id(user_index: i32, action_id: u64) -> u64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_input_action_value_type_id(user_index: i32, action_id: 
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_schema_hash(user_index: i32, action_id: u64) -> u64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0;

@@ -17,7 +17,7 @@ pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &st
         )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) -> u32 {
     write_resource::<InputResource, _>(|input| {
         let Some(path) = name(input, path) else {
@@ -44,7 +44,7 @@ unsafe fn glyph(input: &InputResource, device: DeviceId, path: &str, out: *mut u
 
 /// # Safety
 /// `out_glyph` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_glyph(
     device_id: u32,
     path: u32,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_input_device_glyph(
 
 /// # Safety
 /// `key` is readable and `out_glyph` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_glyph(
     key: *const FfiInputBindingKey,
     out_glyph: *mut u8,

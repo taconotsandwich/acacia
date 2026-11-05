@@ -24,7 +24,7 @@ fn node_load_ops() -> &'static DashMap<u64, NodeLoadOperation> {
 /// `path_len` must be non-negative.
 /// `out_root_entity` must point to valid storage for one `FfiEntity`.
 /// `out_node_id` must point to a 16-byte buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load(
     path_ptr: *const u8,
     path_len: i32,
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn acacia_node_load(
 ///
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
 /// `path_len` must be non-negative.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
     if path_ptr.is_null() || path_len < 0 {
         set_last_error("invalid path pointer or length");
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
 /// # Safety
 ///
 /// `node_id_ptr` must point to 16 valid bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCode {
     if node_id_ptr.is_null() {
         set_last_error("null node_id pointer");
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCod
 }
 
 /// Get the number of currently loaded nodes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
     with_world_mut(|world| {
         let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
@@ -233,7 +233,7 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` must point to a buffer of at least `buf_capacity` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
     if out_buf.is_null() || buf_capacity < 0 {
         return -1;
@@ -267,7 +267,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 /// # Safety
 ///
 /// `out` must point to a 16-byte buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -299,7 +299,7 @@ pub unsafe extern "C" fn acacia_node_load_get_node_id(handle: u64, out: *mut u8)
 ///
 /// `node_id_ptr` must point to 16 valid bytes.
 /// `out_root_entity` must point to valid storage for one `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_get_root(
     node_id_ptr: *const u8,
     out_root_entity: *mut FfiEntity,
@@ -338,7 +338,7 @@ pub unsafe extern "C" fn acacia_node_load_get_root(
 }
 
 /// Get the progress (0.0 to 1.0) of a node load operation.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
     node_load_ops()
         .get(&handle)
@@ -348,7 +348,7 @@ pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
 
 /// Check if a node load operation is ready for activation.
 /// Returns 1 if ready, 0 if not.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
     node_load_ops()
         .get(&handle)
@@ -358,7 +358,7 @@ pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
 
 /// Check if a node load operation is complete.
 /// Returns 1 if complete, 0 if not.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
     node_load_ops()
         .get(&handle)
@@ -368,7 +368,7 @@ pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
 
 /// Allow activation of a ready node load operation, queuing the node swap.
 /// Returns `StatusCode::Ok` if successfully queued, error otherwise.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
     match node_load_ops().get(&handle) {
         Some(op) => {
@@ -388,7 +388,7 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
 
 /// Cancel a node load operation. Releases the handle.
 /// Returns `StatusCode::Ok` if cancelled, error if already complete.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
     match node_load_ops().remove(&handle) {
         Some((_, op)) => {
@@ -403,7 +403,7 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
 }
 
 /// Dispose a node load operation handle, removing it from tracking.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
     match node_load_ops().remove(&handle) {
         Some(_) => StatusCode::Ok,

@@ -6,7 +6,7 @@ use acacia_scripting_core::ffi::access::{write_resource, write_world};
 use acacia_scripting_core::ffi::time::acacia_time_get_fixed_tick_count;
 use acacia_scripting_core::{FfiBool, FfiFixedActionSample};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64) -> u64 {
     write_user(user_index, |input, user| {
         input
@@ -19,7 +19,7 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
     write_resource::<InputResource, _>(|input| FfiBool::from(input.release_fixed_reader(reader)))
         .unwrap_or(FfiBool::FALSE)
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
 /// # Safety
 /// Output pointers are null or writable for their stated element capacities.
 /// The scalar outputs are null or point to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     reader: u64,
     out_ptr: *mut FfiFixedActionSample,

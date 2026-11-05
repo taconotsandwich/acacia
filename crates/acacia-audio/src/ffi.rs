@@ -1,6 +1,6 @@
 //! The audio domain's C ABI surface.
 //!
-//! Every `#[no_mangle]` entry point the managed side calls to drive playback,
+//! Every `#[unsafe(no_mangle)]` entry point the managed side calls to drive playback,
 //! voices, buses, listeners and audio sources lives here, next to the types it
 //! operates on. The table at the bottom of this module is what keeps the
 //! symbols alive through a link that would otherwise garbage-collect them.

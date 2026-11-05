@@ -81,7 +81,7 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
 ///
 /// `name` must point to `len` readable bytes and `value` to a readable
 /// `FfiParticleParameterValue`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_parameter(
     entity: FfiEntity,
     system_kind: u8,
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
 ///
 /// `name` must point to `len` readable bytes and `out` to a writable
 /// `FfiParticleParameterValue`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_parameter(
     entity: FfiEntity,
     system_kind: u8,
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
 ///
 /// `name` must point to `len` readable bytes and `out_has` to a writable
 /// `FfiBool`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_has_parameter(
     entity: FfiEntity,
     system_kind: u8,
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
 ///
 /// `name` must point to `len` readable bytes and `out_removed` to a
 /// writable `FfiBool`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
     entity: FfiEntity,
     system_kind: u8,

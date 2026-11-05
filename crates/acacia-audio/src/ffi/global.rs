@@ -6,7 +6,7 @@ use crate::{AudioClock, AudioConfig, AudioState};
 
 use super::{status_from_audio_error, FFI_ERROR_BOOL};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
     match read_resource_optional::<AudioState, _>(AudioState::master_volume) {
         Some(Some(volume)) => volume,
@@ -21,12 +21,12 @@ pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
     with_state_update(|state| state.set_master_volume(volume))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
     match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
         Some(Some(paused)) => paused,
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_get_paused() -> u8 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
     if paused > 1 {
         set_last_error("paused must be 0 or 1");
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
     with_state_update(|state| state.set_paused(paused != 0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
     match read_resource_optional::<AudioState, _>(AudioState::speed_of_sound) {
         Some(Some(speed)) => speed,
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     match with_world_mut(|world| {
         if let Err(error) = world.resource_mut::<AudioState>().set_speed_of_sound(speed) {
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
     match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {
         Some(Some(time)) => time,

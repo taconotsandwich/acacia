@@ -20,7 +20,7 @@ use super::common::{
 ///
 /// `out_x`, `out_y`, `out_width` and `out_height` must be valid, writable
 /// `i32` pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_get_cell_bounds(
     entity: FfiEntity,
     out_x: *mut i32,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_cell_bounds(
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
 /// inside both the old and the new bounds and dropping the rest. The resize
 /// defers like `acacia_tilemap_set_tile` during script dispatch.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_resize_bounds(
     entity: FfiEntity,
     x: i32,
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
 /// at the origin when none does. The compress defers like
 /// `acacia_tilemap_set_tile` during script dispatch and then sees the
 /// script's earlier writes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_compress_bounds(entity: FfiEntity) -> StatusCode {
     edit_bounds(entity, Tilemap2D::compress_bounds)
 }
@@ -119,7 +119,7 @@ where
 /// # Safety
 ///
 /// `out_projection` must be a valid, writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_get_projection(
     entity: FfiEntity,
     out_projection: *mut u8,
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_projection(
 /// # Safety
 ///
 /// `out_tile` must be a valid, writable `i32` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_get_tile(
     entity: FfiEntity,
     x: i32,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_tile(
 /// them to hold the cell. Real ids are validated against the loaded tileset;
 /// the write defers like every other component setter during script
 /// dispatch, with read-through via `acacia_tilemap_get_tile`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_set_tile(
     entity: FfiEntity,
     x: i32,
@@ -257,7 +257,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
 /// # Safety
 ///
 /// `out_has_collision` must be a valid, writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
     entity: FfiEntity,
     x: i32,
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
 /// # Safety
 ///
 /// `out_has_collision` must be a valid, writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_has_collision(
     entity: FfiEntity,
     tile_id: i32,

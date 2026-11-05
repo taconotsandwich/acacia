@@ -80,12 +80,12 @@ unsafe fn descriptor_from_ffi(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_primary_id() -> u64 {
     PRIMARY_WINDOW_ID.0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
     let id = WindowId(window_id);
     match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_windows_count() -> i32 {
     match read_resource_optional::<Windows, _>(|windows| {
         windows.len().min(i32::MAX as usize) as i32
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_windows_count() -> i32 {
 ///
 /// When non-null, `out_ids` must point to at least `out_len` writable `u64`
 /// values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
     if out_len < 0 {
         set_last_error("window id buffer length must be non-negative");
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
 /// `descriptor` must point to a readable `FfiWindowDescriptor` whose `title_ptr`
 /// spans `title_len` readable UTF-8 bytes. `out_window_id` must point to a
 /// writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_create(
     descriptor: *const FfiWindowDescriptor,
     out_window_id: *mut u64,

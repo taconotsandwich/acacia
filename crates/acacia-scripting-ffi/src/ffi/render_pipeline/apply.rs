@@ -12,7 +12,7 @@ use super::replacement::apply_built_pipeline;
 /// # Safety
 ///
 /// `config_ptr` must point to `config_len` bytes of binary-value data.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
     config_ptr: *const u8,
     config_len: i32,

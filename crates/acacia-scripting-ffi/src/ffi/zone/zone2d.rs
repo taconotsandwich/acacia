@@ -50,7 +50,7 @@ fn encode(zone: &Zone2D) -> FfiZone2D {
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiZone2D`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: *mut FfiZone2D) -> StatusCode {
     unsafe { read_zone::<Zone2D, _>(entity, out, MISSING, encode) }
 }
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: *mut FfiZone2
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiZone2D`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone2d_set(
     entity: FfiEntity,
     data: *const FfiZone2D,

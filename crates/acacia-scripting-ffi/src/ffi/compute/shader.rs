@@ -78,7 +78,7 @@ impl Drop for RemovedComputeGpuResources {
 /// # Safety
 ///
 /// `out_handle` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_instantiate(
     asset_handle: u64,
     out_handle: *mut u64,
@@ -177,7 +177,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
 /// `out_index` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     handle: u64,
     name_ptr: *const u8,
@@ -224,7 +224,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 }
 
 /// Queue a compute shader dispatch (executed later by the render system).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(
     handle: u64,
     kernel_index: i32,
@@ -271,7 +271,7 @@ pub extern "C" fn acacia_compute_shader_dispatch(
 }
 
 /// Destroy a compute shader.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
     match with_world_mut(
         |world| match destroy_compute_shader_in_world(world, handle) {

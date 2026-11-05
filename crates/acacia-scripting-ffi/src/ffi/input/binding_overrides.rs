@@ -38,7 +38,7 @@ unsafe fn copy(
 
 /// # Safety
 /// Summary storage is writable; issue storage holds `capacity` writable entries or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_save(
     user_index: i32,
     out_summary: *mut FfiInputOverrideSummary,
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
 
 /// # Safety
 /// Text holds UTF-8 bytes, summary is writable, and issues holds `capacity` entries or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
     text_ptr: *const u8,
     text_len: i32,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
 
 /// # Safety
 /// Text points to `text_len` UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_load(
     user_index: i32,
     text_ptr: *const u8,

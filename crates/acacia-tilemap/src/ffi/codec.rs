@@ -45,7 +45,7 @@ unsafe fn tile_data_mut<'a>(data: *mut c_void) -> Result<&'a mut TileData, Statu
 
 /// Allocate an empty `TileData`: empty cell bounds at the origin. Dispose
 /// with [`acacia_tilemap_tile_data_dispose`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_new() -> *mut c_void {
     into_handle(TileData::default())
 }
@@ -58,7 +58,7 @@ pub extern "C" fn acacia_tilemap_tile_data_new() -> *mut c_void {
 ///
 /// `bytes_ptr` must point to `bytes_len` readable bytes; it may be null only
 /// when `bytes_len` is 0.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(
     bytes_ptr: *const u8,
     bytes_len: i32,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(
 /// # Safety
 ///
 /// `data` must be null or a live handle that is not used again.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_dispose(data: *mut c_void) {
     if data.is_null() {
         return;
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_dispose(data: *mut c_void) {
 /// `data` must be a live handle; `out_buf` must point to at least `buf_len`
 /// writable bytes (it may be null only when `buf_len` is 0); `out_len` must
 /// be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
     data: *const c_void,
     out_buf: *mut u8,
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
 ///
 /// `data` must be a live handle; `out_x`, `out_y`, `out_width` and
 /// `out_height` must be valid, writable `i32` pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
     data: *const c_void,
     out_x: *mut i32,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
 ///
 /// `data` must be a live handle; `out_tile` must be a valid, writable `i32`
 /// pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_get_tile(
     data: *const c_void,
     x: i32,
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_get_tile(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_set_tile(
     data: *mut c_void,
     x: i32,
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_set_tile(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_resize_bounds(
     data: *mut c_void,
     x: i32,
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_resize_bounds(
 /// # Safety
 ///
 /// `data` must be a live handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_compress_bounds(data: *mut c_void) -> StatusCode {
     let data = match unsafe { tile_data_mut(data) } {
         Ok(data) => data,

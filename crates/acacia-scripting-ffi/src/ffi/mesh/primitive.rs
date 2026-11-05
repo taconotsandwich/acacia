@@ -34,7 +34,7 @@ fn build_primitive(kind: u8, param0: u32, param1: u32) -> Option<Mesh> {
 ///
 /// `asset_id_ptr` must point to 16 readable bytes holding the mesh UUID
 /// (big-endian, matching `uuid::Uuid::as_bytes`). Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_create_primitive(
     kind: u8,
     param0: u32,

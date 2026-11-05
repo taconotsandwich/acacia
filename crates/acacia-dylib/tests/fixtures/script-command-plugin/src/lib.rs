@@ -62,31 +62,31 @@ impl Update for Instantiator {
 }
 
 /// Number of `Commander::update` calls so far.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_command_plugin_update_count() -> usize {
     UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// Of those, the number that returned from `cx.destroy` without panicking.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_command_plugin_command_returned() -> usize {
     COMMAND_RETURNED.load(Ordering::SeqCst)
 }
 
 /// Number of `Instantiator::update` calls so far.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_command_plugin_instantiate_update_count() -> usize {
     INSTANTIATE_UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// The raw entity index `cx.instantiate` last handed back, or `u32::MAX`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_command_plugin_last_clone_index() -> u32 {
     LAST_CLONE_INDEX.load(Ordering::SeqCst)
 }
 
 /// Reset the observations so a test starts from a known baseline.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_command_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     COMMAND_RETURNED.store(0, Ordering::SeqCst);

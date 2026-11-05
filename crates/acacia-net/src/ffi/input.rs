@@ -11,7 +11,7 @@ pub struct FfiNetworkInputAck {
 }
 
 /// Acknowledge the current owner-only server RPC's input after its callback commits.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
     let result = read_world(|world| {
         world
@@ -30,7 +30,7 @@ pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
 ///
 /// # Safety
 /// `out_ack` must be aligned and writable for one record. It is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_input_ack(
     entity: FfiEntity,
     script_type: u64,

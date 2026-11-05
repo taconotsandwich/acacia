@@ -72,7 +72,7 @@ _start:
 "#
 );
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(target_os = "none")]
 extern "C" fn qemu_main() -> ! {
     // SAFETY: the harness writes one aligned u64 at this fixed guest address before reset.
@@ -157,19 +157,19 @@ fn uart_write_raw(bytes: *const u8, len: usize) {
     uart_write(bytes);
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
     uart_write_raw(msg_ptr, msg_len);
     uart_write(b"\n");
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
     uart_write_raw(msg_ptr, msg_len);
     uart_write(b"\n");
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(not(target_os = "none"))]
 extern "C" fn main() -> core::ffi::c_int {
     0

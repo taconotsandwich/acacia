@@ -11,7 +11,7 @@ use super::{
 use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(
     entity: FfiEntity,
     flip: FfiBool,
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(
 }
 
 /// Return horizontal flip, or the error sentinel for an absent/dead renderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.flip_x()))
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) 
 }
 
 /// Change vertical UV orientation without moving the sprite's world anchor.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(
     entity: FfiEntity,
     flip: FfiBool,
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(
 }
 
 /// Return vertical flip, or the error sentinel for an absent/dead renderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.flip_y()))
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) 
 }
 
 /// Control sprite emission without disabling the entity or its other components.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(
     entity: FfiEntity,
     visible: FfiBool,
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(
 }
 
 /// Return visibility, or the error sentinel for an absent/dead renderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.is_visible()))
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity)
 }
 
 /// Set sorting order within the sprite's layer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(
     entity: FfiEntity,
     order: i32,
@@ -103,7 +103,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(
 }
 
 /// Return sorting order, or the error sentinel for an absent/dead renderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
     read_sprite_renderer(entity)
         .map(|renderer| i32::from(renderer.order_in_layer))

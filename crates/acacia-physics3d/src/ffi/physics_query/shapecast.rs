@@ -17,7 +17,7 @@ use super::{
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_spherecast(
     origin: FfiVec3,
     radius: f32,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_boxcast(
     center: FfiVec3,
     half_extents: FfiVec3,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_capsulecast(
     point_a: FfiVec3,
     point_b: FfiVec3,

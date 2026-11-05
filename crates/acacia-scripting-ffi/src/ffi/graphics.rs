@@ -257,7 +257,7 @@ fn copy_snapshot(bytes: &[u8], out_buf: *mut u8, buf_len: i32) -> i32 {
     required
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
     match access::read_resource::<GraphicsRuntimeInfo, _>(encode_snapshot) {
         Ok(Ok(bytes)) => copy_snapshot(&bytes, out_buf, buf_len),

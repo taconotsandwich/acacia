@@ -12,7 +12,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 ///
 /// All pointer+length pairs must point to valid UTF-8 bytes, or be null
 /// with length 0.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_debug_log(
     level: u8,
     msg_ptr: *const u8,

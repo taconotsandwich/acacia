@@ -1,7 +1,7 @@
 //! FFI-surface tests for the navigation domain.
 //!
 //! Each module here names the source module it covers. One further test holds
-//! the domain FFI contract: the export table names every `#[no_mangle]` item
+//! the domain FFI contract: the export table names every `#[unsafe(no_mangle)]` item
 //! this crate declares, so an entry point added without a table row fails
 //! here rather than silently falling out of the program image at link time.
 

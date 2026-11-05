@@ -4,7 +4,7 @@ use acacia_scripting_core::{types::FfiEntity, StatusCode};
 
 use super::super::Terrain2D;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_test_world_attach(entity: FfiEntity) -> StatusCode {
     let entity = Entity::from(entity);
     with_world_mut(|world| {

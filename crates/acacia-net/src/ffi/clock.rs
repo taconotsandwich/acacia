@@ -20,7 +20,7 @@ pub struct FfiNetworkTime {
 ///
 /// # Safety
 /// `out_time` must be aligned and writable for one record. It is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_time(peer: u64, out_time: *mut FfiNetworkTime) -> u32 {
     if out_time.is_null() {
         return status_invalid("out_time is null");

@@ -106,7 +106,7 @@ macro_rules! encode_system {
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiParticleSystem`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get(
     entity: FfiEntity,
     system_kind: u8,
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn acacia_particle_system_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiParticleSystem`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set(
     entity: FfiEntity,
     system_kind: u8,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_particle_system_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiParticleSystemStatus`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_status(
     entity: FfiEntity,
     system_kind: u8,

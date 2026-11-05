@@ -33,7 +33,7 @@ fn error_at(handle: u64, index: i32) -> Result<(acacia_core::AssetId, String), A
 /// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
 /// `label_len` must be non-negative.
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load_label(
     label_ptr: *const u8,
     label_len: i32,
@@ -58,37 +58,37 @@ pub unsafe extern "C" fn acacia_asset_load_label(
 }
 
 /// Check if all assets in a group are loaded. Returns 1 if complete.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_is_complete(handle: u64) -> i32 {
     group_count(group_is_complete(handle).map(usize::from))
 }
 
 /// Check if any asset in a group has failed. Returns 1 if failed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_has_failed(handle: u64) -> i32 {
     group_count(group_has_failed(handle).map(usize::from))
 }
 
 /// Number of assets in a group.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_total_count(handle: u64) -> i32 {
     group_count(group_total_count(handle))
 }
 
 /// Number of successfully loaded assets in a group.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_loaded_count(handle: u64) -> i32 {
     group_count(group_loaded_count(handle))
 }
 
 /// Number of failed assets in a group.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_failed_count(handle: u64) -> i32 {
     group_count(group_failed_count(handle))
 }
 
 /// Number of detailed errors currently available for a group.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
     group_count(group_error_count(handle))
 }
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_group_error_id(
     handle: u64,
     index: i32,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_group_error_id(
 /// # Safety
 ///
 /// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_group_error_message(
     handle: u64,
     index: i32,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_group_error_message(
 }
 
 /// Dispose a group handle, releasing all asset references.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
     match dispose_group(handle) {
         Ok(()) => StatusCode::Ok,
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
 /// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
 /// `label_len` must be non-negative.
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_preload(
     label_ptr: *const u8,
     label_len: i32,
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn acacia_asset_preload(
 /// # Safety
 ///
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load_group(
     group_id: u32,
     out_handle: *mut u64,

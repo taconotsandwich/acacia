@@ -40,7 +40,7 @@ fn streaming_runtime() -> &'static tokio::runtime::Runtime {
 /// default retry behaviour. The policy is consulted on each
 /// [`acacia_tiled_nav_tick_streaming`] call. Returns `false` on invalid
 /// handle or non-finite arguments.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
     handle: u64,
     anchor_x: f32,
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
 /// so host code can opt into exponential-backoff retries on transient
 /// [`crate::TileSource`] failures. Returns `false` on invalid
 /// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
     handle: u64,
     anchor_x: f32,
@@ -131,7 +131,7 @@ fn set_streaming_policy_impl(
 /// # Safety
 ///
 /// `tile_dir` must point to a NUL-terminated UTF-8 string.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
     handle: u64,
     tile_dir: *const c_char,
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 ///
 /// All out-pointers may be null; non-null pointers must reference a
 /// caller-owned writable `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
     handle: u64,
     out_loaded: *mut u32,

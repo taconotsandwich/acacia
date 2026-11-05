@@ -13,7 +13,7 @@ use crate::Rigidbody2D;
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_get(
     entity: FfiEntity,
     out: *mut FfiRigidbody2D,
@@ -84,7 +84,7 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_set(
     entity: FfiEntity,
     data: *const FfiRigidbody2D,

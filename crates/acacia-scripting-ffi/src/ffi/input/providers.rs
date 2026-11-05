@@ -31,7 +31,7 @@ pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
 /// # Safety
 /// A non-null callback has the PanelCallback signature and remains callable
 /// until this context closes. It is invoked only outside world borrows.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *const u8) -> u64 {
     let resolution = match resolution {
         0 => acacia_input::InputResolution::Bindings,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *co
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
     write_world(|world| {
         let Some(providers) = world.get_resource_mut::<Providers>() else {
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
 
 /// # Safety
 /// `name_ptr` points to `name_len` valid UTF-8 bytes; `out_device` is writable.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_add_device(
     context: u64,
     layout_id: u32,
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     .unwrap_or(StatusCode::InternalError)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
     write_world(|world| {
         let Some(providers) = world.get_resource_mut::<Providers>() else {
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
 
 /// # Safety
 /// `out_rumble` is writable when non-null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_rumble(
     context: u64,
     device: u32,
@@ -235,7 +235,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_rumble(
     1
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
     acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
         input

@@ -15,7 +15,7 @@ use super::common::{ffi_vec3, finite, global_transform, with_tilemap, write_cell
 /// # Safety
 ///
 /// `out_cell` must point to three writable `i32`s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_world_to_tile(
     entity: FfiEntity,
     world_position: FfiVec3,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_world_to_tile(
 /// # Safety
 ///
 /// `out_world_position` must be a valid, writable `FfiVec3` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_to_world(
     entity: FfiEntity,
     x: i32,
@@ -79,7 +79,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_to_world(
 /// # Safety
 ///
 /// `out_cell` must point to three writable `i32`s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_local_to_tile(
     entity: FfiEntity,
     local_position: FfiVec3,
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_local_to_tile(
 /// # Safety
 ///
 /// `out_local_position` must be a valid, writable `FfiVec3` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_to_local(
     entity: FfiEntity,
     x: i32,
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_to_local(
 ///
 /// `out_cell` and `out_normal` must point to three writable `i32`s each;
 /// the other outputs must be valid, writable pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_tilemap3d_raycast(
     entity: FfiEntity,

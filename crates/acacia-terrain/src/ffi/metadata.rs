@@ -10,7 +10,7 @@ use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, StatusCode};
 /// # Safety
 ///
 /// `out_min` and `out_max` must each point to one writable `f32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_height_range(
     entity: FfiEntity,
     out_min: *mut f32,
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn acacia_terrain_get_height_range(
 /// # Safety
 ///
 /// `out_width` and `out_height` must each point to one writable `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_grid_size(
     entity: FfiEntity,
     out_width: *mut u32,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_terrain_get_grid_size(
 /// Returns the number of layers configured on the loaded
 /// `TerrainData`, or `-1` on error (entity dead, no Terrain3D, data
 /// not loaded).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
 
 /// Returns the terrain's `tile_world_size` (metres per tile edge),
 /// or `0.0` on error.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
 ///
 /// `out_heightmap` and `out_splatmap` must each point to one writable
 /// `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_resolutions(
     entity: FfiEntity,
     out_heightmap: *mut u32,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_terrain_get_resolutions(
 /// # Safety
 ///
 /// `out` must point to one writable `FfiTerrainPhysics`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_physics(
     entity: FfiEntity,
     out: *mut FfiTerrainPhysics,

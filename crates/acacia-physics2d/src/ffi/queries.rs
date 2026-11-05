@@ -109,7 +109,7 @@ fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) 
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null
 /// (in which case `FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast(
     world_id: u32,
     origin: FfiVec2,
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiRaycastHit2D`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     world_id: u32,
     origin: FfiVec2,
@@ -202,7 +202,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
 /// # Safety
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
     world_id: u32,
     origin: FfiVec2,
@@ -266,7 +266,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
 /// # Safety
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
     world_id: u32,
     origin: FfiVec2,
@@ -330,7 +330,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     world_id: u32,
     center: FfiVec2,
@@ -371,7 +371,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     world_id: u32,
     center: FfiVec2,
@@ -417,7 +417,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     world_id: u32,
     point: FfiVec2,

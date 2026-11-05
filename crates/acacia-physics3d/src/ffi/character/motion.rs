@@ -5,7 +5,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 
 /// Queue a character motion. The actual movement happens during the Update phase
 /// when the `character_move` system runs.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_move(
     entity: FfiEntity,
     x: f32,

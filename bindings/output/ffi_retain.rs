@@ -6,7 +6,7 @@
 /// tree. Never call these declarations: only their addresses are taken.
 pub fn retain_generated_ffi_exports() {
     use std::hint::black_box;
-    extern "C" {
+    unsafe extern "C" {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_duration();
         #[cfg(feature = "acacia-animation3d")]

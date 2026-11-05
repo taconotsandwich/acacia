@@ -87,11 +87,11 @@ pub(super) fn linkcheck_rs() -> &'static str {
      #![no_main]\n\
      extern crate acacia_host;\n\
      use acacia_boot::ffi::{acacia_host_init, acacia_host_shutdown, acacia_host_tick};\n\
-     #[no_mangle]\n\
+     #[unsafe(no_mangle)]\n\
      extern \"C\" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}\n\
-     #[no_mangle]\n\
+     #[unsafe(no_mangle)]\n\
      extern \"C\" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}\n\
-     #[no_mangle]\n\
+     #[unsafe(no_mangle)]\n\
      extern \"C\" fn _start() -> ! {\n\
      \x20   let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());\n\
      \x20   let _ = acacia_host_tick(0);\n\
@@ -107,7 +107,7 @@ pub(super) fn main_rs(plugins: &[super::EmbeddedNativePlugin]) -> String {
         "#![no_std]\n\
          #![no_main]\n\
          {plugin_link}\
-         #[no_mangle]\n\
+         #[unsafe(no_mangle)]\n\
          pub extern \"C\" fn main(argc: core::ffi::c_int, argv: *const *const core::ffi::c_char) -> core::ffi::c_int {{\n\
          \x20   acacia_boot::shell_libc::run(argc, argv)\n\
          }}\n",

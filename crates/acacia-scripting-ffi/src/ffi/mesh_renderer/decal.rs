@@ -74,7 +74,7 @@ fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiDecal`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal)
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiDecal`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_decal_set(entity: FfiEntity, data: *const FfiDecal) -> StatusCode {
     if data.is_null() {
         set_last_error("null input pointer");

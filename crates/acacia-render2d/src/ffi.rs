@@ -11,7 +11,7 @@
 //! recording the pending value in the sprite-renderer overlay so a script reads
 //! back its own writes before they land.
 //!
-//! This crate owns the sprite renderer domain's `#[no_mangle] extern "C"`
+//! This crate owns the sprite renderer domain's `#[unsafe(no_mangle)] extern "C"`
 //! exports. The handle, color, fill and lifecycle descriptors live beside them
 //! in `api/sprite_renderer.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central

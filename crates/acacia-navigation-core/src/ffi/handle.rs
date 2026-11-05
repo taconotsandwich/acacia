@@ -10,7 +10,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 
 /// Allocate a new tiled navmesh and return its opaque handle. Returns 0 if
 /// `tile_size` is not strictly positive.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) -> u64 {
     if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         set_last_error("tile_size must be > 0");
@@ -21,7 +21,7 @@ pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) ->
 
 /// Release the tiled navmesh identified by `handle`. No-op when the handle
 /// is invalid.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
     if handle == 0 {
         return;
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
 /// # Safety
 ///
 /// `bytes` must point to `len` readable bytes (or null when `len == 0`).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
     handle: u64,
     bytes: *const u8,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
 /// Unload the tile at `(x, z)` from the tiled navmesh. Returns 1 if the tile
 /// was loaded and is now removed, 0 if it was not present, and 255 if the
 /// handle is invalid.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
     if handle == 0 {
         set_last_error("tiled navmesh handle must not be zero");
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
 /// `out_waypoints` may be null when `out_capacity == 0`; otherwise must be
 /// valid for `out_capacity` `FfiVec3` elements. Other out-pointers may be
 /// null (skipped).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     handle: u64,
     start: FfiVec3,

@@ -3,7 +3,7 @@ use super::*;
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_pbr(
     id_lo: u64,
     id_hi: u64,
@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_material_create_pbr(
 /// # Safety
 ///
 /// `out_asset_id` must point to 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_base_texture(
     id_lo: u64,
     id_hi: u64,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_material_get_base_texture(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 bytes. All-zero clears the texture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_base_texture(
     id_lo: u64,
     id_hi: u64,

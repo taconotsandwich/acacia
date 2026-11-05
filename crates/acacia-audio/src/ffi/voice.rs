@@ -6,7 +6,7 @@ use crate::{AudioState, VoiceId, VoiceState};
 
 use super::status_from_audio_error;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
         state.stop(
@@ -16,17 +16,17 @@ pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_pause(voice_id: u32) -> StatusCode {
     with_audio_state_mut(|state| state.pause(VoiceId(voice_id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
     with_audio_state_mut(|state| state.resume(VoiceId(voice_id)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_volume(
     voice_id: u32,
     volume: f32,
@@ -42,17 +42,17 @@ pub extern "C" fn acacia_audio_voice_set_volume(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_pitch(voice_id: u32, pitch: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_pitch(VoiceId(voice_id), pitch))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_pan(VoiceId(voice_id), pan))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     with_world(|world| {
         let state = world.resource::<AudioState>();
@@ -68,17 +68,17 @@ pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     .unwrap_or(2)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_volume, "audio voice not found")
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_pitch, "audio voice not found")
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
     let position = with_world(|world| {
         world
@@ -93,12 +93,12 @@ pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_pan, "audio voice not found")
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
     with_world(|world| {
         let state = world.resource::<AudioState>();

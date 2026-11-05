@@ -8,7 +8,7 @@ use super::types::{copy_outline, invalid, read_points, FfiShapePoint};
 /// # Safety
 /// Inputs must be readable for `count` points; non-null output must hold
 /// twice `capacity` floats. Empty buffers may be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_compute(
     points: *const FfiShapePoint,
     count: i32,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
 
 /// # Safety
 /// `points` must hold `count` points and `out_xy` must hold two floats.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     points: *const FfiShapePoint,
     count: i32,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_shape_outline_evaluate(
 
 /// # Safety
 /// `points` must hold `count` points; each output must hold one value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     points: *const FfiShapePoint,
     count: i32,
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
 
 /// # Safety
 /// Inputs must each hold one point; outputs must each be writable for one point.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_split(
     start: *const FfiShapePoint,
     end: *const FfiShapePoint,
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_shape_outline_split(
 
 /// # Safety
 /// `xy` must be readable for twice `count` floats, or null for an empty outline.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_is_clockwise(xy: *const f32, count: i32) -> u8 {
     if count < 0
         || (count > 0 && xy.is_null())

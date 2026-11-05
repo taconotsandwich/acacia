@@ -37,7 +37,7 @@ fn control(
 
 /// # Safety
 /// `value` points to a readable control value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write(
     context: u64,
     device: u32,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_input_provider_write(
 /// # Safety
 /// `label` points to `label_len` UTF-8 bytes, or null for no label; `glyph`
 /// is null or points to a 16-byte asset ID.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_display(
     context: u64,
     device: u32,
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_input_provider_display(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_usage(
     context: u64,
     device: u32,

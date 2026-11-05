@@ -13,7 +13,7 @@ use super::helpers::{
 /// # Safety
 ///
 /// All output pointers must be valid and writable. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_color(
     id_lo: u64,
     id_hi: u64,
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn acacia_material_get_color(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_color(
     id_lo: u64,
     id_hi: u64,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_material_set_color(
 /// # Safety
 ///
 /// `out_mode` and `out_cutoff` must be valid writable pointers. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_alpha_mode(
     id_lo: u64,
     id_hi: u64,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_material_get_alpha_mode(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_alpha_mode(
     id_lo: u64,
     id_hi: u64,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_material_set_alpha_mode(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     read_resource::<MaterialStore, _>(|store| if store.contains(mat_id) { 1u8 } else { 0u8 })
@@ -183,7 +183,7 @@ pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
 /// # Safety
 ///
 /// `out_kind` must be a valid writable pointer. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
     id_lo: u64,
     id_hi: u64,
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn acacia_material_get_pipeline_kind(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {

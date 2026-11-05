@@ -8,7 +8,7 @@ use super::helpers::material_id_from_halves;
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_unlit(
     id_lo: u64,
     id_hi: u64,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_material_create_unlit(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_lit(
     id_lo: u64,
     id_hi: u64,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_material_create_lit(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_stylized(
     id_lo: u64,
     id_hi: u64,

@@ -18,7 +18,7 @@ use glam::Vec2;
 /// `buf` must point to at least `cap` writable `FfiVec2` slots, or be null
 /// when `cap == 0` (query-only: caller inspects the return value to size the
 /// buffer before a real call).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_get(
     entity: FfiEntity,
     buf: *mut FfiVec2,
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
 ///
 /// `verts` must point to at least `len` readable `FfiVec2` values, or be null
 /// when `len == 0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_set(
     entity: FfiEntity,
     verts: *const FfiVec2,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);

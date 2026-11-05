@@ -21,7 +21,7 @@ pub struct FfiNetworkIdentity {
     pub owner: u64,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
     read_world(|world| {
         u8::from(
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
 ///
 /// # Safety
 /// `out_entity` must be aligned and writable for one entity. It is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_entity_find(id: u64, out_entity: *mut FfiEntity) -> u32 {
     if out_entity.is_null() {
         return status_invalid("out_entity is null");
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn acacia_net_entity_find(id: u64, out_entity: *mut FfiEnt
 ///
 /// # Safety
 /// `out_identity` must be aligned and writable for one record. It is out-only and is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_entity_identity(
     entity: FfiEntity,
     out_identity: *mut FfiNetworkIdentity,
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_net_entity_identity(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> u32 {
     let owner = (owner != 0).then_some(ConnectionId(owner));
     let result = if is_deferred() {
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
 /// Disconnect one client on the authority. Inside a script callback the disconnect is queued and
 /// applies only when the callback commits; otherwise it applies immediately. A peer that is not
 /// connected is ignored.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_peer_disconnect(peer: u64) -> u32 {
     if peer == 0 {
         return status_invalid("peer connection id is zero");

@@ -2,7 +2,7 @@ use super::user_access::write_user;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_rumble(
     user_index: i32,
     low: f32,
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_input_user_rumble(
     .unwrap_or_else(|status| status)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_stop_rumble(user_index: i32) -> StatusCode {
     write_user(user_index, |input, user| match input.stop_rumble(user) {
         Ok(()) => StatusCode::Ok,

@@ -86,7 +86,7 @@ pub unsafe fn acacia_script_remove_placeholder_from_world(
 ///
 /// # Safety
 /// `out_enabled` must be null or point to writable `FfiBool` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_get_enabled(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_script_get_enabled(
     .unwrap_or(StatusCode::InternalError)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_set_enabled(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,

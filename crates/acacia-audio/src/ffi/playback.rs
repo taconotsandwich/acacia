@@ -20,7 +20,7 @@ use super::{
 /// `asset_handle` must be a loaded AudioClipAsset handle.
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play(
     asset_handle: u64,
     options: *const FfiAudioPlayOptions,
@@ -102,7 +102,7 @@ fn play_spatial_audio_at(
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "dimension-3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at(
     asset_handle: u64,
     position: FfiVec3,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "dimension-2d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
     asset_handle: u64,
     position: FfiVec2,

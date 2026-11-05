@@ -17,7 +17,7 @@ use super::*;
 ///
 /// `out_message` must point to `out_capacity` writable bytes when the capacity
 /// is greater than zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     canvas_entity: FfiEntity,
     cursor: u64,
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
 /// Whether presentation calls can reach `canvas_entity` from this thread: it
 /// is alive in the world entered here, or, on a thread that enters none, the
 /// bound presentation proxy presents it.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_presentation_canvas_alive(
     canvas_entity: FfiEntity,
 ) -> acacia_scripting_core::FfiBool {

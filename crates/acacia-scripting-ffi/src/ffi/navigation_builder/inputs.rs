@@ -25,7 +25,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 /// `indices_ptr` must point to `index_count` valid `u32` elements. Pointers
 /// may be null when the matching count is zero, in which case the call
 /// returns `false` (no surface added).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_builder_add_surface(
     handle: u64,
     vertices_ptr: *const FfiVec3,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
 
 /// Append a box obstacle to the builder. `rotation_y` is a rotation around
 /// the world Y axis (radians). Returns `false` on invalid handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     handle: u64,
     center: FfiVec3,
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
 /// The cylinder is vertically oriented and `base` is the world-space origin
 /// of the cylinder's axis -- the carving pipeline interprets this as the
 /// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
     handle: u64,
     base: FfiVec3,
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
 /// the world-space AABB corners of the modifier; the call computes the
 /// equivalent center + half-extents internally so the C# side passes
 /// intuitive bounds without juggling quaternions.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_area_modifier(
     handle: u64,
     min: FfiVec3,
@@ -160,7 +160,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
 /// area (use [`acacia_navigation_core::area::AREA_JUMP`] = 2 for the default
 /// jump tag). The tag is left blank; callers needing tag metadata should
 /// stamp it via a future tag-aware export.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_off_mesh_link(
     handle: u64,
     start: FfiVec3,

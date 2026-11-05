@@ -22,7 +22,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 ///
 /// All `out_*` pointers must each point to one writable `f32` when
 /// non-null. Pass null for outputs you don't need.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_raycast(
     entity: FfiEntity,

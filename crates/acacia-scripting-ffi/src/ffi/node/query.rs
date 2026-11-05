@@ -15,7 +15,7 @@ use super::{read_utf8, require_non_blank};
 /// # Safety
 ///
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_by_name(
     name_ptr: *const u8,
     name_len: i32,
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(
 ///
 /// `node_id_ptr` must point to 16 valid bytes. `out_entity` must point to
 /// valid storage for one `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_by_id(
     node_id_ptr: *const u8,
     out_entity: *mut FfiEntity,
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_node_find_by_id(
 }
 
 /// Get the number of live root Nodes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_root_count() -> i32 {
     with_world(|world| {
         world
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_node_get_root_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable entity slots, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
     if buf_len < 0 {
         return 0;

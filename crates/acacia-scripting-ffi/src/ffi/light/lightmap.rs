@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 /// # Safety
 /// `out_dimensions`, when non-null, holds 2 u32 values. `out_ptr`, when
 /// non-null with positive `out_len`, holds that many non-overlapping u16 values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_lightmap_data_values(
     handle: u64,
     out_dimensions: *mut u32,

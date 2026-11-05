@@ -23,7 +23,7 @@ use acacia_scripting_core::StatusCode;
 use super::{asset_failed, copy_utf8};
 
 /// Get the byte length of a loaded `BinaryAsset`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
     match binary_asset_len(handle) {
         Ok(len) => len as i32,
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` must point to at least `out_len` writable bytes when non-null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_binary_asset_bytes(
     handle: u64,
     out_ptr: *mut u8,
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
 /// # Safety
 ///
 /// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_text_asset_text(
     handle: u64,
     out_ptr: *mut u8,
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
 
 /// Width of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
         .map(|asset| asset.width as i32)
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 
 /// Height of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
         .map(|asset| asset.height as i32)
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 
 /// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
 #[cfg(feature = "acacia-rendering")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
         .map(|asset| match asset.format {
@@ -137,7 +137,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 
 /// Mip count of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
         .map(|asset| asset.mip_count() as i32)
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
 
 /// Vertex count of a loaded `MeshAsset`.
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
         .map(|asset| asset.vertex_count() as i32)
@@ -161,7 +161,7 @@ pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
 
 /// Index count of a loaded `MeshAsset`.
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
         .map(|asset| asset.index_count() as i32)
@@ -177,7 +177,7 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 ///
 /// `out_ptr` must point to at least six writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32) -> StatusCode {
     if out_ptr.is_null() {
         set_last_error("null mesh bounds output");
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32
 }
 
 #[cfg(feature = "acacia-audio")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
     loaded_asset::<AudioClip>(handle)
         .map(|asset| asset.duration)
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
 }
 
 #[cfg(feature = "acacia-audio")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
         .map(|asset| asset.channels as i32)
@@ -225,7 +225,7 @@ pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
 }
 
 #[cfg(feature = "acacia-audio")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
         .map(|asset| asset.sample_rate as i32)
@@ -236,7 +236,7 @@ pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
 }
 
 #[cfg(feature = "acacia-audio")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
         .map(|asset| match asset.load_type {
@@ -255,7 +255,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 ///
 /// `out_ptr` must point to at least four writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_asset_base_color(
     handle: u64,
     out_ptr: *mut f32,
@@ -283,7 +283,7 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
 }
 
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
         asset.metallic
@@ -298,7 +298,7 @@ pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
         asset.roughness
@@ -321,7 +321,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 ///
 /// `out_ptr` must point to at least ten writable f32 values.
 #[cfg(feature = "acacia-rendering3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_diffusion_profile_values(
     handle: u64,
     out_ptr: *mut f32,
@@ -354,7 +354,7 @@ pub unsafe extern "C" fn acacia_material_diffusion_profile_values(
 }
 
 #[cfg(feature = "acacia-animation3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| asset.duration)
@@ -365,7 +365,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-animation3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| asset.sample_rate)
@@ -376,7 +376,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-animation3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset::<AnimationClip3D>(handle)
         .map(|asset| (asset.tracks.len() + asset.morph_tracks.len()) as i32)

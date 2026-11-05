@@ -4,7 +4,7 @@
 //! entry points in `acacia_tilemap::tilemap3d::ffi`, and clears the pointer
 //! on the way out so other tests start clean. One further test holds the
 //! `tilemap3d` domain FFI contract: the export table names every
-//! `#[no_mangle]` item under `src/tilemap3d`.
+//! `#[unsafe(no_mangle)]` item under `src/tilemap3d`.
 
 use std::path::Path;
 
@@ -520,7 +520,7 @@ fn ffi_deferred_edits_read_through_then_flush() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn ffi_domain_table_registers_every_no_mangle_export() {

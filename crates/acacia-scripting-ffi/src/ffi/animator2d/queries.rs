@@ -10,7 +10,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// # Safety
 ///
 /// `out` must point to at least one writable byte.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator2d_just_finished(
     entity: FfiEntity,
     out: *mut u8,
@@ -36,7 +36,7 @@ pub unsafe extern "C" fn acacia_animator2d_just_finished(
 /// # Safety
 ///
 /// `out` must point to a writable `i32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator2d_current_frame(
     entity: FfiEntity,
     out: *mut i32,

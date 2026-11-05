@@ -9,7 +9,7 @@
 //! with the line renderer's point list read back through a byte overlay so a
 //! script observes its own pending writes.
 //!
-//! This crate owns the line and trail domains' `#[no_mangle] extern "C"`
+//! This crate owns the line and trail domains' `#[unsafe(no_mangle)] extern "C"`
 //! exports. The descriptors they are generated from live beside them in
 //! `api/line_renderer.toml` and `api/trail_renderer.toml`, registered with
 //! acacia-bindgen through `API_SOURCE_DIRS`. The table below is the crate's

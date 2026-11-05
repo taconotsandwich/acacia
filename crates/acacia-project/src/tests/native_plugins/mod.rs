@@ -34,9 +34,9 @@ fn write_importer_plugin_with_options(
     )
     .unwrap();
     let source = if server_variant {
-        "#[cfg(feature = \"server\")]\n#[no_mangle]\npub extern \"C\" fn importer_probe() -> u32 { 11 }\n\n#[cfg(not(feature = \"server\"))]\n#[no_mangle]\npub extern \"C\" fn importer_probe() -> u32 { 7 }\n"
+        "#[cfg(feature = \"server\")]\n#[unsafe(no_mangle)]\npub extern \"C\" fn importer_probe() -> u32 { 11 }\n\n#[cfg(not(feature = \"server\"))]\n#[unsafe(no_mangle)]\npub extern \"C\" fn importer_probe() -> u32 { 7 }\n"
     } else {
-        "#[no_mangle]\npub extern \"C\" fn importer_probe() -> u32 { 7 }\n"
+        "#[unsafe(no_mangle)]\npub extern \"C\" fn importer_probe() -> u32 { 7 }\n"
     };
     std::fs::write(crate_dir.join("src/lib.rs"), source).unwrap();
 }

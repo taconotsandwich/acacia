@@ -14,13 +14,13 @@ use acacia_boot::ArenaAllocator;
 #[global_allocator]
 static HEAP: ArenaAllocator<262_144> = ArenaAllocator::new();
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(target_os = "none")]
 extern "C" fn _start() -> ! {
     let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());
@@ -32,7 +32,7 @@ extern "C" fn _start() -> ! {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(not(target_os = "none"))]
 extern "C" fn main() -> core::ffi::c_int {
     0

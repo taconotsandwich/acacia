@@ -7,7 +7,7 @@ use crate::{HttpError, HttpResponse};
 use super::support::{invalid, map_error, ok, read_bytes_u64, with_server};
 use super::{FfiHttpRequestAborted, FfiHttpRequestProbe};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `out_probe` must point to writable `FfiHttpRequestProbe` storage.
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_http_server_request_probe(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// `output_ptr` must point to a writable region of `output_capacity` bytes and
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Drains up to `output_capacity` claimed-request cancellation records.
 ///
 /// # Safety
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_http_server_aborted_drain(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// # Safety
 ///
 /// Header and body pointers must remain readable for their declared lengths.

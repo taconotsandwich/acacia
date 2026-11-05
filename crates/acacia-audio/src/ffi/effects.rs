@@ -17,7 +17,7 @@ fn missing_effect() -> AudioError {
 
 /// # Safety
 /// `out` must be null or point to a writable effect slot.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_add_effect(
     bus: u32,
     kind: u8,
@@ -35,12 +35,12 @@ pub unsafe extern "C" fn acacia_audio_bus_add_effect(
     unsafe { value::write(out, result) }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_remove_effect(bus: u32, slot: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.remove_effect(handle(bus, slot)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_effect_param(
     bus: u32,
     slot: u32,
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_audio_bus_set_effect_param(
     mixer::mutate(|mixer| mixer.set_effect_param(handle(bus, slot), index as usize, value))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_param(bus: u32, slot: u32, index: u32) -> f32 {
     mixer::read(|mixer| {
         mixer
@@ -60,7 +60,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_param(bus: u32, slot: u32, index: 
     .unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_effect_bypass(
     bus: u32,
     slot: u32,
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_audio_bus_set_effect_bypass(
     mixer::mutate(|mixer| mixer.set_effect_bypass(handle(bus, slot), bypass != 0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_bypass(bus: u32, slot: u32) -> u8 {
     mixer::read(|mixer| {
         mixer
@@ -83,12 +83,12 @@ pub extern "C" fn acacia_audio_bus_get_effect_bypass(bus: u32, slot: u32) -> u8 
     .unwrap_or(super::FFI_ERROR_BOOL)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
     mixer::read(|mixer| mixer.effect_count(BusId(bus)).map(|count| count as i32)).unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_type(bus: u32, slot: u32) -> i32 {
     mixer::read(|mixer| {
         mixer
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_type(bus: u32, slot: u32) -> i32 {
     .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_impulse_response(
     bus: u32,
     slot: u32,
@@ -112,7 +112,7 @@ pub extern "C" fn acacia_audio_bus_set_impulse_response(
     mixer::mutate(|mixer| mixer.set_impulse_response(handle(bus, slot), &clip))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_load_state(bus: u32, slot: u32) -> i32 {
     mixer::read(|mixer| {
         let effect = mixer.effect(handle(bus, slot)).ok_or_else(missing_effect)?;
@@ -128,7 +128,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_load_state(bus: u32, slot: u32) ->
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_get_effect_error(
     bus: u32,
     slot: u32,

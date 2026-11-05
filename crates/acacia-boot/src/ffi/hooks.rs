@@ -34,13 +34,13 @@ fn message(msg_ptr: *const u8, msg_len: usize) -> String {
 }
 
 #[cfg(test)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
     PANIC_MESSAGES.lock().push(message(msg_ptr, msg_len));
 }
 
 #[cfg(test)]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
     LOG_MESSAGES.lock().push(message(msg_ptr, msg_len));
 }

@@ -59,7 +59,7 @@ fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
 ///
 /// `out_events` must point to `out_capacity` writable events when capacity is
 /// greater than zero. The function drains the events it copies.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_events_read(
     abi_version: u32,
     out_events: *mut FfiVideoEvent,
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
 ///
 /// `buf` must point to a writable buffer of at least `buf_len` bytes, or be
 /// null, in which case only the required size is returned.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, buf_len: i32) -> i32 {
     DRAINED_MESSAGES.with(|parked| {
         let parked = parked.borrow();
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
 /// # Safety
 ///
 /// `id` must point to `id_len` readable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_surface_token(
     entity: u64,
     id: *const u8,

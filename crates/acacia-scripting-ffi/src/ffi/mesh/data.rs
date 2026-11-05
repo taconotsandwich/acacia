@@ -149,7 +149,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
 /// pointer must point to the documented number of elements (`vertex_count`
 /// `[f32; 3]` for positions/normals, `vertex_count` `[f32; 2]` for uvs,
 /// `vertex_count` `[f32; 4]` for colors, `index_count` `u32` for indices).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_create_from_data(
     asset_id_ptr: *const u8,
     positions_ptr: *const f32,
@@ -233,7 +233,7 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
 /// # Safety
 ///
 /// Identical pointer contract to [`acacia_mesh_create_from_data`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_mesh_update_from_data(
     asset_id_ptr: *const u8,
@@ -316,7 +316,7 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 readable UUID bytes and must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_release(asset_id_ptr: *const u8) -> StatusCode {
     if asset_id_ptr.is_null() {
         set_last_error("null asset id pointer");

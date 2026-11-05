@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter(
     id: u32,
     name: *const u8,
@@ -21,7 +21,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter(
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_parameter(
     id: u32,
     name: *const u8,
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_parameter(
 
 /// # Safety
 /// `name` and `label` must point to readable UTF-8 bytes of their respective lengths.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
     id: u32,
     name: *const u8,
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_set_global_parameter(
     name: *const u8,
     len: i32,
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_audio_set_global_parameter(
 
 /// # Safety
 /// `name` must point to `len` readable UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_global_parameter(name: *const u8, len: i32) -> f32 {
     let name = match unsafe { value::name(name, len) } {
         Ok(name) => name,

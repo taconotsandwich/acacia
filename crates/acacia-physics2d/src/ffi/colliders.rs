@@ -27,7 +27,7 @@ use super::types::{
 /// # Safety
 ///
 /// `out` must point to a valid, writable `u8`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_2d_get_type(
     entity: FfiEntity,
     out: *mut u8,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_collider_2d_get_type(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiColliderProps2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_props_2d_get(
     entity: FfiEntity,
     out: *mut FfiColliderProps2D,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_collider_props_2d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiColliderProps2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_props_2d_set(
     entity: FfiEntity,
     data: *const FfiColliderProps2D,
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiCircleCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_circle_collider_2d_get(
     entity: FfiEntity,
     out: *mut FfiCircleCollider2D,
@@ -245,7 +245,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiCircleCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_circle_collider_2d_set(
     entity: FfiEntity,
     data: *const FfiCircleCollider2D,
@@ -301,7 +301,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiBoxCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_box_collider_2d_get(
     entity: FfiEntity,
     out: *mut FfiBoxCollider2D,
@@ -358,7 +358,7 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiBoxCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_box_collider_2d_set(
     entity: FfiEntity,
     data: *const FfiBoxCollider2D,

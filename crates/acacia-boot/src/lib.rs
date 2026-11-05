@@ -70,7 +70,7 @@ fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
 // merely an rlib inside someone else's link, which may carry libstd and its own
 // definition, so defining it there is a duplicate symbol rather than a shim.
 #[cfg(all(not(feature = "std"), any(feature = "bare", feature = "desktop")))]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn rust_eh_personality() {}
 
 // The other half of that same unwinder ABI. A hosted gnu target links the

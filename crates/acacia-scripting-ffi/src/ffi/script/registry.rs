@@ -12,7 +12,7 @@ use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 use super::fields::{commit_registration_with_installed_field_map, register_field_blob_layout};
 
 /// Begin one fresh transactional managed script registration set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
     match with_world_mut(|world| {
         if world.get_resource::<ScriptTypeMap>().is_none() {
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
     match with_world_mut(|world| {
         let registration_set_active = world
@@ -69,7 +69,7 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
 /// `read_keys` and `write_keys` must each point to `read_key_count * 2` and
 /// `write_key_count * 2` readable `u64` values respectively, or be null when
 /// the paired count is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
     type_id: FfiScriptTypeId,
     callback_bit: u16,
@@ -196,7 +196,7 @@ mod tests;
 ///
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`. `name_len`
 /// must be non-negative.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_register_type(
     type_id: FfiScriptTypeId,
     layout_fingerprint: u64,
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
 ///
 /// Lower values execute first. Types with equal order use registration order.
 /// If the type has not been registered, this is a no-op.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_set_execution_order(
     type_id: FfiScriptTypeId,
     order: i32,
@@ -350,7 +350,7 @@ pub extern "C" fn acacia_script_set_execution_order(
 ///
 /// `keys_ptr` must point to `keys_len` readable bytes, or be null if
 /// `keys_len` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_required_native_components(
     type_id: FfiScriptTypeId,
     keys_ptr: *const u8,
@@ -420,7 +420,7 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
 ///
 /// `component_ids` must point to `count` valid `u64` values, or be null if
 /// `count` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_required_components(
     type_id: FfiScriptTypeId,
     component_ids: *const u64,

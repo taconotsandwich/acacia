@@ -11,7 +11,7 @@ use crate::core::net::{ConnectionId, NetworkSession};
 use super::FfiJoinTicketValidator;
 use super::{net_status, AUTHENTICATED_ABI_V1};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
     AUTHENTICATED_ABI_V1
 }
@@ -321,7 +321,7 @@ pub(super) fn push_replication_bridge_inbound(
 /// `out_id` must be non-null, aligned for `u64`, and exclusively writable for
 /// one `u64` for this call. It is an out-only pointer: its prior contents are
 /// not read or dropped, so the storage may be uninitialized. It is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     path_ptr: *const u8,
     path_len: i32,

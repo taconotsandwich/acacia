@@ -107,7 +107,7 @@ impl FfiTextRenderer {
 
 /// # Safety
 /// `out_data` must point to one writable FfiTextRenderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_get(
     entity: FfiEntity,
     out_data: *mut FfiTextRenderer,
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_get(
 
 /// # Safety
 /// `data` must point to one readable FfiTextRenderer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_set(
     entity: FfiEntity,
     data: *const FfiTextRenderer,
@@ -183,7 +183,7 @@ unsafe fn read_text(pointer: *const u8, len: i32) -> Result<String, StatusCode> 
 
 /// # Safety
 /// `data` and `text` must be readable for their stated sizes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     entity: FfiEntity,
     data: *const FfiTextRenderer,
@@ -209,7 +209,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCode {
     let entity = Entity::from(entity);
     match read_renderer(entity) {
@@ -220,7 +220,7 @@ pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCod
 
 /// # Safety
 /// When non-null, `out_text` must be writable for `out_capacity` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
     entity: FfiEntity,
     out_text: *mut u8,
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
 
 /// # Safety
 /// `text` must be readable for `text_len` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
     entity: FfiEntity,
     text: *const u8,

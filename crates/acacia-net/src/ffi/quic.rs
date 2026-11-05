@@ -137,7 +137,7 @@ pub use client::{
 /// remain live for every native invocation until the returned validator lease
 /// is revoked after network stop.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -204,7 +204,7 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
 /// remain live for every native invocation until the returned validator lease
 /// is revoked after network stop.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
 /// writable for its declared capacity for this call. The byte buffers are
 /// out-only and may be uninitialized. No output pointer is retained.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     server_name_ptr: *const u8,
     server_name_len: i32,

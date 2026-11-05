@@ -17,7 +17,7 @@ fn finish(status: Option<Option<StatusCode>>) -> StatusCode {
 
 /// # Safety
 /// `words` must point to `word_count` writable, aligned u32 values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_pbr_slot(
     id_lo: u64,
     id_hi: u64,
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_material_get_pbr_slot(
 
 /// # Safety
 /// `words` must point to `word_count` readable, aligned u32 values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_pbr_slot(
     id_lo: u64,
     id_hi: u64,

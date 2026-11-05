@@ -59,7 +59,7 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
 /// # Safety
 ///
 /// `force` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
     entity: FfiEntity,
     force: *const FfiVec2,
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
 /// # Safety
 ///
 /// `impulse` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
     entity: FfiEntity,
     impulse: *const FfiVec2,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
 }
 
 /// Queue a continuous torque (scalar in 2D).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
     let torque = match finite_scalar(torque, "torque") {
         Ok(value) => value,
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
 }
 
 /// Queue an instant torque impulse (scalar in 2D).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
     entity: FfiEntity,
     impulse: f32,
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
 ///
 /// `force` and `point` must each point to a valid, readable `FfiVec2`. Neither
 /// may be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
     entity: FfiEntity,
     force: *const FfiVec2,
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
 ///
 /// `impulse` and `point` must each point to a valid, readable `FfiVec2`.
 /// Neither may be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
     entity: FfiEntity,
     impulse: *const FfiVec2,

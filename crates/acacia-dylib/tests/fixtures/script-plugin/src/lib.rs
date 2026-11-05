@@ -229,33 +229,33 @@ impl Update for InputCounter {
 }
 
 /// Number of `Ticker::update` calls so far, readable across the FFI boundary.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_update_count() -> usize {
     UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// Number of `Ticker::on_destroy` calls so far.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_destroy_count() -> usize {
     DESTROY_COUNT.load(Ordering::SeqCst)
 }
 
 /// The `delta_time` this library last read from the host's `TimeResource`, as raw
 /// `f32` bits; `u32::MAX` means the lookup found nothing.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_last_delta_bits() -> u32 {
     LAST_DELTA_BITS.load(Ordering::SeqCst)
 }
 
 /// Number of `InputCounter::update` calls that resolved the host's
 /// `InputResource`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_input_update_count() -> usize {
     INPUT_UPDATE_COUNT.load(Ordering::SeqCst)
 }
 
 /// Of those, the number that saw Space held.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_input_held_count() -> usize {
     INPUT_HELD_COUNT.load(Ordering::SeqCst)
 }
@@ -268,7 +268,7 @@ pub extern "C" fn script_plugin_input_held_count() -> usize {
 /// # Safety
 ///
 /// When `cap > 0`, `out` must point to `cap` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn script_plugin_trail_summary(out: *mut u8, cap: usize) -> usize {
     let summary = match TRAIL_SUMMARY.lock() {
         Ok(guard) => guard,
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn script_plugin_trail_summary(out: *mut u8, cap: usize) -
 }
 
 /// Reset the observations so a test starts from a known baseline.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_plugin_reset() {
     UPDATE_COUNT.store(0, Ordering::SeqCst);
     DESTROY_COUNT.store(0, Ordering::SeqCst);

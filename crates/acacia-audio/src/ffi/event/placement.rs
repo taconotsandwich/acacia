@@ -6,7 +6,7 @@ use crate::{AudioEventId, Placement};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[cfg(feature = "dimension-3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_position3d(
     id: u32,
     position: acacia_scripting_core::FfiVec3,
@@ -20,7 +20,7 @@ pub extern "C" fn acacia_audio_event_set_position3d(
 }
 
 #[cfg(feature = "dimension-2d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_position2d(
     id: u32,
     position: acacia_scripting_core::FfiVec2,
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_audio_event_set_position2d(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_attach(
     id: u32,
     entity: FfiEntity,

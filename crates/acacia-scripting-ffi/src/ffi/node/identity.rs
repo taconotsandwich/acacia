@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 /// `dimension` is the [`acacia_node::NodeDimension`] wire code: `0` general,
 /// `1` 2D, `2` 3D. An out-of-range value sets the last error and returns a null
 /// entity.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity {
     let Some(dimension) = acacia_node::NodeDimension::from_u8(dimension) else {
         set_last_error(&format!("invalid node dimension code: {dimension}"));
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity 
 /// # Safety
 ///
 /// `out_dimension` must point to a writable `u8`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_dimension(
     entity: FfiEntity,
     out_dimension: *mut u8,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_node_get_dimension(
 }
 
 /// Return whether an entity is a valid user-facing Node.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
 }
 
 /// Return whether an entity is the root of a loaded node graph.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
 /// # Safety
 ///
 /// `out_node_id` must point to a 16-byte buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
     entity: FfiEntity,
     out_node_id: *mut u8,
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
 /// # Safety
 ///
 /// `out_node_id` must point to a 16-byte buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: *mut u8) -> StatusCode {
     if out_node_id.is_null() {
         set_last_error("null out_node_id pointer");

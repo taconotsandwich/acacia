@@ -14,7 +14,7 @@ use super::types::{
 /// # Safety
 ///
 /// `out` must point to a valid, writable `u8`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u8) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");

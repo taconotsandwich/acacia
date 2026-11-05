@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiBool, StatusCode};
 
 /// # Safety
 /// `name_ptr` and `map_ptr` must point to valid UTF-8 bytes of their respective lengths.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_push_context(
     user_index: i32,
     name_ptr: *const u8,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
     .unwrap_or(u32::MAX)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
         match input
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
 
 /// Whether `context_id` is still on the stack of user `user_index`; false for
 /// a popped context and for a user that does not exist.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u32) -> FfiBool {
     FfiBool::from(
         read_user(user_index, |_, user| {
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u3
 }
 
 /// Pops every context the script session `session` pushed, for every user.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
     write_resource::<InputResource, _>(|input| {
         let users = input.users().collect::<Vec<_>>();

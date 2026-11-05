@@ -13,7 +13,7 @@ fn tap(value: u8) -> Result<SendTap, AudioError> {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_send(
     source: u32,
     target: u32,
@@ -23,7 +23,7 @@ pub extern "C" fn acacia_audio_bus_set_send(
     mixer::mutate(|mixer| mixer.set_send(BusId(source), BusId(target), level, tap(pre_fader)?))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader: u8) -> f32 {
     mixer::read(|mixer| {
         let tap = tap(pre_fader)?;
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader:
     .unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_remove_send(
     source: u32,
     target: u32,
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_audio_bus_remove_send(
 
 /// # Safety
 /// `settings` must be null or point to a readable sidechain value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_set_sidechain(
     bus: u32,
     key: u32,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_audio_bus_set_sidechain(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.clear_sidechain(BusId(bus)))
 }

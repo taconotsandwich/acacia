@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiVec2, StatusCode};
 /// # Safety
 ///
 /// `out_gravity` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
     world_id: u32,
     out_gravity: *mut FfiVec2,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
 /// # Safety
 ///
 /// `gravity` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
     world_id: u32,
     gravity: *const FfiVec2,

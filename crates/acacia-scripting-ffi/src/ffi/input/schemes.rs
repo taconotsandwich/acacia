@@ -5,7 +5,7 @@ use acacia_scripting_core::{FfiSchemeChange, StatusCode};
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of `out_capacity` bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_active_scheme(
     user_index: i32,
     out_ptr: *mut u8,
@@ -31,7 +31,7 @@ pub unsafe extern "C" fn acacia_input_active_scheme(
 
 /// # Safety
 /// `scheme_ptr` must point to `scheme_len` valid UTF-8 bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_set_scheme(
     user_index: i32,
     scheme_ptr: *const u8,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
 /// # Safety
 /// Output pointers must be null or writable for their corresponding capacities.
 /// `out_utf8_required` must be null or point to a writable i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
     user_index: i32,
     out_ptr: *mut FfiSchemeChange,

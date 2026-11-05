@@ -7,7 +7,7 @@ use acacia_input::ActionValue;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |_, user| {
         FfiBool::from(
@@ -17,7 +17,7 @@ pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> Ff
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
         FfiBool::from(
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> F
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
         FfiBool::from(
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> 
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
         FfiBool::from(action_id_from_ffi(action_id).is_some_and(|action| {
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) ->
 
 /// # Safety
 /// `out_value` points to a writable float, or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value(
     user_index: i32,
     action_id: u64,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_input_get_value(
     .unwrap_or_else(|status| status)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |_, user| {
         FfiBool::from(
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -
 
 /// # Safety
 /// `out_value` points to a writable vector, or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value_vec2(
     user_index: i32,
     action_id: u64,
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_input_get_value_vec2(
 
 /// # Safety
 /// `out_value` points to writable tagged-value storage, or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value_tagged(
     user_index: i32,
     action_id: u64,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_input_get_value_tagged(
 /// # Safety
 /// `out_ptr` points to writable bytes of `out_capacity`, or is null.
 /// `out_required` points to writable count storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value_custom(
     user_index: i32,
     action_id: u64,

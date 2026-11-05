@@ -1,6 +1,6 @@
 //! The registration contract a domain FFI crate implements.
 //!
-//! A domain crate owns the `#[no_mangle] extern "C"` exports of one engine
+//! A domain crate owns the `#[unsafe(no_mangle)] extern "C"` exports of one engine
 //! package. The managed side imports those symbols from `acacia_ffi`, which
 //! resolves against the host *program image*, so every export must survive
 //! dead-code elimination in the final binary. `acacia-runtime` is the single
@@ -34,7 +34,7 @@
 //!
 //! Neither form weakens the guarantee, because the table is complete by
 //! construction: [`unregistered_domain_ffi_exports`] reads the domain crate's
-//! own sources and reports every `#[no_mangle]` item the table omits, so a
+//! own sources and reports every `#[unsafe(no_mangle)]` item the table omits, so a
 //! domain crate can fail its own test the moment an export is added without
 //! being registered.
 
@@ -43,7 +43,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// One `#[no_mangle] extern "C"` export owned by a domain crate.
+/// One `#[unsafe(no_mangle)] extern "C"` export owned by a domain crate.
 ///
 /// The address is held as a thunk rather than a raw pointer because a table of
 /// exports lives in a `static`: a function pointer is a legal constant, while
@@ -59,7 +59,7 @@ impl DomainFfiSymbol {
         Self { name, address }
     }
 
-    /// The exported C symbol name. `#[no_mangle]` makes it the Rust item name.
+    /// The exported C symbol name. `#[unsafe(no_mangle)]` makes it the Rust item name.
     pub const fn name(&self) -> &'static str {
         self.name
     }
@@ -80,7 +80,7 @@ impl fmt::Debug for DomainFfiSymbol {
     }
 }
 
-/// Every `#[no_mangle] extern "C"` export one domain crate owns.
+/// Every `#[unsafe(no_mangle)] extern "C"` export one domain crate owns.
 #[derive(Debug)]
 pub struct DomainFfiExports {
     domain: &'static str,
@@ -145,7 +145,7 @@ impl DomainFfiExports {
 /// }
 /// ```
 ///
-/// Exports are named by identifier rather than by path: `#[no_mangle]` makes
+/// Exports are named by identifier rather than by path: `#[unsafe(no_mangle)]` makes
 /// the Rust item name the C symbol name, so the identifier is exactly the
 /// symbol the managed side imports and the two can never drift. Bring the
 /// items into scope with `use` at the invocation site.
@@ -170,7 +170,7 @@ impl DomainFfiExports {
 #[macro_export]
 macro_rules! domain_ffi_exports {
     (domain: $domain:literal, exports: [$($(#[$attribute:meta])* $symbol:ident),+ $(,)?] $(,)?) => {
-        /// Every `#[no_mangle] extern "C"` export this crate owns.
+        /// Every `#[unsafe(no_mangle)] extern "C"` export this crate owns.
         pub static DOMAIN_FFI_EXPORTS: $crate::domain_ffi::DomainFfiExports = {
             const SYMBOLS: &[$crate::domain_ffi::DomainFfiSymbol] = &[$(
                 $(#[$attribute])*
@@ -190,10 +190,10 @@ macro_rules! domain_ffi_exports {
     };
 }
 
-/// Item keywords a `#[no_mangle]` attribute can precede.
+/// Item keywords a `#[unsafe(no_mangle)]` attribute can precede.
 const ITEM_KEYWORDS: [&str; 3] = ["fn", "static", "const"];
 
-/// Names of the `#[no_mangle]` items one Rust source file declares.
+/// Names of the `#[unsafe(no_mangle)]` items one Rust source file declares.
 ///
 /// The scan is line-oriented, which is all the engine's export style needs:
 /// the attribute stands on its own line, and blank lines, comments and further
@@ -202,7 +202,7 @@ pub fn no_mangle_exports_in_source(source: &str) -> Vec<&str> {
     let mut names = Vec::new();
     let mut lines = source.lines().map(str::trim);
     while let Some(line) = lines.next() {
-        let Some(remainder) = line.strip_prefix("#[no_mangle]") else {
+        let Some(remainder) = line.strip_prefix("#[unsafe(no_mangle)]") else {
             continue;
         };
         if let Some(name) = declared_item_name(remainder) {

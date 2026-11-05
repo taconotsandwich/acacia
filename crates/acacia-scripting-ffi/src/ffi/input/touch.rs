@@ -16,12 +16,12 @@ fn state(input: &InputResource) -> Option<&TouchState> {
     Some(&input.device_raw_state(device(input)?.id)?.touch)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
     read_resource::<InputResource, _>(|input| u8::from(device(input).is_some())).unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touch_count() -> i32 {
     read_resource::<InputResource, _>(|input| {
         state(input).map_or(0, |touch| touch.active_touches().count() as i32)
@@ -31,7 +31,7 @@ pub extern "C" fn acacia_input_touch_count() -> i32 {
 
 /// # Safety
 /// `out_touch` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_touch(index: i32, out_touch: *mut FfiInputTouch) -> u8 {
     let Ok(index) = usize::try_from(index) else {
         return 0;

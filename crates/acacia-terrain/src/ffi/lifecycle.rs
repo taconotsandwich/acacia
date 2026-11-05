@@ -14,7 +14,7 @@ use glam::UVec2;
 /// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
 /// `ComponentNotFound`, `InvalidArgument` (coord out of grid),
 /// `InvalidHandle` (no script-created tile at the cell), `InternalError`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
     with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -80,7 +80,7 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
 /// # Safety
 ///
 /// `out_state` must point to one writable `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_get_tile_state(
     entity: FfiEntity,
     x: u32,

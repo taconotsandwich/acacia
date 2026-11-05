@@ -37,7 +37,7 @@ enum DetachAccess {
     Administrative,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
     CommandStatusScope::capture(|| {
         tracing::trace!(

@@ -312,7 +312,7 @@ pub(crate) fn write_light(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiLight`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -356,7 +356,7 @@ pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight)
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiLight`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLight) -> StatusCode {
     if data.is_null() {
         set_last_error("null input pointer");

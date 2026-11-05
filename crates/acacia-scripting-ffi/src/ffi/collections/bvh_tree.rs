@@ -26,7 +26,7 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
 /// `aabbs` must point to a readable array of at least `count` `FfiAabb3D`
 /// elements; `values` must point to a readable array of at least `count`
 /// `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     aabbs: *const FfiAabb3D,
     values: *const u64,
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
 ///
 /// `tree` must either be null or have been returned by a prior call to
 /// [`acacia_collections_bvh_tree_build`] and not yet disposed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_dispose(tree: *mut c_void) {
     if tree.is_null() {
         return;
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_dispose(tree: *mut c_void) 
 /// # Safety
 ///
 /// `tree` must point to a live `BvhTree<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_len(tree: *const c_void) -> i32 {
     if tree.is_null() {
         return 0;
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_len(tree: *const c_void) ->
 ///
 /// `tree` must point to a live `BvhTree<u64>`; `out_handle` must point to a
 /// writable `FfiBvhHandle`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
     tree: *mut c_void,
     aabb: FfiAabb3D,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
 ///
 /// `tree` must point to a live `BvhTree<u64>`; `out_value` must point to a
 /// writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_remove(
     tree: *mut c_void,
     handle: FfiBvhHandle,
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_remove(
 /// # Safety
 ///
 /// `tree` must point to a live `BvhTree<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_update(
     tree: *mut c_void,
     handle: FfiBvhHandle,
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_update(
 /// # Safety
 ///
 /// `tree` must point to a live `BvhTree<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_clear(tree: *mut c_void) {
     if tree.is_null() {
         return;
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_clear(tree: *mut c_void) {
 /// # Safety
 ///
 /// `tree` must point to a live `BvhTree<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_rebuild(tree: *mut c_void) {
     if tree.is_null() {
         return;
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_rebuild(tree: *mut c_void) 
 ///
 /// `tree` must point to a live `BvhTree<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
     tree: *const c_void,
     query: FfiAabb3D,
@@ -247,7 +247,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
 ///
 /// `tree` must point to a live `BvhTree<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `FfiRayHit` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
     tree: *const c_void,
     origin: Vec3,

@@ -44,7 +44,7 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_graph(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_graph(
 /// # Safety
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_graph(
     entity: FfiEntity,
     out_asset_id_ptr: *mut u8,
