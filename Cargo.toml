@@ -95,7 +95,6 @@ members = [
     "crates/acacia-editor-app",
     "crates/acacia-launcher",
     "crates/acacia-launcher-app",
-    "crates/acacia-dev",
     "crates/acacia-dev-policy",
     "crates/acacia-dev-inspect",
     "crates/acacia-dev-check",

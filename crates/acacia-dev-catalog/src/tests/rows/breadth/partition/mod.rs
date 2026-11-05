@@ -26,32 +26,34 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn breadth_packages_are_derived_from_live_packages_and_policy_exceptions() {
-    let live = inventory(&["acacia-core", "acacia-dev", "acacia-pkg"]);
+    let live = inventory(&["acacia-core", "acacia-dev-check", "acacia-pkg"]);
     let exclusions = &[(
         "acacia-pkg",
         "acacia-pkg is excluded from package coverage in this fixture.",
     )];
-    let (breadth, named) = coverage_partition(&live, &["acacia-dev"], exclusions).unwrap();
+    let (breadth, named) = coverage_partition(&live, &["acacia-dev-check"], exclusions).unwrap();
     assert_eq!(breadth, packages(&["acacia-core"]));
-    assert_eq!(named, packages(&["acacia-dev"]));
+    assert_eq!(named, packages(&["acacia-dev-check"]));
 
-    let stale = coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev"], &[]).unwrap_err();
+    let stale =
+        coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev-check"], &[]).unwrap_err();
     assert!(stale.contains("absent from live Cargo metadata"), "{stale}");
 }
 
 #[test]
 fn overlapping_coverage_claims_fail_closed() {
-    let named = packages(&["acacia-dev"]);
-    let excluded = packages(&["acacia-dev"]);
+    let named = packages(&["acacia-dev-check"]);
+    let excluded = packages(&["acacia-dev-check"]);
     let error = validate_disjoint(&named, &excluded).unwrap_err();
     assert!(error.contains("named-step coverage list"), "{error}");
     assert!(error.contains("package exclusion ledger"), "{error}");
-    assert!(error.contains("acacia-dev"), "{error}");
+    assert!(error.contains("acacia-dev-check"), "{error}");
 }
 
 #[test]
 fn coverage_lists_require_sorted_canonical_rows_and_reasoned_exclusions() {
-    let unsorted = validated_list(&["acacia-dev", "acacia-core"], "fixture list").unwrap_err();
+    let unsorted =
+        validated_list(&["acacia-dev-check", "acacia-core"], "fixture list").unwrap_err();
     assert!(
         unsorted.contains("strictly sorted and unique"),
         "{unsorted}"

@@ -275,7 +275,7 @@ fn target_selection_excludes_authoring_only_on_windows_and_keeps_default_free_ba
     }
     for name in [
         "acacia-build",
-        "acacia-dev",
+        "acacia-dev-check",
         "acacia-import",
         "acacia-cli",
         "acacia-editor",

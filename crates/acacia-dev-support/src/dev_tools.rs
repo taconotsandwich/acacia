@@ -5,10 +5,10 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
-/// Where to get a missing or mismatched tool; acacia-dev only checks pins.
+/// Where to get a missing or mismatched tool; the dev tools only check pins.
 pub const INSTALL_HINT: &str = "run inside containers/fedora/run, or install the pinned version";
 
-/// The pins acacia-dev reads. Only the images read the Android and JDK keys,
+/// The pins the dev tools read. Only the images read the Android and JDK keys,
 /// so unknown keys are allowed.
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]

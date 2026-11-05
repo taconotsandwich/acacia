@@ -78,14 +78,6 @@ fast-dev-tests-catalog:
 fast-dev-tests-check:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-check
 
-# dev runner unit tests
-[group("fast"), group("unix-desktop")]
-[metadata("id=fast.dev-tests-dev", "timeout=3600", "host=unix-desktop", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
-[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
-fast-dev-tests-dev:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev
-
 # API site generator unit tests
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.dev-tests-docs", "timeout=3600", "host=unix-desktop", "kind=libtest")]

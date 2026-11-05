@@ -58,7 +58,7 @@ struct RustToolchain {
     components: Vec<String>,
 }
 
-/// Every triple `acacia_build::TargetPlatform::rust_target` can name. acacia-dev
+/// Every triple `acacia_build::TargetPlatform::rust_target` can name. This crate
 /// does not depend on acacia-build, so the list is mirrored here and held to that
 /// authority by `pin_formats_deserialize_expected_fields`.
 const REQUIRED_RUST_TARGETS: &[&str] = &[

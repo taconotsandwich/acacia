@@ -583,13 +583,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-dev"
-version = "0.1.0"
-dependencies = [
- "acacia-dev-support",
-]
-
-[[package]]
 name = "acacia-dev-bench"
 version = "0.1.0"
 dependencies = [
