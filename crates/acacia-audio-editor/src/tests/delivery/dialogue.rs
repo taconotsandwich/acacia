@@ -6,7 +6,7 @@ use acacia_audio::{
 use super::resolver::{Pick, rehearse};
 use super::{
     ARGUMENTS, ENTRIES, FALLBACK, NOT_DIALOGUE, edited, format_arguments, format_entries,
-    format_tree, parse_arguments, parse_entries, set_arguments, summary, test_labels,
+    format_tree, line_problem, parse_arguments, parse_entries, set_arguments, summary, test_labels,
 };
 use crate::event::event_template;
 
@@ -424,4 +424,22 @@ fn the_tree_branches_by_argument_with_exact_labels_before_the_wildcard() {
         ))),
         "speaker: hero\n  mood: calm\n    line (weight 1)\nNo fallback: a start nothing matches plays nothing."
     );
+}
+
+#[test]
+fn a_line_that_is_no_event_is_named_wherever_it_stands() {
+    let no_event = |line: &str| line.ends_with(".wav");
+    let line = |entries, fallback: Option<&str>| {
+        let event = event(vec![labeled("speaker", &["hero"])], entries, fallback);
+        line_problem(dialogue(&event), &no_event)
+    };
+    let good = "project://assets/good.acaciadata";
+    let clip = "project://assets/a.wav";
+    assert_eq!(line(vec![entry(&["hero"], good)], Some(good)), None);
+    for found in [
+        line(vec![entry(&["hero"], clip)], Some(good)),
+        line(vec![entry(&["hero"], good)], Some(clip)),
+    ] {
+        assert!(found.unwrap().contains(clip));
+    }
 }

@@ -51,6 +51,12 @@ fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
     Some((asset.path, event))
 }
 
+/// Whether a reference names an asset of the project that is no event. One that
+/// names nothing is the reference checks' to report.
+pub(crate) fn names_other_than_event(reference: &str) -> bool {
+    matches!(referenced_asset(reference), Ok(Some(_))) && load_event(reference).is_none()
+}
+
 fn starts(command: &EventCommand) -> bool {
     matches!(command, EventCommand::StartEvent { .. })
 }

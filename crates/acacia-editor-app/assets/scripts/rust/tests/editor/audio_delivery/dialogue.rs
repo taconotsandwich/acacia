@@ -2,6 +2,7 @@
 //! the engine picks.
 
 use super::*;
+use crate::audio_authoring::audio_music::playlist::{add_asset, event_text, listed};
 use crate::audio_documents::{AUDIO_WINDOW, EVENT_PATH};
 
 const WINDOW: &str = "acacia-audio.delivery";
@@ -24,7 +25,8 @@ const SEED: &str = "dialogue-test-seed";
 const TEST: &str = "dialogue-test";
 const RESULT: &str = "dialogue-result";
 
-const CLIP: &str = "project://assets/step.wav";
+const LINE: &str = "project://assets/audio/line.acaciadata";
+const LINE_PATH: &str = "assets/audio/line.acaciadata";
 const EVENT: &str = "project://assets/audio/footstep.acaciadata";
 const GONE: &str = "project://assets/audio/gone.acaciadata";
 const SCENE: &str = "assets/audio/scene.acaciadata";
@@ -55,6 +57,10 @@ fn test_with(editor: &mut Documents, labels: &str, seed: &str) {
 fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(WINDOW, |_| {});
+    add_asset(&editor, LINE_PATH, event_text("line"));
+    editor.settle("the project lists the line", |editor| {
+        listed(editor, LINE_PATH)
+    });
 
     // A new event has to play something the project holds.
     create(&mut editor, "scene", GONE);
@@ -69,7 +75,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
 
     // The tree grows from the fields.
     let arguments = "speaker: hero, villain\nmood: calm, angry";
-    let entries = format!("hero, calm = {CLIP} @ 3\nhero, calm = {EVENT}");
+    let entries = format!("hero, calm = {LINE} @ 3\nhero, calm = {EVENT}");
     editor.type_into(ARGUMENTS, arguments);
     settle_on(&mut editor, ARGUMENTS, arguments);
     editor.type_into(ENTRIES, &entries);
@@ -78,7 +84,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
         &mut editor,
         TREE,
         &format!(
-            "speaker: hero\n  mood: calm\n    {CLIP} (weight 3)\n    {EVENT} (weight 1)\nFallback: {EVENT}"
+            "speaker: hero\n  mood: calm\n    {LINE} (weight 3)\n    {EVENT} (weight 1)\nFallback: {EVENT}"
         ),
     );
 
@@ -89,7 +95,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
     let drawn = editor.shown(RESULT);
     let heavy: usize = drawn
         .lines()
-        .find_map(|line| line.strip_prefix(&format!("{CLIP}: ")))
+        .find_map(|line| line.strip_prefix(&format!("{LINE}: ")))
         .and_then(|counted| counted.strip_suffix(" of 400"))
         .unwrap_or_else(|| panic!("{drawn}"))
         .parse()
@@ -107,7 +113,7 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
     // Saved, it reads back the same.
     save(&mut editor);
     let saved = editor.disk(SCENE);
-    for part in ["\"dialogue\"", "\"villain\"", "\"angry\"", CLIP] {
+    for part in ["\"dialogue\"", "\"villain\"", "\"angry\"", LINE] {
         assert!(saved.contains(part), "{part} in {saved}");
     }
     editor.click(RELOAD);
@@ -141,10 +147,10 @@ fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks
 
     // What could not import stops, at the field or at the save.
     for (text, why) in [
-        (format!("hero = {CLIP}"), "one label or wildcard"),
-        (format!("nobody, calm = {CLIP}"), "'nobody' is not a label"),
+        (format!("hero = {LINE}"), "one label or wildcard"),
+        (format!("nobody, calm = {LINE}"), "'nobody' is not a label"),
         (
-            format!("hero, calm = {CLIP} @ many"),
+            format!("hero, calm = {LINE} @ many"),
             "'many' is not a weight",
         ),
     ] {
@@ -171,7 +177,7 @@ fn an_event_that_plays_no_dialogue_says_so_and_takes_no_lines() {
     settle_on(&mut editor, ARGUMENTS, "");
 
     let before = editor.disk(EVENT_PATH);
-    editor.type_into(ENTRIES, &format!("hero = {CLIP}"));
+    editor.type_into(ENTRIES, &format!("hero = {LINE}"));
     settle_in(&mut editor, DIAGNOSTICS, "does not play dialogue");
     assert_eq!(editor.shown(STATUS), "Saved");
     editor.click(TEST);
@@ -179,3 +185,6 @@ fn an_event_that_plays_no_dialogue_says_so_and_takes_no_lines() {
     assert_eq!(editor.disk(EVENT_PATH), before);
     editor.stop();
 }
+
+#[path = "dialogue/played.rs"]
+mod played;
