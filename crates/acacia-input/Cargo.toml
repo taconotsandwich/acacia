@@ -45,7 +45,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 insta.workspace = true
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
-trybuild = "=1.0.121"
+trybuild = "=1.0.122"
 
 [[test]]
 name = "controls_diagnostics"
