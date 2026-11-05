@@ -30,9 +30,9 @@ const EXPECTED_LINKED_FILES: [&str; 5] = [
     "libacacia_runtime.so",
 ];
 const NATIVE_ACTIVITY_ENTRY_EXPORT: &str = "ANativeActivity_onCreate";
-/// Gradle's published SHA-256 of the Gradle 8.14.3 wrapper jar.
+/// Gradle's published SHA-256 of the Gradle 9.8.2 wrapper jar.
 const REVIEWED_GRADLE_WRAPPER_JAR_DIGEST: &str =
-    "sha256:7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172";
+    "sha256:3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98";
 
 #[test]
 #[ignore = "requires Android toolchain and complete-descendant-containment capability preflight"]
@@ -428,12 +428,13 @@ fn validate_generated_project(
         format!("{PROJECT_ROOT}/app/build.gradle"),
         &[
             "id \"com.android.application\"\n",
-            "namespace \"com.acacia.c11_platform_probe\"\n",
-            "applicationId \"com.acacia.c11_platform_probe\"\n",
-            &format!("compileSdk {compile_sdk}\n"),
-            &format!("buildToolsVersion \"{build_tools}\"\n"),
-            "minSdk ",
-            "targetSdk ",
+            "namespace = \"com.acacia.c11_platform_probe\"\n",
+            "applicationId = \"com.acacia.c11_platform_probe\"\n",
+            &format!("compileSdk = {compile_sdk}\n"),
+            &format!("buildToolsVersion = \"{build_tools}\"\n"),
+            "enableKotlin = false\n",
+            "minSdk = ",
+            "targetSdk = ",
         ],
     )?;
     let manifest_path = format!("{MAIN_ROOT}/AndroidManifest.xml");

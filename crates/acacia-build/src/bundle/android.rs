@@ -76,7 +76,7 @@ include ":app"
     std::fs::write(
         project_dir.join("build.gradle"),
         r#"plugins {
-    id "com.android.application" version "8.13.2" apply false
+    id "com.android.application" version "9.5.1" apply false
 }
 "#,
     )?;
@@ -88,16 +88,17 @@ include ":app"
 }}
 
 android {{
-    namespace "com.acacia.{id}"
-    compileSdk 36
-    buildToolsVersion "{build_tools}"
+    namespace = "com.acacia.{id}"
+    compileSdk = 36
+    buildToolsVersion = "{build_tools}"
+    enableKotlin = false
 
     defaultConfig {{
-        applicationId "com.acacia.{id}"
-        minSdk 26
-        targetSdk 36
-        versionCode 1
-        versionName "1.0"
+        applicationId = "com.acacia.{id}"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
     }}
 }}
 "#,
@@ -166,7 +167,7 @@ pub const GRADLE_WRAPPER: &str = if cfg!(windows) {
     "gradlew"
 };
 
-/// The Gradle 8.14.3 wrapper, as Gradle's own `wrapper` task writes it, by
+/// The Gradle 9.8.2 wrapper, as Gradle's own `wrapper` task writes it, by
 /// path relative to the generated project.
 const GRADLE_WRAPPER_FILES: [(&str, &[u8]); 4] = [
     ("gradlew", include_bytes!("android/gradle-wrapper/gradlew")),
