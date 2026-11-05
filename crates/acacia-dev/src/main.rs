@@ -1,11 +1,6 @@
-use std::{env, process::ExitCode};
 #[cfg(test)]
-use std::{
-    ffi::OsStr,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-    time::{Duration, Instant},
-};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 mod acceptance_artifacts;
 #[cfg(test)]
@@ -36,7 +31,6 @@ mod managed_contract;
 mod miri;
 mod mutants;
 mod nostd_host_probe;
-mod probe;
 mod rows;
 mod source_modules;
 #[cfg(test)]
@@ -47,7 +41,6 @@ mod target_device_artifacts;
 mod tasks;
 mod test_artifacts;
 mod toolchain;
-mod ui_session;
 #[cfg(test)]
 #[path = "tests/warnings/mod.rs"]
 mod warnings;
@@ -61,36 +54,14 @@ use self::engine_packages::{
     EditorBuildPlanFormat, EditorBuildPlanOptions, EnginePackageSyncOptions,
 };
 #[cfg(test)]
-use self::ui_session::{
-    linux_kde_session_unavailable, linux_kde_session_unavailable_from,
-    macos_gui_session_unavailable, macos_gui_session_unavailable_from,
-};
-#[cfg(test)]
-use acacia_dev_support::workspace_root;
-#[cfg(test)]
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
 };
 #[cfg(test)]
 use acacia_validation::ActionDisposition;
-#[cfg(test)]
-use wait_timeout::ChildExt;
 
 fn main() -> ExitCode {
-    acacia_dev_support::drop_cargo_run_environment();
-    let args = env::args().skip(1).collect::<Vec<_>>();
-    match args.first().map(String::as_str) {
-        // A probe reports unavailable apart from failed, which needs its own
-        // exit status rather than the one failure every other command shares.
-        Some("probe") => probe::probe(&args[1..]),
-        _ => match run(args) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(message) => {
-                eprintln!("just task: {message}");
-                ExitCode::FAILURE
-            }
-        },
-    }
+    acacia_dev_support::run_task(run)
 }
 
 fn run(mut args: Vec<String>) -> Result<(), String> {

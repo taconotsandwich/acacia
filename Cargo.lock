@@ -587,7 +587,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-asset",
- "acacia-audio",
  "acacia-browser-test-support",
  "acacia-build",
  "acacia-chrome-for-testing",
@@ -640,6 +639,19 @@ dependencies = [
  "clap",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-chrome-for-testing",
+ "acacia-dev-support",
+ "acacia-gpu",
+ "serde_json",
+ "tempfile",
+ "wait-timeout",
 ]
 
 [[package]]

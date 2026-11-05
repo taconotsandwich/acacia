@@ -1,0 +1,16 @@
+[package]
+name = "acacia-dev-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-audio = { path = "../acacia-audio" }
+acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-gpu = { path = "../acacia-gpu" }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+wait-timeout = "=0.2.1"

@@ -163,7 +163,7 @@ fn probe_with(
         let kinds = ProbeKind::ALL.map(ProbeKind::name).join("|");
         return (
             USAGE_STATUS,
-            Some(format!("usage: acacia-dev probe <{kinds}>")),
+            Some(format!("usage: acacia-dev-probe <{kinds}>")),
         );
     };
     match preflight(kind) {

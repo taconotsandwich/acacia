@@ -5,7 +5,7 @@ fn args(values: &[&str]) -> Vec<String> {
 }
 
 fn usage() -> String {
-    "usage: acacia-dev probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
+    "usage: acacia-dev-probe <gpu-adapter|av1-video-decode-queue|apple-hardware-av1-decoder|\
      audio-output-device|linux-network-isolation|packed-player-host|android-device|ios-device|\
      windows-device|linux-kde-gui|macos-gui|chrome-for-testing|qemu>"
         .to_owned()

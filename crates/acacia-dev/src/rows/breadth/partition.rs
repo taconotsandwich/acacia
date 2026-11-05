@@ -11,6 +11,7 @@ use super::policy::valid_package;
 /// into an unverified allowlist.
 pub(crate) const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-dev",
+    "acacia-dev-probe",
     "acacia-dev-support",
     "acacia-ecs",
     "acacia-editor",

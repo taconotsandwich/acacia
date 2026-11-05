@@ -5,7 +5,6 @@ edition = "2021"
 publish = false
 
 [dependencies]
-acacia-audio = { path = "../acacia-audio" }
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
