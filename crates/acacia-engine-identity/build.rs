@@ -16,9 +16,9 @@ fn main() {
         Ok(encoded) => serde_json::from_str(&encoded).expect("invalid supplied engine identity"),
         Err(std::env::VarError::NotPresent) => {
             // Source builds rerun only when HEAD, a ref or the index changes,
-            // so the dirty flag refreshes only then: an unstaged edit or a new
-            // untracked file shows after the next index write, such as a
-            // commit, add or checkout. No wall-clock value enters the stamp.
+            // so the dirty flag refreshes only then: an unstaged edit shows
+            // after the next index write, such as a commit, add or checkout.
+            // No wall-clock value enters the stamp.
             let manifest_dir =
                 std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
             let root = manifest_dir.parent().unwrap().parent().unwrap();

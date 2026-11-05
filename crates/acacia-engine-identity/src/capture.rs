@@ -31,7 +31,7 @@ pub fn from_source_with(
     let commit = git(root, &["rev-parse", "--verify", "HEAD^{commit}"], &mut run)?;
     let status = git(
         root,
-        &["status", "--porcelain=v1", "--untracked-files=normal"],
+        &["status", "--porcelain=v1", "--untracked-files=no"],
         &mut run,
     )?;
     let manifest_path = root.join("crates/acacia-engine-identity/Cargo.toml");
