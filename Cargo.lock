@@ -1264,6 +1264,7 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-file-lock",
  "acacia-project",
  "clap",
  "serde_json",

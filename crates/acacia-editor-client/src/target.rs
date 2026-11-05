@@ -67,24 +67,36 @@ pub async fn resolve_target(
     if let Some(socket) = socket {
         return Ok(EditorClient::targeted(socket, target));
     }
-    let project = target
-        .project
-        .as_ref()
-        .ok_or("Select an editor with --project or --socket")?;
     let hint = match target.mode {
         HostMode::Live => "Open this project in the editor, or select its --socket explicitly",
         HostMode::Headless => {
             "Start one with acacia editor headless --project <path> run session.start"
         }
     };
+    let mut matches = registered_sessions(&target).await?;
+    match matches.len() {
+        1 => Ok(matches.remove(0)),
+        0 => Err(format!(
+            "No matching {} editor session is running. {hint}",
+            target.mode.as_str()
+        )),
+        _ => Err("Multiple editor sessions match; specify --session or --socket".into()),
+    }
+}
+
+/// The running sessions `target` matches among those its project has registered.
+/// Finding none is an answer here; [`resolve_target`] is what makes it an error.
+pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, String> {
+    let project = target
+        .project
+        .as_ref()
+        .ok_or("Select an editor with --project or --socket")?;
     let directory = project.join(".acacia/editor/sessions");
-    let entries = std::fs::read_dir(&directory).map_err(|error| {
-        format!(
-            "No registered {} session in {}: {error}. {hint}",
-            target.mode.as_str(),
-            directory.display()
-        )
-    })?;
+    let entries = match std::fs::read_dir(&directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("{}: {error}", directory.display())),
+    };
     let mut matches = Vec::new();
     for entry in entries {
         let path = entry.map_err(|error| error.to_string())?.path();
@@ -115,12 +127,5 @@ pub async fn resolve_target(
             matches.push(candidate);
         }
     }
-    match matches.len() {
-        1 => Ok(matches.remove(0)),
-        0 => Err(format!(
-            "No matching {} editor session is running. {hint}",
-            target.mode.as_str()
-        )),
-        _ => Err("Multiple editor sessions match; specify --session or --socket".into()),
-    }
+    Ok(matches)
 }

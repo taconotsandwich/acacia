@@ -3,7 +3,7 @@ use crate::{
     error::EditorCliError,
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionThread};
-use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use std::{path::Path, time::Duration};
 
 pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
@@ -33,13 +33,21 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
     Ok(thread)
 }
 
-pub fn serve_headless(project: &Path, socket: &Path) -> Result<(), EditorCliError> {
+/// Serve a persistent session until asked to stop, or until it has gone
+/// `idle_timeout` with no client and no work.
+pub fn serve_headless(
+    project: &Path,
+    socket: &Path,
+    idle_timeout: Option<Duration>,
+) -> Result<(), EditorCliError> {
     let thread = start(Some(project))?;
     let handle = thread.handle();
     let control = handle.start_control(socket.to_owned())?;
+    let idle_out = |limit: Duration| handle.idle_for().is_some_and(|idle| idle >= limit);
     while !handle
         .with_services(|services| services.stop_requested())
         .unwrap_or(true)
+        && !idle_timeout.is_some_and(idle_out)
     {
         std::thread::park_timeout(Duration::from_millis(100));
     }

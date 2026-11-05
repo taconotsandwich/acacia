@@ -14,9 +14,9 @@
 
 #![forbid(unsafe_code)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 mod target;
-pub use target::{resolve_target, HostMode, Target};
+pub use target::{registered_sessions, resolve_target, HostMode, Target};
 
 use acacia_editor_protocol::{
     decode_response, encode_request,
@@ -65,6 +65,10 @@ impl EditorClient {
     }
     pub fn disconnect(&mut self) {
         self.conn = None;
+    }
+
+    pub fn socket_path(&self) -> &Path {
+        &self.socket_path
     }
 
     pub async fn invoke(

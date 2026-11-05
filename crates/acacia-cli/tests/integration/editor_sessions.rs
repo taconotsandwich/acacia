@@ -219,14 +219,116 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
     );
     assert_eq!(observed["job"]["status"], "succeeded");
     assert!(observed["job"]["result"]["value"]["nodes"].is_array());
-    let detached_ephemeral = run(
+    let found = success(
         project,
         &["editor", "headless", "run", snapshot, "--detach"],
     );
-    assert!(!detached_ephemeral.status.success());
-    assert!(String::from_utf8_lossy(&detached_ephemeral.stderr).contains("persistent headless"));
+    assert!(found["jobId"].as_str().unwrap().starts_with(&session.id));
     let socket = session.socket.clone();
     drop(session);
     assert!(!Path::new(&socket).exists());
     assert!(!record.exists());
+}
+
+fn project_fixture(project: &Path) {
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    fs::create_dir(project.join("assets")).unwrap();
+}
+
+#[test]
+fn a_detached_run_starts_a_session_that_stops_itself_when_idle() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    let snapshot = "Acacia.Editor.Headless.Snapshot";
+    let detached = [
+        "editor",
+        "headless",
+        "run",
+        snapshot,
+        "--detach",
+        "--idle-timeout",
+        "5",
+    ];
+
+    let first = run(project, &detached);
+    assert!(first.status.success(), "{first:?}");
+    assert!(String::from_utf8_lossy(&first.stderr).contains("Started headless session"));
+    let first: Value = serde_json::from_slice(&first.stdout).unwrap();
+    let id = first["jobId"].as_str().unwrap();
+    let (session, _) = id.rsplit_once(':').unwrap();
+    let record = project.join(format!(".acacia/editor/sessions/{session}.json"));
+    assert!(record.exists());
+
+    let second = run(project, &detached);
+    assert!(second.status.success(), "{second:?}");
+    assert!(
+        !String::from_utf8_lossy(&second.stderr).contains("Started"),
+        "a second run started a session of its own"
+    );
+    let second: Value = serde_json::from_slice(&second.stdout).unwrap();
+    assert!(second["jobId"].as_str().unwrap().starts_with(session));
+
+    // Naming a session is asking for that one, so missing is an error.
+    let missing = run(
+        project,
+        &[
+            "editor",
+            "headless",
+            "--session",
+            "00000000-0000-0000-0000-000000000000",
+            "run",
+            snapshot,
+            "--detach",
+        ],
+    );
+    assert!(!missing.status.success());
+
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while record.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the session never stopped itself"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    // Its results stay readable after it has gone.
+    let observed = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "stream",
+            "job.completed",
+            "--job-id",
+            id,
+            "--once",
+        ],
+    );
+    assert_eq!(observed["job"]["status"], "succeeded");
+}
+
+#[test]
+fn only_a_session_this_command_starts_takes_an_idle_timeout() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    let output = run(
+        project,
+        &[
+            "editor",
+            "headless",
+            "run",
+            "session.status",
+            "--idle-timeout",
+            "5",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--idle-timeout"));
 }

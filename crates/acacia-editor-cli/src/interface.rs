@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use std::{
     io::{Read, Write},
     path::PathBuf,
+    time::Duration,
 };
 
 mod lifecycle;
@@ -53,9 +54,16 @@ enum Operation {
         batch: Option<String>,
         #[arg(long, default_value_t = 65536)]
         max_bytes: usize,
-        /// Return the job ID immediately; headless mode needs a persistent session.
+        /// Return the job ID immediately. In headless mode with no --session or
+        /// --socket, the work goes to the project's running session, or to a new
+        /// one that stops itself once it has nothing to do.
         #[arg(long)]
         detach: bool,
+        /// Seconds a session started by this command keeps running with nothing
+        /// to do. Defaults to 900 with --detach; session.start otherwise runs
+        /// until session.stop.
+        #[arg(long)]
+        idle_timeout: Option<u64>,
     },
     /// Stream bounded event pages as NDJSON; cursors report missed events.
     Stream {
@@ -88,6 +96,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
     if let Operation::Run {
         operation: Some(operation),
         args,
+        idle_timeout,
         ..
     } = &options.action
     {
@@ -109,18 +118,25 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             let project = options
                 .project
                 .unwrap_or(std::env::current_dir().map_err(|e| e.to_string())?);
-            return lifecycle::start_session(&project, options.socket).await;
+            let idle_timeout = idle_timeout.map(Duration::from_secs);
+            return lifecycle::start_session(&project, options.socket, idle_timeout).await;
         }
     }
     if options.project.is_none() && options.socket.is_none() {
         options.project = Some(std::env::current_dir().map_err(|e| e.to_string())?);
     }
     let explicit = options.socket.is_some() || options.session.is_some();
-    if mode == HostMode::Headless
-        && !explicit
-        && matches!(options.action, Operation::Run { detach: true, .. })
-    {
-        return Err("--detach requires a persistent headless --session or --socket; use run session.start first".into());
+    if matches!(
+        options.action,
+        Operation::Run {
+            detach: false,
+            idle_timeout: Some(_),
+            ..
+        }
+    ) {
+        return Err(
+            "--idle-timeout is for a session this command starts: session.start or --detach".into(),
+        );
     }
     let mut owned = None;
     let mut socket = options.socket;
@@ -129,18 +145,30 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
         {
             return Err("session.stop needs an explicit --session or --socket".into());
         }
-        let project = options.project.clone();
-        let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
-            .await
-            .map_err(|error| error.to_string())?
-            .map_err(|error| error.to_string())?;
-        let path = lifecycle::ephemeral_socket();
-        let control = thread
-            .handle()
-            .start_control(path.clone())
-            .map_err(|error| error.to_string())?;
-        socket = Some(path);
-        owned = Some((control, thread));
+        if let Operation::Run {
+            detach: true,
+            idle_timeout,
+            ..
+        } = &options.action
+        {
+            let project = options.project.as_deref().ok_or("Select a --project")?;
+            let idle_timeout = idle_timeout.map(Duration::from_secs);
+            socket = Some(lifecycle::session_for_detached_run(project, idle_timeout).await?);
+        } else {
+            let project = options.project.clone();
+            let thread =
+                tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
+                    .await
+                    .map_err(|error| error.to_string())?
+                    .map_err(|error| error.to_string())?;
+            let path = lifecycle::ephemeral_socket();
+            let control = thread
+                .handle()
+                .start_control(path.clone())
+                .map_err(|error| error.to_string())?;
+            socket = Some(path);
+            owned = Some((control, thread));
+        }
     }
     let target = Target {
         mode,
@@ -168,6 +196,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             batch,
             max_bytes,
             detach,
+            idle_timeout: _,
         } => {
             let arguments = if let Some(batch) = batch {
                 json!({"batch":read_json(&batch)?,"maxBytes":max_bytes})

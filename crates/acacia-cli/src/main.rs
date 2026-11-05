@@ -226,6 +226,9 @@ enum InternalAction {
         project: PathBuf,
         #[arg(long)]
         socket: PathBuf,
+        /// Stop after this many seconds with no client and no work.
+        #[arg(long)]
+        idle_timeout: Option<u64>,
     },
     /// Three-way merge driver for .acacia node files.
     MergeDriver {
@@ -529,9 +532,16 @@ fn main() {
                     .map_err(Into::into)
             }
             #[cfg(feature = "editor")]
-            InternalAction::EditorHost { project, socket } => {
-                acacia_editor_cli::serve_headless(&project, &socket).map_err(Into::into)
-            }
+            InternalAction::EditorHost {
+                project,
+                socket,
+                idle_timeout,
+            } => acacia_editor_cli::serve_headless(
+                &project,
+                &socket,
+                idle_timeout.map(std::time::Duration::from_secs),
+            )
+            .map_err(Into::into),
             InternalAction::MergeDriver {
                 base,
                 ours,
