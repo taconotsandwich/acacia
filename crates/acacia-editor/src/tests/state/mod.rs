@@ -74,6 +74,7 @@ mod reference_instances;
 mod revised;
 #[path = "script_contracts.rs"]
 mod script_contracts;
+mod script_enum_fields;
 #[path = "script_fields.rs"]
 mod script_fields;
 #[path = "script_former_names.rs"]
