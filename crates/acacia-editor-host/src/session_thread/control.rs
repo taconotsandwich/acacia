@@ -14,6 +14,9 @@ impl SessionHandle {
     pub fn start_control(&self, path: PathBuf) -> std::io::Result<ControlGuard> {
         let handle = self.clone();
         let mut control = crate::control::spawn(path, move |line, stop| {
+            if let Some(board) = &handle.board {
+                board.touch();
+            }
             if let Some(reply) = handle.answer_snapshot_query(line) {
                 return reply;
             }

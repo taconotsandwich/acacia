@@ -172,6 +172,12 @@ impl SessionHandle {
         }
     }
 
+    /// How long this session has gone with no request over its control socket
+    /// and no work under way. `None` for a session with no invocations to serve.
+    pub fn idle_for(&self) -> Option<Duration> {
+        Some(self.board.as_ref()?.idle_for(&self.read().snapshot))
+    }
+
     /// Run `job` against the session on its thread and bring its value back.
     ///
     /// [`Self::dispatch`] answers one request; this answers one *operation*. A

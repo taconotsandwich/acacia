@@ -1,17 +1,17 @@
-use super::{job_store, job_store::JobStore, Events};
+use super::{Events, job_store, job_store::JobStore};
 use acacia_editor::{
     session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionTarget};
 use acacia_scripting_tools::AgenticError;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -30,6 +30,22 @@ pub(crate) struct Board {
     events: Mutex<Events>,
     jobs: Mutex<BTreeMap<String, AgenticJob>>,
     store: Mutex<Option<JobStore>>,
+    last_request: Mutex<Option<Instant>>,
+}
+
+/// The builds, imports and bakes under way. An invocation does not count here: it
+/// holds nothing back, and the board shows its own.
+fn active_jobs(snapshot: &EditorPanelSnapshot) -> usize {
+    snapshot
+        .jobs
+        .iter()
+        .filter(|job| {
+            matches!(
+                job.status,
+                EditorJobStatus::Queued | EditorJobStatus::Running
+            ) && job.kind != EditorJobKind::Custom("Agentic".into())
+        })
+        .count()
 }
 
 impl Board {
@@ -215,11 +231,7 @@ impl Board {
     }
 
     fn mode(&self) -> &'static str {
-        if self.headless() {
-            "headless"
-        } else {
-            "live"
-        }
+        if self.headless() { "headless" } else { "live" }
     }
 
     pub(super) fn session(&self, project: Option<PathBuf>) -> Value {
@@ -234,16 +246,7 @@ impl Board {
     /// Whether the session can take work now, and what it is doing if not. An
     /// invocation already running does not count: it holds nothing back.
     pub(super) fn status(&self, snapshot: &EditorPanelSnapshot) -> Value {
-        let active_jobs = snapshot
-            .jobs
-            .iter()
-            .filter(|job| {
-                matches!(
-                    job.status,
-                    EditorJobStatus::Queued | EditorJobStatus::Running
-                ) && job.kind != EditorJobKind::Custom("Agentic".into())
-            })
-            .count();
+        let active_jobs = active_jobs(snapshot);
         let scripts_settled = matches!(
             snapshot.script_reload_state,
             ScriptReloadState::Idle | ScriptReloadState::ReloadFailed
@@ -262,6 +265,29 @@ impl Board {
             "worldRevision":events.world_revision(),
             "assetsRevision":events.assets_revision()
         })
+    }
+
+    /// A client asked for something, so the session is in use.
+    pub(crate) fn touch(&self) {
+        *self
+            .last_request
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+    }
+
+    /// How long the session has gone with no request and no work under way,
+    /// counted from when it was first asked if it has never had either.
+    pub(crate) fn idle_for(&self, snapshot: &EditorPanelSnapshot) -> Duration {
+        let busy =
+            active_jobs(snapshot) > 0 || self.jobs().values().any(|job| !job.status.is_terminal());
+        let mut last = self
+            .last_request
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if busy {
+            *last = Some(Instant::now());
+        }
+        last.get_or_insert_with(Instant::now).elapsed()
     }
 
     pub(super) fn validate_target(

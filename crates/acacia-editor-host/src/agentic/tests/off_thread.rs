@@ -195,3 +195,41 @@ fn session_status_says_when_the_session_can_take_work() {
     assert_eq!(matched["status"], "succeeded", "{matched}");
     services.shutdown_with_host();
 }
+
+#[test]
+fn a_session_is_idle_only_with_no_request_and_no_work() {
+    let owner = SessionThread::spawn_services(|| {
+        Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into())
+    })
+    .unwrap();
+    let handle = owner.handle();
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("idle.sock");
+    let control = handle.start_control(path.clone()).unwrap();
+    let mut stream = UnixStream::connect(&path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(30)))
+        .unwrap();
+    let rest = Duration::from_millis(200);
+
+    exchange(&mut stream, "agentic.session", json!({}));
+    std::thread::sleep(rest);
+    assert!(handle.idle_for().unwrap() >= rest);
+
+    exchange(&mut stream, "agentic.session", json!({}));
+    assert!(handle.idle_for().unwrap() < rest, "a request resets it");
+
+    exchange(
+        &mut stream,
+        "agentic.run",
+        json!({"operation":"fixture.agentic.pending"}),
+    );
+    std::thread::sleep(rest);
+    assert!(
+        handle.idle_for().unwrap() < rest,
+        "work under way is not idle"
+    );
+
+    drop(control);
+    owner.stop().unwrap();
+}
