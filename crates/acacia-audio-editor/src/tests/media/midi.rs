@@ -400,16 +400,26 @@ fn closing_lets_go_of_held_notes_even_with_the_pedal_down() {
 fn a_long_release_cannot_hold_up_closing() {
     let mut bench = Bench::new();
     let mut instrument = held(0, 0);
+    // The longest release a document can hold. Closing has a moment for it and
+    // then cuts it, so the note still sounding when the close returns is what
+    // proves it did not wait. This rig renders faster than real time, so time
+    // alone cannot tell: the bound only catches a close that stalls.
     instrument.articulation.amplitude = MidiEnvelope {
-        release_seconds: 60.0,
+        release_seconds: 600.0,
         ..MidiEnvelope::default()
     };
     let load = bench.document(&[0.5], vec![instrument]);
     bench.load(&load);
     bench.send(&[NOTE_ON, 60, 127]);
+    let monitor = bench.rig.monitor();
     let started = Instant::now();
     bench.rig.handle(MidiCommand::Close);
-    assert!(started.elapsed() < Duration::from_secs(1));
+    let closing = started.elapsed();
+    assert!(
+        closing < Duration::from_secs(10),
+        "Closing took {closing:?}"
+    );
+    assert_eq!(monitor.read().active_notes, 1);
     assert!(bench.rig.status().audition.is_none());
 }
 

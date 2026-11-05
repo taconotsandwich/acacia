@@ -27,6 +27,9 @@ impl SilentPeer {
 
     fn accept(&mut self) {
         if let Ok((stream, _)) = self.listener.accept() {
+            // On macOS a socket inherits its listener's non-blocking mode, on
+            // Linux it does not, and only a blocking one has a read timeout.
+            stream.set_nonblocking(false).unwrap();
             self.accepted.push(stream);
         }
     }
