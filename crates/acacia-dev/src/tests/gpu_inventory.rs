@@ -154,33 +154,10 @@ fn every_discovered_gpu_source_has_one_required_step() {
         {
             assert_eq!(ids.len(), 1, "{source} needs one adapter-neutral GPU step");
             let step = steps.iter().find(|step| step.id == ids[0]).unwrap();
-            let args = step.args();
-            let selection = crate::cargo_selection::command_selection(&args)
-                .expect("a classified GPU test command parses");
-            let package = owning_package(&gpu_workspace_root(), source);
-            let metadata = &inventory.packages[&package];
-            let enabled =
-                crate::cargo_selection::enabled_features(&package, metadata, &selection.cargo)
-                    .expect("the GPU step's features resolve");
-            let timestamps = enabled.iter().any(|feature| {
-                metadata.features.get(feature).is_some_and(|members| {
-                    members
-                        .iter()
-                        .any(|member| member.ends_with("/profiler-gpu"))
-                })
-            });
-            let literal = |name: &str, value: &str| {
-                step.env.get(name) == Some(&crate::step_catalog::EnvValue::Literal(value.into()))
-            };
-            let hardware_timing = selection.ignored_only
-                && timestamps
-                && step.exclusive
-                && literal("ACACIA_REQUIRE_GPU", "1")
-                && literal("ACACIA_GPU_TEST_ADAPTER", "hardware");
             assert_eq!(
                 step.probe.as_deref(),
-                Some(if hardware_timing { "gpu-adapter-hardware" } else { "gpu-adapter-any" }),
-                "{source} needs either an adapter-neutral correctness owner or an isolated hardware timestamp measurement"
+                Some("gpu-adapter-any"),
+                "{source} needs an adapter-neutral correctness owner"
             );
         }
         let here = steps

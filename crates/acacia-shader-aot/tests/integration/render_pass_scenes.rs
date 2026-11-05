@@ -1,0 +1,174 @@
+//! The scenes the render pass benchmarks time draw what their cases say they
+//! time. What the passes cost is the benchmarks' business.
+
+use acacia_app::App;
+use acacia_ecs::Entity;
+use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_light3d::ShadowState;
+use acacia_material::light_buffer::LightBuffer3D;
+use acacia_material::DiffusionProfileTable;
+use acacia_render::{FrameTarget, GpuProfiler};
+
+mod coverage;
+#[path = "../../benches/render_pass_scenes.rs"]
+mod scenes;
+
+use scenes::{frame_passes, pass_time, HEIGHT, SCATTER_DISTANCE, WIDTH};
+
+const COVERED: usize = (WIDTH * HEIGHT * 3 / 10) as usize;
+/// Frames per state: the first frame after a toggle and some that follow it.
+const FRAMES: usize = 4;
+
+#[test]
+fn the_directional_pcss_scene_draws_its_cascades_only_while_they_are_on() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, light) = scenes::shadow_scene(&gpu, false);
+    scenes::start_timing(&mut app, &gpu);
+    for enabled in [false, true, false] {
+        scenes::set_cascades(&mut app, light, enabled);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(
+                pass_time(&passes, |name| name.contains("deferred_lighting")) > 0.0,
+                "the deferred lighting pass must be timed"
+            );
+            if enabled {
+                assert_eq!(app.world.resource::<ShadowState>().cascades.len(), 4);
+                assert!(
+                    pass_time(&passes, |name| name.starts_with("shadow_")) > 0.0,
+                    "the cascade passes must be timed"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_contact_shadow_scene_runs_its_compute_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, _) = scenes::shadow_scene(&gpu, true);
+    scenes::start_timing(&mut app, &gpu);
+    for _ in 0..FRAMES {
+        let passes = frame_passes(&mut app, &gpu);
+        assert!(
+            pass_time(&passes, |name| name == "contact_shadows") > 0.0,
+            "the contact compute pass must be timed"
+        );
+    }
+}
+
+/// [`FRAMES`] checked frames of a rect light scene, then its pixels.
+fn rect_light_frames(
+    app: &mut App,
+    gpu: &GpuDevice,
+    lights: [Entity; 8],
+    enabled: bool,
+    lighting_pass: &str,
+) -> Vec<u8> {
+    scenes::set_rect_lights(app, lights, enabled);
+    for _ in 0..FRAMES {
+        let passes = frame_passes(app, gpu);
+        assert!(
+            pass_time(&passes, |name| name == lighting_pass) > 0.0
+                && pass_time(&passes, |name| name == "light_clusters") > 0.0,
+            "lighting and clusters require timestamps"
+        );
+        assert_eq!(
+            app.world.resource::<LightBuffer3D>().count,
+            if enabled { 8 } else { 0 }
+        );
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+    }
+    let target = app.world.resource::<FrameTarget>();
+    target
+        .render_result()
+        .expect("the timed output must actually render");
+    assert_eq!((target.width, target.height), (WIDTH, HEIGHT));
+    let textures = app.world.resource::<TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(target.texture).unwrap(),
+        target.width,
+        target.height,
+    ))
+}
+
+#[test]
+fn eight_rect_lights_light_every_pixel_on_the_deferred_and_forward_paths() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (forward, pass) in [(false, "deferred_lighting"), (true, "forward_opaque_pbr")] {
+        let (mut app, lights) = scenes::rect_light_scene(&gpu, forward);
+        scenes::start_timing(&mut app, &gpu);
+        let baseline = rect_light_frames(&mut app, &gpu, lights, false, pass);
+        let illuminated = rect_light_frames(&mut app, &gpu, lights, true, pass);
+        // The light buffer empties again when the lights go off.
+        rect_light_frames(&mut app, &gpu, lights, false, pass);
+        assert_eq!(baseline.len(), (WIDTH * HEIGHT * 4) as usize);
+        assert_eq!(illuminated.len(), baseline.len());
+        for (plain, lit) in baseline
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(illuminated.as_chunks::<4>().0)
+        {
+            assert_eq!(lit[3], 255);
+            assert!(
+                u16::from(lit[1]) >= u16::from(plain[1]) + 16,
+                "eight actual lights must illuminate every receiver pixel: {plain:?} to {lit:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = scenes::subsurface_scene(&gpu);
+    coverage::assert_thirty_percent(&mut app, &gpu);
+    let expected = [
+        SCATTER_DISTANCE,
+        SCATTER_DISTANCE * 0.4,
+        SCATTER_DISTANCE * 0.15,
+    ];
+    assert!(app
+        .world
+        .resource::<DiffusionProfileTable>()
+        .gpu_profiles()
+        .iter()
+        .any(|profile| profile.scatter[..3] == expected));
+    scenes::start_timing(&mut app, &gpu);
+    for enabled in [false, true, false] {
+        scenes::set_subsurface(&mut app, enabled);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(
+                !passes
+                    .iter()
+                    .any(|(name, _)| name == "subsurface_timing_coverage"),
+                "coverage instrumentation must be absent from timed frames"
+            );
+            let lighting: Vec<_> = passes
+                .iter()
+                .filter(|(name, _)| name.contains("deferred_lighting"))
+                .collect();
+            let scattering: Vec<_> = passes
+                .iter()
+                .filter(|(name, _)| name == "subsurface")
+                .collect();
+            assert_eq!(lighting.len(), 1, "one full-resolution deferred output");
+            assert_eq!(scattering.len(), usize::from(enabled));
+            for (_, us) in lighting.iter().chain(&scattering) {
+                assert!(us.is_finite() && *us > 0.0);
+            }
+        }
+    }
+    assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+}

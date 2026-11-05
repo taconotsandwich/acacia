@@ -733,18 +733,9 @@ gpu-motion-blur:
 
 
 [group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.shadow-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render-pass-scenes", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-gpu-shadow-timings:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- rendering_path::shadow_timings:: --ignored --nocapture --test-threads=1
-
-
-[group("gpu"), group("unix-desktop")]
-[metadata("id=gpu.subsurface-timings", "timeout=600", "host=unix-desktop", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest", "exclusive=true")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
-[env("LP_NUM_THREADS", "0")]
-gpu-subsurface-timings:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- mixed_camera_jobs::rendering_path::subsurface_timings::burley_diffusion_1080p_thirty_percent_cost --exact --ignored --nocapture --test-threads=1
+gpu-render-pass-scenes:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- render_pass_scenes:: --test-threads=1

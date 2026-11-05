@@ -1,4 +1,6 @@
-//! The scenes the render pass benchmarks time.
+//! The scenes the render pass benchmarks time. The integration test
+//! `render_pass_scenes` loads this file too, to check that each scene draws
+//! what its cases say they time.
 
 use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
 use std::sync::{Arc, OnceLock};
