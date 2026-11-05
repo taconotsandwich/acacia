@@ -2,6 +2,7 @@
 mod outcomes;
 use acacia_ecs::World;
 use acacia_tween::*;
+#[cfg(feature = "dimension-3d")]
 use outcomes::reported_outcome;
 
 #[test]

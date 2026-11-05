@@ -2,6 +2,7 @@
 mod outcomes;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
 use glam::Vec3;
+#[cfg(feature = "dimension-3d")]
 use outcomes::reported_outcome;
 
 const FIXTURE: &[u8] = include_bytes!("fixtures/clip_v1.json");

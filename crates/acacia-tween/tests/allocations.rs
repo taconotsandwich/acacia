@@ -3,6 +3,7 @@ mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
 use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
+#[cfg(feature = "dimension-3d")]
 use outcomes::reported_outcome;
 
 #[global_allocator]

@@ -86,6 +86,7 @@ pub(crate) struct PlaybackLease {
     elapsed_bits: AtomicU64,
     completed_cycles: AtomicU64,
     pub managed_observer: AtomicU64,
+    #[cfg(feature = "ffi")]
     pub callback_budget: Arc<crate::capacity::CallbackBudget>,
 }
 
@@ -94,6 +95,9 @@ impl PlaybackLease {
         snapshot: TweenSnapshot,
         callback_budget: Arc<crate::capacity::CallbackBudget>,
     ) -> Self {
+        // Only the managed observer reserves through its lease.
+        #[cfg(not(feature = "ffi"))]
+        drop(callback_budget);
         Self {
             session: snapshot.id.session,
             id: snapshot.id.slot,
@@ -103,6 +107,7 @@ impl PlaybackLease {
             elapsed_bits: AtomicU64::new(snapshot.elapsed.to_bits()),
             completed_cycles: AtomicU64::new(snapshot.completed_cycles),
             managed_observer: AtomicU64::new(0),
+            #[cfg(feature = "ffi")]
             callback_budget,
             snapshot: Mutex::new(snapshot),
         }
