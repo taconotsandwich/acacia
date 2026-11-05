@@ -1,7 +1,7 @@
 use acacia_rhi::GRAPHICS_FEATURE_NAMES;
 
 use super::*;
-use crate::vulkan::features::{graphics_features, FeatureFacts};
+use crate::vulkan::features::{FeatureFacts, graphics_features};
 
 fn queue_family(queue_flags: vk::QueueFlags, queue_count: u32) -> vk::QueueFamilyProperties {
     vk::QueueFamilyProperties {

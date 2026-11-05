@@ -5,7 +5,7 @@ use acacia_rhi::{
 
 use super::{
     mapping::{buffer_mapping, texture_mapping},
-    state::{overlaps, range_bounds, ImageAspect},
+    state::{ImageAspect, overlaps, range_bounds},
 };
 
 pub(crate) fn render_operation_flags(submission: &OrderedSubmission) -> Vec<bool> {

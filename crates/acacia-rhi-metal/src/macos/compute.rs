@@ -4,7 +4,7 @@ use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandEncoder, MTLComputeCommandEncoder, MTLSize};
 
 use super::{
-    bindings::{bind_compute_resources, write_immediate_data, BoundGroup},
+    bindings::{BoundGroup, bind_compute_resources, write_immediate_data},
     device::MetalDevice,
     resources::NativeComputePipeline,
     timestamps::TimestampOrdering,

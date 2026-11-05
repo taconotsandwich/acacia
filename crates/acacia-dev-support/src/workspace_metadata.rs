@@ -2,7 +2,7 @@ use std::path::Path;
 
 use cargo_metadata::{Metadata, MetadataCommand};
 
-use crate::process::{run_captured_command, VERIFIER_HELPER_TIMEOUT};
+use crate::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
 pub fn workspace_metadata(root: &Path) -> Result<Metadata, String> {
     let mut metadata_command = MetadataCommand::new();

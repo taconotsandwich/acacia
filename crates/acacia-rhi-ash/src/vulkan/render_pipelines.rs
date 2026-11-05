@@ -1,13 +1,13 @@
 use std::{ffi::CString, sync::Arc};
 
 use acacia_rhi::{
-    validation::validate_render_pipeline, RenderPipelineDescriptor, RenderPipelineHandle, RhiError,
-    RhiResult, ShaderStage, ShaderStages,
+    RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, ShaderStage, ShaderStages,
+    validation::validate_render_pipeline,
 };
 use ash::vk;
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     error::shader_error,
     formats::native_texture_format,
     mappings::{compare_op, sample_count},
@@ -89,10 +89,12 @@ impl VulkanDevice {
             .as_ref()
             .map(|(_, entry)| shader_name(entry))
             .transpose()?;
-        let mut stages = vec![vk::PipelineShaderStageCreateInfo::default()
-            .stage(vk::ShaderStageFlags::VERTEX)
-            .module(vertex_module)
-            .name(&vertex_name)];
+        let mut stages = vec![
+            vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::VERTEX)
+                .module(vertex_module)
+                .name(&vertex_name),
+        ];
         if let Some(((module, _), name)) = fragment.as_ref().zip(fragment_name.as_ref()) {
             stages.push(
                 vk::PipelineShaderStageCreateInfo::default()

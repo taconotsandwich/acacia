@@ -134,11 +134,7 @@ const fn derived_id(name: &str) -> u32 {
         hash = hash.wrapping_mul(0x01000193);
         index += 1;
     }
-    if hash == 0 {
-        1
-    } else {
-        hash
-    }
+    if hash == 0 { 1 } else { hash }
 }
 
 impl UiKeywordId {

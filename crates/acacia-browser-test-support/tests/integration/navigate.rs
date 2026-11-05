@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_browser_test_support::{chrome_for_testing, Browser, Launch, Missing};
+use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing};
 use serde_json::json;
 
 /// How long the server holds back each page's stylesheet, which delays the

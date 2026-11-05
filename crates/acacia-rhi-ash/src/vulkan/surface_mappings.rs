@@ -182,11 +182,7 @@ pub(super) const fn clamp_image_count(requested: u32, minimum: u32, maximum: u32
     } else {
         requested
     };
-    if requested > upper {
-        upper
-    } else {
-        requested
-    }
+    if requested > upper { upper } else { requested }
 }
 
 pub(super) const fn image_count_for_latency(frame_latency: u32) -> u32 {

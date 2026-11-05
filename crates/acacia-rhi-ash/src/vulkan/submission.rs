@@ -1,18 +1,18 @@
 use std::{
     collections::VecDeque,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
 };
 
 use acacia_rhi::{
-    collect_access_plan, validation::ValidationResolver, AccessPlan, BufferHandle, FrameOperation,
-    GraphicsCapabilities, OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult,
-    SubmissionId, SubmissionProgress, SurfaceFrameHandle,
+    AccessPlan, BufferHandle, FrameOperation, GraphicsCapabilities, OrderedSubmission, PollMode,
+    RenderCommand, RhiError, RhiResult, SubmissionId, SubmissionProgress, SurfaceFrameHandle,
+    collect_access_plan, validation::ValidationResolver,
 };
 use ash::vk;
 
 use super::{
     barriers::validate_render_pass_hazards,
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     error::backend_error,
     recording::record_submission,
     staging::StagingBuffer,

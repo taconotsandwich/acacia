@@ -7,7 +7,7 @@
 use crate::abi::{AbiError, AbiType};
 use crate::arena::{UiSliceRef, UiStringRef};
 
-use super::{UiAbiMessageHeader, UI_ABI_MAX_LIST_COUNT};
+use super::{UI_ABI_MAX_LIST_COUNT, UiAbiMessageHeader};
 
 /// One validated wire message, borrowed for the length of a call.
 #[derive(Clone, Copy, Debug)]

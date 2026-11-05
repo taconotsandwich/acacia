@@ -1,7 +1,7 @@
 use std::ptr;
 
 use acacia_rhi::{
-    take_direct_writes, AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult,
+    AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes,
 };
 use objc2_foundation::NSRange;
 use objc2_metal::{MTLBuffer, MTLResource, MTLStorageMode};

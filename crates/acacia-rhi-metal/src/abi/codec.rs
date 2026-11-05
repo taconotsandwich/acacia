@@ -68,7 +68,7 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
         value => {
             return Err(MetalAbiError::new(format!(
                 "unknown Metal target platform {value}"
-            )))
+            )));
         }
     };
     let environment = match reader.u8("target environment")? {
@@ -76,7 +76,7 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
         value => {
             return Err(MetalAbiError::new(format!(
                 "unknown Metal target environment {value}"
-            )))
+            )));
         }
     };
     reader.zero_u16("header reserved field")?;
@@ -299,12 +299,12 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, Me
         1 | 4 => {
             return Err(MetalAbiError::new(
                 "Metal ABI baked constant has a noncanonical value",
-            ))
+            ));
         }
         _ => {
             return Err(MetalAbiError::new(format!(
                 "unknown Metal baked constant type {tag}"
-            )))
+            )));
         }
     };
     Ok(PipelineConstant { id, value })
@@ -561,11 +561,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, MetalAbiError> {
 }
 
 const fn decode_slot(value: u16) -> Option<u16> {
-    if value == NO_SLOT {
-        None
-    } else {
-        Some(value)
-    }
+    if value == NO_SLOT { None } else { Some(value) }
 }
 
 #[cfg(test)]

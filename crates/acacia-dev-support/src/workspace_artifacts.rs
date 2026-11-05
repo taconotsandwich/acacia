@@ -101,7 +101,7 @@ fn ensure_no_symlink_components(root: &Path, relative: &Path) -> Result<(), Stri
                 return Err(format!(
                     "workspace path contains a symbolic link: {}",
                     current.display()
-                ))
+                ));
             }
             Ok(_) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
@@ -109,7 +109,7 @@ fn ensure_no_symlink_components(root: &Path, relative: &Path) -> Result<(), Stri
                 return Err(format!(
                     "inspect workspace path component {}: {error}",
                     current.display()
-                ))
+                ));
             }
         }
     }

@@ -46,19 +46,19 @@ mod opaque_fd {
     };
 
     use acacia_rhi::{
-        validate_shared_texture_descriptor, validation::validate_texture_descriptor, RhiError,
-        RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureDescriptor, TextureHandle,
+        RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureDescriptor,
+        TextureHandle, validate_shared_texture_descriptor, validation::validate_texture_descriptor,
     };
     use ash::vk;
     use serde::{Deserialize, Serialize};
 
-    use super::{resting_layout, SharedImageMemory};
+    use super::{SharedImageMemory, resting_layout};
     use crate::vulkan::{
-        barriers::{initial_barrier, release_barrier, SharedImage},
-        device::{lock, DeviceOwner, VulkanDevice},
+        barriers::{SharedImage, initial_barrier, release_barrier},
+        device::{DeviceOwner, VulkanDevice, lock},
         error::{backend_error, resource_error},
         image,
-        resources::{native_format, NativeTexture},
+        resources::{NativeTexture, native_format},
         submission_lifetime::{OwnedCommandPool, OwnedFence},
     };
 

@@ -49,37 +49,39 @@ impl<Q: Send + 'static, T: Send + 'static> Acquisition<Q, T> {
         let worker = shared.clone();
         thread::Builder::new()
             .name("acacia-metal-acquire".into())
-            .spawn(move || loop {
-                let (generation, request) = {
+            .spawn(move || {
+                loop {
+                    let (generation, request) = {
+                        let mut state = worker.state.lock();
+                        while state.request.is_none() && !state.stopped {
+                            worker.changed.wait(&mut state);
+                        }
+                        if state.stopped {
+                            break;
+                        }
+                        let request = state.request.take().expect("request is present");
+                        state.active = Some(request.0);
+                        request
+                    };
+                    let result =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| acquire(request)))
+                            .unwrap_or_else(|_| {
+                                Err(RhiError::DeviceLost {
+                                    reason: "Metal acquisition worker panicked".into(),
+                                })
+                            });
                     let mut state = worker.state.lock();
-                    while state.request.is_none() && !state.stopped {
-                        worker.changed.wait(&mut state);
-                    }
+                    state.active = None;
                     if state.stopped {
                         break;
                     }
-                    let request = state.request.take().expect("request is present");
-                    state.active = Some(request.0);
-                    request
-                };
-                let result =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| acquire(request)))
-                        .unwrap_or_else(|_| {
-                            Err(RhiError::DeviceLost {
-                                reason: "Metal acquisition worker panicked".into(),
-                            })
-                        });
-                let mut state = worker.state.lock();
-                state.active = None;
-                if state.stopped {
-                    break;
-                }
-                if generation == state.generation {
-                    state.result = Some(result);
-                    let waker = state.waker.take();
-                    drop(state);
-                    if let Some(waker) = waker {
-                        waker.wake();
+                    if generation == state.generation {
+                        state.result = Some(result);
+                        let waker = state.waker.take();
+                        drop(state);
+                        if let Some(waker) = waker {
+                            waker.wake();
+                        }
                     }
                 }
             })

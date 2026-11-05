@@ -1,20 +1,20 @@
-use std::sync::{atomic::AtomicU64, Arc, Mutex};
+use std::sync::{Arc, Mutex, atomic::AtomicU64};
 
 use acacia_rhi::{
-    validation::{
-        validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
-        validate_texture_view,
-    },
     BufferDescriptor, BufferHandle, BufferUsages, GraphicsFeatures, MemoryIntent, ObjectHandle,
     RhiError, RhiResult, SamplerDescriptor, SamplerHandle, SurfaceFrameHandle, TextureAspect,
     TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension,
     TextureViewHandle,
+    validation::{
+        validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
+        validate_texture_view,
+    },
 };
 use ash::vk;
 
 use super::{
     allocation::Allocation,
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::resource_error,
     formats::native_texture_format,
     image, mappings,

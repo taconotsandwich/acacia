@@ -6,12 +6,12 @@
 //! offset is fixed by the root kind alone, so a reference handed out while the
 //! arena is still growing is already final.
 
-use crate::abi::{abi_align_up, AbiError, AbiType};
+use crate::abi::{AbiError, AbiType, abi_align_up};
 use crate::arena::{UiSliceRef, UiStringRef};
 
 use super::{
-    UiAbiMessageHeader, UiMessageRootKind, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_LIST_COUNT,
-    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN,
+    UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_LIST_COUNT, UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN,
+    UiAbiMessageHeader, UiMessageRootKind,
 };
 
 /// Builds one contiguous wire message.

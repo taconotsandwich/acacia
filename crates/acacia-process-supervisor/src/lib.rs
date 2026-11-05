@@ -3,11 +3,11 @@ mod command;
 mod line_channel;
 
 pub use capture::{
-    display_output, BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM,
+    BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, display_output,
 };
 pub use command::{
-    check_cancellation, lock_file, lock_file_shared, run_captured, ProcessRunError,
-    ProcessRunErrorKind,
+    ProcessRunError, ProcessRunErrorKind, check_cancellation, lock_file, lock_file_shared,
+    run_captured,
 };
 pub use line_channel::{LineChannel, MAX_LINE_FRAME_BYTES};
 

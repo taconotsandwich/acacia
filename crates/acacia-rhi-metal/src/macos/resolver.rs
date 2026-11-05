@@ -1,14 +1,14 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_rhi::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
+    QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry,
+    SubmissionCatalog, TextureHandle, TextureViewHandle,
     validation::{
         ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
         ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
         ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
     },
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry,
-    SubmissionCatalog, TextureHandle, TextureViewHandle,
 };
 
 use crate::MetalEntryPointExtension;

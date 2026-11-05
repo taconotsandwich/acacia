@@ -1,12 +1,12 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    table::Table, ObjectKind, RhiResult, SharedSurfaceTarget, SubmissionId, SurfaceFrameHandle,
-    SurfaceHandle, TextureFormat, TextureHandle,
+    ObjectKind, RhiResult, SharedSurfaceTarget, SubmissionId, SurfaceFrameHandle, SurfaceHandle,
+    TextureFormat, TextureHandle, table::Table,
 };
 use ash::vk;
 
-use super::device::{lock, DeviceOwner};
+use super::device::{DeviceOwner, lock};
 
 pub(super) struct NativeSurface {
     pub value: vk::SurfaceKHR,

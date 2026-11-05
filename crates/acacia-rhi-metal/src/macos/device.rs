@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
-    table::Table, AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
     OrderedSubmission, PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor,
@@ -9,7 +9,7 @@ use acacia_rhi::{
     ShaderDescriptor, ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor,
     TextureHandle, TextureViewDescriptor, TextureViewHandle, TimestampReadback, TimestampResults,
-    TransferCounters, VideoDecodeProfile,
+    TransferCounters, VideoDecodeProfile, table::Table,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
@@ -20,7 +20,7 @@ use super::resources::{
     NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
     NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
-use super::timestamps::{TimestampSupport, TIMESTAMP_FEATURES};
+use super::timestamps::{TIMESTAMP_FEATURES, TimestampSupport};
 
 pub(crate) struct InflightSubmission {
     pub(crate) id: SubmissionId,

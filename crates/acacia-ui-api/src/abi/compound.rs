@@ -55,10 +55,10 @@ macro_rules! abi_variant_align {
 #[macro_export]
 #[doc(hidden)]
 macro_rules! abi_variant_write {
-    ($out:expr) => {{
+    ($out:expr_2021) => {{
         let _ = $out;
     }};
-    ($out:expr, $value:expr, $ty:ty) => {{
+    ($out:expr_2021, $value:expr_2021, $ty:ty) => {{
         <$ty as $crate::abi::AbiType>::abi_write(&$value, $out);
     }};
 }

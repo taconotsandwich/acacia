@@ -9,7 +9,7 @@ use objc2_metal::{
 };
 
 use super::{
-    bindings::{write_immediate_data, BoundGroup},
+    bindings::{BoundGroup, write_immediate_data},
     device::MetalDevice,
     render_support::*,
     resources::{NativeBuffer, NativeQueryStorage, NativeRenderPipeline},

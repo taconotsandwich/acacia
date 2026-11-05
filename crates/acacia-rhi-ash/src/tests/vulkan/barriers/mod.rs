@@ -5,9 +5,9 @@ use acacia_rhi::{
 use ash::vk::{self, Handle as _};
 
 use super::{
+    BarrierImage, BarrierResourceCatalog, BarrierSchedule, BarrierStateStore, SharedImage,
     mapping::{buffer_mapping, texture_mapping},
     state::ImageAspect,
-    BarrierImage, BarrierResourceCatalog, BarrierSchedule, BarrierStateStore, SharedImage,
 };
 
 #[path = "sharing.rs"]
@@ -130,15 +130,21 @@ fn storage_write_then_read_between_dispatches_emits_one_barrier() {
     let batch = &schedule.batches[0];
     assert_eq!(batch.position, command(0, 1));
     assert_eq!(batch.buffers.len(), 1);
-    assert!(batch
-        .source_stages
-        .contains(vk::PipelineStageFlags::COMPUTE_SHADER));
-    assert!(batch
-        .destination_stages
-        .contains(vk::PipelineStageFlags::COMPUTE_SHADER));
-    assert!(batch.buffers[0]
-        .src_access_mask
-        .contains(vk::AccessFlags::SHADER_WRITE));
+    assert!(
+        batch
+            .source_stages
+            .contains(vk::PipelineStageFlags::COMPUTE_SHADER)
+    );
+    assert!(
+        batch
+            .destination_stages
+            .contains(vk::PipelineStageFlags::COMPUTE_SHADER)
+    );
+    assert!(
+        batch.buffers[0]
+            .src_access_mask
+            .contains(vk::AccessFlags::SHADER_WRITE)
+    );
     assert_eq!(
         batch.buffers[0].dst_access_mask,
         vk::AccessFlags::SHADER_READ
@@ -259,12 +265,16 @@ fn write_after_read_and_write_after_write_both_emit_barriers() {
 
     assert_eq!(schedule.batches.len(), 2);
     assert_eq!(schedule.batches[0].position, command(0, 2));
-    assert!(schedule.batches[0].buffers[0]
-        .src_access_mask
-        .contains(vk::AccessFlags::VERTEX_ATTRIBUTE_READ));
-    assert!(schedule.batches[0].buffers[0]
-        .src_access_mask
-        .contains(vk::AccessFlags::INDEX_READ));
+    assert!(
+        schedule.batches[0].buffers[0]
+            .src_access_mask
+            .contains(vk::AccessFlags::VERTEX_ATTRIBUTE_READ)
+    );
+    assert!(
+        schedule.batches[0].buffers[0]
+            .src_access_mask
+            .contains(vk::AccessFlags::INDEX_READ)
+    );
     assert_eq!(schedule.batches[1].position, command(0, 3));
     assert_eq!(
         schedule.batches[1].buffers[0].src_access_mask,

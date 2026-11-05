@@ -240,20 +240,24 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
 
     // A mistyped route, an argument left out, a value of the wrong kind and
     // a tool that does not exist.
-    assert!(call(
-        &mut client,
-        "Acacia.Editor.World.WorldNodes.Renam",
-        json!({ "node": lamp })
-    )
-    .await
-    .is_err());
-    assert!(call(
-        &mut client,
-        api::WORLD_WORLD_NODES_RENAME,
-        json!({ "node": lamp })
-    )
-    .await
-    .is_err());
+    assert!(
+        call(
+            &mut client,
+            "Acacia.Editor.World.WorldNodes.Renam",
+            json!({ "node": lamp })
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        call(
+            &mut client,
+            api::WORLD_WORLD_NODES_RENAME,
+            json!({ "node": lamp })
+        )
+        .await
+        .is_err()
+    );
     let wrong_kind = client
         .request(
             "tools/call",

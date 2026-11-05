@@ -78,7 +78,9 @@ fn a_missing_or_interrupted_bundle_is_not_set_up() {
 #[test]
 fn rustup_may_not_install_kanis_nightly() {
     let command = cargo(Path::new("/workspace"), &["kani", "--version"]);
-    assert!(command
-        .get_envs()
-        .any(|env| env == (OsStr::new("RUSTUP_AUTO_INSTALL"), Some(OsStr::new("0")))));
+    assert!(
+        command
+            .get_envs()
+            .any(|env| env == (OsStr::new("RUSTUP_AUTO_INSTALL"), Some(OsStr::new("0"))))
+    );
 }

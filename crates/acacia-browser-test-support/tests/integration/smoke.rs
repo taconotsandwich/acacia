@@ -13,7 +13,7 @@ use std::{
 };
 
 use acacia_browser_test_support::{
-    chrome_for_testing, serve_isolated, version, Browser, Launch, Missing,
+    Browser, Launch, Missing, chrome_for_testing, serve_isolated, version,
 };
 use serde_json::json;
 
@@ -153,9 +153,11 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
     assert!(logged("console.log").contains("log: smoke console 42\n"));
     assert!(logged("errors.log").contains("smoke exception"));
     assert_eq!(logged("protocol.log"), "");
-    assert!(fs::read(failing.join("failed.png"))
-        .unwrap()
-        .starts_with(PNG_SIGNATURE));
+    assert!(
+        fs::read(failing.join("failed.png"))
+            .unwrap()
+            .starts_with(PNG_SIGNATURE)
+    );
 }
 
 #[derive(Clone)]

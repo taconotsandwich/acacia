@@ -13,13 +13,13 @@ use acacia_editor::protocol::dispatch_session_line;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_test_support::{
-    run_world_authoring, ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation,
+    ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation, run_world_authoring,
 };
 use rmcp::model::CallToolRequestParams;
 use rmcp::service::RunningService;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::{RoleClient, ServiceExt};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::proxy::ShellProxy;
 

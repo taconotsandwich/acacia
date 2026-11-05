@@ -7,7 +7,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    barriers::{render_operation_flags, BarrierBatch, BarrierSchedule, SharedReleases},
+    barriers::{BarrierBatch, BarrierSchedule, SharedReleases, render_operation_flags},
     compute::ComputeRecorder,
     device::VulkanDevice,
     error::backend_error,

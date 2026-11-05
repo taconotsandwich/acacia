@@ -271,7 +271,7 @@ fn reflect_image(
                 _ => {
                     return Err(rejected(
                         "SPIR-V sampled texture scalar kind is unsupported",
-                    ))
+                    ));
                 }
             },
             view_dimension,
@@ -313,8 +313,8 @@ fn storage_access(value: naga::StorageAccess) -> RhiResult<StorageTextureAccess>
 }
 
 fn storage_format(value: naga::StorageFormat) -> Option<TextureFormat> {
-    use naga::StorageFormat as N;
     use TextureFormat as R;
+    use naga::StorageFormat as N;
 
     Some(match value {
         N::R8Unorm => R::R8Unorm,

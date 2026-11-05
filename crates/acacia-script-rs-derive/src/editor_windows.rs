@@ -1,7 +1,7 @@
-use crate::editor::{named_argument, Args};
+use crate::editor::{Args, named_argument};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{parse::Parser, Expr, ImplItem};
+use syn::{Expr, ImplItem, parse::Parser};
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     match registration(attr, &item) {

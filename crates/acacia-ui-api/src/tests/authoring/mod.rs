@@ -1,8 +1,8 @@
 use acacia_api_desc::DescriptorKey;
 
 use crate::authoring::{
-    merge_authoring_fragments, UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError,
-    UiAuthoringObligation,
+    UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError, UiAuthoringObligation,
+    merge_authoring_fragments,
 };
 
 fn key(text: &str) -> DescriptorKey {
@@ -55,12 +55,16 @@ fn an_entry_is_found_by_kind_and_name() {
             suite: "video_playback".to_owned(),
         }
     );
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Attribute, "video")
-        .is_none());
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Element, "canvas")
-        .is_none());
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Attribute, "video")
+            .is_none()
+    );
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Element, "canvas")
+            .is_none()
+    );
 }
 
 #[test]

@@ -23,7 +23,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(input) => input,
         Err(error) => {
             return syn::Error::new(error.span(), "#[inspector_attribute] goes on a struct")
-                .to_compile_error()
+                .to_compile_error();
         }
     };
     if !input.generics.params.is_empty() {
@@ -46,7 +46,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
                 "#[inspector_attribute] goes on a struct with named fields, which are its \
                  arguments, or on a unit struct",
             )
-            .to_compile_error()
+            .to_compile_error();
         }
     };
     let ident = &input.ident;

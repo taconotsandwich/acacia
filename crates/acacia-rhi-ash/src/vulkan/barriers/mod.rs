@@ -5,7 +5,7 @@ mod state;
 mod validation;
 
 pub(super) use presentation::PresentationBarrier;
-pub(super) use sharing::{initial_barrier, release_barrier, SharedImage, SharedReleases};
+pub(super) use sharing::{SharedImage, SharedReleases, initial_barrier, release_barrier};
 pub(super) use validation::{render_operation_flags, validate_render_pass_hazards};
 
 use std::{cmp::Ordering, sync::Mutex};
@@ -17,11 +17,11 @@ use acacia_rhi::{
 use ash::vk;
 
 use self::{
-    mapping::{buffer_mapping, texture_mapping, AccessMapping, TextureMapping},
+    mapping::{AccessMapping, TextureMapping, buffer_mapping, texture_mapping},
     state::{BarrierState, ImageAspect, ImageState, ImageSubresource},
 };
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     mappings,
 };
 

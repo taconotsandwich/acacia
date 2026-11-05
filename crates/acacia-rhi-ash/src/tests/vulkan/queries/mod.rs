@@ -154,9 +154,11 @@ fn live_timestamp_query_resolves_into_a_buffer() {
     };
     assert_eq!(timestamps.values.len(), 1);
     assert_eq!(timestamps.valid_bits, Some(device.timestamp_valid_bits()));
-    assert!(timestamps
-        .valid_bits
-        .is_some_and(|bits| (1..=64).contains(&bits)));
+    assert!(
+        timestamps
+            .valid_bits
+            .is_some_and(|bits| (1..=64).contains(&bits))
+    );
 
     let mut future = device.read_buffer(BufferReadback {
         buffer: readback,

@@ -249,12 +249,12 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, As
         1 | 4 => {
             return Err(AshAbiError::new(
                 "Vulkan ABI baked constant has a noncanonical value",
-            ))
+            ));
         }
         _ => {
             return Err(AshAbiError::new(format!(
                 "unknown Vulkan baked constant type {tag}"
-            )))
+            )));
         }
     };
     Ok(PipelineConstant { id, value })

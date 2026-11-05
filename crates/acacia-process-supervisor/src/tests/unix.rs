@@ -119,7 +119,9 @@ fn an_unprepared_child_cannot_attach_to_its_parents_group() {
     child.wait().expect("reap the unprepared child");
     let error = attachment.expect_err("reject a child that is not its group leader");
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
-    assert!(error
-        .to_string()
-        .contains("prepare the command before spawning"));
+    assert!(
+        error
+            .to_string()
+            .contains("prepare the command before spawning")
+    );
 }

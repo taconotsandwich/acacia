@@ -8,7 +8,8 @@ use std::env;
 pub fn drop_cargo_run_environment() {
     for (name, _) in env::vars_os() {
         if name.to_str().is_some_and(is_cargo_package_variable) {
-            env::remove_var(name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { env::remove_var(name) };
         }
     }
 }

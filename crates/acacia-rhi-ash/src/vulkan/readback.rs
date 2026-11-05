@@ -1,6 +1,6 @@
 use std::{
     ops::Range,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
 };
 
 use acacia_rhi::{
@@ -9,7 +9,7 @@ use acacia_rhi::{
 };
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     resources::NativeBuffer,
     submission::submission_completed,
 };

@@ -10,7 +10,7 @@ use acacia_rhi::{
 };
 
 use crate::vulkan::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     live_device::live_adapter,
 };
 

@@ -12,7 +12,7 @@ mod writer;
 pub use view::UiMessage;
 pub use writer::UiMessageWriter;
 
-use crate::abi::{AbiError, AbiType, UiReserved32, UI_ABI_SCHEMA_VERSION};
+use crate::abi::{AbiError, AbiType, UI_ABI_SCHEMA_VERSION, UiReserved32};
 use crate::action::UiActionBatch;
 use crate::command::{UiDirectResult, UiPresentationCommands};
 use crate::snapshot::UiPresentationSnapshot;

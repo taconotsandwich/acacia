@@ -104,8 +104,12 @@ impl PresentationArgs {
                         let icon = path.value();
                         if acacia_api_desc::EditorIcons::name(&icon).is_none() {
                             if let Some(reason) = project_asset_path_error(&icon) {
-                                return Err(syn::Error::new_spanned(path,
-                                    format!("`icon` is not a project asset path or editor icon: {reason}")));
+                                return Err(syn::Error::new_spanned(
+                                    path,
+                                    format!(
+                                        "`icon` is not a project asset path or editor icon: {reason}"
+                                    ),
+                                ));
                             }
                         }
                     }
@@ -113,7 +117,7 @@ impl PresentationArgs {
                         return Err(syn::Error::new_spanned(
                             value,
                             "`icon` takes a string or EditorIcons constant",
-                        ))
+                        ));
                     }
                 }
                 presentation.icon = Some(value.value.clone());

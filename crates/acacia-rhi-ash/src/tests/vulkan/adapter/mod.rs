@@ -182,9 +182,11 @@ fn heaps_report_which_memory_the_host_can_map() {
     );
     let heaps = memory_heaps(&discrete_with_256_mib_bar().properties, None);
     assert_eq!(heaps[0].properties, MemoryPropertyFlags::DEVICE_LOCAL);
-    assert!(heaps[2]
-        .properties
-        .contains(MemoryPropertyFlags::DEVICE_LOCAL | MemoryPropertyFlags::HOST_VISIBLE));
+    assert!(
+        heaps[2]
+            .properties
+            .contains(MemoryPropertyFlags::DEVICE_LOCAL | MemoryPropertyFlags::HOST_VISIBLE)
+    );
 }
 
 #[test]
@@ -414,11 +416,13 @@ fn subset_device_projection_keeps_only_enabled_feature_backed_capabilities() {
     );
     assert_eq!(projected.capabilities.formats.len(), 2);
     assert_eq!(projected.capabilities.formats[0], ordinary_format);
-    assert!(projected
-        .capabilities
-        .formats
-        .iter()
-        .any(|capability| capability.format == TextureFormat::Bc1RgbaUnorm));
+    assert!(
+        projected
+            .capabilities
+            .formats
+            .iter()
+            .any(|capability| capability.format == TextureFormat::Bc1RgbaUnorm)
+    );
     assert_eq!(projected.name, "Projection fixture");
     assert_eq!(
         projected.capabilities.timestamp_period_picoseconds,

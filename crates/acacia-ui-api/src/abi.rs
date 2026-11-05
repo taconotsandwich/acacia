@@ -227,11 +227,7 @@ pub const fn abi_max(values: &[u32]) -> u32 {
 /// Largest alignment in `values`, never below one.
 pub const fn abi_max_align(values: &[u32]) -> u32 {
     let best = abi_max(values);
-    if best == 0 {
-        1
-    } else {
-        best
-    }
+    if best == 0 { 1 } else { best }
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,7 @@
 pub use acacia_chrome_for_testing::*;
 
 mod serve;
-pub use serve::{serve_isolated, IsolatedServer};
+pub use serve::{IsolatedServer, serve_isolated};
 
 use std::{
     cell::RefCell,
@@ -23,7 +23,9 @@ use std::{
 };
 
 use chromiumoxide::{
+    BrowserConfig, Handler, Page,
     cdp::{
+        IntoEventKind,
         browser_protocol::{
             input::{DispatchMouseEventParams, DispatchMouseEventType, MouseButton},
             network,
@@ -33,12 +35,10 @@ use chromiumoxide::{
             EvaluateParams, EventConsoleApiCalled, EventExceptionThrown, ExceptionDetails,
             RemoteObject,
         },
-        IntoEventKind,
     },
     error::CdpError,
     listeners::EventStream,
     page::ScreenshotParams,
-    BrowserConfig, Handler, Page,
 };
 use futures::{FutureExt, StreamExt};
 use serde_json::Value;

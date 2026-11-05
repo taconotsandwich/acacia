@@ -6,9 +6,9 @@ mod acquisition;
 #[cfg(any(feature = "authoring", test))]
 pub use abi::encode_metal_backend_abi;
 pub use abi::{
-    decode_metal_backend_abi, MetalAbiError, MetalBackendAbi, MetalBindingMap,
-    MetalBufferBindingRequirement, MetalEntryPointExtension, MetalSizedBinding, MetalTarget,
-    MetalTargetEnvironment, MetalTargetPlatform,
+    MetalAbiError, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement,
+    MetalEntryPointExtension, MetalSizedBinding, MetalTarget, MetalTargetEnvironment,
+    MetalTargetPlatform, decode_metal_backend_abi,
 };
 
 #[cfg(target_os = "macos")]

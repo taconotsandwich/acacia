@@ -6,10 +6,10 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use crate::{decode_ash_backend_abi, AshBackendAbi};
+use crate::{AshBackendAbi, decode_ash_backend_abi};
 
 use super::{
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::shader_error,
     shader_reflection::NativeShaderEntry,
 };

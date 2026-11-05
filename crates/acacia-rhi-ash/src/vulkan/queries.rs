@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    validation::validate_query_set_descriptor, PollMode, QuerySetDescriptor, QuerySetHandle,
-    QueryType, RhiResult, SubmissionProgress, TimestampReadback, TimestampResults, TransferCommand,
+    PollMode, QuerySetDescriptor, QuerySetHandle, QueryType, RhiResult, SubmissionProgress,
+    TimestampReadback, TimestampResults, TransferCommand,
+    validation::validate_query_set_descriptor,
 };
 use ash::vk;
 
 use super::{
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::{backend_error, resource_error},
     submission_lifetime::RecordingResources,
 };

@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{parse::Parser, Expr, ExprLit, ItemImpl, Lit};
+use syn::{Expr, ExprLit, ItemImpl, Lit, parse::Parser};
 
-use crate::editor::{declaration, named_argument, order_value, string_value, Args};
+use crate::editor::{Args, declaration, named_argument, order_value, string_value};
 
 pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
     let result = tool_registration(attr, &item);
@@ -48,7 +48,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
             return Err(syn::Error::new_spanned(
                 attr.clone(),
                 "#[editor_tool] needs a nonempty tool id, then icon = \"assets/...\"",
-            ))
+            ));
         }
     };
     if matches!(id.value().as_str(), "select" | "move" | "rotate" | "scale") {
@@ -100,7 +100,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
                 return Err(syn::Error::new_spanned(
                     arg,
                     "Expected name, icon, order, component_target or dimensions",
-                ))
+                ));
             }
         }
     }
@@ -152,7 +152,7 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
                     return Err(syn::Error::new_spanned(
                         arg,
                         "A processor takes only order = <integer>",
-                    ))
+                    ));
                 }
             }
         }

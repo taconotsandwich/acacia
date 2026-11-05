@@ -9,8 +9,8 @@ use std::{
 use acacia_file_lock::{FileLock, TryLockError};
 
 use crate::{
-    abort_attached_child, bounded_containment_empty, display_output, BoundedPipeCapture,
-    BoundedPipeOutput, ProcessContainment,
+    BoundedPipeCapture, BoundedPipeOutput, ProcessContainment, abort_attached_child,
+    bounded_containment_empty, display_output,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -202,8 +202,10 @@ pub fn run_captured(
                     let terminate = containment.terminate();
                     let empty = bounded_containment_empty(&containment);
                     let finished = capture.finish(description);
-                    let detail = format!("{description}: root exited while descendant processes remained; \
-                        inspect={result:?}; forced containment termination={terminate:?}; containment-empty={empty}");
+                    let detail = format!(
+                        "{description}: root exited while descendant processes remained; \
+                        inspect={result:?}; forced containment termination={terminate:?}; containment-empty={empty}"
+                    );
                     return Err(failure(
                         ProcessRunErrorKind::Descendants,
                         &detail,
@@ -236,7 +238,7 @@ pub fn run_captured(
                     capture,
                     ProcessRunErrorKind::Wait,
                     &format!("{description}: query child status: {error}"),
-                ))
+                ));
             }
         }
     }

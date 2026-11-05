@@ -2,7 +2,7 @@ use acacia_rhi::{AccessPlan, RhiError, RhiResult, SubmissionId, SurfaceFrameHand
 use ash::vk;
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     surface_types::{FrameSubmissionState, SurfaceFrameSynchronization, SurfaceFrameTable},
 };
 

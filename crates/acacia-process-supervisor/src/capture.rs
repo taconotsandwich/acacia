@@ -290,12 +290,12 @@ pub(super) fn read_bounded_pipe(mut reader: impl Read) -> StreamCapture {
                     bytes,
                     overflowed: false,
                     failure: None,
-                }
+                };
             }
             Ok(read) => bytes.extend_from_slice(&buffer[..read]),
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) => {
-                return StreamCapture::failed(bytes, format!("read child output pipe: {error}"))
+                return StreamCapture::failed(bytes, format!("read child output pipe: {error}"));
             }
         }
     }
@@ -308,18 +308,18 @@ pub(super) fn read_bounded_pipe(mut reader: impl Read) -> StreamCapture {
                     bytes,
                     overflowed: false,
                     failure: None,
-                }
+                };
             }
             Ok(_) => {
                 return StreamCapture {
                     bytes,
                     overflowed: true,
                     failure: None,
-                }
+                };
             }
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
             Err(error) => {
-                return StreamCapture::failed(bytes, format!("read child output pipe: {error}"))
+                return StreamCapture::failed(bytes, format!("read child output pipe: {error}"));
             }
         }
     }

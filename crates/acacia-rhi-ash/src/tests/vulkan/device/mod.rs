@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_rhi::{BackendId, GraphicsFeatures, RhiDevice};
 
-use super::{try_release_sampler, try_reserve_sampler, VulkanDevice};
+use super::{VulkanDevice, try_release_sampler, try_reserve_sampler};
 use crate::vulkan::live_device::live_adapter;
 
 #[test]

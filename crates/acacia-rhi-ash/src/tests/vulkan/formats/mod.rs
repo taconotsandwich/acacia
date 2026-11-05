@@ -167,12 +167,16 @@ fn sampling_without_linear_filtering_is_bindable_but_not_filterable() {
         EVERY_COMPRESSION,
     );
 
-    assert!(capability
-        .allowed_usages
-        .contains(TextureUsages::TEXTURE_BINDING));
-    assert!(!capability
-        .features
-        .contains(TextureFormatFeatures::FILTERABLE));
+    assert!(
+        capability
+            .allowed_usages
+            .contains(TextureUsages::TEXTURE_BINDING)
+    );
+    assert!(
+        !capability
+            .features
+            .contains(TextureFormatFeatures::FILTERABLE)
+    );
 }
 
 #[test]
@@ -202,9 +206,11 @@ fn storage_image_support_advertises_every_storage_access_and_atomics_separately(
             | TextureFormatFeatures::STORAGE_WRITE_ONLY
             | TextureFormatFeatures::STORAGE_READ_WRITE
     );
-    assert!(with_atomics
-        .features
-        .contains(TextureFormatFeatures::STORAGE_ATOMIC));
+    assert!(
+        with_atomics
+            .features
+            .contains(TextureFormatFeatures::STORAGE_ATOMIC)
+    );
 }
 
 #[test]
@@ -261,15 +267,20 @@ fn a_depth_attachment_resolves_only_where_the_device_can_resolve_depth() {
         },
     );
 
-    assert!(without
-        .features
-        .contains(TextureFormatFeatures::MULTISAMPLE_X4));
-    assert!(!without
-        .features
-        .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE));
-    assert!(with
-        .features
-        .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE));
+    assert!(
+        without
+            .features
+            .contains(TextureFormatFeatures::MULTISAMPLE_X4)
+    );
+    assert!(
+        !without
+            .features
+            .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
+    );
+    assert!(
+        with.features
+            .contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE)
+    );
 }
 
 #[test]
@@ -401,9 +412,11 @@ fn compressed_entries_carry_the_compressed_feature() {
         .find(|capability| capability.format == TextureFormat::Bc7RgbaUnorm)
         .expect("block compression is enabled in this probe");
 
-    assert!(compressed
-        .features
-        .contains(TextureFormatFeatures::COMPRESSED));
+    assert!(
+        compressed
+            .features
+            .contains(TextureFormatFeatures::COMPRESSED)
+    );
 }
 
 #[test]
@@ -432,9 +445,11 @@ fn the_float32_filterable_bit_cannot_contradict_the_format_table() {
 
     assert!(filterable.float32_filterable);
     assert!(!unfilterable.float32_filterable);
-    assert!(!r32_float
-        .features
-        .contains(TextureFormatFeatures::FILTERABLE));
+    assert!(
+        !r32_float
+            .features
+            .contains(TextureFormatFeatures::FILTERABLE)
+    );
 }
 
 #[test]

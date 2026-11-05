@@ -1,4 +1,4 @@
-use super::{estimate, ClockSample, TimestampRejection, SAMPLE_COUNT};
+use super::{ClockSample, SAMPLE_COUNT, TimestampRejection, estimate};
 
 fn samples(cpu_step: u64, gpu_step: u64) -> [ClockSample; SAMPLE_COUNT] {
     std::array::from_fn(|index| ClockSample {

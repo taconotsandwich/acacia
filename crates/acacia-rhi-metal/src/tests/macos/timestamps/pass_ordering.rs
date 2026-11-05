@@ -3,8 +3,8 @@ use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice, MTLEvent, MTLSharedEvent};
 
 use super::fixtures::{
-    assert_raw_resolve, assert_samples, initialize, open_device, query, read_completed, resolve,
-    resolve_buffer, submit, submit_packets, transfer, write, Work,
+    Work, assert_raw_resolve, assert_samples, initialize, open_device, query, read_completed,
+    resolve, resolve_buffer, submit, submit_packets, transfer, write,
 };
 use crate::macos::device::MetalDevice;
 
@@ -173,26 +173,30 @@ fn queued_producer_resolve_does_not_assume_cpu_completion() {
             write(query_set, 1),
         ])],
     );
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set,
-            range: 0..2,
-            after: producer,
-        })
-        .unwrap()
-        .is_none());
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set,
+                range: 0..2,
+                after: producer,
+            })
+            .unwrap()
+            .is_none()
+    );
     let consumer = submit(
         &device,
         vec![transfer(vec![resolve(query_set, 0, 2, resolved, 256)])],
     );
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set,
-            range: 0..2,
-            after: consumer,
-        })
-        .unwrap()
-        .is_none());
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set,
+                range: 0..2,
+                after: consumer,
+            })
+            .unwrap()
+            .is_none()
+    );
     gate.release();
     let cpu = read_completed(&device, query_set, 2, consumer);
     assert_samples(&cpu, 2);

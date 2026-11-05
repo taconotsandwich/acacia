@@ -477,7 +477,7 @@ fn strip_field_markers<'a>(
                         return Err(syn::Error::new_spanned(
                             attr,
                             "expected #[replicated] with optional predict and interpolate flags",
-                        ))
+                        ));
                     }
                 }
             }

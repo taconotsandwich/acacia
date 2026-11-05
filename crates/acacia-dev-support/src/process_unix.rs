@@ -3,8 +3,8 @@ use std::{
     os::unix::process::CommandExt,
     process::{Child, Command},
     sync::{
-        atomic::{AtomicI32, Ordering},
         Once,
+        atomic::{AtomicI32, Ordering},
     },
 };
 

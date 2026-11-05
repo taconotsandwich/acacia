@@ -10,8 +10,8 @@ use objc2_foundation::NSString;
 use objc2_metal::{MTLCopyAllDevices, MTLDevice};
 
 use crate::{
-    macos::{capabilities::adapter_info, device::MetalDevice, resources::NativeShader},
     MetalBindingMap, MetalBufferBindingRequirement, MetalEntryPointExtension,
+    macos::{capabilities::adapter_info, device::MetalDevice, resources::NativeShader},
 };
 
 const SOURCE: &str = r#"
@@ -42,27 +42,36 @@ pub(super) fn open_device() -> Option<MetalDevice> {
             "native Metal timestamp support is required for this test run: {:?}",
             device.timestamp_rejection
         );
-        assert!(!device
-            .info
-            .capabilities
-            .features
-            .intersects(crate::macos::timestamps::TIMESTAMP_FEATURES));
-        assert!(device
-            .create_timestamp_queries(&QuerySetDescriptor {
-                label: None,
-                ty: QueryType::Timestamp,
-                count: 1,
-            })
-            .is_err());
+        assert!(
+            !device
+                .info
+                .capabilities
+                .features
+                .intersects(crate::macos::timestamps::TIMESTAMP_FEATURES)
+        );
+        assert!(
+            device
+                .create_timestamp_queries(&QuerySetDescriptor {
+                    label: None,
+                    ty: QueryType::Timestamp,
+                    count: 1,
+                })
+                .is_err()
+        );
         return None;
     };
     assert!(matches!(
         device.info.capabilities.timestamp_period_picoseconds,
         Fact::Inferred(_)
     ));
-    eprintln!("timestamp calibration: mode={:?}, period_ps={}, spread_ppm={}, minimum_cpu_ns={}, minimum_gpu_ticks={}",
-        support.mode, support.calibration.period_picoseconds, support.calibration.spread_ppm,
-        support.calibration.minimum_cpu_span_ns, support.calibration.minimum_gpu_span);
+    eprintln!(
+        "timestamp calibration: mode={:?}, period_ps={}, spread_ppm={}, minimum_cpu_ns={}, minimum_gpu_ticks={}",
+        support.mode,
+        support.calibration.period_picoseconds,
+        support.calibration.spread_ppm,
+        support.calibration.minimum_cpu_span_ns,
+        support.calibration.minimum_gpu_span
+    );
     Some(device)
 }
 
@@ -321,10 +330,12 @@ pub(super) fn read_buffer(
 pub(super) fn assert_samples(values: &TimestampResults, count: usize) {
     assert_eq!(values.valid_bits, None);
     assert_eq!(values.values.len(), count);
-    assert!(values
-        .values
-        .iter()
-        .all(|value| *value > 0 && *value != u64::MAX));
+    assert!(
+        values
+            .values
+            .iter()
+            .all(|value| *value > 0 && *value != u64::MAX)
+    );
 }
 
 pub(super) fn assert_raw_resolve(

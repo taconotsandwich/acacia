@@ -5,7 +5,7 @@ use super::{
     device::VulkanDevice,
     features::has_extension,
     instance::VulkanError,
-    video_decode_queue::{video_queue_families, VideoQueueFamily},
+    video_decode_queue::{VideoQueueFamily, video_queue_families},
 };
 
 impl VulkanDevice {

@@ -53,7 +53,7 @@ pub(super) fn live_adapters() -> Vec<LiveAdapter> {
             }),
             Ok(None) => break,
             Err(error) => {
-                return skip_or_fail(&error.to_rhi_error().to_string()).unwrap_or_default()
+                return skip_or_fail(&error.to_rhi_error().to_string()).unwrap_or_default();
             }
         }
     }

@@ -1,19 +1,19 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    validation::{
-        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-        validate_buffer_binding, validate_sampler_binding, validate_texture_binding,
-        BoundBufferSizes, DynamicBinding,
-    },
     BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
     BufferBindingType, BufferHandle, GraphicsFeatures, RhiError, RhiResult, ShaderStages,
+    validation::{
+        BoundBufferSizes, DynamicBinding, ensure_unique_bindings, validate_bind_group_layout,
+        validate_bind_group_shape, validate_buffer_binding, validate_sampler_binding,
+        validate_texture_binding,
+    },
 };
 use ash::vk;
 
 use super::{
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::resource_error,
     resources::{NativeBuffer, NativeSampler, NativeTextureView},
 };

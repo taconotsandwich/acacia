@@ -3,8 +3,8 @@ use std::ffi::CStr;
 use ash::vk;
 
 use super::{
-    enabled_surface_extensions, minimum_api_version, negotiate_instance_api_version,
-    PlatformSurfaceExtensions, VulkanInstance,
+    PlatformSurfaceExtensions, VulkanInstance, enabled_surface_extensions, minimum_api_version,
+    negotiate_instance_api_version,
 };
 
 fn extension(name: &CStr) -> vk::ExtensionProperties {

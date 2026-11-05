@@ -205,9 +205,11 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
                 device
                     .submit_with_present(submission(vec![render]), &[frame.token])
                     .unwrap();
-                assert!(device
-                    .submit(submission(vec![copy(&frame, readback)]))
-                    .is_err());
+                assert!(
+                    device
+                        .submit(submission(vec![copy(&frame, readback)]))
+                        .is_err()
+                );
             }
             1 => {
                 device.submit(submission(vec![render])).unwrap();
@@ -236,9 +238,11 @@ fn live_surface_renders_captures_presents_and_reuses_acquired_images() {
     device
         .discard_surface_frame(acquire(&device, surface))
         .unwrap();
-    assert!(device
-        .acquire_surface_frame(surface, Waker::noop())
-        .is_err());
+    assert!(
+        device
+            .acquire_surface_frame(surface, Waker::noop())
+            .is_err()
+    );
     device.configure_surface(surface, &configuration).unwrap();
     device
         .present_surface_frame(acquire(&device, surface))
