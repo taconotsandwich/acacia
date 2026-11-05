@@ -3,10 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{
-    build_bundle, host_target_platform, parse_clap, prepare_clap_args,
-    target_platform::TargetPlatform,
-};
+use acacia_dev_support::{parse_clap, prepare_clap_args};
+
+use crate::{build_bundle, host_target_platform, target_platform::TargetPlatform};
 
 mod layout;
 mod transaction;

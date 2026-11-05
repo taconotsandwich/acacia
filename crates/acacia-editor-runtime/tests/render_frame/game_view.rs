@@ -315,7 +315,7 @@ impl Parity {
         assert!(
             std::env::var_os(CHILD_PATH_VAR).is_some(),
             "{CHILD_PATH_VAR} is unset. Build the play child and name it:\n\
-             cargo run -p acacia-dev -- fixture play-child\n\
+             cargo run -p acacia-dev-fixtures -- fixture play-child\n\
              export {CHILD_PATH_VAR}=$PWD/target/acacia-dev/play-child-fixture/debug/acacia-play-child"
         );
         Some(Self {

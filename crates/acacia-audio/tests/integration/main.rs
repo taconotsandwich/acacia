@@ -11,6 +11,7 @@ use std::path::Path;
 use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
+mod audio_web_output;
 mod clock;
 mod discovery;
 mod effects;

@@ -1,6 +1,6 @@
 //! The bare-target std-surface guard.
 //!
-//! `acacia-dev`'s `isolation.engine-no-std-aarch64-check` step builds this
+//! The verifier's `isolation.engine-no-std-aarch64-check` step builds this
 //! crate for `aarch64-unknown-none` with `--no-default-features --features
 //! acacia-script-rs/plugin`, which is the standing proof that the linkme
 //! record slices link on bare metal. That step lives outside the unit suite

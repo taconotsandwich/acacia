@@ -101,7 +101,7 @@ formal-acceptance-summary:
 [metadata("id=formal.materialize-structure", "timeout=740", "host=unix-desktop")]
 formal-materialize-structure: formal-acceptance-summary
     rm -f target/acacia-dev/formal/validation-catalog.json target/acacia-dev/formal/completeness-inventory.json
-    cargo run -p acacia-dev -- formal-materialize
+    cargo run -p acacia-dev-formal -- formal-materialize
 
 # require complete formal evidence for release scope
 [group("quality"), group("unix-desktop")]

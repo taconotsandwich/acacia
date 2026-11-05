@@ -23,6 +23,10 @@ pub mod voice;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+/// The target rustflags an AudioWorklet build for the Web adds: atomics and
+/// one imported, shared memory that the page and the worklet both use.
+pub const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
+
 #[cfg(test)]
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;

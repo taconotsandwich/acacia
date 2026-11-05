@@ -272,6 +272,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
+ "acacia-browser-test-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
@@ -582,46 +583,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-dev"
+name = "acacia-dev-bench"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
- "acacia-asset",
- "acacia-audio",
- "acacia-browser-test-support",
- "acacia-build",
- "acacia-chrome-for-testing",
- "acacia-dev-bundle",
- "acacia-editor-cli",
- "acacia-engine-identity",
- "acacia-engine-packages",
- "acacia-file-lock",
- "acacia-fs",
+ "acacia-dev-support",
  "acacia-gpu",
- "acacia-import",
- "acacia-module-files",
  "acacia-project",
  "acacia-rhi",
  "acacia-shader",
- "acacia-ui-api",
- "acacia-ui-compiler",
- "acacia-ui-core",
- "acacia-ui-style",
- "acacia-validation",
- "cargo_metadata",
  "clap",
- "half",
- "libc",
- "roxmltree 0.21.1",
  "serde",
- "serde-saphyr",
  "serde_json",
- "sha2",
  "syn 2.0.118",
  "tempfile",
  "toml",
- "toml_edit",
- "wait-timeout",
 ]
 
 [[package]]
@@ -629,6 +604,7 @@ name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
  "acacia-build",
+ "acacia-dev-support",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-file-lock",
@@ -640,6 +616,143 @@ dependencies = [
  "clap",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-catalog"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-module-files",
+ "cargo_metadata",
+ "roxmltree 0.21.1",
+ "serde",
+ "serde_json",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "acacia-dev-check"
+version = "0.1.0"
+dependencies = [
+ "acacia-chrome-for-testing",
+ "acacia-dev-catalog",
+ "acacia-dev-support",
+ "acacia-engine-identity",
+ "acacia-engine-packages",
+ "acacia-file-lock",
+ "cargo_metadata",
+ "clap",
+ "roxmltree 0.21.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
+name = "acacia-dev-docs"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-dev-support",
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-ui-core",
+ "acacia-ui-style",
+ "acacia-video",
+ "cargo_metadata",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-fixtures"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "acacia-validation",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
+name = "acacia-dev-formal"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-catalog",
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-validation",
+ "clap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-inspect"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-dev-fixtures",
+ "acacia-dev-support",
+ "acacia-editor-cli",
+ "acacia-project",
+ "libc",
+ "tempfile",
+ "toml_edit",
+ "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-policy"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-catalog",
+ "acacia-dev-support",
+ "cargo_metadata",
+ "serde_json",
+ "syn 2.0.118",
+ "tempfile",
+]
+
+[[package]]
+name = "acacia-dev-probe"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio",
+ "acacia-chrome-for-testing",
+ "acacia-dev-support",
+ "acacia-gpu",
+ "serde_json",
+ "tempfile",
+ "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-support"
+version = "0.1.0"
+dependencies = [
+ "acacia-fs",
+ "cargo_metadata",
+ "clap",
+ "libc",
+ "serde",
+ "tempfile",
+ "toml",
+ "wait-timeout",
 ]
 
 [[package]]
@@ -1728,6 +1841,15 @@ dependencies = [
  "webpki-root-certs",
  "wiremock",
  "zstd",
+]
+
+[[package]]
+name = "acacia-ltc-table"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "half",
+ "sha2",
 ]
 
 [[package]]

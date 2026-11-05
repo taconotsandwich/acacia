@@ -20,13 +20,13 @@ fast-unsafe-budget:
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.complexity", "timeout=900", "host=unix-desktop")]
 fast-complexity:
-    cargo run -p acacia-dev -- check complexity
+    cargo run -p acacia-dev-check -- check complexity
 
 # wgpu external texture ban
 [group("fast"), group("general")]
 [metadata("id=fast.external-texture", "timeout=900")]
 fast-external-texture:
-    cargo run -p acacia-dev -- external-texture
+    cargo run -p acacia-dev-check -- external-texture
 
 # game CLI baseline clippy
 [group("fast"), group("general")]
@@ -46,13 +46,93 @@ fast-dev-cli-clippy:
 fast-editor-clippy:
     just clippy-editor
 
-# dev runner unit tests
+# capability probe and UI session unit tests
 [group("fast"), group("unix-desktop")]
-[metadata("id=fast.dev-tests", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[metadata("id=fast.dev-tests", "timeout=3600", "host=unix-desktop", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-probe
+
+# benchmark runner unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-bench", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-bench:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bench
+
+# step catalog and bin lane guard unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-catalog", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-catalog:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-catalog
+
+# gate and package check unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-check", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-check:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-check
+
+# API site generator unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-docs", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-docs:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-docs
+
+# fixture staging unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-fixtures", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-fixtures:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-fixtures
+
+# formal catalog and proof runner unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-formal", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-formal:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-formal
+
+# sample inspection unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-inspect:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-inspect
+
+# LTC table generator unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-ltc-table", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-ltc-table:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ltc-table
+
+# workspace policy tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-policy", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-policy:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-policy
+
+# dev tool support unit tests
+[group("fast"), group("unix-desktop")]
+[metadata("id=fast.dev-tests-support", "timeout=3600", "host=unix-desktop", "kind=libtest")]
+[env("RUST_TEST_THREADS", "1")]
+[env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
+fast-dev-tests-support:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-support
 
 # CLI help, version, and failure output contracts
 [group("fast"), group("general")]
@@ -274,7 +354,7 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 [metadata("id=fast.managed-package-contract", "timeout=900", "host=unix-desktop", "resource=dotnet-output")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
-    cargo run -p acacia-dev -- packages managed
+    cargo run -p acacia-dev-check -- packages managed
 
 # C# Editor tests
 [group("fast"), group("unix-desktop")]
@@ -316,7 +396,7 @@ fast-bindgen-consistency:
 [group("fast"), group("unix-desktop")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=unix-desktop")]
 fast-engine-package-sync:
-    cargo run -p acacia-dev -- packages sync --check
+    cargo run -p acacia-dev-check -- packages sync --check
 
 # coroutine behavior runtime tests
 [group("fast"), group("general")]

@@ -1,0 +1,348 @@
+# The step catalog crates/acacia-dev-policy/tests/integration/run_steps.rs runs. Steps
+# leave what they did in $RUN_STEPS_STATE.
+#
+# A step that must start its work within a short timeout has sh read its script
+# with [script("sh")]: just runs a shebang recipe by executing the file it has
+# just written, and the first exec of a new file can take seconds on a loaded
+# macOS host.
+
+mod nested "nested/steps.just"
+mod probe
+
+# Passes and keeps its token
+[group("all")]
+[group("basic")]
+[metadata("id=basic.pass", "timeout=30")]
+pass:
+    @printf '%s\n' "$ACACIA_VERIFY_PROCESS_TOKEN" > "$RUN_STEPS_STATE/token"
+
+# Fails with exit 3
+[group("basic")]
+[metadata("id=basic.fail", "timeout=30")]
+fail:
+    @echo failing
+    @exit 3
+
+# Needs a display this host lacks
+[group("all")]
+[group("gap")]
+[metadata("id=gap.missing", "timeout=30")]
+missing:
+    @echo "no display"
+    @exit 77
+
+# May go without its display
+[group("gap-optional")]
+[metadata("id=gap.optional", "timeout=30", "optional=true")]
+optional:
+    @echo "no display"
+    @exit 77
+
+# Outlives its timeout
+[group("slow")]
+[metadata("id=slow.sleep", "timeout=2")]
+[script("sh")]
+sleep:
+    sleep 60 &
+    echo $! > "$RUN_STEPS_STATE/child.pid"
+    echo $$ > "$RUN_STEPS_STATE/shell.pid"
+    wait
+
+# Runs no libtest test
+[group("empty")]
+[metadata("id=empty.libtest-none", "timeout=30", "kind=libtest")]
+libtest-none:
+    @echo "running 0 tests"
+    @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s"
+
+# Runs libtest tests in its second binary
+[group("empty")]
+[metadata("id=empty.libtest-some", "timeout=30", "kind=libtest")]
+libtest-some:
+    @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    @echo "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+
+# Runs no nextest test
+[group("empty")]
+[metadata("id=empty.nextest-none", "timeout=30", "kind=nextest")]
+nextest-none:
+    @echo "     Summary [   0.002s] 0 tests run: 0 passed, 723 skipped"
+
+# Runs a nextest test, in color
+[group("empty")]
+[metadata("id=empty.nextest-some", "timeout=30", "kind=nextest")]
+nextest-some:
+    @printf '\033[32;1m     Summary\033[0m [   0.022s] \033[1m1\033[0m test run: \033[1m1\033[0m \033[32;1mpassed\033[0m, \033[1m722\033[0m skipped\n'
+
+# Matches no dotnet test
+[group("empty")]
+[metadata("id=empty.dotnet-none", "timeout=30", "kind=dotnet")]
+dotnet-none:
+    @echo "No test matches the given testcase filter FullyQualifiedName~Missing in Tests.dll"
+
+# Runs dotnet tests with the detailed logger
+[group("empty")]
+[metadata("id=empty.dotnet-total", "timeout=30", "kind=dotnet")]
+dotnet-total:
+    @echo "Total tests: 3"
+    @echo "     Passed: 3"
+
+# Runs a dotnet test with the minimal logger
+[group("empty")]
+[metadata("id=empty.dotnet-some", "timeout=30", "kind=dotnet")]
+dotnet-some:
+    @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 81 ms - Tests.dll (net10.0)"
+
+# Skips a dotnet test with the detailed logger, which still exits 0
+[group("empty")]
+[metadata("id=empty.dotnet-skipped", "timeout=30", "kind=dotnet")]
+dotnet-skipped:
+    @echo "  Passed: Tests.Prints [1 ms]"
+    @echo "  Skipped Tests.Skipped [1 ms]"
+    @echo "Total tests: 2"
+    @echo "     Passed: 1"
+    @echo "    Skipped: 1"
+    @echo " Total time: 0.3133 Seconds"
+    @echo "     Passed: 2"
+
+# Skips a dotnet test with the minimal logger
+[group("empty")]
+[metadata("id=empty.dotnet-skipped-minimal", "timeout=30", "kind=dotnet")]
+dotnet-skipped-minimal:
+    @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     1, Total:     2, Duration: 81 ms - Tests.dll (net10.0)"
+
+# Fails before the next step
+[group("keep")]
+[metadata("id=keep.first", "timeout=30")]
+keep-first:
+    @exit 1
+
+# Runs after the failure
+[group("keep")]
+[metadata("id=keep.second", "timeout=30")]
+keep-second:
+    @touch "$RUN_STEPS_STATE/second"
+
+# Fails its consumer
+[metadata("id=blocked.producer", "timeout=30")]
+blocked-producer:
+    @exit 4
+
+# Needs the failing producer
+[group("blocked")]
+[metadata("id=blocked.consumer", "timeout=30")]
+blocked-consumer: blocked-producer
+    @touch "$RUN_STEPS_STATE/consumer"
+
+# Runs on Linux only
+[group("gates")]
+[metadata("id=gates.linux", "timeout=30", "host=linux")]
+gates-linux:
+
+# Runs on macOS only
+[group("gates")]
+[metadata("id=gates.macos", "timeout=30", "host=macos")]
+gates-macos:
+
+# Finds its widget
+[group("gates")]
+[metadata("id=gates.ready", "timeout=30", "probe=ready")]
+gates-ready:
+
+# Lacks its widget
+[group("gates")]
+[metadata("id=gates.missing", "timeout=30", "probe=ready,missing")]
+gates-missing:
+    @touch "$RUN_STEPS_STATE/missing"
+
+# Has a broken widget driver
+[group("gates")]
+[metadata("id=gates.broken", "timeout=30", "probe=broken")]
+gates-broken:
+
+# Shares a probe with the step after it
+[group("probes")]
+[metadata("id=probes.first", "timeout=30", "probe=counted")]
+probes-first:
+
+# Reuses the probe's result
+[group("probes")]
+[metadata("id=probes.second", "timeout=30", "probe=counted")]
+probes-second:
+
+# Shares an unavailable probe with the step after it
+[group("probes")]
+[metadata("id=probes.absent-first", "timeout=30", "probe=absent")]
+probes-absent-first:
+
+# Reuses the unavailable result
+[group("probes")]
+[metadata("id=probes.absent-second", "timeout=30", "probe=absent")]
+probes-absent-second:
+
+# Steps read from rows.jsonl
+[group("rows")]
+[metadata("rows=fixture")]
+rows:
+    @cat rows.jsonl
+
+# Waits until the runner is stopped
+[group("signal")]
+[metadata("id=signal.wait", "timeout=0")]
+signal-wait:
+    #!/bin/sh
+    sleep 60 &
+    echo $! > "$RUN_STEPS_STATE/signal.tmp"
+    mv "$RUN_STEPS_STATE/signal.tmp" "$RUN_STEPS_STATE/signal.pid"
+    wait
+
+# Waits beside it until the runner is stopped
+[group("signal")]
+[metadata("id=signal.beside", "timeout=60")]
+signal-beside:
+    #!/bin/sh
+    sleep 60 &
+    echo $! > "$RUN_STEPS_STATE/beside.tmp"
+    mv "$RUN_STEPS_STATE/beside.tmp" "$RUN_STEPS_STATE/beside.pid"
+    wait
+
+# Holds the lane until the step beside it has started
+[group("jobs")]
+[metadata("id=jobs.lane-first", "timeout=30", "resource=lane")]
+lane-first:
+    #!/bin/sh
+    touch "$RUN_STEPS_STATE/lane-first"
+    tries=0
+    until [ -e "$RUN_STEPS_STATE/beside" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -le 200 ] || { echo "nothing ran beside it"; exit 1; }
+        sleep 0.1
+    done
+    touch "$RUN_STEPS_STATE/lane-first.done"
+
+# Takes the lane once the first holder is done
+[group("jobs")]
+[metadata("id=jobs.lane-second", "timeout=30", "resource=lane")]
+lane-second:
+    @[ -e "$RUN_STEPS_STATE/lane-first.done" ] || { echo "ran beside lane-first"; exit 1; }
+
+# Runs beside the lane holder
+[group("jobs")]
+[metadata("id=jobs.beside", "timeout=30")]
+beside:
+    #!/bin/sh
+    touch "$RUN_STEPS_STATE/beside"
+    tries=0
+    until [ -e "$RUN_STEPS_STATE/lane-first" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -le 200 ] || { echo "the lane holder never started"; exit 1; }
+        sleep 0.1
+    done
+
+# Runs first, beside nothing exclusive
+[group("exclusive")]
+[metadata("id=exclusive.first", "timeout=30")]
+exclusive-first:
+    @echo "start first" >> "$RUN_STEPS_STATE/order"
+    @sleep 0.5
+    @echo "end first" >> "$RUN_STEPS_STATE/order"
+
+# Runs with nothing beside it
+[group("exclusive")]
+[metadata("id=exclusive.alone", "timeout=30", "exclusive=true")]
+exclusive-alone:
+    @echo "start alone" >> "$RUN_STEPS_STATE/order"
+    @sleep 0.3
+    @echo "end alone" >> "$RUN_STEPS_STATE/order"
+
+# Waits for the exclusive step before it
+[group("exclusive")]
+[metadata("id=exclusive.last", "timeout=30")]
+exclusive-last:
+    @echo "start last" >> "$RUN_STEPS_STATE/order"
+    @echo "end last" >> "$RUN_STEPS_STATE/order"
+
+# Outlives its timeout beside a child that outlives TERM
+[group("stubborn")]
+[metadata("id=stubborn.timeout", "timeout=5")]
+[script("sh")]
+stubborn-timeout:
+    sh stubborn.sh timeout &
+    wait
+
+# Waits beside a child that outlives TERM until the runner is stopped
+[group("stubborn")]
+[metadata("id=stubborn.wait", "timeout=60")]
+stubborn-wait:
+    #!/bin/sh
+    sh stubborn.sh wait &
+    wait
+
+# Stands for a build that holds cargo's lock for 14s after another step
+# starts waiting for it
+[group("lock")]
+[metadata("id=lock.holder", "timeout=60")]
+lock-holder:
+    #!/bin/sh
+    until [ -e "$RUN_STEPS_STATE/blocked" ]; do sleep 0.1; done
+    sleep 14
+    touch "$RUN_STEPS_STATE/released"
+
+# Waits for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.waiter", "timeout=10")]
+lock-waiter:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling waiter v0.1.0"
+    echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
+
+# Waits for cargo's lock, then works longer than its timeout
+[group("lock")]
+[metadata("id=lock.worker", "timeout=10")]
+lock-worker:
+    #!/bin/sh
+    echo "    Blocking waiting for file lock on build directory"
+    touch "$RUN_STEPS_STATE/blocked"
+    until [ -e "$RUN_STEPS_STATE/released" ]; do sleep 0.1; done
+    echo "   Compiling worker v0.1.0"
+    sleep 60
+
+# Fails after its probe waited for cargo's lock longer than its timeout
+[group("lock")]
+[metadata("id=lock.probed", "timeout=10", "probe=cargo")]
+lock-probed:
+    @exit 3
+
+# Fails on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.fail", "timeout=30", "probe=adapter")]
+adapter-fail:
+    @exit 3
+
+# Runs no test on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.empty", "timeout=30", "probe=adapter", "kind=libtest")]
+adapter-empty:
+    @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
+
+# Outlives its timeout on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.slow", "timeout=1", "probe=adapter")]
+adapter-slow:
+    @sleep 30
+
+# Passes on the fake GPU adapter
+[group("adapter")]
+[metadata("id=adapter.pass", "timeout=30", "probe=adapter")]
+adapter-pass:
+
+# Waits without a deadline
+[group("unlimited")]
+[metadata("id=unlimited.finish", "timeout=0", "probe=ready")]
+unlimited-finish:
+    #!/bin/sh
+    sleep 3
+    echo finished > "$RUN_STEPS_STATE/unlimited"

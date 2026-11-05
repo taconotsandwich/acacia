@@ -1,4 +1,4 @@
-# Tool pins for acacia-dev and the container images.
+# Tool pins for the dev tool crates and the container images.
 # Keep each entry a flat `key = "string"` line: the images read a key with one
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the

@@ -20,16 +20,16 @@ quality-input-controls-diagnostics:
 [group("quality"), group("unix-desktop")]
 [metadata("id=quality.toolchain-pins", "timeout=300", "host=unix-desktop")]
 quality-toolchain-pins:
-    cargo run -p acacia-dev -- check toolchain
+    cargo run -p acacia-dev-check -- check toolchain
 
 # workspace dependency boundary contract
 [group("quality"), group("unix-desktop")]
-[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin", "kind=nextest")]
+[metadata("id=quality.dependency-contract", "timeout=1200", "host=unix-desktop", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev --test integration -- dependency_contract::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [group("quality"), group("general")]
@@ -89,7 +89,7 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 [group("quality"), group("general")]
 [metadata("id=quality.mutation-score", "timeout=3600")]
 quality-mutation-score:
-    cargo run -p acacia-dev -- mutants render
+    cargo run -p acacia-dev-check -- mutants render
 
 # NativeAOT compile-and-link of the managed boundary
 [group("quality"), group("unix-desktop")]

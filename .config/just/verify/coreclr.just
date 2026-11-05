@@ -8,7 +8,7 @@ coreclr-input-injection-compile:
 [group("coreclr"), group("dogfood-runtime"), group("unix-desktop")]
 [metadata("id=coreclr.fixture-import-worker", "timeout=1200", "host=unix-desktop", "resource=dotnet-output")]
 coreclr-fixture-import-worker: import-fixture-worker
-    cargo run -p acacia-dev -- coreclr-import-fixture target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
+    cargo run -p acacia-dev-fixtures -- coreclr-import-fixture target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # editor Acacia.Engine build for the CoreCLR rows
 [group("coreclr"), group("dogfood-runtime"), group("unix-desktop")]

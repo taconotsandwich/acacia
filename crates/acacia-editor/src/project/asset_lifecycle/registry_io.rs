@@ -145,16 +145,17 @@ pub(crate) fn fixture_worker_executable() -> std::path::PathBuf {
         "no import fixture worker available.\n\
          ACACIA_IMPORT_FIXTURE_WORKER_PATH is unset and nothing is staged at {}.\n\
          Stage it with:\n\
-         cargo run -p acacia-dev -- fixture import-worker\n\
+         cargo run -p acacia-dev-fixtures -- fixture import-worker\n\
          `just check` stages it and sets the variable for every step that needs it.",
         staged.display()
     );
     staged
 }
 
-/// The path `acacia-dev` stages the fixture worker into, relative to the
-/// workspace root. Owned by `acacia_dev::import_artifacts::IMPORT_FIXTURE_WORKER`
-/// and repeated here because `acacia-dev` is a harness, not a dependency. If
+/// The path `acacia-dev-fixtures` stages the fixture worker into, relative to
+/// the workspace root. Owned by
+/// `acacia_dev_fixtures::import_artifacts::IMPORT_FIXTURE_WORKER` and repeated
+/// here because `acacia-dev-fixtures` is a harness, not a dependency. If
 /// the two drift, this fallback stops finding a file and the assertion above
 /// says exactly how to stage one -- it cannot start resolving something else.
 #[cfg(any(test, feature = "import-worker-fixtures"))]
