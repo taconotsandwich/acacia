@@ -386,6 +386,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "all(+authoring,+compute)",
             ),
             (
+                "acacia-shader-aot",
+                "integration",
+                "render_pass_scenes",
+                "+gpu-timings",
+            ),
+            (
                 "acacia-terrain",
                 "integration",
                 "directory_loader",

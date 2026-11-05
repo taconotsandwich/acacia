@@ -1,0 +1,478 @@
+//! The scenes the render pass benchmarks time. The integration test
+//! `render_pass_scenes` loads this file too, to check that each scene draws
+//! what its cases say they time.
+
+use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
+use std::sync::{Arc, OnceLock};
+
+use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_core::{Asset, AssetId};
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
+use acacia_loader::Handle;
+use acacia_material::{
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, DiffusionProfile, MaterialStore, PbrMaterial,
+};
+use acacia_mesh::primitives::cube_mesh;
+use acacia_render::camera::ExposureMode;
+use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
+use acacia_render::{
+    CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderPipeline, RenderTargetSettings,
+    ScreenSize,
+};
+use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use acacia_shader_aot::{build_shader_library, CrateRegistry, ShaderBackend};
+use acacia_tilemap::TilemapRenderPlugin;
+use glam::{Quat, Vec2, Vec3};
+
+pub(crate) const WIDTH: u32 = 1920;
+pub(crate) const HEIGHT: u32 = 1080;
+/// The subsurface scene's scatter distance in its first color channel.
+pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
+
+/// The front of the wall the lit scenes look at.
+const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
+
+/// The library the scenes draw with, compiled once per process.
+fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
+    static LIBRARY: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
+    let registries: [CrateRegistry; 9] = [
+        (
+            "acacia-material",
+            acacia_material::shader_registry::SHADER_VARIANT_SETS,
+        ),
+        (
+            "acacia-light3d",
+            acacia_light3d::shader_registry::VARIANT_SETS,
+        ),
+        (
+            "acacia-render3d",
+            acacia_render3d::shader_registry::VARIANT_SETS,
+        ),
+        (
+            "acacia-render",
+            acacia_render::shader_registry::VARIANT_SETS,
+        ),
+        (
+            "acacia-post",
+            acacia_post::shader_registry::SHARED_VARIANT_SETS,
+        ),
+        (
+            "acacia-post/post3d",
+            acacia_post::shader_registry::POST3D_VARIANT_SETS,
+        ),
+        ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
+        (
+            "acacia-render2d",
+            acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
+        ),
+        ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+    ];
+    let backend = match gpu.backend().id {
+        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
+        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        backend => panic!("unsupported render pass scene backend: {backend:?}"),
+    };
+    Arc::clone(
+        LIBRARY.get_or_init(|| Arc::new(build_shader_library(&registries, &[backend]).unwrap())),
+    )
+}
+
+fn loaded<T: Asset>(value: T) -> Handle<T> {
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(value);
+    handle
+}
+
+fn spawn_box(app: &mut App, material: PbrMaterial, transform: GlobalTransform3D) {
+    let id = MaterialId(AssetId::new());
+    app.world
+        .resource_mut::<MaterialStore>()
+        .insert(id, material);
+    let mesh = app.world.spawn();
+    app.world.add_component(
+        mesh,
+        MeshFilter3D {
+            mesh: loaded(cube_mesh()),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        mesh,
+        MeshRenderer3D {
+            material: id,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(mesh, transform);
+}
+
+/// A mixed 2D and 3D app drawing to `target` at one sample per pixel, with a
+/// Camera3D, which it returns, and no lights or meshes.
+fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins);
+    app.add_resource(ShaderVariantCache::new(shaders(gpu)));
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(acacia_render3d::RenderPlugin3D);
+    // After the render core inserts the default settings, before the plugins
+    // that build their pipelines at the sample count they name.
+    app.add_resource(RenderTargetSettings {
+        sample_count: 1,
+        ..Default::default()
+    });
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
+    app.add_plugin(acacia_material::UnlitPlugin);
+    app.add_plugin(acacia_material::LitPlugin);
+    app.add_plugin(acacia_material::PbrPlugin);
+    app.add_plugin(acacia_line::LinePlugin);
+    app.add_resource(ScreenSize {
+        width: WIDTH,
+        height: HEIGHT,
+    });
+    app.add_resource(PixelsPerUnit(1.0));
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+    app.add_plugin(TilemapRenderPlugin);
+    // A temporal resolve would add a pass no case times.
+    assert!(app
+        .world
+        .resource_mut::<RenderPipeline>()
+        .remove_feature("acacia::temporal_aa"));
+    app.add_plugin(InterleavedCamera2DPlugin);
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
+    let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(target);
+    let camera = app.world.spawn();
+    app.world.add_component(
+        camera,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color: [1.0, 0.0, 0.0, 1.0],
+            projection: Projection::Perspective {
+                fov_y: FRAC_PI_3,
+                aspect: 1.0,
+                near: 0.1,
+                far: 1000.0,
+            },
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(camera, GlobalTransform3D::default());
+    (app, camera)
+}
+
+fn white() -> PbrMaterial {
+    PbrMaterial {
+        base_color: [1.0; 4],
+        ..Default::default()
+    }
+}
+
+/// [`base_app`] looking at the white wall's [`FACE`] from 12 units in front.
+fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+    let (mut app, camera) = base_app(gpu, target);
+    spawn_box(
+        &mut app,
+        white(),
+        GlobalTransform3D {
+            position: Vec3::new(-16.0, 0.0, 10.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(32.0, 32.0, 1.0),
+        },
+    );
+    // An exposure a lamp of a few hundred lumens shows under.
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .exposure
+        .ev100 = 0.0;
+    *app.world
+        .get_component_mut::<GlobalTransform3D>(camera)
+        .unwrap() = GlobalTransform3D {
+        position: FACE + 12.0 * Vec3::Z,
+        rotation: Quat::from_rotation_y(PI),
+        scale: Vec3::ONE,
+    };
+    (app, camera)
+}
+
+fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
+    let model_layout = app
+        .world
+        .resource::<acacia_material::ShadowDepthPipelineRes>()
+        .model_bg_layout;
+    let shaders = app.world.resource::<ShaderVariantCache>().library().clone();
+    let mut buffers = app
+        .world
+        .remove_resource::<acacia_gpu::BufferStore>()
+        .unwrap();
+    let pipeline = acacia_material::ShadowDepthPipelineRes::new(
+        gpu,
+        &shaders,
+        &mut buffers,
+        &app.world.resource::<acacia_gpu::BindGroupStore>(),
+        model_layout,
+        &config,
+    )
+    .unwrap();
+    app.world
+        .insert_resource(acacia_light3d::shadow::ShadowUniformBuffer {
+            buffer: pipeline.shadow_uniform_buffer,
+        });
+    app.world.insert_resource(pipeline);
+    app.world.insert_resource(buffers);
+    app.world.insert_resource(config);
+}
+
+/// Apply an authored 3D renderer naming `path` and turning on `feature`.
+fn author(app: &mut App, path: i64, feature: &str) {
+    let config = PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset3D".into()),
+        rendering_path: Some(path),
+        isometric_angle: None,
+        features: vec![FeatureConfig {
+            id: feature.to_string(),
+            enabled: true,
+            settings: acacia_binary::Table::new(),
+        }],
+    };
+    apply_authored_pipeline(&mut app.world, &config).expect("the authored renderer applies");
+}
+
+/// The wall, a box in front of it and a directional light with four PCSS
+/// cascades, or with `contact` half-resolution contact shadows and no cascades.
+/// Returns the app and the light.
+pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
+    let (mut app, _) = wall_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    if contact {
+        app.add_plugin(AdvancedRenderingPlugin::with_config(
+            AdvancedRenderingConfig {
+                contact_shadows: Some(Default::default()),
+                ..Default::default()
+            },
+        ));
+    }
+    let distance = if contact { 0.2 } else { 4.0 };
+    let size = if contact { 0.2 } else { 2.0 };
+    spawn_box(
+        &mut app,
+        white(),
+        GlobalTransform3D {
+            position: FACE + Vec3::new(-distance, 0.0, distance),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(size),
+        },
+    );
+    let light = app.world.spawn();
+    app.world.add_component(
+        light,
+        DirectionalLight3D {
+            intensity: 2.0,
+            casts_shadows: !contact,
+            contact_shadows: contact,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        light,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
+            ..Default::default()
+        },
+    );
+    configure_shadows(
+        &mut app,
+        gpu,
+        ShadowConfig {
+            cascade_count: 4,
+            atlas_size: 2048,
+            max_distance: 100.0,
+            depth_bias: 0.0001,
+            filter: ShadowFilter::Pcss,
+            ..Default::default()
+        },
+    );
+    (app, light)
+}
+
+pub(crate) fn set_cascades(app: &mut App, light: Entity, enabled: bool) {
+    app.world
+        .get_component_mut::<DirectionalLight3D>(light)
+        .unwrap()
+        .casts_shadows = enabled;
+}
+
+/// The wall filling the view, lit deferred or `forward` by eight shadowless
+/// rect lights that all reach every pixel. Returns the app and the lights.
+pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity; 8]) {
+    let (mut app, camera) = wall_app(
+        gpu,
+        FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_debug_readback(),
+    );
+    if forward {
+        author(&mut app, 1, "acacia::light_clusters");
+    }
+    let aspect = WIDTH as f32 / HEIGHT as f32;
+    app.world
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .projection = Projection::Perspective {
+        fov_y: FRAC_PI_3,
+        aspect,
+        near: 0.1,
+        far: 1000.0,
+    };
+    let half_height = 12.0 * (FRAC_PI_3 * 0.5).tan();
+    let half_width = half_height * aspect;
+    assert!(
+        half_width < 16.0 && half_height < 16.0,
+        "the PBR wall must fill the view"
+    );
+    let corners = [
+        Vec3::new(-half_width, -half_height, 0.0),
+        Vec3::new(half_width, -half_height, 0.0),
+        Vec3::new(-half_width, half_height, 0.0),
+        Vec3::new(half_width, half_height, 0.0),
+    ];
+    let lights = std::array::from_fn(|index| {
+        let light = RectLight {
+            intensity: 800.0,
+            size: Vec2::new(2.0, 1.0),
+            casts_shadows: false,
+            contact_shadows: false,
+            ..Default::default()
+        };
+        let transform = GlobalTransform3D {
+            position: FACE
+                + Vec3::new(
+                    index as f32 % 4.0 - 1.5,
+                    (index / 4) as f32 * 1.5 - 0.75,
+                    6.0,
+                ),
+            rotation: Quat::from_rotation_y(PI),
+            ..Default::default()
+        };
+        // The sphere and emitter half-space are convex; their four corners
+        // enclose every point of the planar receiver in this camera's view.
+        for corner in corners {
+            let delta = FACE + corner - transform.position;
+            assert!(delta.length() < light.range());
+            assert!(delta.dot(transform.rotation * Vec3::Z) > 0.0);
+        }
+        let entity = app.world.spawn();
+        app.world.add_component(entity, light);
+        app.world.add_component(entity, transform);
+        entity
+    });
+    (app, lights)
+}
+
+pub(crate) fn set_rect_lights(app: &mut App, lights: [Entity; 8], enabled: bool) {
+    for light in lights {
+        assert!(app.world.set_component_enabled::<RectLight>(light, enabled));
+    }
+}
+
+/// A strip of subsurface scattering covering 30 percent of the view, lit by one
+/// shadowless directional light on the deferred path.
+pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
+    let (mut app, camera) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    spawn_box(
+        &mut app,
+        PbrMaterial {
+            base_color: [0.5, 0.5, 0.5, 1.0],
+            metallic: 0.0,
+            roughness: 1.0,
+            diffusion_profile: Some(loaded(DiffusionProfile {
+                scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                scatter_distance: SCATTER_DISTANCE,
+                ..Default::default()
+            })),
+            subsurface_mask: 1.0,
+            ..Default::default()
+        },
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 4.0),
+            // Orthographic width is 32/9 m: this strip spans exactly 576 pixels.
+            scale: Vec3::new(16.0 / 15.0, 4.0, 2.0),
+            ..Default::default()
+        },
+    );
+    let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+    view.projection = Projection::Orthographic {
+        left: -16.0 / 9.0,
+        right: 16.0 / 9.0,
+        bottom: -1.0,
+        top: 1.0,
+        near: 0.1,
+        far: 10.0,
+    };
+    view.exposure.mode = Some(ExposureMode::Fixed);
+    view.exposure.ev100 = 11.0;
+    view.clear_color = [0.0, 0.0, 0.0, 1.0];
+    let light = app.world.spawn();
+    app.world.add_component(
+        light,
+        DirectionalLight3D {
+            intensity: 10_000.0,
+            casts_shadows: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(light, GlobalTransform3D::default());
+    author(&mut app, 2, "acacia::subsurface");
+    app
+}
+
+pub(crate) fn set_subsurface(app: &mut App, enabled: bool) {
+    assert!(app
+        .world
+        .resource_mut::<RenderPipeline>()
+        .set_feature_enabled("acacia::subsurface", enabled));
+}
+
+/// Time the app's GPU passes from its next frame on.
+pub(crate) fn start_timing(app: &mut App, gpu: &GpuDevice) {
+    app.world
+        .insert_resource(GpuProfiler::new(gpu).expect("GPU timestamps required for timing"));
+}
+
+/// Render one frame. Returns its passes and the microseconds each took the GPU.
+pub(crate) fn frame_passes(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
+    app.run_frame(FrameExecution::UpdateAndRender);
+    gpu.poll_wait().expect("frame submission completes");
+    let frames = app
+        .world
+        .resource_mut::<GpuProfiler>()
+        .resolve(gpu)
+        .unwrap();
+    assert!(
+        !frames.is_empty(),
+        "the output must produce GPU timestamp results"
+    );
+    frames
+        .into_iter()
+        .flat_map(|frame| frame.passes)
+        .map(|pass| (pass.name, pass.duration_us))
+        .collect()
+}
+
+/// The microseconds of `passes` that `selects` names.
+pub(crate) fn pass_time(passes: &[(String, f64)], selects: impl Fn(&str) -> bool) -> f64 {
+    passes
+        .iter()
+        .filter(|(name, _)| selects(name))
+        .map(|(_, us)| us)
+        .sum()
+}

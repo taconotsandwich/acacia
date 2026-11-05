@@ -64,6 +64,12 @@ formal-reachability-terrain-hot-paths:
 formal-reachability-tilemap-collision-regeneration:
     cargo check -p acacia-tilemap --bench collision_regeneration --no-default-features --features physics-2d
 
+# compile the reviewed render pass cost benchmark configuration
+[group("quality"), group("general")]
+[metadata("id=formal.reachability.render-pass-costs", "timeout=740")]
+formal-reachability-render-pass-costs:
+    cargo check --locked -p acacia-shader-aot --bench render_pass_costs --features gpu-timings
+
 # compile the reviewed bare boot linkcheck entry configuration
 [group("quality"), group("general")]
 [metadata("id=formal.reachability.boot-linkcheck-bare", "timeout=740")]

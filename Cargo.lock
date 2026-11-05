@@ -2672,6 +2672,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -2708,6 +2709,7 @@ dependencies = [
  "acacia-window",
  "acacia-zone",
  "bytemuck",
+ "criterion",
  "glam 0.33.7",
  "half",
  "naga",

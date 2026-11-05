@@ -123,6 +123,29 @@ cases = [
 ]
 
 [[targets]]
+id = "render-pass-costs"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-shader-aot"
+bench = "render_pass_costs"
+features = ["gpu-timings"]
+samples = ["sample-3d-minimal"]
+capabilities = ["gpu"]
+cases = [
+  "render-pass.directional-pcss.cascade-maps",
+  "render-pass.directional-pcss.lighting",
+  "render-pass.directional-pcss.lighting-unshadowed",
+  "render-pass.contact-shadows.compute",
+  "render-pass.rect-lights.deferred",
+  "render-pass.rect-lights.deferred-baseline",
+  "render-pass.rect-lights.forward",
+  "render-pass.rect-lights.forward-baseline",
+  "render-pass.subsurface.gather",
+  "render-pass.subsurface.lighting",
+  "render-pass.subsurface.lighting-baseline",
+]
+
+[[targets]]
 id = "render3d-frame-preparation"
 owner = "core"
 runner = "cargo-criterion"
@@ -306,13 +329,13 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 128
+expected_count = 139
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 62
-targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render3d-frame-preparation", "package-resolver"]
+expected_count = 73
+targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render-pass-costs", "render3d-frame-preparation", "package-resolver"]
 
 [[sets]]
 id = "network"

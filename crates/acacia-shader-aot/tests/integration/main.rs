@@ -15,6 +15,8 @@ mod render2d_camera_jobs;
 mod render2d_frame;
 mod render3d_bindings;
 mod render3d_lights;
+#[cfg(feature = "gpu-timings")]
+mod render_pass_scenes;
 mod runtime_graph;
 mod static_instances;
 mod temporal_aa;
