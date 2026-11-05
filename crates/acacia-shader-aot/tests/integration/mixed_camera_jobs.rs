@@ -1,5 +1,4 @@
 use std::f32::consts::{FRAC_PI_3, PI};
-use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
