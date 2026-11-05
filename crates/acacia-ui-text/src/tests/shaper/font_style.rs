@@ -37,9 +37,11 @@ fn a_slant_no_face_is_drawn_in_is_marked_for_synthesis() {
     }
 
     let upright = shape_slanted(&mut fs, "abc", FontStyle::Normal);
-    assert!(flags(&upright)
-        .iter()
-        .all(|flags| !flags.contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC)));
+    assert!(
+        flags(&upright)
+            .iter()
+            .all(|flags| !flags.contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC))
+    );
 }
 
 /// A synthesized slant is a different bitmap of the same glyph at the same

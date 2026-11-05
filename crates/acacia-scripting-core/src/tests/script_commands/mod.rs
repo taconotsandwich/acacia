@@ -3,9 +3,9 @@ use super::*;
 use crate::types::FfiLight2D;
 #[cfg(feature = "dimension-3d")]
 use crate::types::{FfiLight, FfiRigidbody3D};
+use acacia_ecs::World;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_ecs::World;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 #[cfg(feature = "dimension-3d")]

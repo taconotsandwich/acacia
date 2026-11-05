@@ -18,8 +18,9 @@
 use crate::TextAffinity;
 
 use super::{
-    apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary, ClipboardAction,
-    TextEditHistory, TextEditKeys, TextEditKind, TextEditSnapshot, TextFieldPolicy, TextSelection,
+    ClipboardAction, TextEditHistory, TextEditKeys, TextEditKind, TextEditSnapshot,
+    TextFieldPolicy, TextSelection, apply_clipboard_action, apply_text_edit,
+    clamp_grapheme_boundary,
 };
 
 /// The uncommitted text an input method is composing into a field.

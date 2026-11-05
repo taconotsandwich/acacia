@@ -2,13 +2,13 @@ use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{
-    hierarchy::{Parent, SetParentError},
     Resource, World,
+    hierarchy::{Parent, SetParentError},
 };
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::{with_world, with_world_mut};
-use crate::script_commands::{push_command, CoreCommand};
+use crate::script_commands::{CoreCommand, push_command};
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
 
@@ -39,12 +39,9 @@ pub fn read_resource_optional<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Option
 }
 
 pub fn read_resource_or_default<R: Resource + Default, T>(f: impl FnOnce(&R) -> T) -> Option<T> {
-    with_world(|world| {
-        if let Some(resource) = world.get_resource::<R>() {
-            f(&resource)
-        } else {
-            f(&R::default())
-        }
+    with_world(|world| match world.get_resource::<R>() {
+        Some(resource) => f(&resource),
+        _ => f(&R::default()),
     })
 }
 

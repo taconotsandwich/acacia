@@ -1,7 +1,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_style::{parse_stylesheet_with_diagnostics, Stylesheet};
+use acacia_ui_style::{Stylesheet, parse_stylesheet_with_diagnostics};
 
 /// A parsed external stylesheet, loaded from a `.css` file referenced by a
 /// `<link rel="stylesheet" href="...">` tag.

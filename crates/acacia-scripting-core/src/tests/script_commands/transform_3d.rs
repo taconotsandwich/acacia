@@ -152,9 +152,11 @@ fn flush_set_parent_rejects_cycle() {
     });
     flush_core_commands(&mut world);
 
-    assert!(world
-        .get_component::<acacia_ecs::hierarchy::Parent>(root)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(root)
+            .is_none()
+    );
     assert_eq!(
         world
             .get_component::<acacia_ecs::hierarchy::Parent>(child)

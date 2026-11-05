@@ -1,5 +1,5 @@
 use super::*;
-use cosmic_text::{fontdb, CacheKeyFlags};
+use cosmic_text::{CacheKeyFlags, fontdb};
 
 /// A glyph whose cluster stands for `start..end` of the source text.
 fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> ShapedGlyph {

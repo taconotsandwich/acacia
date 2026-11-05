@@ -1,14 +1,14 @@
 use acacia_core::AssetId;
 use acacia_graph::{
-    descriptor, DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver,
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
-    GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphTargetProfile,
-    GraphValue, GraphVariable, NodeId, PortCapacity, PortDirection, PortId, VariableId,
-    VariableScope,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
+    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge,
+    GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphTargetProfile, GraphValue,
+    GraphVariable, NodeId, PortCapacity, PortDirection, PortId, VariableId, VariableScope,
+    descriptor,
 };
 use acacia_shader::{
-    shader_graph_domain, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys,
-    SHADER_GRAPH_DOMAIN_VERSION,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys,
+    shader_graph_domain,
 };
 
 struct Resolver;
@@ -195,9 +195,11 @@ fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
     assert!(wgsl.contains("Tint: vec4<f32>"));
     assert!(wgsl.contains("fn fs_main"));
     assert!(!output.debug_symbols.is_empty());
-    assert!(sample.graph.nodes.iter().all(|node| output
-        .debug_symbols
-        .contains_key(&GraphElementId::Node(node.id))));
+    assert!(sample.graph.nodes.iter().all(|node| {
+        output
+            .debug_symbols
+            .contains_key(&GraphElementId::Node(node.id))
+    }));
     assert!(diagnostics.is_empty());
 }
 

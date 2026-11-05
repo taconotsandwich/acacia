@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::sync::Mutex;
 
 use crate::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
-use crate::script_packet::{PacketHeader, PACKET_FLAG_RESPONSE};
+use crate::script_packet::{PACKET_FLAG_RESPONSE, PacketHeader};
 
 use super::*;
 

@@ -53,7 +53,7 @@ mod driver {
     use acacia_app::app::App;
     use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
-    use super::{TimeResource, SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET};
+    use super::{SCRIPT_FIXED_TIME_SET, SCRIPT_TIME_SET, TimeResource};
     use crate::schedule_sets::{
         NATIVE_SCRIPTS_DECLARED_FIXED_SET, NATIVE_SCRIPTS_FIXED_UPDATE_SET,
     };

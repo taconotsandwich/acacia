@@ -4,8 +4,8 @@ use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
 
 use super::support::TestCatalog;
 use crate::assets::{
-    asset_path, dependency_at, dependency_count, dependent_at, dependent_count, resident_count,
-    type_name_for_id, AssetOpError,
+    AssetOpError, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
+    resident_count, type_name_for_id,
 };
 
 #[test]

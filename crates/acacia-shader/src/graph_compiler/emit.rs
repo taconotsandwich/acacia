@@ -12,11 +12,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
+use crate::graph_compiler::CompileError;
 use crate::graph_compiler::helpers::builtin_helper;
 use crate::graph_compiler::ir::{GraphIR, MasterType, NodeIR, NodeId, PortType};
-use crate::graph_compiler::layout::{compute_layout, GraphMaterialLayout, TextureDim};
+use crate::graph_compiler::layout::{GraphMaterialLayout, TextureDim, compute_layout};
 use crate::graph_compiler::types::{coerce_expr, unify};
-use crate::graph_compiler::CompileError;
 
 use PortType::*;
 

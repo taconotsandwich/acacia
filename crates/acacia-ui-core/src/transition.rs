@@ -11,10 +11,10 @@
 
 use std::collections::HashMap;
 
+use acacia_ui_style::ComputedStyle;
 use acacia_ui_style::animation::ease;
 use acacia_ui_style::property::registry::{self, UiPropertyDescriptor};
 use acacia_ui_style::transition::transition_for;
-use acacia_ui_style::ComputedStyle;
 
 pub use acacia_ui_style::animation::{AnimatableValue, Segment};
 

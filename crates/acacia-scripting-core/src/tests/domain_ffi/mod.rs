@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    no_mangle_exports_in_source, unregistered_domain_ffi_exports, DomainFfiExports, DomainFfiSymbol,
+    DomainFfiExports, DomainFfiSymbol, no_mangle_exports_in_source, unregistered_domain_ffi_exports,
 };
 
 // Stand-ins for a domain crate's exports. Deliberately not `#[unsafe(no_mangle)]`:
@@ -149,9 +149,11 @@ fn a_crate_scan_reports_nothing_when_the_table_registers_every_export() {
         .map(|name| DomainFfiSymbol::new(String::leak(name.clone()), || 0))
         .collect::<Vec<_>>();
     let complete = DomainFfiExports::new("complete", Vec::leak(symbols));
-    assert!(unregistered_domain_ffi_exports(&sources, &complete)
-        .expect("scripting-core sources are readable")
-        .is_empty());
+    assert!(
+        unregistered_domain_ffi_exports(&sources, &complete)
+            .expect("scripting-core sources are readable")
+            .is_empty()
+    );
 }
 
 #[test]

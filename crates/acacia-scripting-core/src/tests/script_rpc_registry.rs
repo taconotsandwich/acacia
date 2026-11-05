@@ -127,9 +127,11 @@ fn network_contract_rejects_missing_zero_and_duplicate_ids_without_mutation() {
         .unwrap();
     let revision = types.active_revision();
     for (script, contract) in [(1, 0), (2, u64::MAX), (3, u64::MAX - 1)] {
-        assert!(types
-            .register_network_contract(ScriptTypeId(script), contract)
-            .is_err());
+        assert!(
+            types
+                .register_network_contract(ScriptTypeId(script), contract)
+                .is_err()
+        );
     }
     assert_eq!(types.active_revision(), revision);
     assert_eq!(types.get(ScriptTypeId(2)).unwrap().network_type_id, 2);

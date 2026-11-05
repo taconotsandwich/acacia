@@ -1,6 +1,6 @@
 use super::*;
 use crate::WindowInputFrames;
-use crate::{WindowMouseButton, WindowPointerId, PRIMARY_WINDOW_ID};
+use crate::{PRIMARY_WINDOW_ID, WindowMouseButton, WindowPointerId};
 use acacia_input::injection::PendingInput;
 
 #[test]
@@ -51,11 +51,13 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
         frame.pointer(WindowPointerId::MOUSE).unwrap().motion(),
         [0.0, 0.0]
     );
-    assert!(frame
-        .pointer(WindowPointerId::MOUSE)
-        .unwrap()
-        .transitions()
-        .is_empty());
+    assert!(
+        frame
+            .pointer(WindowPointerId::MOUSE)
+            .unwrap()
+            .transitions()
+            .is_empty()
+    );
     assert_eq!(frame.cursor_position(), Some([25.0, 40.0]));
 }
 

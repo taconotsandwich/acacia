@@ -8,13 +8,13 @@ pub mod transition;
 pub use acacia_ui_style::PseudoState;
 pub use animation::{ActiveAnimations, AnimationState};
 pub use authoring::{
+    CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION, UiAuthoredElementRole,
     authored_element_is_void, authored_element_role, core_authoring_fragment,
-    UiAuthoredElementRole, CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION,
 };
 pub use compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument,
-    CompiledUiDocumentError, CompiledUiDocumentLoader, CompiledUiDocumentParts,
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledBindingTarget,
+    CompiledItemSource, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentLoader,
+    CompiledUiDocumentParts,
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use dom::{DomNode, DomNodeKind, DomTree};

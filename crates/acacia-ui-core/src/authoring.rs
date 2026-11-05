@@ -6,7 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringFragment};
 
 use crate::compiled::CompiledBindingTarget;
 

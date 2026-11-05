@@ -6,7 +6,7 @@
 //! before and after a font crate update to see whether the update moves any.
 
 use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey};
-use cosmic_text::fontdb::{Weight, ID};
+use cosmic_text::fontdb::{ID, Weight};
 use cosmic_text::{CacheKey, CacheKeyFlags};
 
 /// The faces the crate's tests read, beside the embedded one `FontSystem::new`

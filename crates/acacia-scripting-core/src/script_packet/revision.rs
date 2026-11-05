@@ -17,11 +17,7 @@ impl Revision {
     pub const FIRST: Self = Self(1);
 
     pub const fn new(value: u64) -> Option<Self> {
-        if value == 0 {
-            None
-        } else {
-            Some(Self(value))
-        }
+        if value == 0 { None } else { Some(Self(value)) }
     }
 
     pub const fn get(self) -> u64 {

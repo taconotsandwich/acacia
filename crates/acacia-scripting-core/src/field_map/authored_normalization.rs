@@ -1,8 +1,8 @@
 //! Canonical dotted-path normalization for one authored script-field layer.
 
-use super::dynamic_field::{is_null_value, DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD};
+use super::dynamic_field::{DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD, is_null_value};
 use super::types::{
-    AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, DYNAMIC_TAG_AGGREGATE,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
 };
 
 /// Rewrite every recognized canonical path in one authored layer to its flat form.

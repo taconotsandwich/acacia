@@ -1,12 +1,12 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 
+use crate::ScriptReferenceTable;
 use crate::managed_dispatch::{
     advance_reference_retirement_epoch, dispatch_reference_retirements,
     has_managed_dispatch_callback,
 };
 use crate::script_packet::RetirementIdentity;
-use crate::ScriptReferenceTable;
 use acacia_ecs::IncludeInactive;
 
 pub fn fire_entity_reference_teardown(

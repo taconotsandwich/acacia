@@ -54,9 +54,11 @@ fn multi_variant_set_passes() {
     let plain = &variants[0];
     assert_eq!(plain.set_name, "lit");
     assert!(plain.defines.is_empty());
-    assert!(plain
-        .wgsl
-        .contains("return vec4<f32>(1.0, 0.5, 0.25, 1.0);"));
+    assert!(
+        plain
+            .wgsl
+            .contains("return vec4<f32>(1.0, 0.5, 0.25, 1.0);")
+    );
     assert!(!plain.wgsl.contains("luminance(vec3<f32>"));
 
     let gray = &variants[1];

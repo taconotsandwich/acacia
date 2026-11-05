@@ -3,8 +3,8 @@
 //! matching value type. Out-of-range offsets are skipped.
 
 use super::types::{
-    u64_to_value, value_to_u64, FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    FIELD_TAG_REFERENCE_RID, FieldEntry, MAX_REFERENCE_RID, u64_to_value, value_to_u64,
 };
 
 /// Serialize a field blob to a value table using field metadata.

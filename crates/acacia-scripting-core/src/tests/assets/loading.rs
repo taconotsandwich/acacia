@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
 
-use crate::assets::{load_by_id, load_by_key, reload_from_bytes, AssetOpError};
+use crate::assets::{AssetOpError, load_by_id, load_by_key, reload_from_bytes};
 
 #[test]
 fn asset_reload_ref_updates_loaded_asset() {

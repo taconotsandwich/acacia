@@ -1,6 +1,6 @@
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringObligation};
 
-use crate::authoring::{core_authoring_fragment, CORE_AUTHORING_OWNER};
+use crate::authoring::{CORE_AUTHORING_OWNER, core_authoring_fragment};
 use crate::compiled::CompiledBindingTarget;
 
 fn names(kind: UiAuthoringEntryKind) -> Vec<String> {

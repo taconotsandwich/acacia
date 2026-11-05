@@ -56,9 +56,7 @@ pub enum CompiledUiDocumentError {
     CollectionFieldOutOfRange { id: u32 },
     #[error("compiled ui document: the collection field '{name}' is declared twice")]
     DuplicateCollectionField { name: String },
-    #[error(
-        "compiled ui document: collection field '{name}' is not the identity its name derives"
-    )]
+    #[error("compiled ui document: collection field '{name}' is not the identity its name derives")]
     CollectionFieldNotDerived { name: String },
     #[error("compiled ui document: collection '{name}' is not the identity its name derives")]
     CollectionNotDerived { name: String },

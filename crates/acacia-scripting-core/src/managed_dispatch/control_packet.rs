@@ -1,11 +1,11 @@
 use crate::script_packet::{
     DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D,
     DispatchContactPoint3D, DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry,
-    Opcode, PacketBuilder, PacketView, RetirementIdentity, WireRange, WireRecord,
-    PACKET_HEADER_BYTES,
+    Opcode, PACKET_HEADER_BYTES, PacketBuilder, PacketView, RetirementIdentity, WireRange,
+    WireRecord,
 };
 
-use super::{align8, DispatchCollisionBatchEntry, DispatchControlBatch, ManagedDispatchState};
+use super::{DispatchCollisionBatchEntry, DispatchControlBatch, ManagedDispatchState, align8};
 
 pub(super) fn encode_request(
     state: &mut ManagedDispatchState,

@@ -1,6 +1,6 @@
 use acacia_core::{Asset, AssetId};
-use acacia_loader::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::Text;
+use acacia_loader::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 
 /// A catalog assembled entry by entry, so a test can state exactly the shape it
 /// wants without going through an authored file.

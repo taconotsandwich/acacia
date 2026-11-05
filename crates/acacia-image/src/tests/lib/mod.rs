@@ -223,9 +223,10 @@ fn image_loader_rejects_unsupported_atex_version() {
     let err = ImageLoader
         .load(&bytes, &mut ctx)
         .expect_err("unsupported ATEX versions must be rejected");
-    assert!(err
-        .to_string()
-        .contains(&format!("unsupported ATEX version {UNSUPPORTED_VERSION}")));
+    assert!(
+        err.to_string()
+            .contains(&format!("unsupported ATEX version {UNSUPPORTED_VERSION}"))
+    );
 }
 
 /// A packed catalog keys an importer's primary output by the *source* file

@@ -16,9 +16,9 @@ use crate::dispatch::ScriptDispatcher;
 use crate::script_mutation::advance_or_join_script_storage_mutation_publication;
 use crate::script_packet::{
     DispatchAttachmentEntry, DispatchContactPoint2D, DispatchContactPoint3D,
-    DispatchLifecycleEntry, DispatchTriggerEntry, RetirementIdentity, RevisionExhausted,
-    ScriptDispatchControl, WireRecord, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES,
-    PACKET_HEADER_BYTES,
+    DispatchLifecycleEntry, DispatchTriggerEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
+    MAX_TEXT_BYTES, PACKET_HEADER_BYTES, RetirementIdentity, RevisionExhausted,
+    ScriptDispatchControl, WireRecord,
 };
 
 pub use control::{

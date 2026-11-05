@@ -1,8 +1,8 @@
-use crate::{WindowCommand, WindowState, PRIMARY_WINDOW_ID};
+use crate::{PRIMARY_WINDOW_ID, WindowCommand, WindowState};
 use acacia_app::{App, CursorLockMode};
 use acacia_ecs::Phase;
-use acacia_input::provider::PendingInputProviders;
 use acacia_input::InputResource;
+use acacia_input::provider::PendingInputProviders;
 
 #[test]
 fn window_cursor_report_reaches_raw_mouse_on_the_next_poll() {

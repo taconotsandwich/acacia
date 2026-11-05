@@ -150,11 +150,7 @@ impl FfiBool {
 
 impl From<bool> for FfiBool {
     fn from(v: bool) -> Self {
-        if v {
-            FfiBool::TRUE
-        } else {
-            FfiBool::FALSE
-        }
+        if v { FfiBool::TRUE } else { FfiBool::FALSE }
     }
 }
 

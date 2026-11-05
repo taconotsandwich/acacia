@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId, WindowMouseButton,
-    PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowEvent, WindowEventKind, WindowId,
+    WindowMouseButton,
 };
 
 mod leave_and_wheel;
@@ -257,10 +257,12 @@ fn a_new_frame_drops_edges_and_accumulations_but_keeps_held_state() {
     assert!(transitions(frame).is_empty());
     assert!(button_edges(frame, WindowPointerId::MOUSE).is_empty());
     assert_eq!(frame.wheel(), [0.0, 0.0]);
-    assert!(!frame
-        .pointer(WindowPointerId::MOUSE)
-        .expect("mouse")
-        .moved());
+    assert!(
+        !frame
+            .pointer(WindowPointerId::MOUSE)
+            .expect("mouse")
+            .moved()
+    );
 
     assert_eq!(frame.cursor_position(), Some([8.0, 9.0]));
     assert!(frame.buttons().contains(WindowMouseButton::Left));

@@ -10,8 +10,8 @@
 
 use std::collections::HashSet;
 
-use crate::graph_compiler::ir::{GraphIR, NodeKind};
 use crate::graph_compiler::CompileError;
+use crate::graph_compiler::ir::{GraphIR, NodeKind};
 
 /// Run all structural checks and return every error found (empty == valid).
 pub fn validate_structure(graph: &GraphIR) -> Vec<CompileError> {

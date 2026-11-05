@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::field_map::{
-    build_hash_collection_index, validate_standalone, DictionaryUpsertOutcome, HashCollectionError,
-    HashCollectionIndex, HashCollectionSpec,
+    DictionaryUpsertOutcome, HashCollectionError, HashCollectionIndex, HashCollectionSpec,
+    build_hash_collection_index, validate_standalone,
 };
 
 /// Process-monotonic source of per-field change stamps. Every

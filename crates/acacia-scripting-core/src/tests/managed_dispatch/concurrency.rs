@@ -3,7 +3,7 @@ use std::sync::{Arc, Barrier};
 use acacia_ecs::World;
 
 use super::super::*;
-use super::support::{concurrent_dispatch, phase_entry, world, CAPTURE, CONCURRENT_EPOCHS};
+use super::support::{CAPTURE, CONCURRENT_EPOCHS, concurrent_dispatch, phase_entry, world};
 use crate::dispatch::ScriptDispatcher;
 use crate::script_packet::{ScriptDispatchPhase, ScriptStorageEpoch};
 

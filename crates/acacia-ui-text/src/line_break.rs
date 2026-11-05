@@ -1,5 +1,5 @@
 use acacia_ui_style::{OverflowWrap, WhiteSpace, WordBreak};
-use unicode_linebreak::{break_property, linebreaks, BreakClass, BreakOpportunity};
+use unicode_linebreak::{BreakClass, BreakOpportunity, break_property, linebreaks};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 

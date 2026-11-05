@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
-use crate::script_commands::{is_deferred, CoreCommand};
+use crate::script_commands::{CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
 

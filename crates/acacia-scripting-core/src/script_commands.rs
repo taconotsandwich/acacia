@@ -17,8 +17,8 @@ use crate::status::StatusCode;
 
 #[path = "script_commands/command_status.rs"]
 mod command_status;
-use command_status::record_command_failure;
 pub use command_status::CommandStatusScope;
+use command_status::record_command_failure;
 #[cfg(feature = "managed")]
 #[path = "script_commands/overlays.rs"]
 mod overlays;

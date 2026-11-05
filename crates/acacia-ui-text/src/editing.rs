@@ -12,11 +12,11 @@ use variant::{accepted_input, line_end, line_start, vertical_offset};
 pub use variant::{mask_text, masked_offset, numeric_draft, unmasked_offset};
 
 pub use clipboard::{
-    accepted_paste, apply_clipboard_action, ClipboardAction, ClipboardEdit, TextFieldPolicy,
-    TextInputFilter,
+    ClipboardAction, ClipboardEdit, TextFieldPolicy, TextInputFilter, accepted_paste,
+    apply_clipboard_action,
 };
 pub use field::{HistoryStep, TextComposition, TextFieldChange, TextFieldOp, TextFieldState};
-pub use history::{TextEditHistory, TextEditKind, TextEditSnapshot, TEXT_UNDO_DEPTH};
+pub use history::{TEXT_UNDO_DEPTH, TextEditHistory, TextEditKind, TextEditSnapshot};
 pub use selection::TextSelection;
 
 use words::{next_word_end, previous_word_start};

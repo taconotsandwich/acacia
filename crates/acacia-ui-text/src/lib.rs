@@ -22,18 +22,18 @@ pub use decoration::DecorationRun;
 pub use direction::Direction;
 pub use edit::{CaretRect, SelectionRect, TextAffinity, TextHit};
 pub use editing::{
-    accepted_paste, apply_clipboard_action, apply_text_edit, clamp_grapheme_boundary, mask_text,
-    masked_offset, numeric_draft, placeholder_display, unmasked_offset, ClipboardAction,
-    ClipboardEdit, HistoryStep, TextComposition, TextEditHistory, TextEditKeys, TextEditKind,
-    TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy, TextFieldState,
-    TextInputFilter, TextSelection, TEXT_UNDO_DEPTH,
+    ClipboardAction, ClipboardEdit, HistoryStep, TEXT_UNDO_DEPTH, TextComposition, TextEditHistory,
+    TextEditKeys, TextEditKind, TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy,
+    TextFieldState, TextInputFilter, TextSelection, accepted_paste, apply_clipboard_action,
+    apply_text_edit, clamp_grapheme_boundary, mask_text, masked_offset, numeric_draft,
+    placeholder_display, unmasked_offset,
 };
 pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use font_asset::{Font, FontLoader};
 pub use font_system::{FontStyle, FontSystem};
 pub use line_break::{BreakPolicy, LineBreaks};
-pub use preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
+pub use preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 pub use prepared_text::{PreparedRun, PreparedText};
 pub use shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
 pub use shaper::{ShapingSpan, TextAttributes, TextShaper};

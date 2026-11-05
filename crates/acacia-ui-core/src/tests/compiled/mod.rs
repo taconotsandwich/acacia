@@ -1,14 +1,14 @@
 use acacia_binary::typed_payload;
 use acacia_core::Asset;
-use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
+use acacia_ui_api::{UiAuthoringDigest, UiBindingId, merge_authoring_fragments};
 
 use super::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingTarget,
-    CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId, CompiledNode,
-    CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
-    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument,
-    CompiledUiDocumentError, CompiledUiDocumentParts, PayloadRef,
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
+    CompiledBindingTarget, CompiledComponentInstance, CompiledElement, CompiledInstanceId,
+    CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
+    CompiledPackageRequirement, CompiledSource, CompiledStringId, CompiledStringsBuilder,
+    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,
+    PayloadRef,
 };
 use crate::authoring::core_authoring_fragment;
 

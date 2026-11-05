@@ -6,17 +6,17 @@
 use std::io::Cursor;
 
 use super::cursor::{
-    read_exact, read_f32, read_f64, read_i16, read_i32, read_i64, read_i8, read_u16, read_u32,
-    read_u64, read_u8, write_i32,
+    read_exact, read_f32, read_f64, read_i8, read_i16, read_i32, read_i64, read_u8, read_u16,
+    read_u32, read_u64, write_i32,
 };
-use super::hash_collection::{build_hash_collection_index, HashCollectionSpec};
+use super::hash_collection::{HashCollectionSpec, build_hash_collection_index};
 use super::types::{
-    u64_to_value, value_to_u64, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind,
-    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
-    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
-    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
-    FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
+    DYNAMIC_TAG_F64, DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
+    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
+    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, u64_to_value, value_to_u64,
 };
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";

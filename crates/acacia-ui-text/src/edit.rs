@@ -9,7 +9,7 @@
 
 use std::ops::Range;
 
-use crate::shaped_text::{cluster_edge_x, cluster_edges, ShapedLine, ShapedText};
+use crate::shaped_text::{ShapedLine, ShapedText, cluster_edge_x, cluster_edges};
 
 /// Which side of a soft-wrap boundary a caret at that boundary belongs to.
 ///

@@ -1,7 +1,7 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::super::*;
-use super::support::{phase_entry, world, CAPTURE, CLEANED_SERIAL, FATAL_RESPONSE};
+use super::support::{CAPTURE, CLEANED_SERIAL, FATAL_RESPONSE, phase_entry, world};
 use crate::script_packet::ScriptDispatchPhase;
 
 #[test]
@@ -18,9 +18,11 @@ fn phase_request_uses_one_crossing_and_whole_tail_payload() {
 
     let state = world.resource::<ManagedDispatchState>();
     assert_eq!(state.crossing_count(), 1);
-    assert!(world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none()
+    );
     CLEANED_SERIAL.with(|serial| assert_ne!(serial.get(), 0));
     CAPTURE.with(|capture| {
         let capture = capture.borrow();
@@ -71,9 +73,11 @@ fn caught_fatal_preserves_state_and_poison_rejects_later_dispatch() {
     assert!(result.is_err());
     assert!(!crate::script_fatal::is_pending());
     CAPTURE.with(|capture| assert_eq!(capture.borrow().headers.len(), 1));
-    assert!(world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none()
+    );
     CLEANED_SERIAL.with(|serial| assert_ne!(serial.get(), 0));
     assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
 
@@ -88,7 +92,9 @@ fn caught_fatal_preserves_state_and_poison_rejects_later_dispatch() {
 
     assert_eq!(world.resource::<ManagedDispatchState>().crossing_count(), 1);
     CAPTURE.with(|capture| assert_eq!(capture.borrow().headers.len(), 1));
-    assert!(world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none()
+    );
 }

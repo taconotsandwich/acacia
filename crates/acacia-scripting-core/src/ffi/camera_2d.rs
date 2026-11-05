@@ -16,16 +16,16 @@ use crate::types::{FfiCamera2D, FfiEntity};
 #[path = "camera_2d/layout.rs"]
 mod layout;
 use layout::{
-    camera2d_type_id, ffi_from_layout, ffi_from_pending, layout_from_ffi, pending_from_ffi,
-    validate_camera_2d, CameraLayout2D,
+    CameraLayout2D, camera2d_type_id, ffi_from_layout, ffi_from_pending, layout_from_ffi,
+    pending_from_ffi, validate_camera_2d,
 };
 
 #[path = "camera_2d/projection.rs"]
 mod projection;
 pub use projection::{
-    acacia_camera2d_fit_zoom, acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
-    install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters, CameraFitZoomFn2D,
-    CameraProjectionError2D, CameraProjectionFn2D,
+    CameraFitZoomFn2D, CameraProjectionError2D, CameraProjectionFn2D, acacia_camera2d_fit_zoom,
+    acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
+    install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters,
 };
 
 /// Overwrite the entity's registered `Camera2D` component in place.

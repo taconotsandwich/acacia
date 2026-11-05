@@ -35,9 +35,11 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
     );
     let unlit = compile_graph(&unlit, &BTreeSet::new()).expect("unlit graph");
     assert_eq!(unlit.master, MasterType::Unlit);
-    assert!(unlit
-        .wgsl
-        .contains("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32>"));
+    assert!(
+        unlit
+            .wgsl
+            .contains("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32>")
+    );
 
     let pbr = graph(
         MasterType::Pbr,
@@ -51,9 +53,10 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
     let pbr = compile_graph(&pbr, &BTreeSet::new()).expect("PBR graph");
     assert_eq!(pbr.master, MasterType::Pbr);
     assert!(pbr.wgsl.contains("struct GBufferOutput"));
-    assert!(pbr
-        .wgsl
-        .contains("fn fs_main(in: VertexOutput) -> GBufferOutput"));
+    assert!(
+        pbr.wgsl
+            .contains("fn fs_main(in: VertexOutput) -> GBufferOutput")
+    );
     assert!(pbr.wgsl.contains("out.metallic_roughness"));
 }
 

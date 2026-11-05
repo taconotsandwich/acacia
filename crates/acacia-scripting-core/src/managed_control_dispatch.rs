@@ -1,9 +1,9 @@
 use crate::dispatch::ManagedScriptDispatchPacketFn;
 use crate::managed_packet_identity::{next_managed_dispatch_serial, next_managed_request_id};
 use crate::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketBuilder, PacketStatus, PacketView,
-    ScriptDispatchControl, WireRange, WireRecord, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
-    MAX_TEXT_BYTES, PACKET_HEADER_BYTES,
+    DispatchControlRecord, DispatchLifecycleEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES,
+    MAX_TEXT_BYTES, Opcode, PACKET_HEADER_BYTES, PacketBuilder, PacketStatus, PacketView,
+    ScriptDispatchControl, WireRange, WireRecord,
 };
 
 const MIN_PACKET_CAPACITY: usize = PACKET_HEADER_BYTES + MAX_TEXT_BYTES;

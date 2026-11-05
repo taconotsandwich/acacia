@@ -1,9 +1,9 @@
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Mutex, MutexGuard,
+    atomic::{AtomicBool, Ordering},
 };
 
-use acacia_ecs::{resource::Resource, World};
+use acacia_ecs::{World, resource::Resource};
 
 static MANAGED_PLAY_SERVICE_STARTS_BLOCKED: AtomicBool = AtomicBool::new(false);
 static MANAGED_PLAY_ACTIVE: AtomicBool = AtomicBool::new(false);

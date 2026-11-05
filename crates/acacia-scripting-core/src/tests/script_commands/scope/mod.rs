@@ -4,8 +4,8 @@ use std::panic::catch_unwind;
 use acacia_ecs::World;
 
 use crate::script_commands::{
-    exit_deferred, is_deferred, push_command, take_commands, take_leaked_reserved_roots,
-    CoreCommand, DeferredCommandScope, DeferredWorldScope,
+    CoreCommand, DeferredCommandScope, DeferredWorldScope, exit_deferred, is_deferred,
+    push_command, take_commands, take_leaked_reserved_roots,
 };
 
 /// A world plus a clean command buffer, so one test never reads another's

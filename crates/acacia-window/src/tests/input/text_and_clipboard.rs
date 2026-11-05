@@ -53,16 +53,20 @@ fn each_window_composes_on_its_own() {
         committed(SECONDARY, "b"),
     ]);
 
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .expect("primary frame")
-        .composition()
-        .is_active());
-    assert!(!frames
-        .get(SECONDARY)
-        .expect("secondary frame")
-        .composition()
-        .is_active());
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .composition()
+            .is_active()
+    );
+    assert!(
+        !frames
+            .get(SECONDARY)
+            .expect("secondary frame")
+            .composition()
+            .is_active()
+    );
 
     // The composition is retained state: a new frame drops the frame's events
     // but leaves the preedit standing.
@@ -153,15 +157,19 @@ fn clipboard_requests_are_unique_across_windows() {
         WindowClipboardOutcome::Empty,
     ));
 
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .expect("primary frame")
-        .is_clipboard_pending(primary));
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .expect("primary frame")
-        .clipboard_results()
-        .is_empty());
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .is_clipboard_pending(primary)
+    );
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .clipboard_results()
+            .is_empty()
+    );
     assert_eq!(
         frames
             .get(SECONDARY)
@@ -219,11 +227,13 @@ fn losing_focus_clears_composition_and_abandons_pending_clipboard_work() {
         WindowClipboardOutcome::Text("stale".to_owned()),
     ));
 
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .expect("primary frame")
-        .clipboard_results()
-        .is_empty());
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .expect("primary frame")
+            .clipboard_results()
+            .is_empty()
+    );
 }
 
 #[test]

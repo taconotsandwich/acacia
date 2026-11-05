@@ -2,6 +2,7 @@
 
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 
+use crate::compiled::CompiledUiDocumentParts;
 use crate::compiled::binding::{
     CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
 };
@@ -10,7 +11,6 @@ use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
 use crate::compiled::node::{CompiledNodeId, CompiledNodeKind};
 use crate::compiled::strings::{CompiledStringId, CompiledStrings};
-use crate::compiled::CompiledUiDocumentParts;
 
 type Checked = Result<(), CompiledUiDocumentError>;
 

@@ -5,10 +5,10 @@ use alloc::vec::Vec;
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 
-use crate::managed_dispatch::{dispatch_controls, DispatchControlBatch};
+use crate::ManagedScriptStore;
+use crate::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use crate::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
 use crate::script_type_map::ScriptTypeMap;
-use crate::ManagedScriptStore;
 
 use super::retirement::{with_script_attachment_retiring, with_script_entity_retiring};
 

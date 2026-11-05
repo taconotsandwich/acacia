@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::access;
-use crate::script_commands::{is_deferred, CommandStatusScope, CoreCommand};
+use crate::script_commands::{CommandStatusScope, CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
 

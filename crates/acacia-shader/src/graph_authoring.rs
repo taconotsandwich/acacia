@@ -3,15 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use acacia_graph::{
-    descriptor, validate_core, DescriptorRef, GraphCompileContext, GraphCompileFailure,
-    GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument,
-    GraphElementId, GraphNode, GraphValue, NodeId as SourceNodeId, PortDirection,
-    PortId as SourcePortId, VariableId, VariableScope,
+    DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
+    GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue,
+    NodeId as SourceNodeId, PortDirection, PortId as SourcePortId, VariableId, VariableScope,
+    descriptor, validate_core,
 };
 
 use crate::graph_compiler::{
-    compile_graph, CompileError, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType,
-    PropertyIR,
+    CompileError, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyIR,
+    compile_graph,
 };
 
 /// Canonical descriptor key for Shader Graph source documents.

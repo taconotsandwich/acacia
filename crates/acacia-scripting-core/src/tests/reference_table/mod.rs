@@ -5,8 +5,8 @@ use acacia_core::Entity;
 
 use super::*;
 use crate::field_map::{
-    DynamicFieldDefault, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
-    ReferenceContractId, ReferenceImplementer, ReferenceTypeEntry, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_STRING, DynamicFieldDefault, FieldEntry, FieldMapMetadata, ReferenceBinding,
+    ReferenceContract, ReferenceContractId, ReferenceImplementer, ReferenceTypeEntry,
 };
 
 const SCRIPT: u64 = 0x51;

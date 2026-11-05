@@ -1,8 +1,8 @@
 use super::super::*;
-use super::support::{contact_2d, contact_3d, retirement, world, CAPTURE, CLEANED_SERIAL};
+use super::support::{CAPTURE, CLEANED_SERIAL, contact_2d, contact_3d, retirement, world};
 use crate::script_packet::{
     DispatchContactPoint2D, DispatchContactPoint3D, DispatchControlRecord, DispatchTriggerEntry,
-    RetirementIdentity, ScriptDispatchControl, WireRecord, PACKET_HEADER_BYTES,
+    PACKET_HEADER_BYTES, RetirementIdentity, ScriptDispatchControl, WireRecord,
 };
 
 #[test]
@@ -21,14 +21,18 @@ fn controls_in_one_callback_share_one_active_serial() {
         let capture = capture.borrow();
         let controls = &capture.controls[0];
         assert_eq!(controls.len(), 3);
-        assert!(controls
-            .iter()
-            .all(|control| control.dispatch_serial == controls[0].dispatch_serial));
+        assert!(
+            controls
+                .iter()
+                .all(|control| control.dispatch_serial == controls[0].dispatch_serial)
+        );
         CLEANED_SERIAL.with(|serial| assert_eq!(serial.get(), controls[0].dispatch_serial));
     });
-    assert!(world
-        .get_resource::<ActiveManagedDispatchSerial>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<ActiveManagedDispatchSerial>()
+            .is_none()
+    );
 }
 
 #[test]
@@ -214,9 +218,11 @@ fn physics_controls_pack_zero_and_nonzero_contacts_canonically_in_one_crossing()
             ]
         );
         let serial = capture.controls[0][0].dispatch_serial;
-        assert!(capture.controls[0]
-            .iter()
-            .all(|control| control.dispatch_serial == serial));
+        assert!(
+            capture.controls[0]
+                .iter()
+                .all(|control| control.dispatch_serial == serial)
+        );
     });
 }
 

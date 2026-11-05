@@ -1,5 +1,5 @@
 use super::super::*;
-use super::support::{world, CAPTURE};
+use super::support::{CAPTURE, world};
 
 #[test]
 fn methods_preserve_attachment_identity_and_canonical_payload_boundaries() {

@@ -55,7 +55,7 @@ pub fn window_events(
                 delta_y: delta[1],
             },
             PendingInputEvent::GamepadButton { .. } | PendingInputEvent::GamepadAxis { .. } => {
-                return None
+                return None;
             }
         };
         Some(WindowEvent { id: window, kind })
