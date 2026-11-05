@@ -207,7 +207,7 @@ mod macos {
             .ok()?;
         let mut modifiers = Modifiers::empty();
         if shortcut.primary {
-            modifiers |= Modifiers::SUPER;
+            modifiers |= Modifiers::META;
         }
         if shortcut.shift {
             modifiers |= Modifiers::SHIFT;
@@ -215,6 +215,6 @@ mod macos {
         if shortcut.alt {
             modifiers |= Modifiers::ALT;
         }
-        Some(Accelerator::new(Some(modifiers), code))
+        Some(Accelerator::new(modifiers, code))
     }
 }
