@@ -11,6 +11,8 @@ mod concurrency;
 mod game_syncs;
 #[path = "audio_sync/modulators.rs"]
 mod modulators;
+#[path = "audio_sync/played.rs"]
+mod played;
 
 const TITLE: &str = "audio-doc-title";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";

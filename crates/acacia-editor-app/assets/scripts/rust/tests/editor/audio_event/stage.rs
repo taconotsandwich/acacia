@@ -26,6 +26,10 @@ const BLOCK: usize = 128;
 
 /// A centred mono voice reaches each channel at this much of itself.
 const PAN: f32 = FRAC_1_SQRT_2;
+/// How far a level may stray while something moves it.
+const SWAYING: f32 = 0.005;
+/// What a voice's own start ramp takes.
+pub(in crate::audio_authoring) const EDGE: usize = 64;
 
 /// Step to the panel titled `title`. The title can land before the panel's
 /// document does, so what is done on the panel settles on its controls showing.
@@ -296,6 +300,24 @@ pub(in crate::audio_authoring) fn assert_level(heard: f32, wanted: f32, what: &s
         near(heard, wanted),
         "{what}: heard {heard}, wanted {wanted}"
     );
+}
+
+/// Each sample `frame` on from `from` is what `wanted` says, to the tolerance a
+/// moving level is held to.
+#[track_caller]
+pub(in crate::audio_authoring) fn assert_follows(
+    heard: &[f32],
+    from: usize,
+    frames: usize,
+    wanted: impl Fn(usize) -> f32,
+) {
+    for frame in EDGE..frames {
+        let (heard, wanted) = (heard[from + frame], wanted(frame));
+        assert!(
+            (heard - wanted).abs() < SWAYING,
+            "frame {frame}: heard {heard}, wanted {wanted}"
+        );
+    }
 }
 
 /// Every frame of `frames` holds `wanted`.
