@@ -196,7 +196,7 @@ xxhash-rust = { version = "=0.8.19", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.37"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
 dashmap = "=6.2.1"
-parking_lot = "=0.12.5"
+parking_lot = "=0.13.0"
 gltf = { version = "=1.4.1", features = [
     "KHR_lights_punctual",
     "KHR_materials_emissive_strength",

@@ -69,7 +69,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 ] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["host-time"] }
 libc = { workspace = true, optional = true }
-spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }
+spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 talc = { workspace = true }
 tracing = { version = "=0.1.44", default-features = false }
 
