@@ -244,7 +244,7 @@ fn inline_context_style(height: f32, width: f32, fill: bool) -> taffy::Style {
         display: taffy::Display::Flex,
         flex_direction: taffy::FlexDirection::Row,
         flex_wrap: taffy::FlexWrap::Wrap,
-        align_items: Some(taffy::AlignItems::FLEX_START),
+        align_items: taffy::AlignItems::FLEX_START,
         size: taffy::Size {
             width: taffy::Dimension::length(width.max(0.0)),
             height: taffy::Dimension::length(height.max(0.0)),
