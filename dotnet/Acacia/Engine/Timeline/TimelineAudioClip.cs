@@ -15,7 +15,7 @@ public sealed class TimelineAudioClip : TimelineClip
     /// <summary>The audio clip asset to play when this clip enters.</summary>
     public AssetRef<AudioClipAsset> Sound { get; }
 
-    /// <summary>Optional fade duration in seconds applied to <c>StopAll</c> on clip exit.</summary>
+    /// <summary>Optional fade duration in seconds applied to this clip's own voice when it stops at clip exit, on a player stop, or on a track mute.</summary>
     public float FadeOutSeconds { get; set; }
 
     /// <summary>Construct an audio clip with timing and a sound reference.</summary>

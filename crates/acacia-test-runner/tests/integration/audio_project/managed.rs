@@ -38,6 +38,44 @@ fn packaged_nativeaot_audio_preserves_native_and_managed_behavior() {
     );
 }
 
+#[test]
+#[ignore = "compiles C# and renders the real timeline binder in the production script host"]
+fn managed_timeline_audio_renders_through_the_real_binder() {
+    let directory = super::project_support::QualificationDirectory::new(
+        "ACACIA_AUDIO_TIMELINE_TEST_PROJECT",
+        "audio-acceptance",
+    );
+    let project = &directory.project;
+    super::write_project(project);
+    add_to_project(project);
+    add_timeline_to_project(project);
+    let runner = super::project_support::runner();
+    let discovered = runner
+        .discover(project, Default::default())
+        .expect("discover the timeline case beside the audio acceptance cases");
+    assert_eq!(discovered.len(), 5, "{discovered:#?}");
+    import_worker::stage_fresh_import_worker(project);
+    import_assets(project);
+    let mut request = TestRunRequest::new(project);
+    request.host = Some(TestHost::App);
+    request.runtime = TestRuntime::Default;
+    request.tags = vec!["audio".into(), "timeline".into()];
+    let report = runner
+        .run(&request, |_| {})
+        .expect("run the timeline audio case");
+    assert_eq!(report.results.len(), 1, "{report:#?}");
+    let result = &report.results[0];
+    assert_eq!(result.descriptor.language, TestLanguage::Csharp);
+    assert!(result.passed(), "{result:#?}");
+    let scenarios = &result
+        .observations
+        .iter()
+        .find(|item| item.name == "timeline_audio")
+        .expect("the timeline case reports its rendered scenarios")
+        .value;
+    println!("Timeline audio scenarios: {scenarios}");
+}
+
 fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     let directory =
         super::project_support::QualificationDirectory::new(environment, "audio-acceptance");
@@ -51,16 +89,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     assert_eq!(discovered.len(), 4, "{discovered:#?}");
     import_worker::stage_fresh_import_worker(project);
     if host == TestHost::App {
-        let imports = acacia_import::ProjectImportService::open(
-            project,
-            acacia_import::HostPluginRole::Client,
-            &acacia_asset::ImportTarget::editor(),
-        )
-        .expect("open production import service for the App host");
-        let result = imports.import_all();
-        let shutdown = imports.shutdown();
-        shutdown.expect("stop acceptance import workers");
-        result.expect("import audio assets before entering the App host");
+        import_assets(project);
     }
     let mut request = TestRunRequest::new(project);
     request.host = Some(host);
@@ -236,6 +265,75 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
         assert!(built.join("data/runtime.bin").is_file());
         assert!(built.join("data/catalog.bin").is_file());
     }
+}
+
+fn import_assets(project: &Path) {
+    let imports = acacia_import::ProjectImportService::open(
+        project,
+        acacia_import::HostPluginRole::Client,
+        &acacia_asset::ImportTarget::editor(),
+    )
+    .expect("open production import service for the App host");
+    let result = imports.import_all();
+    let shutdown = imports.shutdown();
+    shutdown.expect("stop acceptance import workers");
+    result.expect("import audio assets before entering the App host");
+}
+
+// Kept out of add_to_project: this C# only compiles with acacia-timeline enabled, and the
+// shared acceptance project must keep proving audio without it.
+fn add_timeline_to_project(project: &Path) {
+    let manifest = project.join("acacia.toml");
+    let source = fs::read_to_string(&manifest).unwrap();
+    fs::write(
+        &manifest,
+        source.replace(
+            "\"acacia-script-cs\"",
+            "\"acacia-script-cs\", \"acacia-timeline\"",
+        ),
+    )
+    .unwrap();
+    // Four seconds at 48 kHz. ManagedTimelineAudio.cs reads the position back from the ramp.
+    let frames = 192_000_u32;
+    write_mono_wave(
+        &project.join("assets/audio/timeline_ramp.wav"),
+        (0..frames).map(|frame| 0.05 + 0.1 * f64::from(frame) / 48_000.0),
+    );
+    write_mono_wave(
+        &project.join("assets/audio/timeline_level.wav"),
+        (0..frames).map(|_| 0.1),
+    );
+    fs::write(
+        project.join("assets/worlds/timeline_audio.acacia"),
+        include_str!("timeline_audio.acacia"),
+    )
+    .unwrap();
+    fs::write(
+        project.join("assets/scripts/csharp/Tests/ManagedTimelineAudio.cs"),
+        include_str!("ManagedTimelineAudio.cs"),
+    )
+    .unwrap();
+}
+
+fn write_mono_wave(path: &Path, samples: impl ExactSizeIterator<Item = f64>) {
+    let data_bytes = u32::try_from(samples.len() * 2).unwrap();
+    let mut wave = Vec::with_capacity(44 + samples.len() * 2);
+    wave.extend_from_slice(b"RIFF");
+    wave.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wave.extend_from_slice(b"WAVEfmt ");
+    wave.extend_from_slice(&16_u32.to_le_bytes());
+    wave.extend_from_slice(&1_u16.to_le_bytes());
+    wave.extend_from_slice(&1_u16.to_le_bytes());
+    wave.extend_from_slice(&48_000_u32.to_le_bytes());
+    wave.extend_from_slice(&96_000_u32.to_le_bytes());
+    wave.extend_from_slice(&2_u16.to_le_bytes());
+    wave.extend_from_slice(&16_u16.to_le_bytes());
+    wave.extend_from_slice(b"data");
+    wave.extend_from_slice(&data_bytes.to_le_bytes());
+    for sample in samples {
+        wave.extend_from_slice(&((sample * 32_768.0).round() as i16).to_le_bytes());
+    }
+    fs::write(path, wave).unwrap();
 }
 
 pub(super) fn add_to_project(project: &Path) {

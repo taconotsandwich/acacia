@@ -8,9 +8,8 @@ namespace Acacia.Engine.Timeline;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The binder assumes the audio asset is already loaded (the timeline's asset-pipeline
-/// integration is responsible for preloading every referenced clip when the timeline asset
-/// loads). Missing assets are treated as authoring/runtime errors instead of being ignored.
+/// Nothing preloads a timeline's sounds, so whoever owns the timeline keeps them loaded. A sound
+/// that is not loaded when its clip starts is an error instead of being ignored.
 /// </para>
 /// <para>
 /// A binder is shared by every player of a timeline asset, and the player does not call binders
@@ -131,6 +130,7 @@ public sealed class AudioTrackBinder : ITimelineContextTrackBinder
         };
         var voice = new ClipVoice(
             _output.Start(entity, key.Clip.Sound, options),
+            key.Player.Entity,
             context.Asset,
             context.Track,
             rate);
@@ -148,7 +148,10 @@ public sealed class AudioTrackBinder : ITimelineContextTrackBinder
             return true;
 
         var (player, clip) = key;
-        bool over = (player.Entity.Inner.Bits != 0 && !player.IsAlive)
+        // Releasing a script clears its entity, so a destroyed player only shows against the one it had.
+        bool gone = player.Entity.Inner.Bits != voice.Owner.Inner.Bits
+            || (voice.Owner.Inner.Bits != 0 && !voice.Owner.IsAlive);
+        bool over = gone
             || player.State == PlaybackState.Stopped
             || player.Timeline != voice.Asset
             || voice.Track.Muted
@@ -181,11 +184,15 @@ public sealed class AudioTrackBinder : ITimelineContextTrackBinder
 
     private sealed class ClipVoice(
         ITimelineAudioVoice voice,
+        EntityRef owner,
         TimelineAsset asset,
         TimelineTrack track,
         float rate)
     {
         private bool _held;
+
+        /// <summary>The entity the player was on when this voice started.</summary>
+        public EntityRef Owner { get; } = owner;
 
         public TimelineAsset Asset { get; } = asset;
         public TimelineTrack Track { get; } = track;
@@ -222,7 +229,10 @@ public sealed class AudioTrackBinder : ITimelineContextTrackBinder
 
         public ITimelineAudioVoice Start(EntityRef target, AssetRef<AudioClipAsset> sound, in AudioPlayOptions options)
         {
-            if (!Assets.TryGetLoaded(sound, out var asset) || asset is null)
+            // TryGetLoaded only knows data assets; an audio clip comes through the asset server.
+            // The source keeps its own hold on the sound, so this one ends with the method.
+            using var handle = Assets.Load(sound);
+            if (!handle.IsLoaded)
                 throw new InvalidOperationException(
                     $"Timeline audio clip references an unloaded asset '{sound}'.");
 
@@ -231,7 +241,7 @@ public sealed class AudioTrackBinder : ITimelineContextTrackBinder
                 throw new InvalidOperationException(
                     "Timeline audio clip target does not have an AudioSource3D component.");
 
-            component.SetSound(asset);
+            component.SetSound(handle.Asset);
             return new SourceVoice(component.Play(options));
         }
     }
