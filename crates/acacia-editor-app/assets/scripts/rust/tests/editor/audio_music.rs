@@ -5,7 +5,7 @@ mod matrix;
 #[path = "audio_music/played.rs"]
 mod played;
 #[path = "audio_music/playlist.rs"]
-mod playlist;
+pub(super) mod playlist;
 #[path = "audio_music/segment.rs"]
 mod segment;
 #[path = "audio_music/stage.rs"]

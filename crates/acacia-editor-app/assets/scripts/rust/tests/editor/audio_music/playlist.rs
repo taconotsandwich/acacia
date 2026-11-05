@@ -44,15 +44,19 @@ const SCORE: &str = "assets/audio/score.acaciadata";
 const OUTRO_ASSET: &str = "assets/audio/outro.acaciadata";
 const MOVED: &str = "Move Playlist Entry";
 
-fn event_text(name: &str) -> String {
+pub(in crate::audio_authoring) fn event_text(name: &str) -> String {
     format!(
         "type = \"acacia.audio.audioevent\"\nname = \"{name}\"\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n"
     )
 }
 
 /// Put a document in the project the way a person saving one there would.
-fn add_asset(editor: &Documents, path: &str, text: &str) {
-    std::fs::write(editor.project.path().join(path), text).unwrap();
+pub(in crate::audio_authoring) fn add_asset(
+    editor: &Documents,
+    path: &str,
+    contents: impl AsRef<[u8]>,
+) {
+    std::fs::write(editor.project.path().join(path), contents).unwrap();
     let path = path.to_owned();
     editor
         .thread
@@ -68,7 +72,7 @@ fn add_asset(editor: &Documents, path: &str, text: &str) {
 
 /// Whether the project lists the asset at `path` yet: an import lands in its
 /// own time, and only a listed asset opens or passes a reference check.
-fn listed(editor: &Documents, path: &'static str) -> bool {
+pub(in crate::audio_authoring) fn listed(editor: &Documents, path: &'static str) -> bool {
     editor
         .thread
         .handle()

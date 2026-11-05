@@ -122,3 +122,6 @@ fn language_variants_round_trip_and_the_report_names_what_is_missing() {
     settle_on(&mut editor, STATUS, "Saved");
     editor.stop();
 }
+
+#[path = "language/played.rs"]
+mod played;
