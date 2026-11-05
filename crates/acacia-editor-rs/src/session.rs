@@ -11,6 +11,7 @@ mod processors;
 mod tools;
 
 pub struct EditorPluginSession {
+    agentic: crate::agentic::Invocations,
     context: EditorContext,
     active: Cell<bool>,
     stopping: Cell<bool>,
@@ -60,6 +61,7 @@ impl EditorPluginSession {
         context.set_panels(Rc::downgrade(&panels));
         let inspectors = crate::inspectors::Inspectors::new(context.clone());
         Self {
+            agentic: Default::default(),
             context,
             windows,
             panels,
@@ -148,6 +150,7 @@ impl EditorPluginSession {
             return Vec::new();
         }
         let mut failures = self.run_hooks("codeDeinitializing");
+        failures.extend(self.context.with(|| self.agentic.clear()));
         failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
         failures.extend(self.context.with(|| self.previews.retire()));
@@ -164,8 +167,7 @@ impl EditorPluginSession {
             return Err("The Rust editor session has unloaded".into());
         }
         self.context.with(|| match operation {
-            "agenticList" => crate::agentic::list(self.context.plugins()),
-            "agenticRun" => crate::agentic::run(self.context.plugins(), arguments),
+            "agenticList" | "agenticStart" | "agenticPoll" | "agenticCancel" => self.agentic.call(self.context.plugins(), operation, arguments),
             "guiOwns" if arguments["owner"]["kind"] == "inspector" => self.inspectors.call("inspectorOwns", arguments),
             operation if operation.starts_with("inspector") || operation == "componentHook" => self.inspectors.call(operation, arguments),
             "guiOwns" if arguments["owner"]["kind"] == "window" => self.windows.call("windowOwns", &serde_json::json!({"id": arguments["owner"]["id"], "instance": arguments["instance"], "canvas": arguments["canvas"]})),

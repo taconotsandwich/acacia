@@ -1,0 +1,446 @@
+use super::*;
+use acacia_editor::session::{
+    EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest,
+    EditorJobStatus,
+};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticToolKind};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    path::PathBuf,
+};
+
+const MAX_JOBS: usize = 128;
+const MAX_PENDING: usize = 64;
+const MAX_RETAINED_BYTES: usize = MAX_MESSAGE_BYTES * 2;
+const OUTCOME_RESERVE: usize = MAX_JOBS * MAX_BATCH * 256;
+// Leave room for the largest event page and observation envelope.
+const MAX_RESULT_BYTES: usize = MAX_MESSAGE_BYTES - 1024 * 1024 - MAX_BATCH * 256 - 8192;
+
+#[derive(Default)]
+pub(crate) struct Jobs {
+    runs: BTreeMap<u64, Run>,
+    next: u64,
+}
+
+struct Call {
+    call: AgenticCall,
+    provider: Option<ExtensionProvider>,
+}
+
+struct Run {
+    id: String,
+    panel_id: EditorJobId,
+    project: Option<PathBuf>,
+    calls: VecDeque<Call>,
+    pending: Option<Call>,
+    results: Vec<Value>,
+    batch: bool,
+    max_bytes: usize,
+    retained_bytes: usize,
+    text_bytes: usize,
+    status: AgenticJobStatus,
+    cancel: bool,
+    result: Option<Value>,
+}
+
+impl Run {
+    fn terminal(&self) -> bool {
+        self.status.is_terminal()
+    }
+    fn snapshot(&self) -> Value {
+        json!(AgenticJob {
+            job_id: self.id.clone(),
+            status: self.status,
+            cancellation_requested: self.cancel,
+            result: self.result.clone()
+        })
+    }
+}
+
+impl Jobs {
+    fn retained_bytes(&self) -> usize {
+        self.runs.values().map(|run| run.retained_bytes).sum()
+    }
+    pub(crate) fn pending(&self) -> bool {
+        self.runs.values().any(|run| !run.terminal())
+    }
+
+    pub(crate) fn cancel_all(&mut self) {
+        for run in self.runs.values_mut().filter(|run| !run.terminal()) {
+            run.cancel = true;
+        }
+    }
+
+    fn trim(&mut self, reserve: usize) -> Result<Vec<(EditorJobId, String)>, AgenticError> {
+        let mut forgotten = Vec::new();
+        while self.runs.len() + reserve > MAX_JOBS
+            || self
+                .runs
+                .values()
+                .map(|run| run.retained_bytes)
+                .sum::<usize>()
+                > MAX_RETAINED_BYTES
+        {
+            let Some(key) = self
+                .runs
+                .iter()
+                .find_map(|(key, run)| run.terminal().then_some(*key))
+            else {
+                return Err(AgenticError::new(
+                    "busy",
+                    "Too many pending invocations; observe or cancel existing jobs",
+                ));
+            };
+            if let Some(run) = self.runs.remove(&key) {
+                forgotten.push((run.panel_id, run.id));
+            }
+        }
+        Ok(forgotten)
+    }
+
+    pub(super) fn observe(&self, id: &str) -> Result<Value, AgenticError> {
+        self.runs
+            .values()
+            .find(|run| run.id == id)
+            .map(Run::snapshot)
+            .ok_or_else(|| {
+                AgenticError::new(
+                    "missing_job",
+                    "This session no longer retains that job; it may have expired",
+                )
+            })
+    }
+
+    fn cancel(&mut self, id: &str) -> Result<Value, AgenticError> {
+        let run = self
+            .runs
+            .values_mut()
+            .find(|run| run.id == id)
+            .ok_or_else(|| {
+                AgenticError::new("missing_job", "This session no longer retains that job")
+            })?;
+        if !run.terminal() {
+            run.cancel = true;
+        }
+        Ok(run.snapshot())
+    }
+}
+
+pub(super) fn cancel_descriptor() -> AgenticToolDescriptor {
+    AgenticToolDescriptor {
+        name: "jobs.cancel".into(), description: "Request cooperative cancellation of an invocation. Completed edits are retained; observe the job until terminal.".into(), kind: AgenticToolKind::Mutation,
+        input_schema: json!({"type":"object","properties":{"jobId":{"type":"string"}},"required":["jobId"],"additionalProperties":false}),
+        output_schema: json!({"type":"object"}),
+    }
+}
+
+pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Value, AgenticError> {
+    if !services.accepting_agentic() {
+        return Err(AgenticError::new(
+            "session_retiring",
+            "The session is stopping or reloading; wait for its pending work to settle",
+        ));
+    }
+    let max_bytes = args.max_bytes.unwrap_or(64 * 1024);
+    if !(1024..=MAX_MESSAGE_BYTES / 2).contains(&max_bytes) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            "maxBytes must be 1024–8388608",
+        ));
+    }
+    let batch = args.batch.is_some();
+    let calls = args.calls()?;
+    let tools = descriptors(services)?;
+    let calls = calls
+        .into_iter()
+        .map(|call| {
+            let (_, provider) = tools
+                .iter()
+                .find(|(tool, _)| tool.name == call.operation)
+                .ok_or_else(|| {
+                    AgenticError::new(
+                        "missing_tool",
+                        format!("No operation '{}' is loaded", call.operation),
+                    )
+                })?;
+            Ok(Call {
+                call,
+                provider: *provider,
+            })
+        })
+        .collect::<Result<VecDeque<_>, AgenticError>>()?;
+    let mut jobs = services.agentic_jobs.borrow_mut();
+    if jobs.runs.values().filter(|run| !run.terminal()).count() >= MAX_PENDING
+        && !calls
+            .iter()
+            .all(|call| call.call.operation == "jobs.cancel")
+    {
+        return Err(AgenticError::new(
+            "busy",
+            "Too many pending invocations; observe or cancel existing jobs",
+        ));
+    }
+    for (id, label) in jobs.trim(1)? {
+        services
+            .session()
+            .borrow_mut()
+            .forget_finished_job(id, &label);
+    }
+    jobs.next += 1;
+    let sequence = jobs.next;
+    let id = format!("{}:{sequence}", services.agentic_events.borrow().id());
+    let panel_id = services.session().borrow_mut().enqueue_job_request(
+        EditorJobRequest::new(EditorJobKind::Custom("Agentic".into()), &id)
+            .with_operation(EditorJobOperation::Background),
+    );
+    services.session().borrow_mut().start_job(panel_id);
+    let run = Run {
+        id,
+        panel_id,
+        project: services.project_root(),
+        calls,
+        pending: None,
+        results: Vec::new(),
+        batch,
+        max_bytes,
+        retained_bytes: 0,
+        text_bytes: 0,
+        status: AgenticJobStatus::Queued,
+        cancel: false,
+        result: None,
+    };
+    let value = run.snapshot();
+    jobs.runs.insert(sequence, run);
+    Ok(value)
+}
+
+pub(crate) fn pump(services: &EditorServices, metrics: EditorSurfaceMetrics) {
+    if services.agentic_pumping.replace(true) {
+        return;
+    }
+    struct PumpGuard<'a>(&'a std::cell::Cell<bool>);
+    impl Drop for PumpGuard<'_> {
+        fn drop(&mut self) {
+            self.0.set(false);
+        }
+    }
+    let _guard = PumpGuard(&services.agentic_pumping);
+    let keys: Vec<_> = services
+        .agentic_jobs
+        .borrow()
+        .runs
+        .iter()
+        .filter_map(|(key, run)| (!run.terminal()).then_some(*key))
+        .collect();
+    // At most one batch step per job per tick, with no session/registry borrow
+    // held across user callbacks. Awaiting a tool never blocks the owner loop.
+    for key in keys {
+        let Some(mut run) = services.agentic_jobs.borrow_mut().runs.remove(&key) else {
+            continue;
+        };
+        services
+            .agentic_project
+            .borrow_mut()
+            .clone_from(&run.project);
+        advance(services, metrics, &mut run);
+        services.agentic_jobs.borrow_mut().runs.insert(key, run);
+    }
+    if let Ok(forgotten) = services.agentic_jobs.borrow_mut().trim(0) {
+        if !forgotten.is_empty() {
+            let mut session = services.session().borrow_mut();
+            for (id, label) in forgotten {
+                session.forget_finished_job(id, &label);
+            }
+            session.publish_snapshot();
+        }
+    }
+}
+
+fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut Run) {
+    if !services.accepting_agentic() {
+        run.cancel = true;
+    }
+    let panel = services
+        .session()
+        .borrow()
+        .jobs()
+        .into_iter()
+        .find(|job| job.id == run.panel_id && job.label == run.id);
+    let same_project = run.project == services.project_root() && panel.is_some();
+    if panel.is_some_and(|job| job.status == EditorJobStatus::Cancelled) {
+        run.cancel = true;
+    }
+    if !same_project {
+        run.cancel = true;
+    }
+    run.status = AgenticJobStatus::Running;
+    let result = if let Some(call) = run.pending.take() {
+        let result = poll_provider(services, run, &call, false);
+        match result {
+            Ok(AgenticInvocation::Pending) => {
+                run.pending = Some(call);
+                return;
+            }
+            Ok(AgenticInvocation::Complete { outcome }) => outcome,
+            Err(error) => AgenticOutcome::Failure { error },
+        }
+    } else if run.cancel {
+        AgenticOutcome::Failure {
+            error: AgenticError::new("cancelled", "Invocation cancelled before its next step"),
+        }
+    } else if let Some(call) = run.calls.pop_front() {
+        let outcome = if call.provider.is_some() {
+            poll_provider(services, run, &call, true)
+        } else {
+            Ok(AgenticInvocation::Complete {
+                outcome: AgenticOutcome::from(native_call(services, metrics, &call.call)),
+            })
+        };
+        match outcome {
+            Ok(AgenticInvocation::Pending) => {
+                run.pending = Some(call);
+                return;
+            }
+            Ok(AgenticInvocation::Complete { outcome }) => outcome,
+            Err(error) => AgenticOutcome::Failure { error },
+        }
+    } else {
+        return;
+    };
+    let error = match &result {
+        AgenticOutcome::Failure { error } => Some(error.clone()),
+        _ => None,
+    };
+    let same_project = run.project == services.project_root()
+        && services
+            .session()
+            .borrow()
+            .jobs()
+            .iter()
+            .any(|job| job.id == run.panel_id && job.label == run.id);
+    let value = json!(result);
+    // Bound each retained step and the combined result; large batches cannot
+    // accumulate an unbounded set of image or JSON payloads while awaiting.
+    let other_bytes = services.agentic_jobs.borrow().retained_bytes();
+    let available = (MAX_RETAINED_BYTES - OUTCOME_RESERVE)
+        .saturating_sub(other_bytes + run.retained_bytes)
+        .min(MAX_RESULT_BYTES.saturating_sub(run.retained_bytes))
+        .max(256);
+    let value = super::output::bounded_to(
+        value,
+        run.max_bytes.saturating_sub(run.text_bytes).max(128),
+        available,
+    );
+    run.text_bytes += super::output::text_bytes(&value);
+    run.retained_bytes += value.to_string().len();
+    run.results.push(value);
+    services.agentic_events.borrow_mut().push(
+        "operation.completed",
+        json!({"jobId":run.id,"step":run.results.len(),"success":error.is_none()}),
+    );
+    if error.is_some() || run.calls.is_empty() || run.cancel {
+        let cancelled = error
+            .as_ref()
+            .is_some_and(|error| error.code == "cancelled")
+            || (error.is_none() && run.cancel && !run.calls.is_empty());
+        run.status = if cancelled {
+            AgenticJobStatus::Cancelled
+        } else if error.is_some() {
+            AgenticJobStatus::Failed
+        } else {
+            AgenticJobStatus::Succeeded
+        };
+        let value = if run.batch {
+            super::output::batch(
+                json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),
+                run.max_bytes,
+            )
+        } else {
+            run.results.pop().unwrap_or(Value::Null)
+        };
+        // Individual outcomes are already bounded, including images.
+        run.retained_bytes = value.to_string().len();
+        run.result = Some(value);
+        if same_project {
+            let mut session = services.session().borrow_mut();
+            match run.status {
+                AgenticJobStatus::Cancelled => {
+                    session.cancel_job(run.panel_id);
+                }
+                AgenticJobStatus::Failed => {
+                    session.fail_job(
+                        run.panel_id,
+                        EditorCommandErrorKind::State,
+                        error.map(|error| error.to_string()).unwrap_or_default(),
+                    );
+                }
+                _ => {
+                    session.complete_job(run.panel_id, "Invocation completed");
+                }
+            }
+        }
+        services
+            .agentic_events
+            .borrow_mut()
+            .push("job.completed", json!({"jobId":run.id,"status":run.status}));
+    } else if same_project {
+        let total = run.results.len() + run.calls.len();
+        services.session().borrow_mut().update_job_progress(
+            run.panel_id,
+            (100 * run.results.len() / total) as u8,
+            "Running batch",
+        );
+    }
+    services.session().borrow_mut().publish_snapshot();
+}
+
+fn poll_provider(
+    services: &EditorServices,
+    run: &Run,
+    call: &Call,
+    start: bool,
+) -> Result<AgenticInvocation, AgenticError> {
+    let owner = call
+        .provider
+        .ok_or_else(|| AgenticError::new("invalid_provider", "Invocation provider is missing"))?;
+    let id = run.id.clone();
+    let request = if start {
+        AgenticRequest::Start {
+            id,
+            call: call.call.clone(),
+        }
+    } else if run.cancel {
+        AgenticRequest::Cancel { id }
+    } else {
+        AgenticRequest::Poll { id }
+    };
+    provider(services, owner).invoke(&request)
+}
+
+fn native_call(
+    services: &EditorServices,
+    metrics: EditorSurfaceMetrics,
+    call: &AgenticCall,
+) -> Result<Value, AgenticError> {
+    if call.operation == "jobs.cancel" {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct Cancel {
+            job_id: String,
+        }
+        let args: Cancel = serde_json::from_value(call.args.clone())
+            .map_err(|error| AgenticError::new("invalid_arguments", error.to_string()))?;
+        return services.agentic_jobs.borrow_mut().cancel(&args.job_id);
+    }
+    let request = acacia_editor_protocol::agentic::request(&call.operation, call.args.clone())
+        .map_err(|error| AgenticError::new("invalid_arguments", error))?;
+    let response = services.dispatch(&acacia_editor::host::EditorHost, metrics, &request);
+    match response.error {
+        Some(error) => Err(AgenticError::new(
+            format!("{:?}", error.kind),
+            error.message,
+        )),
+        None => serde_json::to_value(response.value)
+            .map_err(|error| AgenticError::new("invalid_result", error.to_string())),
+    }
+}

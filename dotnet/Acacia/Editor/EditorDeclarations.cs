@@ -165,13 +165,8 @@ public sealed class EditorDeclarationTable
     internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => agenticTools;
 
     public void AgenticTool<TArguments, TResult>(string name, string description,
-        Agentic.AgenticToolKind kind, Func<TArguments, TResult> invoke) =>
-        agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke));
-
-    public void AgenticAction<TArguments>(string name, string description,
-        Agentic.AgenticToolKind kind, Action<TArguments> invoke) =>
-        agenticTools.Add(Agentic.AgenticToolEntry.Create<TArguments, object?>(name, description, kind,
-            arguments => { invoke(arguments); return null; }, returnsVoid: true));
+        Agentic.AgenticToolKind kind, Func<TArguments, CancellationToken, ValueTask<TResult>> invoke, bool returnsVoid = false) =>
+        agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
 
     private readonly bool engine;
     private readonly IReadOnlySet<string>? enginePackages;

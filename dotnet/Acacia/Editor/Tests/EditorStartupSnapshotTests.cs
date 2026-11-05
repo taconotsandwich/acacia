@@ -14,7 +14,7 @@ public sealed class EditorStartupSnapshotTests
     [Fact]
     public unsafe void StartupSnapshots_ReportManagedFailuresWithTheBootstrapErrorCode()
     {
-        delegate* unmanaged<void> shutdown = &EditorPluginBootstrap.ShutdownStartupSession;
+        delegate* unmanaged<int> shutdown = &EditorPluginBootstrap.ShutdownStartupSession;
         shutdown();
         try
         {

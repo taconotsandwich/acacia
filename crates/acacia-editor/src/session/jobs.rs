@@ -273,6 +273,22 @@ impl JobDomain {
         )
     }
 
+    fn forget_finished(&mut self, id: EditorJobId, label: &str) {
+        if self.snapshots.iter().any(|job| {
+            job.id == id
+                && job.label == label
+                && matches!(
+                    job.status,
+                    EditorJobStatus::Succeeded
+                        | EditorJobStatus::Failed
+                        | EditorJobStatus::Cancelled
+                )
+        }) {
+            self.snapshots.retain(|job| job.id != id);
+            self.operations.retain(|(job_id, _)| *job_id != id);
+        }
+    }
+
     fn clear_finished(&mut self) -> EditorCommandResult {
         let active: HashSet<EditorJobId> = self
             .snapshots
@@ -454,6 +470,11 @@ impl EditorSession {
 
     pub fn cancel_job(&mut self, id: EditorJobId) -> EditorCommandResult {
         self.jobs.cancel(id)
+    }
+
+    /// Release one retained terminal job without touching other services' history.
+    pub fn forget_finished_job(&mut self, id: EditorJobId, label: &str) {
+        self.jobs.forget_finished(id, label);
     }
 
     /// Drop every terminal job (Succeeded / Failed / Cancelled) from the queue,

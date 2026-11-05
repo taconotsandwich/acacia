@@ -73,9 +73,18 @@ impl SessionState {
 
     /// Tell the editor code what the last tick or message changed.
     pub fn deliver_editor_events(&self) {
-        if let Some(services) = self.services() {
+        if let Self::Live {
+            services, metrics, ..
+        } = self
+        {
+            crate::agentic::jobs::pump(services, metrics.get());
             services.deliver_editor_events();
         }
+    }
+
+    pub fn agentic_pending(&self) -> bool {
+        self.services()
+            .is_some_and(|services| services.agentic_jobs.borrow().pending())
     }
 
     pub fn services(&self) -> Option<&std::rc::Rc<EditorServices>> {

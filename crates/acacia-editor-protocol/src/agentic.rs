@@ -57,10 +57,37 @@ impl RunArguments {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ObserveArguments {
+    pub job_id: Option<String>,
     pub topic: Option<String>,
     pub cursor: Option<String>,
     pub limit: Option<usize>,
     pub wait_ms: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AgenticJobStatus {
+    Queued,
+    Running,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+impl AgenticJobStatus {
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgenticJob {
+    pub job_id: String,
+    pub status: AgenticJobStatus,
+    pub cancellation_requested: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<Value>,
 }
 
 pub fn request(api: &str, arguments: Value) -> Result<crate::EditorHostRequest, String> {

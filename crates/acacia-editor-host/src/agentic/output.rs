@@ -2,10 +2,28 @@ use serde_json::{json, Value};
 
 // Images have a separate bounded allowance so the normal text budget does not
 // turn a screenshot into an unusable prefix of base64.
-pub(super) fn bounded(mut value: Value, max_bytes: usize) -> Value {
+pub(super) fn bounded(value: Value, max_bytes: usize) -> Value {
+    bounded_to(
+        value,
+        max_bytes,
+        acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES - 4096,
+    )
+}
+
+pub(super) fn bounded_to(mut value: Value, max_bytes: usize, total_bytes: usize) -> Value {
     let mut images = Vec::new();
-    let mut remaining = acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096;
+    let mut remaining = total_bytes
+        .saturating_sub(256)
+        .min(acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096);
     take_images(&mut value, &mut images, &mut remaining);
+    let image_bytes = if images.is_empty() {
+        0
+    } else {
+        json!(images).to_string().len() + 16
+    };
+    let max_bytes = max_bytes
+        .min(total_bytes.saturating_sub(image_bytes))
+        .max(128);
     let encoded = value.to_string();
     if encoded.len() > max_bytes {
         // A JSON-escaped character takes at most six bytes per input byte.
@@ -16,6 +34,31 @@ pub(super) fn bounded(mut value: Value, max_bytes: usize) -> Value {
         value["images"] = json!(images);
     }
     value
+}
+
+pub(super) fn text_bytes(value: &Value) -> usize {
+    let mut text = value.clone();
+    if let Some(object) = text.as_object_mut() {
+        object.remove("images");
+    }
+    text.to_string().len()
+}
+
+// Batch steps already have their own image references. Keep them intact when
+// the combined text fits; if it does not, return one preview and its images.
+pub(super) fn batch(value: Value, max_bytes: usize) -> Value {
+    let mut text = value.clone();
+    let mut images = Vec::new();
+    let mut remaining = acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES / 2 - 4096;
+    take_images(&mut text, &mut images, &mut remaining);
+    if text.to_string().len() <= max_bytes {
+        return value;
+    }
+    let mut text = bounded(text, max_bytes);
+    if !images.is_empty() {
+        text["images"] = json!(images);
+    }
+    text
 }
 
 fn take_images(value: &mut Value, images: &mut Vec<Value>, remaining: &mut usize) {
@@ -80,5 +123,32 @@ mod tests {
         );
         assert_eq!(value["value"]["imageTruncated"], true);
         assert!(value.to_string().len() <= 1024);
+    }
+
+    #[test]
+    fn batches_bound_combined_text_without_losing_retained_images() {
+        let step = bounded(
+            json!({"value":{"text":"x".repeat(800),"pngBase64":"AAAA"}}),
+            1024,
+        );
+        let value = batch(json!({"results":vec![step; 8]}), 1024);
+        assert_eq!(value["truncated"], true);
+        assert_eq!(value["images"].as_array().unwrap().len(), 8);
+        let mut text = value;
+        text.as_object_mut().unwrap().remove("images");
+        assert!(text.to_string().len() <= 1024);
+    }
+
+    #[test]
+    fn total_budget_keeps_image_and_text_accounting_separate() {
+        let image = "A".repeat(600);
+        let value = bounded_to(
+            json!({"value":{"pngBase64":image,"text":"x".repeat(4000)}}),
+            4096,
+            1024,
+        );
+        assert_eq!(value["images"][0]["pngBase64"], image);
+        assert!(value.to_string().len() <= 1024);
+        assert!(text_bytes(&value) < 400);
     }
 }

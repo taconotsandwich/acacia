@@ -45,28 +45,29 @@ public sealed class EditorPluginLiveHostTests
     }
 
     [Acacia.Editor.Agentic.AgenticTool("tests.live.clear")]
-    internal static void ClearFromTool() => EditorConsole.Clear();
+    internal static async Task ClearFromTool() { await Task.Yield(); EditorConsole.Clear(); }
 
     [Fact]
     public unsafe void Agentic_tool_calls_the_current_live_host_and_reports_unbinding()
     {
-        delegate* unmanaged<nint, void> bind = &EditorPluginBootstrap.BindStartupHost;
-        delegate* unmanaged[Cdecl]<nint, int, nint, int, int> dispatch = &Dispatch;
+        delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
+            &EditorPluginBootstrap.BindStartupHost;
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
         requests = new List<string>();
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([typeof(EditorPluginLiveHostTests).Assembly.Location]);
-        bind((nint)dispatch);
+        bind(dispatch);
         try
         {
-            const string call = """{"operation":"agenticRun","arguments":{"operation":"tests.live.clear","args":{}}}""";
-            var result = JsonSerializer.SerializeToElement(session.InvokeAgentic(call));
+            JsonElement Run() => AgenticToolTests.Wait(session, "live", AgenticToolTests.Call(session, "agenticStart", "live", "tests.live.clear"));
+            var result = Run();
             Assert.True(result.TryGetProperty("value", out _));
             Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
-            bind(0);
-            result = JsonSerializer.SerializeToElement(session.InvokeAgentic(call));
+            bind(null);
+            result = Run();
             Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());
             Assert.Single(requests);
         }
-        finally { bind(0); requests = null; response = null; }
+        finally { bind(null); requests = null; response = null; }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]

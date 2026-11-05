@@ -27,7 +27,7 @@ public static partial class EditorPluginBootstrap
         private readonly EditorWindowStateStore? stateStore;
         private readonly string? projectIdentity;
         private readonly bool ignoreSavedState;
-        private IEditorBridge? bridge;
+        private EditorHostBridge? bridge;
         private EditorPluginLoadContext? loadContext;
         private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
         private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
@@ -247,6 +247,10 @@ public static partial class EditorPluginBootstrap
                 return Array.Empty<EditorWindowState>();
             }
 
+            var stopped = false;
+            Invoke(() => stopped = Agentic.TryStop());
+            if (!stopped) throw new InvalidOperationException("Agentic tasks are still cancelling; retry retirement after they settle");
+
             var captured = Array.Empty<EditorWindowState>();
             try
             {
@@ -299,6 +303,7 @@ public static partial class EditorPluginBootstrap
                 // Before the unload: no handler may run once the code is
                 // going, and none may keep the load context alive.
                 host.Events.Close();
+                bridge?.Retire();
                 bridge = null;
                 hooks = Array.Empty<EditorHookEntry>();
                 windowTypes = Array.Empty<EditorWindowEntry>();

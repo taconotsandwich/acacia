@@ -51,15 +51,14 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let description = description.unwrap_or_default();
     let function: ItemFn = syn::parse2(item)?;
     let sig = &function.sig;
-    if sig.asyncness.is_some()
-        || matches!(sig.safety, syn::Safety::Unsafe(_))
+    if matches!(sig.safety, syn::Safety::Unsafe(_))
         || sig.abi.is_some()
         || sig.variadic.is_some()
         || !sig.generics.params.is_empty()
     {
         return Err(syn::Error::new_spanned(
             sig,
-            "Agentic tools must be synchronous, safe, non-generic Rust functions",
+            "Agentic tools must be safe, non-generic Rust functions",
         ));
     }
     let mut fields = Vec::new();
@@ -101,11 +100,13 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     };
     let (output, fallible) = result_value(output)?;
     let ident = &sig.ident;
-    let call = if fallible {
-        quote!(#ident(#(args.#names),*)?)
-    } else {
-        quote!(#ident(#(args.#names),*))
-    };
+    let mut call = quote!(#ident(#(args.#names),*));
+    if sig.asyncness.is_some() {
+        call = quote!(#call.await);
+    }
+    if fallible {
+        call = quote!(#call?);
+    }
     let kind = if query {
         quote!(Query)
     } else {
@@ -136,11 +137,11 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
                     input_schema: __agentic::schemars::schema_for!(Arguments).to_value(),
                     output_schema: __agentic::schemars::schema_for!(#output).to_value(),
                 },
-                invoke: |value| {
+                invoke: |value| ::std::boxed::Box::pin(async move {
                     let args: Arguments = __agentic::serde_json::from_value(value).map_err(|error| __agentic::AgenticError::new("invalid_arguments", error.to_string()))?;
                     let value = #call;
                     __agentic::serde_json::to_value(value).map_err(|error| __agentic::AgenticError::new("invalid_result", error.to_string()))
-                },
+                }),
             };
         };
     })
@@ -198,9 +199,6 @@ mod tests {
     #[test]
     fn unsupported_signatures_have_explicit_diagnostics() {
         for source in [
-            quote!(
-                async fn call() {}
-            ),
             quote!(
                 unsafe fn call() {}
             ),

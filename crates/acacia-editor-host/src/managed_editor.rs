@@ -388,13 +388,20 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let host = shared_managed_editor_host(&runtime_config)?;
     live_host::bind(host.runtime(), &editor_dll)?;
     // SAFETY: `EditorPluginBootstrap.ShutdownStartupSession` takes no
-    // arguments and returns nothing.
+    // arguments and returns a status code.
     let shutdown: StartupShutdownFn = unsafe {
         host.runtime()
             .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ShutdownStartupSession")
     }?;
-    shutdown();
-    Ok(())
+    match shutdown() {
+        0 => Ok(()),
+        code => Err(ManagedEditorInvokeError::BootstrapFailed {
+            code,
+            detail:
+                "Managed session retirement failed; pending agentic tasks must settle before unload"
+                    .into(),
+        }),
+    }
 }
 
 fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorInvokeError> {

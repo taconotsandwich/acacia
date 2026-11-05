@@ -1,0 +1,90 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+
+namespace Acacia.Editor.Agentic;
+
+internal sealed partial class AgenticTools
+{
+    private readonly Dictionary<string, Invocation> pending = new(StringComparer.Ordinal);
+    private readonly SessionContext context = new();
+
+    private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation)
+    {
+        public string? CancellationError { get; private set; }
+        public void Cancel()
+        {
+            if (Cancellation.IsCancellationRequested) return;
+            try { Cancellation.Cancel(); }
+            catch (Exception error) { CancellationError = error.Message; }
+        }
+    }
+
+    public object Call(string operation, JsonElement arguments)
+    {
+        var id = arguments.GetProperty("id").GetString() ?? throw new JsonException("Missing invocation id");
+        if (operation == "agenticStart")
+        {
+            if (pending.ContainsKey(id)) throw new InvalidOperationException("Invocation already exists");
+            var call = arguments.GetProperty("call");
+            var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
+            var args = call.TryGetProperty("args", out var value) ? value.Clone() : JsonSerializer.SerializeToElement(new { });
+            var cancellation = new CancellationTokenSource();
+            Task<object>? task = null;
+            context.Run(() => task = Invoke(name, args, cancellation.Token));
+            pending.Add(id, new(task!, cancellation));
+        }
+        if (!pending.TryGetValue(id, out var invocation)) throw new InvalidOperationException("Invocation is no longer pending");
+        if (operation == "agenticCancel") context.Run(invocation.Cancel);
+        context.Pump();
+        if (!invocation.Task.IsCompleted) return new { status = "pending" };
+        pending.Remove(id);
+        invocation.Cancellation.Dispose();
+        var outcome = invocation.CancellationError is { } message
+            ? new { error = new { code = "cancellation_failed", message } }
+            : invocation.Task.GetAwaiter().GetResult();
+        return new { status = "complete", outcome };
+    }
+
+    // A cooperative cancellation can require several host ticks. Keep the
+    // session and its load context intact until every task has settled.
+    public bool TryStop()
+    {
+        if (pending.Count == 0) return true;
+        foreach (var invocation in pending.Values.ToArray())
+            context.Run(invocation.Cancel);
+        context.Pump();
+        if (pending.Values.Any(invocation => !invocation.Task.IsCompleted)) return false;
+        foreach (var invocation in pending.Values) invocation.Cancellation.Dispose();
+        pending.Clear();
+        return true;
+    }
+
+    private sealed class SessionContext : SynchronizationContext
+    {
+        private readonly int thread = Environment.CurrentManagedThreadId;
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> ready = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => ready.Enqueue((d, state));
+        public override void Send(SendOrPostCallback d, object? state) => Run(() => d(state));
+        public override SynchronizationContext CreateCopy() => this;
+
+        public void Run(Action action)
+        {
+            if (Environment.CurrentManagedThreadId != thread)
+                throw new InvalidOperationException("Agentic continuations must run on their owning session thread");
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try { action(); }
+            finally { SetSynchronizationContext(previous); }
+        }
+
+        public void Pump()
+        {
+            // Only drain the work present at the start, with a per-tick bound.
+            // A handler that repeatedly yields cannot monopolize the editor.
+            var count = Math.Min(ready.Count, 64);
+            for (var index = 0; index < count && ready.TryDequeue(out var work); index++)
+                Run(() => work.Callback(work.State));
+        }
+    }
+}

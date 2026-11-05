@@ -23,10 +23,10 @@ public sealed class AgenticToolException(string code, string message) : Exceptio
 internal sealed record AgenticDeclaration(string Name, string Description, string Kind);
 internal sealed record AgenticDescriptor(string Name, string Description, string Kind, JsonNode InputSchema, JsonNode OutputSchema);
 
-internal sealed record AgenticToolEntry(AgenticDescriptor Descriptor, Func<JsonElement, JsonElement> Invoke)
+internal sealed record AgenticToolEntry(AgenticDescriptor Descriptor, Func<JsonElement, CancellationToken, ValueTask<JsonElement>> Invoke)
 {
     public static AgenticToolEntry Create<TArguments, TResult>(string name, string description,
-        AgenticToolKind kind, Func<TArguments, TResult> invoke, bool returnsVoid = false)
+        AgenticToolKind kind, Func<TArguments, CancellationToken, ValueTask<TResult>> invoke, bool returnsVoid = false)
     {
         if (string.IsNullOrEmpty(name) || name.Length > 160 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '.' and not '_' and not '-'))
             throw new ArgumentException("Invalid agentic tool name", nameof(name));
@@ -44,7 +44,7 @@ internal sealed record AgenticToolEntry(AgenticDescriptor Descriptor, Func<JsonE
             kind == AgenticToolKind.Query ? "query" : "mutation",
             options.GetJsonSchemaAsNode(typeof(TArguments), schemaOptions),
             returnsVoid ? new JsonObject { ["type"] = "null" } : options.GetJsonSchemaAsNode(typeof(TResult), schemaOptions));
-        return new(descriptor, arguments =>
+        return new(descriptor, async (arguments, cancellation) =>
         {
             TArguments decoded;
             try
@@ -55,14 +55,14 @@ internal sealed record AgenticToolEntry(AgenticDescriptor Descriptor, Func<JsonE
                     ?? throw new JsonException("Arguments cannot be null");
             }
             catch (JsonException error) { throw new AgenticToolException("invalid_arguments", error.Message); }
-            var result = invoke(decoded);
+            var result = await invoke(decoded, cancellation);
             try { return JsonSerializer.SerializeToElement(result, options); }
             catch (JsonException error) { throw new AgenticToolException("invalid_result", error.Message); }
         });
     }
 }
 
-internal sealed class AgenticTools
+internal sealed partial class AgenticTools
 {
     private readonly Dictionary<string, AgenticToolEntry> entries;
     public AgenticTools(IEnumerable<AgenticToolEntry> entries)
@@ -76,14 +76,15 @@ internal sealed class AgenticTools
     public AgenticDescriptor[] List() => entries.Values.Select(entry => entry.Descriptor).OrderBy(entry => entry.Name, StringComparer.Ordinal).ToArray();
     public AgenticDeclaration[] Declarations => List().Select(entry => new AgenticDeclaration(entry.Name, entry.Description, entry.Kind)).ToArray();
 
-    public object Run(string operation, JsonElement arguments)
+    private async Task<object> Invoke(string operation, JsonElement arguments, CancellationToken cancellation)
     {
         try
         {
             if (!entries.TryGetValue(operation, out var entry))
                 throw new AgenticToolException("missing_tool", $"No tool named '{operation}' is loaded");
-            return new { value = entry.Invoke(arguments) };
+            return new { value = await entry.Invoke(arguments, cancellation) };
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return new { error = new { code = "cancelled", message = "Invocation cancelled" } }; }
         catch (AgenticToolException error) { return new { error = new { code = error.Code, message = error.Message } }; }
         catch (Exception error) { return new { error = new { code = "tool_failed", message = error.Message } }; }
     }

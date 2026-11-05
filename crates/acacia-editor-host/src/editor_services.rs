@@ -50,6 +50,9 @@ pub struct EditorServiceInputs {
 
 pub struct EditorServices {
     pub(crate) agentic_events: RefCell<crate::agentic::Events>,
+    pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
+    pub(crate) agentic_pumping: Cell<bool>,
+    pub(crate) agentic_project: RefCell<Option<PathBuf>>,
     pub(crate) headless: bool,
     pub(crate) agentic_stop: Cell<bool>,
     session: Rc<RefCell<EditorSession>>,
@@ -101,8 +104,13 @@ pub struct EditorServices {
 }
 
 impl EditorServices {
+    pub(crate) fn accepting_agentic(&self) -> bool {
+        !self.shut_down.get()
+            && !self.agentic_stop.get()
+            && self.pending_extension_reload.borrow().is_none()
+    }
     pub fn stop_requested(&self) -> bool {
-        self.agentic_stop.get()
+        self.agentic_stop.get() && !self.agentic_jobs.borrow().pending()
     }
     pub(crate) fn uses_managed_extensions(&self) -> bool {
         self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
@@ -165,6 +173,9 @@ impl EditorServices {
             PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
             agentic_events: RefCell::default(),
+            agentic_jobs: RefCell::default(),
+            agentic_pumping: Cell::new(false),
+            agentic_project: RefCell::default(),
             headless: false,
             agentic_stop: Cell::new(false),
             session: inputs.session,
@@ -275,6 +286,12 @@ impl EditorServices {
             return acacia_editor_protocol::EditorHostResponse::error(
                 acacia_editor_protocol::EditorHostErrorKind::State,
                 "editor route dispatch cannot be reentered",
+            );
+        }
+        if self.agentic_pumping.get() && *self.agentic_project.borrow() != self.project_root() {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                "The invocation's project changed; editor access is unavailable while its old task retires",
             );
         }
         self.route_dispatches.set(self.route_dispatches.get() + 1);

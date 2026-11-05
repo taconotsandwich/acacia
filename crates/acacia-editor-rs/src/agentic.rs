@@ -1,9 +1,15 @@
 use crate::plugins::PluginScope;
 pub use acacia_script_rs::editor::{agentic_tool, AgenticSchema};
-pub use acacia_scripting_tools::{
-    AgenticError, AgenticOutcome, AgenticToolDescriptor, AgenticToolKind,
-};
+use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticRequest};
+pub use acacia_scripting_tools::{AgenticError, AgenticToolDescriptor, AgenticToolKind};
 use serde_json::Value;
+use std::{
+    cell::RefCell,
+    collections::BTreeMap,
+    future::Future,
+    pin::Pin,
+    task::{Context, Poll, Waker},
+};
 
 #[doc(hidden)]
 pub use {schemars, serde, serde_json};
@@ -13,15 +19,18 @@ pub struct Registration {
     pub plugin: &'static str,
     pub name: &'static str,
     pub describe: fn() -> AgenticToolDescriptor,
-    pub invoke: fn(Value) -> Result<Value, AgenticError>,
+    pub invoke: fn(Value) -> InvocationFuture,
 }
+
+#[doc(hidden)]
+pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, AgenticError>>>>;
 
 #[acacia_script_rs::editor::linkme::distributed_slice]
 #[linkme(crate = acacia_script_rs::editor::linkme)]
 #[doc(hidden)]
 pub static TOOLS: [Registration] = [..];
 
-pub(crate) fn list(plugins: &PluginScope) -> Result<Value, String> {
+fn list(plugins: &PluginScope) -> Result<Value, String> {
     let mut descriptors = Vec::new();
     for tool in TOOLS.iter().filter(|tool| plugins.admits(tool.plugin)) {
         acacia_scripting_tools::validate_name(tool.name).map_err(|error| error.to_string())?;
@@ -37,27 +46,109 @@ pub(crate) fn list(plugins: &PluginScope) -> Result<Value, String> {
     serde_json::to_value(descriptors).map_err(|error| error.to_string())
 }
 
-pub(crate) fn run(plugins: &PluginScope, arguments: &Value) -> Result<Value, String> {
-    let call: acacia_scripting_tools::AgenticCall =
-        serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, String> {
     let mut matches = TOOLS
         .iter()
         .filter(|tool| plugins.admits(tool.plugin) && tool.name == call.operation);
-    let outcome = match (matches.next(), matches.next()) {
-        (Some(tool), None) => {
-            match crate::session::catch_callback(|| Ok((tool.invoke)(call.args))) {
-                Ok(result) => result,
-                Err(error) => Err(AgenticError::new("tool_panicked", error)),
+    match (matches.next(), matches.next()) {
+        (Some(tool), None) => crate::session::catch_callback(|| Ok((tool.invoke)(call.args))),
+        (None, _) => Err(format!("No tool named '{}' is loaded", call.operation)),
+        _ => Err("Multiple tools declare this name".into()),
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Invocations(RefCell<BTreeMap<String, InvocationFuture>>);
+
+impl Invocations {
+    pub fn call(
+        &self,
+        plugins: &PluginScope,
+        operation: &str,
+        arguments: &Value,
+    ) -> Result<Value, String> {
+        let request =
+            AgenticRequest::from_parts(operation, arguments).map_err(|error| error.to_string())?;
+        let invocation = match request {
+            AgenticRequest::List => return list(plugins),
+            AgenticRequest::Start { id, call } => {
+                if self.0.borrow().contains_key(&id) {
+                    return Err("Invocation already exists".into());
+                }
+                let future = invoke(plugins, call)?;
+                self.0.borrow_mut().insert(id.clone(), future);
+                self.poll(&id)?
             }
-        }
-        (None, _) => Err(AgenticError::new(
-            "missing_tool",
-            format!("No tool named '{}' is loaded", call.operation),
-        )),
-        _ => Err(AgenticError::new(
-            "duplicate_tool",
-            "Multiple tools declare this name",
-        )),
-    };
-    serde_json::to_value(AgenticOutcome::from(outcome)).map_err(|error| error.to_string())
+            AgenticRequest::Poll { id } => self.poll(&id)?,
+            AgenticRequest::Cancel { id } => self.cancel(&id)?,
+        };
+        serde_json::to_value(invocation).map_err(|error| error.to_string())
+    }
+
+    // No registry borrow survives a poll or destructor that can call the host.
+    fn take(&self, id: &str) -> Result<InvocationFuture, String> {
+        self.0
+            .borrow_mut()
+            .remove(id)
+            .ok_or_else(|| "Invocation is no longer pending".to_owned())
+    }
+
+    // The host polls every pending invocation each tick, so a wake-up would add
+    // nothing, and a waker of its own keeps Rust types out of the contract.
+    fn poll(&self, id: &str) -> Result<AgenticInvocation, String> {
+        let mut invocation = self.take(id)?;
+        let polled = crate::session::catch_callback(|| {
+            Ok(invocation
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop())))
+        })
+        .unwrap_or_else(|error| Poll::Ready(Err(AgenticError::new("tool_panicked", error))));
+        Ok(match polled {
+            Poll::Pending => {
+                self.0.borrow_mut().insert(id.into(), invocation);
+                AgenticInvocation::Pending
+            }
+            Poll::Ready(result) => {
+                let dropped = crate::session::catch_callback(|| {
+                    drop(invocation);
+                    Ok(())
+                });
+                AgenticInvocation::Complete {
+                    outcome: AgenticOutcome::from(
+                        dropped
+                            .map_err(|error| AgenticError::new("tool_panicked", error))
+                            .and(result),
+                    ),
+                }
+            }
+        })
+    }
+
+    fn cancel(&self, id: &str) -> Result<AgenticInvocation, String> {
+        let invocation = self.take(id)?;
+        let result = crate::session::catch_callback(|| {
+            drop(invocation);
+            Ok(())
+        });
+        Ok(AgenticInvocation::Complete {
+            outcome: AgenticOutcome::from(Err(match result {
+                Ok(()) => AgenticError::new("cancelled", "Invocation cancelled"),
+                Err(error) => AgenticError::new("tool_panicked", error),
+            })),
+        })
+    }
+
+    pub fn clear(&self) -> Vec<String> {
+        let pending = std::mem::take(&mut *self.0.borrow_mut());
+        pending
+            .into_values()
+            .filter_map(|invocation| {
+                crate::session::catch_callback(|| {
+                    drop(invocation);
+                    Ok(())
+                })
+                .err()
+            })
+            .collect()
+    }
 }

@@ -517,10 +517,20 @@ fn serve<F>(
     };
     let snapshots = session.with_session(|session| session.snapshot_handle());
     let mut pump = Pump::new(feed, snapshots.clone());
+    let mut stopping = false;
     if ready.send(Ok(snapshots.clone())).is_err() {
         return;
     }
     loop {
+        if stopping {
+            if !session.agentic_pending() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+            let _managed_host = session.managed_scope();
+            session.deliver_editor_events();
+            continue;
+        }
         // A due tick goes first, and at most one message is served between
         // ticks, so neither a busy caller nor a slow tick starves the other.
         if pump.tick_due() {
@@ -533,11 +543,27 @@ fn serve<F>(
             pump.ticked(tick, session.dock_view());
             pump.make_thumbnails(|wanted| session.thumbnails(wanted, &snapshots.read().snapshot));
         }
-        let message = match pump.until_tick() {
+        let wait = if session.agentic_pending() {
+            Some(
+                pump.until_tick()
+                    .unwrap_or(Duration::from_millis(20))
+                    .min(Duration::from_millis(20)),
+            )
+        } else {
+            pump.until_tick()
+        };
+        let message = match wait {
             None => messages.recv().ok(),
             Some(wait) => match messages.recv_timeout(wait) {
                 Ok(message) => Some(message),
-                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Timeout) => {
+                    if session.agentic_pending() {
+                        let _managed_host = session.managed_scope();
+                        session.deliver_editor_events();
+                        pump.served(session.dock_view());
+                    }
+                    continue;
+                }
                 Err(RecvTimeoutError::Disconnected) => None,
             },
         };
@@ -566,7 +592,14 @@ fn serve<F>(
                 pump.submitted(session.dock_view());
             }
             Some(SessionMessage::Frames(interval, waker)) => pump.run_frames(interval, waker),
-            Some(SessionMessage::Stop) | None => break,
+            Some(SessionMessage::Stop) | None => {
+                if let Some(services) = session.services() {
+                    services.agentic_jobs.borrow_mut().cancel_all();
+                }
+                stopping = true;
+                let _managed_host = session.managed_scope();
+                session.deliver_editor_events();
+            }
         }
     }
     // Explicit, because it is the point: the session is destroyed on the thread

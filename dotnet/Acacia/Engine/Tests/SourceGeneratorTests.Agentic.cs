@@ -19,7 +19,7 @@ public partial class SourceGeneratorTests
             public class Tools {
                 [Acacia.Editor.Agentic.AgenticTool("fixture.instance")] public bool Instance() => true;
                 [Acacia.Editor.Agentic.AgenticTool("fixture.generic")] public static T Generic<T>(T value) => value;
-                [Acacia.Editor.Agentic.AgenticTool("fixture.task")] public static System.Threading.Tasks.Task Task() => System.Threading.Tasks.Task.CompletedTask;
+                [Acacia.Editor.Agentic.AgenticTool("fixture.task")] public static async void Detached() { await System.Threading.Tasks.Task.Yield(); }
                 [Acacia.Editor.Agentic.AgenticTool("fixture.ref")] public static void Ref(ref int value) { }
                 [Acacia.Editor.Agentic.AgenticTool("fixture.private")] private static void Hidden() { }
             }

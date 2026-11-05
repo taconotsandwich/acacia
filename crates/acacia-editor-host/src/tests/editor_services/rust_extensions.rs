@@ -5,6 +5,9 @@ use acacia_project::native_plugins::editor_image::{self, EditorImage};
 
 use super::*;
 
+#[path = "rust_extensions/agentic.rs"]
+mod agentic;
+
 #[path = "rust_extensions/commands.rs"]
 mod commands;
 #[path = "rust_extensions/gizmos.rs"]

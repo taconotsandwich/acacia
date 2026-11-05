@@ -29,11 +29,8 @@ public static partial class EditorPluginBootstrap
                 var root = document.RootElement;
                 var operation = root.GetProperty("operation").GetString() ?? throw new JsonException("Missing operation");
                 if (operation == "agenticList") { result = Agentic.List(); return; }
-                if (operation != "agenticRun") throw new JsonException("Unknown agentic provider operation");
-                var call = root.GetProperty("arguments");
-                var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
-                var arguments = call.TryGetProperty("args", out var value) ? value : JsonSerializer.SerializeToElement(new { });
-                result = Agentic.Run(name, arguments);
+                if (operation is not ("agenticStart" or "agenticPoll" or "agenticCancel")) throw new JsonException("Unknown agentic provider operation");
+                result = Agentic.Call(operation, root.GetProperty("arguments"));
             });
             return result!;
         }
