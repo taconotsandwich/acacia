@@ -111,6 +111,10 @@ impl JobDomain {
         self.snapshots.clone()
     }
 
+    fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
+        self.snapshots.iter().find(|job| job.id == id).cloned()
+    }
+
     fn enqueue(&mut self, request: EditorJobRequest) -> EditorJobId {
         let id = EditorJobId(self.next_id);
         self.next_id += 1;
@@ -335,6 +339,11 @@ impl JobDomain {
 impl EditorSession {
     pub fn jobs(&self) -> Vec<EditorJobSnapshot> {
         self.jobs.snapshots()
+    }
+
+    /// One job as it stands now, while the session still holds it.
+    pub fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
+        self.jobs.job(id)
     }
 
     pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {

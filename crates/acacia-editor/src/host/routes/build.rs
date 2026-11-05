@@ -47,8 +47,8 @@ impl EditorSession {
                 _ => None,
             },
         };
-        // The headless host builds before it answers, so the job is already
-        // over: no id to follow, and the build's summary line as the message.
+        // A bare session builds before it answers, so the job is already over:
+        // no id to follow, and the build's summary line as the message.
         let (result, output) = self.build_player(options);
         let value = job_start_value(None, output.unwrap_or_else(|| result.message.clone()));
         command_response(result, Some(value))

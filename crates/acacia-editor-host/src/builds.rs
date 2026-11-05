@@ -178,11 +178,11 @@ impl BuildService {
                 started(job_id, "Build Scripts started.", "scripting")
             }
             Err(error) => {
-                let kind = session
-                    .apply_script_build_result(Err(error))
+                let failed = session.apply_script_build_result(Err(error));
+                let kind = failed
                     .error_kind
                     .unwrap_or(EditorCommandErrorKind::ExternalTool);
-                session.fail_job(job_id, kind.clone(), "Script build failed.");
+                session.fail_job(job_id, kind.clone(), failed.message);
                 ScriptBuildStart {
                     result: EditorCommandResult::failed(
                         "Script build failed to start.",
