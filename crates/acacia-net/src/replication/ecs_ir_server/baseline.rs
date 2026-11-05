@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::num::NonZeroU64;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
-use super::super::entity::{NetworkEntityId, MAX_ACTIVE_NETWORK_ENTITIES};
+use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityId};
 use super::errors::EcsIrServerError;
 use super::membership::InterestSourceRevision;
 use super::{

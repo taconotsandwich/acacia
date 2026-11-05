@@ -128,10 +128,12 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(prepare_message(&world, peer, &unknown_entity)
-        .err()
-        .expect("unknown network identity must be rejected")
-        .contains("is not mapped"));
+    assert!(
+        prepare_message(&world, peer, &unknown_entity)
+            .err()
+            .expect("unknown network identity must be rejected")
+            .contains("is not mapped")
+    );
 
     let unknown_type = ReplicationMessage {
         tick: 1,
@@ -145,10 +147,12 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(prepare_message(&world, peer, &unknown_type)
-        .err()
-        .expect("unknown component identity must be rejected")
-        .contains("is not registered"));
+    assert!(
+        prepare_message(&world, peer, &unknown_type)
+            .err()
+            .expect("unknown component identity must be rejected")
+            .contains("is not registered")
+    );
 
     let reserved_id = network_id(3);
     let reserved_entity = world.spawn();
@@ -173,10 +177,12 @@ fn validation_rejects_unknown_network_and_component_identities() {
             payload: Vec::new(),
         }],
     };
-    assert!(prepare_message(&world, peer, &missing_spawn)
-        .err()
-        .expect("reserved identity must require a spawn")
-        .contains("without a spawn"));
+    assert!(
+        prepare_message(&world, peer, &missing_spawn)
+            .err()
+            .expect("reserved identity must require a spawn")
+            .contains("without a spawn")
+    );
 }
 
 #[test]
@@ -215,10 +221,12 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
     };
 
     assert!(prepare_message(&world, peer, &message).is_err());
-    assert!(world
-        .resource::<NetworkEntityMappings>()
-        .resolve(peer, id)
-        .is_none());
+    assert!(
+        world
+            .resource::<NetworkEntityMappings>()
+            .resolve(peer, id)
+            .is_none()
+    );
     assert_eq!(world.resource::<NetworkEntityMappings>().len(), 0);
 }
 
@@ -335,12 +343,16 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     apply_message(&mut world, peer, &removal, prepared).unwrap();
     assert!(world.is_alive(entity));
     assert!(world.get_component::<ComponentReplica>(entity).is_none());
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type_id));
-    assert!(world
-        .get_component::<ScriptReferenceTable>(entity)
-        .is_some());
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type_id)
+    );
+    assert!(
+        world
+            .get_component::<ScriptReferenceTable>(entity)
+            .is_some()
+    );
     assert_eq!(
         world.resource::<NetworkEntityMappings>().inbound_state(
             peer,
@@ -361,12 +373,16 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     apply_message(&mut world, peer, &despawn, prepared).unwrap();
     assert!(world.is_alive(entity));
     assert!(world.get_component::<ComponentReplica>(entity).is_none());
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type_id));
-    assert!(world
-        .get_component::<ScriptReferenceTable>(entity)
-        .is_some());
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type_id)
+    );
+    assert!(
+        world
+            .get_component::<ScriptReferenceTable>(entity)
+            .is_some()
+    );
     let mappings = world.resource::<NetworkEntityMappings>();
     assert_eq!(
         mappings.inbound_state(peer, network_id, InboundEntityDomain::Components),

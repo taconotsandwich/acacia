@@ -351,11 +351,13 @@ fn replication_gates_through_interest_tracker() {
             break;
         }
     }
-    assert!(!server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .is_empty());
+    assert!(
+        !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+    );
 
     let conn = server.world.resource::<NetworkSession>().connections()[0];
 
@@ -539,11 +541,13 @@ fn replication_without_interest_tracker_ships_to_all() {
             break;
         }
     }
-    assert!(!server
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .is_empty());
+    assert!(
+        !server
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+    );
 
     let server_entity = server.world.spawn();
     server

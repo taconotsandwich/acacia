@@ -7,7 +7,9 @@ use crate::core::auth::NetworkCredentials;
 pub enum JoinTicketIssueError {
     #[error("join-ticket subject must not be empty")]
     EmptySubject,
-    #[error("join-ticket lifetime must be positive and at most {MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds")]
+    #[error(
+        "join-ticket lifetime must be positive and at most {MAX_JOIN_TICKET_LIFETIME_SECONDS} seconds"
+    )]
     InvalidLifetime,
     #[error("join-ticket claims exceed {MAX_JOIN_TICKET_CLAIMS_BYTES} bytes")]
     ClaimsTooLarge,

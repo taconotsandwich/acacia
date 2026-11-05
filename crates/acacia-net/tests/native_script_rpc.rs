@@ -7,20 +7,20 @@ use acacia_net::{
     core::net::ConnectionId,
     network_methods,
     replication::{
-        script::NativeScriptReplication, EcsIrReplicationPlugin, EcsIrReplicationStatus,
-        NetworkEntityMappings, NetworkScriptCommands, ReplicationBridgeRole,
-        ReplicationBridgeSession,
+        EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings,
+        NetworkScriptCommands, ReplicationBridgeRole, ReplicationBridgeSession,
+        script::NativeScriptReplication,
     },
-    rpc::{generated::method_id, ScriptRpcContext, ScriptRpcInbox},
+    rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id},
 };
 use acacia_script_rs::{
-    access::ResourceAccessRegistry, attach_pending_native_scripts,
+    NativeScriptRegistry, ScriptCtx, access::ResourceAccessRegistry, attach_pending_native_scripts,
     install_native_script_teardown_observer, lifecycle::NativeScriptStates, read_component,
-    register_script_components, script, NativeScriptRegistry, ScriptCtx,
+    register_script_components, script,
 };
 use acacia_scripting_core::{
-    script_commands::{flush_core_commands, DeferredWorldScope},
     PendingScriptFields, ScriptTypeId,
+    script_commands::{DeferredWorldScope, flush_core_commands},
 };
 use std::sync::Arc;
 
@@ -274,11 +274,12 @@ fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
     let entity = server.spawn();
     pump(&mut server, &mut client);
     for side in [&server, &client] {
-        assert!(side
-            .app
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(PEER));
+        assert!(
+            side.app
+                .world
+                .resource::<EcsIrReplicationStatus>()
+                .peer_ready(PEER)
+        );
     }
     let replica = client
         .app
@@ -391,11 +392,13 @@ fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
     let attached = attach_pending_native_scripts(&mut server.app.world, &server.registry);
     assert_eq!(attached.attached, 1);
     pump(&mut server, &mut client);
-    assert!(client
-        .app
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(PEER));
+    assert!(
+        client
+            .app
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER)
+    );
     let replica = client
         .app
         .world

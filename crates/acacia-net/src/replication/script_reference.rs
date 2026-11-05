@@ -4,16 +4,16 @@ use std::num::{NonZeroU32, NonZeroU64};
 use acacia_scripting_core::field_map::SerializedTypeOwnerKind;
 use acacia_scripting_core::reference_table::{
     DetachedReferenceGraph, DetachedReferenceGraphError, DetachedReferenceGraphLimits,
-    DetachedReferenceId, ReferenceFieldRemapError, ReferenceFieldStorage, ReferenceId,
-    ReferenceMark, ReferenceSchema, ReferenceTableError, ReferenceTableTransaction,
-    ScriptReferenceTable, MAX_REFERENCE_ID,
+    DetachedReferenceId, MAX_REFERENCE_ID, ReferenceFieldRemapError, ReferenceFieldStorage,
+    ReferenceId, ReferenceMark, ReferenceSchema, ReferenceTableError, ReferenceTableTransaction,
+    ScriptReferenceTable,
 };
 use thiserror::Error;
 
 use super::script::{
-    DetachedScriptReferences, ScriptFieldRecord, ScriptFieldSchema, ScriptFieldStorage,
-    ScriptRecordSchema, ScriptReferenceAttachment, ScriptReplicationError,
-    MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
+    DetachedScriptReferences, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, ScriptFieldRecord,
+    ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema, ScriptReferenceAttachment,
+    ScriptReplicationError,
 };
 
 mod attachment;

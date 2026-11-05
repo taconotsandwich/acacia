@@ -3,8 +3,8 @@ use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use super::common::{call_join_ticket_validator, status_invalid, status_ok};
 use super::FfiJoinTicketValidator;
+use super::common::{call_join_ticket_validator, status_invalid, status_ok};
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) struct ManagedValidatorLease {

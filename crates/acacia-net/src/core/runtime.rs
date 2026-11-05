@@ -68,8 +68,8 @@ pub(crate) struct RawInboxPush {
 use budgets::TAP_QUEUE_BYTE_CAPACITY;
 #[cfg(test)]
 use budgets::{
-    release_bytes, try_reserve_bytes, COMMAND_QUEUE_BYTE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY,
-    TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
+    COMMAND_QUEUE_BYTE_CAPACITY, TYPED_INBOX_BYTE_CAPACITY, TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
+    release_bytes, try_reserve_bytes,
 };
 #[cfg(all(test, feature = "ffi"))]
 use budgets::{

@@ -2,13 +2,13 @@ use alloc::ffi::CString;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
-use core::ffi::{c_char, c_int, c_void, CStr};
+use core::ffi::{CStr, c_char, c_int, c_void};
 use core::fmt::{self, Write};
 use core::panic::PanicInfo;
 use core::ptr;
 use core::time::Duration;
 
-use crate::{run_headless_once, run_ticks, TickStatus};
+use crate::{TickStatus, run_headless_once, run_ticks};
 
 const DEFAULT_DELTA_NS: u64 = 16_666_667;
 const MESSAGE_CAPACITY: usize = 512;

@@ -8,10 +8,10 @@ use flume::Receiver;
 use crate::core::net::{NetStats, SessionStatus};
 use crate::core::transport::EndpointFactory;
 
-#[cfg(feature = "tap")]
-use super::budgets::TypedWireBudget;
 #[cfg(any(feature = "ffi", feature = "script-replication"))]
 use super::RawInboxBudget;
+#[cfg(feature = "tap")]
+use super::budgets::TypedWireBudget;
 use super::{
     NetCommand, NetDriver, NetRuntimeHandle, RuntimeExecution, RuntimeOwner, RuntimeShared,
 };

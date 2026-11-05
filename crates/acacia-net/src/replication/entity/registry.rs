@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::{Entity, Resource};
 
+use super::MAX_ACTIVE_NETWORK_ENTITIES;
 use super::error::NetworkEntityError;
 use super::id::{NetworkEntityAllocator, NetworkEntityId};
-use super::MAX_ACTIVE_NETWORK_ENTITIES;
 
 static NEXT_NETWORK_ENTITY_REGISTRY_INSTANCE: AtomicU64 = AtomicU64::new(1);
 

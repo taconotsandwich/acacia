@@ -94,9 +94,11 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
                     managed_fixed_fields(world, entity, REQUIRED_SCRIPT_TYPE_ID),
                     92_i32.to_le_bytes()
                 );
-                assert!(world
-                    .get_component::<acacia_ecs::hierarchy::Parent>(entity)
-                    .is_some());
+                assert!(
+                    world
+                        .get_component::<acacia_ecs::hierarchy::Parent>(entity)
+                        .is_some()
+                );
                 assert!(!acacia_scripting_core::managed_component::is_enabled(
                     world,
                     entity,
@@ -166,22 +168,28 @@ fn failed_asset_transaction_releases_entities_and_can_retry_the_same_sequence() 
     let mut nodes = batch.nodes().to_vec();
     nodes[0].parent = Some(NetworkEntityId::new(99).unwrap());
     let invalid = batch.clone().with_nodes(nodes).unwrap();
-    assert!(fixture
-        .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
-        .is_err());
+    assert!(
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
+            .is_err()
+    );
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
     assert!(!observed.load(Ordering::SeqCst));
-    assert!(fixture
-        .world
-        .get_resource::<acacia_node::NodeComponentRegistry>()
-        .is_some());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .pairs(fixture.peer)
-        .is_empty());
+    assert!(
+        fixture
+            .world
+            .get_resource::<acacia_node::NodeComponentRegistry>()
+            .is_some()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .pairs(fixture.peer)
+            .is_empty()
+    );
     fixture
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)
@@ -245,8 +253,10 @@ fn late_join_does_not_recreate_an_authored_child_removed_by_the_server() {
         .resolve_inbound(fixture.peer, root.entity)
         .unwrap()
         .unwrap();
-    assert!(fixture
-        .world
-        .get_component::<acacia_ecs::hierarchy::Children>(root)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<acacia_ecs::hierarchy::Children>(root)
+            .is_none()
+    );
 }

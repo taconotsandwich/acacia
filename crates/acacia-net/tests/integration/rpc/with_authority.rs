@@ -1,10 +1,10 @@
 use super::*;
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
-use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::subscriber::{DefaultGuard, set_default};
 use tracing::{Event, Subscriber};
-use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
+use tracing_subscriber::layer::{Context, SubscriberExt};
 
 /// Tiny tracing layer that captures every `WARN`-level event into a
 /// shared `Vec<String>`. Used to assert that the authority drop

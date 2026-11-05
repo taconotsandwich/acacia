@@ -2,9 +2,9 @@ use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::core::net::ConnectionId;
 
 use super::{
-    BridgeState, ReplicationBridgeError, ReplicationBridgeRole, MAX_REPLICATION_BRIDGE_BATCHES,
-    MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
-    MAX_REPLICATION_BRIDGE_BYTES_PER_PEER,
+    BridgeState, MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
+    MAX_REPLICATION_BRIDGE_BYTES, MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeError,
+    ReplicationBridgeRole,
 };
 
 pub(super) fn ensure_online(state: &BridgeState) -> Result<(), ReplicationBridgeError> {

@@ -1,16 +1,16 @@
 use std::collections::VecDeque;
-use std::sync::atomic::Ordering;
 #[cfg(feature = "tap")]
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 
 use crate::core::net::NetEvent;
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
 
+use super::RuntimeShared;
 #[cfg(feature = "tap")]
 use super::budgets::{TAP_QUEUE_BYTE_CAPACITY, TAP_QUEUE_CAPACITY};
-use super::RuntimeShared;
 
 /// Push into a fixed-capacity lifecycle queue. On overflow the oldest record
 /// is discarded so the newest transport state is retained. Returns whether a

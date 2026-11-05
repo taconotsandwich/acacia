@@ -101,7 +101,7 @@ fn device_kinds_read_only_their_target_variable() {
 
 #[test]
 fn chrome_for_testing_is_unavailable_unset_and_failed_when_misconfigured() {
-    use acacia_chrome_for_testing::{locate, PATH_ENV};
+    use acacia_chrome_for_testing::{PATH_ENV, locate};
 
     assert_eq!(ProbeKind::ChromeForTesting.name(), "chrome-for-testing");
     let CapabilityPreflight::Unavailable(reason) = classify_chrome_for_testing(locate(None)) else {

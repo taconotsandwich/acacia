@@ -47,9 +47,10 @@ fn a_replicated_child_emits_its_unscripted_asset_root_and_initial_fields_togethe
     let registry = fixture.world.resource::<NetworkEntityRegistry>();
     let root_id = registry.id_for(root).unwrap();
     let child_id = registry.id_for(fixture.entity).unwrap();
-    assert!(batch.nodes().iter().all(|node| node
-        .source
-        .is_some_and(|source| source.asset == asset && source.instance_root == root_id)));
+    assert!(batch.nodes().iter().all(|node| {
+        node.source
+            .is_some_and(|source| source.asset == asset && source.instance_root == root_id)
+    }));
     assert_eq!(
         batch
             .nodes()

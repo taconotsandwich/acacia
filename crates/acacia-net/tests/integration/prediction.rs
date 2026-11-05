@@ -65,26 +65,30 @@ fn prediction_plugin_installs_resources_and_runs() {
     app.add_plugin(pred);
 
     // Sanity: all prediction resources installed.
-    assert!(app
-        .world
-        .get_resource::<PredictedState<PlayerState>>()
-        .is_some());
-    assert!(app
-        .world
-        .get_resource::<InputBuffer<PlayerInput>>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<PredictedState<PlayerState>>()
+            .is_some()
+    );
+    assert!(
+        app.world
+            .get_resource::<InputBuffer<PlayerInput>>()
+            .is_some()
+    );
     assert!(app.world.get_resource::<PredictionConfig>().is_some());
     assert!(app.world.get_resource::<PredictionStats>().is_some());
     // NetPlugin registered the wire types.
-    assert!(app
-        .world
-        .get_resource::<NetInbox<ServerSnapshot<PlayerState>>>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<NetInbox<ServerSnapshot<PlayerState>>>()
+            .is_some()
+    );
     // Sender for InputEnvelope<PlayerInput> exists.
-    assert!(app
-        .world
-        .get_resource::<acacia_net::Sender<InputEnvelope<PlayerInput>>>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<acacia_net::Sender<InputEnvelope<PlayerInput>>>()
+            .is_some()
+    );
 
     // Drive the schedule with a fixed timestep so FixedUpdate fires.
     let mut fs = acacia_ecs::FixedTimestep::new();

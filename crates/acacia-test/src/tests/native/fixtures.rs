@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::Name;
-use acacia_script_rs::{run_native_update, NodeRef};
+use acacia_script_rs::{NodeRef, run_native_update};
 use std::collections::BTreeMap;
 
 struct FixtureCase {
@@ -136,9 +136,11 @@ fn destroying_a_canceled_waiting_driver_runs_teardown_before_scope_closes() {
         matches!(&commands[1], crate::TestCommand::Observe { name, value } if name == "teardown" && *value == true)
     );
     clear().unwrap();
-    assert!(Fixture::default()
-        .node("missing")
-        .unwrap_err()
-        .message
-        .contains("missing"));
+    assert!(
+        Fixture::default()
+            .node("missing")
+            .unwrap_err()
+            .message
+            .contains("missing")
+    );
 }

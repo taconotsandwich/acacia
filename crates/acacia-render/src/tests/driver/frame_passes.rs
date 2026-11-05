@@ -139,11 +139,13 @@ fn frame_feature_availability_matches_live_authored_and_kind_traversal_before_be
         jitters: false,
     });
     assert!(crate::frame_schedules_feature(&world, "acacia::sky"));
-    assert!(world
-        .resource_mut::<CameraRenderers>()
-        .kind_pipeline_mut(CameraSourceKind::Camera3D)
-        .unwrap()
-        .set_feature_enabled("acacia::sky", false));
+    assert!(
+        world
+            .resource_mut::<CameraRenderers>()
+            .kind_pipeline_mut(CameraSourceKind::Camera3D)
+            .unwrap()
+            .set_feature_enabled("acacia::sky", false)
+    );
     assert!(!crate::frame_schedules_feature(&world, "acacia::sky"));
     assert!(world.get_resource::<RenderPipeline>().is_some());
 }

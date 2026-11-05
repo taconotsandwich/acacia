@@ -2,10 +2,10 @@ use super::readiness::transfer;
 use super::rpc::{pair, target};
 use super::*;
 use crate::ffi::{capture_script_rpc as capture, take_script_rpc_calls as take_calls};
-use crate::rpc::{queue_script_rpc, ScriptRpcInbox};
+use crate::rpc::{ScriptRpcInbox, queue_script_rpc};
 use acacia_scripting_core::{
-    dispatch::ScriptDispatcher, CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore,
-    ScriptSlot, ScriptTypeId,
+    CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
+    dispatch::ScriptDispatcher,
 };
 
 fn slot(entity: acacia_core::Entity, handle: u64) -> ScriptSlot {
@@ -110,7 +110,7 @@ fn callback_scope(
     world: &mut acacia_ecs::World,
     callback: &mut dyn FnMut(&mut acacia_ecs::World),
 ) -> bool {
-    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     let _binding = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world).unwrap();
     let mut scope = DeferredWorldScope::enter(world);
     callback(scope.world());
@@ -149,9 +149,11 @@ fn managed_rpc_input_commands_wait_for_the_host_callback_scope() {
         progress.server.values().next().unwrap().sequence,
         crate::prediction::InputSeq(u32::MAX)
     );
-    assert!(server
-        .world
-        .get_resource::<crate::rpc::ScriptRpcExecution>()
-        .is_none());
+    assert!(
+        server
+            .world
+            .get_resource::<crate::rpc::ScriptRpcExecution>()
+            .is_none()
+    );
     assert!(acacia_scripting_core::ffi::access::read_world(|_| ()).is_none());
 }

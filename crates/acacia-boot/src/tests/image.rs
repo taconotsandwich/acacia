@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use acacia_app::SettingsScope;
 use acacia_binary::{Table, Value};
 
-use crate::{decode_boot_content, scoped_setting_identity, BootError};
+use crate::{BootError, decode_boot_content, scoped_setting_identity};
 
 use super::fixtures::{content_image, node_bytes, runtime_manifest};
 

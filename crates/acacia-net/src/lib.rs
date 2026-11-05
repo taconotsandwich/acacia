@@ -120,6 +120,7 @@ pub use crate::core::net::{
 };
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
+pub use crate::core::transport::TransportConfig;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use crate::core::transport::listeners::{ServerListener, ServerListeners};
 #[cfg(feature = "quic")]
@@ -127,14 +128,13 @@ pub use crate::core::transport::quic::{
     QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
     QuicServerIdentity,
 };
-pub use crate::core::transport::TransportConfig;
 pub use crate::plugins::AllPlugins;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{
-    AuthorityPlugin, Health, NetworkAuthorityScope, NetworkOwner, NetworkValidator,
-    ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats, ValidatorRegistry,
-    Velocity, ViolationKind, NET_VALIDATE_SET,
+    AuthorityPlugin, Health, NET_VALIDATE_SET, NetworkAuthorityScope, NetworkOwner,
+    NetworkValidator, ValidationBaseline, ValidationCtx, ValidationOutcome, ValidationStats,
+    ValidatorRegistry, Velocity, ViolationKind,
 };
 
 #[cfg(feature = "tap")]
@@ -159,18 +159,18 @@ pub use acacia_net_derive::{ClientRpc, ServerRpc};
 
 #[cfg(feature = "rpc")]
 pub use crate::rpc::{
-    broadcast_rpc, client_rpc_sender_for, register_client_rpc, register_server_rpc, send_rpc,
     ClientRpcMarker, ClientRpcSender, RpcDispatchError, RpcPlugin, RpcRole, RpcTarget,
-    ServerRpcMarker,
+    ServerRpcMarker, broadcast_rpc, client_rpc_sender_for, register_client_rpc,
+    register_server_rpc, send_rpc,
 };
 
 #[cfg(all(feature = "rpc", feature = "authority"))]
-pub use crate::rpc::{enforce_owner, validate_server_rpc, ServerRpcDropReason};
+pub use crate::rpc::{ServerRpcDropReason, enforce_owner, validate_server_rpc};
 
 #[cfg(feature = "interpolation")]
 pub use crate::interpolation::{
     Interpolate, Interpolated, InterpolationConfig, InterpolationPlugin, InterpolationRegistry,
-    RenderClock, SnapshotBuffer, SnapshotEntry, NET_INTERP_SET,
+    NET_INTERP_SET, RenderClock, SnapshotBuffer, SnapshotEntry,
 };
 
 // W6: replication-side fan-out resource (resolves the NetInbox dual-consumer
@@ -192,8 +192,8 @@ pub use crate::prediction::{
 // W6: prediction <-> replication bridge.
 #[cfg(all(feature = "prediction", feature = "replication"))]
 pub use crate::prediction::{
-    emit_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
-    PredictionReplicationBridge, ServerPredictionAckPlugin,
+    LatestProcessedInput, PredictionInputAck, PredictionReplicationBridge,
+    ServerPredictionAckPlugin, emit_prediction_input_ack,
 };
 
 #[cfg(all(test, feature = "script-replication"))]

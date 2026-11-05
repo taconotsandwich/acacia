@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_scripting_core::field_map::{
-    element_fixed_size, DynamicFieldEntry, FieldMapResource, FIELD_TAG_REFERENCE_RID,
+    DynamicFieldEntry, FIELD_TAG_REFERENCE_RID, FieldMapResource, element_fixed_size,
 };
 use acacia_scripting_core::script_packet::{
     DeterministicFieldIds, FieldStorage as PacketFieldStorage,
@@ -10,10 +10,10 @@ use acacia_scripting_core::script_packet::{
 
 use super::super::schema::ScriptReplicationSchema;
 use super::super::wire::ReplicatedTypeId;
-use super::error::{nonzero_u64, ScriptReplicationError};
+use super::MAX_SCRIPT_FIELDS_PER_SNAPSHOT;
+use super::error::{ScriptReplicationError, nonzero_u64};
 use super::registration::ScriptReplicationTypes;
 use super::requirements::{compile_required_compositions, required_composition_node};
-use super::MAX_SCRIPT_FIELDS_PER_SNAPSHOT;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ReplicatedRecordId {

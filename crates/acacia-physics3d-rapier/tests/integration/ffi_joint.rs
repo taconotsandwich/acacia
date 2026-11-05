@@ -7,8 +7,8 @@
 use acacia_app::App;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
-use acacia_physics3d::ffi::joints::acacia_joint_set;
 use acacia_physics3d::Joint3D;
+use acacia_physics3d::ffi::joints::acacia_joint_set;
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
@@ -56,11 +56,13 @@ fn a_script_adds_a_joint_to_a_world_the_plugin_built() {
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
-    assert!(app
-        .world
-        .get_component::<Joint3D>(Entity::from(body))
-        .is_some());
-    assert!(app
-        .world
-        .component_is_enableable(ComponentTypeId::of::<Joint3D>()));
+    assert!(
+        app.world
+            .get_component::<Joint3D>(Entity::from(body))
+            .is_some()
+    );
+    assert!(
+        app.world
+            .component_is_enableable(ComponentTypeId::of::<Joint3D>())
+    );
 }

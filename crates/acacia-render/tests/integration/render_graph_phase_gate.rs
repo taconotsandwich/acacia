@@ -100,18 +100,20 @@ fn gpu_minimal_clear_pass() {
     });
     graph.set_output("output");
 
-    assert!(graph
-        .execute(
-            &gpu,
-            &mut pool,
-            &mut buffer_pool,
-            &mut textures,
-            &mut buffers,
-            &pipelines,
-            &bind_groups,
-            &samplers
-        )
-        .is_ok());
+    assert!(
+        graph
+            .execute(
+                &gpu,
+                &mut pool,
+                &mut buffer_pool,
+                &mut textures,
+                &mut buffers,
+                &pipelines,
+                &bind_groups,
+                &samplers
+            )
+            .is_ok()
+    );
 }
 
 #[test]
@@ -146,8 +148,8 @@ fn gpu_two_pass_pipeline() {
         },
     );
 
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
     let counter = Arc::new(AtomicU32::new(0));
 
     let mut graph = RenderGraph::new(64, 64);
@@ -318,8 +320,8 @@ fn gpu_orphan_pass_callback_dropped_not_invoked() {
         },
     );
 
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
     let dead_invoked = Arc::new(AtomicBool::new(false));
     let drop_count = Arc::new(AtomicU32::new(0));

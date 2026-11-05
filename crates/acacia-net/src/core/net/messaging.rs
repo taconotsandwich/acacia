@@ -8,7 +8,7 @@ use crate::core::runtime::NetCommand;
 use crate::core::runtime::RawInboxQueue;
 use crate::core::sender::Sender;
 
-use super::{encode_raw_frame, ConnectionId, NetworkSession, Registration};
+use super::{ConnectionId, NetworkSession, Registration, encode_raw_frame};
 
 impl NetworkSession {
     /// Open an outbound sender for type `T` on the given channel kind.

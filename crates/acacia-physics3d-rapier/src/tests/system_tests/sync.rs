@@ -3,7 +3,7 @@ use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::backend::{
-    body_type_to_rapier, build_rapier_body, build_rapier_collider, RapierBackend3D,
+    RapierBackend3D, body_type_to_rapier, build_rapier_body, build_rapier_collider,
 };
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics3d::{

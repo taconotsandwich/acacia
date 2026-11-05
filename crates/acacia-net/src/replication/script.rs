@@ -11,20 +11,20 @@ mod wire_contract;
 mod world;
 
 pub use apply::{
-    extract_script_snapshot, prepare_script_snapshot, DetachedScriptReferences,
-    PreparedScriptApply, PreparedScriptReferenceApply, PreparedScriptStorageApply,
+    DetachedScriptReferences, PreparedScriptApply, PreparedScriptReferenceApply,
+    PreparedScriptStorageApply, extract_script_snapshot, prepare_script_snapshot,
 };
 pub use catalog::{
-    discover_script_replication_catalog, ReplicatedRecordId, ScriptFieldSchema, ScriptFieldStorage,
-    ScriptRecordSchema, ScriptReplicationCatalog,
+    ReplicatedRecordId, ScriptFieldSchema, ScriptFieldStorage, ScriptRecordSchema,
+    ScriptReplicationCatalog, discover_script_replication_catalog,
 };
 pub use error::ScriptReplicationError;
 #[cfg(feature = "native-script-replication")]
 pub use native::NativeScriptReplication;
 pub use registration::{ScriptReplicationType, ScriptReplicationTypes};
 pub use snapshot::{
-    decode_script_snapshot, encode_script_snapshot, ScriptFieldRecord, ScriptReferenceAttachment,
-    ScriptSnapshot,
+    ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, decode_script_snapshot,
+    encode_script_snapshot,
 };
 pub use world::discover_world_script_replication_catalog;
 pub(crate) use world::{script_field_map_identity, script_registration_revision};

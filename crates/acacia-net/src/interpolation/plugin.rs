@@ -40,8 +40,8 @@ use crate::interpolation::registry::{
     InterpolationRegistry,
 };
 use crate::interpolation::systems::{
-    net_interp_apply, net_interp_handle_disconnect, net_interp_ingest, register_net_interp_marker,
-    NET_INTERP_SET,
+    NET_INTERP_SET, net_interp_apply, net_interp_handle_disconnect, net_interp_ingest,
+    register_net_interp_marker,
 };
 use crate::replication::plugin::Replicated;
 

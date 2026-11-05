@@ -1,6 +1,6 @@
 use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::{
-    network_identity, EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession,
+    EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession, network_identity,
 };
 use crate::core::net::ConnectionId;
 use crate::prediction::InputSeq;

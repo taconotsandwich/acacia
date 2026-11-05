@@ -8,7 +8,7 @@ use crate::core::net::{ConnectionId, NetworkSession};
 use super::common::{
     map_net_error, slice_arg, status_invalid, status_ok, with_net, write_out, write_out_slice,
 };
-use super::{net_status, FfiChannelKind, FfiRawIncoming};
+use super::{FfiChannelKind, FfiRawIncoming, net_status};
 
 /// Declare that the local app sends messages with the given
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call

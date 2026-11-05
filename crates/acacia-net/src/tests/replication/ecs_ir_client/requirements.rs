@@ -63,12 +63,14 @@ fn automatic_prerequisite_cannot_be_removed_as_a_direct_network_script() {
             }
         ))
     ));
-    assert!(fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .unwrap()
-        .origin("Game.Required")
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .get_component::<PendingScriptFields>(entity)
+            .unwrap()
+            .origin("Game.Required")
+            .is_some()
+    );
     assert_eq!(
         fixture.client.last_applied(fixture.peer),
         Some(NonZeroU64::MIN)
@@ -109,11 +111,13 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
             super::entity_bits(entity),
             CallbackMask::NONE,
         );
-        assert!(fixture
-            .world
-            .resource_mut::<ManagedScriptStore>()
-            .adopt_neutralized(entity, ScriptTypeId(script_type_id), slot, 4)
-            .unwrap());
+        assert!(
+            fixture
+                .world
+                .resource_mut::<ManagedScriptStore>()
+                .adopt_neutralized(entity, ScriptTypeId(script_type_id), slot, 4)
+                .unwrap()
+        );
     }
     TEARDOWN_STORAGE.with(|observed| observed.borrow_mut().clear());
     acacia_scripting_core::ffi::world_ptr::set_world_ptr(&mut fixture.world as *mut World);
@@ -149,15 +153,19 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
         entity,
         REQUIRED_SCRIPT_TYPE_ID
     ));
-    assert!(fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .is_none());
-    assert!(fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .dynamic_fields(entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<PendingScriptFields>(entity)
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(entity)
+            .is_none()
+    );
     assert_eq!(fixture.client.owned_script_count, 0);
     assert_eq!(
         fixture.client.script_ownership[&fixture.peer][&fixture.network_id],

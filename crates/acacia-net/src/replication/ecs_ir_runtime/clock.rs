@@ -3,8 +3,8 @@ use acacia_scripting_core::time::TimeResource;
 
 use crate::core::{clock::Instant, net::ConnectionId};
 use crate::replication::ecs_ir_wire::EcsIrClockSample;
-use crate::replication::network_clock::{authority_sample, NetworkClock};
-use crate::replication::{encode_ecs_ir_message, EcsIrMessage, ReplicationBridgeRole};
+use crate::replication::network_clock::{NetworkClock, authority_sample};
+use crate::replication::{EcsIrMessage, ReplicationBridgeRole, encode_ecs_ir_message};
 
 use super::state::RuntimeResources;
 

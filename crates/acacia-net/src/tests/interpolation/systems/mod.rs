@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
 use acacia_ecs::World;
 
@@ -261,10 +261,12 @@ fn fan_out_update_then_removal_leaves_no_snapshot() {
 
     net_interp_ingest(&mut world);
 
-    assert!(world
-        .resource::<SnapshotBuffer<FanOutValue>>()
-        .newest(entity)
-        .is_none());
+    assert!(
+        world
+            .resource::<SnapshotBuffer<FanOutValue>>()
+            .newest(entity)
+            .is_none()
+    );
     assert!(world.get_component::<FanOutValue>(entity).is_none());
 }
 

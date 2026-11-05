@@ -13,9 +13,11 @@ fn sequence_is_strict_and_replays_are_terminal() {
         client.validate_sequence(peer, NonZeroU64::MIN),
         Err(EcsIrClientApplyError::SequenceReplay { .. })
     ));
-    assert!(client
-        .validate_sequence(peer, NonZeroU64::new(2).unwrap())
-        .is_ok());
+    assert!(
+        client
+            .validate_sequence(peer, NonZeroU64::new(2).unwrap())
+            .is_ok()
+    );
 }
 
 #[test]
@@ -72,11 +74,13 @@ fn reference_count_divergence_rejects_before_world_or_client_mutation() {
         MAX_ECS_IR_CLIENT_NETWORK_REFERENCES
     );
     assert!(fixture.client.reference_mappings.is_empty());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
 }
 
 #[test]
@@ -135,11 +139,13 @@ fn failed_batch_does_not_publish_compiled_schema() {
     assert!(fixture.client.known_peers.is_empty());
     assert!(fixture.client.last_applied.is_empty());
     assert!(fixture.client.script_ownership.is_empty());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
 }
 
 #[test]
@@ -214,11 +220,13 @@ fn required_script_cycle_is_rejected_before_world_mutation() {
             .apply_snapshot(&mut fixture.world, fixture.peer, &catalog, &batch,),
         Err(EcsIrClientApplyError::RequiredScriptCycle { .. })
     ));
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
 }
 
@@ -246,11 +254,13 @@ fn unknown_required_script_is_rejected_before_world_mutation() {
             required_type_id: 0xdead_beef_dead_beef,
         })
     ));
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
 }
 
 #[test]

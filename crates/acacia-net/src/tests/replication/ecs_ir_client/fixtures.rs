@@ -260,13 +260,15 @@ impl RequiredFixture {
 
     pub(super) fn dependent_batch(&self, sequence: u64) -> EcsIrSnapshotBatch {
         let schema = self.catalog.record(DEPENDENT_SCRIPT_TYPE_ID).unwrap();
-        let fields = vec![ScriptFieldRecord::try_new(
-            schema.fields()[0].field_id().get(),
-            schema.fields()[0].storage(),
-            schema.fields()[0].policy(),
-            77_i32.to_le_bytes().to_vec(),
-        )
-        .unwrap()];
+        let fields = vec![
+            ScriptFieldRecord::try_new(
+                schema.fields()[0].field_id().get(),
+                schema.fields()[0].storage(),
+                schema.fields()[0].policy(),
+                77_i32.to_le_bytes().to_vec(),
+            )
+            .unwrap(),
+        ];
         let snapshot = ScriptSnapshot::try_new(
             self.network_id,
             DEPENDENT_SCRIPT_TYPE_ID,

@@ -7,8 +7,8 @@ use super::super::ecs_ir_server::EcsIrServerReplication;
 use super::super::entity::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
 use super::super::schema::ScriptSchemaHandshake;
 use super::super::script::{
-    discover_world_script_replication_catalog, script_field_map_identity,
-    script_registration_revision, ScriptReplicationCatalog, ScriptReplicationError,
+    ScriptReplicationCatalog, ScriptReplicationError, discover_world_script_replication_catalog,
+    script_field_map_identity, script_registration_revision,
 };
 use super::disconnect::disconnect_all;
 use super::state::{CatalogSourceIdentity, EcsIrRuntimeState, RuntimeResources, SessionIdentity};
@@ -115,7 +115,7 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
                         resources,
                         source,
                         ScriptReplicationError::InvalidMetadata(error.to_string()),
-                    )
+                    );
                 }
             };
             catalog.set_rpc_schema_digest(digest);

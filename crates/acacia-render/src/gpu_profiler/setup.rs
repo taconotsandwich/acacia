@@ -1,4 +1,4 @@
-use acacia_ecs::{resource::Resource, World};
+use acacia_ecs::{World, resource::Resource};
 use acacia_gpu::GpuDevice;
 
 use super::GpuProfiler;

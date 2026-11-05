@@ -11,16 +11,16 @@ use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{
     MaterializedSnapshot, PeerBaseline, ScriptSnapshotFingerprint, SnapshotMaterializationCache,
 };
-use super::chunk::{flush_chunk, push_change, Change, InitialSpawn, PendingChunk};
+use super::chunk::{Change, InitialSpawn, PendingChunk, flush_chunk, push_change};
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
 use super::membership::{
     DesiredPeerMembership, InterestSourceRevision, ServerEmitWork, ServerMembershipCache,
 };
 use super::ordering::{
-    order_peer_snapshot_candidates, order_script_keys, ScriptDependencyDirection,
+    ScriptDependencyDirection, order_peer_snapshot_candidates, order_script_keys,
 };
-use super::references::{materialize_script_snapshot, ServerReferenceIdentities};
+use super::references::{ServerReferenceIdentities, materialize_script_snapshot};
 use super::report::PeerEmission;
 
 #[allow(clippy::too_many_arguments)]

@@ -9,18 +9,14 @@ use acacia_physics3d::{
     CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, TriggerEvent3D, TriggerEventKind3D,
 };
 
-use super::{entity_from_u64, entity_to_u64, RapierBackend3D};
+use super::{RapierBackend3D, entity_from_u64, entity_to_u64};
 
 impl RapierBackend3D {
     /// Produce a canonical key for an entity pair (smaller raw value first).
     fn pair_key(a: Entity, b: Entity) -> [u64; 2] {
         let ra = entity_to_u64(a);
         let rb = entity_to_u64(b);
-        if ra <= rb {
-            [ra, rb]
-        } else {
-            [rb, ra]
-        }
+        if ra <= rb { [ra, rb] } else { [rb, ra] }
     }
 
     /// Read the NarrowPhase and populate `pending_collision_events` and `pending_trigger_events`.

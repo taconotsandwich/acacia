@@ -1,14 +1,14 @@
 use acacia_scripting_core::{
+    FfiEntity, StatusCode,
     error_buffer::set_last_error,
     ffi::access::{ffi_entity, read_world, write_world},
     script_commands::is_deferred,
-    FfiEntity, StatusCode,
 };
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    disconnect_network_peer, network_entity, network_identity, set_network_owner, NetworkEntityId,
-    NetworkIdentityError, NetworkScriptCommands,
+    NetworkEntityId, NetworkIdentityError, NetworkScriptCommands, disconnect_network_peer,
+    network_entity, network_identity, set_network_owner,
 };
 
 use super::common::{status_invalid, status_ok, write_out};

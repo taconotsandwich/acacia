@@ -9,8 +9,8 @@ use crate::replication::entity::{
 };
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::wire::{
-    ReplicatedTypeId, ReplicationMessage, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
-    MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicatedTypeId, ReplicationMessage,
 };
 
 #[derive(Clone)]

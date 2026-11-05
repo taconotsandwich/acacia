@@ -103,10 +103,10 @@ fn native_transport_predicts_before_the_server_runs_and_settles_to_authority() {
 #[test]
 fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() {
     use acacia_net::replication::script::{
-        decode_script_snapshot, encode_script_snapshot, ScriptSnapshot,
+        ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
     };
     use acacia_net::replication::{
-        decode_ecs_ir_message, encode_ecs_ir_message, EcsIrMessage, EcsIrSnapshotBatch,
+        EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message, encode_ecs_ir_message,
     };
     let (mut server, mut client, _, replica) = ready_pair();
     client.send(replica, true, |ctx| Player::send_step(ctx, 10).unwrap());
@@ -159,12 +159,14 @@ fn incomplete_authoritative_prediction_state_disconnects_without_replaying_it() 
     }
     assert!(found);
     client.app.update();
-    assert!(client
-        .app
-        .world
-        .resource::<ReplicationBridgeSession>()
-        .peers()
-        .is_empty());
+    assert!(
+        client
+            .app
+            .world
+            .resource::<ReplicationBridgeSession>()
+            .peers()
+            .is_empty()
+    );
     assert!(!client.app.world.is_alive(replica));
 }
 

@@ -1,13 +1,13 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
-use acacia_ecs::{hierarchy::Parent, World};
+use acacia_ecs::{World, hierarchy::Parent};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::spawn::SpawnPlacement;
 
 use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
-use super::plan::{SpawnLeasePlan, SpawnPlan};
 use super::EcsIrClientApplyError;
+use super::plan::{SpawnLeasePlan, SpawnPlan};
 use crate::core::net::ConnectionId;
 
 fn physical(lease: SpawnLeasePlan) -> Option<Entity> {

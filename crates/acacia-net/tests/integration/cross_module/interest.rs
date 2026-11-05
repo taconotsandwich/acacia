@@ -164,11 +164,13 @@ fn replication_plus_interest_gates_per_client() {
         .id_for(outside_entity)
         .unwrap();
     let client_peer = client.world.resource::<NetworkSession>().connections()[0];
-    assert!(client
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(client_peer, outside_network_id)
-        .is_none());
+    assert!(
+        client
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(client_peer, outside_network_id)
+            .is_none()
+    );
 
     // Move the outside entity inside the radius. It should now replicate.
     {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{acacia_test, TestCommand, TestStatus};
+use crate::{TestCommand, TestStatus, acacia_test};
 
 #[acacia_test]
 #[derive(Default)]

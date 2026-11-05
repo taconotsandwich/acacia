@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use crate::replication::{network_identity, EcsIrReplicationStatus, ReplicationBridgeSession};
+use crate::replication::{EcsIrReplicationStatus, ReplicationBridgeSession, network_identity};
 
 use super::{ScriptRpcInbox, ScriptRpcInvocation};
 

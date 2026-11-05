@@ -30,8 +30,8 @@ use crate::core::plugin::NetPlugin;
 use crate::prediction::buffer::InputBuffer;
 use crate::prediction::predicted::Predicted;
 use crate::prediction::systems::{
-    net_predict_handle_disconnect, net_predict_system, net_reconcile_system, InputEnvelope,
-    InputProducer, PredictedState, PredictionConfig, PredictionStats,
+    InputEnvelope, InputProducer, PredictedState, PredictionConfig, PredictionStats,
+    net_predict_handle_disconnect, net_predict_system, net_reconcile_system,
 };
 
 /// Spec-compliant prediction plugin.

@@ -62,9 +62,11 @@ fn resolved_before(graph: &RenderGraph) -> Vec<String> {
 #[test]
 fn a_pass_sampling_multisampled_depth_resolves_it_first() {
     let graph = sampled_depth_graph(4);
-    assert!(resolved_before(&graph)
-        .first()
-        .is_some_and(|pass| pass == "probe1"));
+    assert!(
+        resolved_before(&graph)
+            .first()
+            .is_some_and(|pass| pass == "probe1")
+    );
 }
 
 #[test]
@@ -256,20 +258,26 @@ fn packed_alpha_uses_the_existing_nearest_sample_resolve() {
         Some(crate::allocator::SampleResolve::AverageWithNearestAlpha)
     );
     let compiled = graph.compile().unwrap();
-    assert!(compiled
-        .depth_resolves
-        .iter()
-        .any(|resolve| resolve.companion == Some(color)));
+    assert!(
+        compiled
+            .depth_resolves
+            .iter()
+            .any(|resolve| resolve.companion == Some(color))
+    );
     let model = graph.resource_names["model"];
     assert!(graph.color_samples_needed_after(crate::pass::PassId(0), model));
-    assert!(compiled
-        .depth_resolves
-        .iter()
-        .any(|resolve| resolve.companion == Some(color) && resolve.alpha_model == Some(model)));
-    assert!(compiled
-        .depth_resolves
-        .iter()
-        .any(|resolve| resolve.companion == Some(model)));
+    assert!(
+        compiled
+            .depth_resolves
+            .iter()
+            .any(|resolve| resolve.companion == Some(color) && resolve.alpha_model == Some(model))
+    );
+    assert!(
+        compiled
+            .depth_resolves
+            .iter()
+            .any(|resolve| resolve.companion == Some(model))
+    );
     for resolve in &compiled.depth_resolves {
         assert_eq!(
             graph.passes[compiled.pass_order[resolve.position].0 as usize].name,
@@ -326,10 +334,12 @@ fn changing_the_alpha_model_association_invalidates_the_compiled_plan() {
         .model = other;
     let changed = graph.compile_cached().unwrap();
     assert!(!Arc::ptr_eq(&first, &changed));
-    assert!(changed
-        .depth_resolves
-        .iter()
-        .any(|resolve| resolve.alpha_model == Some(other)));
+    assert!(
+        changed
+            .depth_resolves
+            .iter()
+            .any(|resolve| resolve.alpha_model == Some(other))
+    );
 }
 
 #[test]
@@ -379,12 +389,16 @@ fn an_earlier_colour_reader_resolves_with_both_raw_material_inputs() {
     assert_eq!(resolve.depth, depth);
     assert!(graph.passes[1].sampled_multisampled.contains(&model));
     assert!(graph.passes[1].sampled_multisampled.contains(&depth));
-    assert!(graph.resources[model.0 as usize]
-        .readers
-        .contains(&crate::pass::PassId(1)));
-    assert!(graph.resources[depth.0 as usize]
-        .readers
-        .contains(&crate::pass::PassId(1)));
+    assert!(
+        graph.resources[model.0 as usize]
+            .readers
+            .contains(&crate::pass::PassId(1))
+    );
+    assert!(
+        graph.resources[depth.0 as usize]
+            .readers
+            .contains(&crate::pass::PassId(1))
+    );
     assert!(graph.color_samples_needed_after(crate::pass::PassId(0), color));
     assert!(graph.color_samples_needed_after(crate::pass::PassId(0), model));
 }

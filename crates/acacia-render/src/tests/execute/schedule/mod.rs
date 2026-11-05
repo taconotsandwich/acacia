@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(feature = "parallel")]
-use std::sync::{mpsc, Arc, Barrier, Mutex};
+use std::sync::{Arc, Barrier, Mutex, mpsc};
 #[cfg(feature = "parallel")]
 use std::time::Duration;
 

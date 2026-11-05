@@ -171,19 +171,25 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         entity,
         REFERENCE_SCRIPT_A
     ));
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(entity)
-        .is_none());
-    assert!(fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .dynamic_fields(entity)
-        .is_none());
-    assert!(fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(entity)
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(entity)
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .get_component::<PendingScriptFields>(entity)
+            .is_none()
+    );
     let mappings = fixture.world.resource::<NetworkEntityMappings>();
     assert_eq!(
         mappings.inbound_state(

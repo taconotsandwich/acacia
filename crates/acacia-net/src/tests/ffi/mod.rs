@@ -396,10 +396,12 @@ fn standalone_tick_restores_registry_after_schedule_panic() {
 
     let status = call_standalone_tick(handle);
     assert_eq!(status, net_status::Transport);
-    assert!(STANDALONE_SESSIONS.with(|sessions| sessions
-        .borrow()
-        .as_ref()
-        .is_some_and(|(registered_handle, _)| *registered_handle == handle)));
+    assert!(STANDALONE_SESSIONS.with(|sessions| {
+        sessions
+            .borrow()
+            .as_ref()
+            .is_some_and(|(registered_handle, _)| *registered_handle == handle)
+    }));
 
     let mut error = [0u8; 256];
     let len = read_last_error(&mut error);

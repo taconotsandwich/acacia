@@ -21,10 +21,12 @@ fn endpoint_factory_binds_ipv4_clients_for_ipv4_peers_across_restarts() {
     drop(first);
 
     let restarted = open_factory_client(&mut factory, server_addr);
-    assert!(restarted
-        .local_addr()
-        .expect("restarted client local address")
-        .is_ipv4());
+    assert!(
+        restarted
+            .local_addr()
+            .expect("restarted client local address")
+            .is_ipv4()
+    );
     assert!(run_handshake(server, restarted));
 }
 

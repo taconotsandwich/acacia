@@ -27,9 +27,9 @@ mod ui;
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
 pub use ui::{TestWindow, UiTestCanvas, UiTestItem, UiTestKey, UiTestTarget, WindowTestAction};
 pub use worker::{
-    EvidenceFile, EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest,
-    WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope, EVIDENCE_CHUNK_BYTES,
-    EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile,
+    EvidenceRequest, EvidenceResponse, ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope,
+    WorkerResponse, WorkerResponseEnvelope,
 };
 
 #[cfg(test)]
@@ -45,7 +45,7 @@ pub use native::{ScriptTest, TestContext, TestStep};
 pub use acacia_test_derive::{acacia_test, after_each, before_each};
 
 mod snapshot;
-pub use snapshot::{compare_snapshot, SnapshotDifference, SnapshotTolerance};
+pub use snapshot::{SnapshotDifference, SnapshotTolerance, compare_snapshot};
 
 mod image;
 pub use image::ImageTolerance;

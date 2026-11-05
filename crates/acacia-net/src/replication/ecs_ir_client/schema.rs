@@ -9,10 +9,10 @@ use acacia_scripting_core::{
 
 use super::super::schema::ScriptSchemaDigest;
 use super::super::script::{
-    script_field_map_identity, script_registration_revision, ScriptReplicationCatalog,
+    ScriptReplicationCatalog, script_field_map_identity, script_registration_revision,
 };
-use super::plan::RemovalPlan;
 use super::EcsIrClientApplyError;
+use super::plan::RemovalPlan;
 
 fn ensure_storage_component<T: 'static>(
     world: &World,

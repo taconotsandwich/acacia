@@ -5,7 +5,7 @@ use super::super::entity::NetworkEntityId;
 use super::catalog::{ScriptFieldSchema, ScriptFieldStorage, ScriptReplicationCatalog};
 use super::error::ScriptReplicationError;
 use super::snapshot::{
-    validate_field_order, ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot,
+    ScriptFieldRecord, ScriptReferenceAttachment, ScriptSnapshot, validate_field_order,
 };
 
 pub struct DetachedScriptReferences {

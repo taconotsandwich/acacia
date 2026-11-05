@@ -1,7 +1,7 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::world_ptr::claim_world_ptr;
-use acacia_scripting_core::StatusCode;
 
 use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
@@ -9,7 +9,7 @@ use crate::core::net::{ConnectionId, NetworkSession};
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 use super::FfiJoinTicketValidator;
-use super::{net_status, AUTHENTICATED_ABI_V1};
+use super::{AUTHENTICATED_ABI_V1, net_status};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {

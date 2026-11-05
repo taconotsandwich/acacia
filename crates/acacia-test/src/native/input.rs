@@ -1,4 +1,4 @@
-use super::{context::CommandQueue, TestStep};
+use super::{TestStep, context::CommandQueue};
 use crate::{FailureKind, InputRecording, RecordedInput, TestCommand, TestFailure};
 
 #[derive(Default)]

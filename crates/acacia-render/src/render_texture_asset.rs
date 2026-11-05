@@ -6,8 +6,8 @@ use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::{Component, Entity, IncludeInactive, Phase, Resource, World};
 use acacia_gpu::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     AssetError, AssetServer, Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeError};
 

@@ -37,7 +37,10 @@ impl std::fmt::Display for PipelineValidationError {
                 feature_id,
                 missing,
             } => {
-                write!(f, "Feature \"{feature_id}\" requires {missing} but no earlier feature produces it")
+                write!(
+                    f,
+                    "Feature \"{feature_id}\" requires {missing} but no earlier feature produces it"
+                )
             }
         }
     }

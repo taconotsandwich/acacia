@@ -94,13 +94,15 @@ fn reference_resolution_rejects_any_field_identity_or_policy_change() {
         SCRIPT_TYPE_ID,
         22,
         33,
-        vec![ScriptFieldRecord::try_new(
-            1,
-            ScriptFieldStorage::Fixed,
-            acacia_scripting_core::ReplicationPolicy::replicated(false, false),
-            1u64.to_le_bytes().to_vec(),
-        )
-        .unwrap()],
+        vec![
+            ScriptFieldRecord::try_new(
+                1,
+                ScriptFieldStorage::Fixed,
+                acacia_scripting_core::ReplicationPolicy::replicated(false, false),
+                1u64.to_le_bytes().to_vec(),
+            )
+            .unwrap(),
+        ],
         Some(ScriptReferenceAttachment::try_new(vec![4]).unwrap()),
     )
     .unwrap();

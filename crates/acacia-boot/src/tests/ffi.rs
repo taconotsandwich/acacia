@@ -5,9 +5,9 @@ use spin::Mutex;
 
 use crate::ffi::{
     __format_panic_message_for_tests, __record_panic_for_tests, __request_exit_for_tests,
-    __reset_for_tests, acacia_host_exit_code, acacia_host_init, acacia_host_shutdown,
-    acacia_host_tick, ACACIA_HOST_ERR_ALREADY_INIT, ACACIA_HOST_ERR_NOT_INIT, ACACIA_HOST_ERR_NULL,
-    ACACIA_HOST_OK,
+    __reset_for_tests, ACACIA_HOST_ERR_ALREADY_INIT, ACACIA_HOST_ERR_NOT_INIT,
+    ACACIA_HOST_ERR_NULL, ACACIA_HOST_OK, acacia_host_exit_code, acacia_host_init,
+    acacia_host_shutdown, acacia_host_tick,
 };
 
 use super::fixtures::empty_image;

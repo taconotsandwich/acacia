@@ -228,12 +228,13 @@ fn managed_bridge_restart_advances_the_world_generation_after_native_transport()
     );
     drop(bridge);
     assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);
-    assert!(app
-        .world
-        .resource::<ReplicationBridgeSession>()
-        .next_outbound_len()
-        .unwrap()
-        .is_none());
+    assert!(
+        app.world
+            .resource::<ReplicationBridgeSession>()
+            .next_outbound_len()
+            .unwrap()
+            .is_none()
+    );
     clear_world_ptr();
     app.shutdown().expect("network app shutdown");
 }

@@ -7,7 +7,7 @@ use acacia_net::replication::{
 use acacia_net::{NetPlugin, NetworkSession};
 use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
 use acacia_script_rs::ctx::ScriptSeams;
-use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
 
 fn setup() -> (World, Entity, ScriptSeams) {
     let mut world = World::new();
@@ -73,10 +73,12 @@ fn rust_ownership_changes_share_structural_order_and_scope_rollback() {
     let (mut world, entity, seams) = setup();
     let mut scope = DeferredWorldScope::enter(&mut world);
     queue_owner(scope.world(), entity, &seams, Some(PEER));
-    assert!(scope
-        .world()
-        .get_component::<NetworkOwner>(entity)
-        .is_none());
+    assert!(
+        scope
+            .world()
+            .get_component::<NetworkOwner>(entity)
+            .is_none()
+    );
     {
         let mut discarded = DeferredWorldScope::enter(scope.world());
         queue_owner(discarded.world(), entity, &seams, None);
@@ -106,9 +108,11 @@ fn queued_ownership_revalidates_entity_peer_and_session_at_flush() {
                 world.despawn(entity);
             }
             1 => {
-                assert!(world
-                    .resource::<ReplicationBridgeSession>()
-                    .disconnect_peer(PEER));
+                assert!(
+                    world
+                        .resource::<ReplicationBridgeSession>()
+                        .disconnect_peer(PEER)
+                );
             }
             _ => {
                 let bridge = world.resource::<ReplicationBridgeSession>();

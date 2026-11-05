@@ -305,9 +305,11 @@ fn pending_bytes_bound_257_large_snapshots_without_eviction() {
     assert_eq!(state.pending.len(), expected);
     assert_eq!(state.pending_snapshot_bytes(), expected * snapshot.len());
     assert!(state.pending.contains_key(&(Entity::new(0, 1), component)));
-    assert!(!state
-        .pending
-        .contains_key(&(Entity::new(expected as u32, 1), component)));
+    assert!(
+        !state
+            .pending
+            .contains_key(&(Entity::new(expected as u32, 1), component))
+    );
 }
 
 #[test]
@@ -467,38 +469,54 @@ fn forget_entity_prunes_every_entity_scoped_state() {
 
     state.forget_entity(target);
 
-    assert!(state
-        .baselines
-        .keys()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .pending
-        .keys()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .hot_dirty
-        .iter()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .hot_order
-        .iter()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .cold_dirty
-        .iter()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .cold_order
-        .iter()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .dirty_during_flight
-        .iter()
-        .all(|(entity, _component)| *entity != target));
-    assert!(state
-        .oversized
-        .iter()
-        .all(|(entity, _component)| *entity != target));
+    assert!(
+        state
+            .baselines
+            .keys()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .pending
+            .keys()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .hot_dirty
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .hot_order
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .cold_dirty
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .cold_order
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .dirty_during_flight
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
+    assert!(
+        state
+            .oversized
+            .iter()
+            .all(|(entity, _component)| *entity != target)
+    );
 
     assert_eq!(state.baselines.len(), 2);
     assert_eq!(state.baselines[&retained_baseline].as_ref(), [3, 4]);

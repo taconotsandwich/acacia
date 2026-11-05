@@ -1,12 +1,12 @@
-use super::{ScriptTest, TestContext, TestPhase, TestStep, TEST_REGISTRATIONS};
+use super::{ScriptTest, TEST_REGISTRATIONS, TestContext, TestPhase, TestStep};
 use crate::{FailureKind, TestCommand, TestDescriptor, TestFailure, TestOptions, TestStatus};
 use acacia_ecs::Entity;
-use acacia_script_rs::{script, FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{FixedUpdate, NodeRef, OnDestroy, ScriptCtx, Update, script};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
     collections::BTreeMap,
-    panic::{catch_unwind, AssertUnwindSafe},
+    panic::{AssertUnwindSafe, catch_unwind},
 };
 
 pub const NATIVE_TEST_DRIVER_NAME: &str = "acacia_test::NativeTestDriver";
@@ -210,15 +210,25 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
         }
         test.owner = Some(cx.entity());
         test.context.phase = phase;
-        if let Some(time) = cx.resource::<acacia_script_rs::TimeResource>() {
-            test.context.frame = time.frame_count;
-        } else if phase == TestPhase::Update {
-            test.context.frame += 1;
+        match cx.resource::<acacia_script_rs::TimeResource>() {
+            Some(time) => {
+                test.context.frame = time.frame_count;
+            }
+            _ => {
+                if phase == TestPhase::Update {
+                    test.context.frame += 1;
+                }
+            }
         }
-        if let Some(fixed) = cx.resource::<acacia_ecs::FixedTimestep>() {
-            test.context.fixed_tick = fixed.tick_count;
-        } else if phase == TestPhase::FixedUpdate {
-            test.context.fixed_tick += 1;
+        match cx.resource::<acacia_ecs::FixedTimestep>() {
+            Some(fixed) => {
+                test.context.fixed_tick = fixed.tick_count;
+            }
+            _ => {
+                if phase == TestPhase::FixedUpdate {
+                    test.context.fixed_tick += 1;
+                }
+            }
         }
         let clock = cx
             .resource::<acacia_script_rs::TimeResource>()

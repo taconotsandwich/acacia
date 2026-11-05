@@ -4,28 +4,28 @@ use std::sync::Arc;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_net::core::net::ConnectionId;
 use acacia_net::replication::bridge::{
-    ReplicationBridgeRole, ReplicationBridgeSession, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
+    MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use acacia_net::replication::ecs_ir_client::EcsIrClientReplication;
 use acacia_net::replication::ecs_ir_server::EcsIrServerReplication;
 use acacia_net::replication::ecs_ir_wire::{
-    decode_ecs_ir_message, EcsIrMessage, EcsIrSnapshotBatch,
+    EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message,
 };
 use acacia_net::replication::entity::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
 };
 use acacia_net::replication::script::{
-    decode_script_snapshot, discover_world_script_replication_catalog, encode_script_snapshot,
     NativeScriptReplication, ScriptFieldRecord, ScriptFieldStorage, ScriptReplicationCatalog,
-    ScriptSnapshot,
+    ScriptSnapshot, decode_script_snapshot, discover_world_script_replication_catalog,
+    encode_script_snapshot,
 };
 use acacia_script_rs::{
-    attach_pending_native_scripts, install_native_script_teardown_observer, read_component,
-    register_script_components, script, Awake, NativeScriptRegistry, OnDestroy, ScriptCtx,
+    Awake, NativeScriptRegistry, OnDestroy, ScriptCtx, attach_pending_native_scripts,
+    install_native_script_teardown_observer, read_component, register_script_components, script,
 };
 use acacia_scripting_core::field_map::{
-    seal_script_layout_fingerprint, FieldBlobEntry, FieldEntry, FieldMapResource,
-    ReplicationPolicy, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    seal_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::{
@@ -284,10 +284,12 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
         assert!(initial.local_label.is_empty());
         assert_eq!(initial.local_counter, 0);
         let native_type = target.registry.iter().next().unwrap().type_id();
-        assert!(!target
-            .world
-            .resource::<ManagedScriptStore>()
-            .contains(replica, native_type));
+        assert!(
+            !target
+                .world
+                .resource::<ManagedScriptStore>()
+                .contains(replica, native_type)
+        );
         if mixed {
             assert_eq!(
                 target
@@ -331,9 +333,11 @@ fn typed_scripts_replicate_in_native_and_mixed_worlds() {
         assert_eq!(updated.local_label, "client only");
         emit(&mut server, &mut source, &bridge);
         assert!(bridge.next_outbound_len().unwrap().is_none());
-        assert!(client
-            .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
-            .is_err());
+        assert!(
+            client
+                .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
+                .is_err()
+        );
 
         let mut late = Fixture::new(mixed);
         let late_bridge = self::bridge();
@@ -448,14 +452,18 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
         )
         .unwrap();
     assert!(target.world.is_alive(replica));
-    assert!(target
-        .world
-        .component_added_at(replica, target.component)
-        .is_none());
-    assert!(target
-        .world
-        .resource::<ManagedScriptStore>()
-        .contains(replica, MANAGED));
+    assert!(
+        target
+            .world
+            .component_added_at(replica, target.component)
+            .is_none()
+    );
+    assert!(
+        target
+            .world
+            .resource::<ManagedScriptStore>()
+            .contains(replica, MANAGED)
+    );
     with_destroyed(|values| assert_eq!(*values.borrow(), [120, 120]));
     source.write(
         entity,
@@ -530,9 +538,11 @@ fn native_mutation_between_prepare_and_commit_rejects_the_whole_batch() {
     target
         .world
         .insert_resource(ScriptDispatchScope::new(mutate_before_commit));
-    assert!(client
-        .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
-        .is_err());
+    assert!(
+        client
+            .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
+            .is_err()
+    );
     assert_eq!(client.last_applied(PEER).unwrap().get(), 1);
     let replica = target.world.entities().next().unwrap();
     assert_eq!(target.read(replica).health, 911);
@@ -603,17 +613,21 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
     )
     .unwrap();
     let cursor = target.world.change_cursor();
-    assert!(client
-        .apply_snapshot(&mut target.world, PEER, &target.catalog, &corrupt)
-        .is_err());
+    assert!(
+        client
+            .apply_snapshot(&mut target.world, PEER, &target.catalog, &corrupt)
+            .is_err()
+    );
     assert_eq!(target.world.change_cursor(), cursor);
     assert!(target.world.entities().next().is_none());
-    assert!(target
-        .world
-        .resource::<ManagedScriptStore>()
-        .iter()
-        .next()
-        .is_none());
+    assert!(
+        target
+            .world
+            .resource::<ManagedScriptStore>()
+            .iter()
+            .next()
+            .is_none()
+    );
     assert!(client.last_applied(PEER).is_none());
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &batch)

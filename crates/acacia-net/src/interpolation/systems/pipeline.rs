@@ -1,11 +1,11 @@
 use acacia_ecs::World;
 
+use crate::NetInbox;
 use crate::core::net::{ConnectionId, NetEvent, NetworkSession};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::registry::InterpolationRegistry;
-use crate::replication::wire::{ReplicatedTypeId, ReplicationMessage};
 use crate::replication::InboundEntityDomain;
-use crate::NetInbox;
+use crate::replication::wire::{ReplicatedTypeId, ReplicationMessage};
 
 use super::standalone::{apply_standalone_structures, forget_interpolated_entity};
 
@@ -36,31 +36,35 @@ pub fn net_interp_ingest(world: &mut World) {
         Inbox(Vec<crate::core::message::NetIncoming<ReplicationMessage>>),
     }
 
-    let source: Source = if let Some(applied) =
-        world.get_resource::<crate::replication::applied::ReplicationApplied>()
-    {
-        // Clone-not-drain: other consumers (prediction bridge,
-        // debug overlays) may read the same fan-out this frame. The
-        // `clear_replication_applied` system clears it in
-        // `LateUpdate`.
-        let cloned: Vec<crate::replication::applied::AppliedMessage> =
-            applied.iter().cloned().collect();
-        if cloned.is_empty() {
-            return;
-        }
-        Source::FanOut(cloned)
-    } else if world
-        .get_resource::<NetInbox<ReplicationMessage>>()
-        .is_some()
-    {
-        let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
-        if drained.is_empty() {
-            return;
-        }
-        Source::Inbox(drained)
-    } else {
-        return;
-    };
+    let source: Source =
+        match world.get_resource::<crate::replication::applied::ReplicationApplied>() {
+            Some(applied) => {
+                // Clone-not-drain: other consumers (prediction bridge,
+                // debug overlays) may read the same fan-out this frame. The
+                // `clear_replication_applied` system clears it in
+                // `LateUpdate`.
+                let cloned: Vec<crate::replication::applied::AppliedMessage> =
+                    applied.iter().cloned().collect();
+                if cloned.is_empty() {
+                    return;
+                }
+                Source::FanOut(cloned)
+            }
+            _ => {
+                if world
+                    .get_resource::<NetInbox<ReplicationMessage>>()
+                    .is_some()
+                {
+                    let drained = world.resource::<NetInbox<ReplicationMessage>>().drain();
+                    if drained.is_empty() {
+                        return;
+                    }
+                    Source::Inbox(drained)
+                } else {
+                    return;
+                }
+            }
+        };
 
     // Snapshot the registry's per-type ingest closures so we can
     // release the `&` borrow on the registry before invoking them on

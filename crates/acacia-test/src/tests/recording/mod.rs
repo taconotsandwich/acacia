@@ -98,13 +98,15 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
         InputRecording::from_json(&json).unwrap().commands,
         recording.commands
     );
-    assert!(InputRecording::from_json(
-        &json.replace("\"duration_frames\":1", "\"duration_frames\":0")
-    )
-    .is_err());
-    assert!(InputRecording::from_json(&json.replace(
-        "\"duration_frames\":1",
-        "\"duration_frames\":1,\"unknown\":0"
-    ))
-    .is_err());
+    assert!(
+        InputRecording::from_json(&json.replace("\"duration_frames\":1", "\"duration_frames\":0"))
+            .is_err()
+    );
+    assert!(
+        InputRecording::from_json(&json.replace(
+            "\"duration_frames\":1",
+            "\"duration_frames\":1,\"unknown\":0"
+        ))
+        .is_err()
+    );
 }

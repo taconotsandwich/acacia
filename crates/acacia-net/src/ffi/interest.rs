@@ -2,7 +2,7 @@ use super::{common::status_invalid, net_status};
 use crate::core::net::ConnectionId;
 use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
 use acacia_scripting_core::{
-    error_buffer::set_last_error, ffi::access::write_world, FfiEntity, StatusCode,
+    FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world,
 };
 
 fn modify(

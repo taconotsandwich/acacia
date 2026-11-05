@@ -257,9 +257,11 @@ fn onboarding_resumes_after_exceeding_the_remaining_peer_queue_budget() {
     assert_eq!(partial.blocked_peers(), &[peer]);
     assert!(!partial.journal_covered());
     assert_eq!(partial.retained_chunks(), 1);
-    assert!(server.peers[&peer]
-        .fully_emitted_membership_revision
-        .is_none());
+    assert!(
+        server.peers[&peer]
+            .fully_emitted_membership_revision
+            .is_none()
+    );
     let first = drain_snapshot_batches(&bridge);
     assert_eq!(first.len(), 1);
     assert_eq!(first[0].1.scripts().len(), MAX_SCRIPT_SNAPSHOTS_PER_BATCH);
@@ -429,10 +431,12 @@ fn zero_ready_reconciliation_releases_only_the_ecs_ir_registry_domain() {
         )
         .unwrap();
     assert!(initial.journal_covered());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity));
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityRegistry>()
+            .domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity)
+    );
 
     fixture
         .world

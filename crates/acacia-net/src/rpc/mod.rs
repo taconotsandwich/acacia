@@ -68,24 +68,24 @@ pub(crate) mod registration;
 pub(crate) mod script_commands;
 #[cfg(feature = "script-replication")]
 pub use entity::{
-    ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInbox,
-    ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, ScriptRpcWireError,
-    MAX_SCRIPT_RPC_PAYLOAD_BYTES,
+    MAX_SCRIPT_RPC_PAYLOAD_BYTES, ScriptRpcCall, ScriptRpcContext, ScriptRpcDirection,
+    ScriptRpcError, ScriptRpcInbox, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase,
+    ScriptRpcWireError,
 };
 #[cfg(feature = "script-replication")]
 pub use entity_dispatch::take_script_rpc;
 #[cfg(feature = "script-replication")]
 pub use entity_send::queue_script_rpc;
 
-pub use plugin::{register_client_rpc, register_server_rpc, RpcPlugin, RpcRole};
+pub use plugin::{RpcPlugin, RpcRole, register_client_rpc, register_server_rpc};
 pub use sender::{
-    broadcast_rpc, client_rpc_sender_for, send_rpc, ClientRpcSender, RpcDispatchError, RpcTarget,
+    ClientRpcSender, RpcDispatchError, RpcTarget, broadcast_rpc, client_rpc_sender_for, send_rpc,
 };
 
 #[cfg(feature = "authority")]
 mod authority;
 #[cfg(feature = "authority")]
-pub use authority::{enforce_owner, validate_server_rpc, ServerRpcDropReason};
+pub use authority::{ServerRpcDropReason, enforce_owner, validate_server_rpc};
 
 /// Zero-method marker emitted by `#[derive(ServerRpc)]`. Sealed-ish via
 /// the procedural macro: users only acquire an `impl` through the derive.

@@ -3,7 +3,7 @@ use core::cell::UnsafeCell;
 use core::mem::MaybeUninit;
 use core::ptr;
 
-use talc::{base::Talc, source::Manual, DefaultBinning};
+use talc::{DefaultBinning, base::Talc, source::Manual};
 
 struct ArenaState {
     allocator: Talc<Manual, DefaultBinning>,

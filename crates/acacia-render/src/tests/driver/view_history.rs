@@ -232,7 +232,7 @@ fn moved(x: f32) -> glam::Mat4 {
 
 #[test]
 fn a_view_drawn_by_a_jittering_feature_jitters_on_every_frame_of_its_history_but_the_first() {
-    use crate::jitter::{jitter_clip, jitter_pixels, jitter_projection, JITTER_PHASES};
+    use crate::jitter::{JITTER_PHASES, jitter_clip, jitter_pixels, jitter_projection};
 
     let mut pipeline = pipeline_of("live");
     pipeline.add_feature(Box::new(JitterFeature));

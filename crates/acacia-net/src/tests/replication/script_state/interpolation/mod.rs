@@ -1,9 +1,9 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::{
+    ScriptFieldSnapshot,
     field_map::{FieldBlobEntry, FieldEntry, ReplicationPolicy},
     script_packet::wire::OwnerKey,
-    ScriptFieldSnapshot,
 };
 
 fn bytes(values: &[f32]) -> Vec<u8> {
@@ -67,13 +67,17 @@ fn packed_samples_preserve_discrete_fields_and_exclude_owner_prediction() {
         .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true)
         .unwrap();
     assert_eq!(owner.fields.fixed, bytes(&[5.0, 80.0, 70.0, 60.0]));
-    assert!(!owner
-        .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true)
-        .unwrap());
+    assert!(
+        !owner
+            .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), 0.25, true)
+            .unwrap()
+    );
     assert!(owner.interpolate(&[], &bytes(&[20.0]), 0.5, true).is_err());
-    assert!(owner
-        .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), f64::NAN, true)
-        .is_err());
+    assert!(
+        owner
+            .interpolate(&bytes(&[0.0]), &bytes(&[20.0]), f64::NAN, true)
+            .is_err()
+    );
 }
 
 #[test]

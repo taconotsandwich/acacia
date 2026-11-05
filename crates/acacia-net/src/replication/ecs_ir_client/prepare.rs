@@ -7,11 +7,11 @@ use crate::core::net::ConnectionId;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::entity::{
-    InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
-    MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER,
+    InboundEntityDomain, InboundEntityLeaseState, MAX_NETWORK_ENTITY_MAPPINGS_PER_PEER,
+    NetworkEntityId, NetworkEntityMappings,
 };
 use super::super::script::{
-    decode_script_snapshot, prepare_script_snapshot, ScriptReplicationCatalog,
+    ScriptReplicationCatalog, decode_script_snapshot, prepare_script_snapshot,
 };
 use super::super::script_reference::NetworkReferenceMap;
 use super::entity::{ensure_alive, preflight_entity_teardown, prepare_entity};
@@ -20,7 +20,7 @@ use super::plan::{
     DespawnPlan, EntityMutationInput, EntityTarget, PreparedIncoming, ScriptOwnership,
     SpawnLeasePlan, SpawnPlan,
 };
-use super::schema::{validate_cleanup_schema, CompiledClientSchema};
+use super::schema::{CompiledClientSchema, validate_cleanup_schema};
 use super::{
     EcsIrClientApplyError, MAX_ECS_IR_CLIENT_NETWORK_REFERENCES, MAX_ECS_IR_CLIENT_OWNED_SCRIPTS,
 };

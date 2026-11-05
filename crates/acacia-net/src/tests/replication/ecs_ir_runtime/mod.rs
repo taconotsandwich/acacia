@@ -16,13 +16,13 @@ use acacia_scripting_core::{ScriptMutationJournal, ScriptTypeMap};
 use crate::core::net::ConnectionId;
 
 use super::super::bridge::{
-    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
-    MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS,
+    MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS, ReplicationBridgeError, ReplicationBridgeRole,
+    ReplicationBridgeSession,
 };
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
 use super::super::ecs_ir_wire::{
-    decode_ecs_ir_message, encode_ecs_ir_message, EcsIrAck, EcsIrMessage,
+    EcsIrAck, EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message,
 };
 use super::super::entity::{
     NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
@@ -76,16 +76,18 @@ fn runtime_plugin_is_idempotent_and_inert_without_script_metadata() {
     app.add_plugin(EcsIrReplicationPlugin);
     app.add_plugin(EcsIrReplicationPlugin);
 
-    assert!(app
-        .world
-        .get_resource::<ReplicationBridgeSession>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<ReplicationBridgeSession>()
+            .is_some()
+    );
     assert!(app.world.get_resource::<NetworkEntityMappings>().is_some());
     assert!(app.world.get_resource::<NetworkEntityRegistry>().is_some());
-    assert!(!app
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .catalog_ready());
+    assert!(
+        !app.world
+            .resource::<EcsIrReplicationStatus>()
+            .catalog_ready()
+    );
 }
 
 #[test]
@@ -130,11 +132,12 @@ fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
 fn zero_ready_runtime_reconciles_registry_before_clearing_mutation_journal() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
     ecs_ir_apply(&mut app.world);
-    assert!(app
-        .world
-        .resource::<EcsIrRuntimeState>()
-        .ready_peers()
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<EcsIrRuntimeState>()
+            .ready_peers()
+            .is_empty()
+    );
     let entity = app.world.spawn();
     app.world
         .resource_mut::<NetworkEntityRegistry>()
@@ -146,10 +149,11 @@ fn zero_ready_runtime_reconciles_registry_before_clearing_mutation_journal() {
 
     ecs_ir_emit(&mut app.world);
 
-    assert!(!app
-        .world
-        .resource::<NetworkEntityRegistry>()
-        .domain_contains(NetworkEntityRegistryDomain::EcsIr, entity));
+    assert!(
+        !app.world
+            .resource::<NetworkEntityRegistry>()
+            .domain_contains(NetworkEntityRegistryDomain::EcsIr, entity)
+    );
     assert!(app.world.resource::<ScriptMutationJournal>().is_empty());
 }
 
@@ -241,11 +245,12 @@ fn schema_offer_global_backpressure_retries_without_disconnect() {
 
     ecs_ir_apply(&mut app.world);
 
-    assert!(app
-        .world
-        .resource::<EcsIrRuntimeState>()
-        .offers_sent
-        .contains(&ConnectionId(7)));
+    assert!(
+        app.world
+            .resource::<EcsIrRuntimeState>()
+            .offers_sent
+            .contains(&ConnectionId(7))
+    );
 }
 
 #[test]
@@ -304,11 +309,13 @@ fn schema_accept_global_backpressure_is_bounded_and_retried() {
     .unwrap();
 
     assert_eq!(resources.runtime.pending_replies.len(), 1);
-    assert!(resources
-        .bridge
-        .lease_disconnect_request()
-        .unwrap()
-        .is_none());
+    assert!(
+        resources
+            .bridge
+            .lease_disconnect_request()
+            .unwrap()
+            .is_none()
+    );
     let mut payload = [0_u8; 1];
     let lease = resources
         .bridge
@@ -544,7 +551,7 @@ fn pending_reply_per_peer_limit_preserves_capacity_for_other_peers() {
 fn inbound_network_phases_see_the_current_script_clock_in_either_plugin_order() {
     use acacia_core::Resource;
     use acacia_ecs::Phase;
-    use acacia_scripting_core::time::{install_script_time, TimeResource};
+    use acacia_scripting_core::time::{TimeResource, install_script_time};
     use std::time::Duration;
     #[derive(Default)]
     struct Observed(Vec<(u64, f64)>);

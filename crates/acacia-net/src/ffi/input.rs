@@ -1,5 +1,5 @@
 use super::common::{status_invalid, status_ok, write_out};
-use acacia_scripting_core::{ffi::access::read_world, FfiEntity, ManagedScriptStore, ScriptTypeId};
+use acacia_scripting_core::{FfiEntity, ManagedScriptStore, ScriptTypeId, ffi::access::read_world};
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]

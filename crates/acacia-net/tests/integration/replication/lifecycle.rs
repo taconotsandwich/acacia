@@ -54,11 +54,13 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
     );
     let connection = server.world.resource::<NetworkSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
-    assert!(server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .is_some_and(|state| state.baselines.contains_key(&(server_entity, health_type))));
+    assert!(
+        server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(connection)
+            .is_some_and(|state| state.baselines.contains_key(&(server_entity, health_type)))
+    );
 
     // Despawn the entity on the server. The cache entry is now stale.
     server.world.despawn(server_entity);
@@ -83,12 +85,16 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
     );
     let acks = server.world.resource::<ReplicationAcks>();
     let ack_state = acks.get(connection).unwrap();
-    assert!(!ack_state
-        .baselines
-        .contains_key(&(server_entity, health_type)));
-    assert!(!ack_state
-        .pending_records()
-        .contains_key(&(server_entity, health_type)));
+    assert!(
+        !ack_state
+            .baselines
+            .contains_key(&(server_entity, health_type))
+    );
+    assert!(
+        !ack_state
+            .pending_records()
+            .contains_key(&(server_entity, health_type))
+    );
 }
 
 #[test]
@@ -155,9 +161,11 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             let acks = server.world.resource::<ReplicationAcks>();
             let state = acks.get(connection).unwrap();
             assert!(!state.baselines.contains_key(&(server_entity, health_type)));
-            assert!(!state
-                .pending_records()
-                .contains_key(&(server_entity, health_type)));
+            assert!(
+                !state
+                    .pending_records()
+                    .contains_key(&(server_entity, health_type))
+            );
         }
 
         let current = cycle as f32 * 10.0;

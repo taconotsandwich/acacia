@@ -33,9 +33,11 @@ impl PassBuilder<'_> {
             depth,
             normal: None,
         };
-        assert!(resource
-            .packed_color
-            .is_none_or(|existing| existing == inputs));
+        assert!(
+            resource
+                .packed_color
+                .is_none_or(|existing| existing == inputs)
+        );
         resource.packed_color = Some(inputs);
     }
 

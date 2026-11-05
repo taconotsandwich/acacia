@@ -185,9 +185,11 @@ fn registry_domain_reconciliation_is_atomic_at_union_capacity() {
     assert_eq!(registry.len(), MAX_ACTIVE_NETWORK_ENTITIES);
     assert_eq!(registry.id_for(component_entities[0]), first_id);
     assert_eq!(registry.id_for(overflow), None);
-    assert!(registry
-        .domain_entities(NetworkEntityRegistryDomain::EcsIr)
-        .is_empty());
+    assert!(
+        registry
+            .domain_entities(NetworkEntityRegistryDomain::EcsIr)
+            .is_empty()
+    );
 }
 
 #[test]

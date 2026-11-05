@@ -52,15 +52,19 @@ static AUTHORED: fn() -> TestRegistration = registration;
 #[test]
 fn linked_discovery_reads_metadata_without_constructing_cases() {
     let tests = discover().unwrap();
-    assert!(tests
-        .iter()
-        .any(|test| test.id == "registration::case" && test.covers == ["node.name"]));
+    assert!(
+        tests
+            .iter()
+            .any(|test| test.id == "registration::case" && test.covers == ["node.name"])
+    );
     assert_eq!(CONSTRUCTIONS.load(Ordering::Relaxed), 0);
     let error = discover_registrations([registration(), registration()]).unwrap_err();
     assert_eq!(error.kind, FailureKind::Setup);
-    assert!(error
-        .message
-        .contains("duplicate test identity: registration::case"));
+    assert!(
+        error
+            .message
+            .contains("duplicate test identity: registration::case")
+    );
 }
 
 #[test]

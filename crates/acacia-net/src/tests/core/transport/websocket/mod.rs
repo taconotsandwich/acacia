@@ -3,8 +3,8 @@ use std::time::Instant;
 
 use futures::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
-use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
 
 use super::*;
 use crate::core::auth::{AuthResult, RejectReason};
@@ -113,8 +113,10 @@ fn principal_survives_connected_and_disconnected_in_one_poll_batch() {
         std::thread::sleep(Duration::from_millis(1));
     }
     let batch = events(&mut server);
-    let [TransportEvent::Connected { conn, .. }, TransportEvent::Disconnected { .. }] =
-        batch.as_slice()
+    let [
+        TransportEvent::Connected { conn, .. },
+        TransportEvent::Disconnected { .. },
+    ] = batch.as_slice()
     else {
         panic!("unexpected events {batch:?}");
     };
@@ -159,7 +161,9 @@ fn authenticated_websocket_uses_native_frames_and_publishes_principal_first() {
     let assignment = encode_assign_client_id(0x0102_0304_0506_0708);
     assert_eq!(
         assignment.as_ref(),
-        &[128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 1, 1, 2, 3, 4, 5, 6, 7, 8]
+        &[
+            128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 1, 1, 2, 3, 4, 5, 6, 7, 8
+        ]
     );
     server
         .send(conn, ChannelKind::ReliableOrdered, assignment.clone())
@@ -195,9 +199,11 @@ fn authenticated_websocket_uses_native_frames_and_publishes_principal_first() {
 #[test]
 fn rejected_origin_and_ticket_never_publish_a_peer() {
     let (mut server, verifier, runtime) = listener();
-    assert!(runtime
-        .block_on(connect(server.local_addr(), "https://other.example"))
-        .is_err());
+    assert!(
+        runtime
+            .block_on(connect(server.local_addr(), "https://other.example"))
+            .is_err()
+    );
     assert_eq!(verifier.0.load(Ordering::Relaxed), 0);
     let mut socket = runtime
         .block_on(connect(server.local_addr(), "https://game.example"))

@@ -8,7 +8,7 @@ use crate::replication::entity::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
 };
 use crate::replication::wire::{
-    varint_len, ReplicationMessage, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicationMessage, varint_len,
 };
 
 use super::state::ReplicationState;

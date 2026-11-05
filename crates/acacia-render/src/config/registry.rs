@@ -17,7 +17,7 @@ use acacia_ecs::{Resource, World};
 
 use crate::{CameraRenderers, RenderFeature, RenderPipeline};
 
-use super::{merge_pipeline_config_into, PipelineConfig, RendererContext};
+use super::{PipelineConfig, RendererContext, merge_pipeline_config_into};
 
 /// Constructs a concrete [`RenderFeature`] from a feature's authored settings and
 /// the renderer context it is being applied in. The feature id is the registry
@@ -62,9 +62,9 @@ impl RenderFeatureConstructorRegistry {
         &mut self,
         id: &'static str,
         constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>
-            + Send
-            + Sync
-            + 'static,
+        + Send
+        + Sync
+        + 'static,
     ) {
         self.constructors.insert(id, Box::new(constructor));
     }

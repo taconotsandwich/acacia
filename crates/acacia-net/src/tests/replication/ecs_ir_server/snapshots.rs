@@ -152,9 +152,11 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
         owner_resyncs: vec![stale_owner],
         fields: Vec::new(),
     };
-    assert!(collect_dirty_scripts(&stale, &fixture.catalog, &current)
-        .unwrap()
-        .is_empty());
+    assert!(
+        collect_dirty_scripts(&stale, &fixture.catalog, &current)
+            .unwrap()
+            .is_empty()
+    );
 
     let live = ScriptMutationBatch {
         full_resync_required: false,
@@ -358,9 +360,11 @@ fn dirty_subset_uses_cached_ranks_without_per_peer_full_order_scans() {
     assert_eq!(server.last_emit_work.snapshot_materializations, 1);
     let batches = drain_snapshot_batches(&bridge);
     assert_eq!(batches.len(), peers.len());
-    assert!(batches
-        .iter()
-        .all(|(_, batch)| snapshot_keys(batch).len() == 1));
+    assert!(
+        batches
+            .iter()
+            .all(|(_, batch)| snapshot_keys(batch).len() == 1)
+    );
 }
 
 #[test]
@@ -552,9 +556,11 @@ fn reference_identities_reuse_across_scripts_and_reset_for_owner_or_despawn() {
     let state = &identities.entities[&network_entity];
     assert_eq!(state.assignments.len(), 1);
     assert_eq!(identities.total_assignments, 1);
-    assert!(state
-        .assignments
-        .contains_key(&(replacement_table.owner(), source)));
+    assert!(
+        state
+            .assignments
+            .contains_key(&(replacement_table.owner(), source))
+    );
 
     identities.retain_entities(&BTreeSet::new());
     assert!(identities.entities.is_empty());

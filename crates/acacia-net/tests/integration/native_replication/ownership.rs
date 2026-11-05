@@ -185,15 +185,15 @@ fn unknown_ownership_target_rejects_the_whole_script_batch() {
     source.write(entity, player);
     emit(&mut server, &mut source, &bridge);
     let update = take_batch(&bridge)
-        .with_owners(vec![EcsIrEntityOwner::new(
-            NetworkEntityId::new(u64::MAX).unwrap(),
-            Some(PEER),
-        )
-        .unwrap()])
+        .with_owners(vec![
+            EcsIrEntityOwner::new(NetworkEntityId::new(u64::MAX).unwrap(), Some(PEER)).unwrap(),
+        ])
         .unwrap();
-    assert!(client
-        .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
-        .is_err());
+    assert!(
+        client
+            .apply_snapshot(&mut target.world, PEER, &target.catalog, &update)
+            .is_err()
+    );
     assert_eq!(target.read(replica).health, 100);
     assert_eq!(owner(&target.world, replica), None);
     assert_eq!(client.last_applied(PEER), Some(initial.sequence()));

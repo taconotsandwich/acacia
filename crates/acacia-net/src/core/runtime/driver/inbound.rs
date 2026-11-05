@@ -229,7 +229,9 @@ impl NetDriver {
             Ok(_) => {
                 if let Some((conn, addr)) = self.pending_client_connected.take() {
                     if conn != from {
-                        return Err("identity assignment did not match the pending authority".into());
+                        return Err(
+                            "identity assignment did not match the pending authority".into()
+                        );
                     }
                     self.push_event(NetEvent::Connected { conn, addr });
                     self.record_stats(|stats| stats.connections_opened += 1);

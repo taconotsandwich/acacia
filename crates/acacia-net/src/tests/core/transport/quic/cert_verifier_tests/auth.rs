@@ -115,9 +115,11 @@ fn oversized_first_stream_credential_is_rejected_before_connected() {
     });
 
     std::thread::sleep(Duration::from_millis(20));
-    assert!(!poll_events(&mut server)
-        .iter()
-        .any(|event| matches!(event, TransportEvent::Connected { .. })));
+    assert!(
+        !poll_events(&mut server)
+            .iter()
+            .any(|event| matches!(event, TransportEvent::Connected { .. }))
+    );
     assert!(server.senders.is_empty());
 }
 
@@ -131,9 +133,11 @@ fn silent_tls_peer_times_out_without_connected_publication() {
         raw_tls_connection(address, &development.client_trust());
 
     std::thread::sleep(AUTH_HANDSHAKE_TIMEOUT + Duration::from_millis(100));
-    assert!(!poll_events(&mut server)
-        .iter()
-        .any(|event| matches!(event, TransportEvent::Connected { .. })));
+    assert!(
+        !poll_events(&mut server)
+            .iter()
+            .any(|event| matches!(event, TransportEvent::Connected { .. }))
+    );
     assert!(server.senders.is_empty());
     assert!(connection.close_reason().is_some());
 }

@@ -24,15 +24,15 @@ pub mod test_fixtures;
 mod world;
 
 pub use acacia_app::AppExit;
-pub use acacia_engine_identity::{compiled as engine_identity, EngineBuildIdentity};
+pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 pub use alloc_arena::ArenaAllocator;
 pub use error::{BootError, RunError, ShutdownError, TickError};
-pub use host::{run_headless_once, run_ticks, Host, TickStatus};
-pub use image::{decode_boot_content, scoped_setting_identity, BootContent};
+pub use host::{Host, TickStatus, run_headless_once, run_ticks};
+pub use image::{BootContent, decode_boot_content, scoped_setting_identity};
 pub use scripts::{
+    AttachFailures, NativeDataRegistryHandle, NativeScriptRegistryHandle,
     install_pending_script_attach_pass, native_data_registry, native_script_registry,
-    route_pending_scripts, wire_scripts, AttachFailures, NativeDataRegistryHandle,
-    NativeScriptRegistryHandle,
+    route_pending_scripts, wire_scripts,
 };
 pub use world::load_startup_node;
 
@@ -90,7 +90,7 @@ pub extern "C" fn rust_eh_personality() {}
     target_env = "gnu"
 ))]
 #[link(name = "gcc_s")]
-extern "C" {}
+unsafe extern "C" {}
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

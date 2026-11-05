@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_gpu::{
-    api::{Buffer, ComputePass, Extent3d, RenderPass, TexelCopyBufferLayout, TexelCopyTextureInfo},
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
+    api::{Buffer, ComputePass, Extent3d, RenderPass, TexelCopyBufferLayout, TexelCopyTextureInfo},
 };
 
 use crate::allocator::ResourceAllocations;

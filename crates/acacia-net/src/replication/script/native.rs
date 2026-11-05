@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_core::Resource;
-use acacia_script_rs::{replication::script_field_metadata, NativeScriptRegistry};
+use acacia_script_rs::{NativeScriptRegistry, replication::script_field_metadata};
 use acacia_scripting_core::field_map::FieldMapResource;
 
 pub struct NativeScriptReplication {

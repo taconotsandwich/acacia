@@ -2,15 +2,15 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use acacia_scripting_core::field_map::{
-    canonical_script_layout_fingerprint, element_fixed_size, FieldBlobEntry, FieldMapResource,
+    FieldBlobEntry, FieldMapResource, canonical_script_layout_fingerprint, element_fixed_size,
 };
 use acacia_scripting_core::script_packet::DeterministicFieldIds;
 
 use super::super::ecs_ir_wire::{EcsIrScriptKey, EcsIrSnapshotBatch};
 use super::super::schema::ScriptSchemaRow;
 use super::{
-    decode_script_snapshot, encode_script_snapshot, ScriptRecordSchema, ScriptReplicationCatalog,
-    ScriptReplicationError, ScriptReplicationType, ScriptSnapshot,
+    ScriptRecordSchema, ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
+    ScriptSnapshot, decode_script_snapshot, encode_script_snapshot,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use acacia_script_rs::{script, Awake, OnDestroy, ScriptCtx, Update};
+use acacia_script_rs::{Awake, OnDestroy, ScriptCtx, Update, script};
 
 const TRACE_ATTACH: u8 = 1;
 const TRACE_UPDATE_1: u8 = 2;

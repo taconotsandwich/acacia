@@ -1,13 +1,13 @@
 use acacia_app::App;
 use acacia_node::{
-    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
 };
 use glam::{BVec3, Quat, Vec3};
 use uuid::Uuid;
 
 use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D, DEFAULT_FIXED_DELTA_SECS};
+use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_physics3d::{
     BodyType3D, CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D,
     DebugDrawBuffer3D, ForceBuffer3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D,
@@ -60,11 +60,12 @@ fn plugin_without_node_preserves_registration_for_later_node_plugin() {
 
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
     assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
-    assert!(app
-        .world
-        .resource::<NodeComponentRegistry>()
-        .get_by_name("Rigidbody3D")
-        .is_some());
+    assert!(
+        app.world
+            .resource::<NodeComponentRegistry>()
+            .get_by_name("Rigidbody3D")
+            .is_some()
+    );
 }
 
 #[test]
@@ -72,11 +73,12 @@ fn node_component_registration_creates_missing_registry() {
     let mut app = App::new();
     PhysicsPlugin3D::try_register_node_components(&mut app)
         .expect("missing node registry should be created");
-    assert!(app
-        .world
-        .resource::<NodeComponentRegistry>()
-        .get_by_name("Collider3D")
-        .is_some());
+    assert!(
+        app.world
+            .resource::<NodeComponentRegistry>()
+            .get_by_name("Collider3D")
+            .is_some()
+    );
 }
 
 #[test]

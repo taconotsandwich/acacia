@@ -4,7 +4,7 @@ use super::{
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::EcsIrScriptKey;
 use crate::replication::input_progress::{AcceptedInput, ScriptInputProgress};
-use crate::replication::{network_identity, ReplicationBridgeRole, ReplicationBridgeSession};
+use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession, network_identity};
 use acacia_core::Resource;
 use acacia_ecs::World;
 

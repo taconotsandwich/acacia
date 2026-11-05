@@ -8,7 +8,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use crate::shell_libc::{
-    locate_content_image, parse_args, read_file, LibcAllocator, ParseArgsError, ShellArgs, ShellEnv,
+    LibcAllocator, ParseArgsError, ShellArgs, ShellEnv, locate_content_image, parse_args, read_file,
 };
 
 #[test]

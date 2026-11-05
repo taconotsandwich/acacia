@@ -48,11 +48,7 @@ fn entity_from_u64(v: u64) -> Entity {
 /// further from zero. 2D mirror of the 3D helper of the same name.
 #[inline]
 fn max_toward(a: f32, b: f32) -> f32 {
-    if a.abs() >= b.abs() {
-        a
-    } else {
-        b
-    }
+    if a.abs() >= b.abs() { a } else { b }
 }
 
 /// One rapier2d simulation context plus ECS-Entity ↔ rapier-handle maps. The
@@ -243,11 +239,7 @@ impl RapierBackend2D {
     fn pair_key(a: Entity, b: Entity) -> [u64; 2] {
         let ra = entity_to_u64(a);
         let rb = entity_to_u64(b);
-        if ra <= rb {
-            [ra, rb]
-        } else {
-            [rb, ra]
-        }
+        if ra <= rb { [ra, rb] } else { [rb, ra] }
     }
 
     /// Read the NarrowPhase and populate `pending_*_events` with Enter / Stay

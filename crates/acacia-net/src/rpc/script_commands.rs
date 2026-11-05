@@ -1,10 +1,10 @@
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::{
-    script_commands::{is_deferred, push_world_command},
     ManagedScriptStore, ScriptTypeId,
+    script_commands::{is_deferred, push_world_command},
 };
 
-use super::{entity_send::queue_reserved_rpc, RpcTarget, ScriptRpcError};
+use super::{RpcTarget, ScriptRpcError, entity_send::queue_reserved_rpc};
 use crate::replication::ReplicationBridgeSession;
 
 pub(crate) struct ScriptRpcRequest {

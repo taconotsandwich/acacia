@@ -93,7 +93,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
     );
     assert_eq!(snapshot.owner, 0);
     {
-        use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+        use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
         let scope = DeferredWorldScope::enter(&mut world);
         assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), peer.0), 0);
         assert_eq!(
@@ -132,7 +132,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
 
 #[test]
 fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
-    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
 
     fn disconnects(world: &World) -> u64 {
         let net = world.resource::<crate::core::net::NetworkSession>();

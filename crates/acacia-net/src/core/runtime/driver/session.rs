@@ -9,8 +9,8 @@ use crate::core::net::{
 };
 use crate::core::transport::TransportError;
 
-use super::super::helpers::truncate_utf8;
 use super::super::NetDriver;
+use super::super::helpers::truncate_utf8;
 
 impl NetDriver {
     pub(super) fn send_client_identity_assignment(

@@ -9,8 +9,8 @@ use crate::replication::{
     InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
 };
 
-use super::plan::{EntityTarget, SpawnLeasePlan};
 use super::EcsIrClientApplyError;
+use super::plan::{EntityTarget, SpawnLeasePlan};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, acacia_ecs::Component)]
 struct OwnerLease {

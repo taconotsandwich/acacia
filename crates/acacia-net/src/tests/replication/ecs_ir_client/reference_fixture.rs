@@ -126,13 +126,15 @@ impl ReferenceFixture {
         let mut snapshots = Vec::with_capacity(scripts.len());
         for script_type_id in scripts {
             let schema = self.catalog.record(*script_type_id).unwrap();
-            let fields = vec![ScriptFieldRecord::try_new(
-                schema.fields()[0].field_id().get(),
-                schema.fields()[0].storage(),
-                schema.fields()[0].policy(),
-                self.source_id.get().to_le_bytes().to_vec(),
-            )
-            .unwrap()];
+            let fields = vec![
+                ScriptFieldRecord::try_new(
+                    schema.fields()[0].field_id().get(),
+                    schema.fields()[0].storage(),
+                    schema.fields()[0].policy(),
+                    self.source_id.get().to_le_bytes().to_vec(),
+                )
+                .unwrap(),
+            ];
             let detached = detach_script_reference_fields(
                 schema,
                 &fields,

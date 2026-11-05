@@ -3,11 +3,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use acacia_binary::{Table, Value};
+use acacia_loader::ContentImageBuilder;
 use acacia_loader::binary_manifest::{
     self, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
     SoftwareAdapterPolicy,
 };
-use acacia_loader::ContentImageBuilder;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable};
 
 pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> RuntimeManifest {

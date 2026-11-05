@@ -12,12 +12,16 @@ fn convex_polygons_in_either_winding_keep_a_single_shape() {
     for vertices in [vertices, reversed] {
         let collider = build_rapier_collider(&Collider2D::polygon(vertices), None).unwrap();
         assert!(collider.shape().as_convex_polygon().is_some());
-        assert!(collider
-            .shape()
-            .contains_local_point(vec2_to_rapier(Vec2::ZERO)));
-        assert!(!collider
-            .shape()
-            .contains_local_point(vec2_to_rapier(Vec2::splat(2.0))));
+        assert!(
+            collider
+                .shape()
+                .contains_local_point(vec2_to_rapier(Vec2::ZERO))
+        );
+        assert!(
+            !collider
+                .shape()
+                .contains_local_point(vec2_to_rapier(Vec2::splat(2.0)))
+        );
     }
 }
 

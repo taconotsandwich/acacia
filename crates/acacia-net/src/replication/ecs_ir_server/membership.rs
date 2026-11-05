@@ -12,7 +12,7 @@ use super::super::entity::NetworkEntityId;
 use super::current::CurrentScripts;
 use super::errors::EcsIrServerError;
 use super::ordering::{
-    order_script_keys, validate_current_script_dependencies, ScriptDependencyDirection,
+    ScriptDependencyDirection, order_script_keys, validate_current_script_dependencies,
 };
 
 #[derive(Clone, Copy, Default)]

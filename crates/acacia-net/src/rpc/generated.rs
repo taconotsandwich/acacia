@@ -1,10 +1,10 @@
-use super::{script_commands::ScriptRpcRequest, RpcTarget, ScriptRpcError, ScriptRpcInbox};
+use super::{RpcTarget, ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 use crate::replication::{
-    script::NativeScriptReplication, EcsIrReplicationStatus, NetworkScriptCommands,
-    NetworkScriptExt, ReplicationBridgeSession,
+    EcsIrReplicationStatus, NetworkScriptCommands, NetworkScriptExt, ReplicationBridgeSession,
+    script::NativeScriptReplication,
 };
 use acacia_ecs::Component;
-use acacia_script_rs::{lifecycle::NativeScriptStates, rpc::ScriptRpcMethods, ScriptCtx};
+use acacia_script_rs::{ScriptCtx, lifecycle::NativeScriptStates, rpc::ScriptRpcMethods};
 
 pub const fn method_id(name: &str) -> u64 {
     xxhash_rust::const_xxh3::xxh3_64(name.as_bytes())

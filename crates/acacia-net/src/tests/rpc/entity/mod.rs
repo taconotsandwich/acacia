@@ -181,7 +181,7 @@ fn disconnect_and_session_restart_discard_queued_calls_and_sequence_state() {
 fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
     use crate::replication::script::discover_script_replication_catalog;
     use acacia_scripting_core::field_map::{
-        seal_script_layout_fingerprint, FieldBlobEntry, FieldMapResource,
+        FieldBlobEntry, FieldMapResource, seal_script_layout_fingerprint,
     };
     use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
     let build = |local_id| {
@@ -246,17 +246,21 @@ fn predicted_rpc_contract_requires_server_ownership_and_changes_the_schema() {
         predict: true,
     };
     assert!(method.is_valid());
-    assert!(!ScriptRpcMethod {
-        require_owner: false,
-        ..method
-    }
-    .is_valid());
-    assert!(!ScriptRpcMethod {
-        direction: ScriptRpcDirection::Client,
-        require_owner: false,
-        ..method
-    }
-    .is_valid());
+    assert!(
+        !ScriptRpcMethod {
+            require_owner: false,
+            ..method
+        }
+        .is_valid()
+    );
+    assert!(
+        !ScriptRpcMethod {
+            direction: ScriptRpcDirection::Client,
+            require_owner: false,
+            ..method
+        }
+        .is_valid()
+    );
     let mut predicted = ScriptRpcInbox::default();
     predicted.register(method).unwrap();
     let mut ordinary = ScriptRpcInbox::default();

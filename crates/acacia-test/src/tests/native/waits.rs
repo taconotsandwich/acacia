@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::{FixedTimestep, Name, World};
 use acacia_script_rs::{
-    run_native_fixed_update, run_native_update, ResourceAccessRegistry, TimeResource,
+    ResourceAccessRegistry, TimeResource, run_native_fixed_update, run_native_update,
 };
 
 struct WaitingCase {

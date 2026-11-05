@@ -12,15 +12,15 @@ use acacia_scripting_core::{
 use super::super::entity::NetworkEntityId;
 use super::super::script::{PreparedScriptStorageApply, ScriptReplicationCatalog};
 use super::super::script_reference::{
-    resolve_script_reference_fields_in_transaction, NetworkReferenceApplyContext,
-    NetworkReferenceMap,
+    NetworkReferenceApplyContext, NetworkReferenceMap,
+    resolve_script_reference_fields_in_transaction,
 };
+use super::EcsIrClientApplyError;
 use super::plan::{
     EntityMutationInput, EntityPlan, EntityTarget, ReferencePlan, RemovalPlan, ScriptOwnership,
     ScriptStorageWrite, TouchedScript,
 };
 use super::schema::{CompiledRequirementPlan, MetadataSnapshot};
-use super::EcsIrClientApplyError;
 
 mod storage;
 use storage::{

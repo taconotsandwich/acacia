@@ -1,19 +1,19 @@
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_ecs::world::ComponentHook;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::field_map::{
-    canonical_network_schema_id, canonical_script_layout_fingerprint,
-    seal_field_map_metadata_layout_fingerprints, DynamicFieldEntry, DynamicFieldKind, FieldEntry,
-    FieldMapMetadata, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_REFERENCE_RID,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind,
+    FIELD_TAG_REFERENCE_RID, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
+    ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
+    ReplicationPolicy, SerializedTypeOwnerKind, canonical_network_schema_id,
+    canonical_script_layout_fingerprint, seal_field_map_metadata_layout_fingerprints,
 };
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus,
+    PacketView, ScriptDispatchControl, ScriptStorageEpoch,
 };
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
 use acacia_scripting_core::{
@@ -23,10 +23,10 @@ use acacia_scripting_core::{
 
 use super::*;
 use crate::replication::script::{
-    discover_script_replication_catalog, encode_script_snapshot, extract_script_snapshot,
-    ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot,
+    ScriptFieldRecord, ScriptFieldStorage, ScriptSnapshot, discover_script_replication_catalog,
+    encode_script_snapshot, extract_script_snapshot,
 };
-use crate::replication::script_reference::{detach_script_reference_fields, NetworkReferenceId};
+use crate::replication::script_reference::{NetworkReferenceId, detach_script_reference_fields};
 
 mod assets;
 mod cleanup;

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use acacia_render::shader_registry::VARIANT_SETS;
-use acacia_shader::{validate_variant_set, ComposedVariant};
+use acacia_shader::{ComposedVariant, validate_variant_set};
 
 fn compose_all() -> Vec<ComposedVariant> {
     let mut variants = Vec::new();

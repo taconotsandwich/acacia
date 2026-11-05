@@ -1,17 +1,19 @@
 use super::*;
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::{EcsIrInputAck, EcsIrMessage, EcsIrWireError};
-use crate::replication::{decode_ecs_ir_message, encode_ecs_ir_message, EcsIrEntityOwner};
+use crate::replication::{EcsIrEntityOwner, decode_ecs_ir_message, encode_ecs_ir_message};
 
 fn with_ack(batch: EcsIrSnapshotBatch, owner: u64) -> EcsIrSnapshotBatch {
     let snapshot = crate::replication::script::decode_script_snapshot(&batch.scripts()[0]).unwrap();
     batch
-        .with_input_acks(vec![EcsIrInputAck::new(
-            EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id()).unwrap(),
-            ConnectionId(owner),
-            InputSeq(u32::MAX),
-        )
-        .unwrap()])
+        .with_input_acks(vec![
+            EcsIrInputAck::new(
+                EcsIrScriptKey::new(snapshot.entity(), snapshot.script_type_id()).unwrap(),
+                ConnectionId(owner),
+                InputSeq(u32::MAX),
+            )
+            .unwrap(),
+        ])
         .unwrap()
 }
 
@@ -67,17 +69,17 @@ fn input_ack_owner_is_checked_before_any_state_is_published() {
     let mut fixture = Fixture::new();
     let batch = fixture
         .snapshot_batch(1)
-        .with_owners(vec![EcsIrEntityOwner::new(
-            fixture.network_id,
-            Some(fixture.peer),
-        )
-        .unwrap()])
+        .with_owners(vec![
+            EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
+        ])
         .unwrap();
     let invalid = with_ack(batch.clone(), 42);
-    assert!(fixture
-        .client
-        .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
-        .is_err());
+    assert!(
+        fixture
+            .client
+            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
+            .is_err()
+    );
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
     fixture
@@ -119,21 +121,21 @@ fn input_ack_cannot_confirm_a_partial_script_state() {
         vec![encode_script_snapshot(&partial).unwrap()],
     )
     .unwrap()
-    .with_owners(vec![EcsIrEntityOwner::new(
-        fixture.network_id,
-        Some(fixture.peer),
-    )
-    .unwrap()])
+    .with_owners(vec![
+        EcsIrEntityOwner::new(fixture.network_id, Some(fixture.peer)).unwrap(),
+    ])
     .unwrap();
-    assert!(fixture
-        .client
-        .apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &with_ack(batch, 7)
-        )
-        .is_err());
+    assert!(
+        fixture
+            .client
+            .apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &with_ack(batch, 7)
+            )
+            .is_err()
+    );
     assert_eq!(fixture.world.alive_count(), 0);
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
 }
@@ -167,10 +169,12 @@ fn snapshot_time_cannot_regress_until_peer_cleanup() {
             tick,
             elapsed,
         );
-        assert!(fixture
-            .client
-            .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
-            .is_err());
+        assert!(
+            fixture
+                .client
+                .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &invalid)
+                .is_err()
+        );
         assert_eq!(
             fixture.client.last_applied(fixture.peer),
             Some(NonZeroU64::MIN)

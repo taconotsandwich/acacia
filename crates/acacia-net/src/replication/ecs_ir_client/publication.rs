@@ -6,9 +6,9 @@ use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_packet::OwnerKey;
 use acacia_scripting_core::script_teardown::ScriptTeardownObserverInstalled;
 use acacia_scripting_core::{
-    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
     ManagedScriptStore, PendingScriptFields, ScriptReferenceTable, ScriptStorageMutation,
-    ScriptStorageMutationPublication,
+    ScriptStorageMutationPublication, advance_script_storage_mutation_publication,
+    begin_script_storage_mutation_publication,
 };
 
 use crate::core::net::ConnectionId;
@@ -17,7 +17,7 @@ use super::super::entity::{NetworkEntityId, NetworkEntityMappings};
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::plan::{BatchPlan, EntityPlan, EntityTarget, TouchedScript};
-use super::{entity_bits, EcsIrClientApplyError};
+use super::{EcsIrClientApplyError, entity_bits};
 
 struct ScriptOwnerResyncPlan {
     peer: ConnectionId,

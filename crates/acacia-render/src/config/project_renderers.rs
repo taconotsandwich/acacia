@@ -6,7 +6,7 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_loader::{BakedRenderer, RendererManifest};
 
-use super::{authored_feature_required_package, compile_authored_renderer, PipelineConfig};
+use super::{PipelineConfig, authored_feature_required_package, compile_authored_renderer};
 use crate::camera_source::CameraSourceKind;
 use crate::settings::RenderPipelineSettings;
 use crate::{Renderer2DId, Renderer3DId};

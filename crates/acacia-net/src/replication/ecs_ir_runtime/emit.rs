@@ -7,7 +7,7 @@ use super::super::bridge::{
     ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
-use super::super::ecs_ir_wire::{encode_ecs_ir_message, EcsIrMessage, EcsIrWireError};
+use super::super::ecs_ir_wire::{EcsIrMessage, EcsIrWireError, encode_ecs_ir_message};
 use super::disconnect::{terminal_disconnect, terminal_disconnect_without_world};
 use super::state::{EcsIrRuntimeState, PendingReply, RuntimeResources};
 use super::status::record_runtime_error_without_peer;

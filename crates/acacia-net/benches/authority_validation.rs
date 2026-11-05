@@ -5,13 +5,13 @@ use std::hint::black_box;
 use acacia_ecs::World;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::authority::{
-    register_default_validators, run_validation_once, Health, NetworkOwner, ValidationBaseline,
-    ValidationStats, ValidatorRegistry, Velocity,
+    Health, NetworkOwner, ValidationBaseline, ValidationStats, ValidatorRegistry, Velocity,
+    register_default_validators, run_validation_once,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::net::ConnectionId;
 #[cfg(not(target_arch = "wasm32"))]
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 #[cfg(not(target_arch = "wasm32"))]
 use glam::Vec3;
 

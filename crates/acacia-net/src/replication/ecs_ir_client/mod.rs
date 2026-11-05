@@ -21,17 +21,17 @@ use prepare::{prepare_batch, prepare_peer_cleanup};
 #[cfg(test)]
 use prepare::{project_owned_script_count, project_reference_mapping_count};
 use publication::prepare_storage_publication;
-use schema::{client_schema_key, snapshot_metadata, CompiledClientSchema, CompiledRequirementPlan};
+use schema::{CompiledClientSchema, CompiledRequirementPlan, client_schema_key, snapshot_metadata};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
-use acacia_scripting_core::managed_dispatch::{
-    has_managed_dispatch_callback, ActiveManagedDispatchSerial,
-};
 use acacia_scripting_core::ScriptDispatchScope;
+use acacia_scripting_core::managed_dispatch::{
+    ActiveManagedDispatchSerial, has_managed_dispatch_callback,
+};
 
 #[cfg(test)]
 use acacia_core::ComponentTypeId;
@@ -57,10 +57,10 @@ use crate::core::net::ConnectionId;
 
 use super::ecs_ir_wire::{EcsIrAck, EcsIrSnapshotBatch, EcsIrSnapshotTime};
 use super::entity::{
-    InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, MAX_NETWORK_ENTITY_PEERS,
+    InboundEntityDomain, MAX_NETWORK_ENTITY_PEERS, NetworkEntityId, NetworkEntityMappings,
 };
 use super::script::ScriptReplicationCatalog;
-use super::script_reference::{NetworkReferenceMap, MAX_NETWORK_REFERENCES_PER_ENTITY};
+use super::script_reference::{MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceMap};
 
 #[cfg(test)]
 use super::ecs_ir_wire::EcsIrScriptKey;

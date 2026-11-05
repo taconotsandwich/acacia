@@ -3,8 +3,8 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 
 use super::{
-    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession, ECS_IR_APPLY_SET,
-    ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES,
+    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError,
+    ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;

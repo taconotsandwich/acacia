@@ -6,13 +6,13 @@ use crate::backend::RapierBackend3D;
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
-    character_clear_deactivated, character_move, joint_break_check, joint_sync, physics_cleanup,
-    physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
+    CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D,
+    DebugDrawBuffer3D, ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D,
+    PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D, character_clear_deactivated,
+    character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
+    physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
     register_character_controller_descriptor, register_collider_descriptor,
-    register_collider_props_descriptor, register_rigidbody_descriptor, CharacterController3D,
-    CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
-    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D,
-    PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
+    register_collider_props_descriptor, register_rigidbody_descriptor,
 };
 
 pub struct PhysicsPlugin3D;

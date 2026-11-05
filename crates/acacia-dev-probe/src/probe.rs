@@ -6,8 +6,8 @@ use std::{
 };
 
 use acacia_gpu::{
-    test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
     DeviceClass, GpuDevice, GpuError, SoftwareAdapterPolicy, VideoDecodeProfile,
+    test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
 };
 
 use acacia_dev_support::cargo_target::current_host_triple;

@@ -1,6 +1,6 @@
 use super::*;
 use crate::pass::PassId;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 fn producer(graph: &mut RenderGraph) {
     graph.add_pass("geometry", |b| {
@@ -82,9 +82,11 @@ fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
         })
         .collect();
     assert_eq!(names, ["early", "after_model", "output"]);
-    assert!(resolves
-        .iter()
-        .all(|r| r.alpha_model == Some(model) && r.depth == depth));
+    assert!(
+        resolves
+            .iter()
+            .all(|r| r.alpha_model == Some(model) && r.depth == depth)
+    );
     let position = |name| {
         compiled
             .pass_order
@@ -92,8 +94,10 @@ fn model_and_depth_writes_rearm_the_existing_companion_and_order_readers() {
             .position(|id| graph.passes[id.0 as usize].name == name)
             .unwrap()
     };
-    assert!(compiled.recording_schedule.dependents[position("early")]
-        .contains(&position("rewrite_model")));
+    assert!(
+        compiled.recording_schedule.dependents[position("early")]
+            .contains(&position("rewrite_model"))
+    );
     assert!(
         compiled.recording_schedule.dependents[position("after_model")]
             .contains(&position("rewrite_depth"))
@@ -163,10 +167,12 @@ fn failed_producer_rolls_back_metadata_without_touching_existing_passes() {
     graph.set_output("output");
     let compiled = graph.compile().unwrap();
     let color = graph.resource_names["emissive"];
-    assert!(compiled
-        .depth_resolves
-        .iter()
-        .any(|r| r.companion == Some(color) && r.alpha_model.is_some()));
+    assert!(
+        compiled
+            .depth_resolves
+            .iter()
+            .any(|r| r.companion == Some(color) && r.alpha_model.is_some())
+    );
 }
 
 #[test]
@@ -207,9 +213,11 @@ fn imported_raw_inputs_are_rejected_before_metadata_is_written() {
     assert!(failure.is_err());
     let color = graph.resource_names["emissive"];
     assert!(graph.resources[color.0 as usize].packed_alpha.is_none());
-    assert!(graph.resources[graph.resource_names["model"].0 as usize]
-        .packed_alpha
-        .is_none());
+    assert!(
+        graph.resources[graph.resource_names["model"].0 as usize]
+            .packed_alpha
+            .is_none()
+    );
 }
 
 #[test]

@@ -6,8 +6,8 @@ use super::common::{
     map_net_error, status_invalid, status_ok, with_net, write_out, write_out_slice,
 };
 use super::{
-    net_status, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState,
-    FfiSessionStatus,
+    FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+    net_status,
 };
 
 /// Stop the active endpoint and wait up to one second for socket teardown.

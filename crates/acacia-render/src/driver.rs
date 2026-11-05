@@ -18,7 +18,7 @@ use crate::frame_target::FrameTarget;
 use crate::graph::{ColorStart, RenderGraph};
 use crate::pipeline::{CameraRenderers, OncePerFrameCover, RenderPipeline};
 use crate::target_settings::RenderTargetSettings;
-use crate::view_history::{begin_view_history, keep_view_history, ViewKey, ViewShape, ViewTarget};
+use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
 mod output;
 pub use output::RenderOutputDescriptor;

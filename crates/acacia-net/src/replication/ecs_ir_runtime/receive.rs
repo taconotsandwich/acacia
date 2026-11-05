@@ -2,8 +2,8 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{ReplicationBridgeRole, MAX_REPLICATION_BRIDGE_BATCHES};
-use super::super::ecs_ir_wire::{decode_ecs_ir_message, EcsIrMessage};
+use super::super::bridge::{MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeRole};
+use super::super::ecs_ir_wire::{EcsIrMessage, decode_ecs_ir_message};
 use super::disconnect::terminal_disconnect;
 use super::emit::{flush_pending_replies, send_or_retain_reply};
 use super::pending_assets::WaitingBatch;
@@ -174,7 +174,7 @@ fn process_client_message(
                     }
                 }
                 Err(super::super::ecs_ir_client::EcsIrClientApplyError::NodeAssetNotReady(_)) => {
-                    return true
+                    return true;
                 }
                 Err(error) => terminal_disconnect(world, resources, peer, error.to_string()),
             }
@@ -267,7 +267,7 @@ fn process_rpc(
     peer: ConnectionId,
     call: crate::rpc::ScriptRpcCall,
 ) {
-    use crate::rpc::{entity::ScriptRpcReceipt, ScriptRpcError, ScriptRpcInbox};
+    use crate::rpc::{ScriptRpcError, ScriptRpcInbox, entity::ScriptRpcReceipt};
     let result = (|| {
         if !resources.runtime.initial_state.hydrated.contains(&peer) {
             return Err(ScriptRpcError::PeerNotReady);

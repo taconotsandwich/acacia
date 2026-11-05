@@ -4,7 +4,7 @@ use crate::core::error::DisconnectReason;
 use crate::core::net::NetEvent;
 
 use super::common::{status_invalid, status_ok, with_net, write_out, write_out_slice};
-use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DETAIL_CAPACITY};
+use super::{FFI_NET_EVENT_DETAIL_CAPACITY, FfiDisconnectReason, FfiNetEvent, FfiNetEventKind};
 
 /// Drain queued net events into a caller-provided buffer, writing the number
 /// of events copied to `out_count` and returning a status code.

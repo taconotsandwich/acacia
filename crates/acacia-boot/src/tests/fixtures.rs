@@ -1,13 +1,13 @@
 use alloc::vec::Vec;
 
 use acacia_binary::Table;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{ScriptCtx, Update, script};
 
 pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
 use crate::test_fixtures::{
     empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image,
 };
-use crate::{native_script_registry, Host};
+use crate::{Host, native_script_registry};
 
 // The derive names a script `<crate>::<TypeIdent>`, so the authored name in the
 // fixture node is spelled the same way rather than copied by hand.

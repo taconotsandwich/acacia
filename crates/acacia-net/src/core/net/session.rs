@@ -10,8 +10,8 @@ use crate::core::runtime::{NetCommand, NetRuntimeHandle, RuntimeOwner};
 use crate::core::transport::TransportConfig;
 
 use super::{
-    managed_play_start_admission, ConnectionId, NetState, NetStats, NetworkSession, SessionRole,
-    SessionState, SessionStatus,
+    ConnectionId, NetState, NetStats, NetworkSession, SessionRole, SessionState, SessionStatus,
+    managed_play_start_admission,
 };
 
 impl NetworkSession {

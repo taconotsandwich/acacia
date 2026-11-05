@@ -4,8 +4,8 @@ use std::num::NonZeroU64;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    canonical_network_schema_id, canonical_script_layout_fingerprint, FieldBlobEntry, FieldEntry,
-    FieldMapResource, ReplicationPolicy, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    canonical_network_schema_id, canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::script_packet::wire::OwnerKey;
 use acacia_scripting_core::{
@@ -31,21 +31,21 @@ use crate::core::net::ConnectionId;
 #[cfg(feature = "interest")]
 use crate::interest::{InterestConfig, InterestTracker};
 use crate::replication::bridge::{
-    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
+    ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use crate::replication::ecs_ir_wire::{
-    decode_ecs_ir_message, EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch,
-    MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+    EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH,
+    decode_ecs_ir_message,
 };
 use crate::replication::entity::{
     NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain,
 };
 use crate::replication::script::{
-    decode_script_snapshot, discover_script_replication_catalog, ScriptReplicationCatalog,
+    ScriptReplicationCatalog, decode_script_snapshot, discover_script_replication_catalog,
 };
 use crate::replication::script_reference::{
-    MAX_NETWORK_REFERENCES_PER_ENTITY, MAX_NETWORK_REFERENCE_ID,
+    MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY,
 };
 
 const SCRIPT_TYPE_ID: u64 = 0x5a17_0000_0000_0001;

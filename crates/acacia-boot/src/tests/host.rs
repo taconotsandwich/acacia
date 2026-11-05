@@ -5,7 +5,7 @@ use core::time::Duration;
 use acacia_app::{AppExit, RenderLayerSettings};
 use acacia_binary::{Table, Value};
 
-use crate::{run_headless_once, BootError, Host, TickError, TickStatus};
+use crate::{BootError, Host, TickError, TickStatus, run_headless_once};
 
 use super::fixtures::{content_image, counter, empty_image, runtime_manifest, scripted_image};
 

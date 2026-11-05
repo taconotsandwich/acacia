@@ -13,11 +13,7 @@ use super::RapierBackend3D;
 /// magnitude (a deeper overlap on that axis wins).
 #[inline]
 fn max_toward(a: f32, b: f32) -> f32 {
-    if a.abs() >= b.abs() {
-        a
-    } else {
-        b
-    }
+    if a.abs() >= b.abs() { a } else { b }
 }
 
 /// Conservative distance from a shape's centre to its surface along `dir`,

@@ -7,10 +7,10 @@ use acacia_core::Entity;
 use glam::Vec2;
 use rapier2d::prelude::*;
 
-use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D, WorldId2D};
 use acacia_physics2d::PhysicsBackend2D;
+use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D, WorldId2D};
 
-use crate::backend::{build_rapier_joint_2d, RapierBackend2D};
+use crate::backend::{RapierBackend2D, build_rapier_joint_2d};
 
 fn world_with_two_bodies() -> (RapierBackend2D, Entity, Entity) {
     let mut w = RapierBackend2D::new();

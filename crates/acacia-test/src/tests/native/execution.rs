@@ -2,8 +2,8 @@ use super::*;
 use crate::TestStatus;
 use acacia_ecs::{Entity, Name, World};
 use acacia_script_rs::{
-    attach_pending_native_scripts, install_native_script_teardown_observer,
-    register_script_components, run_native_update, NativeScriptRegistry,
+    NativeScriptRegistry, attach_pending_native_scripts, install_native_script_teardown_observer,
+    register_script_components, run_native_update,
 };
 use acacia_scripting_core::PendingScriptFields;
 use std::sync::Arc;

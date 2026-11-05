@@ -1,5 +1,5 @@
-use super::support::*;
 use super::SnapMsg;
+use super::support::*;
 
 // ---------------------------------------------------------------------------
 // W10 M6 regression: a panic inside one lock holder must NOT permanently
@@ -147,11 +147,12 @@ fn session_is_inert_and_restart_increments_generation() {
     assert_eq!(first.state, SessionState::Listening);
     assert_eq!(first.generation.0, 1);
 
-    assert!(app
-        .world
-        .resource::<NetworkSession>()
-        .start_client(addr(6102))
-        .is_err());
+    assert!(
+        app.world
+            .resource::<NetworkSession>()
+            .start_client(addr(6102))
+            .is_err()
+    );
 
     app.world
         .resource::<NetworkSession>()
@@ -322,11 +323,13 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
     let status = client.world.resource::<NetworkSession>().status();
     assert_eq!(status.role, SessionRole::Offline);
     assert_eq!(status.state, SessionState::Stopped);
-    assert!(client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .is_empty());
+    assert!(
+        client
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+    );
 
     server
         .world

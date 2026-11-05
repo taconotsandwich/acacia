@@ -4,7 +4,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 #[cfg(not(test))]
-extern "C" {
+unsafe extern "C" {
     fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize);
     fn acacia_host_log(level: u8, msg_ptr: *const u8, msg_len: usize);
 }

@@ -13,8 +13,8 @@ pub mod settings;
 mod validation;
 
 pub use catalog::{
-    authored_feature_catalog, authored_feature_descriptor, authored_feature_required_package,
-    AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
+    AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext, authored_feature_catalog,
+    authored_feature_descriptor, authored_feature_required_package,
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
@@ -24,7 +24,7 @@ pub use merge::{
 #[cfg(feature = "authoring")]
 pub use project_renderers::compile_project_renderers;
 pub use registry::{
-    apply_authored_pipeline, compose_camera_renderer, RenderFeatureConstructorRegistry,
+    RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer,
 };
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
 pub use validation::{

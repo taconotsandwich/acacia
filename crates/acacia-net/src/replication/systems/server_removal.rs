@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{ComponentTypeId, Entity};
 
 use crate::replication::wire::{
-    varint_len, ComponentRemoval, ReplicatedTypeId, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
+    ComponentRemoval, MAX_COMPONENT_REMOVALS_PER_MESSAGE, ReplicatedTypeId, varint_len,
 };
 
 use super::server_identity::{ConnectionIdentityPlan, IdentitySnapshot};

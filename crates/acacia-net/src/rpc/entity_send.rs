@@ -1,7 +1,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc,
+    atomic::{AtomicBool, Ordering},
 };
 
 use acacia_core::{Entity, Resource};
@@ -9,12 +9,12 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    encode_ecs_ir_message, network_identity, EcsIrMessage, EcsIrServerReplication, NetworkEntityId,
-    NetworkScriptCommands, ReplicationBridgeSession,
+    EcsIrMessage, EcsIrServerReplication, NetworkEntityId, NetworkScriptCommands,
+    ReplicationBridgeSession, encode_ecs_ir_message, network_identity,
 };
 
-use super::entity::{ScriptRpcCall, ScriptRpcError, ScriptRpcInbox};
 use super::RpcTarget;
+use super::entity::{ScriptRpcCall, ScriptRpcError, ScriptRpcInbox};
 use super::{admission::SendState, budget::RpcSendPermit};
 
 struct PendingCall {
