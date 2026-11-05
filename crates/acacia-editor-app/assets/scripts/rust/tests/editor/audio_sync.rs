@@ -16,11 +16,9 @@ mod played;
 #[path = "audio_sync/played_manager.rs"]
 mod played_manager;
 
-const TITLE: &str = "audio-doc-title";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 
 /// The event document open in the package's window.
 struct EventDocument {
@@ -63,22 +61,8 @@ impl EventDocument {
         self.editor.stop();
     }
 
-    /// Step to the panel titled `title`, however many panels stand before it.
     fn show_panel(&mut self, title: &str) {
-        let ending = format!(" - {title}");
-        for _ in 0..32 {
-            self.editor
-                .settle("a panel shows", |editor| !editor.shown(TITLE).is_empty());
-            let current = self.editor.shown(TITLE);
-            if current.ends_with(&ending) {
-                return;
-            }
-            self.click(NEXT_PANEL);
-            self.editor.settle("the next panel mounts", |editor| {
-                editor.shown(TITLE) != current
-            });
-        }
-        panic!("the event has no panel titled {title}");
+        self.editor.choose_panel(title);
     }
 
     fn disk(&self) -> String {

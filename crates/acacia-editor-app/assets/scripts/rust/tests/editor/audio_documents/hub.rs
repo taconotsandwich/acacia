@@ -70,6 +70,7 @@ fn the_hub_opens_every_audio_window() {
             "record-clip-next",
         ),
         ("audio-open-midi", "acacia-audio.midi-sampler", "midi-home"),
+        ("audio-open-remote", "acacia-audio.remote", "audio-remote"),
     ] {
         show_window_over(&mut editor.app, &editor.thread, shown, AUDIO_WINDOW);
         assert!(!window_shows(&editor, window), "{window} is not open yet");

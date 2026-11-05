@@ -8,7 +8,6 @@ const DOC_STATUS: &str = "audio-doc-status";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 const SAVE: &str = "audio-doc-save";
 const RELOAD: &str = "audio-doc-reload";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 const SOURCE: &str = "audio-source-text";
 const NAME: &str = "conversion-name";
 const TARGET: &str = "conversion-target";
@@ -113,7 +112,7 @@ fn the_conversion_panel_round_trips_and_refuses_what_cannot_encode() {
     assert_eq!(editor.disk(PATH), kept);
 
     // The source panel goes through the same check.
-    editor.click(NEXT_PANEL);
+    editor.choose_panel("Source");
     settle_in(&mut editor, SOURCE, "speech");
     let refused = kept.replace(
         "targets = []",

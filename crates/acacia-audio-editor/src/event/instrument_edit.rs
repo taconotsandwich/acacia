@@ -73,24 +73,31 @@ pub(crate) fn holds_voices(instrument: &Instrument) -> bool {
     )
 }
 
-/// Whether the instrument panel may turn this instrument into another. What it
-/// cannot show, it never rewrites.
-pub(super) fn converts(instrument: &Instrument) -> bool {
-    holds_voices(instrument)
-        || matches!(
-            instrument,
-            Instrument::Nested { .. }
-                | Instrument::Command { .. }
-                | Instrument::Snapshot { .. }
-                | Instrument::Switch(_)
-        )
+/// The panel that edits an instrument the instrument panel only shows, by its
+/// title, or nothing for an instrument the instrument panel may turn into
+/// another. What it cannot show, it never rewrites.
+fn editing_panel(instrument: &Instrument) -> Option<&'static str> {
+    match instrument {
+        Instrument::Command { .. }
+        | Instrument::Snapshot { .. }
+        | Instrument::Nested { .. }
+        | Instrument::Layered { .. }
+        | Instrument::Single { .. }
+        | Instrument::Multi { .. }
+        | Instrument::Scatterer { .. }
+        | Instrument::Programmer { .. }
+        | Instrument::Switch(_) => None,
+        Instrument::Playlist(_) => Some("Playlist"),
+        Instrument::MusicSwitch(_) => Some("Transition Matrix"),
+        Instrument::Dialogue(_) => Some("Dialogue"),
+    }
 }
 
 /// What the panel says about an instrument it only shows.
 pub(super) fn read_only_note(instrument: &Instrument) -> Option<String> {
-    (!converts(instrument)).then(|| {
+    editing_panel(instrument).map(|panel| {
         format!(
-            "A {} instrument is read-only here; the Source panel edits it.",
+            "A {} instrument is read-only here; the {panel} panel edits it.",
             instrument_kind(instrument)
         )
     })
@@ -357,3 +364,7 @@ pub fn dependency_rows(event: &AudioEventDefinition, exists: impl Fn(&str) -> bo
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+#[cfg(test)]
+#[path = "../tests/event/instrument_edit.rs"]
+mod read_only_tests;

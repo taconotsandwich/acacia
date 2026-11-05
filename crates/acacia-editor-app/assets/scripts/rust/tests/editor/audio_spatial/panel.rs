@@ -9,7 +9,6 @@ pub(super) const SAVE: &str = "audio-doc-save";
 pub(super) const RELOAD: &str = "audio-doc-reload";
 pub(super) const UNDO: &str = "audio-doc-undo";
 pub(super) const REDO: &str = "audio-doc-redo";
-pub(super) const NEXT_PANEL: &str = "audio-doc-next-panel";
 pub(super) const CLOSE: &str = "audio-doc-close";
 
 pub(super) struct Panel {

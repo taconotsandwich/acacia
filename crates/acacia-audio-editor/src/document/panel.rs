@@ -120,3 +120,7 @@ pub fn action_text(action: &UiAction<'_>) -> Result<Option<String>, String> {
         .map(|text| Some(text.to_string()))
         .map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+#[path = "../tests/document/panel.rs"]
+mod tests;

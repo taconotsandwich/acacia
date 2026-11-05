@@ -33,7 +33,6 @@ const STATUS: &str = "audio-doc-status";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
 const SAVE: &str = "audio-doc-save";
 const UNDO: &str = "audio-doc-undo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 
 /// The package's window with the footstep event open on the panel of `landmark`.
 fn open_event(landmark: &str) -> Documents {

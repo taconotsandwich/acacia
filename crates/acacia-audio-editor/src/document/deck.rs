@@ -5,7 +5,10 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::{
+    UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
+};
+use acacia_editor_rs::{CollectionField, CollectionRecord};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, UiAction};
 use acacia_editor_rs::{UiPresentation, WindowHandle};
 
@@ -20,13 +23,15 @@ const SAVE: &str = "audio-doc-save";
 const RELOAD: &str = "audio-doc-reload";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
+const PANELS: &str = "audio-doc-panels";
+const PANEL_OPTION: &str = "audio-doc-panel";
+const CURRENT_PANEL: &str = "audio-doc-current-panel";
 const CLOSE: &str = "audio-doc-close";
 
 /// The elements every panel document carries, under these ids, which the deck
 /// keeps. A package document cannot link a shared component file, so each
 /// document repeats this block.
-pub const CHROME_ACTIONS: [&str; 9] = [
+pub const CHROME_ACTIONS: [&str; 10] = [
     TITLE,
     STATUS,
     DIAGNOSTICS,
@@ -34,7 +39,8 @@ pub const CHROME_ACTIONS: [&str; 9] = [
     RELOAD,
     UNDO,
     REDO,
-    NEXT_PANEL,
+    PANELS,
+    PANEL_OPTION,
     CLOSE,
 ];
 
@@ -68,7 +74,7 @@ impl DocumentDeck {
         deck: fn(&mut T) -> &mut DocumentDeck,
     ) -> Result<(), String> {
         self.home = home;
-        for id in [SAVE, RELOAD, UNDO, REDO, NEXT_PANEL, CLOSE] {
+        for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
                 if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                     deck(window).chrome(gui, id);
@@ -76,6 +82,16 @@ impl DocumentDeck {
                 Ok(())
             })?;
         }
+        gui.on_action(PANELS, move |window, gui, action| {
+            // A selection reports its position as one change and its keys as another.
+            if action.event.changed() == Some(UiPropertyId::SELECTED_INDEX)
+                && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
+                && let Ok(UiValueData::Integer(index)) = value.data()
+            {
+                deck(window).choose_panel(gui, index);
+            }
+            Ok(())
+        })?;
         let actions: BTreeSet<&str> = AUDIO_PANELS
             .iter()
             .flat_map(|panel| panel.actions.iter().copied())
@@ -260,6 +276,9 @@ impl DocumentDeck {
             return;
         };
         if std::mem::take(&mut self.pending) {
+            if let Err(message) = list_panels(&presentation, session.data_type(), mounted) {
+                session.report(Diagnostic::error(None, message));
+            }
             let mut host = PanelHost {
                 document: session,
                 presentation: &presentation,
@@ -312,10 +331,8 @@ impl DocumentDeck {
     }
 
     fn run_chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
-        match id {
-            NEXT_PANEL => return self.next_panel(gui),
-            CLOSE => return self.close(gui),
-            _ => {}
+        if id == CLOSE {
+            return self.close(gui);
         }
         let Some(session) = &mut self.session else {
             return Ok(());
@@ -342,17 +359,28 @@ impl DocumentDeck {
         Ok(())
     }
 
-    fn next_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+    /// Mount the panel at `index` of the picker, which lists `panels_for` in
+    /// order. The picker itself reports a choice only when it changes.
+    fn choose_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>, index: i64) {
         let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
-            return Ok(());
+            return;
         };
         let panels = panels_for(session.data_type());
-        let current = panels
-            .iter()
-            .position(|panel| panel.id == mounted.registration.id)
-            .unwrap_or(0);
-        let next = panels[(current + 1) % panels.len()];
-        self.mount(gui, next)
+        let chosen = usize::try_from(index)
+            .ok()
+            .and_then(|index| panels.get(index).copied())
+            .filter(|chosen| chosen.id != mounted.registration.id);
+        let Some(chosen) = chosen else {
+            return;
+        };
+        if let Err(message) = self.mount(gui, chosen) {
+            if let Some(session) = &mut self.session {
+                session.report(Diagnostic::error(None, message));
+            }
+            // The panel still up stays the one the picker marks.
+            self.pending = true;
+            self.present(gui);
+        }
     }
 
     fn close<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
@@ -397,4 +425,31 @@ impl DocumentDeck {
         self.show_chrome(&presentation);
         let _ = gui.request_repaint();
     }
+}
+
+/// List the document's panels in the picker, each keyed by its place in
+/// `panels_for`, and mark the one mounted.
+fn list_panels(
+    presentation: &UiPresentation,
+    data_type: &str,
+    mounted: &Mounted,
+) -> Result<(), String> {
+    let panels = panels_for(data_type);
+    let records: Vec<_> = panels
+        .iter()
+        .enumerate()
+        .map(|(index, panel)| {
+            CollectionRecord::new(
+                index as i64,
+                vec![CollectionField::new("title", panel.title)],
+            )
+        })
+        .collect();
+    presentation.replace_collection(PANELS, &records)?;
+    let current = panels
+        .iter()
+        .position(|panel| panel.id == mounted.registration.id)
+        .unwrap_or(0);
+    presentation.set_binding(CURRENT_PANEL, current as i64)?;
+    Ok(())
 }

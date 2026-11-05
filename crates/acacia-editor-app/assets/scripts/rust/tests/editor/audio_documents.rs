@@ -27,6 +27,8 @@ mod mixer;
 mod paired;
 #[path = "audio_documents/panels.rs"]
 mod panels;
+#[path = "audio_documents/picker.rs"]
+mod picker;
 
 const MANAGED_WINDOW: &str = "fixture.audio-documents";
 const MANAGED_SOURCE: &str = include_str!("audio_documents/documents_window.cs");
@@ -41,7 +43,9 @@ const SAVE: &str = "audio-doc-save";
 const RELOAD: &str = "audio-doc-reload";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
+const DOCUMENT_TITLE: &str = "audio-doc-title";
+const PANEL_PICKER: &str = "audio-doc-panels";
+const PANEL_OPTION: &str = "audio-doc-panel";
 const CLOSE: &str = "audio-doc-close";
 
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
@@ -345,13 +349,23 @@ impl Documents {
     pub(super) fn center(&self, id: &str) -> [f32; 2] {
         let canvas = self.canvas(id).unwrap();
         let store = self.app.world.resource::<UiDocumentStore>();
+        let element = store.get(canvas).unwrap().element_handle(id).unwrap();
+        self.center_of(canvas, element, id)
+    }
+
+    fn center_of(
+        &self,
+        canvas: acacia_core::Entity,
+        element: acacia_ui_api::UiElementId,
+        what: &str,
+    ) -> [f32; 2] {
+        let store = self.app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
-        let element = document.element_handle(id).unwrap();
         let rect =
             acacia_ui::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(
             rect.width.get() > 0.0 && rect.height.get() > 0.0,
-            "{id} has no size to click"
+            "{what} has no size to click"
         );
         [
             rect.x + rect.width.get() / 2.0,
@@ -365,10 +379,22 @@ impl Documents {
         let what = format!("{id} is shown");
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
+        let element = {
+            let store = self.app.world.resource::<UiDocumentStore>();
+            store.get(canvas).unwrap().element_handle(id).unwrap()
+        };
+        self.press(canvas, element, id);
+    }
+
+    fn press(
+        &mut self,
+        canvas: acacia_core::Entity,
+        element: acacia_ui_api::UiElementId,
+        what: &str,
+    ) {
         {
             let store = self.app.world.resource_mut::<UiDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
-            let element = document.element_handle(id).unwrap();
             acacia_ui::try_presentation_scroll_into_view(
                 document,
                 None,
@@ -380,7 +406,7 @@ impl Documents {
             .unwrap();
         }
         run_until_idle(&mut self.app);
-        let center = self.center(id);
+        let center = self.center_of(canvas, element, what);
         pointer_frame(&mut self.app, center, true);
         pointer_frame(&mut self.app, center, false);
         run_until_idle(&mut self.app);
@@ -410,21 +436,82 @@ impl Documents {
         run_until_idle(&mut self.app);
     }
 
-    /// Step through the document's panels to the one that has `landmark`.
+    /// The titles the document's panel picker lists, in its order.
+    pub(super) fn panel_titles(&self) -> Vec<String> {
+        let Some(canvas) = self.canvas(PANEL_PICKER) else {
+            return Vec::new();
+        };
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let picker = document.element_handle(PANEL_PICKER).unwrap();
+        (0..)
+            .map_while(|key| {
+                let key = acacia_ui::UiSelectionKey::Integer(key);
+                document.collection_item_handle(picker, &key, PANEL_OPTION)
+            })
+            .map(|option| acacia_ui::presentation_text(document, option).unwrap_or_default())
+            .collect()
+    }
+
+    /// Where in its list the document's panel picker marks the current panel.
+    pub(super) fn marked_panel(&self) -> Option<usize> {
+        let canvas = self.canvas(PANEL_PICKER)?;
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let document = store.get(canvas).unwrap();
+        let picker = document.element_handle(PANEL_PICKER)?;
+        let marked = acacia_ui::presentation_selected_index(document, picker).unwrap()?;
+        usize::try_from(marked).ok()
+    }
+
+    /// Choose the panel titled `title` from the document's picker, with the
+    /// pointer: a press to open it, and a press on the name.
+    pub(super) fn choose_panel(&mut self, title: &str) {
+        let what = format!("the picker lists {title}");
+        self.settle(&what, |editor| {
+            editor.panel_titles().iter().any(|listed| listed == title)
+        });
+        let ending = format!(" - {title}");
+        if self.shown(DOCUMENT_TITLE).ends_with(&ending) {
+            return;
+        }
+        let at = self
+            .panel_titles()
+            .iter()
+            .position(|listed| listed == title);
+        self.click(PANEL_PICKER);
+        let canvas = self.canvas(PANEL_PICKER).unwrap();
+        let option = {
+            let store = self.app.world.resource::<UiDocumentStore>();
+            let document = store.get(canvas).unwrap();
+            let picker = document.element_handle(PANEL_PICKER).unwrap();
+            let key = acacia_ui::UiSelectionKey::Integer(at.unwrap() as i64);
+            document
+                .collection_item_handle(picker, &key, PANEL_OPTION)
+                .unwrap()
+        };
+        self.press(canvas, option, title);
+        let what = format!("the {title} panel mounts");
+        self.settle(&what, |editor| {
+            editor.shown(DOCUMENT_TITLE).ends_with(&ending)
+        });
+    }
+
+    /// Go through the document's panels, from the one after the current, to
+    /// the one that has `landmark`.
     pub(super) fn open_panel(&mut self, landmark: &str) {
         self.settle("a document panel shows", |editor| {
-            editor.has(landmark) || editor.has(NEXT_PANEL)
+            editor.has(landmark) || !editor.panel_titles().is_empty()
         });
-        for _ in 0..32 {
+        if self.has(landmark) {
+            return;
+        }
+        let titles = self.panel_titles();
+        let next = self.marked_panel().map_or(0, |marked| marked + 1);
+        for title in titles[next..].iter().chain(&titles[..next]) {
+            self.choose_panel(title);
             if self.has(landmark) {
                 return;
             }
-            let title = self.shown("audio-doc-title");
-            self.click(NEXT_PANEL);
-            self.settle("the next panel shows", |editor| {
-                editor.has(landmark)
-                    || editor.has(NEXT_PANEL) && editor.shown("audio-doc-title") != title
-            });
         }
         panic!("no panel of this document has {landmark}");
     }

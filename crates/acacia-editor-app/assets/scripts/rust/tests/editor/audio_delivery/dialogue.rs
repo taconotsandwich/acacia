@@ -15,7 +15,6 @@ const SAVE: &str = "audio-doc-save";
 const RELOAD: &str = "audio-doc-reload";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 const ARGUMENTS: &str = "dialogue-arguments";
 const ENTRIES: &str = "dialogue-entries";
 const FALLBACK: &str = "dialogue-fallback";
@@ -30,23 +29,8 @@ const EVENT: &str = "project://assets/audio/footstep.acaciadata";
 const GONE: &str = "project://assets/audio/gone.acaciadata";
 const SCENE: &str = "assets/audio/scene.acaciadata";
 
-/// The panels cycle, and how many come before this one is not this test's.
 fn show_dialogue(editor: &mut Documents) {
-    editor.settle("a document panel shows", |editor| {
-        editor.canvas(NEXT_PANEL).is_some()
-    });
-    for _ in 0..32 {
-        if editor.canvas(ARGUMENTS).is_some() {
-            return;
-        }
-        editor.click(NEXT_PANEL);
-        let clicked = std::time::Instant::now();
-        editor.settle("the next panel shows", |editor| {
-            editor.canvas(ARGUMENTS).is_some()
-                || clicked.elapsed() > std::time::Duration::from_secs(1)
-        });
-    }
-    panic!("the dialogue panel never showed");
+    editor.choose_panel("Dialogue");
 }
 
 fn create(editor: &mut Documents, name: &str, reference: &str) {

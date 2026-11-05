@@ -78,7 +78,7 @@ fn a_programmer_audition_says_nothing_answered_and_stops_with_its_panel() {
     editor.settle("the request goes unanswered", |editor| {
         editor.shown(PROGRAMMER_STATUS).contains("nothing answered")
     });
-    editor.click(NEXT_PANEL);
+    editor.choose_panel("General");
     editor.settle("the panel is gone", |editor| !editor.has(KIND));
     editor.open_panel(KIND);
     editor.settle("nothing runs", |editor| {

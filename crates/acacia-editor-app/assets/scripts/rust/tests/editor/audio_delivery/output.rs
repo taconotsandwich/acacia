@@ -9,7 +9,6 @@ const RELOAD: &str = "audio-doc-reload";
 const UNDO: &str = "audio-doc-undo";
 const REDO: &str = "audio-doc-redo";
 const DIAGNOSTICS: &str = "audio-doc-diagnostics";
-const NEXT_PANEL: &str = "audio-doc-next-panel";
 const ROWS: &str = "output-rows";
 const CHECK: &str = "output-check";
 const SECONDARY_NAME: &str = "output-secondary-name";
@@ -163,7 +162,7 @@ fn output_rows_are_written_undone_and_read_back_from_the_mixer_settings() {
     // What the panel shows comes from the file, read again.
     editor.click(RELOAD);
     settle_in(&mut editor, ROWS, HAPTIC_LINE);
-    editor.click(NEXT_PANEL);
+    editor.choose_panel("Buses");
     editor.settle("the panel is left", |editor| editor.canvas(ROWS).is_none());
     editor.open_panel(ROWS);
     for line in [

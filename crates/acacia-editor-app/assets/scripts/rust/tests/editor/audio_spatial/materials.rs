@@ -5,7 +5,7 @@
 use crate::audio_documents::{AUDIO_WINDOW, Documents, MATERIAL_PATH};
 
 use super::{
-    panel::{NEXT_PANEL, Panel, REDO, RELOAD, SAVE, STATUS, TITLE, UNDO},
+    panel::{Panel, REDO, RELOAD, SAVE, STATUS, UNDO},
     *,
 };
 
@@ -82,15 +82,7 @@ impl Panel {
 
     /// Bring the material panel up: a document opens on its source.
     fn show_material(&mut self) {
-        self.editor.settle("a document panel shows", |editor| {
-            !editor.shown(TITLE).is_empty()
-        });
-        if !self.editor.shown(TITLE).ends_with(" - Material") {
-            self.click(NEXT_PANEL);
-        }
-        self.editor.settle("the material panel shows", |editor| {
-            editor.shown(TITLE).ends_with(" - Material")
-        });
+        self.editor.choose_panel("Material");
     }
 
     fn settle_disk(&mut self, text: &str) {

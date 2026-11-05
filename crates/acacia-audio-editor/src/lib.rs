@@ -100,6 +100,7 @@ impl EditorWindow for AudioWindow {
         hub_opens::<media::AudioInputWindow>(gui, "audio-open-input")?;
         hub_opens::<media::RecordingWindow>(gui, "audio-open-recording")?;
         hub_opens::<media::MidiSamplerWindow>(gui, "audio-open-midi")?;
+        hub_opens::<remote::AudioRemoteWindow>(gui, "audio-open-remote")?;
         self.live = Some(LiveLink::shared()?);
         Ok(())
     }
