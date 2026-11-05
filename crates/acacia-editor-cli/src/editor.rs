@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeMap,
     fs,
     io::{BufRead, Write},
     path::{Path, PathBuf},
@@ -15,8 +14,7 @@ use acacia_editor::protocol::{
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle, SessionThread};
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::{api, route_specs},
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::api,
 };
 use clap::Subcommand;
 use serde_json::Value;
@@ -30,31 +28,9 @@ mod inspect;
 use inspect::inspect_project;
 
 #[derive(Subcommand)]
-pub enum EditorAction {
+pub enum InternalEditorAction {
     /// Open, play, step, snapshot, and stop a project without a window.
     Inspect,
-
-    /// Print the current editor backend snapshot as JSON.
-    Snapshot,
-
-    /// Dispatch a raw editor host API request with ordinary JSON arguments.
-    Dispatch {
-        /// Canonical editor API route from `editor routes`.
-        api: String,
-
-        /// Ordinary JSON object used as route arguments.
-        #[arg(long, default_value = "{}")]
-        args: String,
-    },
-
-    /// List Rust-backed headless editor host routes.
-    Routes,
-
-    /// Describe one route, or every route when no API is supplied.
-    Describe {
-        /// Editor API route to describe.
-        api: Option<String>,
-    },
 
     /// Run a stateful session: read line-delimited JSON requests on stdin and
     /// write one compact JSON response per request on stdout, against a single
@@ -91,7 +67,9 @@ pub enum EditorAction {
 /// return empty schemas and package subsystem components (terrain,
 /// navigation, particles) are neither inspectable nor attachable over the agent
 /// JSON-RPC session. The play backend is added by the caller.
-fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorManifest, CliError> {
+pub(crate) fn component_manifest_for_project(
+    project: Option<&Path>,
+) -> Result<DescriptorManifest, CliError> {
     if let Some(project) = project {
         let manifest = ProjectManifest::load(project)?;
         let packages = manifest.resolve_engine_packages()?;
@@ -111,7 +89,7 @@ fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorMa
 /// It takes an already resolved manifest rather than a project path so that the
 /// session thread's constructor -- which must be `Send` and cannot fail -- can
 /// own it and build the very same session the in-process verbs build.
-fn session_with_manifest(manifest: DescriptorManifest) -> EditorSession {
+pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSession {
     let mut session = EditorSession::new();
     session.set_component_manifest_resolver(resolve_component_manifest_for_project);
     session.set_component_manifest(manifest);
@@ -231,16 +209,19 @@ impl SessionDriver {
     }
 }
 
-pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
+pub fn cmd_internal_editor(
+    project: Option<&Path>,
+    action: InternalEditorAction,
+) -> Result<(), CliError> {
     match action {
-        EditorAction::Session { log } => run_session_action(project, log),
-        EditorAction::Replay {
+        InternalEditorAction::Session { log } => run_session_action(project, log),
+        InternalEditorAction::Replay {
             log,
             no_strict,
             max_steps,
             max_payload_bytes,
         } => run_replay_action(project, &log, no_strict, max_steps, max_payload_bytes),
-        EditorAction::Inspect => {
+        InternalEditorAction::Inspect => {
             let (host, mut session) = open_in_process(project)?;
             let project = project
                 .ok_or_else(|| CliError::Other("editor inspect requires --project".to_string()))?;
@@ -250,37 +231,6 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
                 "project": project.display().to_string(),
                 "nodes": node_count,
             }))
-        }
-        EditorAction::Snapshot => {
-            let (host, mut session) = open_in_process(project)?;
-            print_response(
-                host.dispatch(&mut session, EditorHostRequest::new(api::HEADLESS_SNAPSHOT)),
-            )
-        }
-        EditorAction::Dispatch { api, args } => {
-            let (host, mut session) = open_in_process(project)?;
-            let mut request = EditorHostRequest::new(api);
-            request.arguments = parse_arguments(&args)?;
-            print_response(host.dispatch(&mut session, request))
-        }
-        EditorAction::Routes => {
-            // Listing routes has always built the editor first, so a `--project`
-            // that fails to open is an error here rather than a route listing.
-            open_in_process(project)?;
-            let routes = route_specs()
-                .filter(|spec| spec.binding.host().is_some())
-                .map(|spec| Value::String(spec.api.to_string()))
-                .collect::<Vec<_>>();
-            print_json(Value::Array(routes))
-        }
-        EditorAction::Describe { api: route_api } => {
-            let (host, mut session) = open_in_process(project)?;
-            let request = match route_api {
-                Some(route_api) => EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTE)
-                    .with_argument("api", route_api.into()),
-                None => EditorHostRequest::new(api::HEADLESS_DESCRIBE_ROUTES),
-            };
-            print_response(host.dispatch(&mut session, request))
         }
     }
 }
@@ -375,38 +325,12 @@ fn run_session_with_log(
     Ok(())
 }
 
-fn parse_arguments(args: &str) -> Result<BTreeMap<String, EditorHostValue>, CliError> {
-    let parsed = serde_json::from_str::<Value>(args)
-        .map_err(|err| CliError::Other(format!("invalid editor argument JSON: {err}")))?;
-    let Value::Object(fields) = parsed else {
-        return Err(CliError::Other(
-            "editor arguments must be a JSON object".to_string(),
-        ));
-    };
-
-    Ok(fields
-        .into_iter()
-        .map(|(key, value)| (key, EditorHostValue::from_json(value)))
-        .collect())
-}
-
 fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliError> {
     if let Some(error) = &response.error {
         return Err(CliError::Other(format!(
             "editor {action} failed: {}",
             error.message
         )));
-    }
-    Ok(())
-}
-
-fn print_response(response: EditorHostResponse) -> Result<(), CliError> {
-    let output = serde_json::to_value(response)
-        .map_err(|err| CliError::Other(format!("failed to encode editor response: {err}")))?;
-    let failed = output.get("error").is_some_and(|error| !error.is_null());
-    print_json(output)?;
-    if failed {
-        return Err(CliError::Other("editor host request failed".to_string()));
     }
     Ok(())
 }

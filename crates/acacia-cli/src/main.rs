@@ -215,13 +215,9 @@ enum Commands {
         action: PkgAction,
     },
 
-    /// Run the editor backend without starting a UI.
+    /// Invoke tools in a live editor or an independent headless authoring session.
     #[cfg(feature = "editor")]
     Editor {
-        /// Project path to open before running the editor action.
-        #[arg(long)]
-        project: Option<PathBuf>,
-
         #[command(subcommand)]
         action: EditorAction,
     },
@@ -229,6 +225,20 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum InternalAction {
+    #[cfg(feature = "editor")]
+    Editor {
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[command(subcommand)]
+        action: acacia_editor_cli::InternalEditorAction,
+    },
+    #[cfg(feature = "editor")]
+    EditorHost {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        socket: PathBuf,
+    },
     /// Three-way merge driver for .acacia node files.
     MergeDriver {
         base: PathBuf,
@@ -512,6 +522,15 @@ fn main() {
         } => cmd_new(&name, force, &template, no_git),
 
         Commands::Internal { action } => match action {
+            #[cfg(feature = "editor")]
+            InternalAction::Editor { project, action } => {
+                acacia_editor_cli::cmd_internal_editor(project.as_deref(), action)
+                    .map_err(Into::into)
+            }
+            #[cfg(feature = "editor")]
+            InternalAction::EditorHost { project, socket } => {
+                acacia_editor_cli::serve_headless(&project, &socket).map_err(Into::into)
+            }
             InternalAction::MergeDriver {
                 base,
                 ours,
@@ -587,9 +606,7 @@ fn main() {
         },
 
         #[cfg(feature = "editor")]
-        Commands::Editor { project, action } => {
-            cmd_editor(project.as_deref(), action).map_err(Into::into)
-        }
+        Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
     };
 
     if let Err(e) = result {

@@ -8,6 +8,8 @@ publish = false
 ignored = ["acacia-api-desc"]
 
 [dependencies]
+acacia-editor-client = { path = "../acacia-editor-client" }
+tokio = { workspace = true, features = ["rt", "time", "signal", "macros"] }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor", default-features = false }

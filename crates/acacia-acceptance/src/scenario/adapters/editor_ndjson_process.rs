@@ -389,6 +389,7 @@ fn editor_command(
 ) -> Result<Command, String> {
     let mut command = Command::new(cli);
     command
+        .arg("internal")
         .arg("editor")
         .arg("--project")
         .arg(filesystem_root)

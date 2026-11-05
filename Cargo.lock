@@ -799,6 +799,7 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-run",
+ "acacia-scripting-build",
  "acacia-test",
  "acacia-test-runner",
  "clap",
@@ -1257,6 +1258,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-client",
  "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
@@ -1266,6 +1268,18 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "acacia-editor-client"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

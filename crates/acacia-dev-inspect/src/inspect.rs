@@ -90,9 +90,9 @@ pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {
     let [project] = args.as_slice() else {
         return Err("internal inspect child requires one project path".to_string());
     };
-    acacia_editor_cli::cmd_editor(
+    acacia_editor_cli::cmd_internal_editor(
         Some(Path::new(project)),
-        acacia_editor_cli::EditorAction::Inspect,
+        acacia_editor_cli::InternalEditorAction::Inspect,
     )
     .map_err(|err| err.to_string())
 }

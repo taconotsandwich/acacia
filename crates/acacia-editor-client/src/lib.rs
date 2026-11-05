@@ -1,0 +1,239 @@
+//! Thin client for the running shell's live-control Unix socket.
+//!
+//! Sends one NDJSON request line and reads one NDJSON response line, holding a
+//! persistent connection and reconnecting once when a failed request can safely
+//! be retried. The wire shape is the shared editor session protocol
+//! (`{api,arguments}` -> `{value,error,message,refreshHints}`).
+//!
+//! The socket is a `tokio::net::UnixStream`, so a call in flight parks the task
+//! instead of a thread: the MCP service loop keeps answering pings and
+//! notifications while the editor works on a `render_frame`.
+
+#![forbid(unsafe_code)]
+
+use std::path::PathBuf;
+mod target;
+pub use target::{resolve_target, HostMode, Target};
+
+use acacia_editor_protocol::{
+    decode_response, encode_request,
+    routes::{route_spec, RouteKind},
+    EditorHostRequest, EditorHostResponse,
+};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixStream;
+
+pub struct EditorClient {
+    socket_path: PathBuf,
+    conn: Option<BufReader<UnixStream>>,
+    target: Option<Target>,
+    identity: std::sync::Arc<std::sync::OnceLock<String>>,
+}
+
+impl EditorClient {
+    pub fn new(socket_path: PathBuf) -> Self {
+        Self {
+            socket_path,
+            conn: None,
+            target: None,
+            identity: Default::default(),
+        }
+    }
+
+    pub fn targeted(socket_path: PathBuf, target: Target) -> Self {
+        Self {
+            socket_path,
+            conn: None,
+            target: Some(target),
+            identity: Default::default(),
+        }
+    }
+
+    /// A separate connection for concurrent observations; in-flight replies are never shared.
+    pub fn fork(&self) -> Self {
+        Self {
+            socket_path: self.socket_path.clone(),
+            conn: None,
+            target: self.target.clone(),
+            identity: self.identity.clone(),
+        }
+    }
+    pub fn disconnect(&mut self) {
+        self.conn = None;
+    }
+
+    pub async fn invoke(
+        &mut self,
+        api: &str,
+        arguments: serde_json::Value,
+    ) -> Result<EditorHostResponse, String> {
+        if let Some(target) = self.target.clone() {
+            let response = self
+                .request(&EditorHostRequest::new("agentic.session"))
+                .await?;
+            let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+            target.validate(&value)?;
+            let session = value["session"]
+                .as_str()
+                .ok_or("Host returned no session identity")?
+                .to_owned();
+            let expected = self.identity.get_or_init(|| session.clone());
+            if expected != &session {
+                return Err("The selected editor session changed; reconnect explicitly before issuing more operations".into());
+            }
+            if api == "agentic.session" {
+                return Ok(response);
+            }
+        }
+        if api == "agentic.observe" {
+            let mut args: acacia_editor_protocol::agentic::ObserveArguments =
+                serde_json::from_value(arguments).map_err(|error| error.to_string())?;
+            let wait = args.wait_ms.take().unwrap_or(0);
+            if wait > 30_000 {
+                return Err("waitMs must be at most 30000".into());
+            }
+            let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(wait);
+            loop {
+                let request = acacia_editor_protocol::agentic::request(
+                    api,
+                    serde_json::to_value(&args).map_err(|error| error.to_string())?,
+                )?;
+                let response = self.request(&request).await?;
+                let value =
+                    serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                if !response.is_success()
+                    || value["gap"] == true
+                    || value["events"]
+                        .as_array()
+                        .is_some_and(|events| !events.is_empty())
+                    || tokio::time::Instant::now() >= deadline
+                {
+                    return Ok(response);
+                }
+                args.cursor = value["cursor"].as_str().map(str::to_owned);
+                tokio::time::sleep_until(
+                    deadline
+                        .min(tokio::time::Instant::now() + std::time::Duration::from_millis(100)),
+                )
+                .await;
+            }
+        }
+        self.request(&acacia_editor_protocol::agentic::request(api, arguments)?)
+            .await
+    }
+
+    /// Reconnect once for queries or failures before any request bytes were
+    /// written. A lost mutation reply leaves execution uncertain and must not
+    /// cause the edit to be applied twice.
+    pub async fn request(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> Result<EditorHostResponse, String> {
+        let mut request = request.clone();
+        if request.api != "agentic.session" {
+            if let Some(target) = &self.target {
+                request.target = Some(acacia_editor_protocol::agentic::SessionTarget {
+                    session: self
+                        .identity
+                        .get()
+                        .ok_or("Verify the editor session before sending a targeted request")?
+                        .clone(),
+                    mode: target.mode.as_str().into(),
+                    project: target
+                        .project
+                        .as_ref()
+                        .map(|path| path.canonicalize())
+                        .transpose()
+                        .map_err(|error| error.to_string())?,
+                });
+            }
+        }
+        let mut line = encode_request(&request).map_err(|err| err.to_string())?;
+        if line.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES {
+            return Err("Editor request exceeds 16 MiB".into());
+        }
+        line.push('\n');
+        let is_query = matches!(
+            request.api.as_str(),
+            "agentic.list" | "agentic.observe" | "agentic.session"
+        ) || route_spec(&request.api)
+            .is_some_and(|spec| spec.kind == RouteKind::Query);
+        let mut last_err = String::new();
+        for attempt in 0..2 {
+            // Keep an in-flight connection out of the pool: cancellation drops
+            // it, so its late reply cannot be mistaken for the next reply.
+            let mut conn = match self.conn.take() {
+                Some(conn) => conn,
+                None => match UnixStream::connect(&self.socket_path).await {
+                    Ok(stream) => BufReader::new(stream),
+                    Err(err) => {
+                        return Err(format!(
+                            "cannot connect to editor control socket {}: {err}",
+                            self.socket_path.display()
+                        ))
+                    }
+                },
+            };
+            let mut submitted = false;
+            match Self::exchange(&mut conn, &line, &mut submitted).await {
+                Ok(value) => {
+                    self.conn = Some(conn);
+                    return Ok(value);
+                }
+                Err(err) => {
+                    if submitted && !is_query {
+                        return Err(format!(
+                            "{err}; execution of '{}' is uncertain; request was not replayed",
+                            request.api
+                        ));
+                    }
+                    last_err = err;
+                    if attempt == 0 {
+                        continue;
+                    }
+                }
+            }
+        }
+        Err(last_err)
+    }
+
+    async fn exchange(
+        conn: &mut BufReader<UnixStream>,
+        line: &str,
+        submitted: &mut bool,
+    ) -> Result<EditorHostResponse, String> {
+        let mut remaining = line.as_bytes();
+        while !remaining.is_empty() {
+            let written = conn
+                .get_mut()
+                .write(remaining)
+                .await
+                .map_err(|err| err.to_string())?;
+            if written == 0 {
+                return Err("editor accepted no request bytes".to_string());
+            }
+            *submitted = true;
+            remaining = &remaining[written..];
+        }
+        let mut response = String::new();
+        let read = conn
+            .take(acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES as u64 + 1)
+            .read_line(&mut response)
+            .await
+            .map_err(|err| err.to_string())?;
+        if read == 0 {
+            return Err("editor closed the control connection".to_string());
+        }
+        if response.len() > acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES
+            || !response.ends_with('\n')
+        {
+            return Err("Editor response is oversized or incomplete".into());
+        }
+        decode_response(response.trim())
+            .map_err(|err| format!("invalid response JSON from editor: {err}"))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/proxy/mod.rs"]
+mod tests;

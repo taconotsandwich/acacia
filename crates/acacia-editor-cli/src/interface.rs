@@ -1,0 +1,250 @@
+use crate::error::EditorCliError as Error;
+use acacia_editor_client::{resolve_target, HostMode, Target};
+use acacia_editor_protocol::agentic::MAX_MESSAGE_BYTES;
+use clap::{Args, Subcommand};
+use serde_json::{json, Value};
+use std::{
+    io::{Read, Write},
+    path::PathBuf,
+};
+
+mod lifecycle;
+
+#[derive(Subcommand)]
+pub enum EditorAction {
+    /// Control an existing windowed editor, including unsaved state.
+    Live(EditorOptions),
+    /// Author without a window, in a fresh or explicitly selected session.
+    Headless(EditorOptions),
+}
+
+#[derive(Args)]
+pub struct EditorOptions {
+    #[arg(long, global = true)]
+    project: Option<PathBuf>,
+    #[arg(long, global = true)]
+    socket: Option<PathBuf>,
+    #[arg(long, global = true)]
+    session: Option<String>,
+    #[command(subcommand)]
+    action: Operation,
+}
+
+#[derive(Subcommand)]
+enum Operation {
+    /// Search loaded operations; add --schema to describe one operation.
+    List {
+        query: Option<String>,
+        #[arg(long)]
+        schema: bool,
+        #[arg(long, default_value_t = 0)]
+        offset: usize,
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+    },
+    /// Invoke an operation or a sequential batch, stopping at the first error.
+    /// Use session.start and session.stop to manage persistent headless sessions.
+    Run {
+        #[arg(required_unless_present = "batch", conflicts_with = "batch")]
+        operation: Option<String>,
+        #[arg(long, conflicts_with = "batch")]
+        args: Option<String>,
+        #[arg(long)]
+        batch: Option<String>,
+        #[arg(long, default_value_t = 65536)]
+        max_bytes: usize,
+    },
+    /// Stream bounded event pages as NDJSON; cursors report missed events.
+    Stream {
+        topic: String,
+        #[arg(long)]
+        cursor: Option<String>,
+        #[arg(long)]
+        once: bool,
+        #[arg(long, default_value_t = 64)]
+        limit: usize,
+    },
+}
+
+pub fn cmd_editor(action: EditorAction) -> Result<(), Error> {
+    let (mode, options) = match action {
+        EditorAction::Live(options) => (HostMode::Live, options),
+        EditorAction::Headless(options) => (HostMode::Headless, options),
+    };
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(execute(mode, options))
+        .map_err(Error::Other)
+}
+
+async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), String> {
+    if let Operation::Run {
+        operation: Some(operation),
+        args,
+        ..
+    } = &options.action
+    {
+        if operation == "session.start" {
+            if mode != HostMode::Headless {
+                return Err("session.start belongs to editor headless".into());
+            }
+            if options.session.is_some() {
+                return Err("Starting a new session cannot select an existing --session".into());
+            }
+            if args
+                .as_deref()
+                .map(read_json)
+                .transpose()?
+                .is_some_and(|value| value != json!({}))
+            {
+                return Err("session.start uses --project and --socket; args must be empty".into());
+            }
+            let project = options
+                .project
+                .unwrap_or(std::env::current_dir().map_err(|e| e.to_string())?);
+            return lifecycle::start_session(&project, options.socket).await;
+        }
+    }
+    if options.project.is_none() && options.socket.is_none() {
+        options.project = Some(std::env::current_dir().map_err(|e| e.to_string())?);
+    }
+    let explicit = options.socket.is_some() || options.session.is_some();
+    let mut owned = None;
+    let mut socket = options.socket;
+    if mode == HostMode::Headless && !explicit {
+        if matches!(&options.action, Operation::Run { operation: Some(name), .. } if name == "session.stop")
+        {
+            return Err("session.stop needs an explicit --session or --socket".into());
+        }
+        let project = options.project.clone();
+        let thread = tokio::task::spawn_blocking(move || crate::host::start(project.as_deref()))
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())?;
+        let path = lifecycle::ephemeral_socket();
+        let control = thread
+            .handle()
+            .start_control(path.clone())
+            .map_err(|error| error.to_string())?;
+        socket = Some(path);
+        owned = Some((control, thread));
+    }
+    let target = Target {
+        mode,
+        project: options.project,
+        session: options.session,
+    };
+    let mut client = resolve_target(socket, target).await?;
+    let result = match options.action {
+        Operation::List {
+            query,
+            schema,
+            offset,
+            limit,
+        } => {
+            let args = if schema {
+                json!({"operation":query,"schema":true,"offset":offset,"limit":limit})
+            } else {
+                json!({"query":query,"offset":offset,"limit":limit})
+            };
+            output(client.invoke("agentic.list", args).await?)
+        }
+        Operation::Run {
+            operation,
+            args,
+            batch,
+            max_bytes,
+        } => {
+            let arguments = if let Some(batch) = batch {
+                json!({"batch":read_json(&batch)?,"maxBytes":max_bytes})
+            } else {
+                json!({"operation":operation,"args":args.as_deref().map(read_json).transpose()?.unwrap_or_else(|| json!({})),"maxBytes":max_bytes})
+            };
+            let stop = operation.as_deref() == Some("session.stop");
+            if stop && mode != HostMode::Headless {
+                return Err("session.stop belongs to editor headless".into());
+            }
+            if stop && arguments["args"] != json!({}) {
+                return Err("session.stop takes no operation arguments".into());
+            }
+            output(
+                client
+                    .invoke(
+                        if stop { "agentic.stop" } else { "agentic.run" },
+                        if stop { json!({}) } else { arguments },
+                    )
+                    .await?,
+            )
+        }
+        Operation::Stream {
+            topic,
+            mut cursor,
+            once,
+            limit,
+        } => {
+            loop {
+                let response = tokio::select! {
+                    result = client.invoke("agentic.observe", json!({"topic":topic,"cursor":cursor,"limit":limit,"waitMs":if once {0} else {1000}})) => result?,
+                    result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
+                };
+                let value =
+                    serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+                cursor = value["cursor"].as_str().map(str::to_owned);
+                output(response)?;
+                if once {
+                    break;
+                }
+            }
+            Ok(())
+        }
+    };
+    drop(client);
+    if let Some((control, thread)) = owned {
+        drop(control);
+        thread.stop().map_err(|error| error.to_string())?;
+    }
+    result
+}
+
+fn read_json(source: &str) -> Result<Value, String> {
+    let mut bytes = Vec::new();
+    if source == "-" {
+        std::io::stdin()
+            .take(MAX_MESSAGE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+    } else if let Some(path) = source.strip_prefix('@') {
+        std::fs::File::open(path)
+            .map_err(|error| error.to_string())?
+            .take(MAX_MESSAGE_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+    } else {
+        bytes.extend_from_slice(source.as_bytes());
+    }
+    if bytes.len() > MAX_MESSAGE_BYTES {
+        return Err("Arguments exceed 16 MiB".into());
+    }
+    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+}
+
+fn output(response: acacia_editor_protocol::EditorHostResponse) -> Result<(), String> {
+    let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
+    let mut stdout = std::io::stdout().lock();
+    writeln!(
+        stdout,
+        "{}",
+        if response.value.is_some() {
+            value
+        } else {
+            json!(response)
+        }
+    )
+    .map_err(|error| error.to_string())?;
+    stdout.flush().map_err(|error| error.to_string())?;
+    if let Some(error) = response.error {
+        return Err(error.message);
+    }
+    Ok(())
+}
