@@ -4,7 +4,7 @@
 
 use acacia_audio_editor::audio::Quantization;
 
-use super::stage::{Stage, assert_level, show_panel};
+use super::stage::{Stage, assert_level};
 use super::*;
 
 const GRASS: &str = "project://assets/audio/combat.acaciadata";
@@ -19,7 +19,7 @@ const RAIN_LEVEL: f32 = 0.125;
 fn author_switch(scope: &str, crossfade: &str) -> String {
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Parameters");
+    editor.choose_panel("Parameters");
     for (field, value) in [
         ("name", "surface"),
         ("kind", "labeled"),
@@ -33,12 +33,12 @@ fn author_switch(scope: &str, crossfade: &str) -> String {
     editor.settle("the parameter shows", |editor| {
         editor.shown("sync-parameter-list").contains("surface")
     });
-    show_panel(&mut editor, "Instrument");
+    editor.choose_panel("Instrument");
     editor.click("instrument-kind-switch");
     editor.settle("the kind changes", |editor| {
         editor.shown("instrument-kind") == "switch"
     });
-    show_panel(&mut editor, "Switch");
+    editor.choose_panel("Switch");
     editor.type_into("switch-cases", &format!("grass = {GRASS}\nstone = {STONE}"));
     editor.type_into("switch-default", RAIN);
     editor.type_into("switch-crossfade", crossfade);

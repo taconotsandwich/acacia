@@ -7,9 +7,7 @@ use acacia_audio_editor::mixer::load_mixer;
 use super::bus_bindings::{bind_volume, declare, meter};
 use super::hdr::{BARE, SET, SHOWN, WINDOWS, type_window};
 use super::{MIXER_PATH, MIXER_WINDOW};
-use crate::audio_authoring::audio_event::stage::{
-    Stage, assert_follows, assert_level, rises_from, show_panel,
-};
+use crate::audio_authoring::audio_event::stage::{Stage, assert_follows, assert_level, rises_from};
 use crate::audio_documents::Documents;
 use crate::managed_session_turn;
 
@@ -21,7 +19,7 @@ fn page(title: &str) -> Documents {
         let path = std::path::Path::new(session.project_path()).join(MIXER_PATH);
         std::fs::write(path, BARE).unwrap();
     });
-    show_panel(&mut editor, title);
+    editor.choose_panel(title);
     editor
 }
 

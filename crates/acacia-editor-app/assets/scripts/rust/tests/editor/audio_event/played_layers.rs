@@ -6,7 +6,7 @@ use acacia_audio_editor::audio::{EventState, Fade};
 use acacia_audio_editor::mixer::load_mixer;
 
 use super::blend::{LAYERED, drag, label, line, pointer};
-use super::stage::{Stage, assert_level, show_panel};
+use super::stage::{Stage, assert_level};
 use super::*;
 
 const STEP: &str = "project://assets/step.wav";
@@ -55,7 +55,7 @@ fn author_nested() -> String {
         assert!(result.is_success(), "{result:?}");
     });
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Parameters");
+    editor.choose_panel("Parameters");
     for (name, default) in [("level", "0.75"), ("gain", "1")] {
         for (field, value) in [
             ("name", name),
@@ -72,7 +72,7 @@ fn author_nested() -> String {
             editor.shown("sync-parameter-list").contains(name)
         });
     }
-    show_panel(&mut editor, "Instrument");
+    editor.choose_panel("Instrument");
     editor.click("instrument-kind-nested");
     editor.settle("the kind changes", |editor| {
         editor.shown("instrument-kind") == "nested"
@@ -138,7 +138,7 @@ fn a_saved_blend_is_heard_following_the_curve_dragged_in_its_panel() {
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
     editor.write_outside(EVENT_PATH, LAYERED);
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Blend");
+    editor.choose_panel("Blend");
     editor.settle("the curve shows the crossfade", |editor| {
         !line(editor).is_empty()
     });

@@ -4,7 +4,7 @@
 
 use acacia_audio_editor::audio::{EventState, PlaybackState};
 
-use super::stage::{LONG, Stage, assert_holds, assert_level, frame_of, ramp, show_panel, tone};
+use super::stage::{LONG, Stage, assert_holds, assert_level, frame_of, ramp, tone};
 use super::*;
 
 const STEP: &str = "project://assets/step.wav";
@@ -19,7 +19,7 @@ const NEAR: f32 = 512.0;
 fn author(buttons: &[(&str, &str)]) -> Vec<String> {
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Virtual Voices");
+    editor.choose_panel("Virtual Voices");
     editor.type_into("virtual-threshold", "-40");
     let saved = buttons
         .iter()

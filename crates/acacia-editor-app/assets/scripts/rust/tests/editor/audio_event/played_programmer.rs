@@ -7,7 +7,7 @@ use std::path::Path;
 use acacia_audio_editor::audio::{EventState, Quantization};
 use acacia_audio_editor::preview::{PreviewOutput, set_preview_output};
 
-use super::stage::{Stage, assert_holds, assert_level, show_panel, tone};
+use super::stage::{Stage, assert_holds, assert_level, tone};
 use super::*;
 
 const STATUS_LINE: &str = "programmer-status";
@@ -33,7 +33,7 @@ fn the_programmer_panel_plays_its_clip_and_the_saved_file_plays_what_a_game_answ
     };
     set_output(&editor, PreviewOutput::Manual);
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Instrument");
+    editor.choose_panel("Instrument");
     editor.settle("the panel presents the instrument", |editor| {
         editor.shown("instrument-kind") == "single"
     });

@@ -17,8 +17,6 @@ use acacia_audio_editor::audio::{
 use acacia_audio_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
 
-use crate::audio_documents::Documents;
-
 /// Two seconds of a sound, longer than anything that only needs it to last.
 pub(in crate::audio_authoring) const LONG: u32 = 96_000;
 const RATE: u32 = 48_000;
@@ -30,25 +28,6 @@ const PAN: f32 = FRAC_1_SQRT_2;
 const SWAYING: f32 = 0.005;
 /// What a voice's own start ramp takes.
 pub(in crate::audio_authoring) const EDGE: usize = 64;
-
-/// Step to the panel titled `title`. The title can land before the panel's
-/// document does, so what is done on the panel settles on its controls showing.
-pub(in crate::audio_authoring) fn show_panel(editor: &mut Documents, title: &str) {
-    const TITLE: &str = "audio-doc-title";
-    let ending = format!(" - {title}");
-    for _ in 0..32 {
-        editor.settle("a panel shows", |editor| !editor.shown(TITLE).is_empty());
-        let current = editor.shown(TITLE);
-        if current.ends_with(&ending) {
-            return;
-        }
-        editor.click("audio-doc-next-panel");
-        editor.settle("the next panel mounts", |editor| {
-            editor.shown(TITLE) != current
-        });
-    }
-    panic!("the document has no panel titled {title}");
-}
 
 pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEventDefinition {
     parse_valid(text, AudioEventDefinition::validate).unwrap()

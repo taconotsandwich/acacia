@@ -8,9 +8,7 @@ use acacia_audio_editor::audio::{AudioEventId, AudioOwnerId, EventState, Fade, Q
 use acacia_audio_editor::mixer::load_mixer;
 
 use super::{MIXER_PATH, MIXER_WINDOW};
-use crate::audio_authoring::audio_event::stage::{
-    Stage, assert_follows, assert_level, rises_from, show_panel,
-};
+use crate::audio_authoring::audio_event::stage::{Stage, assert_follows, assert_level, rises_from};
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::managed_session_turn;
 
@@ -59,7 +57,7 @@ const OPEN: Group = Group {
 /// The project's mixer once `group` is typed into its page as `Steps`.
 fn saved_mixer(group: Group) -> String {
     let mut editor = Documents::package_window(MIXER_WINDOW, |_| {});
-    show_panel(&mut editor, "Concurrency");
+    editor.choose_panel("Concurrency");
     for (id, text) in [
         ("mixer-concurrency-name", "Steps"),
         ("mixer-concurrency-max-count", group.max_count),
@@ -95,7 +93,7 @@ fn saved_members(mixer: &str, priorities: &[&str]) -> Vec<String> {
         std::fs::write(path, declared).unwrap();
     });
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Concurrency");
+    editor.choose_panel("Concurrency");
     let mut saved = Vec::new();
     for priority in priorities {
         let opened = editor.disk(EVENT_PATH);

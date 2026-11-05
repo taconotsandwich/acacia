@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_audio_editor::audio::{EventState, Fade, Quantization};
 
-use super::stage::{Stage, assert_holds, assert_level, parse, show_panel, tone};
+use super::stage::{Stage, assert_holds, assert_level, parse, tone};
 use super::*;
 
 const MODE: &str = "sequence-mode";
@@ -37,7 +37,7 @@ fn author(mode: &str, shown: &str, fields: &[(&str, String)]) -> String {
     let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
     editor.write_outside(EVENT_PATH, MULTI);
     editor.open_asset(EVENT_PATH);
-    show_panel(&mut editor, "Sequence");
+    editor.choose_panel("Sequence");
     editor.settle("the panel reads the instrument", |editor| {
         editor.shown(MODE) == "off"
     });
