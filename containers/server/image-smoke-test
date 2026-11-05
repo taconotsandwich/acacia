@@ -192,9 +192,9 @@ case "$payload_class" in
             'test -f /usr/lib64/libgssapi_krb5.so.2 &&
                 test -f /usr/lib64/libssl.so.3 &&
                 test -f /usr/lib64/libcrypto.so.3'; then
-            pass managed-libs "krb5-libs and openssl-libs runtime files are present"
+            pass managed-libs "krb5-libs and openssl3-libs runtime files are present"
         else
-            fail managed-libs "krb5-libs or openssl-libs runtime files are missing"
+            fail managed-libs "krb5-libs or openssl3-libs runtime files are missing"
         fi
         ;;
     pure-rust)

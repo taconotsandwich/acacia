@@ -1,6 +1,6 @@
 ARG ACACIA_RUNTIME_IMAGE=rust-runtime
 
-FROM registry.fedoraproject.org/fedora-minimal:44 AS rust-runtime
+FROM registry.fedoraproject.org/fedora-minimal:45 AS rust-runtime
 ARG ACACIA_REVISION
 LABEL org.opencontainers.image.revision="${ACACIA_REVISION}" \
       acacia.payload-class="pure-rust"
@@ -16,7 +16,7 @@ ENTRYPOINT ["/bin/sh", "-c", "exec ./\"$ACACIA_SERVER_BINARY\""]
 
 FROM rust-runtime AS coreclr-runtime
 USER root
-RUN microdnf install -y --setopt=install_weak_deps=0 krb5-libs openssl-libs \
+RUN microdnf install -y --setopt=install_weak_deps=0 krb5-libs openssl3-libs \
     && microdnf clean all \
     && rm -rf /var/cache/dnf /var/cache/libdnf5 /var/cache/yum
 LABEL acacia.payload-class="managed"
