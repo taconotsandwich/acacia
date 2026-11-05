@@ -173,7 +173,12 @@ impl TweenRuntime {
 }
 
 impl Notification {
-    pub(super) fn dispatch(self, world: &mut World, sink: &mut impl Sink) {
+    /// Returns the box a leaseless retirement arrived in, emptied for reuse.
+    pub(super) fn dispatch(
+        self,
+        world: &mut World,
+        sink: &mut impl Sink,
+    ) -> Option<Box<LeaselessRetirement>> {
         match self {
             Self::OutputRelease {
                 callback,
@@ -235,14 +240,19 @@ impl Notification {
                 }
             }
             Self::Retirement {
-                retirement,
+                mut retirement,
                 suppress_completion,
             } => {
-                let LeaselessRetirement { callbacks, result } = *retirement;
-                let result = result.expect("retirement records its result");
+                let callbacks = std::mem::take(&mut retirement.callbacks);
+                let result = retirement
+                    .result
+                    .take()
+                    .expect("retirement records its result");
                 deliver_retirement(world, sink, callbacks, result, suppress_completion);
+                return Some(retirement);
             }
         }
+        None
     }
 }
 

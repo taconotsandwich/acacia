@@ -118,6 +118,45 @@ fn a_reset_suppresses_completion_but_reports_termination_without_a_lease() {
 }
 
 #[test]
+fn a_reused_retirement_box_carries_nothing_over_from_its_last_tween() {
+    let mut world = World::new();
+    let first_calls = Arc::new(AtomicUsize::new(0));
+    let results = Arc::new(Mutex::new(Vec::new()));
+    let first = delay(&mut world);
+    let (complete, terminated) = (first_calls.clone(), first_calls.clone());
+    first
+        .on_complete(&mut world, move |_| {
+            complete.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap()
+        .on_terminated(&mut world, move |_, _| {
+            terminated.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap();
+    first.complete(&mut world).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 2);
+    assert_eq!(first_calls.load(Ordering::Relaxed), 2);
+    assert_eq!(Arc::strong_count(&first_calls), 1);
+    // This one reuses the first's box, and registers only one of the two.
+    let second = delay(&mut world);
+    let reported = results.clone();
+    second
+        .on_terminated(&mut world, move |_, result| {
+            reported.lock().unwrap().push((result.id, result.outcome));
+        })
+        .unwrap();
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 1);
+    second.kill(&mut world).unwrap();
+    assert_eq!(TweenPlugin::drain_callbacks(&mut world).invoked, 1);
+    assert_eq!(first_calls.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        *results.lock().unwrap(),
+        [(second.id(), TweenOutcome::Killed)]
+    );
+    assert_eq!(TweenPlugin::get_statistics(&world).reserved_callbacks, 0);
+}
+
+#[test]
 fn replacing_a_retirement_callback_keeps_one_reservation_and_drops_the_old_one() {
     let mut world = World::new();
     let handle = delay(&mut world);

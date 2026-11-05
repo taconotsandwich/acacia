@@ -72,6 +72,10 @@ pub struct TweenRuntime {
     live_sequences: u32,
     in_flight_notifications: usize,
     callbacks: VecDeque<Notification>,
+    /// Emptied retirement boxes, so a root registering a callback need not allocate.
+    /// The boxes are what gets reused: each passes on to a playback whole.
+    #[allow(clippy::vec_box)]
+    spare_retirements: Vec<Box<crate::handle::LeaselessRetirement>>,
     outputs: crate::output::OutputQueue,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
@@ -161,6 +165,7 @@ impl TweenRuntime {
             live_sequences: 0,
             in_flight_notifications: 0,
             callbacks: VecDeque::with_capacity(limits.pending_notifications as usize),
+            spare_retirements: Vec::with_capacity(capacity as usize),
             outputs: crate::output::OutputQueue::new(limits.callbacks as usize),
             scheduled: Vec::with_capacity(limits.pending_notifications as usize),
             endings: Vec::with_capacity(limits.pending_notifications as usize),
@@ -360,19 +365,20 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     let session = runtime.session;
     let count = runtime.callbacks.len();
     let outputs = runtime.outputs.begin_dispatch();
-    // Each delivery stays in flight, holding its callback, until the next visit
-    // to the runtime, so it costs one visit however its callback left the world.
-    let mut delivered = None;
+    // One delivery is in flight for the whole drain, so the count moves once. Each
+    // holds its callback until the next visit to the runtime, so it costs one visit
+    // however its callback left the world.
+    runtime.in_flight_notifications += 1;
+    let mut lent = None;
     for _ in 0..outputs {
         let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|runtime| runtime.instance == instance)
         else {
-            delivered = None;
+            lent = None;
             break;
         };
-        if let Some(lent) = delivered.take() {
-            runtime.in_flight_notifications -= 1;
+        if let Some(lent) = lent.take() {
             runtime.outputs.give_back(lent);
         }
         if runtime.session != session {
@@ -381,15 +387,14 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         let Some(delivery) = runtime.outputs.pop() else {
             break;
         };
-        runtime.in_flight_notifications += 1;
-        delivered = Some(delivery.dispatch(world, sink));
+        lent = Some(delivery.dispatch(world, sink));
     }
-    if let Some(lent) = delivered {
-        if let Some(runtime) = world
-            .get_resource_mut::<TweenRuntime>()
-            .filter(|runtime| runtime.instance == instance)
-        {
-            runtime.in_flight_notifications -= 1;
+    if let Some(runtime) = world
+        .get_resource_mut::<TweenRuntime>()
+        .filter(|runtime| runtime.instance == instance)
+    {
+        runtime.in_flight_notifications -= 1;
+        if let Some(lent) = lent {
             runtime.outputs.give_back(lent);
         }
     }
@@ -405,12 +410,17 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
         let Some(callback) = callback else {
             break;
         };
-        callback.dispatch(world, sink);
+        let spare = callback.dispatch(world, sink);
         if let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|runtime| runtime.instance == instance)
         {
             runtime.in_flight_notifications -= 1;
+            if let Some(spare) = spare {
+                if runtime.spare_retirements.len() < runtime.spare_retirements.capacity() {
+                    runtime.spare_retirements.push(spare);
+                }
+            }
         }
     }
     if let Some(runtime) = world
@@ -528,7 +538,10 @@ pub(crate) fn register_retirement_callback<R>(
         }
         return register(&mut observers.callbacks, &runtime.callback_budget).map(Some);
     }
-    let retirement = playback.retirement.get_or_insert_default();
+    let spare = &mut runtime.spare_retirements;
+    let retirement = playback
+        .retirement
+        .get_or_insert_with(|| spare.pop().unwrap_or_default());
     register(&mut retirement.callbacks, &runtime.callback_budget).map(Some)
 }
 
