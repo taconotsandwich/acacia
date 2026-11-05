@@ -1,7 +1,7 @@
 use super::*;
 use acacia_binary::Value;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 /// The `DescriptorId` and the `FieldId` of `AudioListener3D`, spelled out.
@@ -12,42 +12,18 @@ use acacia_node::NodeComponent;
 /// change to the descriptor key or the field name that would silently re-seed
 /// them fails here instead.
 const LISTENER3D_DESCRIPTOR_PIN: &str = "\
-component AudioListener3D
 key acacia.audio.AudioListener3D
 id 7d10f196-1e7f-5a81-af9e-30f744d72c00
-display AudioListener3D
-category Audio
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 Volume
   id 3114e0b0-46ae-5425-92bf-c208cc44f9f6
-  type F32
-  display Volume
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The `DescriptorId` and the `FieldId` of `AudioListener2D`.
 const LISTENER2D_DESCRIPTOR_PIN: &str = "\
-component AudioListener2D
 key acacia.audio.AudioListener2D
 id 846d86cf-7816-59db-9f79-fb9b2d07174d
-display AudioListener2D
-category Audio
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 Volume
   id 1eac9938-06ec-5d0f-8ae5-6859a20b3a57
-  type F32
-  display Volume
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added listener starts from. Both listeners
@@ -60,7 +36,7 @@ table
 #[test]
 fn listener3d_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&AudioListener3D::component_descriptor()),
+        descriptor_id_report(&AudioListener3D::component_descriptor()),
         LISTENER3D_DESCRIPTOR_PIN
     );
 }
@@ -68,7 +44,7 @@ fn listener3d_descriptor_ids_are_unchanged() {
 #[test]
 fn listener2d_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&AudioListener2D::component_descriptor()),
+        descriptor_id_report(&AudioListener2D::component_descriptor()),
         LISTENER2D_DESCRIPTOR_PIN
     );
 }

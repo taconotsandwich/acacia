@@ -2,7 +2,7 @@ use super::*;
 use acacia_binary::Value;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 use acacia_render::Renderer2DId;
 
@@ -18,120 +18,38 @@ fn renderer_asset() -> AssetId {
 /// change to the descriptor key, the field names or the field order that would
 /// silently re-seed them fails here instead.
 const DESCRIPTOR_PIN: &str = "\
-component Camera2D
 key acacia.render2d.Camera2D
 id 72b0ca4f-439c-5763-a2e7-dcb40904e3d6
-display Camera2D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 Zoom
   id 9912a0e0-1235-5ab6-a8a8-65ca268c3cb7
-  type F32
-  display Zoom
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 BackgroundR
   id 90fca89a-be72-55c3-affd-cb40703f84d7
-  type F32
-  display Background R
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 2 BackgroundG
   id e75c67e6-7a4d-5f2b-9cbd-690068ce882d
-  type F32
-  display Background G
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 3 BackgroundB
   id c4d21b13-30f5-531a-93da-28b89d340877
-  type F32
-  display Background B
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 4 BackgroundA
   id e2828141-d3f2-5acb-bcb8-8237789e3d93
-  type F32
-  display Background A
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 5 ViewportX
   id 92b04b1e-97ed-57ec-a63d-71f2b2124c07
-  type F32
-  display Viewport X
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 6 ViewportY
   id 0c5ccc3f-688b-585f-b5da-20d87c7e852d
-  type F32
-  display Viewport Y
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 7 ViewportWidth
   id 61860c05-9146-5342-bcaa-c42e4951af90
-  type F32
-  display Viewport Width
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 8 ViewportHeight
   id 722dd5d8-e0f5-51d4-8114-7b17645f2f14
-  type F32
-  display Viewport Height
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 9 TargetTexture
   id 1bc9c54b-9eca-5ba9-a5e9-77452778a693
-  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(20d105a3), key: DescriptorKey(\"RenderTextureAsset\") }) }
-  display Target Texture
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 10 CullingMask
   id 6c811294-0ffd-555b-b552-354c0336a479
-  type U32
-  display Culling Mask
-  default None
-  attributes [FieldAttribute { name: \"RenderLayers\", arguments: Null }]
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 11 ZoneLayers
   id 8ef2727c-b868-55a7-9c35-fba3d1bff182
-  type U32
-  display Zone Layers
-  default None
-  attributes [FieldAttribute { name: \"ZoneLayers\", arguments: Null }]
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 12 Priority
   id e2066d47-73e1-5c19-aeb9-aaf9084232a4
-  type I32
-  display Priority
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 13 ClearMode
   id afb05c83-d9a5-5a4f-9dbf-919479c76027
-  type Enum { variants: [\"Sky\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
-  display Clear Mode
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 14 Renderer
   id cb1e6be3-c3fe-5022-ba0e-fe25b940caf8
-  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(38008e5d), key: DescriptorKey(\"AcaciaRendererAsset2D\") }) }
-  display Renderer
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `Camera2D` starts from.
@@ -157,7 +75,7 @@ table
 #[test]
 fn camera_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&Camera2D::component_descriptor()),
+        descriptor_id_report(&Camera2D::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }

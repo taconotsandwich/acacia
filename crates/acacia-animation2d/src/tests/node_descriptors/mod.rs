@@ -3,7 +3,7 @@ use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 use crate::clip::AnimationClip2D;
@@ -20,29 +20,12 @@ const SCHEMA_NAME: &str = Animator2D::COMPONENT_NAME;
 /// field order that would silently re-seed them fails here instead of in the
 /// field.
 const DESCRIPTOR_PIN: &str = "\
-component Animator2D
 key acacia.animation.Animator2D
 id fff94b29-7d09-5775-93bc-b9e35e775dac
-display Animator2D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires2D
-required 0
-layout_hash None
 field 0 Clip
   id afdff036-c2a1-5124-81f4-b267d9b376a1
-  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(056fddcb), key: DescriptorKey(\"acacia.animation2d.animationclip2d\") }) }
-  display Clip
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 field 1 Speed
   id b8fb265d-5048-533c-8323-5f80b31e2cb7
-  type F32
-  display Speed
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added animator starts from: no clip bound and
@@ -119,7 +102,7 @@ fn descriptor_round_trips() {
 #[test]
 fn descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&Animator2D::component_descriptor()),
+        descriptor_id_report(&Animator2D::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }

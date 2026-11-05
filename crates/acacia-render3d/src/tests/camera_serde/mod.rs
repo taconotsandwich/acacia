@@ -4,7 +4,7 @@ use pins::{DEFAULT_VALUE_PIN, DESCRIPTOR_PIN};
 mod pins;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 use acacia_render::Renderer3DId;
@@ -16,7 +16,7 @@ fn renderer_asset() -> AssetId {
 #[test]
 fn camera_descriptor_ids_and_order_are_pinned() {
     assert_eq!(
-        descriptor_report(&Camera3D::component_descriptor()),
+        descriptor_id_report(&Camera3D::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }

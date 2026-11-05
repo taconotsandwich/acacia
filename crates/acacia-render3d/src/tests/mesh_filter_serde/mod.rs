@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 
 /// The `DescriptorId` and the `FieldId` of `MeshFilter3D`, spelled out.
@@ -12,22 +12,10 @@ use acacia_node::NodeComponent;
 /// it, so any change to the descriptor key or the field name that would
 /// silently re-seed them fails here instead.
 const DESCRIPTOR_PIN: &str = "\
-component MeshFilter3D
 key acacia.render3d.MeshFilter3D
 id 6d14b33c-d955-5601-9737-cac8a1909b39
-display MeshFilter3D
-category Rendering
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 field 0 Mesh
   id 682de11f-eac5-5bb6-b724-0c83990d74de
-  type AssetRef { asset_type: Some(DescriptorRef { id: DescriptorId(4cac5560), key: DescriptorKey(\"acacia.mesh.mesh\") }) }
-  display Mesh
-  default None
-  attributes []
-  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
 ";
 
 /// The authored table a freshly added `MeshFilter3D` starts from. Only the
@@ -40,7 +28,7 @@ table
 #[test]
 fn mesh_filter_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&MeshFilter3D::component_descriptor()),
+        descriptor_id_report(&MeshFilter3D::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }

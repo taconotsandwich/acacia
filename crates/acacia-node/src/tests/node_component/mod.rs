@@ -4,7 +4,9 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::World;
 
-use super::equivalence::{assert_registrations_equivalent, descriptor_report, value_report};
+use super::equivalence::{
+    assert_registrations_equivalent, descriptor_id_report, descriptor_report, value_report,
+};
 use super::{DescriptorField, NodeComponent};
 use crate::error::NodeError;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -221,6 +223,27 @@ fn derived_descriptor_ids_are_seeded_by_the_descriptor_key() {
             "field '{field}' id is missing from the report"
         );
     }
+}
+
+#[test]
+fn descriptor_id_report_names_the_key_and_every_field_path_id() {
+    let mut descriptor = DerivedProbe::component_descriptor();
+    let nested = descriptor.fields[1].clone();
+    descriptor.fields[0].ty = desc::FieldType::Table {
+        fields: vec![nested],
+    };
+    descriptor.fields.truncate(1);
+    let key = desc::DescriptorKey::new(KEY).unwrap();
+
+    assert_eq!(
+        descriptor_id_report(&descriptor),
+        format!(
+            "key {key}\nid {}\nfield 0 Clip\n  id {}\nfield 0 Clip.Speed\n  id {}\n",
+            key.descriptor_id(),
+            desc::FieldId::from_component_field(&key, "Clip"),
+            desc::FieldId::from_component_field(&key, "Clip.Speed"),
+        )
+    );
 }
 
 #[test]

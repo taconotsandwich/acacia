@@ -41,6 +41,18 @@ pub fn descriptor_report(descriptor: &ComponentDescriptor) -> String {
     report
 }
 
+/// The cross-process part of [`descriptor_report`]: the descriptor key, its
+/// `DescriptorId`, and the `FieldId` of every field path in declaration order.
+/// A pin of this text fails when a key, a field name or the field order would
+/// re-seed an id, and leaves schema and display changes to their own tests.
+pub fn descriptor_id_report(descriptor: &ComponentDescriptor) -> String {
+    let mut report = String::new();
+    let _ = writeln!(report, "key {}", descriptor.key);
+    let _ = writeln!(report, "id {}", descriptor.id);
+    write_field_ids(&mut report, &descriptor.key, &descriptor.fields, "");
+    report
+}
+
 /// The canonical text form of an authored value: one sorted line per table
 /// entry, each tagged with its value kind.
 pub fn value_report(value: &Value) -> String {
@@ -140,11 +152,7 @@ fn write_fields(
     prefix: &str,
 ) {
     for (index, field) in fields.iter().enumerate() {
-        let path = if prefix.is_empty() {
-            field.name.clone()
-        } else {
-            format!("{prefix}.{}", field.name)
-        };
+        let path = field_path(prefix, field);
         let _ = writeln!(report, "field {index} {path}");
         let _ = writeln!(report, "  id {}", FieldId::from_component_field(key, &path));
         let _ = writeln!(report, "  type {}", field_type_name(&field.ty));
@@ -155,6 +163,30 @@ fn write_fields(
         if let FieldType::Table { fields } = &field.ty {
             write_fields(report, key, fields, &path);
         }
+    }
+}
+
+fn write_field_ids(
+    report: &mut String,
+    key: &DescriptorKey,
+    fields: &[FieldDescriptor],
+    prefix: &str,
+) {
+    for (index, field) in fields.iter().enumerate() {
+        let path = field_path(prefix, field);
+        let _ = writeln!(report, "field {index} {path}");
+        let _ = writeln!(report, "  id {}", FieldId::from_component_field(key, &path));
+        if let FieldType::Table { fields } = &field.ty {
+            write_field_ids(report, key, fields, &path);
+        }
+    }
+}
+
+fn field_path(prefix: &str, field: &FieldDescriptor) -> String {
+    if prefix.is_empty() {
+        field.name.clone()
+    } else {
+        format!("{prefix}.{}", field.name)
     }
 }
 

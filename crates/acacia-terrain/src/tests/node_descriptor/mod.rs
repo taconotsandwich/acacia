@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, HandleState};
-use acacia_node::node_component::equivalence::{descriptor_report, value_report};
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
 use glam::{UVec2, Vec2};
 
@@ -22,15 +22,8 @@ const SOURCE_SCHEMA_NAME: &str = TerrainStreamingSource::COMPONENT_NAME;
 /// to the descriptor key or the field name that would silently re-seed them
 /// fails here instead of in the field.
 const SOURCE_DESCRIPTOR_PIN: &str = "\
-component TerrainStreamingSource
 key acacia.terrain.TerrainStreamingSource
 id 1f330052-746b-5fde-a4cd-639cea87a58d
-display Terrain Streaming Source
-category Custom(\"terrain\")
-classification ComponentClassification { authoring: true, runtime_only: false, hidden: false, serializable: true, script_visible: true }
-dimension Requires3D
-required 0
-layout_hash None
 ";
 
 /// A streaming source has no authored fields.
@@ -245,7 +238,7 @@ fn streaming_source_descriptor_round_trips_marker() {
 #[test]
 fn streaming_source_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_report(&TerrainStreamingSource::component_descriptor()),
+        descriptor_id_report(&TerrainStreamingSource::component_descriptor()),
         SOURCE_DESCRIPTOR_PIN
     );
 }
