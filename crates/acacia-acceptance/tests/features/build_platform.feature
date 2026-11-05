@@ -51,7 +51,7 @@ Feature: Build and platform packaging
   Scenario: Android arm64 packaging stages the exact producer artifacts
     Given all retained producer artifacts come from the same Android arm64 release build
     When the platform-build adapter builds and bundles the isolated Android project
-    Then the Gradle project has the exact reviewed settings, manifest, sources, and assets
+    Then the Gradle project has the required settings, manifest entries, sources, and assets
     And arm64-v8a/libacacia_runtime.so is the independently inspected AArch64 producer artifact
     And every producer-derived staged runtime, data, and script file exactly matches its retained producer artifact
 

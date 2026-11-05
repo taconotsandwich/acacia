@@ -15,8 +15,8 @@ fn build_android_bundle(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.execute_reviewed_platform_build());
 }
 
-#[then("the Gradle project has the exact reviewed settings, manifest, sources, and assets")]
-fn exact_gradle_project(world: &mut AcceptanceWorld) {
+#[then("the Gradle project has the required settings, manifest entries, sources, and assets")]
+fn required_gradle_project(world: &mut AcceptanceWorld) {
     require_reviewed_step(
         world.record_reviewed_platform_build(PlatformBuildAssertion::AndroidProject),
     );
