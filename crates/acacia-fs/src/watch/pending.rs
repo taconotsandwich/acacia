@@ -6,8 +6,8 @@ use std::{
 };
 
 use super::notify::{
-    event::{ModifyKind, RenameMode},
     EventKind,
+    event::{ModifyKind, RenameMode},
 };
 use super::{DebouncedEvent, WatchBatch};
 use notify_debouncer_full::file_id::FileId;

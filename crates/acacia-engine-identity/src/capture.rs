@@ -6,7 +6,7 @@ use std::{
     vec::Vec,
 };
 
-use crate::{EngineBuildIdentity, ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE};
+use crate::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, EngineBuildIdentity};
 
 /// Source checkouts own their current identity. Exported source distributions
 /// carry the producer's stamp alongside Cargo.toml.

@@ -106,7 +106,7 @@ pub trait ValidationResolver: Send + Sync {
         h: BindGroupLayoutHandle,
     ) -> RhiResult<ResolvedBindGroupLayout>;
     fn resolve_render_pipeline(&self, h: RenderPipelineHandle)
-        -> RhiResult<ResolvedRenderPipeline>;
+    -> RhiResult<ResolvedRenderPipeline>;
     fn resolve_compute_pipeline(
         &self,
         h: ComputePipelineHandle,

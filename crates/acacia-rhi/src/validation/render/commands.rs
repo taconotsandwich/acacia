@@ -13,8 +13,8 @@ use super::{
     state::RenderState,
 };
 use crate::validation::{
-    common::{invalid, require_feature, validate_indirect_offset},
     ValidationResolver,
+    common::{invalid, require_feature, validate_indirect_offset},
 };
 
 pub(in crate::validation) fn validate_render(

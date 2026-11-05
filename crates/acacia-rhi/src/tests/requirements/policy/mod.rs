@@ -35,9 +35,11 @@ fn satisfied_requirements() -> GraphicsRequirements {
 
 #[test]
 fn validate_against_accepts_satisfied_requirements() {
-    assert!(satisfied_requirements()
-        .validate_against(&capabilities())
-        .is_ok());
+    assert!(
+        satisfied_requirements()
+            .validate_against(&capabilities())
+            .is_ok()
+    );
 }
 
 #[test]

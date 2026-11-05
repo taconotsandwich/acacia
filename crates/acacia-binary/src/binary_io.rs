@@ -9,7 +9,7 @@ use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use scroll::{ctx::TryFromCtx, Pread};
+use scroll::{Pread, ctx::TryFromCtx};
 
 // ---------------------------------------------------------------------------
 // Length-prefixed strings (u16 LE length, then UTF-8 bytes)

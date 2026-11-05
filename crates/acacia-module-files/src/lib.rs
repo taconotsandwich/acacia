@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 
 use syn::{
+    Attribute, Expr, ExprLit, ItemMod, Lit, Macro, Meta, MetaNameValue, Token, UseTree,
     buffer::{Cursor, TokenBuffer},
     ext::IdentExt,
     punctuated::Punctuated,
-    Attribute, Expr, ExprLit, ItemMod, Lit, Macro, Meta, MetaNameValue, Token, UseTree,
 };
 
 /// The directory the items of a module, or of a block inside one, resolve

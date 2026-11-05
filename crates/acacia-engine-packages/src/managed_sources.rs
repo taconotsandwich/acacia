@@ -168,7 +168,9 @@ impl ManagedProjectSources {
     }
 
     pub fn generated_props(&self) -> String {
-        let mut text = String::from("<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n");
+        let mut text = String::from(
+            "<Project>\n  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->\n  <PropertyGroup>\n    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>\n  </PropertyGroup>\n",
+        );
         for group in &self.groups {
             text.push_str("  <ItemGroup");
             if !group.requirements.is_empty() {

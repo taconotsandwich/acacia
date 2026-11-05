@@ -8,10 +8,10 @@ use std::{
 };
 
 use crate::{
-    representative_catalog, CandidatePresence, RequirementId, SpecificationCandidate,
-    SpecificationCandidateId, SpecificationScanner, SpecificationSnapshot,
-    SpecificationSnapshotSource, SpecificationTriageDecision, SpecificationTriageError,
-    SpecificationTriageLedger, SpecificationTriageState, ValidationCatalog,
+    CandidatePresence, RequirementId, SpecificationCandidate, SpecificationCandidateId,
+    SpecificationScanner, SpecificationSnapshot, SpecificationSnapshotSource,
+    SpecificationTriageDecision, SpecificationTriageError, SpecificationTriageLedger,
+    SpecificationTriageState, ValidationCatalog, representative_catalog,
 };
 
 static REPOSITORY_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -31,9 +31,11 @@ fn revision_scans_committed_bytes_while_worktree_scans_record_dirty_provenance()
 
     let revision = SpecificationScanner::scan_revision(repository.path(), &commit).unwrap();
     assert_eq!(revision.candidates.len(), 1);
-    assert!(revision.candidates[0]
-        .claim
-        .contains("committed runtime claim"));
+    assert!(
+        revision.candidates[0]
+            .claim
+            .contains("committed runtime claim")
+    );
     assert!(!revision.candidates[0].claim.contains("dirty overlay"));
     match &revision.source {
         SpecificationSnapshotSource::GitRevision {
@@ -115,9 +117,11 @@ fn explicitly_selected_worktree_scope_excludes_unrelated_documents_and_dirt() {
     let dirty_selection =
         SpecificationScanner::scan_worktree(repository.path().join("selected")).unwrap();
     assert!(dirty_selection.source.is_dirty());
-    assert!(dirty_selection.candidates[0]
-        .normalized_claim
-        .contains("Dirty selected"));
+    assert!(
+        dirty_selection.candidates[0]
+            .normalized_claim
+            .contains("Dirty selected")
+    );
 }
 
 #[test]
@@ -209,10 +213,12 @@ fn a_changed_claim_keeps_its_anchor_but_returns_to_pending_triage() {
     assert_eq!(record.triage, SpecificationTriageState::Pending);
     assert!(record.candidate.claim.contains("two fixed steps"));
     assert_eq!(record.versions.len(), 1);
-    assert!(record.versions[0]
-        .candidate
-        .claim
-        .contains("one fixed step"));
+    assert!(
+        record.versions[0]
+            .candidate
+            .claim
+            .contains("one fixed step")
+    );
     assert!(matches!(
         record.versions[0].triage,
         SpecificationTriageState::Decided(SpecificationTriageDecision::MappedRequirement { .. })
@@ -352,10 +358,12 @@ Disputed claim.
 
     assert!(ledger.active_triage_is_complete(&catalog));
     assert!(ledger.pending_active_ids().is_empty());
-    assert!(ledger
-        .records()
-        .values()
-        .all(|record| matches!(record.triage, SpecificationTriageState::Decided(_))));
+    assert!(
+        ledger
+            .records()
+            .values()
+            .all(|record| matches!(record.triage, SpecificationTriageState::Decided(_)))
+    );
 }
 
 #[test]

@@ -22,7 +22,7 @@ pub mod value;
 
 #[cfg(any(feature = "authoring", test))]
 pub use value::to_value;
-pub use value::{from_value, Table, Value, ValueError};
+pub use value::{Table, Value, ValueError, from_value};
 
 /// Errors produced while decoding a binary payload.
 #[derive(Debug, thiserror::Error)]

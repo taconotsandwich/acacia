@@ -41,10 +41,12 @@ fn catalog_inventory_mismatches_are_input_errors_even_in_report_only_mode() {
         assert_eq!(error["gatePassed"], false);
         assert_eq!(error["complete"], false);
         assert_eq!(error["reportOnly"], true);
-        assert!(error["error"]
-            .as_str()
-            .unwrap()
-            .contains("completeness inventory is bound to catalog digest"));
+        assert!(
+            error["error"]
+                .as_str()
+                .unwrap()
+                .contains("completeness inventory is bound to catalog digest")
+        );
     }
 }
 
@@ -76,9 +78,11 @@ fn completeness_inventory_files_must_use_exact_canonical_json() {
         ]);
         assert_eq!(rejected.code, 2);
         assert!(rejected.stdout.is_null());
-        assert!(rejected.stderr.as_ref().unwrap()["error"]
-            .as_str()
-            .unwrap()
-            .contains("not canonically encoded"));
+        assert!(
+            rejected.stderr.as_ref().unwrap()["error"]
+                .as_str()
+                .unwrap()
+                .contains("not canonically encoded")
+        );
     }
 }

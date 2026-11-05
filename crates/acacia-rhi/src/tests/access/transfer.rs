@@ -1,14 +1,14 @@
 use crate::{
-    access::{
-        collect_access_plan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
-        TextureAccess, TextureSubresourceRange, TextureUse,
-    },
     BufferDataLayout, BufferTextureCopyView, BufferUsages, Extent3d, Origin3d, QueryType,
     TextureAspect, TextureCopyView, TextureDimension, TextureFormat, TextureHandle,
     TransferCommand,
+    access::{
+        BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, TextureAccess,
+        TextureSubresourceRange, TextureUse, collect_access_plan,
+    },
 };
 
-use super::support::{submission, texture_descriptor, transfer, FakeCatalog};
+use super::support::{FakeCatalog, submission, texture_descriptor, transfer};
 
 fn position(operation: usize, command: usize) -> CommandPosition {
     CommandPosition {

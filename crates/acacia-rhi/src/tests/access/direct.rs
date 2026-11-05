@@ -1,10 +1,10 @@
 use crate::{
-    access::{
-        take_direct_writes, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
-        CommandSite,
-    },
     BufferHandle, CommandPacket, ComputePassPacket, FrameOperation, OrderedSubmission,
     TransferCommand, TransferPacket,
+    access::{
+        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
+        take_direct_writes,
+    },
 };
 
 fn handle(index: u32) -> BufferHandle {

@@ -1,4 +1,4 @@
-use super::command_analysis::{terminal_name, PendingViolation};
+use super::command_analysis::{PendingViolation, terminal_name};
 
 pub(super) struct FunctionLocation {
     pub(super) name: String,

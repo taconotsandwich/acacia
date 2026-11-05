@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::evidence_error::{
-    finish_validation, EvidenceIssue, EvidenceValidationError, ObservationKind,
+    EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

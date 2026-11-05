@@ -52,14 +52,16 @@ fn short_ranges_and_invalid_geometry_do_not_create_invalid_times() {
     for delta in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(drag_time_span(short, delta, 0.05, TimeSpanDrag::Move).is_none());
     }
-    assert!(drag_time_span(
-        TimeSpan {
-            start: f64::MAX,
-            duration: f64::MAX
-        },
-        1.0,
-        0.05,
-        TimeSpanDrag::Move
-    )
-    .is_none());
+    assert!(
+        drag_time_span(
+            TimeSpan {
+                start: f64::MAX,
+                duration: f64::MAX
+            },
+            1.0,
+            0.05,
+            TimeSpanDrag::Move
+        )
+        .is_none()
+    );
 }

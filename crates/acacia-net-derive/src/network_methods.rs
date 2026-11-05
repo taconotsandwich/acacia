@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{spanned::Spanned, FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type};
+use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some()
@@ -262,7 +262,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     return Err(syn::Error::new_spanned(
                         attribute,
                         "target must be all, owner, others, observers, or single",
-                    ))
+                    ));
                 }
             };
             (

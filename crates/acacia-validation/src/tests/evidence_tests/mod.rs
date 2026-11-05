@@ -37,13 +37,15 @@ fn valid_evidence_is_content_addressed_and_run_bound() {
     );
     assert!(mapping.evidence_id().as_str().starts_with("sha256:"));
     assert!(mapping.observation_digest().as_str().starts_with("sha256:"));
-    assert!(mapping
-        .negative_controls()
-        .first()
-        .unwrap()
-        .observation_digest()
-        .as_str()
-        .starts_with("sha256:"));
+    assert!(
+        mapping
+            .negative_controls()
+            .first()
+            .unwrap()
+            .observation_digest()
+            .as_str()
+            .starts_with("sha256:")
+    );
     bundle.validate().unwrap();
 }
 

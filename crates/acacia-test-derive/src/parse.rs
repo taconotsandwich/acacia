@@ -1,9 +1,9 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{
+    Expr, Ident, LitStr, Token,
     parse::{Parse, ParseStream},
     punctuated::Punctuated,
-    Expr, Ident, LitStr, Token,
 };
 
 pub struct Options(Vec<(Ident, Expr)>);
@@ -94,8 +94,11 @@ fn validate_constant(value: &Expr) -> syn::Result<()> {
         }
         Expr::Array(value) => value.elems.iter().try_for_each(validate_constant),
         Expr::Reference(value) if value.mutability.is_none() => validate_constant(&value.expr),
-        Expr::Call(call) if call.args.len() == 1 && matches!(call.func.as_ref(),
-            Expr::Path(path) if path.path.is_ident("Some")) => {
+        Expr::Call(call)
+            if call.args.len() == 1
+                && matches!(call.func.as_ref(),
+            Expr::Path(path) if path.path.is_ident("Some")) =>
+        {
             validate_constant(&call.args[0])
         }
         _ => Err(syn::Error::new_spanned(

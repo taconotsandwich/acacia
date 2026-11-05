@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use crate::{
-    catalog, editor_plugin_name, feature_sync::EnginePackageSyncReport, EnginePackageSpec,
+    EnginePackageSpec, catalog, editor_plugin_name, feature_sync::EnginePackageSyncReport,
 };
 
 /// The generated module of the editor app.

@@ -41,11 +41,7 @@ pub struct SubmissionId(u64);
 impl SubmissionId {
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
-        if value == 0 {
-            None
-        } else {
-            Some(Self(value))
-        }
+        if value == 0 { None } else { Some(Self(value)) }
     }
 
     #[must_use]

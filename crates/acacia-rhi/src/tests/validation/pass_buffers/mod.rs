@@ -248,20 +248,22 @@ fn multi_draw_byte_arithmetic_bounds_data_and_count_buffers() {
         &resolver,
     )
     .unwrap();
-    assert!(validate_render(
-        descriptor.clone(),
-        vec![
-            RenderCommand::SetPipeline(pipeline),
-            RenderCommand::MultiDrawIndirect {
-                buffer: ordinary_short,
-                offset: 0,
-                count: 3,
-            },
-        ],
-        &capabilities,
-        &resolver,
-    )
-    .is_err());
+    assert!(
+        validate_render(
+            descriptor.clone(),
+            vec![
+                RenderCommand::SetPipeline(pipeline),
+                RenderCommand::MultiDrawIndirect {
+                    buffer: ordinary_short,
+                    offset: 0,
+                    count: 3,
+                },
+            ],
+            &capabilities,
+            &resolver,
+        )
+        .is_err()
+    );
     validate_render(
         descriptor.clone(),
         vec![
@@ -294,13 +296,15 @@ fn multi_draw_byte_arithmetic_bounds_data_and_count_buffers() {
             max_count: 2,
         },
     ] {
-        assert!(validate_render(
-            descriptor.clone(),
-            vec![RenderCommand::SetPipeline(pipeline), command],
-            &capabilities,
-            &resolver,
-        )
-        .is_err());
+        assert!(
+            validate_render(
+                descriptor.clone(),
+                vec![RenderCommand::SetPipeline(pipeline), command],
+                &capabilities,
+                &resolver,
+            )
+            .is_err()
+        );
     }
 }
 

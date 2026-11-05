@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use syn::{
-    visit::Visit, Block, Expr, ExprAssign, ExprMethodCall, Item, ItemFn, ItemUse, Local, Pat,
-    UseTree,
+    Block, Expr, ExprAssign, ExprMethodCall, Item, ItemFn, ItemUse, Local, Pat, UseTree,
+    visit::Visit,
 };
 
 #[derive(Clone, Copy, Default)]

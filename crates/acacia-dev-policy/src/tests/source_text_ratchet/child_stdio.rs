@@ -9,13 +9,13 @@ mod command_analysis;
 mod source_location;
 
 use self::{
-    command_analysis::{analyze_function, ImportFacts},
-    source_location::{function_locations, terminal_line, FunctionLocation},
+    command_analysis::{ImportFacts, analyze_function},
+    source_location::{FunctionLocation, function_locations, terminal_line},
 };
 use super::{
-    function_index, functions_with_declared_modules, owned_modules, parse_owned_sources,
-    repository_modules, repository_parsed_sources, resolve_call, source_scope,
-    test_inventory::DeclaredModules, FunctionFacts, FunctionId, ParsedSource,
+    FunctionFacts, FunctionId, ParsedSource, function_index, functions_with_declared_modules,
+    owned_modules, parse_owned_sources, repository_modules, repository_parsed_sources,
+    resolve_call, source_scope, test_inventory::DeclaredModules,
 };
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]

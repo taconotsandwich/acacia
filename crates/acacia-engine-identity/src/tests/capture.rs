@@ -8,7 +8,7 @@ use std::{
     vec::Vec,
 };
 
-use crate::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
+use crate::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
 
 fn git(root: &Path, args: &[&str]) -> String {
     let output = Command::new("git")

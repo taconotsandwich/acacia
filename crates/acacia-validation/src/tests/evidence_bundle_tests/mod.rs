@@ -240,11 +240,9 @@ fn provenance(commit: &str, dirty: bool, catalog: &[u8]) -> RunProvenance {
         ],
         features: vec!["feature-b".to_owned(), "feature-a".to_owned()],
         seed: Some(41),
-        fixture_digests: vec![NamedDigest::new(
-            "fixture-a",
-            EvidenceDigest::from_bytes(b"fixture-a"),
-        )
-        .unwrap()],
+        fixture_digests: vec![
+            NamedDigest::new("fixture-a", EvidenceDigest::from_bytes(b"fixture-a")).unwrap(),
+        ],
         log_digests: vec![NamedDigest::new("log-a", EvidenceDigest::from_bytes(b"log-a")).unwrap()],
     })
     .unwrap()

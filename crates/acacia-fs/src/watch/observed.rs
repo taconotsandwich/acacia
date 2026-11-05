@@ -1,11 +1,11 @@
 use std::{
     cell::RefCell,
     path::Path,
-    sync::{mpsc::Sender, Arc, Mutex},
+    sync::{Arc, Mutex, mpsc::Sender},
     time::Instant,
 };
 
-use super::{notify, Message};
+use super::{Message, notify};
 use notify::event::{AccessKind, AccessMode, CreateKind, ModifyKind, RenameMode};
 use notify::{EventHandler, EventKind, RecommendedWatcher, Watcher};
 

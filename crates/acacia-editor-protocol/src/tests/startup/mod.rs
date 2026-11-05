@@ -25,8 +25,10 @@ fn verdict_round_trip_preserves_one_line_and_failure_reason() {
 #[test]
 fn recovery_window_does_not_overwrite_failed_project_verdict() {
     let mut report = StartupReport::default();
-    assert!(report
-        .record(StartupStatus::Failed("missing world".into()))
-        .is_some());
+    assert!(
+        report
+            .record(StartupStatus::Failed("missing world".into()))
+            .is_some()
+    );
     assert!(report.record(StartupStatus::Ready).is_none());
 }

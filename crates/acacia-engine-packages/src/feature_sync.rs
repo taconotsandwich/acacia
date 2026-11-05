@@ -9,11 +9,11 @@ use std::{
 use toml_edit::{Array, DocumentMut, Item, Value as TomlEditValue};
 
 use crate::{
-    generated_cargo_features_for_context, generated_default_cargo_features_for_context,
-    CargoFeatureContext,
+    CargoFeatureContext, generated_cargo_features_for_context,
+    generated_default_cargo_features_for_context,
 };
 
-pub use crate::editor_build_plan::{resolve_editor_build_plan, EditorBuildPlan};
+pub use crate::editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
 
 use cargo_manifest::read_cargo_features_from_text;
 use contracts::{

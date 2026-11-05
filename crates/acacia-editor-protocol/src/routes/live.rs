@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
-use super::{validate_argument_shape, LiveRoute, RouteSpec};
+use super::{LiveRoute, RouteSpec, validate_argument_shape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayAction {
@@ -83,7 +83,7 @@ pub fn validate_live_arguments(
                 Some(action) => {
                     return Err(format!(
                         "GameView.Play 'action' must be enter, stop, pause, resume, step, or state; got '{action}'."
-                    ))
+                    ));
                 }
             };
             Ok(LiveArguments::GameViewPlay(action))
@@ -135,7 +135,7 @@ pub fn validate_live_arguments(
                 action => {
                     return Err(format!(
                         "TimelineScrub 'action' must be begin, update, or end; got '{action}'."
-                    ))
+                    ));
                 }
             };
             Ok(LiveArguments::TimelineScrub(action))

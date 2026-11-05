@@ -19,7 +19,7 @@
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, Data, DeriveInput, Fields};
+use syn::{Data, DeriveInput, Fields, parse_macro_input};
 
 mod network_methods;
 
@@ -92,7 +92,7 @@ struct WireAttributes {
 }
 
 impl WireAttributes {
-    fn namespace_tokens(&self) -> impl quote::ToTokens {
+    fn namespace_tokens(&self) -> impl quote::ToTokens + use<> {
         match &self.namespace {
             Some(namespace) => quote! { #namespace },
             None => quote! { module_path!() },

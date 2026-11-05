@@ -8,8 +8,8 @@
 use std::collections::BTreeSet;
 
 use acacia_editor_protocol::routes::{
-    route_count, route_ids, route_specs, LiveRoute, RouteBinding, RouteKind, RouteSpec,
-    RouteSurface, ROUTE_GROUPS,
+    LiveRoute, ROUTE_GROUPS, RouteBinding, RouteKind, RouteSpec, RouteSurface, route_count,
+    route_ids, route_specs,
 };
 
 /// Every route spec declared across `ROUTE_GROUPS`.

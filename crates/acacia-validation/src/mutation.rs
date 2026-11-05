@@ -3,8 +3,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    evidence_digest::canonical_digest, EvidenceDigest, MutationId, MutationIdError,
-    NegativeControlId, NegativeControlIdError,
+    EvidenceDigest, MutationId, MutationIdError, NegativeControlId, NegativeControlIdError,
+    evidence_digest::canonical_digest,
 };
 
 const ENCODING_HEADER: &str = "acacia-mutation-evidence\tschema=typed-source-oracle-sha256";

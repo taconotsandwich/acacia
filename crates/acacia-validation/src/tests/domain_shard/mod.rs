@@ -214,12 +214,16 @@ fn disjoint_shards_merge_into_the_existing_catalog_model() {
         merge_domain_shards("formal validation", partial(), vec![runtime, editor]).unwrap();
     catalog.validate().unwrap();
     assert_eq!(catalog.requirements.len(), 2);
-    assert!(catalog
-        .requirement(&requirement_id("runtime.play.snapshot"))
-        .is_some());
-    assert!(catalog
-        .requirement(&requirement_id("editor.project.reopen"))
-        .is_some());
+    assert!(
+        catalog
+            .requirement(&requirement_id("runtime.play.snapshot"))
+            .is_some()
+    );
+    assert!(
+        catalog
+            .requirement(&requirement_id("editor.project.reopen"))
+            .is_some()
+    );
     assert_eq!(catalog.canonical_bytes().unwrap(), {
         let mut reversed = catalog.clone();
         reversed.requirements.reverse();
@@ -280,16 +284,20 @@ fn duplicate_stable_identities_fail_closed_across_shards() {
     let DomainShardMergeError::MergeIssues(issues) = error else {
         panic!("expected duplicate merge issues");
     };
-    assert!(issues
-        .iter()
-        .any(|issue| matches!(issue, DomainShardMergeIssue::DuplicateRequirementId { .. })));
+    assert!(
+        issues
+            .iter()
+            .any(|issue| matches!(issue, DomainShardMergeIssue::DuplicateRequirementId { .. }))
+    );
     assert!(issues.iter().any(|issue| matches!(
         issue,
         DomainShardMergeIssue::DuplicateEvidenceDefinitionId { .. }
     )));
-    assert!(issues
-        .iter()
-        .any(|issue| matches!(issue, DomainShardMergeIssue::DuplicateScenarioId { .. })));
+    assert!(
+        issues
+            .iter()
+            .any(|issue| matches!(issue, DomainShardMergeIssue::DuplicateScenarioId { .. }))
+    );
 }
 
 #[test]
@@ -309,12 +317,14 @@ fn unknown_requirement_or_evidence_bindings_are_rejected() {
         )],
     )
     .unwrap_err();
-    assert!(unknown_requirement
-        .issues()
-        .contains(&DomainShardIssue::UnknownScenarioRequirement {
-            scenario_id: scenario_id("runtime-play-unknown-001"),
-            requirement_id: requirement_id("runtime.play.unknown"),
-        }));
+    assert!(
+        unknown_requirement
+            .issues()
+            .contains(&DomainShardIssue::UnknownScenarioRequirement {
+                scenario_id: scenario_id("runtime-play-unknown-001"),
+                requirement_id: requirement_id("runtime.play.unknown"),
+            })
+    );
 
     let unknown_evidence = ValidationDomainShard::new(
         shard_id("runtime.unknown-evidence"),
@@ -326,12 +336,14 @@ fn unknown_requirement_or_evidence_bindings_are_rejected() {
         )],
     )
     .unwrap_err();
-    assert!(unknown_evidence
-        .issues()
-        .contains(&DomainShardIssue::UnknownScenarioEvidence {
-            scenario_id: scenario_id("runtime-play-unknown-002"),
-            evidence_id: evidence_id("gherkin.runtime.unknown"),
-        }));
+    assert!(
+        unknown_evidence
+            .issues()
+            .contains(&DomainShardIssue::UnknownScenarioEvidence {
+                scenario_id: scenario_id("runtime-play-unknown-002"),
+                evidence_id: evidence_id("gherkin.runtime.unknown"),
+            })
+    );
 }
 
 #[test]
@@ -357,14 +369,16 @@ fn scenario_evidence_cannot_be_transplanted_between_requirements() {
     )
     .unwrap_err();
 
-    assert!(error
-        .issues()
-        .contains(&DomainShardIssue::TransplantedScenarioEvidence {
-            scenario_id: scenario_id("runtime-play-first-001"),
-            evidence_id: evidence_id("gherkin.runtime.second"),
-            declared_requirement: requirement_id("runtime.play.first"),
-            owning_requirement: requirement_id("runtime.play.second"),
-        }));
+    assert!(
+        error
+            .issues()
+            .contains(&DomainShardIssue::TransplantedScenarioEvidence {
+                scenario_id: scenario_id("runtime-play-first-001"),
+                evidence_id: evidence_id("gherkin.runtime.second"),
+                declared_requirement: requirement_id("runtime.play.first"),
+                owning_requirement: requirement_id("runtime.play.second"),
+            })
+    );
 
     let runtime_requirement = requirement(
         "runtime.play.local",
@@ -427,11 +441,13 @@ fn duplicate_evidence_within_one_requirement_is_rejected() {
     )
     .unwrap_err();
 
-    assert!(error
-        .issues()
-        .contains(&DomainShardIssue::DuplicateEvidenceDefinitionId {
-            evidence_id: evidence_id("gherkin.runtime.snapshot"),
-        }));
+    assert!(
+        error
+            .issues()
+            .contains(&DomainShardIssue::DuplicateEvidenceDefinitionId {
+                evidence_id: evidence_id("gherkin.runtime.snapshot"),
+            })
+    );
 }
 
 #[test]
@@ -454,12 +470,14 @@ fn binding_field_mutations_cannot_preserve_a_valid_shard() {
         ),
     ];
     for (index, mutation) in mutations.into_iter().enumerate() {
-        assert!(ValidationDomainShard::new(
-            shard_id(&format!("runtime.mutation-{index}")),
-            vec![base_requirement.clone()],
-            vec![mutation],
-        )
-        .is_err());
+        assert!(
+            ValidationDomainShard::new(
+                shard_id(&format!("runtime.mutation-{index}")),
+                vec![base_requirement.clone()],
+                vec![mutation],
+            )
+            .is_err()
+        );
     }
 }
 

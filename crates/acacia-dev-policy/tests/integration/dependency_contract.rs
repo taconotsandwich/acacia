@@ -11,8 +11,8 @@ use cargo_metadata::{DependencyKind, Package};
 
 use dimension_hubs::DIMENSION_HUBS;
 use dimension_taxonomy::{
-    default_dimensions, dimension_activations, dimension_commitments, gate_dimension, Dimension,
-    Guard,
+    Dimension, Guard, default_dimensions, dimension_activations, dimension_commitments,
+    gate_dimension,
 };
 use workspace_graph::{
     describe, is_first_party, is_rapier, metadata, name_index, node_index, non_dev_closure,
@@ -267,9 +267,11 @@ fn editor_host_is_frontend_neutral() {
 
     assert!(is_declared_frontend_dependency("acacia-winit"));
     assert!(is_declared_frontend_dependency("slint-build"));
-    assert!(frontend_identifiers("acacia_winit")
-        .expect("frontend classifier fixture should tokenize")
-        .contains("acacia_winit"));
+    assert!(
+        frontend_identifiers("acacia_winit")
+            .expect("frontend classifier fixture should tokenize")
+            .contains("acacia_winit")
+    );
 
     let metadata = metadata();
     let nodes = node_index(metadata);

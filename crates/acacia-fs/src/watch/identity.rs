@@ -3,9 +3,9 @@ use std::{
     sync::mpsc::Sender,
 };
 
-use notify_debouncer_full::{file_id::FileId, FileIdCache, RecommendedCache};
+use notify_debouncer_full::{FileIdCache, RecommendedCache, file_id::FileId};
 
-use super::{notify::RecursiveMode, Message};
+use super::{Message, notify::RecursiveMode};
 
 pub(super) struct ObservedCache {
     inner: RecommendedCache,

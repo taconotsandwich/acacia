@@ -13,8 +13,10 @@ fn jobs_runs_steps_side_by_side_but_never_two_holders_of_one_resource() {
     assert_step(&output, "jobs.beside", "passed", "");
     assert_step(&output, "jobs.lane-second", "passed", "");
     assert_lane_taken_in_turn(&output);
-    assert!(stdout(&output)
-        .ends_with("run-steps: 3 passed, 0 failed, 0 timed out, 0 unavailable, 0 not run\n"));
+    assert!(
+        stdout(&output)
+            .ends_with("run-steps: 3 passed, 0 failed, 0 timed out, 0 unavailable, 0 not run\n")
+    );
 
     let wider = catalog.run(&["check", "jobs", "--jobs=3"]);
     assert_exit(&wider, 0);

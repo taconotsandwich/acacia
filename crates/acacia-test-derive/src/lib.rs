@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_macro_input, ItemFn, ItemStruct};
+use syn::{ItemFn, ItemStruct, parse_macro_input};
 
 mod parse;
 
@@ -53,7 +53,7 @@ fn expand(options: parse::Options, mut item: ItemStruct) -> syn::Result<proc_mac
                         return Err(syn::Error::new_spanned(
                             &item,
                             "parameterized cases require named fields",
-                        ))
+                        ));
                     }
                 };
                 for (name, _) in &case.fields {

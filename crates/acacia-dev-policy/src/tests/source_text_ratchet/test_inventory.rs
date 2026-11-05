@@ -81,7 +81,7 @@ pub(super) fn normalized_path(path: PathBuf) -> PathBuf {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{conventional_roots, declared_modules, source_modules, DeclaredModules};
+    use super::{DeclaredModules, conventional_roots, declared_modules, source_modules};
     use crate::source_text_ratchet::source_scope;
 
     #[test]

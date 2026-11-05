@@ -5,18 +5,18 @@ use std::{
 
 use crate::features::package_requires_for_context;
 use crate::{
-    catalog, catalog_hash, editor_build_profile_root, editor_cargo_features_for_packages,
-    generated_cargo_features_for_context, list_editor_build_profiles,
-    managed_engine_package_define, managed_engine_package_defines, package_spec,
-    CargoFeatureContext, EnginePackageSpec,
+    CargoFeatureContext, EnginePackageSpec, catalog, catalog_hash, editor_build_profile_root,
+    editor_cargo_features_for_packages, generated_cargo_features_for_context,
+    list_editor_build_profiles, managed_engine_package_define, managed_engine_package_defines,
+    package_spec,
 };
 
 use super::cargo_manifest::{
-    read_cargo_dependencies, read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
-    read_target_feature_names, CargoDependencyInfo, CargoManifestInfo,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_manifest_info,
+    read_cargo_manifest_info_optional_features, read_target_feature_names,
 };
 use super::{
-    resolve_editor_build_plan, EnginePackageContextReport, ENGINE_PACKAGE_FEATURE_CONTEXTS,
+    ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan,
 };
 
 pub(super) fn cargo_dependency_entry_contract_report(
@@ -231,7 +231,7 @@ mod activation;
 
 #[cfg(test)]
 pub(super) use activation::{
-    activated_crate_target, activated_engine_dependencies, CrateActivation,
+    CrateActivation, activated_crate_target, activated_engine_dependencies,
 };
 use activation::{
     collect_default_activated_engine_dependencies,
@@ -418,5 +418,5 @@ pub(super) use server_headless::managed_server_headlessness_contract_report;
 
 #[cfg(test)]
 pub(super) use edge_feature_purity::{
-    edge_feature_purity_mismatches, first_party_edges, is_tooling_feature, GraphEdge, GraphNode,
+    GraphEdge, GraphNode, edge_feature_purity_mismatches, first_party_edges, is_tooling_feature,
 };

@@ -132,10 +132,12 @@ fn evidence_definition_ids_are_globally_unique() {
     let mut second = requirement("test.evidence.second-owner");
     second.evidence[0].id = first.evidence[0].id.clone();
     let error = catalog(vec![first, second]).validate().unwrap_err();
-    assert!(error
-        .issues()
-        .iter()
-        .any(|issue| matches!(issue, CatalogIssue::DuplicateEvidenceDefinitionId { .. })));
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::DuplicateEvidenceDefinitionId { .. }))
+    );
 }
 
 #[test]
@@ -154,14 +156,18 @@ fn negative_control_and_mutation_ids_are_globally_unique() {
     ));
 
     let error = catalog(vec![first, second]).validate().unwrap_err();
-    assert!(error
-        .issues()
-        .iter()
-        .any(|issue| matches!(issue, CatalogIssue::DuplicateNegativeControlId { .. })));
-    assert!(error
-        .issues()
-        .iter()
-        .any(|issue| matches!(issue, CatalogIssue::DuplicateMutationId { .. })));
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::DuplicateNegativeControlId { .. }))
+    );
+    assert!(
+        error
+            .issues()
+            .iter()
+            .any(|issue| matches!(issue, CatalogIssue::DuplicateMutationId { .. }))
+    );
 }
 
 #[test]
@@ -262,9 +268,11 @@ fn one_run_cannot_impersonate_every_required_evidence_environment() {
         targets(),
     );
     let error = substituted_gpu.unwrap_err();
-    assert!(error
-        .issues()
-        .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 }));
+    assert!(
+        error
+            .issues()
+            .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 })
+    );
 
     let gpu_run = run_in_environment(&catalog, "gpu");
     let unavailable_gpu = mapping(
@@ -325,9 +333,11 @@ fn evidence_cannot_substitute_definition_or_environment_identity() {
         targets(),
     )
     .unwrap_err();
-    assert!(error
-        .issues()
-        .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 }));
+    assert!(
+        error
+            .issues()
+            .contains(&EvidenceIssue::MappingEnvironmentMismatch { mapping_index: 0 })
+    );
 }
 
 fn requirement(id: &str) -> Requirement {

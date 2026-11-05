@@ -2,9 +2,9 @@ use std::path::Path;
 
 use crate::profiles::resolve_loaded_editor_build_profile;
 use crate::{
+    BundleArtifact, EditorPackageBuildManifest, ResolvedEnginePackages,
     bundle_artifacts_for_packages, load_editor_build_profile, package_spec,
-    resolve_custom_editor_build_packages, resolve_editor_build_profile, BundleArtifact,
-    EditorPackageBuildManifest, ResolvedEnginePackages,
+    resolve_custom_editor_build_packages, resolve_editor_build_profile,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -4,10 +4,10 @@ use std::{
 };
 
 use syn::{
+    Attribute, Expr, ExprPath, Item, ItemFn, Macro, Token,
     parse::Parser,
     punctuated::Punctuated,
     visit::{self, Visit},
-    Attribute, Expr, ExprPath, Item, ItemFn, Macro, Token,
 };
 
 mod child_stdio;
@@ -78,12 +78,17 @@ impl<'ast> Visit<'ast> for BodyVisitor {
             return;
         }
         let parser = Punctuated::<Expr, Token![,]>::parse_terminated;
-        if let Ok(expressions) = parser.parse2(node.tokens.clone()) {
-            for expression in &expressions {
-                self.visit_expr(expression);
+        match parser.parse2(node.tokens.clone()) {
+            Ok(expressions) => {
+                for expression in &expressions {
+                    self.visit_expr(expression);
+                }
             }
-        } else if node.tokens.to_string().contains("include_str !") {
-            self.includes_source_text = true;
+            _ => {
+                if node.tokens.to_string().contains("include_str !") {
+                    self.includes_source_text = true;
+                }
+            }
         }
         visit::visit_path(self, &node.path);
     }

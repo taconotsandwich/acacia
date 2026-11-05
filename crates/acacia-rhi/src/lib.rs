@@ -26,16 +26,15 @@ pub mod transfers;
 pub mod validation;
 
 pub use access::{
-    collect_access_plan, take_direct_writes, AccessPlan, BufferAccess, BufferRange, BufferUse,
-    CommandPosition, CommandSite, DirectWrite, SubmissionCatalog, TextureAccess,
-    TextureSubresourceRange, TextureUse,
+    AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite, DirectWrite,
+    SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan,
+    take_direct_writes,
 };
 pub use adapter::{
-    first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,
-    DeviceClass, DevicePreference, Fact, FactQuality, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass,
-    QueueCapabilities, QueueInfo, SoftwareAdapterPolicy, VideoDecodeProfile,
-    GRAPHICS_FEATURE_NAMES,
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
+    FactQuality, GRAPHICS_FEATURE_NAMES, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
+    MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities,
+    QueueInfo, SoftwareAdapterPolicy, VideoDecodeProfile, first_graphics_feature_name,
 };
 pub use backend::{
     AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode,
@@ -68,14 +67,13 @@ pub use pipeline::{
 };
 pub use requirements::{GraphicsLimitRequirements, GraphicsRequirements, TextureFormatRequirement};
 pub use resource::{
-    AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, Color, CompareFunction,
-    Extent3d, FilterMode, MemoryIntent, MipmapFilterMode, Origin3d, SamplerBorderColor,
-    SamplerDescriptor, TextureAspect, TextureCopySide, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureFormatCapabilities, TextureFormatFamily, TextureFormatFeatures,
-    TextureSampleClass, TextureUsages, TextureViewDescriptor, TextureViewDimension,
-    COPY_BUFFER_ALIGNMENT, COPY_BYTES_PER_ROW_ALIGNMENT, IMMEDIATE_DATA_ALIGNMENT,
-    INDIRECT_BUFFER_OFFSET_ALIGNMENT, QUERY_RESOLVE_BUFFER_ALIGNMENT,
-    VERTEX_BUFFER_OFFSET_ALIGNMENT,
+    AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT,
+    COPY_BYTES_PER_ROW_ALIGNMENT, Color, CompareFunction, Extent3d, FilterMode,
+    IMMEDIATE_DATA_ALIGNMENT, INDIRECT_BUFFER_OFFSET_ALIGNMENT, MemoryIntent, MipmapFilterMode,
+    Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT, SamplerBorderColor, SamplerDescriptor, TextureAspect,
+    TextureCopySide, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFamily, TextureFormatFeatures, TextureSampleClass, TextureUsages,
+    TextureViewDescriptor, TextureViewDimension, VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
     ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
@@ -83,7 +81,7 @@ pub use shader::{
 };
 #[cfg(target_os = "macos")]
 pub use sharing::MachSendRight;
-pub use sharing::{validate_shared_texture_descriptor, SharedMemoryHandle, SharedTextureMemory};
+pub use sharing::{SharedMemoryHandle, SharedTextureMemory, validate_shared_texture_descriptor};
 pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,
     SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, WindowSurfaceTarget,

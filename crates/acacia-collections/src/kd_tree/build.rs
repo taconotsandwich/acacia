@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use glam::Vec3;
 
-use super::{KdTree, Node, NIL};
+use super::{KdTree, NIL, Node};
 
 pub(super) fn build<T: Clone>(points: impl IntoIterator<Item = (Vec3, T)>) -> KdTree<T> {
     let items: Vec<(Vec3, T)> = points.into_iter().collect();

@@ -294,7 +294,7 @@ impl FieldAttribute {
 #[cfg(feature = "authoring")]
 #[macro_export]
 macro_rules! field_descriptor {
-    ($name:expr, $display_name:expr, $ty:expr $(,)?) => {
+    ($name:expr_2021, $display_name:expr_2021, $ty:expr_2021 $(,)?) => {
         $crate::FieldDescriptor::new($name, $ty).with_display_name($display_name)
     };
 }
@@ -302,7 +302,7 @@ macro_rules! field_descriptor {
 #[cfg(feature = "authoring")]
 #[macro_export]
 macro_rules! enum_field_type {
-    ($variants:expr $(,)?) => {
+    ($variants:expr_2021 $(,)?) => {
         $crate::FieldType::Enum {
             variants: $variants,
         }

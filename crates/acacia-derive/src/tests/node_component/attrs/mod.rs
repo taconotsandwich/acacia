@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
-use quote::{quote, ToTokens};
-use syn::{parse_quote, DeriveInput};
+use quote::{ToTokens, quote};
+use syn::{DeriveInput, parse_quote};
 
 use super::{parse_container, parse_fields};
 
@@ -311,9 +311,11 @@ fn only_named_struct_fields_can_be_described() {
     ] {
         assert!(parse_fields(&input).is_err());
     }
-    assert!(parse_fields(&parse_quote!(
-        struct Probe {}
-    ))
-    .unwrap()
-    .is_empty());
+    assert!(
+        parse_fields(&parse_quote!(
+            struct Probe {}
+        ))
+        .unwrap()
+        .is_empty()
+    );
 }

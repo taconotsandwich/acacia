@@ -340,9 +340,11 @@ fn partial_catalog_metadata_is_itself_validated() {
     };
 
     let error = catalog.validate().unwrap_err();
-    assert!(error
-        .issues()
-        .contains(&CatalogIssue::MissingPartialRationale));
+    assert!(
+        error
+            .issues()
+            .contains(&CatalogIssue::MissingPartialRationale)
+    );
     assert!(error.issues().contains(&CatalogIssue::MissingOmittedScope));
 }
 
@@ -362,9 +364,11 @@ fn complete_catalog_requires_an_exact_trusted_inventory_before_assessment() {
     };
 
     let error = catalog.validate().unwrap_err();
-    assert!(error
-        .issues()
-        .contains(&CatalogIssue::UntrustedCompleteInventory));
+    assert!(
+        error
+            .issues()
+            .contains(&CatalogIssue::UntrustedCompleteInventory)
+    );
     assert!(error.issues().iter().any(|issue| matches!(
         issue,
         CatalogIssue::InventoryRequirementMissingFromCatalog { id }
@@ -457,9 +461,11 @@ fn complete_inventory_must_be_a_trusted_normative_source() {
     inventory.provenance.source_use = SourceUse::Contextual;
 
     let error = catalog.validate().unwrap_err();
-    assert!(error
-        .issues()
-        .contains(&CatalogIssue::CompleteInventoryIsNotNormative));
+    assert!(
+        error
+            .issues()
+            .contains(&CatalogIssue::CompleteInventoryIsNotNormative)
+    );
 }
 
 fn complete_catalog(requirement: Requirement) -> ValidationCatalog {

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::ffi::OsString;
 
-use crate::{project_path_key, APPLICATION_DIRECTORY};
+use crate::{APPLICATION_DIRECTORY, project_path_key};
 
 /// What every editor control socket's file name starts and ends with.
 const EDITOR_SOCKET_PREFIX: &str = "editor-";

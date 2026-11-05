@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
 
-use crate::asset::{read_maps, Action, Layouts, Map, ValueKind};
 use crate::Args;
+use crate::asset::{Action, Layouts, Map, ValueKind, read_maps};
 
 pub(crate) fn expand(
     source_file: Option<PathBuf>,

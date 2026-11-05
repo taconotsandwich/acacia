@@ -118,30 +118,36 @@ fn oversized_buffer_regression_uses_limit_exceeded() {
 #[test]
 fn mapped_read_buffer_regression_requires_copy_dst_and_cpu_readback() {
     let capabilities = texture_capabilities();
-    assert!(validate_buffer_descriptor(
-        &buffer_descriptor(
-            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            MemoryIntent::CpuReadback,
-        ),
-        &capabilities,
-    )
-    .is_ok());
-    assert!(validate_buffer_descriptor(
-        &buffer_descriptor(
-            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            MemoryIntent::CpuWriteOften,
-        ),
-        &capabilities,
-    )
-    .is_err());
-    assert!(validate_buffer_descriptor(
-        &buffer_descriptor(
-            BufferUsages::MAP_READ | BufferUsages::VERTEX,
-            MemoryIntent::CpuReadback,
-        ),
-        &capabilities,
-    )
-    .is_err());
+    assert!(
+        validate_buffer_descriptor(
+            &buffer_descriptor(
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                MemoryIntent::CpuReadback,
+            ),
+            &capabilities,
+        )
+        .is_ok()
+    );
+    assert!(
+        validate_buffer_descriptor(
+            &buffer_descriptor(
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                MemoryIntent::CpuWriteOften,
+            ),
+            &capabilities,
+        )
+        .is_err()
+    );
+    assert!(
+        validate_buffer_descriptor(
+            &buffer_descriptor(
+                BufferUsages::MAP_READ | BufferUsages::VERTEX,
+                MemoryIntent::CpuReadback,
+            ),
+            &capabilities,
+        )
+        .is_err()
+    );
 }
 
 #[test]

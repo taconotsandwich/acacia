@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// A copy of tests/fixtures/run_steps, whose steps leave what they did in its
 /// state folder.
@@ -451,10 +451,15 @@ fn steps_sharing_a_probe_run_it_once_and_keep_its_result() {
     assert_eq!(catalog.state("absent").as_deref(), Some("run\n"));
     let log = |id: &str| fs::read_to_string(logs.join(format!("{id}.log"))).unwrap();
     assert!(!log("probes.first").contains("kept from this run"));
-    assert!(log("probes.second")
-        .contains("run-steps: probe::counted, kept from this run: exit 0: widget found\n"));
-    assert!(log("probes.absent-second")
-        .contains("run-steps: probe::absent, kept from this run: exit 77: no gadget attached\n"));
+    assert!(
+        log("probes.second")
+            .contains("run-steps: probe::counted, kept from this run: exit 0: widget found\n")
+    );
+    assert!(
+        log("probes.absent-second").contains(
+            "run-steps: probe::absent, kept from this run: exit 77: no gadget attached\n"
+        )
+    );
 }
 
 #[test]

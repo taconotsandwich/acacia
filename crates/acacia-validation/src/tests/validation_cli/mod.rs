@@ -14,7 +14,7 @@ use acacia_validation::{
     SourceDisposition, SourceProvenance, SourceUse, TargetCardinality, ToolVersion,
     ValidationCatalog, ValidationOutcome, VerificationBoundary, WorkspaceSubject,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::run;
 
@@ -111,11 +111,13 @@ fn check_structure_runs_the_ratchet_over_the_explicit_inventory() {
     ]);
     assert_eq!(rejected.code, 1);
     assert_eq!(rejected.stdout["gatePassed"], false);
-    assert!(rejected.stdout["details"]["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|finding| finding["kind"] == "catalog-evidence-unregistered"));
+    assert!(
+        rejected.stdout["details"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|finding| finding["kind"] == "catalog-evidence-unregistered")
+    );
 }
 
 #[test]
@@ -475,11 +477,13 @@ fn bundle_with_outcome(
         features: Vec::new(),
         seed: Some(7),
         fixture_digests: Vec::new(),
-        log_digests: vec![NamedDigest::new(
-            "validation-cli",
-            EvidenceDigest::from_bytes(b"validation-cli-log"),
-        )
-        .unwrap()],
+        log_digests: vec![
+            NamedDigest::new(
+                "validation-cli",
+                EvidenceDigest::from_bytes(b"validation-cli-log"),
+            )
+            .unwrap(),
+        ],
     })
     .unwrap();
     let run = RunIdentity::new(

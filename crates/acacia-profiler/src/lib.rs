@@ -23,7 +23,7 @@ pub use data::PipelineStatistics;
 pub use data::{FrameRecord, GpuPassTiming, PhaseTimings, SpanRecord, SystemTiming};
 #[cfg(feature = "profiler-gpu")]
 pub use gpu::GpuFrameTimings;
-pub use scope::{begin, end, take_spans, ScopeGuard};
+pub use scope::{ScopeGuard, begin, end, take_spans};
 pub use snapshot::{FrameDetail, FrameSummary, ProfilerSnapshot};
 pub use state::{FrameCollector, ProfilerState};
 

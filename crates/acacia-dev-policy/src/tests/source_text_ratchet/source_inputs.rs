@@ -4,9 +4,8 @@ use std::{
 };
 
 use super::{
-    functions_with_declared_modules, source_text_inventory,
-    test_inventory::{normalized_path, DeclaredModules},
-    ParsedSource,
+    ParsedSource, functions_with_declared_modules, source_text_inventory,
+    test_inventory::{DeclaredModules, normalized_path},
 };
 
 pub(super) fn inventory(

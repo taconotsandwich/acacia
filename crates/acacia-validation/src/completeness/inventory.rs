@@ -1,8 +1,8 @@
 use std::fmt;
 
 use super::{
-    validated_label, CompletenessInputError, CompletenessInventory, CompletenessSubject,
-    ConfigurationIdentity, WorkspaceSubject,
+    CompletenessInputError, CompletenessInventory, CompletenessSubject, ConfigurationIdentity,
+    WorkspaceSubject, validated_label,
 };
 use crate::EvidenceDigest;
 

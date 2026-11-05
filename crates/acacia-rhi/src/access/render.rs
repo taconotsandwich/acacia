@@ -6,9 +6,9 @@ use crate::{
 };
 
 use super::{
-    bindings::{collect_bind_group_accesses, set_bind_group, BoundBindGroups},
     AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog,
     TextureAccess, TextureUse,
+    bindings::{BoundBindGroups, collect_bind_group_accesses, set_bind_group},
 };
 
 /// Byte width of one indirect draw argument record, and of one indexed record.

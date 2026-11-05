@@ -305,19 +305,11 @@ impl<'a> MetadataTables<'a> {
 }
 
 fn heap_index_size(heap_sizes: u8, bit: u8) -> usize {
-    if heap_sizes & (1 << bit) == 0 {
-        2
-    } else {
-        4
-    }
+    if heap_sizes & (1 << bit) == 0 { 2 } else { 4 }
 }
 
 fn table_index_size(rows: &[usize; METADATA_TABLE_COUNT], table: usize) -> usize {
-    if rows[table] < 1 << 16 {
-        2
-    } else {
-        4
-    }
+    if rows[table] < 1 << 16 { 2 } else { 4 }
 }
 
 fn coded_index_size(

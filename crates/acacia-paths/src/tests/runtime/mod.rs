@@ -125,7 +125,9 @@ fn only_editor_sockets_are_listed_in_name_order() {
             temp.path().join("editor-b.sock")
         ]
     );
-    assert!(editor_control_sockets(&temp.path().join("missing"))
-        .unwrap()
-        .is_empty());
+    assert!(
+        editor_control_sockets(&temp.path().join("missing"))
+            .unwrap()
+            .is_empty()
+    );
 }

@@ -1,9 +1,9 @@
-use darling::{ast::NestedMeta, util::PreservedStrExpr, FromMeta};
+use darling::{FromMeta, ast::NestedMeta, util::PreservedStrExpr};
 use quote::ToTokens;
 use syn::{
+    Attribute, Expr, Ident, LitStr, Meta, MetaNameValue, Path, Token,
     parse::{Parse, ParseStream},
     punctuated::Punctuated,
-    Attribute, Expr, Ident, LitStr, Meta, MetaNameValue, Path, Token,
 };
 
 #[derive(FromMeta)]

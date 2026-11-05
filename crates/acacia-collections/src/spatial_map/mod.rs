@@ -160,7 +160,10 @@ impl<T: Clone> SpatialMap<T> {
     }
 
     /// Iterate over all elements whose AABBs intersect `frustum`.
-    pub fn query_frustum<'a>(&'a self, frustum: &Frustum) -> impl Iterator<Item = &'a T> {
+    pub fn query_frustum<'a>(
+        &'a self,
+        frustum: &Frustum,
+    ) -> impl Iterator<Item = &'a T> + use<'a, T> {
         let buf: SmallVec<[&'a T; 8]> = query::collect_frustum_smallvec(&self.inner, frustum);
         buf.into_iter()
     }

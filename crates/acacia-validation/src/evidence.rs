@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    evidence_digest::canonical_digest,
-    evidence_error::{finish_validation, EvidenceIssue, EvidenceValidationError, ObservationKind},
-    evidence_validation::{digest_is_well_formed, validate_digest},
     EvidenceBundle, EvidenceDefinitionId, EvidenceDigest, MutationEvidence, MutationOutcome,
     NegativeControlId, OracleId, RequirementId, RunProvenance, TargetCardinality,
     ValidationOutcome,
+    evidence_digest::canonical_digest,
+    evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation},
+    evidence_validation::{digest_is_well_formed, validate_digest},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

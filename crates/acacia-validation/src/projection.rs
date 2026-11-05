@@ -329,7 +329,7 @@ fn project_actions(
                 return Err(ProjectionBuildError::ActionDispositionEvidenceMismatch {
                     action_id: binding.action_id,
                     disposition: binding.disposition,
-                })
+                });
             }
         };
         let requirement_ids = evidence_ids

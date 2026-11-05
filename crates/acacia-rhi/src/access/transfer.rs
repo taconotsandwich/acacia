@@ -1,7 +1,7 @@
 use crate::{
-    validation::{ResolvedTexture, TextureSubresourceRange},
     BufferDataLayout, Extent3d, RhiResult, TextureAspect, TextureCopyView, TextureDescriptor,
     TextureDimension, TransferCommand, TransferPacket,
+    validation::{ResolvedTexture, TextureSubresourceRange},
 };
 
 use super::{

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::resolution::ResolvedEnginePackages;
-use crate::{catalog, package_spec, BundleArtifact, EnginePackageSpec};
+use crate::{BundleArtifact, EnginePackageSpec, catalog, package_spec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CargoFeatureContext {

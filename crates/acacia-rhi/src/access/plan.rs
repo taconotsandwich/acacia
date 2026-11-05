@@ -1,5 +1,5 @@
 use crate::{
-    validation::TextureSubresourceRange, BufferHandle, RhiResult, TextureAspect, TextureHandle,
+    BufferHandle, RhiResult, TextureAspect, TextureHandle, validation::TextureSubresourceRange,
 };
 
 use super::SubmissionCatalog;

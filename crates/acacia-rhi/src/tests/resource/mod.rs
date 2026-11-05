@@ -28,11 +28,13 @@ fn stable_format_codes_round_trip_without_gaps() {
 #[test]
 fn format_classification_handles_compound_formats() {
     assert!(TextureFormat::Bgra8UnormSrgb.is_srgb());
-    assert!(TextureFormat::Astc {
-        block: AstcBlock::B8x8,
-        channel: AstcChannel::UnormSrgb,
-    }
-    .is_srgb());
+    assert!(
+        TextureFormat::Astc {
+            block: AstcBlock::B8x8,
+            channel: AstcChannel::UnormSrgb,
+        }
+        .is_srgb()
+    );
     assert!(TextureFormat::Depth32Float.is_depth_stencil());
     assert!(!TextureFormat::Rgba16Float.is_depth_stencil());
 }

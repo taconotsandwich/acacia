@@ -1,14 +1,14 @@
 use crate::{
-    access::{
-        collect_access_plan, CommandPosition, CommandSite, TextureAccess, TextureSubresourceRange,
-        TextureUse,
-    },
     AttachmentOps, Color, ColorAttachment, DepthStencilAttachment, Extent3d, LoadOp, StoreOp,
     TextureAspect, TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
+    access::{
+        CommandPosition, CommandSite, TextureAccess, TextureSubresourceRange, TextureUse,
+        collect_access_plan,
+    },
 };
 
 use super::support::{
-    render, render_pass_descriptor, submission, texture_descriptor, texture_view, FakeCatalog,
+    FakeCatalog, render, render_pass_descriptor, submission, texture_descriptor, texture_view,
 };
 
 #[test]

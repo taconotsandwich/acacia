@@ -55,11 +55,13 @@ fn zero_masks_disable_non_default_stencil_comparison() {
 
     // ash and wgpu passed every fragment, Metal discarded every fragment.
     assert!(!disabled.is_enabled());
-    assert!(StencilState {
-        read_mask: 1,
-        ..disabled
-    }
-    .is_enabled());
+    assert!(
+        StencilState {
+            read_mask: 1,
+            ..disabled
+        }
+        .is_enabled()
+    );
 }
 
 #[test]

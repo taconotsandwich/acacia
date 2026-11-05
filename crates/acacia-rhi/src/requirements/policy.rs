@@ -1,6 +1,6 @@
 use crate::{
-    first_graphics_feature_name, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError,
-    RhiResult, TextureFormatFeatures, TextureUsages,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, RhiResult,
+    TextureFormatFeatures, TextureUsages, first_graphics_feature_name,
 };
 
 use super::{GraphicsLimitRequirements, GraphicsRequirements};
