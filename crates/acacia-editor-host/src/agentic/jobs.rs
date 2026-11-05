@@ -7,7 +7,15 @@ use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, Age
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
+    time::{Duration, Instant},
 };
+
+/// How long a cancelled invocation gets to settle before the session stops
+/// waiting for it.
+#[cfg(not(test))]
+const CANCEL_GRACE: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const CANCEL_GRACE: Duration = Duration::from_millis(100);
 
 const MAX_JOBS: usize = 128;
 const MAX_PENDING: usize = 64;
@@ -44,12 +52,21 @@ struct Run {
     text_bytes: usize,
     status: AgenticJobStatus,
     cancel: bool,
+    cancelled_at: Option<Instant>,
+    /// Abandon at the next step without waiting out the grace period.
+    abandon: bool,
     result: Option<Value>,
 }
 
 impl Run {
     fn terminal(&self) -> bool {
         self.status.is_terminal()
+    }
+    fn abandon_due(&self) -> bool {
+        self.abandon
+            || self
+                .cancelled_at
+                .is_some_and(|at| at.elapsed() >= CANCEL_GRACE)
     }
     /// The run as it stands now, handing over its result: the board keeps it.
     fn posted(&mut self) -> AgenticJob {
@@ -79,6 +96,15 @@ impl Jobs {
     pub(crate) fn cancel_all(&mut self) {
         for run in self.runs.values_mut().filter(|run| !run.terminal()) {
             run.cancel = true;
+        }
+    }
+
+    /// Give up on every run at its next step. Shutting down leaves no later tick
+    /// to wait for them on.
+    pub(crate) fn abandon_all(&mut self) {
+        for run in self.runs.values_mut().filter(|run| !run.terminal()) {
+            run.cancel = true;
+            run.abandon = true;
         }
     }
 
@@ -212,6 +238,8 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         text_bytes: 0,
         status: AgenticJobStatus::Queued,
         cancel: false,
+        cancelled_at: None,
+        abandon: false,
         result: None,
     };
     let posted = run.posted();
@@ -291,6 +319,9 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         } else if run.following.is_none() && !run.cancel {
             return;
         }
+    }
+    if run.cancel {
+        run.cancelled_at.get_or_insert_with(Instant::now);
     }
     run.status = AgenticJobStatus::Running;
     let result = if let Some(job) = run.following {
@@ -376,11 +407,16 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         json!({"jobId":run.id,"step":run.results.len(),"success":error.is_none()}),
     );
     if error.is_some() || run.calls.is_empty() || run.cancel {
+        let abandoned = error
+            .as_ref()
+            .is_some_and(|error| error.code == "abandoned");
         let cancelled = error
             .as_ref()
             .is_some_and(|error| error.code == "cancelled")
             || (error.is_none() && run.cancel && !run.calls.is_empty());
-        run.status = if cancelled {
+        run.status = if abandoned {
+            AgenticJobStatus::Abandoned
+        } else if cancelled {
             AgenticJobStatus::Cancelled
         } else if error.is_some() {
             AgenticJobStatus::Failed
@@ -403,6 +439,16 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
             match run.status {
                 AgenticJobStatus::Cancelled => {
                     session.cancel_job(run.panel_id);
+                }
+                AgenticJobStatus::Abandoned => {
+                    session.cancel_job(run.panel_id);
+                    session.push_console_entry(acacia_editor::state::ConsoleEntry::warn(
+                        format!(
+                            "Invocation {} ignored cancellation and was abandoned; its work may still be running.",
+                            run.id
+                        ),
+                        "agentic",
+                    ));
                 }
                 AgenticJobStatus::Failed => {
                     session.fail_job(
@@ -454,6 +500,14 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
     };
     match job.status {
         EditorJobStatus::Queued | EditorJobStatus::Running => {
+            if run.abandon_due() {
+                return Some(AgenticOutcome::Failure {
+                    error: AgenticError::new(
+                        "abandoned",
+                        "The job ignored cancellation and was abandoned; it may still be running",
+                    ),
+                });
+            }
             if run.cancel && !std::mem::replace(&mut run.following_cancelled, true) {
                 let mut session = services.session().borrow_mut();
                 services.background().cancel_job(&mut session, id);
@@ -496,6 +550,8 @@ fn poll_provider(
             id,
             call: call.call.clone(),
         }
+    } else if run.abandon_due() {
+        AgenticRequest::Abandon { id }
     } else if run.cancel {
         AgenticRequest::Cancel { id }
     } else {

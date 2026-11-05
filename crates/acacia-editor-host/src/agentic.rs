@@ -127,6 +127,10 @@ impl AgenticProvider for RustTools<'_> {
 
 /// The one place the runner learns which language owns a tool.
 fn provider(services: &EditorServices, owner: ExtensionProvider) -> Box<dyn AgenticProvider + '_> {
+    #[cfg(test)]
+    if let Some(stub) = services.agentic_test_provider.borrow().clone() {
+        return Box::new(tests::Stubbed(stub));
+    }
     match owner {
         ExtensionProvider::CoreClr => Box::new(ManagedTools),
         owner => Box::new(RustTools { services, owner }),

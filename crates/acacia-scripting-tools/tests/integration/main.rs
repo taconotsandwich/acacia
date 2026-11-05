@@ -29,6 +29,7 @@ fn requests_round_trip_the_shared_messages() {
         },
         AgenticRequest::Poll { id: "job".into() },
         AgenticRequest::Cancel { id: "job".into() },
+        AgenticRequest::Abandon { id: "job".into() },
     ];
     assert_eq!(messages.len(), expected.len());
     for (message, request) in messages.iter().zip(expected) {
@@ -79,6 +80,14 @@ fn answers_round_trip_the_shared_messages() {
             AgenticInvocation::Complete {
                 outcome: AgenticOutcome::Failure {
                     error: AgenticError::new("cancelled", "Invocation cancelled"),
+                },
+            },
+            AgenticInvocation::Complete {
+                outcome: AgenticOutcome::Failure {
+                    error: AgenticError::new(
+                        "abandoned",
+                        "The invocation ignored cancellation and was abandoned"
+                    ),
                 },
             },
         ]

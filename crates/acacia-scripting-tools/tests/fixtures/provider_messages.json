@@ -9,7 +9,8 @@
       }
     },
     { "operation": "agenticPoll", "arguments": { "id": "job" } },
-    { "operation": "agenticCancel", "arguments": { "id": "job" } }
+    { "operation": "agenticCancel", "arguments": { "id": "job" } },
+    { "operation": "agenticAbandon", "arguments": { "id": "job" } }
   ],
   "descriptors": [
     {
@@ -26,6 +27,15 @@
     {
       "status": "complete",
       "outcome": { "error": { "code": "cancelled", "message": "Invocation cancelled" } }
+    },
+    {
+      "status": "complete",
+      "outcome": {
+        "error": {
+          "code": "abandoned",
+          "message": "The invocation ignored cancellation and was abandoned"
+        }
+      }
     }
   ]
 }

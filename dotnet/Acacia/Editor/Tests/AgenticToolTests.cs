@@ -63,6 +63,13 @@ public sealed class AgenticToolTests
     [AgenticTool("tests.external")]
     internal static async Task External(string key) => await (Task)AppDomain.CurrentDomain.GetData(key)!;
 
+    [AgenticTool("tests.stubborn")]
+    internal static async Task Stubborn(string key)
+    {
+        await (Task)AppDomain.CurrentDomain.GetData(key)!;
+        AppDomain.CurrentDomain.SetData(key, "continued");
+    }
+
     [AgenticTool("tests.offThread")]
     internal static async Task OffThread() => await Task.Run(Acacia.Editor.Diagnostics.EditorConsole.Clear);
 
@@ -126,6 +133,34 @@ public sealed class AgenticToolTests
     }
 
     [Fact]
+    public void Abandoning_forgets_an_uncooperative_task_and_never_continues_it()
+    {
+        var key = Guid.NewGuid().ToString();
+        var gate = new TaskCompletionSource();
+        AppDomain.CurrentDomain.SetData(key, gate.Task);
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([typeof(AgenticToolTests).Assembly.Location]);
+        try
+        {
+            var args = JsonSerializer.Serialize(new { key });
+            Assert.Equal("pending", Call(session, "agenticStart", "job", "tests.stubborn", args).GetProperty("status").GetString());
+            Assert.Equal("pending", Call(session, "agenticCancel", "job").GetProperty("status").GetString());
+            var abandoned = Call(session, "agenticAbandon", "job");
+            Assert.Equal("complete", abandoned.GetProperty("status").GetString());
+            Assert.Equal("abandoned", abandoned.GetProperty("outcome").GetProperty("error").GetProperty("code").GetString());
+            Assert.Throws<InvalidOperationException>(() => Call(session, "agenticPoll", "job"));
+
+            gate.SetResult();
+            // Another invocation pumping its own work runs nothing of the abandoned one.
+            Wait(session, "other", Call(session, "agenticStart", "other", "tests.async", "{\"value\":1}"));
+            Assert.Same(gate.Task, AppDomain.CurrentDomain.GetData(key));
+
+            session.Dispose();
+            Assert.Empty(session.Agentic.List());
+        }
+        finally { gate.TrySetResult(); AppDomain.CurrentDomain.SetData(key, null); }
+    }
+
+    [Fact]
     public async Task Executed_async_tools_release_their_collectible_code_and_result_types()
     {
         var unloaded = ExecuteAndRetire();
@@ -171,6 +206,9 @@ public sealed class AgenticToolTests
             cancelled = Send(requests[2]);
         }
         Assert.True(JsonElement.DeepEquals(invocations[2], cancelled));
+
+        Assert.Equal("pending", Call(session, "agenticStart", "job", "tests.cancel").GetProperty("status").GetString());
+        Assert.True(JsonElement.DeepEquals(invocations[3], Send(requests[4])));
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

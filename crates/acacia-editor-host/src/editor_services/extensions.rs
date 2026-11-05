@@ -330,15 +330,15 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        };
         self.agentic_jobs.borrow_mut().cancel_all();
-        crate::agentic::jobs::pump(
-            self,
-            crate::render_coordinator::tick::EditorSurfaceMetrics {
-                world: None,
-                asset_preview: None,
-                game_view: None,
-            },
-        );
+        crate::agentic::jobs::pump(self, metrics);
+        self.agentic_jobs.borrow_mut().abandon_all();
+        crate::agentic::jobs::pump(self, metrics);
         self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();

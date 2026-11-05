@@ -52,6 +52,9 @@ pub struct EditorServiceInputs {
 
 pub struct EditorServices {
     pub(crate) agentic_board: std::sync::Arc<crate::agentic::Board>,
+    #[cfg(test)]
+    pub(crate) agentic_test_provider:
+        RefCell<Option<Rc<dyn acacia_scripting_tools::AgenticProvider>>>,
     pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
     pub(crate) agentic_pumping: Cell<bool>,
     pub(crate) agentic_project: RefCell<Option<PathBuf>>,
@@ -178,6 +181,8 @@ impl EditorServices {
             PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
             agentic_board: Default::default(),
+            #[cfg(test)]
+            agentic_test_provider: RefCell::default(),
             agentic_jobs: RefCell::default(),
             agentic_pumping: Cell::new(false),
             agentic_project: RefCell::default(),

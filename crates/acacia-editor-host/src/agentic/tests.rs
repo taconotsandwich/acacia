@@ -6,10 +6,12 @@ use acacia_editor_rs::{
 };
 use std::rc::Rc;
 
+mod abandoning;
 mod baking;
 mod following;
 mod importing;
 mod off_thread;
+pub(super) use abandoning::Stubbed;
 
 #[agentic_tool(
     "fixture.agentic.create",

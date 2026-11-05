@@ -1,5 +1,5 @@
 use crate::plugins::PluginScope;
-pub use acacia_script_rs::editor::{agentic_tool, AgenticSchema};
+pub use acacia_script_rs::editor::{AgenticSchema, agentic_tool};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticRequest};
 pub use acacia_scripting_tools::{AgenticError, AgenticToolDescriptor, AgenticToolKind};
 use serde_json::Value;
@@ -80,7 +80,16 @@ impl Invocations {
                 self.poll(&id)?
             }
             AgenticRequest::Poll { id } => self.poll(&id)?,
-            AgenticRequest::Cancel { id } => self.cancel(&id)?,
+            AgenticRequest::Cancel { id } => {
+                self.stop(&id, AgenticError::new("cancelled", "Invocation cancelled"))?
+            }
+            AgenticRequest::Abandon { id } => self.stop(
+                &id,
+                AgenticError::new(
+                    "abandoned",
+                    "The invocation ignored cancellation and was abandoned",
+                ),
+            )?,
         };
         serde_json::to_value(invocation).map_err(|error| error.to_string())
     }
@@ -124,7 +133,8 @@ impl Invocations {
         })
     }
 
-    fn cancel(&self, id: &str) -> Result<AgenticInvocation, String> {
+    // Dropping a future stops it, so a Rust tool cannot ignore cancellation.
+    fn stop(&self, id: &str, reason: AgenticError) -> Result<AgenticInvocation, String> {
         let invocation = self.take(id)?;
         let result = crate::session::catch_callback(|| {
             drop(invocation);
@@ -132,7 +142,7 @@ impl Invocations {
         });
         Ok(AgenticInvocation::Complete {
             outcome: AgenticOutcome::from(Err(match result {
-                Ok(()) => AgenticError::new("cancelled", "Invocation cancelled"),
+                Ok(()) => reason,
                 Err(error) => AgenticError::new("tool_panicked", error),
             })),
         })

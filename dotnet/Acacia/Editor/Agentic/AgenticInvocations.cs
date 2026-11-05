@@ -6,9 +6,10 @@ namespace Acacia.Editor.Agentic;
 internal sealed partial class AgenticTools
 {
     private readonly Dictionary<string, Invocation> pending = new(StringComparer.Ordinal);
-    private readonly SessionContext context = new();
 
-    private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation)
+    // Each invocation has its own context, so forgetting one leaves what it
+    // awaits with nowhere to continue.
+    private sealed record Invocation(Task<object> Task, CancellationTokenSource Cancellation, SessionContext Context)
     {
         public string? CancellationError { get; private set; }
         public void Cancel()
@@ -29,13 +30,20 @@ internal sealed partial class AgenticTools
             var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
             var args = call.TryGetProperty("args", out var value) ? value.Clone() : JsonSerializer.SerializeToElement(new { });
             var cancellation = new CancellationTokenSource();
+            var context = new SessionContext();
             Task<object>? task = null;
             context.Run(() => task = Invoke(name, args, cancellation.Token));
-            pending.Add(id, new(task!, cancellation));
+            pending.Add(id, new(task!, cancellation, context));
         }
         if (!pending.TryGetValue(id, out var invocation)) throw new InvalidOperationException("Invocation is no longer pending");
-        if (operation == "agenticCancel") context.Run(invocation.Cancel);
-        context.Pump();
+        if (operation == "agenticAbandon")
+        {
+            // The handler may still read its token, so the source stays undisposed.
+            pending.Remove(id);
+            return new { status = "complete", outcome = new { error = new { code = "abandoned", message = "The invocation ignored cancellation and was abandoned" } } };
+        }
+        if (operation == "agenticCancel") invocation.Context.Run(invocation.Cancel);
+        invocation.Context.Pump();
         if (!invocation.Task.IsCompleted) return new { status = "pending" };
         pending.Remove(id);
         invocation.Cancellation.Dispose();
@@ -51,8 +59,10 @@ internal sealed partial class AgenticTools
     {
         if (pending.Count == 0) return true;
         foreach (var invocation in pending.Values.ToArray())
-            context.Run(invocation.Cancel);
-        context.Pump();
+        {
+            invocation.Context.Run(invocation.Cancel);
+            invocation.Context.Pump();
+        }
         if (pending.Values.Any(invocation => !invocation.Task.IsCompleted)) return false;
         foreach (var invocation in pending.Values) invocation.Cancellation.Dispose();
         pending.Clear();

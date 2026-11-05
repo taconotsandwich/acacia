@@ -109,6 +109,10 @@ pub enum AgenticRequest {
     Poll { id: String },
     #[serde(rename = "agenticCancel")]
     Cancel { id: String },
+    /// Stop waiting for an invocation that ignored [`Self::Cancel`]. The language
+    /// forgets it, answers `abandoned`, and runs none of its code again.
+    #[serde(rename = "agenticAbandon")]
+    Abandon { id: String },
 }
 
 impl AgenticRequest {
@@ -129,6 +133,7 @@ impl AgenticRequest {
             Self::Start { .. } => "agenticStart",
             Self::Poll { .. } => "agenticPoll",
             Self::Cancel { .. } => "agenticCancel",
+            Self::Abandon { .. } => "agenticAbandon",
         }
     }
 
@@ -136,7 +141,7 @@ impl AgenticRequest {
         match self {
             Self::List => Value::Null,
             Self::Start { id, call } => json!({ "id": id, "call": call }),
-            Self::Poll { id } | Self::Cancel { id } => json!({ "id": id }),
+            Self::Poll { id } | Self::Cancel { id } | Self::Abandon { id } => json!({ "id": id }),
         }
     }
 }
