@@ -3222,6 +3222,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-scripting-tools"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "acacia-shader"
 version = "0.1.0"
 dependencies = [

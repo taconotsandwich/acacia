@@ -147,6 +147,7 @@ _lint-runtime *args:
         -p acacia-scripting-build \
         -p acacia-scripting-core \
         -p acacia-scripting-ffi \
+        -p acacia-scripting-tools \
         -p acacia-shader \
         -p acacia-shader-aot \
         -p acacia-storage \

@@ -1,0 +1,31 @@
+{
+  "requests": [
+    { "operation": "agenticList" },
+    {
+      "operation": "agenticStart",
+      "arguments": {
+        "id": "job",
+        "call": { "operation": "fixture.echo", "args": { "value": "kept" } }
+      }
+    },
+    { "operation": "agenticPoll", "arguments": { "id": "job" } },
+    { "operation": "agenticCancel", "arguments": { "id": "job" } }
+  ],
+  "descriptors": [
+    {
+      "name": "fixture.echo",
+      "description": "Echo a value.",
+      "kind": "query",
+      "inputSchema": { "type": "object" },
+      "outputSchema": { "type": "string" }
+    }
+  ],
+  "invocations": [
+    { "status": "pending" },
+    { "status": "complete", "outcome": { "value": "kept" } },
+    {
+      "status": "complete",
+      "outcome": { "error": { "code": "cancelled", "message": "Invocation cancelled" } }
+    }
+  ]
+}
