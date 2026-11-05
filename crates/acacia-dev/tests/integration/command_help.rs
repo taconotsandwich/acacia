@@ -3,64 +3,38 @@ use std::process::Command;
 #[test]
 fn command_help_works_without_a_workspace_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
-    for arguments in [
-        vec!["check", "actions"],
-        vec!["check", "complexity"],
-        vec!["check", "toolchain"],
-        vec!["inspect"],
-        vec!["inspect", "core"],
-        vec!["bench"],
-        vec!["bench", "core"],
-        vec!["bench", "list"],
-        vec!["bench", "list", "core"],
-        vec!["bench", "check"],
-        vec!["packages", "plan"],
-        vec!["packages", "plan", "--engine-profile", "2d"],
-        vec!["packages"],
-        vec!["packages", "sync"],
-        vec!["mutants"],
-        vec!["mutants", "diff"],
-        vec!["mutants", "render"],
-        vec!["mutants", "sweep"],
-    ] {
-        let mut expected = None;
-        for help in [&["--help"][..], &["-h"][..], &["--", "--help"][..]] {
-            let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
+    acacia_dev_support::test_support::assert_command_help(
+        [
+            vec!["check", "actions"],
+            vec!["check", "complexity"],
+            vec!["check", "toolchain"],
+            vec!["inspect"],
+            vec!["inspect", "core"],
+            vec!["packages", "plan"],
+            vec!["packages", "plan", "--engine-profile", "2d"],
+            vec!["packages"],
+            vec!["packages", "sync"],
+            vec!["mutants"],
+            vec!["mutants", "diff"],
+            vec!["mutants", "render"],
+            vec!["mutants", "sweep"],
+        ],
+        |arguments, help| {
+            Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
                 .current_dir(directory.path())
                 .env("PATH", directory.path())
-                .args(&arguments)
+                .args(arguments)
                 .args(help)
                 .output()
-                .unwrap();
-
-            let context = format!("{arguments:?} {help:?}");
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            assert!(
-                output.status.success(),
-                "{context}: {}\n{}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr)
-            );
-            assert!(stdout.contains("just "), "{context}: {stdout}");
-            if let Some(expected) = &expected {
-                assert!(
-                    output.stdout == *expected,
-                    "{context}: help differs from the first spelling:\n{stdout}"
-                );
-            }
-            expected = Some(output.stdout);
-        }
-    }
+                .unwrap()
+        },
+    );
 }
 
 #[test]
 fn individual_checks_reject_extra_arguments_before_starting_tools() {
     let directory = tempfile::tempdir().unwrap();
-    for arguments in [
-        vec!["check", "complexity"],
-        vec!["check", "toolchain"],
-        vec!["bench", "check"],
-    ] {
+    for arguments in [vec!["check", "complexity"], vec!["check", "toolchain"]] {
         let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev"))
             .current_dir(directory.path())
             .env("PATH", directory.path())

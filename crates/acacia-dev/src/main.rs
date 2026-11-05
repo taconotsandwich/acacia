@@ -10,7 +10,6 @@ mod actions;
 #[cfg(test)]
 #[path = "tests/backend_features/mod.rs"]
 mod backend_features;
-mod bench;
 mod cargo_hack;
 mod cargo_inventory;
 mod cargo_selection;
@@ -76,7 +75,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
-        "bench" => tasks::bench(args),
         "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "packages" => tasks::packages(args),
@@ -87,6 +85,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "inspect" => inspect::inspect(
             args,
             acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Forbid,
+        ),
+        "_inspect-software-adapter" => inspect::inspect(
+            args,
+            acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Require,
         ),
         "_inspect-one" => inspect::inspect_one(args),
         "kani" => kani::run(args),

@@ -11,11 +11,8 @@ acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
-acacia-gpu = { path = "../acacia-gpu" }
 acacia-module-files = { path = "../acacia-module-files" }
 acacia-project = { path = "../acacia-project" }
-acacia-rhi = { path = "../acacia-rhi" }
-acacia-shader = { path = "../acacia-shader", default-features = false }
 acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
 clap = { workspace = true }
@@ -35,9 +32,6 @@ libc = "=0.2.191"
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-build = { path = "../acacia-build" }
-# Tests bake their own ACSL container with `ShaderLibrary::encode`, which the
-# runtime dependency above keeps gated behind `authoring`.
-acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 roxmltree = "=0.21.1"
 
 [[bin]]

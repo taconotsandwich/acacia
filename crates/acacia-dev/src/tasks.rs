@@ -1,4 +1,4 @@
-use crate::bench;
+use acacia_dev_support::{simple_task, trim_separator};
 
 /// The tasks `check` runs. The justfile sends tiers, `check tiers` and a bare
 /// `check` to the step runner.
@@ -19,7 +19,7 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     };
     args.remove(0);
     if let Some(description) = gate_description(&command) {
-        simple(&format!("check {command}"), description, args, || {
+        simple_task(&format!("check {command}"), description, args, || {
             run(Vec::new())
         })
     } else {
@@ -32,26 +32,6 @@ fn gate_description(command: &str) -> Option<&'static str> {
         "complexity" => Some("Check function complexity against the workspace ceiling."),
         "toolchain" => Some("Verify active toolchains and tools match repository pins."),
         _ => None,
-    }
-}
-
-pub(crate) fn bench(mut args: Vec<String>) -> Result<(), String> {
-    trim_separator(&mut args);
-    match args.first().map(String::as_str) {
-        Some("list") => {
-            args.remove(0);
-            bench::list(args)
-        }
-        Some("check") => {
-            args.remove(0);
-            simple(
-                "bench check",
-                "Validate the benchmark registry without running benchmarks.",
-                args,
-                || bench::check(Vec::new()),
-            )
-        }
-        _ => bench::bench(args),
     }
 }
 
@@ -71,34 +51,5 @@ pub(crate) fn packages(mut args: Vec<String>) -> Result<(), String> {
             crate::editor_build_plan(args)
         }
         _ => crate::engine_package_report(args),
-    }
-}
-
-fn trim_separator(args: &mut Vec<String>) {
-    while args.first().is_some_and(|arg| arg == "--") {
-        args.remove(0);
-    }
-}
-
-#[derive(clap::Parser)]
-#[command(disable_help_flag = true, disable_version_flag = true, color = clap::ColorChoice::Never)]
-struct HelpOptions {
-    #[arg(long)]
-    help: bool,
-}
-
-fn simple(
-    command: &str,
-    description: &str,
-    args: Vec<String>,
-    run: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
-    let args = acacia_dev_support::prepare_clap_args(&args, &[]);
-    let options: HelpOptions = acacia_dev_support::parse_clap(command, &args)?;
-    if options.help {
-        println!("Usage: just {command}\n\n{description}\n\n  -h, --help  Show this help");
-        Ok(())
-    } else {
-        run()
     }
 }

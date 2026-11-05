@@ -15,6 +15,7 @@ pub mod git_source_files;
 pub mod kani_setup;
 pub mod process;
 pub mod process_helpers;
+pub mod test_support;
 pub mod workspace_artifacts;
 mod workspace_metadata;
 
@@ -41,6 +42,36 @@ pub fn print_task_help(binary: &str) {
     println!("Use Just from the workspace root:");
     println!();
     println!("  just --list");
+}
+
+pub fn trim_separator(args: &mut Vec<String>) {
+    while args.first().is_some_and(|arg| arg == "--") {
+        args.remove(0);
+    }
+}
+
+#[derive(clap::Parser)]
+#[command(disable_help_flag = true, disable_version_flag = true, color = clap::ColorChoice::Never)]
+struct HelpOptions {
+    #[arg(long)]
+    help: bool,
+}
+
+/// A task with no options of its own: prints its help, or runs.
+pub fn simple_task(
+    command: &str,
+    description: &str,
+    args: Vec<String>,
+    run: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let args = prepare_clap_args(&args, &[]);
+    let options: HelpOptions = parse_clap(command, &args)?;
+    if options.help {
+        println!("Usage: just {command}\n\n{description}\n\n  -h, --help  Show this help");
+        Ok(())
+    } else {
+        run()
+    }
 }
 
 #[derive(Debug, clap::Parser)]

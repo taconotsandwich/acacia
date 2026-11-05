@@ -594,11 +594,8 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-file-lock",
- "acacia-gpu",
  "acacia-module-files",
  "acacia-project",
- "acacia-rhi",
- "acacia-shader",
  "acacia-validation",
  "cargo_metadata",
  "clap",
@@ -612,6 +609,23 @@ dependencies = [
  "toml",
  "toml_edit",
  "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-bench"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "acacia-gpu",
+ "acacia-project",
+ "acacia-rhi",
+ "acacia-shader",
+ "clap",
+ "serde",
+ "serde_json",
+ "syn 2.0.118",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

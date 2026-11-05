@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path, process::Command};
 
-use acacia_project::manifest::GraphicsSoftwareAdapterPolicy;
+use acacia_dev_support::process_helpers::exit_status_label;
 
 #[path = "bench/baseline.rs"]
 mod baseline;
@@ -26,13 +26,13 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&options.set)?;
     let sample_paths = canonical_sample_paths(&selection.samples)?;
-    let software_adapter_policy = if options.allowed_unavailable.contains("gpu") {
-        GraphicsSoftwareAdapterPolicy::Require
+    let inspect_task = if options.allowed_unavailable.contains("gpu") {
+        "_inspect-software-adapter"
     } else {
-        GraphicsSoftwareAdapterPolicy::Forbid
+        "inspect"
     };
     for sample in &selection.samples {
-        super::inspect::inspect(vec![sample.clone()], software_adapter_policy)?;
+        inspect_sample(&root, inspect_task, sample)?;
     }
     let mut measurements = baseline::Measurements::default();
     for _ in 0..options.repeat {
@@ -56,6 +56,24 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
         )?;
     }
     Ok(())
+}
+
+/// Inspects one sample as `just inspect` does, through its own build so the
+/// benchmark runner does not link the editor.
+fn inspect_sample(root: &Path, task: &str, sample: &str) -> Result<(), String> {
+    let status = Command::new("cargo")
+        .current_dir(root)
+        .args(["run", "--quiet", "-p", "acacia-dev", "--", task, sample])
+        .status()
+        .map_err(|error| format!("start the inspection of {sample}: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "the inspection of {sample} failed with {}",
+            exit_status_label(status)
+        ))
+    }
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {

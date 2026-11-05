@@ -84,7 +84,7 @@ copyleft:
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
-    @cargo run --quiet -p acacia-dev -- bench "$@"
+    @cargo run --quiet -p acacia-dev-bench -- "$@"
 
 # Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
 perf *args:
