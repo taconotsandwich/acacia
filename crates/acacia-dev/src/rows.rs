@@ -35,6 +35,7 @@ pub(crate) const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-cli", "acacia-cli-bin"),
     ("acacia-dev", "acacia-dev-test-bin"),
     ("acacia-dev-bundle", "acacia-dev-bundle-bin"),
+    ("acacia-dev-docs", "acacia-dev-test-bin"),
     ("acacia-dev-probe", "acacia-dev-test-bin"),
     ("acacia-import", "acacia-cli-bin"),
     ("acacia-ltc-table", "acacia-dev-test-bin"),

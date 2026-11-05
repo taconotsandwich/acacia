@@ -52,7 +52,7 @@ fast-editor-clippy:
 [env("RUST_TEST_THREADS", "1")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev -p acacia-dev-docs -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table
 
 # CLI help, version, and failure output contracts
 [group("fast"), group("general")]

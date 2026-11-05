@@ -18,7 +18,6 @@ mod complexity;
 #[cfg(test)]
 #[path = "tests/dependency_contract/mod.rs"]
 mod dependency_contract;
-mod docs;
 mod engine_packages;
 mod external_texture;
 mod fixtures;
@@ -80,7 +79,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "bench" => tasks::bench(args),
         "check" => tasks::check(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
-        "docs" => docs::docs(args),
         "packages" => tasks::packages(args),
         "external-texture" => external_texture::external_texture(args),
         "feature-check" => cargo_hack::feature_check(args),

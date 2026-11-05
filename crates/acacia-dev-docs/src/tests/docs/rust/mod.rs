@@ -409,5 +409,5 @@ fn the_crates_come_from_the_facade_manifest() {
         crates.get("acacia-ecs").map(String::as_str),
         Some("acacia_ecs")
     );
-    assert!(!crates.contains_key("acacia-dev"));
+    assert!(!crates.contains_key("acacia-dev-docs"));
 }
