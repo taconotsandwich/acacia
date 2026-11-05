@@ -58,7 +58,7 @@ impl MusicSwitchContainer {
     /// one of them, then `Any` to `Any`. `Case` to `Any` and `Any` to `Case` rank
     /// the same, so among rules of one rank the first in `rules` wins. With no
     /// rule the music moves at once, without fades.
-    pub(in crate::event) fn rule_for(&self, from: Option<&str>, to: Option<&str>) -> Option<usize> {
+    pub fn rule_for(&self, from: Option<&str>, to: Option<&str>) -> Option<usize> {
         let mut best: Option<(u32, usize)> = None;
         for (index, rule) in self.rules.iter().enumerate() {
             let (Some(from), Some(to)) = (named(&rule.from, from), named(&rule.to, to)) else {

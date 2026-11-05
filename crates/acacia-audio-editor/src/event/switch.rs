@@ -1,6 +1,8 @@
 //! The switch container's panel: which event each label of a parameter plays.
 
-use acacia_audio::event::{ChildOptions, SwitchCase, SwitchContainer};
+use acacia_audio::event::{
+    ChildOptions, MusicRuleMatch, MusicSwitchContainer, SwitchCase, SwitchContainer,
+};
 use acacia_audio::{AudioEventDefinition, Fade, Instrument, ParameterKind};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -62,7 +64,7 @@ pub(super) fn new_switch(event: &AudioEventDefinition) -> Instrument {
 
 /// `<label> = <event>` rows. A label is as its parameter writes it, commas and
 /// all, and no reference holds an equals sign, so the last one divides a row.
-fn parse_cases(text: &str) -> Result<Vec<SwitchCase>, Diagnostic> {
+pub(crate) fn parse_cases(text: &str) -> Result<Vec<SwitchCase>, Diagnostic> {
     text.lines()
         .filter(|row| !row.trim().is_empty())
         .map(|row| {
@@ -77,7 +79,7 @@ fn parse_cases(text: &str) -> Result<Vec<SwitchCase>, Diagnostic> {
         .collect()
 }
 
-fn cases_text(cases: &[SwitchCase]) -> String {
+pub(crate) fn cases_text(cases: &[SwitchCase]) -> String {
     cases
         .iter()
         .map(|case| format!("{} = {}", case.label, case.event))
@@ -85,7 +87,10 @@ fn cases_text(cases: &[SwitchCase]) -> String {
         .join("\n")
 }
 
-fn labels_of<'a>(event: &'a AudioEventDefinition, parameter: &str) -> Option<&'a [String]> {
+pub(crate) fn labels_of<'a>(
+    event: &'a AudioEventDefinition,
+    parameter: &str,
+) -> Option<&'a [String]> {
     event
         .parameters
         .iter()
@@ -109,11 +114,41 @@ pub(super) fn uncased_labels(event: &AudioEventDefinition) -> Vec<String> {
         .collect()
 }
 
-/// Carry the cases of a switch over a new spelling of its parameter.s labels,
-/// where the label at each index takes the name now at that index. A list of
-/// another length says which labels went and not what they became, so it moves
-/// no case, and the uncased report and the runtime name what is left over.
-pub fn relabel_cases(switch: &mut SwitchContainer, old: &ParameterKind, new: &ParameterKind) {
+/// What in a switch names a label of its parameter, each to follow that label.
+pub trait SwitchLabels {
+    fn label_names(&mut self) -> Vec<&mut String>;
+}
+
+impl SwitchLabels for SwitchContainer {
+    fn label_names(&mut self) -> Vec<&mut String> {
+        self.cases.iter_mut().map(|case| &mut case.label).collect()
+    }
+}
+
+impl SwitchLabels for MusicSwitchContainer {
+    fn label_names(&mut self) -> Vec<&mut String> {
+        let sides = self
+            .rules
+            .iter_mut()
+            .flat_map(|rule| [&mut rule.from, &mut rule.to])
+            .filter_map(|side| match side {
+                MusicRuleMatch::Case { label } => Some(label),
+                MusicRuleMatch::Any => None,
+            });
+        self.cases
+            .iter_mut()
+            .map(|case| &mut case.label)
+            .chain(sides)
+            .collect()
+    }
+}
+
+/// Carry the cases of a switch, and a music switch's rules, over a new spelling
+/// of its parameter's labels, where the label at each index takes the name now
+/// at that index. A list of another length says which labels went and not what
+/// they became, so it moves nothing, and the uncased report and the runtime name
+/// what is left over.
+pub fn relabel_cases<S: SwitchLabels>(switch: &mut S, old: &ParameterKind, new: &ParameterKind) {
     let (ParameterKind::Labeled { labels: old, .. }, ParameterKind::Labeled { labels: new, .. }) =
         (old, new)
     else {
@@ -122,35 +157,35 @@ pub fn relabel_cases(switch: &mut SwitchContainer, old: &ParameterKind, new: &Pa
     if old.len() != new.len() {
         return;
     }
-    for case in &mut switch.cases {
-        if let Some(index) = old.iter().position(|label| *label == case.label) {
-            new[index].clone_into(&mut case.label);
+    for name in switch.label_names() {
+        if let Some(index) = old.iter().position(|label| *label == *name) {
+            new[index].clone_into(name);
         }
     }
 }
 
-/// Rename a label of the switch's parameter and every case that answers it,
-/// which the runtime would refuse to find apart. Indices stay, so what sets the
-/// parameter by value, and its default, still mean the same label.
+/// Rename a label of the switch's parameter and all that answers it, which the
+/// runtime would refuse to find apart: every case, and every rule of a music
+/// switch. Indices stay, so what sets the parameter by value, and its default,
+/// still mean the same label.
 pub fn rename_label(
     event: &mut AudioEventDefinition,
     old: &str,
     new: &str,
 ) -> Result<(), Diagnostic> {
-    let Instrument::Switch(switch) = &mut event.instrument else {
-        return Err(not_a_switch());
+    let name = match &event.instrument {
+        Instrument::Switch(switch) => &switch.parameter,
+        Instrument::MusicSwitch(switch) => &switch.parameter,
+        _ => return Err(not_a_switch()),
     };
     let parameter = event
         .parameters
         .iter_mut()
-        .find(|definition| definition.name == switch.parameter);
+        .find(|definition| definition.name == *name);
     let Some(ParameterKind::Labeled { labels, .. }) = parameter.map(|found| &mut found.kind) else {
         return Err(error(
             "parameter",
-            format!(
-                "'{}' is no labeled parameter of this event.",
-                switch.parameter
-            ),
+            format!("'{name}' is no labeled parameter of this event."),
         ));
     };
     if new.is_empty() {
@@ -163,8 +198,13 @@ pub fn rename_label(
         return Err(error("labels", format!("'{old}' is not a label.")));
     };
     new.clone_into(label);
-    for case in switch.cases.iter_mut().filter(|case| case.label == old) {
-        new.clone_into(&mut case.label);
+    let names = match &mut event.instrument {
+        Instrument::Switch(switch) => switch.label_names(),
+        Instrument::MusicSwitch(switch) => switch.label_names(),
+        _ => Vec::new(),
+    };
+    for name in names.into_iter().filter(|name| name.as_str() == old) {
+        new.clone_into(name);
     }
     Ok(())
 }

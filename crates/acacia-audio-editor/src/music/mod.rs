@@ -2,6 +2,7 @@
 
 mod fields;
 mod marker_strip;
+mod matrix;
 mod playlist;
 mod segment;
 mod stinger;

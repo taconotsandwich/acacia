@@ -1,5 +1,7 @@
 //! Interactive music authoring in the running editor.
 
+#[path = "audio_music/matrix.rs"]
+mod matrix;
 #[path = "audio_music/playlist.rs"]
 mod playlist;
 #[path = "audio_music/segment.rs"]

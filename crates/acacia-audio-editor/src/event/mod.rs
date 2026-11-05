@@ -18,7 +18,9 @@ pub use instrument_edit::{dependency_rows, instrument_kind};
 pub use panel::{EVENT_DATA_TYPE, event_template};
 pub(crate) use references::referenced_asset;
 pub use snapshot::{SNAPSHOT_DATA_TYPE, snapshot_template};
+pub(crate) use switch::{cases_text, labels_of, parse_cases};
 pub use switch::{relabel_cases, rename_label};
+pub(crate) use variants::{inherits_text, overrides_text, parse_overrides};
 
 #[cfg(test)]
 #[path = "../tests/event.rs"]

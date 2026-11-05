@@ -288,10 +288,14 @@ impl ParameterPanel {
                 .find(|known| known.name == definition.name)
             {
                 Some(known) => {
-                    if let Instrument::Switch(switch) = &mut event.instrument
-                        && switch.parameter == known.name
-                    {
-                        relabel_cases(switch, &known.kind, &definition.kind);
+                    match &mut event.instrument {
+                        Instrument::Switch(switch) if switch.parameter == known.name => {
+                            relabel_cases(switch, &known.kind, &definition.kind);
+                        }
+                        Instrument::MusicSwitch(switch) if switch.parameter == known.name => {
+                            relabel_cases(switch, &known.kind, &definition.kind);
+                        }
+                        _ => {}
                     }
                     *known = definition;
                 }

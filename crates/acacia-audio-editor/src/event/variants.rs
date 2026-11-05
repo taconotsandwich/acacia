@@ -86,7 +86,7 @@ pub(super) fn new_variant(event: &AudioEventDefinition, kind: &str) -> Option<In
 }
 
 /// `name=value` rows, split by commas or lines.
-pub(super) fn parse_overrides(
+pub(crate) fn parse_overrides(
     field: &str,
     text: &str,
 ) -> Result<BTreeMap<String, f32>, Diagnostic> {
@@ -102,7 +102,7 @@ pub(super) fn parse_overrides(
         .collect()
 }
 
-pub(super) fn overrides_text(overrides: &BTreeMap<String, f32>) -> String {
+pub(crate) fn overrides_text(overrides: &BTreeMap<String, f32>) -> String {
     overrides
         .iter()
         .map(|(name, value)| format!("{name}={value}"))
@@ -231,7 +231,7 @@ pub(super) fn apply_variant_text(
     Ok(())
 }
 
-pub(super) fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'static str {
+pub(crate) fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'static str {
     match (inherit_parameters, inherit_bus) {
         (false, false) => "keeps its own parameters and bus",
         (true, false) => "follows the parent's parameters, on its own bus",
