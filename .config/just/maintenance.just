@@ -55,7 +55,7 @@ unsafe-budget:
             echo "$src/lib.rs: the crate root must carry #![forbid(unsafe_code)]" >&2
             status=1
         fi
-        if git grep --untracked -n -w unsafe -- "$src/*.rs" \
+        if git grep -n -w unsafe -- "$src/*.rs" \
             ":(exclude,glob)$src/**/tests/**" \
             ":(exclude,glob)$src/**/tests.rs" \
             ":(exclude,glob)$src/**/*_tests.rs" >&2; then

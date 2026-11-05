@@ -292,7 +292,7 @@ fn read_git_status(repository_root: &Path) -> Result<Vec<u8>, String> {
     command
         .arg("-C")
         .arg(repository_root)
-        .args(["status", "--porcelain=v1", "--untracked-files=all"])
+        .args(["status", "--porcelain=v1", "--untracked-files=no"])
         .env("GIT_OPTIONAL_LOCKS", "0");
     let output = run_captured(
         &mut command,

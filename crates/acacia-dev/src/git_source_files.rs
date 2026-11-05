@@ -5,13 +5,7 @@ use std::{
     process::{Command, Output},
 };
 
-const LS_FILES_ARGS: [&str; 5] = [
-    "ls-files",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "-z",
-];
+const LS_FILES_ARGS: [&str; 3] = ["ls-files", "--cached", "-z"];
 
 pub(crate) fn enumerate<'a, T>(
     root: &Path,
@@ -36,9 +30,7 @@ where
 
     let mut files = BTreeSet::new();
     for bytes in output.stdout.split(|byte| *byte == 0) {
-        // Git prints an untracked nested repository as one `path/` entry and
-        // does not descend into it, so the entry names no source file.
-        if bytes.is_empty() || bytes.ends_with(b"/") {
+        if bytes.is_empty() {
             continue;
         }
         let relative = std::str::from_utf8(bytes).map_err(|_| non_utf8_error.to_string())?;

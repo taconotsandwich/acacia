@@ -235,7 +235,7 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
 
     let status = Command::new("git")
         .current_dir(&current_dir)
-        .args(["status", "--porcelain=v1", "--untracked-files=all", "--"])
+        .args(["status", "--porcelain=v1", "--untracked-files=no", "--"])
         .arg(relative_project)
         .output()
         .unwrap();

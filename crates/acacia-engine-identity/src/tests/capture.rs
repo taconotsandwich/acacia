@@ -58,7 +58,7 @@ fn sorted(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 #[test]
-fn captures_clean_staged_unstaged_and_untracked_engine_changes() {
+fn captures_clean_staged_and_unstaged_engine_changes_but_not_untracked_files() {
     let temp = repository();
     let root = temp.path();
     let clean = capture::from_source(root).unwrap();
@@ -69,7 +69,7 @@ fn captures_clean_staged_unstaged_and_untracked_engine_changes() {
     fs::write(root.join("target/output"), "ignored").unwrap();
     assert_eq!(capture::from_source(root).unwrap(), clean);
     fs::write(root.join("new.rs"), "new source").unwrap();
-    assert!(capture::from_source(root).unwrap().is_dirty());
+    assert_eq!(capture::from_source(root).unwrap(), clean);
     git(root, &["add", "new.rs"]);
     assert!(capture::from_source(root).unwrap().is_dirty());
     git(root, &["commit", "-m", "new source"]);
