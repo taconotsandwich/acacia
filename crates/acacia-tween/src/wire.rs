@@ -202,10 +202,10 @@ impl WireTarget {
                     .output_callback
                     .filter(|&id| id != 0)
                     .ok_or(TweenError::MissingBinding)?;
-                return Ok(TargetBinding::Output(crate::output::OutputTarget {
+                return Ok(TargetBinding::Output(crate::output::OutputTarget::new(
                     state,
-                    callback: crate::output::OutputCallback::Managed(callback),
-                }));
+                    crate::output::OutputCallback::Managed(callback),
+                )));
             }
             #[cfg(not(feature = "ffi"))]
             return Err(TweenError::MissingBinding);

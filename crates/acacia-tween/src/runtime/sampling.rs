@@ -47,9 +47,10 @@ impl Playback {
         endpoint: Option<usize>,
         start: Option<usize>,
     ) -> Result<(), TweenOutcome> {
+        let id = self.id;
         if !self.has_world_targets {
             return self.sample_values_for(elapsed, endpoint, start, |_, target, value| {
-                target.write(world, outputs, value)
+                target.write(world, outputs, id, value)
             });
         }
         let mut writes = core::mem::take(&mut self.ordered_writes);
@@ -63,7 +64,7 @@ impl Playback {
                 writes.sort_unstable_by_key(|&(_, _, depth, order)| (depth, order));
                 for (index, value, _, _) in &writes {
                     if let NodeContent::Leaf { target, .. } = &self.nodes[*index].content {
-                        target.write(world, outputs, value)?;
+                        target.write(world, outputs, id, value)?;
                     }
                 }
                 Ok(())

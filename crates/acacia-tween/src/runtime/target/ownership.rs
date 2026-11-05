@@ -64,7 +64,7 @@ impl ResolvedTarget {
     fn physical_range(&self) -> Option<(PhysicalOwner<'_>, u64, u64)> {
         match &self.binding {
             TargetBinding::Output(output) => Some((
-                PhysicalOwner::Resource(2, output.state.id.into()),
+                PhysicalOwner::Resource(2, output.id.into()),
                 0,
                 self.byte_count() as u64,
             )),

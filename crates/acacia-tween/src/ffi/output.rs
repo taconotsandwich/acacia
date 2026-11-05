@@ -155,10 +155,10 @@ mod tests {
                 },
             )
             .unwrap();
-            let target = TweenTarget::<f32>::from_output(crate::output::OutputTarget {
-                state: OutputState::new(TweenValue::F32(0.)).unwrap(),
-                callback: crate::output::OutputCallback::Managed(42),
-            });
+            let target = TweenTarget::<f32>::from_output(crate::output::OutputTarget::new(
+                OutputState::new(TweenValue::F32(0.)).unwrap(),
+                crate::output::OutputCallback::Managed(42),
+            ));
             let clip = TweenClip::to(target, 1., 1., Default::default()).unwrap();
             if preview {
                 let mut session =

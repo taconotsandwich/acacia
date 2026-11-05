@@ -6,6 +6,7 @@ use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
+use std::sync::atomic::AtomicU32;
 
 use crate::{
     lifecycle::TweenOutcome,
@@ -92,9 +93,7 @@ impl ResolvedTarget {
                 if output.state.read().kind() != kind {
                     return Err(crate::TweenError::TypeMismatch);
                 }
-                TargetAccess::Output(Box::new(crate::output::ResolvedOutput {
-                    owner: crate::TweenId::INVALID,
-                }))
+                TargetAccess::Output(AtomicU32::new(u32::MAX))
             }
             TargetBinding::Channels {
                 source,
@@ -187,14 +186,6 @@ impl ResolvedTarget {
             self.source().and_then(|source| source.output())
         }
     }
-    pub(super) fn set_output_owner(&mut self, id: crate::TweenId) {
-        match &mut self.access {
-            TargetAccess::Output(output) => output.owner = id,
-            TargetAccess::Source(source) => source.set_output_owner(id),
-            _ => {}
-        }
-    }
-
     fn source(&self) -> Option<&ResolvedTarget> {
         if let TargetAccess::Source(source) = &self.access {
             Some(source)
@@ -250,9 +241,6 @@ impl ResolvedTarget {
             _ => self.binding.clone(),
         };
         let mut target = Self::new(world, binding, self.kind)?;
-        if let TargetAccess::Output(output) = &self.access {
-            target.set_output_owner(output.owner);
-        }
         if let TargetAccess::Adapter(adapter) = &mut target.access {
             adapter.restore_physical_field(world);
         }
@@ -456,11 +444,13 @@ impl ResolvedTarget {
     }
 
     /// Takes a reference because a value freshly written field by field stalls
-    /// the CPU if copied whole, and a tick does this once per tween.
+    /// the CPU if copied whole, and a tick does this once per tween. `owner` is the
+    /// root writing, which an output's delivery names.
     pub fn write(
         &self,
         world: &mut World,
         outputs: &mut crate::output::OutputQueue,
+        owner: crate::TweenId,
         value: &TweenValue,
     ) -> Result<(), TweenOutcome> {
         measure_stage!(Writes);
@@ -468,10 +458,10 @@ impl ResolvedTarget {
         if value.kind() != self.kind {
             return Err(TweenOutcome::BindingInvalidated);
         }
-        if let (TargetBinding::Output(output), TargetAccess::Output(access)) =
+        if let (TargetBinding::Output(output), TargetAccess::Output(hint)) =
             (&self.binding, &self.access)
         {
-            return outputs.write(output, value, access.owner);
+            return outputs.write(output, hint, value, owner);
         }
         if let Some(adapter) = self.adapter() {
             return adapter.write(world, value.saturated().adapter_value());
@@ -490,6 +480,7 @@ impl ResolvedTarget {
             return source.write(
                 world,
                 outputs,
+                owner,
                 &TweenValue::from_components(source.kind as u8, parts)
                     .ok_or(TweenOutcome::BindingInvalidated)?,
             );
@@ -567,7 +558,8 @@ impl ResolvedTarget {
 
 #[derive(Debug)]
 enum TargetAccess {
-    Output(Box<crate::output::ResolvedOutput>),
+    /// Where this writer last found its output's slot.
+    Output(AtomicU32),
     Direct,
     Source(Box<ResolvedTarget>),
     Field(std::sync::Arc<crate::typed_binding::RegisteredField>),

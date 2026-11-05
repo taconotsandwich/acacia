@@ -12,20 +12,12 @@ pub(crate) mod registry;
 
 static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
 
-#[derive(Debug)]
-pub(crate) struct ResolvedOutput {
-    pub owner: crate::TweenId,
-}
-
 /// The last sampled value. Stored as atomics so writing one each tick takes no
 /// lock; only the world thread writes, so readers never see a mixed value.
 pub(crate) struct OutputState {
     pub id: u64,
     kind: TweenValueKind,
     components: [AtomicU32; 4],
-    /// Where a queue last placed this output. Queues check it against their own
-    /// slot, because an output can be shared between worlds.
-    slot: AtomicU32,
 }
 impl OutputState {
     pub fn new(value: TweenValue) -> Result<Arc<Self>, TweenError> {
@@ -39,12 +31,7 @@ impl OutputState {
             components: value
                 .components()
                 .map(|part| AtomicU32::new(part.to_bits())),
-            slot: AtomicU32::new(u32::MAX),
         }))
-    }
-    #[inline]
-    pub fn kind(&self) -> TweenValueKind {
-        self.kind
     }
     #[inline]
     pub fn read(&self) -> TweenValue {
@@ -55,9 +42,10 @@ impl OutputState {
     }
     #[inline]
     fn write(&self, components: &[f32; 4]) {
-        for (slot, part) in self.components.iter().zip(components) {
-            slot.store(part.to_bits(), Ordering::Relaxed);
-        }
+        self.components[0].store(components[0].to_bits(), Ordering::Relaxed);
+        self.components[1].store(components[1].to_bits(), Ordering::Relaxed);
+        self.components[2].store(components[2].to_bits(), Ordering::Relaxed);
+        self.components[3].store(components[3].to_bits(), Ordering::Relaxed);
     }
 }
 
@@ -82,17 +70,28 @@ impl OutputCallback {
 
 #[derive(Clone)]
 pub(crate) struct OutputTarget {
+    /// The state's id, kept here so a write only has to visit the state to store.
+    pub id: u64,
     pub state: Arc<OutputState>,
     pub callback: OutputCallback,
 }
+impl OutputTarget {
+    pub fn new(state: Arc<OutputState>, callback: OutputCallback) -> Self {
+        Self {
+            id: state.id,
+            state,
+            callback,
+        }
+    }
+}
 impl std::fmt::Debug for OutputTarget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Output").field(&self.state.id).finish()
+        f.debug_tuple("Output").field(&self.id).finish()
     }
 }
 impl PartialEq for OutputTarget {
     fn eq(&self, other: &Self) -> bool {
-        self.state.id == other.state.id
+        self.id == other.id
     }
 }
 impl Eq for OutputTarget {}
@@ -108,11 +107,11 @@ impl<T: TweenType> TweenTarget<T> {
         callback: impl Fn(&mut World, T) + Send + Sync + 'static,
     ) -> Result<Self, TweenError> {
         let state = OutputState::new(initial.into_value())?;
-        Ok(Self::from_output(OutputTarget {
+        Ok(Self::from_output(OutputTarget::new(
             state,
-            callback: OutputCallback::Native(Arc::new(move |world, value| {
+            OutputCallback::Native(Arc::new(move |world, value| {
                 callback(world, T::from_value(value).expect("typed output"));
             })),
-        }))
+        )))
     }
 }

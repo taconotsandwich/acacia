@@ -301,7 +301,6 @@ fn enter_root(
     // Compiling it just checked its targets.
     playback.mark_checked(epoch, field_epoch);
     playback.marker_reservations = reservation;
-    playback.set_output_owners();
     live.live_nodes += playback.nodes.len();
     live.live_sequences += u32::from(counts.is_sequence);
     live.live_writes += playback.write_capacity();

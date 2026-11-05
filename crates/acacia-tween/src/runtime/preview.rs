@@ -53,7 +53,7 @@ impl PreviewEntry {
         // not change what gets restored.
         super::with_outputs(world, |world, outputs| {
             for (target, value) in &self.originals {
-                let _ = target.write(world, outputs, value);
+                let _ = target.write(world, outputs, crate::TweenId::INVALID, value);
             }
         });
     }

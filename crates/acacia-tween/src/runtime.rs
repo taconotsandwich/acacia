@@ -371,34 +371,26 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     // holds its callback until the next visit to the runtime, so it costs one visit
     // however its callback left the world.
     runtime.in_flight_notifications += 1;
-    let mut lent = None;
+    let mut delivery = crate::output::OutputDelivery::vacant();
     for _ in 0..outputs {
         let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
             .filter(|runtime| runtime.instance == instance)
         else {
-            lent = None;
             break;
         };
-        if let Some(lent) = lent.take() {
-            runtime.outputs.give_back(lent);
-        }
-        if runtime.session != session {
+        runtime.outputs.give_back(&mut delivery);
+        if runtime.session != session || !runtime.outputs.pop(&mut delivery) {
             break;
         }
-        let Some(delivery) = runtime.outputs.pop() else {
-            break;
-        };
-        lent = Some(delivery.dispatch(world, sink));
+        delivery.dispatch(world, sink);
     }
     if let Some(runtime) = world
         .get_resource_mut::<TweenRuntime>()
         .filter(|runtime| runtime.instance == instance)
     {
         runtime.in_flight_notifications -= 1;
-        if let Some(lent) = lent {
-            runtime.outputs.give_back(lent);
-        }
+        runtime.outputs.give_back(&mut delivery);
     }
     for _ in 0..count {
         let callback = world

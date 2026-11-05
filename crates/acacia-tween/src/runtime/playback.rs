@@ -175,7 +175,7 @@ impl Playback {
             .filter(|node| match &node.content {
                 NodeContent::Leaf { target, .. } => target
                     .output()
-                    .is_some_and(|output| !queue.contains(&output.state)),
+                    .is_some_and(|output| !queue.contains(output.id)),
                 _ => false,
             })
             .count()
@@ -184,7 +184,7 @@ impl Playback {
         for node in &self.nodes {
             if let NodeContent::Leaf { target, .. } = &node.content {
                 if let Some(output) = target.output() {
-                    queue.release(output.state.id);
+                    queue.release(output.id);
                 }
             }
         }
@@ -192,22 +192,6 @@ impl Playback {
     pub(super) fn output_count(&self) -> usize {
         output_count(&self.nodes)
     }
-    pub(super) fn set_output_owners(&mut self) {
-        for node in &mut self.nodes {
-            if let NodeContent::Leaf {
-                target,
-                restore_target,
-                ..
-            } = &mut node.content
-            {
-                target.set_output_owner(self.id);
-                if let Some(restore_target) = restore_target {
-                    restore_target.set_output_owner(self.id);
-                }
-            }
-        }
-    }
-
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
         prepare_targets(&mut self.nodes, world)
     }
@@ -442,7 +426,7 @@ impl Playback {
                         self.ordered_writes.len(),
                     ));
                 } else {
-                    restore_target.write(world, outputs, baseline)?;
+                    restore_target.write(world, outputs, self.id, baseline)?;
                 }
             }
         }
@@ -451,7 +435,7 @@ impl Playback {
         for (index, value, _, _) in &self.ordered_writes {
             self.nodes[*index]
                 .restoration()
-                .write(world, outputs, value)?;
+                .write(world, outputs, self.id, value)?;
         }
         Ok(())
     }
