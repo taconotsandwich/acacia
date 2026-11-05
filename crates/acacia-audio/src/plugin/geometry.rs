@@ -21,6 +21,7 @@ pub(super) fn update(
     #[cfg(feature = "physics-3d")] physics_3d: Option<Res<'_, acacia_physics3d::PhysicsWorld3D>>,
 ) {
     let Some(mut audio) = audio else { return };
+    let banks = audio.banks().clone();
     // Built on the first surface lookup: most updates run no surface ray.
     let mut by_entity: Option<HashMap<Entity, &str>> = None;
     let mut loss = |entity: Entity, blocked: OcclusionParams| {
@@ -32,7 +33,7 @@ pub(super) fn update(
         });
         by_entity
             .get(&entity)
-            .and_then(|reference| materials.transmission(reference, assets.as_deref()))
+            .and_then(|reference| materials.transmission(reference, &banks, assets.as_deref()))
             .unwrap_or(blocked)
     };
     audio.update_geometry_transmission(time.map_or(0.0, |value| value.delta_secs()), |ray| {

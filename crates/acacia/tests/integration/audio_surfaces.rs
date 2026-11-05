@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia::app::App;
 use acacia::audio::*;
 use acacia::core::{AssetId, Entity};
@@ -29,7 +31,9 @@ fn params([occlusion, obstruction]: [u8; 2]) -> OcclusionParams {
 }
 
 /// Decodes the two percentages. The real `.acaciadata` loader is not this test's
-/// concern: only that a material the server holds reaches the ray.
+/// concern: only that a material the server holds reaches the ray. Registered
+/// first under the same extension, it stands in the real loader's place: a server
+/// with two loaders for a type cannot pick one for bytes no catalog describes.
 struct MaterialLoader;
 
 impl AssetLoader for MaterialLoader {
@@ -44,7 +48,7 @@ impl AssetLoader for MaterialLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["testmaterial"]
+        &["acaciadata"]
     }
 }
 
@@ -358,6 +362,77 @@ fn a_collider_without_a_usable_material_costs_blocked() {
         assert!(
             issues[0].starts_with("surface material 'no/such/material':"),
             "{issues:?}"
+        );
+    }
+}
+
+#[test]
+fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
+    let blocked = GeometryOcclusionOptions::default().blocked;
+    assert_ne!(blocked, params(THIN));
+    for dimension in DIMENSIONS {
+        let reference = AssetId::new();
+        let mut scene = Scene::new(dimension);
+        scene.wall_named(0.5, reference.to_string());
+        let mut playing = scene.play(dc(), true);
+        close(playing.loss(), blocked);
+        close(playing.loss(), blocked);
+        assert_eq!(
+            playing
+                .scene
+                .app
+                .world
+                .resource::<AudioState>()
+                .room_issues(),
+            [format!(
+                "surface material '{reference}': it could not be loaded"
+            )]
+        );
+
+        let mut scene = Scene::new(dimension);
+        let banks = scene.app.world.resource::<AudioState>().banks().clone();
+        let bank = banks.create("walls").unwrap();
+        let material = Arc::new(AudioSurfaceMaterial {
+            name: "Material".into(),
+            transmission: params(THIN),
+            absorption: [0.0; 3],
+        });
+        let version = Arc::downgrade(&material);
+        banks
+            .insert(
+                bank,
+                "wall",
+                AudioBankAsset::SurfaceMaterial(reference, material),
+            )
+            .unwrap();
+        scene.wall_named(0.5, reference.to_string());
+        let mut playing = scene.play(dc(), true);
+        close(playing.loss(), params(THIN));
+        close(playing.loss(), params(THIN));
+        assert_eq!(
+            playing
+                .scene
+                .app
+                .world
+                .resource::<AudioState>()
+                .room_issues(),
+            [] as [String; 0]
+        );
+
+        banks.unload(bank).unwrap();
+        close(playing.loss(), blocked);
+        close(playing.loss(), blocked);
+        assert!(version.upgrade().is_none(), "nothing retains the material");
+        assert_eq!(
+            playing
+                .scene
+                .app
+                .world
+                .resource::<AudioState>()
+                .room_issues(),
+            [format!(
+                "surface material '{reference}': it could not be loaded"
+            )]
         );
     }
 }

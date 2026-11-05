@@ -1,7 +1,9 @@
+use std::sync::Arc;
+
 use super::*;
-use crate::AudioSurfaceMaterial;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
 use crate::spatial::occlusion::OcclusionFilter;
+use crate::{AudioBankId, AudioBanks, AudioSurfaceMaterial};
 
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
@@ -100,7 +102,10 @@ fn a_material_nothing_resolves_is_an_issue_and_the_wall_stays_opaque() {
 #[test]
 fn a_material_with_no_asset_server_is_an_issue() {
     let mut materials = SurfaceMaterials::default();
-    assert_eq!(materials.transmission("wall", None), None);
+    assert_eq!(
+        materials.transmission("wall", &AudioBanks::default(), None),
+        None
+    );
     assert_eq!(
         materials.issues().collect::<Vec<_>>(),
         ["surface material 'wall': no asset server resolves this reference"]
@@ -123,6 +128,124 @@ fn a_material_that_fails_to_load_is_an_issue() {
 #[test]
 fn a_surface_with_no_material_resolves_nothing() {
     let mut materials = SurfaceMaterials::default();
-    assert_eq!(materials.transmission("", None), None);
+    assert_eq!(
+        materials.transmission("", &AudioBanks::default(), None),
+        None
+    );
     assert!(materials.issues().next().is_none());
+}
+
+/// A material in a bank of its own, as its original identity and its bank entry.
+fn in_a_bank(app: &App, value: AudioSurfaceMaterial) -> (AudioBankId, String, String) {
+    let banks = app.world.resource::<AudioState>().banks().clone();
+    let bank = banks.create("walls").unwrap();
+    let handle = loaded(value);
+    let identity = handle.id().to_string();
+    banks
+        .insert(bank, "wall", AudioBankAsset::try_from(&handle).unwrap())
+        .unwrap();
+    let entry = banks.asset_reference(bank, "wall").unwrap();
+    (bank, identity, entry)
+}
+
+#[test]
+fn a_material_only_a_bank_holds_filters_the_wall() {
+    let direct = direct_level();
+    let value = material(0.9, 0.1);
+    for by_entry in [false, true] {
+        let mut app = offline_app();
+        let (_, identity, entry) = in_a_bank(&app, value.clone());
+        let reference = if by_entry { entry } else { identity };
+        behind_a_wall(&mut app, &reference);
+        close(level(&mut app), direct * filter_gain(&value));
+        let audio = app.world.resource::<AudioState>();
+        assert!(audio.room_issues().is_empty(), "{:?}", audio.room_issues());
+    }
+}
+
+#[test]
+fn the_same_wall_without_the_bank_is_an_issue_and_stays_opaque() {
+    let mut app = offline_app();
+    let reference = AssetId::new().to_string();
+    behind_a_wall(&mut app, &reference);
+    assert_eq!(level(&mut app), 0.0);
+    let audio = app.world.resource::<AudioState>();
+    assert_eq!(
+        audio.room_issues(),
+        [format!(
+            "surface material '{reference}': it could not be loaded"
+        )]
+    );
+}
+
+#[test]
+fn unloading_the_bank_releases_the_material_and_the_wall_stays_opaque() {
+    for by_entry in [false, true] {
+        let mut app = offline_app();
+        let value = material(0.2, 0.0);
+        let banks = app.world.resource::<AudioState>().banks().clone();
+        let (bank, identity, entry) = in_a_bank(&app, value);
+        let version = Arc::downgrade(
+            &banks
+                .asset::<AudioSurfaceMaterial>(bank, "wall")
+                .unwrap()
+                .get()
+                .unwrap(),
+        );
+        let reference = if by_entry { entry } else { identity };
+        behind_a_wall(&mut app, &reference);
+        assert!(level(&mut app) > 0.0);
+
+        banks.unload(bank).unwrap();
+        assert_eq!(level(&mut app), 0.0);
+        assert!(version.upgrade().is_none(), "nothing retains the material");
+        let audio = app.world.resource::<AudioState>();
+        let issues = audio.room_issues();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert!(
+            issues[0].starts_with(&format!("surface material '{reference}':")),
+            "{issues:?}"
+        );
+    }
+}
+
+#[test]
+fn a_bank_wins_over_the_asset_server_while_it_holds_the_material() {
+    let mut app = offline_app();
+    let thin = material(0.2, 0.0);
+    let served: Handle<AudioSurfaceMaterial> = Handle::new(AssetId::new());
+    served.set_loading();
+    served.set_loaded(material(0.9, 0.1));
+    let reference = served.id().to_string();
+    offer(&mut app, &reference, served.clone());
+    let banks = app.world.resource::<AudioState>().banks().clone();
+    let bank = banks.create("walls").unwrap();
+    banks
+        .insert(
+            bank,
+            "wall",
+            AudioBankAsset::SurfaceMaterial(served.id(), Arc::new(thin.clone())),
+        )
+        .unwrap();
+    behind_a_wall(&mut app, &reference);
+    let direct = direct_level();
+    close(level(&mut app), direct * filter_gain(&thin));
+}
+
+#[test]
+fn a_bank_entry_of_another_kind_is_an_issue() {
+    let mut app = offline_app();
+    let banks = app.world.resource::<AudioState>().banks().clone();
+    let bank = banks.create("clips").unwrap();
+    let clip = loaded(constant_clip(0.5));
+    banks
+        .insert(bank, "clip", AudioBankAsset::try_from(&clip).unwrap())
+        .unwrap();
+    let reference = banks.asset_reference(bank, "clip").unwrap();
+    behind_a_wall(&mut app, &reference);
+    assert_eq!(level(&mut app), 0.0);
+    let audio = app.world.resource::<AudioState>();
+    let issues = audio.room_issues();
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert!(issues[0].contains("type does not match"), "{issues:?}");
 }

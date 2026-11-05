@@ -131,13 +131,14 @@ fn update_rooms(
         })
         .collect();
     if let Some(mut materials) = materials {
+        let banks = audio.banks();
         graph.resolve_walls(&placed_rooms, |reference| {
-            materials.transmission(reference, assets.as_deref())
+            materials.transmission(reference, banks, assets.as_deref())
         });
         for ((room, _), reflective) in placed_rooms.iter().zip(&mut reflective) {
             if let Some(reference) = &room.wall_material {
                 reflective.absorption = materials
-                    .absorption(reference, assets.as_deref())
+                    .absorption(reference, banks, assets.as_deref())
                     .unwrap_or(0.0);
             }
         }
