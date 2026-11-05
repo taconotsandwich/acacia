@@ -3,7 +3,12 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use serde::Serialize;
 
-use crate::{error::CliError, manifest::ProjectManifest, validate_node::cmd_validate_node};
+use crate::{
+    error::CliError,
+    manifest::ProjectManifest,
+    validate_node::cmd_validate_node,
+    watch::{Input, project_inputs, rerun_on_change},
+};
 
 #[derive(Debug, Args)]
 pub struct CheckArgs {
@@ -18,6 +23,9 @@ pub struct CheckArgs {
     /// Return a structured report on stdout.
     #[arg(long)]
     pub json: bool,
+    /// Check again whenever the inputs change, until Ctrl-C.
+    #[arg(long)]
+    pub watch: bool,
     /// DLC catalog to validate against the base catalog.
     #[cfg(feature = "build")]
     #[arg(long, requires = "against", conflicts_with_all = ["path", "path_label"])]
@@ -35,6 +43,9 @@ struct CheckReport {
 }
 
 pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
+    if args.watch {
+        return rerun_on_change(&watched_inputs(&args)?);
+    }
     let mut report = CheckReport::default();
     #[cfg(feature = "build")]
     if let (Some(dlc), Some(base)) = (&args.dlc, &args.against) {
@@ -59,16 +70,35 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
     finish(report, args.json)
 }
 
+fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
+    let file = |path: &Path| Input::File(std::path::absolute(path).unwrap_or_else(|_| path.into()));
+    #[cfg(feature = "build")]
+    if let (Some(dlc), Some(base)) = (&args.dlc, &args.against) {
+        return Ok(vec![file(dlc), file(base)]);
+    }
+    let path = args.path.as_deref().unwrap_or(&args.project);
+    if path == Path::new("-") {
+        return Err(CliError::Other(
+            "--watch needs files to watch, and stdin is not one".to_string(),
+        ));
+    }
+    Ok(if path.is_dir() {
+        project_inputs(path)
+    } else {
+        vec![file(path)]
+    })
+}
+
 fn check_project(root: &Path, report: &mut CheckReport) {
     record(
         report,
         ProjectManifest::load(root).map(|_| ()).map_err(Into::into),
     );
     let assets = root.join("assets");
-    if assets.exists() {
-        if let Err(error) = check_nodes(&assets, report) {
-            report.errors.push(format!("{}: {error}", assets.display()));
-        }
+    if assets.exists()
+        && let Err(error) = check_nodes(&assets, report)
+    {
+        report.errors.push(format!("{}: {error}", assets.display()));
     }
 }
 

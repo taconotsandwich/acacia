@@ -15,16 +15,18 @@ fn dlc_check_requires_both_catalogs_and_excludes_node_inputs() {
     };
     assert_eq!(args.dlc, Some(PathBuf::from("dlc")));
     assert_eq!(args.against, Some(PathBuf::from("base")));
-    assert!(Cli::try_parse_from([
-        "acacia",
-        "check",
-        "world.acacia",
-        "--dlc",
-        "dlc",
-        "--against",
-        "base"
-    ])
-    .is_err());
+    assert!(
+        Cli::try_parse_from([
+            "acacia",
+            "check",
+            "world.acacia",
+            "--dlc",
+            "dlc",
+            "--against",
+            "base"
+        ])
+        .is_err()
+    );
 }
 
 #[test]
@@ -150,6 +152,16 @@ fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
     let cli = Cli::try_parse_from(["acacia", "build", "--profile", "dev"])
         .expect("a plain build still parses");
     assert!(matches!(cli.command, Commands::Build { action: None, .. }));
+}
+
+#[cfg(feature = "run")]
+#[test]
+fn run_watches_on_request_and_never_during_a_smoke_run() {
+    let cli = Cli::try_parse_from(["acacia", "run", "--watch"]).expect("run --watch should parse");
+    assert!(matches!(cli.command, Commands::Run { watch: true, .. }));
+    let cli = Cli::try_parse_from(["acacia", "run"]).expect("run should parse");
+    assert!(matches!(cli.command, Commands::Run { watch: false, .. }));
+    assert!(Cli::try_parse_from(["acacia", "run", "--watch", "--smoke-seconds", "1"]).is_err());
 }
 
 #[cfg(feature = "import")]

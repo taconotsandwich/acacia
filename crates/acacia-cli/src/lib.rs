@@ -10,6 +10,7 @@ pub mod pkg;
 #[cfg(feature = "test")]
 pub mod project_test;
 pub mod validate_node;
+pub mod watch;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

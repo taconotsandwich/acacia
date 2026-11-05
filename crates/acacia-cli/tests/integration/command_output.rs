@@ -117,10 +117,12 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["checked"], 1);
-    assert!(report["errors"][0]
-        .as_str()
-        .unwrap()
-        .contains("acacia.toml"));
+    assert!(
+        report["errors"][0]
+            .as_str()
+            .unwrap()
+            .contains("acacia.toml")
+    );
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
@@ -173,4 +175,65 @@ fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
         &|| false,
     )
     .unwrap_or_else(|error| panic!("{error}"))
+}
+
+#[cfg(unix)]
+#[test]
+fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
+    use std::os::unix::process::CommandExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'watched'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    fs::create_dir(project.join("assets")).unwrap();
+    let log = project.join("watch.log");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .current_dir(project)
+        .args(["check", "--watch"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(fs::File::create(&log).unwrap())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let checks = || {
+        fs::read_to_string(&log)
+            .unwrap()
+            .matches("checked ")
+            .count()
+    };
+    let eventually = |what: &str, done: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !done() {
+            assert!(
+                Instant::now() < deadline,
+                "{what}: {}",
+                fs::read_to_string(&log).unwrap()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    eventually("the first check never ran", &|| checks() == 1);
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'renamed'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    eventually("a saved manifest did not check again", &|| checks() == 2);
+
+    // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
+    assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "Ctrl-C did not stop the watch");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(status.success(), "{status}");
 }

@@ -1,0 +1,171 @@
+//! `--watch`: run a command again whenever what it reads changes.
+//!
+//! The command runs as a child of this process, exactly as typed but for the flag,
+//! so a watched run is the same pipeline as any other. A command still running
+//! when its inputs change, such as a launched game, is stopped first.
+
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use acacia_fs::watch::{
+    EventWatcher,
+    notify::{self, EventKind, RecursiveMode, event::ModifyKind},
+};
+use acacia_process_supervisor::{ProcessContainment, child_has_exited};
+
+use crate::error::CliError;
+
+/// How long files must hold still before they count as changed, so that a save
+/// touching many files runs the command once.
+const QUIET: Duration = Duration::from_millis(300);
+
+const POLL: Duration = Duration::from_millis(50);
+
+/// What a command reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Input {
+    File(PathBuf),
+    Tree(PathBuf),
+}
+
+impl Input {
+    /// Editors save by replacing a file, which ends a watch on the file itself, so
+    /// a file is watched through its directory.
+    fn watched(&self) -> Option<(&Path, RecursiveMode)> {
+        match self {
+            Self::File(path) => path
+                .parent()
+                .map(|parent| (parent, RecursiveMode::NonRecursive)),
+            Self::Tree(path) => Some((path, RecursiveMode::Recursive)),
+        }
+    }
+
+    fn covers(&self, path: &Path) -> bool {
+        match self {
+            Self::File(file) => path == file,
+            Self::Tree(tree) => path.strip_prefix(tree).is_ok_and(|inside| {
+                !inside
+                    .components()
+                    .any(|part| is_generated(part.as_os_str()))
+            }),
+        }
+    }
+}
+
+/// Hidden files and the output tools leave beside the sources, which a build
+/// writes itself and which would otherwise run it again forever.
+fn is_generated(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_some_and(|name| {
+        name.starts_with('.') || matches!(name, "bin" | "obj" | "target" | "caches")
+    })
+}
+
+/// What a command working on the project at `project` reads.
+pub fn project_inputs(project: &Path) -> Vec<Input> {
+    let project = std::path::absolute(project).unwrap_or_else(|_| project.to_owned());
+    let mut inputs = vec![Input::File(project.join("acacia.toml"))];
+    inputs.extend(
+        ["assets", "ProjectSettings"]
+            .map(|tree| project.join(tree))
+            .into_iter()
+            .filter(|tree| tree.is_dir())
+            .map(Input::Tree),
+    );
+    inputs
+}
+
+/// Run this process's own command line, less `--watch`, until Ctrl-C, again each
+/// time an input changes.
+pub fn rerun_on_change(inputs: &[Input]) -> Result<(), CliError> {
+    let program = std::env::current_exe()?;
+    let arguments: Vec<_> = std::env::args_os()
+        .skip(1)
+        .filter(|argument| argument != "--watch")
+        .collect();
+    let stop = Arc::new(AtomicBool::new(false));
+    let handler = stop.clone();
+    ctrlc::set_handler(move || handler.store(true, Ordering::SeqCst))
+        .map_err(|error| CliError::Other(format!("cannot handle Ctrl-C: {error}")))?;
+    run_until_stopped(
+        || {
+            let mut command = Command::new(&program);
+            command.args(&arguments);
+            command
+        },
+        inputs,
+        &stop,
+    )
+}
+
+fn run_until_stopped(
+    command: impl Fn() -> Command,
+    inputs: &[Input],
+    stop: &AtomicBool,
+) -> Result<(), CliError> {
+    let watch_error =
+        |error: notify::Error| CliError::Other(format!("cannot watch files: {error}"));
+    let mut watcher = EventWatcher::new(QUIET).map_err(watch_error)?;
+    for (path, mode) in inputs.iter().filter_map(Input::watched) {
+        watcher.watch(path, mode).map_err(watch_error)?;
+    }
+    loop {
+        // In a group of its own, so stopping it stops whatever it launched. It
+        // has no terminal to read from there.
+        let mut command = command();
+        let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::null()))
+            .map_err(|error| CliError::Other(error.to_string()))?;
+        let mut running = true;
+        let changed = loop {
+            if stop.load(Ordering::SeqCst) {
+                break None;
+            }
+            if let Some(path) = changed_input(&watcher, inputs) {
+                break Some(path);
+            }
+            if running && child_has_exited(&mut child)? {
+                running = false;
+                eprintln!("watching for changes; press Ctrl-C to stop");
+            }
+            std::thread::sleep(POLL);
+        };
+        if !containment.is_empty()? {
+            containment.terminate()?;
+        }
+        if running {
+            child.wait()?;
+        }
+        let Some(path) = changed else {
+            return Ok(());
+        };
+        eprintln!("{} changed; running again", path.display());
+    }
+}
+
+/// The first input to have changed since the last look. Reading a file is an
+/// event too, and the command reads them all, so only writes count.
+fn changed_input(watcher: &EventWatcher, inputs: &[Input]) -> Option<PathBuf> {
+    watcher
+        .drain()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|event| {
+            matches!(
+                event.kind,
+                EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(_)
+            ) && !matches!(event.kind, EventKind::Modify(ModifyKind::Metadata(_)))
+        })
+        .flat_map(|event| event.event.paths)
+        .find(|path| inputs.iter().any(|input| input.covers(path)))
+}
+
+#[cfg(test)]
+#[path = "tests/watch/mod.rs"]
+mod tests;

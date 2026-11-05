@@ -789,6 +789,7 @@ dependencies = [
  "acacia-editor-cli",
  "acacia-engine-identity",
  "acacia-file-lock",
+ "acacia-fs",
  "acacia-gpu-test-support",
  "acacia-import-cli",
  "acacia-light3d",

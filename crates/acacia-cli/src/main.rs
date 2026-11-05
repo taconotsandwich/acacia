@@ -142,6 +142,10 @@ enum Commands {
         /// Serve a Web target without opening the default browser.
         #[arg(long, default_value_t = false)]
         no_open: bool,
+
+        /// Build and launch again whenever the project changes, until Ctrl-C.
+        #[arg(long, conflicts_with = "smoke_seconds")]
+        watch: bool,
     },
 
     /// Create a new Acacia project.
@@ -472,6 +476,14 @@ fn main() {
 
         #[cfg(feature = "run")]
         Commands::Run {
+            watch: true,
+            project,
+            ..
+        } => acacia_cli::watch::rerun_on_change(&acacia_cli::watch::project_inputs(&project)),
+
+        #[cfg(feature = "run")]
+        Commands::Run {
+            watch: false,
             project,
             profile,
             target,
