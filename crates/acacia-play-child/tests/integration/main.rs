@@ -190,6 +190,44 @@ fn managed_and_native_scripts_run_in_one_session() {
         std::fs::create_dir_all(&image).unwrap();
         std::os::unix::fs::symlink(target, image.join("target")).unwrap();
     }
+    // The crate holding a Rust script also exports a C function for the C# script.
+    // What the function returns depends on the plugin's `load` having run.
+    let first_crate = root.join("script_first");
+    let cargo = std::fs::read_to_string(first_crate.join("Cargo.toml")).unwrap();
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    std::fs::write(
+        first_crate.join("Cargo.toml"),
+        format!(
+            "{cargo}acacia-dylib = {{ path = {:?} }}\n",
+            engine.join("acacia-dylib").to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        first_crate.join("src/lib.rs"),
+        format!(
+            "{}{}",
+            script_source(2),
+            r#"
+static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn on_load(_host: &acacia_dylib::PluginHost) -> Result<(), String> {
+    LOADED.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn script_first_delta() -> f32 {
+    if LOADED.load(std::sync::atomic::Ordering::Relaxed) { 0.5 } else { 0.0 }
+}
+acacia_dylib::export_plugin! {
+    name: "script_first",
+    version: "0.0.0",
+    exports: [script_first_delta],
+    load: on_load,
+}
+"#
+        ),
+    )
+    .unwrap();
     let manifest_path = root.join("acacia.toml");
     let manifest = std::fs::read_to_string(&manifest_path).unwrap().replace(
         "enabled = [\"acacia-script-rs\"]",
@@ -200,11 +238,17 @@ fn managed_and_native_scripts_run_in_one_session() {
     std::fs::write(
         root.join("assets/scripts/csharp/ManagedMover.cs"),
         r#"
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Acacia.Engine;
 public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
+    [LibraryImport("first")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float script_first_delta();
+
     public void Update() {
         var p = Transform3D.LocalPosition;
-        p.X += 0.5f;
+        p.X += script_first_delta();
         Transform3D.LocalPosition = p;
     }
 }
@@ -233,7 +277,18 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
         .iter()
         .find(|node| node.name.as_ref() == "First")
         .unwrap();
-    assert!((first.transform_3d.as_ref().unwrap().position[0] - 0.5).abs() < 1e-5);
+    assert!(
+        (first.transform_3d.as_ref().unwrap().position[0] - 0.5).abs() < 1e-5,
+        "C# must reach the loaded C export of the crate linked into this image"
+    );
+
+    // Only C# reloads here, so the Rust scripts' process and state stay as they are.
+    let reload = backend.reload_scripts(&root).unwrap();
+    assert!(
+        !reload.message.contains("Restarted"),
+        "a project having Rust scripts must not turn a C# reload into a restart: {}",
+        reload.message
+    );
     backend.step(1).unwrap();
     assert!(
         !has(&backend, "First"),
