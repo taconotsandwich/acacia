@@ -33,6 +33,7 @@ pub struct MasterConfig {
     pub volume_db: f32,
     pub effects: Vec<DspEffectConfig>,
     /// The bus's HDR window, in force from the first sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hdr: Option<HdrConfig>,
 }
 
@@ -47,6 +48,7 @@ pub struct BusConfig {
     pub effects: Vec<DspEffectConfig>,
     pub sidechain: Option<SidechainConfig>,
     /// The bus's HDR window, in force from the first sample.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hdr: Option<HdrConfig>,
 }
 
