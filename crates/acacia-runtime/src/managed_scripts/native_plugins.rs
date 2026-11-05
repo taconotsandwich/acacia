@@ -4,6 +4,7 @@ use acacia_app::App;
 /// Tell C#'s import resolver about the plugins already loaded, and any to come.
 #[cfg(all(
     not(target_arch = "wasm32"),
+    feature = "scripting",
     any(feature = "native-plugin-dylib", feature = "native-plugin-embedded")
 ))]
 pub(super) fn connect_coreclr_plugin_imports(
