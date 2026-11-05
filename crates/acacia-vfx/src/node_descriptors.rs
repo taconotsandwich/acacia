@@ -22,14 +22,16 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
 macro_rules! enum_field {
-    ($name:expr, $display_name:expr, $variants:expr $(,)?) => {
+    ($name:expr_2021, $display_name:expr_2021, $variants:expr_2021 $(,)?) => {
         field(
             $name,
             $display_name,
-            desc::enum_field_type!($variants
-                .iter()
-                .map(|variant| variant.to_string())
-                .collect()),
+            desc::enum_field_type!(
+                $variants
+                    .iter()
+                    .map(|variant| variant.to_string())
+                    .collect()
+            ),
         )
     };
 }

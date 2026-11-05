@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::backend::Av1Backend;
-use super::decoder::{color_primaries, transfer_function, Av1Decoder};
+use super::decoder::{Av1Decoder, color_primaries, transfer_function};
 use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{
     BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported,

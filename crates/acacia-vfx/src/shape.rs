@@ -7,7 +7,7 @@
 //! backends pick the triangle and the barycentric point from the same hashed
 //! draws, so a particle lands on the same spot on either.
 
-use std::collections::{hash_map::Entry, HashMap};
+use std::collections::{HashMap, hash_map::Entry};
 
 use acacia_core::{AssetId, Resource};
 use acacia_loader::{AssetServer, HandleState};

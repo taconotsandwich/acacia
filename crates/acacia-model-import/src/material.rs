@@ -14,7 +14,7 @@
 
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
-use toml_edit::{value, Array, DocumentMut, InlineTable};
+use toml_edit::{Array, DocumentMut, InlineTable, value};
 
 use crate::document::{
     MaterialCore, MaterialPipeline, MaterialSamplers, MaterialTextures, ModelMaterial,

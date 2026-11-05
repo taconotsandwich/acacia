@@ -1,22 +1,22 @@
 use super::*;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use acacia_asset::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput,
-    ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_bytes,
 };
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_loader::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
-    emit_model, MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial,
-    PassthroughEncoder,
+    MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial,
+    PassthroughEncoder, emit_model,
 };
 use acacia_render3d::MaterialId;
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
-use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::subscriber::{DefaultGuard, set_default};
 use tracing::{Event, Subscriber};
-use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
+use tracing_subscriber::layer::{Context, SubscriberExt};
 
 /// A catalog holding the single material sub-asset under test.
 struct SingleEntryCatalog {
@@ -273,9 +273,11 @@ fn an_unclaimed_material_catalog_type_name_is_reported_once() {
     }
     drop(guard);
 
-    assert!(!world
-        .resource::<MaterialStore>()
-        .contains(MaterialId(material_id)));
+    assert!(
+        !world
+            .resource::<MaterialStore>()
+            .contains(MaterialId(material_id))
+    );
     let warnings = capture.events.lock().unwrap().clone();
     assert_eq!(warnings.len(), 1, "{warnings:?}");
     assert!(

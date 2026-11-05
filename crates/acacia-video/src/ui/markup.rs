@@ -1,5 +1,5 @@
 use crate::instance::VideoSurfaceId;
-use crate::presentation::{parse_alignment, VideoFit};
+use crate::presentation::{VideoFit, parse_alignment};
 use acacia_ui::{UiExtensionElement, UiExtensionElements};
 
 pub(super) fn surface_id(

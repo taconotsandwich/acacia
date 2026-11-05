@@ -1,7 +1,7 @@
 //! An authored 3D renderer drawing with the rendering path it names.
 
-use acacia_render::config::apply_authored_pipeline;
 use acacia_render::RenderPipeline;
+use acacia_render::config::apply_authored_pipeline;
 
 use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
 

@@ -12,7 +12,7 @@ use crate::audio_settings::VideoAudioSettings;
 use crate::audio_stream::AudioDecodeStream;
 use crate::clip::VideoClip;
 use crate::decode::VideoError;
-use crate::session::{PlaybackSession, PlaybackState, MIN_PLAYBACK_SPEED};
+use crate::session::{MIN_PLAYBACK_SPEED, PlaybackSession, PlaybackState};
 
 pub(crate) fn route_audio_and_master(
     session: &mut PlaybackSession,

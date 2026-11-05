@@ -2,7 +2,7 @@
 
 use acacia_core::{AssetId, Resource};
 
-use super::{burley_radius, DiffusionProfile};
+use super::{DiffusionProfile, burley_radius};
 
 /// Slots in a [`DiffusionProfileTable`]. A G-buffer pixel carries its slot
 /// in 4 bits, and slot 0 stands for no profile.

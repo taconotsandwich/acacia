@@ -80,9 +80,11 @@ fn duration_payload_offset(bytes: &[u8]) -> usize {
 fn loader_rejects_unknown_and_legacy_avid_data() {
     let loader = VideoClipLoader;
     let mut context = LoadContext::new(AssetId::new());
-    assert!(loader
-        .load(b"definitely not a video", &mut context)
-        .is_err());
+    assert!(
+        loader
+            .load(b"definitely not a video", &mut context)
+            .is_err()
+    );
 
     let mut context = LoadContext::new(AssetId::new());
     assert!(loader.load(b"AVID\x01\0\0\0legacy", &mut context).is_err());

@@ -9,7 +9,7 @@ use acacia_graph_view::{
 use acacia_loader::AssetServer;
 use acacia_ui::{UICanvas, UiActionKind, UiActionPayloadData, UiActionStream, UiDocumentStore};
 
-use crate::{project_graph_view, register_graph_view_descriptor, GraphViewUi};
+use crate::{GraphViewUi, project_graph_view, register_graph_view_descriptor};
 
 const MIN_ZOOM: f32 = 0.05;
 const MAX_ZOOM: f32 = 32.0;

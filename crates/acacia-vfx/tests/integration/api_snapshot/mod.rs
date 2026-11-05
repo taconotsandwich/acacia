@@ -16,7 +16,7 @@ use std::path::Path;
 
 use syn::{Attribute, Fields, ImplItem, Item, ItemImpl, ItemUse, Type, TypeInfer, Visibility};
 
-use crate_walk::{item_name, use_leaves, Crate, ModulePath, Resolved};
+use crate_walk::{Crate, ModulePath, Resolved, item_name, use_leaves};
 
 #[test]
 fn the_public_api_matches_its_snapshot() {

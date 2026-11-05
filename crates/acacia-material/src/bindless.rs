@@ -26,7 +26,7 @@
 use std::collections::HashMap;
 
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, TextureStore, BINDLESS_TEXTURE_ARRAY_SIZE};
+use acacia_gpu::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, TextureStore};
 
 /// Material group index, shared by per-draw and bindless pipeline variants.
 pub const BINDLESS_GROUP: u32 = 3;

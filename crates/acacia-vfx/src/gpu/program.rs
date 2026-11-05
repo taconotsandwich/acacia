@@ -14,7 +14,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3, Vec4};
 
 use crate::compiled::{
-    CompiledColor, CompiledEffect, CompiledShape, CompiledValue, Op, ShapeForm, LUT_WIDTH,
+    CompiledColor, CompiledEffect, CompiledShape, CompiledValue, LUT_WIDTH, Op, ShapeForm,
 };
 use crate::effect::{EmitFrom, SortMode};
 use crate::value::ValueType;
@@ -605,11 +605,7 @@ impl GpuProgram {
 }
 
 fn local_flag(local: bool) -> u32 {
-    if local {
-        OP_LOCAL
-    } else {
-        0
-    }
+    if local { OP_LOCAL } else { 0 }
 }
 
 /// The effect's curve rows as `Rgba32Float` texels, `LUT_WIDTH` per row (one

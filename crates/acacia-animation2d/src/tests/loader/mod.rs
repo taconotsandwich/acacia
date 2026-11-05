@@ -173,9 +173,11 @@ fn animation_clip2d_loader_rejects_nonfinite_authored_repeat_duration() {
     let error = AnimationClipLoader2D
         .load(&payload, &mut ctx)
         .expect_err("nonfinite authored repeat duration must fail");
-    assert!(error
-        .to_string()
-        .contains("playback duration must be finite"));
+    assert!(
+        error
+            .to_string()
+            .contains("playback duration must be finite")
+    );
 }
 
 #[test]

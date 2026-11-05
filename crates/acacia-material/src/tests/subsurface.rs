@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_gpu::{BindGroupHandle, BufferHandle};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
-use acacia_render3d::{gpu_mesh::GpuMesh, MaterialId};
+use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
 use crate::material::MaterialPassMask;

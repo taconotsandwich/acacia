@@ -8,20 +8,21 @@
 use acacia_core::AssetRef;
 use acacia_loader::Handle;
 use acacia_vfx::{
-    decode_effect, validate_effect, validate_effect_for, BlendMode, Burst, Capability,
-    CollisionConfig, CollisionMode, ColorModifier, CullingConfig, Curve, CurveKey, DecodedEffect,
-    Diagnostic, DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom,
-    EmitParams, EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier,
-    Gradient, GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp,
+    BlendMode, Burst, CAPABILITIES, CURRENT_SCHEMA, Capability, CollisionConfig, CollisionMode,
+    ColorModifier, CullingConfig, Curve, CurveKey, DEFAULT_CPU_BUDGET_BYTES,
+    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, DecodedEffect, Diagnostic,
+    DragModifier, EffectDecodeError, EffectReport, EmissionConfig, EmitFrom, EmitParams,
+    EmitterShapeDesc, EmitterState, EventConfig, FinishedAction, ForceModifier, Gradient,
+    GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues, Lerp,
     LifecycleConfig, LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
-    ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue, Particle,
-    ParticleBackend, ParticleCollisionEvent, ParticleColor, ParticleDeathEvent, ParticleDimension,
-    ParticleEffect, ParticleSystemFinishedEvent, ParticleValue, RandomMode, RenderConfig,
-    RenderMode, RotationModifier, SeedMode, Severity, ShapeOptions, SimulationSpace, SizeModifier,
-    SortMode, StopBehavior, StretchConfig, SubEmitterDesc, SubEmitterEventDesc,
-    TextureSheetModifier, TrailConfig, ValidationTarget, ValueType, VelocityModifier, VfxBudget,
-    VfxPlugin, VfxRenderPlugin, CAPABILITIES, CURRENT_SCHEMA, DEFAULT_CPU_BUDGET_BYTES,
-    DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, PARTICLE_SIMULATE_SET,
+    PARTICLE_SIMULATE_SET, ParameterDecl, ParameterId, ParameterKind, ParameterOverrides,
+    ParameterValue, Particle, ParticleBackend, ParticleCollisionEvent, ParticleColor,
+    ParticleDeathEvent, ParticleDimension, ParticleEffect, ParticleSystemFinishedEvent,
+    ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, SeedMode, Severity,
+    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StopBehavior, StretchConfig,
+    SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget,
+    ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect,
+    validate_effect, validate_effect_for,
 };
 #[cfg(feature = "particles2d")]
 use acacia_vfx::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};

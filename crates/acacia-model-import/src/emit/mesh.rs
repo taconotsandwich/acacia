@@ -1,4 +1,4 @@
-use super::{generate_tangents, BoundingBox, Mesh, ModelMesh, VertexFormat};
+use super::{BoundingBox, Mesh, ModelMesh, VertexFormat, generate_tangents};
 
 pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
     let uvs = mesh.uv_sets.first().cloned().unwrap_or_default();

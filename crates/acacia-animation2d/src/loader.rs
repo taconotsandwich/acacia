@@ -8,16 +8,16 @@
 //! importer pipeline.
 
 use acacia_core::AssetId;
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{
-    playback_cycle_duration, playback_repeat_duration, AnimationClip2D, StoredAnimationClip2D,
-};
 use crate::PlaybackDirection;
+use crate::clip::{
+    AnimationClip2D, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
+};
 
 const LEGACY_ANIMATION_CLIP_2D_SCHEMA: u32 = 1;
 

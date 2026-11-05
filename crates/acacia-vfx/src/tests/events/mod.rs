@@ -51,16 +51,20 @@ fn collision_config_fills_defaults_for_omitted_fields() {
 
 #[test]
 fn event_config_any_reports_enabled_events() {
-    assert!(EventConfig {
-        death: true,
-        ..Default::default()
-    }
-    .any());
-    assert!(EventConfig {
-        collision: true,
-        ..Default::default()
-    }
-    .any());
+    assert!(
+        EventConfig {
+            death: true,
+            ..Default::default()
+        }
+        .any()
+    );
+    assert!(
+        EventConfig {
+            collision: true,
+            ..Default::default()
+        }
+        .any()
+    );
 }
 
 #[test]

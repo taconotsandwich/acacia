@@ -8,9 +8,9 @@
 
 use std::sync::Arc;
 
-use acacia_audio::StreamingVoiceProducer;
 #[cfg(test)]
 use acacia_audio::STREAMING_VOICE_LATENCY_MS;
+use acacia_audio::StreamingVoiceProducer;
 
 use super::container::Demuxer;
 use crate::decode::{InterruptFlag, VideoError};

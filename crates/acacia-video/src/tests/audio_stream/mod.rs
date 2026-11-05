@@ -3,15 +3,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommand, AudioConfig, BusId, Fade, RenderLimits, VoiceId, VoiceStart,
-    STREAMING_VOICE_LATENCY_MS,
+    AudioCommand, AudioConfig, BusId, Fade, RenderLimits, STREAMING_VOICE_LATENCY_MS, VoiceId,
+    VoiceStart,
 };
 
-use super::{supported_stream_channels, AudioDecodeStream, WorkerEvent};
-use crate::decode::opus::{
-    pcm_working_set_bytes, OpusStreamDecoder, MAX_FRAME_SAMPLES, OUTPUT_SAMPLE_RATE,
-};
+use super::{AudioDecodeStream, WorkerEvent, supported_stream_channels};
 use crate::decode::InterruptFlag;
+use crate::decode::opus::{
+    MAX_FRAME_SAMPLES, OUTPUT_SAMPLE_RATE, OpusStreamDecoder, pcm_working_set_bytes,
+};
 use crate::{VideoClip, VideoError};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/contracts/tiny_av1_opus.webm");
@@ -183,9 +183,11 @@ fn end_of_stream_finishes_the_seek_generation_in_its_final_render() {
         OUTPUT_SAMPLE_RATE,
     );
 
-    assert!(output[remaining_frames..]
-        .iter()
-        .all(|sample| *sample == 0.0));
+    assert!(
+        output[remaining_frames..]
+            .iter()
+            .all(|sample| *sample == 0.0)
+    );
     assert!(!mixer.active_voices.contains_key(&voice_id));
     assert_eq!(mixer.drain_reclaims(), 1);
     assert!(!stream.is_active());

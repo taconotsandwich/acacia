@@ -147,7 +147,7 @@ fn lighting_depth_test_keeps_to_drawn_surfaces() {
 
 #[test]
 fn render_flags_invalidate_the_uniform_signature() {
-    use crate::material::{PbrTextureBindings, ResolvedTextureBinding, MATERIAL_FLAG_CLEARCOAT};
+    use crate::material::{MATERIAL_FLAG_CLEARCOAT, PbrTextureBindings, ResolvedTextureBinding};
     let binding = ResolvedTextureBinding {
         texture: unsafe { TextureHandle::from_bits(1) },
         sampler: unsafe { SamplerHandle::from_bits(1) },
@@ -261,11 +261,11 @@ fn grouped_parameters_keep_defaults_and_follow_the_renderer_path() {
 
 #[test]
 fn the_g_buffer_holds_one_slab_lobe_and_more_go_forward() {
+    use crate::ShadingPath;
     use crate::material::{
         MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
         MATERIAL_FLAG_SPECULAR,
     };
-    use crate::ShadingPath;
     let path = |lobe_flags| {
         PbrMaterial {
             lobe_flags,

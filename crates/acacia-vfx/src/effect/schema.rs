@@ -53,7 +53,10 @@ impl fmt::Display for EffectDecodeError {
         match self {
             Self::NotATable => f.write_str("a particle effect document must be a table"),
             Self::InvalidSchema(found) => {
-                write!(f, "particle effect `schema` must be a whole number, found {found}")
+                write!(
+                    f,
+                    "particle effect `schema` must be a whole number, found {found}"
+                )
             }
             Self::UnsupportedSchema { found } => write!(
                 f,

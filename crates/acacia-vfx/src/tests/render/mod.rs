@@ -388,12 +388,14 @@ fn texture_upload_no_op_without_gpu() {
 fn feature_ids_and_slots() {
     let f = VfxBillboardFeature::new();
     assert_eq!(f.id(), "acacia::vfx_billboard");
-    assert!(f
-        .produces()
-        .contains(&PipelineSlot::Color(VFX_COLOR_TARGET.to_string())));
-    assert!(f
-        .produces()
-        .contains(&PipelineSlot::Depth(VFX_OUTPUT_DEPTH_TARGET.to_string())));
+    assert!(
+        f.produces()
+            .contains(&PipelineSlot::Color(VFX_COLOR_TARGET.to_string()))
+    );
+    assert!(
+        f.produces()
+            .contains(&PipelineSlot::Depth(VFX_OUTPUT_DEPTH_TARGET.to_string()))
+    );
 }
 
 #[test]
@@ -415,13 +417,15 @@ fn feature_with_target_overrides_color_slot() {
     // The 3D/HDR path opts into the material tonemap chain via with_target.
     let f = VfxBillboardFeature::with_target(VFX_HDR_COLOR_TARGET);
     assert_eq!(f.target(), "hdr");
-    assert!(f
-        .produces()
-        .contains(&PipelineSlot::Color(VFX_HDR_COLOR_TARGET.to_string())));
+    assert!(
+        f.produces()
+            .contains(&PipelineSlot::Color(VFX_HDR_COLOR_TARGET.to_string()))
+    );
     // The feature ensures depth exists regardless of its color target.
-    assert!(f
-        .produces()
-        .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string())));
+    assert!(
+        f.produces()
+            .contains(&PipelineSlot::Depth(VFX_DEPTH_TARGET.to_string()))
+    );
 }
 
 #[test]

@@ -29,7 +29,7 @@ pub use modifiers::{
     SizeModifier, TextureSheetModifier, VelocityModifier,
 };
 pub use render::{BlendMode, RenderConfig, RenderMode, SortMode, StretchConfig, TrailConfig};
-pub use schema::{decode_effect, DecodedEffect, EffectDecodeError, CURRENT_SCHEMA};
+pub use schema::{CURRENT_SCHEMA, DecodedEffect, EffectDecodeError, decode_effect};
 pub use shape::{EmitFrom, EmitterShapeDesc, MeshRef, ShapeOptions};
 
 /// The parent-particle event that releases a sub-emitter's particles.

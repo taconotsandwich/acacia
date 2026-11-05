@@ -14,8 +14,8 @@ use acacia_shader::Shader;
 use crate::{MaterialInstance, MaterialShader};
 
 pub use gpu::{
-    prepare_authored_material_gpu, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
-    AuthoredMaterialPipelines,
+    AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialPipelines,
+    prepare_authored_material_gpu,
 };
 use overrides::AuthoredMaterialOverrideValue;
 pub use overrides::{

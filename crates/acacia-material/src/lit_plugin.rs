@@ -3,16 +3,16 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    luminous_intensity, AtmosphereLight, CloudShadowSun, DirectionalLight3D, DiscLight,
-    PointLight3D, RectLight, ShadowState, SpotLight3D, CLOUD_SHADOW_COOKIE_SLOT,
+    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight,
+    PointLight3D, RectLight, ShadowState, SpotLight3D, luminous_intensity,
 };
 use acacia_render::RenderPipeline;
 use glam::{Vec2, Vec3};
 
-use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
+use crate::gpu_driven_lit::{GpuDrivenLitConfig, LitGpuCullFeature, build_gpu_driven_lit_batches};
 use crate::light_buffer::{
-    GpuLight3D, LightBuffer3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS,
-    LIGHT_PARAM_NONE, MAX_LIGHTS_3D,
+    GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE,
+    LightBuffer3D, MAX_LIGHTS_3D,
 };
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads

@@ -571,10 +571,12 @@ fn seeking_past_the_picture_before_anything_decoded_shows_nothing() {
     let duration = clip.duration;
     let mut stream = StreamState::for_clip(clip, &budget()).expect("stream opens");
 
-    assert!(stream
-        .frame_at_blocking(duration)
-        .expect("decode")
-        .is_none());
+    assert!(
+        stream
+            .frame_at_blocking(duration)
+            .expect("decode")
+            .is_none()
+    );
 }
 
 /// The budget is a bound, not an intention: a world that has opened its share

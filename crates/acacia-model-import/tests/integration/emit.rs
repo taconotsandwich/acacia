@@ -15,15 +15,15 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
-    emit_model, CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
+    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack,
     ModelBoneTransform, ModelCamera, ModelDocument, ModelImportSettings, ModelInfluence,
     ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh, ModelMorph, ModelNode,
     ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, PassthroughEncoder,
-    TextureBinding, TextureSource,
+    TextureBinding, TextureSource, emit_model,
 };
 use acacia_node::{
-    binary::read_binary, expand_all_instances, NodeData, NodeDimension, NodeError, NodeFile,
-    NodeHeader, NodeInstanceResolver, NodeSettings, TransformData3D,
+    NodeData, NodeDimension, NodeError, NodeFile, NodeHeader, NodeInstanceResolver, NodeSettings,
+    TransformData3D, binary::read_binary, expand_all_instances,
 };
 use glam::{Mat4, Quat, Vec3};
 use mesh_fixtures::grid;
@@ -418,9 +418,11 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
     // The base mesh outputs list their LOD ids as dependencies.
     let mesh0_out = &result.outputs[0];
     assert_eq!(mesh0_out.asset_id, mesh0_base);
-    assert!(mesh0_out
-        .dependencies
-        .contains(&AssetId::subasset(asset_id, "lod/0.acaciadata")));
+    assert!(
+        mesh0_out
+            .dependencies
+            .contains(&AssetId::subasset(asset_id, "lod/0.acaciadata"))
+    );
 }
 
 #[test]
@@ -503,31 +505,40 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     let root = &file.nodes[0];
     assert_eq!(root.parent, None);
     assert_eq!(&*root.name, "Hero");
-    assert!(file.nodes[1..]
-        .iter()
-        .all(|node| node.parent == Some(root.id)));
+    assert!(
+        file.nodes[1..]
+            .iter()
+            .all(|node| node.parent == Some(root.id))
+    );
 
     let component_id = |key: &str| DescriptorKey::new(key).unwrap().descriptor_id().to_string();
-    assert!(root
-        .components
-        .contains_key(&component_id("acacia.animation.Animator3D")));
-    assert!(root
-        .components
-        .contains_key(&component_id("acacia.animation.PoseOutput")));
-    assert!(root
-        .components
-        .contains_key(&component_id("acacia.animation.SkeletonRef")));
+    assert!(
+        root.components
+            .contains_key(&component_id("acacia.animation.Animator3D"))
+    );
+    assert!(
+        root.components
+            .contains_key(&component_id("acacia.animation.PoseOutput"))
+    );
+    assert!(
+        root.components
+            .contains_key(&component_id("acacia.animation.SkeletonRef"))
+    );
     let mesh_a = file
         .nodes
         .iter()
         .find(|node| &*node.name == "MeshA")
         .unwrap();
-    assert!(mesh_a
-        .components
-        .contains_key(&component_id("acacia.animation.TransformAnimationTarget3D")));
-    assert!(!mesh_a
-        .components
-        .contains_key(&component_id("acacia.animation.Animator3D")));
+    assert!(
+        mesh_a
+            .components
+            .contains_key(&component_id("acacia.animation.TransformAnimationTarget3D"))
+    );
+    assert!(
+        !mesh_a
+            .components
+            .contains_key(&component_id("acacia.animation.Animator3D"))
+    );
 
     // The generated node references its mesh, material, skeleton, skin, and
     // morph assets (collected by the emitter as node dependencies). It does not

@@ -17,12 +17,12 @@ use acacia_render3d::{
 };
 use glam::{Mat4, Vec3};
 
+use crate::MaterialPassPhase;
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
     MaterialStore,
 };
 use crate::sort_key::SortKey;
-use crate::MaterialPassPhase;
 
 mod lists;
 mod material_bind_groups;
@@ -32,10 +32,10 @@ mod model_bind_groups;
 pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub(crate) use material_texture_upload::image_wgpu_format;
-pub use material_texture_upload::{upload_image_texture, UploadColorSpace};
+pub use material_texture_upload::{UploadColorSpace, upload_image_texture};
 pub use model_bind_groups::{
-    create_model_bind_group, create_model_bind_group_layout, ModelBindGroupStore,
-    ModelBindGroupUpdateResources,
+    ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group,
+    create_model_bind_group_layout,
 };
 
 /// A single draw command.

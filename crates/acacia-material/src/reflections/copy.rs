@@ -1,4 +1,4 @@
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// The one reflection image-copy pipeline, shared by face capture and atlas copies.

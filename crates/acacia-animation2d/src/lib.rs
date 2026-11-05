@@ -26,10 +26,10 @@ pub mod node_descriptors;
 pub mod plugin;
 
 #[cfg(feature = "render")]
-pub use animator::{animator2d_tick_system, Animator2D};
+pub use animator::{Animator2D, animator2d_tick_system};
 pub use clip::{
-    playback_cycle_duration, playback_frame_at, playback_repeat_duration, AnimationClip2D,
-    PlaybackDirection, StoredAnimationClip2D,
+    AnimationClip2D, PlaybackDirection, StoredAnimationClip2D, playback_cycle_duration,
+    playback_frame_at, playback_repeat_duration,
 };
 #[cfg(feature = "render")]
 pub use loader::AnimationClipLoader2D;
@@ -37,6 +37,6 @@ pub use loader::AnimationClipLoader2D;
 pub use node_descriptors::register_animator2d_descriptor;
 #[cfg(feature = "render")]
 pub use plugin::{
-    animator2d_effective_sprite, register_animator2d_effective_sprite, AnimationPlugin2D,
-    ANIMATOR2D_OVERRIDE_ID,
+    ANIMATOR2D_OVERRIDE_ID, AnimationPlugin2D, animator2d_effective_sprite,
+    register_animator2d_effective_sprite,
 };

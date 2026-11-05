@@ -28,20 +28,20 @@ use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
 #[cfg(all(feature = "particles3d", feature = "physics-3d"))]
-use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
 use acacia_physics3d::PhysicsWorld3D;
+#[cfg(all(feature = "particles3d", feature = "physics-3d"))]
+use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 #[cfg(feature = "particles2d")]
-use acacia_render2d::{viewport_rect, Camera2D, PixelsPerUnit, Rect2, ScreenSize};
+use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, ScreenSize, viewport_rect};
 #[cfg(feature = "particles3d")]
 use acacia_render3d::{Camera3D, Frustum};
 #[cfg(feature = "particles2d")]
 use glam::Vec2;
 use glam::{Vec3, Vec4};
 
-use crate::budget::{should_simulate_while_culled, VfxBudget};
-use crate::buffer::{ParticleBuffer, ParticleInit, MAX_PARTICLE_CAPACITY};
-use crate::compiled::{sheet_frame, CompiledEffect, CompiledEffectCache, EvalContext, Op};
+use crate::budget::{VfxBudget, should_simulate_while_culled};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleInit};
+use crate::compiled::{CompiledEffect, CompiledEffectCache, EvalContext, Op, sheet_frame};
 use crate::effect::ParticleEffect;
 #[cfg(feature = "particles2d")]
 use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
@@ -57,7 +57,7 @@ use crate::events::{
 };
 use crate::lod::lod_spawn_scale;
 use crate::parameters::ParameterOverrides;
-use crate::random::{channel, fold_seed, particle_seed, ParticleRandom};
+use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
 use crate::space::{EmitterTransform, SimFrame, SimVec, SurfaceSamples};
 use crate::sub_emitter::TriggerPoint;
 use crate::validate::ValidationTarget;

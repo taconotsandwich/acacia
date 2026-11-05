@@ -515,7 +515,7 @@ impl BackendRegistry {
                             chosen: id,
                             declined,
                         },
-                    ))
+                    ));
                 }
                 Err(error) => declined.push(Declined {
                     backend: id,

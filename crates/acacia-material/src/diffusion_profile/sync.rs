@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 
-use super::{DiffusionProfile, DiffusionProfileTable, DIFFUSION_PROFILE_SLOTS};
+use super::{DIFFUSION_PROFILE_SLOTS, DiffusionProfile, DiffusionProfileTable};
 use crate::{MaterialStore, PbrMaterial};
 
 /// Refresh the one stable table before material bindings are prepared.

@@ -1,7 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 
-use crate::skybox_load::{load_skybox_cubemap, SkyboxLoadState};
+use crate::skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 
 /// PBR rendering plugin. Registers PBR-specific resources and systems.
 ///

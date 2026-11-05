@@ -13,7 +13,7 @@ use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D,
 };
 use acacia_render3d::gpu_mesh::GpuMesh;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
+use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{
     Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer,
     LodCrossfade, LodIndex, MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore,
@@ -43,12 +43,12 @@ mod frame_plan;
 mod material_assets;
 mod probe_capture;
 pub(crate) use probe_capture::{
-    plan_probe_face, render_probe_face, with_probe_capture_state, ProbeFace,
+    ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state,
 };
 mod static_instance_draws;
 
 pub(crate) use static_instance_draws::prepare_static_instance_layout;
-use static_instance_draws::{collect_static_instance_draws, StaticDrawResources};
+use static_instance_draws::{StaticDrawResources, collect_static_instance_draws};
 
 use camera_collection::collect_draw_lists_for_camera;
 use camera_jobs::*;

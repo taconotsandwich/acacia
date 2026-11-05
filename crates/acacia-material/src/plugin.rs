@@ -4,8 +4,8 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
-    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance, CompositeFeature,
-    ExposureMeterFeature, TemporalAaFeature, TonemapFeature,
+    CompositeFeature, ExposureMeterFeature, TemporalAaFeature, TonemapFeature,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
@@ -13,8 +13,9 @@ use acacia_render::{
     RenderTargetSettings,
 };
 use acacia_render3d::{
-    invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
-    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, VisibilityBitset3D,
+    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformFeature,
+    SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, VisibilityBitset3D,
+    invalidate_mesh_gpu_cache_system,
 };
 use acacia_shader::ShaderVariantCache;
 
@@ -24,7 +25,7 @@ use crate::draw::{
 };
 use crate::features::{OpaqueUnlitFeature, TransparentFeature};
 use crate::gpu_driven_unlit::{
-    build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
+    GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches,
 };
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::light_clusters::LightClustersFeature;
@@ -33,18 +34,18 @@ use crate::loader::{
     StylizedMaterialLoader,
 };
 use crate::material::MaterialStore;
-use crate::object_motion::{prepare_object_motion, ObjectMotionFeature, OBJECT_MOTION};
+use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
 use crate::pbr_features::{
     DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature,
     ForwardTransmissiveFeature, GBufferFeature,
 };
 use crate::project_material::{
-    prepare_authored_material_gpu, AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore,
-    AuthoredMaterialStore,
+    AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore,
+    prepare_authored_material_gpu,
 };
 use crate::retarget::retarget_material_pipelines;
-use crate::scene_color::{prepare_scene_color_target, SceneColorCopyFeature};
-use crate::shadow_feature::{prepare_shadow_output, prepare_shadows, ShadowFeature};
+use crate::scene_color::{SceneColorCopyFeature, prepare_scene_color_target};
+use crate::shadow_feature::{ShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
     collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout,

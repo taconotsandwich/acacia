@@ -111,11 +111,12 @@ fn shutdown_retains_direct_audio_sessions_when_the_queue_is_full() {
         failure.failures()[0].message(),
         "audio command queue full while stopping video playback"
     );
-    assert!(app
-        .world
-        .resource::<VideoState>()
-        .sessions
-        .contains_key(&id));
+    assert!(
+        app.world
+            .resource::<VideoState>()
+            .sessions
+            .contains_key(&id)
+    );
 }
 
 /// The provider has to be registered for an authored
@@ -127,12 +128,13 @@ fn plugin_registers_the_filesystem_setting() {
     let mut app = App::new();
     app.add_plugin(VideoPlugin);
 
-    assert!(app
-        .world
-        .get_resource::<acacia_app::SettingsRegistry>()
-        .expect("a settings registry")
-        .get(VideoFilesystemSettings::KEY)
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<acacia_app::SettingsRegistry>()
+            .expect("a settings registry")
+            .get(VideoFilesystemSettings::KEY)
+            .is_some()
+    );
 }
 
 #[test]
@@ -158,10 +160,11 @@ fn plugin_registers_the_video_ui_extension() {
         .get_resource::<acacia_ui::UiMountedExtensions>()
         .expect("the plugin registers the mounted extension resource");
     assert!(extensions.contains(crate::authoring::VIDEO_RUNTIME_EXTENSION));
-    assert!(app
-        .world
-        .resource::<acacia_ui::UiMountedExtensions>()
-        .contains(crate::VIDEO_RUNTIME_EXTENSION));
+    assert!(
+        app.world
+            .resource::<acacia_ui::UiMountedExtensions>()
+            .contains(crate::VIDEO_RUNTIME_EXTENSION)
+    );
 }
 
 #[test]

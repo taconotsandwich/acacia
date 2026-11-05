@@ -4,14 +4,14 @@
 //! running, the worker wakes every 2 ms and decodes only when the fixed ring
 //! has room. Seek requests are bounded and collapse to the latest one.
 
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use acacia_audio::{streaming_voice, StreamingVoiceConsumer, StreamingVoiceProducer};
+use acacia_audio::{StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice};
 
 use crate::clip::VideoClip;
-use crate::decode::opus::{OpusStreamDecoder, PumpStatus, OUTPUT_SAMPLE_RATE};
+use crate::decode::opus::{OUTPUT_SAMPLE_RATE, OpusStreamDecoder, PumpStatus};
 use crate::decode::{DecodeInterrupt, InterruptFlag, VideoError};
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
@@ -146,7 +146,7 @@ impl AudioDecodeStream {
                 Ok(event) => self.apply_worker_event(event)?,
                 Err(mpsc::TryRecvError::Empty) => return Ok(()),
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    return Err(VideoError::Decode("audio decoder worker stopped".into()))
+                    return Err(VideoError::Decode("audio decoder worker stopped".into()));
                 }
             }
         }

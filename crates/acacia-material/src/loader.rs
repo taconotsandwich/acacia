@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use serde::Deserialize;
 
 use crate::material::{AlphaMode, TextureSampler};

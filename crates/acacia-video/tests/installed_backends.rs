@@ -9,8 +9,8 @@ mod support;
 use std::sync::Arc;
 
 use acacia_video::{
-    default_registry, install_backends, BackendId, DecodeBackend, DecodeOptions, DecodeRequest,
-    MemorySource, VideoCodec, VideoContainer,
+    BackendId, DecodeBackend, DecodeOptions, DecodeRequest, MemorySource, VideoCodec,
+    VideoContainer, default_registry, install_backends,
 };
 
 use support::AcceptingBackend;

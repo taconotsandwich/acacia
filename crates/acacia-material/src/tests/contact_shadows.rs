@@ -13,11 +13,12 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
     let mut app = App::new();
     app.add_plugin(crate::UnlitPlugin);
     acacia_zone::install(&mut app.world);
-    assert!(app
-        .world
-        .resource::<ZoneOverrideRegistry>()
-        .parameters::<ContactShadowOverride>()
-        .is_some());
+    assert!(
+        app.world
+            .resource::<ZoneOverrideRegistry>()
+            .parameters::<ContactShadowOverride>()
+            .is_some()
+    );
     let values = ContactShadowOverride {
         length: ZoneValue::set(2.5),
         max_distance: ZoneValue::set(10.0),

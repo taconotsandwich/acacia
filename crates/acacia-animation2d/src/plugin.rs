@@ -17,7 +17,7 @@ use acacia_render2d::effective_sprite::{
 };
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::animator::{animator2d_tick_system, Animator2D};
+use crate::animator::{Animator2D, animator2d_tick_system};
 use crate::loader::AnimationClipLoader2D;
 use crate::node_descriptors::register_animator2d_descriptor;
 

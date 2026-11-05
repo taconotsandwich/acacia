@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render::feature::RenderingPath;
 use acacia_render::CurrentRenderCamera;
+use acacia_render::feature::RenderingPath;
 use acacia_render3d::{Camera3D, Projection};
 
 #[test]
@@ -24,9 +24,11 @@ fn feature_metadata() {
         feature.requires(),
         vec![PipelineSlot::Buffer("light_buffer".into())]
     );
-    assert!(feature
-        .produces()
-        .contains(&PipelineSlot::Buffer("light_clusters".into())));
+    assert!(
+        feature
+            .produces()
+            .contains(&PipelineSlot::Buffer("light_clusters".into()))
+    );
     for path in [
         RenderingPath::Forward,
         RenderingPath::ForwardPlus,

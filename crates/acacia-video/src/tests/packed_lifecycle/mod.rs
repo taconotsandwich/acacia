@@ -7,7 +7,7 @@ use acacia_core::Asset;
 use acacia_loader::{
     AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider,
 };
-use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
+use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
 
@@ -443,7 +443,8 @@ impl DedicatedPlaybackTemp {
             .map(|key| (key, env::var_os(key)))
             .collect::<Vec<_>>();
         for (key, _) in &previous {
-            env::set_var(key, directory.path());
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { env::set_var(key, directory.path()) };
         }
         assert_eq!(
             env::temp_dir()
@@ -492,8 +493,10 @@ impl DedicatedPlaybackTemp {
         }
         for (key, value) in &self.previous {
             match value {
-                Some(value) => env::set_var(key, value),
-                None => env::remove_var(key),
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                Some(value) => unsafe { env::set_var(key, value) },
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                None => unsafe { env::remove_var(key) },
             }
         }
         self.restored = true;

@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
-use acacia_module_files::{included_file, DeclaredModule, ModuleContext};
+use acacia_module_files::{DeclaredModule, ModuleContext, included_file};
 use syn::{Attribute, Item, ItemMacro, UseTree};
 
 use super::expand::MacroRules;

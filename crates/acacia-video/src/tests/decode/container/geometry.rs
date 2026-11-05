@@ -1,7 +1,7 @@
 use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{parse, read, MAX_HEADER_BYTES};
+use super::{MAX_HEADER_BYTES, parse, read};
 use crate::decode::{DecodeInterrupt, InterruptFlag, Rotation, VideoError};
 use crate::source::VideoSource;
 

@@ -25,9 +25,11 @@ specular = 0.5
     assert!(hair.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 
     let mut ctx = LoadContext::new(AssetId::new());
-    assert!(PbrMaterialLoader
-        .load(&bake(br#"shading_model = "fur""#), &mut ctx)
-        .is_err());
+    assert!(
+        PbrMaterialLoader
+            .load(&bake(br#"shading_model = "fur""#), &mut ctx)
+            .is_err()
+    );
 }
 
 #[test]

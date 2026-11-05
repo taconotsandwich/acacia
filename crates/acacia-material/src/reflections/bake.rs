@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Weak};
+use std::sync::{Weak, mpsc};
 use std::task::{Context, Poll, Waker};
 use std::thread::ThreadId;
 

@@ -11,7 +11,7 @@ use acacia_render3d::skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::{image_wgpu_format, UploadColorSpace};
+use crate::draw::{UploadColorSpace, image_wgpu_format};
 use crate::sky_feature::SkyboxPipelineRes;
 
 /// Retains the selected sky's handles so reloads keep the same asset identity.

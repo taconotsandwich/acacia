@@ -15,8 +15,8 @@ use acacia_render::RenderTargetSettings;
 
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature,
-    MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources, StylizedTextureSources,
-    PBR_TEXTURE_BASE_COLOR,
+    MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR,
+    StylizedTextureSources,
 };
 
 mod pipeline;

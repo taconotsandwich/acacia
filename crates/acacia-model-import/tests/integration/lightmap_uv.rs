@@ -1,10 +1,10 @@
 use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
-use acacia_mesh::{encode_mesh, Mesh, MeshLoader};
+use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
 use acacia_model_import::{
-    decode_model_import_settings, emit_model, model_import_settings_schema, ModelDocument,
-    ModelImportCapabilities, ModelMesh, PassthroughEncoder,
+    ModelDocument, ModelImportCapabilities, ModelMesh, PassthroughEncoder,
+    decode_model_import_settings, emit_model, model_import_settings_schema,
 };
 
 use super::support;
@@ -108,10 +108,11 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
         mesh.vertex_count() > source.positions.len(),
         "closed mesh needs seams"
     );
-    assert!(uv
-        .iter()
-        .flatten()
-        .all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
+    assert!(
+        uv.iter()
+            .flatten()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+    );
     let triangles: Vec<[[f32; 2]; 3]> = mesh
         .indices
         .as_chunks::<3>()

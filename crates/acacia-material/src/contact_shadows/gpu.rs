@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{api, BindGroupLayoutHandle, GpuDeviceId, GpuError};
+use acacia_gpu::{BindGroupLayoutHandle, GpuDeviceId, GpuError, api};
 use acacia_render::RenderResources;
 use acacia_shader::ShaderVariantCache;
 

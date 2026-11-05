@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 
 use crate::effect::SimulationSpace;
 use crate::parameters::{ParameterDecl, ParameterKind};
-use crate::test_support::{rate_effect, step_env, Env};
+use crate::test_support::{Env, rate_effect, step_env};
 use crate::value::ParticleValue;
 
 fn emitter() -> CpuParticleSystem3D {

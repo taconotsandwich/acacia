@@ -36,8 +36,8 @@
 //! What it protects is the machine from being handed to video several times
 //! over.
 
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::VideoError;
 
@@ -178,7 +178,7 @@ impl DecodeBudget {
                     return Ok(DecodeLease {
                         budget: Arc::clone(self),
                         threads: self.threads_per_decoder,
-                    })
+                    });
                 }
                 Err(observed) => live = observed,
             }

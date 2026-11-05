@@ -24,7 +24,7 @@
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 
-use crate::effect::{decode_effect, ParticleEffect};
+use crate::effect::{ParticleEffect, decode_effect};
 
 /// Loads `.acaciadata` files with header `type = "acacia.vfx.particleeffect"`
 /// into [`ParticleEffect`].

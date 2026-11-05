@@ -52,7 +52,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
-use crate::buffer::{ParticleVec, MAX_PARTICLE_CAPACITY};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleVec};
 use crate::compiled::{CompiledEffect, CompiledEffectCache, LUT_WIDTH};
 use crate::effect::{ParticleEffect, RenderMode, SubEmitterEventDesc};
 #[cfg(feature = "particles2d")]
@@ -67,9 +67,9 @@ use crate::gpu::program::{
     EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED,
 };
 use crate::gpu::{
-    decide_admission, lut_texels, sort_mode, step_frame, AdmissionDecision, AliveSample,
-    BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortStep, GpuStep,
-    ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost,
+    AdmissionDecision, AliveSample, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan,
+    GpuProgram, GpuSortStep, GpuStep, ParticlePool, PoolLayout, ProgramRole, SpawnRecord,
+    StorageCost, decide_admission, lut_texels, sort_mode, step_frame,
 };
 use crate::render::{
     draw_slot_stride, emitter_on_camera_layers, gpu_emitter_bind_group_layout,

@@ -22,9 +22,9 @@ use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature,
 };
 use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
+use acacia_render::RenderPipeline;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderPipeline;
 
 fn base_pipeline() -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();

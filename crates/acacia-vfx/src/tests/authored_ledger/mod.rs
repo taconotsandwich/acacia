@@ -76,43 +76,182 @@ type Entry = (&'static str, Claim);
 /// Claims for the authored fields of every particle system component (they
 /// declare the same nine).
 const EMITTER_CLAIMS: &[Entry] = &[
-    ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
-    ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
-    ("finished_action", Claim::Consumed("simulate::systems::report_finished deactivates or despawns the node when the emitter finishes")),
-    ("max_particles", Claim::Consumed("emitter::components::capacity_for overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),
-    ("parameters", Claim::Consumed("emitter::core::resolve_parameters resolves the overrides against the effect's declarations every step on both backends")),
-    ("seed", Claim::Consumed("random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams")),
-    ("seed_mode", Claim::Consumed("emitter::components::active_seed picks the authored or the drawn seed for each play")),
-    ("simulation_speed", Claim::Consumed("emitter::components::scaled_dt scales the frame time of the CPU step, the GPU spawn step and the sub-emitters")),
-    ("sorting_order", Claim::Consumed("render::resources::compare_draws orders emitters by it before camera distance")),
+    (
+        "auto_play",
+        Claim::Consumed(
+            "from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through",
+        ),
+    ),
+    (
+        "effect",
+        Claim::Consumed(
+            "render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame",
+        ),
+    ),
+    (
+        "finished_action",
+        Claim::Consumed(
+            "simulate::systems::report_finished deactivates or despawns the node when the emitter finishes",
+        ),
+    ),
+    (
+        "max_particles",
+        Claim::Consumed(
+            "emitter::components::capacity_for overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value",
+        ),
+    ),
+    (
+        "parameters",
+        Claim::Consumed(
+            "emitter::core::resolve_parameters resolves the overrides against the effect's declarations every step on both backends",
+        ),
+    ),
+    (
+        "seed",
+        Claim::Consumed(
+            "random::fold_seed keys every particle's counter-based seed on the CPU; the GPU spawn step carries it into SimParams",
+        ),
+    ),
+    (
+        "seed_mode",
+        Claim::Consumed(
+            "emitter::components::active_seed picks the authored or the drawn seed for each play",
+        ),
+    ),
+    (
+        "simulation_speed",
+        Claim::Consumed(
+            "emitter::components::scaled_dt scales the frame time of the CPU step, the GPU spawn step and the sub-emitters",
+        ),
+    ),
+    (
+        "sorting_order",
+        Claim::Consumed(
+            "render::resources::compare_draws orders emitters by it before camera distance",
+        ),
+    ),
 ];
 
 /// Claims for the sections of the `ParticleEffect` asset. Each section's
 /// fields carry their own claims below.
 const EFFECT_CLAIMS: &[Entry] = &[
-    ("collision", Claim::Consumed("compiled::CompiledEffect keeps it for the swept query; its fields are claimed under CollisionConfig")),
-    ("culling", Claim::Consumed("budget::should_simulate_while_culled gates the simulate step and the GPU spawn step")),
-    ("emission", Claim::Consumed("compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under EmissionConfig")),
-    ("events", Claim::Consumed("simulate::core fills the emitter's death and collision event queues")),
-    ("initial", Claim::Consumed("compiled::CompiledEffect::compile lowers it for the spawn step; its fields are claimed under InitialValues")),
-    ("lifecycle", Claim::Consumed("compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under LifecycleConfig")),
-    ("lod", Claim::Consumed("lod::lod_spawn_scale scales the spawn rate in simulate::core and in the GPU spawn step")),
-    ("modifiers", Claim::Consumed("compiled::ops lowers them to ops that both backends run in authored order: simulate::execute on the CPU, the particle_sim kernel through gpu::program on the GPU")),
-    ("parameters", Claim::Consumed("compiled::CompiledEffect lays them out as the default values every Binding reads")),
-    ("render", Claim::Consumed("render::view and render::prepare read it; its fields are claimed under RenderConfig")),
-    ("schema", Claim::Consumed("effect::decode_effect dispatches on it: absent runs the version-1 upgrade, 2 reads strictly, anything newer is refused")),
-    ("shape", Claim::Consumed("compiled::shape samples spawn positions on the CPU, gpu::SimParams::from_compiled carries it to the GPU, shape::resolve_mesh_sample_data feeds MeshSurface on both")),
-    ("shape_options", Claim::Consumed("compiled::shape applies them on the CPU; gpu::program encodes them for the particle_shape sampler of the GPU spawn kernels")),
-    ("sub_emitters", Claim::Consumed("emitter::sub_emitters releases the children on the CPU; render_gpu releases them from the kernels' event buffers on the GPU")),
+    (
+        "collision",
+        Claim::Consumed(
+            "compiled::CompiledEffect keeps it for the swept query; its fields are claimed under CollisionConfig",
+        ),
+    ),
+    (
+        "culling",
+        Claim::Consumed(
+            "budget::should_simulate_while_culled gates the simulate step and the GPU spawn step",
+        ),
+    ),
+    (
+        "emission",
+        Claim::Consumed(
+            "compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under EmissionConfig",
+        ),
+    ),
+    (
+        "events",
+        Claim::Consumed("simulate::core fills the emitter's death and collision event queues"),
+    ),
+    (
+        "initial",
+        Claim::Consumed(
+            "compiled::CompiledEffect::compile lowers it for the spawn step; its fields are claimed under InitialValues",
+        ),
+    ),
+    (
+        "lifecycle",
+        Claim::Consumed(
+            "compiled::CompiledEffect::compile lowers it for emitter::playback; its fields are claimed under LifecycleConfig",
+        ),
+    ),
+    (
+        "lod",
+        Claim::Consumed(
+            "lod::lod_spawn_scale scales the spawn rate in simulate::core and in the GPU spawn step",
+        ),
+    ),
+    (
+        "modifiers",
+        Claim::Consumed(
+            "compiled::ops lowers them to ops that both backends run in authored order: simulate::execute on the CPU, the particle_sim kernel through gpu::program on the GPU",
+        ),
+    ),
+    (
+        "parameters",
+        Claim::Consumed(
+            "compiled::CompiledEffect lays them out as the default values every Binding reads",
+        ),
+    ),
+    (
+        "render",
+        Claim::Consumed(
+            "render::view and render::prepare read it; its fields are claimed under RenderConfig",
+        ),
+    ),
+    (
+        "schema",
+        Claim::Consumed(
+            "effect::decode_effect dispatches on it: absent runs the version-1 upgrade, 2 reads strictly, anything newer is refused",
+        ),
+    ),
+    (
+        "shape",
+        Claim::Consumed(
+            "compiled::shape samples spawn positions on the CPU, gpu::SimParams::from_compiled carries it to the GPU, shape::resolve_mesh_sample_data feeds MeshSurface on both",
+        ),
+    ),
+    (
+        "shape_options",
+        Claim::Consumed(
+            "compiled::shape applies them on the CPU; gpu::program encodes them for the particle_shape sampler of the GPU spawn kernels",
+        ),
+    ),
+    (
+        "sub_emitters",
+        Claim::Consumed(
+            "emitter::sub_emitters releases the children on the CPU; render_gpu releases them from the kernels' event buffers on the GPU",
+        ),
+    ),
 ];
 
 const LIFECYCLE_CLAIMS: &[Entry] = &[
-    ("duration", Claim::Consumed("emitter::playback::plan ends each emission cycle at it on both backends")),
-    ("looping", Claim::Consumed("emitter::playback::plan restarts the cycle or stops emitting at its end")),
-    ("max_particles", Claim::Consumed("emitter::components::capacity_for caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it")),
-    ("prewarm", Claim::Consumed("simulate::core runs one cycle before the first step on both backends (a GPU emitter records the prewarm steps in its frame plan)")),
-    ("simulation_space", Claim::Consumed("simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; the GPU kernels read PROGRAM_LOCAL and the step transform")),
-    ("start_delay", Claim::Consumed("emitter::playback::begin draws it once per play and plan holds emission back by it")),
+    (
+        "duration",
+        Claim::Consumed("emitter::playback::plan ends each emission cycle at it on both backends"),
+    ),
+    (
+        "looping",
+        Claim::Consumed("emitter::playback::plan restarts the cycle or stops emitting at its end"),
+    ),
+    (
+        "max_particles",
+        Claim::Consumed(
+            "emitter::components::capacity_for caps every emitter whose own cap is 0 on both backends, and sub_emitter::release caps a child with it",
+        ),
+    ),
+    (
+        "prewarm",
+        Claim::Consumed(
+            "simulate::core runs one cycle before the first step on both backends (a GPU emitter records the prewarm steps in its frame plan)",
+        ),
+    ),
+    (
+        "simulation_space",
+        Claim::Consumed(
+            "simulate::core stores Local particles in the emitter frame and render::prepare maps them to world; the GPU kernels read PROGRAM_LOCAL and the step transform",
+        ),
+    ),
+    (
+        "start_delay",
+        Claim::Consumed(
+            "emitter::playback::begin draws it once per play and plan holds emission back by it",
+        ),
+    ),
 ];
 
 const EMISSION_CLAIMS: &[Entry] = &[
@@ -191,32 +330,117 @@ const SHAPE_OPTION_CLAIMS: &[Entry] = &[
 ];
 
 const INITIAL_CLAIMS: &[Entry] = &[
-    ("angular_velocity", Claim::Consumed("simulate::core::initial_values draws it; simulate::execute spins rotation by it")),
-    ("color", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
-    ("lifetime", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries its range to the GPU")),
-    ("rotation", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
-    ("size", Claim::Consumed("simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU")),
-    ("speed", Claim::Consumed("simulate::core::spawn_batch draws it; gpu::SimParams::from_compiled carries its range to the GPU")),
+    (
+        "angular_velocity",
+        Claim::Consumed(
+            "simulate::core::initial_values draws it; simulate::execute spins rotation by it",
+        ),
+    ),
+    (
+        "color",
+        Claim::Consumed(
+            "simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU",
+        ),
+    ),
+    (
+        "lifetime",
+        Claim::Consumed(
+            "simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries its range to the GPU",
+        ),
+    ),
+    (
+        "rotation",
+        Claim::Consumed(
+            "simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU",
+        ),
+    ),
+    (
+        "size",
+        Claim::Consumed(
+            "simulate::core::initial_values draws it; gpu::SimParams::from_compiled carries the constant to the GPU",
+        ),
+    ),
+    (
+        "speed",
+        Claim::Consumed(
+            "simulate::core::spawn_batch draws it; gpu::SimParams::from_compiled carries its range to the GPU",
+        ),
+    ),
 ];
 
 const RENDER_CLAIMS: &[Entry] = &[
-    ("blend", Claim::Consumed("render::targets::blend_pipeline_state builds a pipeline per mode; the CPU draws and render::gpu_draw bind the emitter's")),
-    ("mesh", Claim::Consumed("render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency")),
-    ("mode", Claim::Consumed("mode picks the draw in render::view::emitter_draw_for_mode on the CPU and render_gpu::state::GpuDrawShape on the GPU; StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch on both")),
-    ("sort", Claim::Consumed("sort orders emitters in render::draw_order::compare_draws and particles in render::view::particle_draw_order on the CPU and the particle_sort kernel on the GPU")),
-    ("stretch", Claim::Consumed("render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig")),
-    ("texture", Claim::Consumed("render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency")),
-    ("trail", Claim::Consumed("compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig")),
+    (
+        "blend",
+        Claim::Consumed(
+            "render::targets::blend_pipeline_state builds a pipeline per mode; the CPU draws and render::gpu_draw bind the emitter's",
+        ),
+    ),
+    (
+        "mesh",
+        Claim::Consumed(
+            "render::view::effect_mesh instances it for RenderMode::Mesh, and the loader registers it as a load dependency",
+        ),
+    ),
+    (
+        "mode",
+        Claim::Consumed(
+            "mode picks the draw in render::view::emitter_draw_for_mode on the CPU and render_gpu::state::GpuDrawShape on the GPU; StretchedBillboard turns on the emitter's own render::targets::VfxDrawUniform stretch on both",
+        ),
+    ),
+    (
+        "sort",
+        Claim::Consumed(
+            "sort orders emitters in render::draw_order::compare_draws and particles in render::view::particle_draw_order on the CPU and the particle_sort kernel on the GPU",
+        ),
+    ),
+    (
+        "stretch",
+        Claim::Consumed(
+            "render::targets::VfxDrawUniform::for_render reads the section; its fields are claimed under StretchConfig",
+        ),
+    ),
+    (
+        "texture",
+        Claim::Consumed(
+            "render::view::effect_texture binds it for both backends, and the loader registers it as a load dependency",
+        ),
+    ),
+    (
+        "trail",
+        Claim::Consumed(
+            "compiled::CompiledEffect compiles the section; its fields are claimed under TrailConfig",
+        ),
+    ),
 ];
 
 const STRETCH_CLAIMS: &[Entry] = &[
-    ("length_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which lengthens the quad by size * length_scale")),
-    ("velocity_scale", Claim::Consumed("VfxDrawUniform::for_render passes it to billboard.wgsl, which adds size * speed * velocity_scale to the length")),
+    (
+        "length_scale",
+        Claim::Consumed(
+            "VfxDrawUniform::for_render passes it to billboard.wgsl, which lengthens the quad by size * length_scale",
+        ),
+    ),
+    (
+        "velocity_scale",
+        Claim::Consumed(
+            "VfxDrawUniform::for_render passes it to billboard.wgsl, which adds size * speed * velocity_scale to the length",
+        ),
+    ),
 ];
 
 const TRAIL_CLAIMS: &[Entry] = &[
-    ("lifetime", Claim::Consumed("compiled::CompiledEffect::trail_interval spaces buffer::ParticleBuffer::record_trail's samples so the ribbon spans it")),
-    ("width", Claim::Consumed("render::prepare evaluates compiled trail_width along the ribbon for geometry::build_trail_ribbons")),
+    (
+        "lifetime",
+        Claim::Consumed(
+            "compiled::CompiledEffect::trail_interval spaces buffer::ParticleBuffer::record_trail's samples so the ribbon spans it",
+        ),
+    ),
+    (
+        "width",
+        Claim::Consumed(
+            "render::prepare evaluates compiled trail_width along the ribbon for geometry::build_trail_ribbons",
+        ),
+    ),
 ];
 
 const SUB_EMITTER_CLAIMS: &[Entry] = &[
@@ -282,12 +506,40 @@ const EVENT_CLAIMS: &[Entry] = &[
 ];
 
 const COLLISION_CLAIMS: &[Entry] = &[
-    ("bounce", Claim::Consumed("simulate::collision::apply_collision_response reflects the normal velocity by it")),
-    ("dampen", Claim::Consumed("simulate::collision::apply_collision_response removes that share of the speed at a contact")),
-    ("layers", Claim::Consumed("the swept raycast in simulate::core masks colliders with it")),
-    ("lifetime_loss", Claim::Consumed("simulate::collision::apply_collision_response ages the particle by that share of its lifetime per contact")),
-    ("mode", Claim::Consumed("World runs the swept physics query in simulate::core (CPU); Depth runs the particle_collision kernel against the scene depth in render_gpu::collision (3D GPU); validate::capability rejects either on a backend without it")),
-    ("response", Claim::Consumed("simulate::core and the particle_collision kernel apply the contact response only when set")),
+    (
+        "bounce",
+        Claim::Consumed(
+            "simulate::collision::apply_collision_response reflects the normal velocity by it",
+        ),
+    ),
+    (
+        "dampen",
+        Claim::Consumed(
+            "simulate::collision::apply_collision_response removes that share of the speed at a contact",
+        ),
+    ),
+    (
+        "layers",
+        Claim::Consumed("the swept raycast in simulate::core masks colliders with it"),
+    ),
+    (
+        "lifetime_loss",
+        Claim::Consumed(
+            "simulate::collision::apply_collision_response ages the particle by that share of its lifetime per contact",
+        ),
+    ),
+    (
+        "mode",
+        Claim::Consumed(
+            "World runs the swept physics query in simulate::core (CPU); Depth runs the particle_collision kernel against the scene depth in render_gpu::collision (3D GPU); validate::capability rejects either on a backend without it",
+        ),
+    ),
+    (
+        "response",
+        Claim::Consumed(
+            "simulate::core and the particle_collision kernel apply the contact response only when set",
+        ),
+    ),
 ];
 
 const CULLING_CLAIMS: &[Entry] = &[(

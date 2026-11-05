@@ -20,8 +20,8 @@ use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation3d::graph::node::AnimationGraph;
 #[cfg(feature = "animation")]
 use acacia_animation3d::{
-    scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
-    InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
+    AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform, InterpolationMode, Keyframe,
+    LoopMode, MorphTrack, Skeleton, scoped_morph_target_name,
 };
 #[cfg(feature = "mesh")]
 use acacia_asset::ImportAssetDependency;
@@ -37,7 +37,7 @@ use crate::document::{ModelDocument, TextureSource};
 use crate::material::write_material;
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use crate::morph_schema::{
-    build_morph_binding_schemas, render_morph_binding_descriptor, MORPH_BINDING_TYPE_NAME,
+    MORPH_BINDING_TYPE_NAME, build_morph_binding_schemas, render_morph_binding_descriptor,
 };
 #[cfg(feature = "animation")]
 use crate::node_build::AnimationNodeBinding;
@@ -58,8 +58,8 @@ use crate::document::ModelMesh;
 use acacia_animation3d::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
 #[cfg(feature = "mesh")]
 use acacia_mesh::{
-    encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents, BoundingBox, Mesh,
-    VertexFormat,
+    BoundingBox, Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods,
+    generate_tangents,
 };
 /// Emit every asset for `doc`, writing outputs into the import context's cache
 /// and returning them. `texture_encoder` handles embedded texture bytes;

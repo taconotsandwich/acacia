@@ -3,7 +3,7 @@ use super::*;
 use acacia_gpu::{
     Handle as GpuHandle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore,
 };
-use acacia_light3d::{IblFilter, IblPrefilteredEnv, ReflectionProbeRequests, PREFILTER_BASE_SIZE};
+use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderPipelineFrame;
 use std::collections::HashMap;
 use std::task::Poll;
