@@ -8,12 +8,12 @@ use acacia_audio::{
 
 use crate::document::{Diagnostic, PanelHost};
 
-pub(super) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
+pub(crate) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(Some(field), message)
 }
 
 /// The non-empty lines of a table field, trimmed.
-pub(super) fn rows(text: &str) -> Vec<String> {
+pub(crate) fn rows(text: &str) -> Vec<String> {
     text.lines()
         .map(str::trim)
         .filter(|row| !row.is_empty())
@@ -22,7 +22,7 @@ pub(super) fn rows(text: &str) -> Vec<String> {
 }
 
 /// A finite number. The runtime refuses the others, and TOML would keep them.
-pub(super) fn number(field: &str, text: &str) -> Result<f32, Diagnostic> {
+pub(crate) fn number(field: &str, text: &str) -> Result<f32, Diagnostic> {
     text.trim()
         .parse::<f32>()
         .ok()
@@ -37,7 +37,7 @@ pub(super) fn whole(field: &str, text: &str) -> Result<u32, Diagnostic> {
 }
 
 /// `<seconds> [shape]`. An empty field is no fade.
-pub(super) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
+pub(crate) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
     let mut words = text.split_whitespace();
     let Some(seconds) = words.next() else {
         return Ok(Fade::NONE);
@@ -64,7 +64,7 @@ pub(super) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
     Ok(Fade { seconds, shape })
 }
 
-pub(super) fn fade_text(fade: Fade) -> String {
+pub(crate) fn fade_text(fade: Fade) -> String {
     let shape = match fade.shape {
         FadeShape::Linear => "linear",
         FadeShape::EaseIn => "ease_in",
@@ -225,10 +225,9 @@ pub(super) fn apply_effect_rows(
     Ok(())
 }
 
-/// Show or hide a part of the panel's document.
 /// Stage `edit` on the event, or report why it was refused and leave the event
 /// as it was. The event comes back only when it changed hands.
-pub(super) fn edit_event(
+pub(crate) fn edit_event(
     host: &mut PanelHost<'_>,
     edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
 ) -> Result<Option<AudioEventDefinition>, String> {
@@ -244,7 +243,8 @@ pub(super) fn edit_event(
     Ok(Some(draft))
 }
 
-pub(super) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), String> {
+/// Show or hide a part of the panel's document.
+pub(crate) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), String> {
     let element = host
         .presentation
         .find_element(id)?

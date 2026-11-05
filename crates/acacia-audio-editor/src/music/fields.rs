@@ -3,40 +3,19 @@
 //! an edit stays one field.
 
 use acacia_audio::event::{MusicSync, SequenceMode, SequenceSettings};
-use acacia_audio::{
-    AudioEventDefinition, Fade, FadeShape, Instrument, Quantization, SelectionMode,
-};
+use acacia_audio::{AudioEventDefinition, Instrument, Quantization, SelectionMode};
 
-use crate::document::{Diagnostic, PanelHost};
+use crate::document::Diagnostic;
 use crate::event::instrument_kind;
-
-pub(super) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
-    Diagnostic::error(Some(field), message)
-}
-
-/// The non-empty lines of a table field, trimmed.
-pub(super) fn rows(text: &str) -> Vec<String> {
-    text.lines()
-        .map(str::trim)
-        .filter(|row| !row.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
+pub(super) use crate::event::{
+    edit_event, error, fade_text, holds_voices, number, parse_fade, rows, show_part,
+};
 
 /// A row's first word, and the rest of it.
 pub(super) fn first_word(row: &str) -> (&str, &str) {
     let row = row.trim();
     row.split_once(char::is_whitespace)
         .map_or((row, ""), |(word, rest)| (word, rest.trim()))
-}
-
-/// A finite number. The runtime refuses the others, and TOML would keep them.
-pub(super) fn number(field: &str, text: &str) -> Result<f32, Diagnostic> {
-    text.trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite())
-        .ok_or_else(|| error(field, format!("'{}' is not a number.", text.trim())))
 }
 
 /// A finite number, for what the runtime holds as a double: times and tempos.
@@ -54,44 +33,6 @@ pub(super) fn span(field: &str, text: &str) -> Result<(f32, f32), Diagnostic> {
         .split_once("..")
         .ok_or_else(|| error(field, format!("'{}' is not <low>..<high>.", text.trim())))?;
     Ok((number(field, low)?, number(field, high)?))
-}
-
-/// `<seconds> [shape]`. An empty field is no fade.
-pub(super) fn parse_fade(field: &str, text: &str) -> Result<Fade, Diagnostic> {
-    let mut words = text.split_whitespace();
-    let Some(seconds) = words.next() else {
-        return Ok(Fade::NONE);
-    };
-    let seconds = number(field, seconds)?;
-    if seconds < 0.0 {
-        return Err(error(field, "A fade cannot take negative time."));
-    }
-    let shape = match words.next() {
-        None | Some("linear") => FadeShape::Linear,
-        Some("ease_in") => FadeShape::EaseIn,
-        Some("ease_out") => FadeShape::EaseOut,
-        Some("s_curve") => FadeShape::SCurve,
-        Some(other) => {
-            return Err(error(
-                field,
-                format!("'{other}' is not linear, ease_in, ease_out or s_curve."),
-            ));
-        }
-    };
-    if words.next().is_some() {
-        return Err(error(field, "A fade is its seconds, then its shape."));
-    }
-    Ok(Fade { seconds, shape })
-}
-
-pub(super) fn fade_text(fade: Fade) -> String {
-    let shape = match fade.shape {
-        FadeShape::Linear => "linear",
-        FadeShape::EaseIn => "ease_in",
-        FadeShape::EaseOut => "ease_out",
-        FadeShape::SCurve => "s_curve",
-    };
-    format!("{} {shape}", fade.seconds)
 }
 
 /// A boundary as the runtime spells it, such as `next_beat`, with the multiple
@@ -162,19 +103,6 @@ pub(super) fn sync_text(sync: &MusicSync) -> String {
     }
 }
 
-/// Whether events of this instrument start voices of their own. The runtime
-/// refuses a timeline on the others.
-pub(super) fn holds_voices(instrument: &Instrument) -> bool {
-    matches!(
-        instrument,
-        Instrument::Single { .. }
-            | Instrument::Multi { .. }
-            | Instrument::Scatterer { .. }
-            | Instrument::Layered { .. }
-            | Instrument::Programmer { .. }
-    )
-}
-
 /// An event without voices of its own holds no timeline: the runtime refuses one.
 pub(super) fn may_hold_timeline(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
     if holds_voices(&event.instrument) {
@@ -223,32 +151,4 @@ pub(super) fn refusal(event: &AudioEventDefinition) -> String {
         .validate()
         .err()
         .map_or_else(String::new, |reason| reason.to_string())
-}
-
-/// Stage `edit` on the event, or report why it was refused and leave the event
-/// as it was. The event comes back only when it changed hands.
-pub(super) fn edit_event(
-    host: &mut PanelHost<'_>,
-    edit: impl FnOnce(&mut AudioEventDefinition) -> Result<(), Diagnostic>,
-) -> Result<Option<AudioEventDefinition>, String> {
-    let mut draft: AudioEventDefinition = host.document.read()?;
-    if let Err(diagnostic) = edit(&mut draft) {
-        host.document.clear_diagnostics();
-        host.document.report(diagnostic);
-        return Ok(None);
-    }
-    let stored = draft.clone();
-    host.document
-        .stage(|event: &mut AudioEventDefinition| *event = stored)?;
-    Ok(Some(draft))
-}
-
-/// Show or hide a part of the panel's document.
-pub(super) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), String> {
-    let element = host
-        .presentation
-        .find_element(id)?
-        .ok_or_else(|| format!("The panel document has no element '{id}'"))?;
-    host.presentation.set_visible(element, visible)?;
-    Ok(())
 }

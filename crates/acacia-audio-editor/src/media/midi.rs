@@ -5,7 +5,6 @@
 //! document closing, the game starting, or the window closing, and each of those
 //! lets go of the notes it holds.
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -16,8 +15,9 @@ pub use self::document::{MIDI_SAMPLER_DATA_TYPE, MidiSamplerDocument, sampler_te
 pub use self::rig::{AuditionStatus, MidiRender, MidiStatus};
 use self::rig::{MidiCommand, MidiLoad, MidiRig, RenderPlan, spawn_sampler};
 use super::controls::{Bindings, not_a_number, number, on_click, on_field};
+use super::input::project_mixer;
 use super::worker::Worker;
-use crate::document::{DocumentDeck, MIXER_SETTINGS_PATH, create_asset, host};
+use crate::document::{DocumentDeck, create_asset, host};
 use crate::preview::{follow_play, preview_output};
 
 mod document;
@@ -118,14 +118,6 @@ fn referenced_file(reference: &str) -> Result<PathBuf, String> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or("No project is open")?;
     Ok(root.join(info.path))
-}
-
-fn project_mixer() -> Result<String, String> {
-    let context = EditorContext::current()?;
-    let Some(root) = context.project_root() else {
-        return Ok(String::new());
-    };
-    Ok(fs::read_to_string(root.join(MIXER_SETTINGS_PATH)).unwrap_or_default())
 }
 
 /// Everything the document shows.

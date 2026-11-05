@@ -61,8 +61,8 @@ pub fn instrument_kind(instrument: &Instrument) -> &'static str {
 }
 
 /// Whether events of this instrument start voices of their own, which carry
-/// sends and effects. The runtime refuses presets on the others.
-pub(super) fn holds_voices(instrument: &Instrument) -> bool {
+/// sends, effects and a timeline. The runtime refuses those on the others.
+pub(crate) fn holds_voices(instrument: &Instrument) -> bool {
     matches!(
         instrument,
         Instrument::Single { .. }

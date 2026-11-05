@@ -14,6 +14,8 @@ mod switch;
 mod variants;
 mod virtualization;
 
+pub(crate) use fields::{edit_event, error, fade_text, number, parse_fade, rows, show_part};
+pub(crate) use instrument_edit::holds_voices;
 pub use instrument_edit::{dependency_rows, instrument_kind};
 pub use panel::{EVENT_DATA_TYPE, event_template};
 pub(crate) use references::referenced_asset;
