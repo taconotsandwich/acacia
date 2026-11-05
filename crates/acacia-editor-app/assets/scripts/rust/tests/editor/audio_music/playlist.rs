@@ -1,6 +1,7 @@
 //! The playlist panel in the real editor: a tree is made, moved and undone by
 //! pointer, and each proof reads the file.
 
+use super::stage::Stage;
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, pointer_frame, run_until_idle};
 use acacia_ui::{UiDocumentStore, UiSelectionKey};
@@ -414,5 +415,91 @@ fn one_reorder_is_one_undo_step_and_undo_restores_the_file() {
         editor.disk(SCORE) == inside
     });
     assert!(inside.contains("trigger = \"hit\""), "{inside}");
+    editor.stop();
+}
+
+#[test]
+fn the_tree_made_by_pointer_here_plays_in_the_order_and_passes_it_shows() {
+    const A: u32 = 4_800;
+    const B: u32 = 6_000;
+    const C: u32 = 7_200;
+    let _turn = managed_session_turn();
+    let mut editor = open(EVENT_PATH);
+    editor.settle("the note says what the event plays", |editor| {
+        editor.shown(NOTE).contains("single")
+    });
+    editor.click(MAKE);
+    editor.settle_status("Unsaved changes");
+    for segment in [INTRO, VERSE, OUTRO] {
+        add_segment(&mut editor, segment);
+    }
+    let intro = format!("|   {INTRO}");
+    let verse = format!("|   {VERSE}");
+    let outro = format!("|   {OUTRO}");
+    settle_rows(
+        &mut editor,
+        &["sequential group of 3", &intro, &verse, &outro],
+    );
+
+    // Outro before verse, then both in a group that plays twice.
+    pick(&mut editor, 3, OUTRO);
+    editor.click(UP);
+    settle_rows(
+        &mut editor,
+        &["sequential group of 3", &intro, &outro, &verse],
+    );
+    pick(&mut editor, 2, OUTRO);
+    editor.click(WRAP);
+    pick(&mut editor, 4, VERSE);
+    editor.click(INTO);
+    let (wrapped_outro, wrapped_verse) = (format!("|   |   {OUTRO}"), format!("|   |   {VERSE}"));
+    settle_rows(
+        &mut editor,
+        &[
+            "sequential group of 2",
+            &intro,
+            "|   sequential group of 2",
+            &wrapped_outro,
+            &wrapped_verse,
+        ],
+    );
+    pick(&mut editor, 2, "sequential group of 2");
+    editor.type_into(LOOPS, "2");
+    editor.click(SAVE);
+    editor.settle("the file holds the passes", |editor| {
+        editor.disk(EVENT_PATH).contains("loop_count = 2")
+    });
+    let saved = editor.disk(EVENT_PATH);
+    assert!(saved.starts_with(HEADER), "{saved}");
+
+    // Each segment a ramp of its own length, so each run names what played.
+    let mut stage = Stage::new();
+    let mut playable = saved;
+    for (name, reference, frames) in [("a", INTRO, A), ("b", VERSE, B), ("c", OUTRO, C)] {
+        let clip = stage.clip(&format!("{name}-clip"), frames);
+        let event = stage.event(
+            name,
+            &event_text(name).replace("project://assets/step.wav", &clip),
+        );
+        playable = playable.replace(reference, &event);
+    }
+    stage.play(&playable);
+    stage.render((A + 2 * (B + C) + A) as usize);
+    let runs: Vec<(u32, usize)> = stage
+        .heard
+        .chunk_by(|before, after| *after == *before + 1)
+        .filter(|run| run.len() > 1)
+        .map(|run| (run[0], run.len()))
+        .collect();
+    assert_eq!(
+        runs,
+        [
+            (0, A as usize),
+            (0, C as usize),
+            (0, B as usize),
+            (0, C as usize),
+            (0, B as usize),
+        ]
+    );
     editor.stop();
 }
