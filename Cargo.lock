@@ -272,6 +272,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
+ "acacia-browser-test-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
@@ -586,7 +587,6 @@ name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
- "acacia-browser-test-support",
  "acacia-build",
  "acacia-chrome-for-testing",
  "acacia-dev-fixtures",

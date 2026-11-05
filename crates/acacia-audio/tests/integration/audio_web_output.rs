@@ -189,7 +189,7 @@ fn build(root: &Path, target_dir: &Path, host: Host) -> PathBuf {
             .env("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort")
             .env(
                 "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS",
-                acacia_build::WEB_WORKLET_RUSTFLAG,
+                acacia_audio::WEB_WORKLET_RUSTFLAG,
             )
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
