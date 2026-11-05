@@ -226,6 +226,14 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             })
         })
         .collect::<Result<VecDeque<_>, AgenticError>>()?;
+    for call in calls.iter().filter(|call| call.provider.is_none()) {
+        let Some(spec) = routes::route_spec(&call.call.operation) else {
+            continue;
+        };
+        acacia_editor_protocol::agentic::request(&call.call.operation, call.call.args.clone())
+            .and_then(|request| routes::validate_argument_types(spec, &request.arguments))
+            .map_err(|error| AgenticError::new("invalid_arguments", error))?;
+    }
     if atomic {
         if let Some(call) = calls.iter().find(|call| {
             call.provider.is_none()

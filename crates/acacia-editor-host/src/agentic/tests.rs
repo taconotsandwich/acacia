@@ -286,6 +286,29 @@ async fn async_create(name: String) -> Result<Value, AgenticError> {
 }
 
 #[test]
+fn a_batch_with_a_badly_typed_step_is_refused_before_any_step_runs() {
+    let services = fixture();
+    let before = services.session().borrow().snapshot().nodes.len();
+    let submitted = invoke(
+        &services,
+        "agentic.run",
+        json!({"batch":[
+            {"operation":"fixture.agentic.create","args":{"name":"Never"}},
+            {"operation":routes::api::WORLD_WORLD_NODES_SET_ENABLED,"args":{"node":"id","enabled":"yes"}}
+        ]}),
+    );
+    assert!(!submitted.is_success(), "{submitted:?}");
+    let value = serde_json::to_value(submitted.value).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_arguments", "{value}");
+    assert!(value["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("'enabled'"));
+    assert_eq!(services.session().borrow().snapshot().nodes.len(), before);
+    services.shutdown_with_host();
+}
+
+#[test]
 fn runtime_state_is_published_as_it_changes() {
     let services = fixture();
     let states = |services: &Rc<EditorServices>| -> Vec<Value> {
