@@ -610,7 +610,6 @@ dependencies = [
  "acacia-validation",
  "cargo_metadata",
  "clap",
- "half",
  "libc",
  "roxmltree 0.21.1",
  "serde",
@@ -1743,6 +1742,15 @@ dependencies = [
  "webpki-root-certs",
  "wiremock",
  "zstd",
+]
+
+[[package]]
+name = "acacia-ltc-table"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "half",
+ "sha2",
 ]
 
 [[package]]

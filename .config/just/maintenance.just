@@ -75,7 +75,7 @@ clippy-game:
     @cargo clippy --no-deps -p acacia-cli --all-targets
 
 clippy-dev:
-    @cargo clippy --no-deps -p acacia-dev -p acacia-dev-support --all-targets
+    @cargo clippy --no-deps -p acacia-dev -p acacia-dev-support -p acacia-ltc-table --all-targets
 
 clippy-editor:
     @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
@@ -328,6 +328,7 @@ warnings-editor:
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
+        -p acacia-ltc-table \
         -p acacia-package-editor-fixture \
         -p acacia-play-child \
         -p acacia-terrain-editor \

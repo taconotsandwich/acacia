@@ -43,6 +43,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-launcher"
         | "acacia-launcher-app"
         | "acacia-launcher-ui"
+        | "acacia-ltc-table"
         | "acacia-model-import"
         | "acacia-module-files"
         | "acacia-obj"

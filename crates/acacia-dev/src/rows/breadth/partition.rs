@@ -18,6 +18,7 @@ pub(crate) const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-editor-play",
     "acacia-editor-runtime",
     "acacia-import-cli",
+    "acacia-ltc-table",
     "acacia-physics2d",
     "acacia-physics2d-rapier",
     "acacia-physics3d",

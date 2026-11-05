@@ -57,7 +57,7 @@ external-texture:
 
 # Fit the LTC table the PBR shaders shade rect and disc lights with.
 ltc-table:
-    @cargo run --quiet -p acacia-dev -- ltc-table
+    @cargo run --quiet -p acacia-ltc-table
 
 # Build the engine API site in docs/_site, one page per public C# type and Rust item.
 docs:
