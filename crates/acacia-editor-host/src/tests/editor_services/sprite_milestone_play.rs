@@ -6,8 +6,6 @@
 //! A behavior graph has no preview of its own: its brain needs the managed runtime, so what
 //! interrupts a playback and reads its result here is Play. The clip's own preview runs a real
 //! `Animator2D` and is asserted as it is, on its frames.
-//!
-//! One step is a stand-in, not the product: `run_past_the_enum_field_gap` says why.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -17,8 +15,10 @@ use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
 use acacia_editor::host::EditorHost;
 use acacia_editor::play::ipc_backend::IpcPlayBackend;
+use acacia_editor::presentation::asset_structure::AssetStructurePanel;
+use acacia_editor::presentation::inspector::{InspectorPanel, InspectorRow};
 use acacia_editor::presentation::options::filter_assets_by_kind;
-use acacia_editor::session::EditorSession;
+use acacia_editor::session::{EditorSession, InspectorFieldEdit};
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_rs::{Value, json};
@@ -46,15 +46,31 @@ const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
 const ASSET_TYPE: &str = "graph.asset_type";
 /// A child can take this long to load what its world names.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
+/// The brain runs its graph only on the stride picked in the Inspector, so a brain that runs shows
+/// the pick reached the child as the value its sparse enum declares.
 const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Behavior;
 using Acacia.Engine.Gameplay;
 
+public enum Gait
+{
+    Walk = 3,
+    Sprint = 40,
+    Back = -7,
+}
+
 public sealed partial class HeroBrain : AgentBrain, IAwake
 {
     public AssetRef<BehaviorGraphAsset> Behavior;
+    public Gait Stride = Gait.Sprint;
 
-    public void Awake() => Graph = Behavior;
+    public void Awake()
+    {
+        if (Stride == Gait.Back)
+            Graph = Behavior;
+        else
+            Debug.LogError($"HeroBrain came up with stride {Stride}");
+    }
 
     [Condition]
     public bool AttackPressed() => false;
@@ -170,6 +186,57 @@ fn bind_hero(session: &mut EditorSession, graph: &str) -> String {
     let saved = session.save_world();
     assert!(saved.is_success(), "{}", saved.message);
     hero
+}
+
+/// The row the Inspector shows for a field of the brain on the selected node.
+fn brain_row(session: &EditorSession, field: &str) -> InspectorRow {
+    let snapshot = session.snapshot();
+    InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
+        .rows
+        .into_iter()
+        .find(|row| row.script && row.field_key == field)
+        .unwrap_or_else(|| panic!("the Inspector shows {field}"))
+}
+
+fn brain_holds(session: &EditorSession, field: &str) -> Option<acacia_binary::Value> {
+    let world = session.to_node_file().unwrap();
+    let fields = world
+        .nodes
+        .iter()
+        .find_map(|node| node.scripts.get(BRAIN_NAME))?;
+    fields.as_table()?.get(field).cloned()
+}
+
+/// Attaching the brain seeded its enum fields with values while their rows speak in names, and a
+/// pick in the Inspector stores the value of the member it names. Saves the world.
+fn pick_stride(session: &mut EditorSession, hero: &str) {
+    let selected = session.select_node(hero);
+    assert!(selected.is_success(), "{}", selected.message);
+    for field in ["_clock", "_pausePolicy"] {
+        let held = brain_holds(session, field);
+        assert!(
+            matches!(held, Some(acacia_binary::Value::Integer(_))),
+            "{field} holds {held:?}"
+        );
+    }
+    let row = brain_row(session, "Stride");
+    assert_eq!(row.value, "Sprint");
+    assert_eq!(row.selected_index, 1);
+    assert_eq!(
+        brain_holds(session, "Stride"),
+        Some(acacia_binary::Value::Integer(40))
+    );
+    let picked = session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value("Back"));
+    assert!(picked.is_success(), "{}", picked.message);
+    let row = brain_row(session, "Stride");
+    assert_eq!(row.value, "Back");
+    assert_eq!(row.selected_index, 2);
+    assert_eq!(
+        brain_holds(session, "Stride"),
+        Some(acacia_binary::Value::Integer(-7))
+    );
+    let saved = session.save_world();
+    assert!(saved.is_success(), "{}", saved.message);
 }
 
 /// Both inspector models, read the way their windows read them.
@@ -366,11 +433,11 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         (clip, graph, machine)
     };
 
-    // Bind them on a node and save the world. Undo and redo walk the binding while it is still
-    // in the history the stand-in below closes.
+    // Bind them on a node and save the world. Undo and redo walk the binding, and the Inspector
+    // picks the stride the brain needs before it runs its graph.
     let bound_world = {
         let mut session = editor.session().borrow_mut();
-        bind_hero(&mut session, &graph);
+        let hero = bind_hero(&mut session, &graph);
         let bound = world_text(&session);
         assert!(bound.contains(&graph), "{bound}");
         assert!(session.undo().is_success());
@@ -380,7 +447,8 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
         );
         assert!(session.redo().is_success());
         assert_eq!(world_text(&session), bound);
-        run_past_the_enum_field_gap(&mut session, &project)
+        pick_stride(&mut session, &hero);
+        world_text(&session)
     };
     assert!(bound_world.contains(&graph), "{bound_world}");
 
@@ -509,32 +577,6 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
 /// Make an edit to the graph and to the clip after a world edit, then take all three back and
 /// bring them again. Returns the graph and the clip as they end.
-/// Not the product: attaching a script seeds each enum field with its variant name, and the
-/// runtime's fixed field encoder takes only integers, so an `AgentBrain` bound through the session
-/// refuses to enter Play with "fixed script field _clock must be an i32". Taking the two seeded
-/// fields back out of the saved world lets the rest of the milestone run. This goes when a bound
-/// enum field reaches the runtime.
-fn run_past_the_enum_field_gap(session: &mut EditorSession, project: &Path) -> String {
-    let mut world = session.to_node_file().unwrap();
-    let brain = world
-        .nodes
-        .iter_mut()
-        .find_map(|node| node.scripts.get_mut(BRAIN_NAME))
-        .and_then(|fields| fields.as_table_mut())
-        .unwrap();
-    for field in ["_clock", "_pausePolicy"] {
-        assert!(
-            brain.remove(field).is_some(),
-            "{field} is seeded: {brain:?}"
-        );
-    }
-    let text = acacia_node::to_toml_string(&world).unwrap();
-    std::fs::write(project.join(WORLD_PATH), &text).unwrap();
-    let opened = session.open_world(WORLD_PATH);
-    assert!(opened.is_success(), "{}", opened.message);
-    world_text(session)
-}
-
 fn undo_and_redo(
     editor: &Rc<EditorServices>,
     project: &Path,
