@@ -19,8 +19,10 @@ pub(crate) struct DevTools {
     pub(crate) cargo_llvm_cov: String,
     pub(crate) cargo_machete: String,
     pub(crate) cargo_mutants: String,
+    pub(crate) docfx: String,
     pub(crate) just: String,
     pub(crate) kani_verifier: String,
+    pub(crate) mdbook: String,
     pub(crate) miri_toolchain: String,
 }
 

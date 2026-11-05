@@ -1,0 +1,28 @@
+[book]
+title = "Acacia Engine API"
+language = "en"
+
+[build]
+build-dir = "_site"
+# `acacia-dev docs` writes every page the sidebar names; a missing one is a bug.
+create-missing = false
+
+[output.html]
+# Section numbers would renumber every page whenever a type is added.
+no-section-label = true
+additional-css = ["assets/api.css"]
+additional-js = ["assets/api.js"]
+# Sidebar links under the open page would sit above the group's own items.
+sidebar-header-nav = false
+
+# Rust examples are engine code, which the Rust Playground cannot build.
+[output.html.playground]
+runnable = false
+
+[output.html.fold]
+enable = true
+level = 0
+
+# One page holding every API page would be too large to open.
+[output.html.print]
+enable = false

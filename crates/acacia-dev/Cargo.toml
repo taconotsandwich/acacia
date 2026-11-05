@@ -14,15 +14,20 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-import = { path = "../acacia-import" }
 acacia-module-files = { path = "../acacia-module-files" }
 acacia-project = { path = "../acacia-project" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-validation = { path = "../acacia-validation" }
 cargo_metadata = { workspace = true }
 clap = { workspace = true }
 half.workspace = true
 serde.workspace = true
+serde-saphyr = { version = "=2.1.0", default-features = false, features = ["deserialize"] }
 serde_json.workspace = true
 sha2.workspace = true
 syn = { version = "=2.0.118", features = ["full", "visit"] }
@@ -35,12 +40,14 @@ wait-timeout = "=0.2.1"
 libc = "=0.2.191"
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-build = { path = "../acacia-build" }
 # Tests bake their own ACSL container with `ShaderLibrary::encode`, which the
 # runtime dependency above keeps gated behind `authoring`.
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 roxmltree = "=0.21.1"
 
 [[bin]]

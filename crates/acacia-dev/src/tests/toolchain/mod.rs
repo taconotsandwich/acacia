@@ -156,8 +156,10 @@ fn committed_tool_pins_are_non_empty() {
         cargo_llvm_cov,
         cargo_machete,
         cargo_mutants,
+        docfx,
         just,
         kani_verifier,
+        mdbook,
         miri_toolchain,
     } = &*PINS;
     for pin in [
@@ -166,8 +168,10 @@ fn committed_tool_pins_are_non_empty() {
         cargo_llvm_cov,
         cargo_machete,
         cargo_mutants,
+        docfx,
         just,
         kani_verifier,
+        mdbook,
         miri_toolchain,
     ] {
         assert!(
