@@ -34,6 +34,7 @@ const ANSWER: &str = "matrix-answer";
 const NOTE: &str = "matrix-note";
 const MAKE: &str = "matrix-make";
 
+const HIT_PATH: &str = "assets/audio/hit.acaciadata";
 const WET: &str = "Wet, slick grass";
 const GRASS: &str = "project://assets/audio/combat.acaciadata";
 const STONE: &str = "project://assets/audio/brick.acaciadata";
@@ -72,7 +73,7 @@ event = "project://assets/audio/speech.acaciadata"
 
 [[instrument.stingers.entries]]
 trigger = "hit"
-event = "project://assets/audio/underwater.acaciadata"
+event = "project://assets/audio/hit.acaciadata"
 dont_repeat_seconds = 0.5
 
 [instrument.stingers.entries.sync]
@@ -80,6 +81,14 @@ type = "next_beat"
 "#;
 const ROWS: &str = "Any -> Any, sync=next_bar\n\"Wet, slick grass\" -> stone, sync=next_beat\nAny -> stone, sync=next_bar\nwater -> Any, sync=exit_cue, fade_out=0.25 s_curve, fade_in=0.5 ease_out, bridge=project://assets/audio/speech.acaciadata, marker=mid";
 const SINGLE: &str = "# One step.\ntype = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\npriority = 128\nmax_instances = 32\nstealing = \"oldest\"\n\n[[parameters]]\nname = \"surface\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"grass\", \"stone\"]\ndefault = 0\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
+
+/// The window, holding the event the seed's stinger plays.
+fn window() -> Documents {
+    Documents::package_window(AUDIO_WINDOW, |session| {
+        let (result, _) = session.write_asset_bytes(HIT_PATH, SINGLE.as_bytes(), "Add document");
+        assert!(result.is_success(), "{HIT_PATH}: {result:?}");
+    })
+}
 
 /// At 480 beats a minute, in samples at 48 kHz.
 const BEAT: usize = 6_000;
@@ -261,7 +270,7 @@ fn first_jump(heard: &[u32]) -> (usize, u32) {
 #[test]
 fn a_rule_typed_here_saves_reopens_and_fires_in_an_engine_at_its_sync_point() {
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
+    let mut editor = window();
     editor.write_outside(EVENT_PATH, SEED);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(RULES);
@@ -321,7 +330,7 @@ fn a_rule_typed_here_saves_reopens_and_fires_in_an_engine_at_its_sync_point() {
     // What belongs to the stinger lane stays as it came.
     for part in [
         "trigger = \"hit\"",
-        "event = \"project://assets/audio/underwater.acaciadata\"",
+        "event = \"project://assets/audio/hit.acaciadata\"",
         "dont_repeat_seconds = 0.5",
     ] {
         assert!(saved.contains(part), "{part} in {saved}");
@@ -353,7 +362,7 @@ fn a_rule_typed_here_saves_reopens_and_fires_in_an_engine_at_its_sync_point() {
 #[test]
 fn a_renamed_label_follows_into_the_cases_and_every_rule_naming_it() {
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(AUDIO_WINDOW, |_| {});
+    let mut editor = window();
     editor.write_outside(EVENT_PATH, SEED);
     editor.open_asset(EVENT_PATH);
     editor.open_panel(RULES);
