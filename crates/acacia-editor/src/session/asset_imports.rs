@@ -66,6 +66,35 @@ impl EditorSession {
         }
     }
 
+    /// The refresh for a filesystem change the watcher saw, which keeps the
+    /// undo history. See [`project::rescan_project_assets`].
+    pub fn rescan_assets(&mut self) -> EditorCommandResult {
+        let service = match self.project_import_service() {
+            Ok(service) => service,
+            Err(error) => {
+                return self.report_project_error("Asset refresh failed", "assets", error);
+            }
+        };
+        let rows = self.previewed_asset_rows();
+        match project::rescan_project_assets(&service, &mut self.workspace.state) {
+            Ok(()) => {
+                #[cfg(feature = "editor-package-acacia-graph")]
+                self.sync_graph_session_after_assets_changed();
+                self.previews_rows_changed(rows);
+                EditorCommandResult::succeeded(
+                    "Asset registry refreshed.",
+                    "assets",
+                    vec![
+                        EditorRefreshHint::Assets,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::Jobs,
+                    ],
+                )
+            }
+            Err(err) => self.report_project_error("Asset refresh failed", "assets", err),
+        }
+    }
+
     pub fn register_asset(&mut self, path: &str) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,

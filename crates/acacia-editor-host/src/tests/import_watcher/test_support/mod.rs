@@ -7,6 +7,23 @@ impl super::ImportWatcher {
         self.pending_imports.note(path.to_owned());
     }
 
+    /// Run the rescan a newly arrived folder asks for, then the imports it
+    /// queues, as ticks between two session calls would.
+    pub(crate) fn run_test_rescan(&mut self, session: &mut acacia_editor::session::EditorSession) {
+        self.reconciliation.request();
+        self.tick(session);
+        assert!(!self.reconciliation.is_pending(), "the rescan ran");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while self.in_flight.is_some() || self.dependency_index_retry_in_flight {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the rescan's imports never finished"
+            );
+            std::thread::yield_now();
+            self.tick(session);
+        }
+    }
+
     pub(crate) fn hold_test_import(
         &mut self,
         session: &mut acacia_editor::session::EditorSession,

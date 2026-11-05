@@ -285,7 +285,7 @@ pub use asset_registry::{
     move_project_asset, move_project_asset_journaled, refresh_project_assets,
     refresh_project_assets_after_script_build, refresh_project_assets_with_options,
     register_project_asset, rename_project_asset, rename_project_asset_journaled,
-    set_project_asset_labels,
+    rescan_project_assets, set_project_asset_labels,
 };
 
 #[cfg(test)]
