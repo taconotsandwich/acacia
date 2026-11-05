@@ -4,7 +4,7 @@ use std::{collections::HashMap, ops::Range};
 
 use acacia_ui_compiler::UiSourceDocument;
 
-use super::{element_children, element_with_local_id, html_spans, local_id, UiDocumentError};
+use super::{UiDocumentError, element_children, element_with_local_id, html_spans, local_id};
 
 #[path = "style/css_spans.rs"]
 mod css_spans;
@@ -14,11 +14,11 @@ mod facts;
 mod selectors;
 
 pub use facts::{
-    ui_style_facts, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts,
+    UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts, ui_style_facts,
 };
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
-use selectors::{escape_css_identifier, StyleMatchTree};
+use selectors::{StyleMatchTree, escape_css_identifier};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiStylesheetRule {

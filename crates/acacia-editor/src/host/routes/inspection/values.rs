@@ -55,7 +55,7 @@ impl EditorSession {
             other => {
                 return invalid(&format!(
                     "ArrayEdit 'op' must be insert/remove/move, got '{other}'."
-                ))
+                ));
             }
         };
         // Edits target the request's `node` directly; no selection side effect.
@@ -167,7 +167,7 @@ impl EditorSession {
                     return EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
                         message,
-                    )
+                    );
                 }
             };
             if running {
@@ -222,7 +222,7 @@ impl EditorSession {
         let edit_value = match property_value_to_edit_string(requested_value) {
             Ok(value) => value,
             Err(message) => {
-                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
             }
         };
         if running {

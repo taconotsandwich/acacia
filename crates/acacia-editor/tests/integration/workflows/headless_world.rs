@@ -147,9 +147,11 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     let EditorHostValue::List(folders) = folders.value.unwrap() else {
         panic!("expected folder list");
     };
-    assert!(folders
-        .iter()
-        .any(|folder| string_object_field(folder, "path") == "headless"));
+    assert!(
+        folders
+            .iter()
+            .any(|folder| string_object_field(folder, "path") == "headless")
+    );
 
     let snapshot = host.dispatch(EditorHostRequest::new("Acacia.Editor.Headless.Snapshot"));
     assert!(snapshot.is_success());
@@ -164,9 +166,11 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     let EditorHostValue::List(commands) = commands.value.unwrap() else {
         panic!("expected console command list");
     };
-    assert!(commands
-        .iter()
-        .any(|command| string_object_field(command, "id") == "clear"));
+    assert!(
+        commands
+            .iter()
+            .any(|command| string_object_field(command, "id") == "clear")
+    );
 
     let help = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Diagnostics.EditorConsole.Execute")

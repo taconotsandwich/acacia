@@ -1,7 +1,7 @@
 use acacia_asset::ProjectImportStore;
 use acacia_core::Asset;
 use acacia_import::ProjectImportService;
-use acacia_node::{to_toml_string, write_node_file, NodeAsset, NodeFile};
+use acacia_node::{NodeAsset, NodeFile, to_toml_string, write_node_file};
 
 use crate::state::{EditorState, Node};
 
@@ -11,10 +11,10 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_store, begin_journaled_asset_write, canonicalize_node_file_script_fields,
-    commit_project_asset_write, committed_generation, import_project_file, normalize_asset_stem,
-    register_project_source_asset, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    canonicalize_node_file_script_fields, commit_project_asset_write, committed_generation,
+    import_project_file, normalize_asset_stem, register_project_source_asset,
 };
 
 /// Edit one authoring field on a local node inside a Node asset source file.

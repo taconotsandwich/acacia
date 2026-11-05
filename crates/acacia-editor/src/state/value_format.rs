@@ -88,13 +88,8 @@ pub(super) fn format_euler_degrees(value: [f32; 4]) -> String {
     // `to_euler` on an identity-like quaternion can yield -0.0 components;
     // normalize those to +0.0 so the row never displays a stray "-0.000"
     // (the same class of noisy-float-display bug this conversion exists to fix).
-    let degrees = [x.to_degrees(), y.to_degrees(), z.to_degrees()].map(|component| {
-        if component == 0.0 {
-            0.0
-        } else {
-            component
-        }
-    });
+    let degrees = [x.to_degrees(), y.to_degrees(), z.to_degrees()]
+        .map(|component| if component == 0.0 { 0.0 } else { component });
     format_vec3(degrees)
 }
 

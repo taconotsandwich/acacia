@@ -2,15 +2,15 @@
 
 use acacia_ui_api::UiAuthoringEntryKind;
 use acacia_ui_compiler::{
-    authored_element_role, CompiledBindingTarget, UiAuthoredElementRole, UiDocumentDescription,
+    CompiledBindingTarget, UiAuthoredElementRole, UiDocumentDescription, authored_element_role,
 };
 
 use super::{
-    ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
-    UiAuthoringControl, UiControlSubject,
+    UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots,
+    ui_package_element_controls, ui_style_property_control,
 };
 use crate::ui_document::{
-    authoring_manifest, describe, edit_ui_element_field, UiElementTemplateRegistry,
+    UiElementTemplateRegistry, authoring_manifest, describe, edit_ui_element_field,
 };
 
 /// A component taking one optional and one required parameter, holding content
@@ -240,9 +240,11 @@ fn an_element_that_uses_no_component_offers_no_parameters_and_no_slots() {
     let title = element(&description, "title");
 
     assert!(ui_element_slots(&description, title).is_empty());
-    assert!(!ui_element_controls(&description, title)
-        .iter()
-        .any(|control| control.subject == UiControlSubject::Parameter));
+    assert!(
+        !ui_element_controls(&description, title)
+            .iter()
+            .any(|control| control.subject == UiControlSubject::Parameter)
+    );
 }
 
 #[test]

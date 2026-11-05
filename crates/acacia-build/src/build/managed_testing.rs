@@ -4,7 +4,7 @@ use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
 use super::managed::step_compile_csharp;
 use super::managed_msbuild::msbuild_property_arg;
-use super::{workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, workspace_root};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 /// Compile project test sources through the normal managed build and metadata

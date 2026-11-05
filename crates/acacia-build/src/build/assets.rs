@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 use acacia_asset::{
     ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
 };
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 use acacia_import::{HostPluginRole, ProjectImportService, RegistryValidationMode};
-use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
-use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
+use acacia_node::{NodeError, NodeFile, NodeInstanceResolver, expand_all_instances};
+use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_scripting_core::{
-    field_map::{load_named_field_map, replace_script_reference_fields, FieldMapResource},
     ScriptReferenceFieldRegistry,
+    field_map::{FieldMapResource, load_named_field_map, replace_script_reference_fields},
 };
 
 use super::node_capabilities::PackedNodeCapabilities;

@@ -152,18 +152,24 @@ fn cancellation_cannot_hide_cleanup_failure_or_wait_forever() {
     assert_eq!(host.frame, 120);
     assert_eq!(host.shutdowns, 1);
     assert_eq!(result.status, TestStatus::Failed);
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Canceled));
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.message.contains("120 frames")));
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.message == "shutdown failed"));
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Canceled)
+    );
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.message.contains("120 frames"))
+    );
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.message == "shutdown failed")
+    );
 }
 
 #[test]
@@ -265,9 +271,11 @@ fn pending_frame_capture_retains_the_host_until_image_evidence_is_ready() {
     assert_eq!(image::open(&path).unwrap().into_rgba8(), pixels);
     let result = pollster::block_on(session.finish(&mut host, false));
     assert_eq!(result.status, TestStatus::Passed);
-    assert!(result
-        .artifacts
-        .contains(&path.to_string_lossy().into_owned()));
+    assert!(
+        result
+            .artifacts
+            .contains(&path.to_string_lossy().into_owned())
+    );
     assert_eq!(host.shutdowns, 1);
 }
 
@@ -336,12 +344,16 @@ fn rejected_initial_input_keeps_its_kind_and_allows_async_cleanup() {
     let result = pollster::block_on(session.finish(&mut host, true));
     assert_eq!(host.frame, 2);
     assert_eq!(host.shutdowns, 1);
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Canceled));
-    assert!(!result
-        .failures
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Teardown));
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Canceled)
+    );
+    assert!(
+        !result
+            .failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Teardown)
+    );
 }

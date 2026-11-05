@@ -3,20 +3,20 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
+use super::FieldHints;
 use super::field_display::{
     format_component_field, format_component_value, raw_number_field, raw_number_value,
 };
 use super::inspector::{InspectorField, InspectorSection};
 use super::inspector_rows::raw_component_rows;
 use super::reference_field_commands::{
-    reference_role_display, reference_role_option_values, reference_role_variants,
-    EditorReferenceRole,
+    EditorReferenceRole, reference_role_display, reference_role_option_values,
+    reference_role_variants,
 };
-use super::FieldHints;
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
-    resolve_layer_names, EditorState, Node, DISABLED_COMPONENT_KEY,
+    DISABLED_COMPONENT_KEY, EditorState, Node, asset_type_for_field,
+    editor_kind_for_descriptor_field, editor_kind_for_field, field_label, ordered,
+    place_in_foldouts, reference_picker_display, reference_type_option_values, resolve_layer_names,
 };
 
 impl EditorState {

@@ -8,9 +8,9 @@ use super::paths::{
     source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, load_asset_registry, normalize_asset_stem, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file, load_asset_registry, normalize_asset_stem,
 };
 
 #[path = "ui_authoring/styles.rs"]

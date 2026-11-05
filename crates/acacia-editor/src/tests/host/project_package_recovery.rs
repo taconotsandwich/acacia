@@ -55,14 +55,18 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
             .generation_sha256(),
         original_head.as_ref()
     );
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
-    assert!(!reopened
-        .project_import_service()
-        .expect("reopened import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query Aseprite importer"));
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
+    assert!(
+        !reopened
+            .project_import_service()
+            .expect("reopened import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query Aseprite importer")
+    );
 }
 
 #[test]
@@ -98,16 +102,19 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
         std::fs::read(project_dir.join("acacia.toml")).expect("external manifest"),
         external_manifest
     );
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(host
-        .session
-        .project_import_service()
-        .expect_err("failed static recovery must block import access")
-        .to_string()
-        .contains("edited outside"));
+    assert!(
+        host.session
+            .project_import_service()
+            .expect_err("failed static recovery must block import access")
+            .to_string()
+            .contains("edited outside")
+    );
 
     std::fs::write(project_dir.join("acacia.toml"), original_manifest).expect("repair manifest");
     let retry = host.dispatch(EditorHostRequest::new(
@@ -117,7 +124,9 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     assert!(retry.is_success(), "recovery retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
     assert!(host.session.project_import_service().is_ok());
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
 }

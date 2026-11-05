@@ -112,12 +112,14 @@ fn a_failed_add_existing_still_rescans_the_projects() {
     fixture.click(fixture.element("add-existing"));
     let status = fixture.state().status.clone();
     assert!(status.starts_with("Add external failed:"), "{status}");
-    assert!(fixture
-        .state()
-        .controller
-        .projects()
-        .iter()
-        .any(|project| project.path == renamed));
+    assert!(
+        fixture
+            .state()
+            .controller
+            .projects()
+            .iter()
+            .any(|project| project.path == renamed)
+    );
 }
 
 /// A Slint project card fills while selected and marks a missing project.

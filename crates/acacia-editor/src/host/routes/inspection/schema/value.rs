@@ -4,7 +4,7 @@ use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
 use acacia_node::SerializedReferenceTable;
 
 use crate::host::{object_bool_field, object_f64_field, object_i64_field, object_string_field};
-use crate::state::{parse_component_field_value, EditorStateError};
+use crate::state::{EditorStateError, parse_component_field_value};
 use acacia_editor_protocol::EditorHostValue;
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(

@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_engine_packages::{ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE};
+use acacia_engine_packages::{PLATFORM_BUILD_PACKAGE, ResolvedEnginePackages};
 use thiserror::Error;
 
 use crate::session::EditorRefreshHint;

@@ -14,7 +14,7 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection, PanicStrategy
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
-use super::{workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, workspace_root};
 
 pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
     let mut config = if ctx.profile == BuildProfile::Release {

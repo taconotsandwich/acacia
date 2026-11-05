@@ -5,7 +5,7 @@
 //! compiler's source tree. The editor keeps no DOM of its own.
 
 use acacia_ui_compiler::UiSourceDocument;
-use acacia_ui_style::{parse_inline_style, Declaration, DomAccess, PseudoState};
+use acacia_ui_style::{Declaration, DomAccess, PseudoState, parse_inline_style};
 
 use super::{element_children, local_id};
 

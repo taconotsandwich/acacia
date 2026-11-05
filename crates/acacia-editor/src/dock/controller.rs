@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use crate::panels::{
-    PanelAvailability, PanelRole, ASSET_PREVIEW, GAME_VIEW, PROFILER, VIEWPORT, WORLD_HIERARCHY,
+    ASSET_PREVIEW, GAME_VIEW, PROFILER, PanelAvailability, PanelRole, VIEWPORT, WORLD_HIERARCHY,
 };
 use acacia_paths::AcaciaPaths;
 

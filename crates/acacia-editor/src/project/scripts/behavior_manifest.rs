@@ -5,12 +5,12 @@ use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, ScriptBehaviorEntry, ScriptDimension};
 
-use super::super::paths::display_relative;
 use super::super::EditorProjectError;
-use super::field_descriptors::{load_script_descriptors, DescriptorManifestStatus};
+use super::super::paths::display_relative;
+use super::field_descriptors::{DescriptorManifestStatus, load_script_descriptors};
 use super::{
-    load_optional_script_field_map, BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR,
-    MANAGED_BEHAVIOR_SCHEMA_V1, NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_BEHAVIOR_SCHEMA_V1,
+    BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR, MANAGED_BEHAVIOR_SCHEMA_V1,
+    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map,
 };
 
 #[derive(Debug, Deserialize)]

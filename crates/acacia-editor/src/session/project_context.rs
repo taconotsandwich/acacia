@@ -5,7 +5,7 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_import::ProjectImportService;
 
 use super::file_facts::FileFacts;
-use super::{project, EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain};
+use super::{EditorProjectError, EditorSession, ExtensionDomain, WorkspaceDomain, project};
 use crate::{
     project::LoadedProjectInfo,
     state::{EditorPanelSnapshot, EditorState, SnapshotHandle},

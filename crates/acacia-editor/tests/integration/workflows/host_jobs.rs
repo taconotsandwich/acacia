@@ -70,9 +70,11 @@ fn host_route_asset_job_undo_workflow() {
         ),
     );
     let assets = list_object_field(label_search.value.as_ref().unwrap(), "assets");
-    assert!(assets
-        .iter()
-        .any(|asset| string_object_field(asset, "id") == asset_id));
+    assert!(
+        assets
+            .iter()
+            .any(|asset| string_object_field(asset, "id") == asset_id)
+    );
 
     let dependency_path = project_dir.join("assets/custom/dependency.txt");
     std::fs::write(&dependency_path, "dependency").unwrap();

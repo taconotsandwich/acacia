@@ -6,8 +6,8 @@ use super::console::ConsoleEntry;
 use super::field_values::invalid_script_field;
 use super::node_validation::{attached_script_key, normalize_script_name};
 use super::requirements::with_requirements;
-use super::script_model::{script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry};
-use super::{dimension_label, EditorState, EditorStateError};
+use super::script_model::{ScriptAttachRule, ScriptBehaviorEntry, script_attaches_to};
+use super::{EditorState, EditorStateError, dimension_label};
 
 impl EditorState {
     pub fn attach_script_to_selected_node(

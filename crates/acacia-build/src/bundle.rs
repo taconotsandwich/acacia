@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 
 mod android;
 mod apple;
@@ -10,7 +10,7 @@ mod desktop;
 mod ios;
 mod mobile;
 
-pub use android::{bundle_android, resolve_android_sdk, GRADLE_WRAPPER};
+pub use android::{GRADLE_WRAPPER, bundle_android, resolve_android_sdk};
 pub use bare::bundle_bare;
 pub use desktop::{bundle_linux, bundle_macos, bundle_windows};
 pub use ios::bundle_ios;

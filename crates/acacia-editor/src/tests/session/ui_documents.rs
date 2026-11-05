@@ -56,9 +56,11 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
         duplicate
     );
     let after_duplicate = std::fs::read(root.join(&path)).unwrap();
-    assert!(!session
-        .finish_ui_element_drag(0, DropPosition::Inside)
-        .is_success());
+    assert!(
+        !session
+            .finish_ui_element_drag(0, DropPosition::Inside)
+            .is_success()
+    );
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), after_duplicate);
     session.undo();
     assert_eq!(std::fs::read(root.join(&path)).unwrap(), before_duplicate);
@@ -99,9 +101,11 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     session
         .presentation_mut()
         .select_ui_element(&asset, &duplicate);
-    assert!(session
-        .finish_ui_element_rename(&asset, &inserted, "captured-target")
-        .is_success());
+    assert!(
+        session
+            .finish_ui_element_rename(&asset, &inserted, "captured-target")
+            .is_success()
+    );
     session
         .presentation_mut()
         .select_ui_element(&asset, &inserted);

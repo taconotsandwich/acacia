@@ -1,5 +1,5 @@
 use acacia_editor::{
-    presentation::{game_view::GameViewScale, GameViewSize},
+    presentation::{GameViewSize, game_view::GameViewScale},
     session::EditorSession,
     state::EditorState,
 };

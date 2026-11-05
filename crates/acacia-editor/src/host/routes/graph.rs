@@ -9,7 +9,7 @@ use crate::{
     session::{EditorCommandResult, EditorCommandStatus, EditorSession},
 };
 use acacia_editor_protocol::{
-    routes::GraphRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::GraphRoute,
 };
 
 pub(super) fn dispatch(
@@ -67,7 +67,7 @@ impl EditorSession {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::HostFailure,
                     "Shader Graph creation succeeded without opening an editor Graph session.",
-                )
+                );
             }
             Err(response) => return response,
         };

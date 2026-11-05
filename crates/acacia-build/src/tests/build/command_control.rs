@@ -3,8 +3,8 @@ use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     process::Command,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -78,11 +78,13 @@ fn successive_build_commands_share_one_absolute_deadline() {
     let (directory, mut context) = context();
     let deadline = Instant::now() + Duration::from_secs(3);
     context.process_deadline = Some(deadline);
-    assert!(context
-        .run_command(Command::new("true").arg("first step"), "first build step")
-        .unwrap()
-        .status
-        .success());
+    assert!(
+        context
+            .run_command(Command::new("true").arg("first step"), "first build step")
+            .unwrap()
+            .status
+            .success()
+    );
     std::thread::sleep(
         deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(10),
     );

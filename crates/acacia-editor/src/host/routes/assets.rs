@@ -5,7 +5,7 @@ mod mutations;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_documents;
 
-use acacia_editor_protocol::{routes::AssetsRoute, EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AssetsRoute};
 
 #[cfg(any(
     not(feature = "editor-package-acacia-rendering3d"),

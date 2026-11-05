@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
 
 use super::{find_named_or_ext, identifier_suffix};
 

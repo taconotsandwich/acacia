@@ -41,7 +41,7 @@ impl EditorSession {
                     return (
                         self.report_graph_error("Graph edit failed", error.into()),
                         None,
-                    )
+                    );
                 }
             };
         let command_outcomes = match transaction.apply_all(commands) {
@@ -50,7 +50,7 @@ impl EditorSession {
                 return (
                     self.report_graph_error("Graph edit failed", error.into()),
                     None,
-                )
+                );
             }
         };
         let commit = match transaction.commit() {
@@ -63,13 +63,13 @@ impl EditorSession {
                         GRAPH_REFRESH_HINTS.to_vec(),
                     ),
                     None,
-                )
+                );
             }
             Err(error) => {
                 return (
                     self.report_graph_error("Graph edit failed", error.into()),
                     None,
-                )
+                );
             }
         };
 
@@ -185,7 +185,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(node.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let property = match DescriptorKey::new(property) {
@@ -197,7 +197,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidEdit(error.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let Some(session) = self.graph.session.as_ref() else {
@@ -235,7 +235,7 @@ impl EditorSession {
                 return (
                     self.report_graph_error("Graph property edit failed", error),
                     None,
-                )
+                );
             }
         };
         self.set_graph_node_property(node, property, Some(parsed))
@@ -265,7 +265,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(node.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let property = match DescriptorKey::new(property) {
@@ -277,7 +277,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidEdit(error.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let Some(session) = self.graph.session.as_ref() else {
@@ -315,7 +315,7 @@ impl EditorSession {
                 return (
                     self.report_graph_error("Graph property edit failed", error),
                     None,
-                )
+                );
             }
         };
         self.set_graph_node_property(node, property, Some(parsed))
@@ -407,7 +407,7 @@ fn parse_graph_value_text(
         GraphValue::List(_) | GraphValue::Map(_) => {
             return Err(GraphAuthoringError::InvalidEdit(
                 "list and map properties require a structured Graph editor control".to_string(),
-            ))
+            ));
         }
     };
     if !parsed.is_finite() {
@@ -438,7 +438,7 @@ fn parse_graph_value_component_text(
         _ => {
             return Err(GraphAuthoringError::InvalidEdit(
                 "property has no editable components".to_string(),
-            ))
+            ));
         }
     };
     if !updated.is_finite() {

@@ -34,7 +34,7 @@ impl EditorSession {
                 return (
                     self.report_graph_error("Graph node create failed", error),
                     None,
-                )
+                );
             }
         };
         let created_id = node.id;
@@ -63,7 +63,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(id.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         if !x.is_finite() || !y.is_finite() {
@@ -143,12 +143,12 @@ fn shader_graph_node(
         "parameter" | Keys::NODE_PARAMETER => {
             return Err(GraphAuthoringError::InvalidEdit(
                 "create a parameter variable before creating its parameter node".to_string(),
-            ))
+            ));
         }
         _ => {
             return Err(GraphAuthoringError::InvalidEdit(format!(
                 "unsupported Shader Graph node kind '{requested_kind}'"
-            )))
+            )));
         }
     };
 

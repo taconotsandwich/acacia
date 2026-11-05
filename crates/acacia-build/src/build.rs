@@ -5,7 +5,7 @@ use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 
 use crate::error::BuildError as CliError;
 use crate::platform::{
-    validate_managed_mode_override, BuildProfile, ManagedRuntimeRequest, TargetPlatform,
+    BuildProfile, ManagedRuntimeRequest, TargetPlatform, validate_managed_mode_override,
 };
 
 #[path = "build/assets.rs"]
@@ -76,7 +76,7 @@ mod particle_validation;
 mod player_testing;
 #[path = "build/profile_options.rs"]
 mod profile_options;
-pub use player_testing::{build_packaged_project_tests, TestPlayerBuild, TestPlayerBuildOptions};
+pub use player_testing::{TestPlayerBuild, TestPlayerBuildOptions, build_packaged_project_tests};
 #[path = "build/progress.rs"]
 mod progress;
 #[path = "build/project_play.rs"]
@@ -112,7 +112,7 @@ mod web_bundle;
 mod web_managed;
 pub use acacia_asset::ImportRole;
 #[cfg(test)]
-use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};
 use assets::{
     project_import_service_for_build, reset_build_data_dir, step_import, step_merge_package_assets,
     step_pack_nodes, step_validate_project_audio_buses,
@@ -121,8 +121,8 @@ use assets::{
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
-use context::{validate_engine_package_target_support, validate_platform_build_package};
 pub use context::{BuildContext, OwnedHostSelection};
+use context::{validate_engine_package_target_support, validate_platform_build_package};
 use engine_paths::{resolve_engine_paths, workspace_root};
 use host_config::validate_host_build_config;
 mod window_config;
@@ -153,12 +153,12 @@ use runtime_stage::prune_non_runtime_script_artifacts;
 use runtime_stage::step_link;
 use scripting_package::validate_scripting_package_for_build;
 #[cfg(test)]
-use scripting_package::{validate_scripting_package, ScriptingValidation};
+use scripting_package::{ScriptingValidation, validate_scripting_package};
 use shader_validation::step_build_shader_library;
 #[cfg(test)]
 use shader_validation::step_validate_engine_shaders;
-use size_report::step_size_report;
 pub use size_report::SizeReportOptions;
+use size_report::step_size_report;
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
@@ -167,8 +167,8 @@ use web_boot::write_dotnet_boot_config;
 use web_bridge::emit_web_browser_exports_cs;
 #[cfg(test)]
 use web_bundle::{
-    copy_web_public_assets, write_web_asset_manifest, write_web_bundle_files, WebAssetManifest,
-    WebAssetManifestEntry,
+    WebAssetManifest, WebAssetManifestEntry, copy_web_public_assets, write_web_asset_manifest,
+    write_web_bundle_files,
 };
 
 fn dotnet_sdk(ctx: &BuildContext) -> Result<acacia_scripting_build::DotnetSdk, CliError> {
@@ -269,7 +269,9 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
             ))
         })?;
         if plugin.importers {
-            return Err(CliError::Other(format!("plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph")));
+            return Err(CliError::Other(format!(
+                "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph"
+            )));
         }
         plugin.cargo = features.clone();
     }

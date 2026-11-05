@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::Value;
 
-use super::field_path::FieldPathSeg;
 use super::InspectorField;
+use super::field_path::FieldPathSeg;
 
 /// What a field's descriptor attributes ask of its Inspector rows beyond
 /// their label and place.

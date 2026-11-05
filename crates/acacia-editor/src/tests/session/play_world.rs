@@ -424,13 +424,17 @@ fn a_node_the_game_created_is_selected_and_edited_in_the_running_game() {
         .iter()
         .find(|row| row.component == "Light" && row.field_key == "weight")
         .expect("the Inspector shows the Bullet's Light");
-    assert!(session
-        .edit_inspector_field(&weight.stamp, InspectorFieldEdit::Value("0.5"))
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(&weight.stamp, InspectorFieldEdit::Value("0.5"))
+            .is_success()
+    );
     let node = inspector(&session).target.stamp;
-    assert!(session
-        .act_on_inspector_node(&node, InspectorNodeAction::SetActive(false))
-        .is_success());
+    assert!(
+        session
+            .act_on_inspector_node(&node, InspectorNodeAction::SetActive(false))
+            .is_success()
+    );
 
     let applied = std::mem::take(&mut game.lock().unwrap().applied);
     let sent = applied

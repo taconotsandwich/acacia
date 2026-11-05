@@ -5,18 +5,18 @@ use acacia_core::AssetId;
 use acacia_graph::{GraphDocument, GraphSourceDocument, TransactionId};
 use acacia_import::ProjectImportService;
 
+use crate::EditorTransactionId;
 use crate::graph_authoring::{GraphAuthoringError, GraphImportState};
 use crate::state::EditorState;
-use crate::EditorTransactionId;
 
 use super::paths::{
     open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path,
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file,
 };
 #[cfg(feature = "editor-package-acacia-rendering")]
 use super::{import_project_asset, normalize_asset_stem};
@@ -194,11 +194,11 @@ pub fn create_shader_graph_asset(
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn default_unlit_shader_graph() -> Result<GraphSourceDocument, acacia_graph::GraphSourceError> {
     use acacia_graph::{
-        descriptor, EdgeId, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphValue,
-        NodeId, PortCapacity, PortDirection, PortId,
+        EdgeId, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphValue, NodeId,
+        PortCapacity, PortDirection, PortId, descriptor,
     };
     use acacia_shader::{
-        shader_graph_domain, ShaderGraphDescriptorKeys as Keys, SHADER_GRAPH_DOMAIN_VERSION,
+        SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
     };
 
     let descriptor = |key: &str| descriptor(key).expect("static Shader Graph key is valid");

@@ -1,7 +1,7 @@
 use super::*;
 
 use acacia_binary::Table;
-use acacia_node::{set_component_table_enabled, TransformData3D};
+use acacia_node::{TransformData3D, set_component_table_enabled};
 
 fn light(weight: f64) -> Value {
     let mut light = Table::new();

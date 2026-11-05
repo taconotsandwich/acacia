@@ -1,6 +1,6 @@
 use acacia_asset::{
-    error::AssetRegistryError, ImporterBinding, ImporterCatalog, ImporterCatalogEntry,
-    ImporterSettings, ImporterSettingsSchema, RegistryEntry,
+    ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterSettings,
+    ImporterSettingsSchema, RegistryEntry, error::AssetRegistryError,
 };
 
 pub(in crate::project) struct ResolvedImporterBinding<'a> {

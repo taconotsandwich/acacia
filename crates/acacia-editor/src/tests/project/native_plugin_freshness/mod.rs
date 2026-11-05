@@ -81,7 +81,7 @@ fn epoch(seconds: u64) -> SystemTime {
 
 #[test]
 fn rust_script_freshness_uses_the_published_project_image() {
-    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     write_plugin_project(&project, epoch(10));
@@ -96,7 +96,11 @@ fn rust_script_freshness_uses_the_published_project_image() {
         ),
         epoch(10),
     );
-    write_at(&project.join("script-api/Cargo.toml"), "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n", epoch(10));
+    write_at(
+        &project.join("script-api/Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n",
+        epoch(10),
+    );
     write_at(&project.join("script-api/src/lib.rs"), "", epoch(10));
     write_plugin_source(&project, "src/lib.rs", epoch(10));
     assert!(matches!(

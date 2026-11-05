@@ -7,7 +7,7 @@ use crate::state::EditorState;
 
 use super::super::paths::open_project_dir_from_state;
 use super::super::{
-    register_project_asset, write_directory_build_props_if_available, EditorProjectError,
+    EditorProjectError, register_project_asset, write_directory_build_props_if_available,
 };
 
 pub fn create_project_script_asset(

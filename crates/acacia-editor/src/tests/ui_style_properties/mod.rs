@@ -1,8 +1,8 @@
 //! An authoring field is one registry row, never a copy of one.
 
-use acacia_ui_style::{longhands, shorthand_css_names, shorthand_longhands, UiEditorControl};
+use acacia_ui_style::{UiEditorControl, longhands, shorthand_css_names, shorthand_longhands};
 
-use super::{ui_style_authoring_field, UiPropertyId};
+use super::{UiPropertyId, ui_style_authoring_field};
 
 #[test]
 fn every_longhand_is_authorable_as_its_own_registry_row() {

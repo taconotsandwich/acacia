@@ -19,14 +19,10 @@ fn set(host: &mut EditorFixture, id: &str) -> EditorHostResponse {
 #[test]
 fn viewport_active_tool_gets_sets_and_refuses_unknown_or_inactive_tools() {
     let mut host = EditorFixture::new();
-    host.session
-        .replace_declared_tools(vec![crate::state::ToolEntry::declared(
-            "health",
-            "Health",
-            "assets/icons/health.png",
-            0,
-        )
-        .with_component_target(Some("test.Health".into()))]);
+    host.session.replace_declared_tools(vec![
+        crate::state::ToolEntry::declared("health", "Health", "assets/icons/health.png", 0)
+            .with_component_target(Some("test.Health".into())),
+    ]);
     assert_eq!(active(&mut host), "select");
     assert!(set(&mut host, "move").is_success());
     assert_eq!(active(&mut host), "move");
@@ -34,9 +30,11 @@ fn viewport_active_tool_gets_sets_and_refuses_unknown_or_inactive_tools() {
     assert_eq!(active(&mut host), "move");
     assert!(!set(&mut host, "health").is_success());
     assert_eq!(active(&mut host), "move");
-    assert!(!host
-        .dispatch(request().with_argument("value", EditorHostValue::U64(1)))
-        .is_success());
+    assert!(
+        !host
+            .dispatch(request().with_argument("value", EditorHostValue::U64(1)))
+            .is_success()
+    );
     assert_eq!(active(&mut host), "move");
     assert!(host.session.undo().is_success());
     assert_eq!(active(&mut host), "select");

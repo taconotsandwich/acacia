@@ -1,9 +1,8 @@
 use super::*;
 use acacia_script_rs::ScriptCtx;
 use acacia_test::{
-    acacia_test,
+    TestFailure, TestStatus, acacia_test,
     native::{Expect, ScriptTest, TestContext, TestStep},
-    TestFailure, TestStatus,
 };
 
 #[acacia_test(max_frames = 180)]

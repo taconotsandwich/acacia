@@ -268,7 +268,7 @@ impl EditorSession {
                         GRAPH_REFRESH_HINTS.to_vec(),
                     ),
                     None,
-                )
+                );
             }
         };
         let (result, outcome) = self.apply_graph_commands(

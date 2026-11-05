@@ -8,7 +8,7 @@ use acacia_test::{
     FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
 };
 
-use crate::{evidence::Evidence, managed, Host};
+use crate::{Host, evidence::Evidence, managed};
 
 pub struct TestSession {
     descriptor: TestDescriptor,

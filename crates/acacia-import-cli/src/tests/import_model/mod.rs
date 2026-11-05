@@ -46,9 +46,11 @@ fn stage_external_model_with_dependencies_copies_source_and_dependencies() {
         .expect("stage model");
 
     assert!(staged.staged_path.exists());
-    assert!(staged
-        .staged_path
-        .ends_with("assets/imported/Hero_Model/Hero Model.fbx"));
+    assert!(
+        staged
+            .staged_path
+            .ends_with("assets/imported/Hero_Model/Hero Model.fbx")
+    );
     assert_eq!(staged.staged_dependencies.len(), 1);
     assert_eq!(
         staged.staged_dependencies[0].reference,
@@ -62,9 +64,11 @@ fn stage_external_model_with_dependencies_copies_source_and_dependencies() {
         staged.staged_dependencies[0].kind,
         StagedDependencyKind::Texture
     );
-    assert!(staged.staged_dependencies[0]
-        .staged_path
-        .ends_with("assets/imported/Hero_Model/textures/albedo.png"));
+    assert!(
+        staged.staged_dependencies[0]
+            .staged_path
+            .ends_with("assets/imported/Hero_Model/textures/albedo.png")
+    );
 }
 
 #[test]
@@ -294,7 +298,9 @@ fn import_external_fbx_from_env_path() {
     let store = acacia_asset::ProjectImportStore::open(project.path())
         .expect("external import should publish the project store");
     assert!(store.generation_sha256().is_some());
-    assert!(store
-        .manifest(&acacia_asset::ImportTarget::default())
-        .is_some());
+    assert!(
+        store
+            .manifest(&acacia_asset::ImportTarget::default())
+            .is_some()
+    );
 }

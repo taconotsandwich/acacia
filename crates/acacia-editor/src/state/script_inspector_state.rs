@@ -3,6 +3,7 @@ use std::path::Path;
 
 use acacia_api_desc::FieldType;
 
+use super::FieldHints;
 use super::component_inspector_state::append_table_fields;
 use super::component_tables::seed_script_table;
 use super::field_display::{
@@ -13,15 +14,14 @@ use super::field_path::{field_path_value, parse_field_path};
 use super::inspector::InspectorField;
 use super::inspector_rows::{raw_script_field_rows, script_header_row, script_notice_row};
 use super::reference_field_commands::{
-    reference_role_display, reference_role_option_values, reference_role_variants,
-    EditorReferenceRole,
+    EditorReferenceRole, reference_role_display, reference_role_option_values,
+    reference_role_variants,
 };
 use super::script_field_defaults::script_field_value;
-use super::FieldHints;
 use super::{
-    asset_type_for_field, editor_kind_for_descriptor_field, editor_kind_for_field, field_label,
-    ordered, place_in_foldouts, reference_picker_display, reference_type_option_values,
-    resolve_layer_names, EditorState, Node, ScriptBehaviorEntry,
+    EditorState, Node, ScriptBehaviorEntry, asset_type_for_field, editor_kind_for_descriptor_field,
+    editor_kind_for_field, field_label, ordered, place_in_foldouts, reference_picker_display,
+    reference_type_option_values, resolve_layer_names,
 };
 
 impl EditorState {

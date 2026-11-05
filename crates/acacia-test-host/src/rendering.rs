@@ -1,4 +1,4 @@
-use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 use acacia_test::{FailureKind, TestFailure};
 

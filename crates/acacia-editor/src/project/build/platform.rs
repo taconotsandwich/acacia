@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 
 use acacia_paths::install::{InstallLayout, Tool};
 
-use super::process::{isolate_process_group, BuildCancelHandle};
+use super::process::{BuildCancelHandle, isolate_process_group};
 
 // ---------------------------------------------------------------------------
 // Platform builds (File > Build...): shell out to the `acacia` CLI, streaming

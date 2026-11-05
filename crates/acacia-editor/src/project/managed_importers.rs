@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_file, ImporterImplementation, ProjectImportStore};
+use acacia_asset::{ImporterImplementation, ProjectImportStore, hash_file};
 use acacia_import::{
     ImportBatchCancellation, ImportOptions, ManagedImporterAssembly, ManagedImporterRuntime,
     ProjectImportService,

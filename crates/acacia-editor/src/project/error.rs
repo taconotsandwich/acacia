@@ -177,9 +177,7 @@ pub enum EditorProjectError {
     #[error("script file already exists: {0}")]
     ScriptExists(String),
 
-    #[error(
-        "Acacia.Engine.dll was not found; set ACACIA_ENGINE_DIR or build dotnet/Acacia/Engine"
-    )]
+    #[error("Acacia.Engine.dll was not found; set ACACIA_ENGINE_DIR or build dotnet/Acacia/Engine")]
     EnginePathsUnavailable,
 
     #[error("this install has no managed engine at {0}; rebuild the bundle")]

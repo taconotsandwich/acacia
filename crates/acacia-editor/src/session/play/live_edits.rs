@@ -7,12 +7,12 @@
 use std::collections::HashMap;
 
 use acacia_binary::Value;
-use acacia_node::{component_fields_without_metadata, component_table_enabled, NodeData};
+use acacia_node::{NodeData, component_fields_without_metadata, component_table_enabled};
 use uuid::Uuid;
 
 use crate::play::LiveNodeEdit;
 use crate::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::state::{ConsoleEntry, EditorState, DISABLED_COMPONENT_KEY};
+use crate::state::{ConsoleEntry, DISABLED_COMPONENT_KEY, EditorState};
 
 /// The authored world's nodes before an action, by id.
 struct WorldBeforeAction(HashMap<Uuid, NodeData>);

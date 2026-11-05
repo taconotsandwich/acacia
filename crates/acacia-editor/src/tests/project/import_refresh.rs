@@ -35,11 +35,13 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
         current
     );
     assert_eq!(std::fs::read_to_string(source).unwrap(), markup);
-    assert!(state
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Refreshed 1 outdated asset import")));
+    assert!(
+        state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Refreshed 1 outdated asset import"))
+    );
     let generation = store.generation_sha256().cloned();
     drop(store);
     let mut state = EditorState::default();
@@ -50,9 +52,11 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
             .generation_sha256(),
         generation.as_ref()
     );
-    assert!(!state
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("outdated asset import")));
+    assert!(
+        !state
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("outdated asset import"))
+    );
 }

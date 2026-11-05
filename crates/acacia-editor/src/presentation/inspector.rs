@@ -2,7 +2,7 @@ mod array;
 mod panel;
 pub use array::ArrayActions;
 mod target;
-pub use panel::{component_gui_row_key, shown_component_editor_guis, InspectorPanel};
+pub use panel::{InspectorPanel, component_gui_row_key, shown_component_editor_guis};
 pub use target::InspectorTarget;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,8 +27,8 @@ impl FieldFeedback {
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
-    foldout_key, is_transform_group, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
-    InspectorSection, Node, SectionKind,
+    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node,
+    SectionKind, foldout_key, is_transform_group,
 };
 use crate::theme::Rgba8;
 use std::collections::HashSet;

@@ -4,10 +4,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_asset::{hash_bytes, hash_file, Sha256Digest};
+use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
 use acacia_file_lock::{FileLock, TryLockError};
 
-use super::{existing_targets_error, CliError};
+use super::{CliError, existing_targets_error};
 
 /// A durable content receipt and OS lease distinguish interrupted Acacia builds
 /// from user files and other live builds. Dropping releases the lease; explicit
@@ -49,7 +49,7 @@ impl InjectedTargets {
                 return Err(CliError::Other(format!(
                     "another Acacia script build owns {}",
                     path.display()
-                )))
+                )));
             }
             Err(TryLockError::Error(error)) => return Err(error.into()),
         };

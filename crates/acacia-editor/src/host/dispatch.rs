@@ -1,10 +1,10 @@
 use acacia_editor_protocol::routes::{
-    closest_routes_hint, route_spec, validate_argument_shape, HostRoute, RouteKind, RouteSpec,
+    HostRoute, RouteKind, RouteSpec, closest_routes_hint, route_spec, validate_argument_shape,
 };
 
 use crate::session::EditorSession;
 
-use super::{routes, EditorHost};
+use super::{EditorHost, routes};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 impl EditorHost {

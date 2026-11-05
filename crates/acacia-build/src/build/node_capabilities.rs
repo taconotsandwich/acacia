@@ -14,8 +14,8 @@ use acacia_node::NodeFile;
 
 use crate::platform::BuildProfile;
 
-use super::particle_validation::ParticleEmitterUse;
 use super::CliError;
+use super::particle_validation::ParticleEmitterUse;
 
 /// What the packed worlds need from the runtime's node decoder.
 ///

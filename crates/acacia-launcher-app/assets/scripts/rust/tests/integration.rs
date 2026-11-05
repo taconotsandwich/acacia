@@ -10,13 +10,14 @@ mod parity;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_launcher::{
+    GraphicsBackend, LauncherConfig, LauncherStore,
     presentation::{LauncherController, ProjectRemoval},
-    template_presets, GraphicsBackend, LauncherConfig, LauncherStore,
+    template_presets,
 };
 use acacia_launcher_ui::state::{FolderTarget, LauncherState};
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_scripting_core::PendingScriptFields;
@@ -24,7 +25,7 @@ use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
     UiDocumentStore, UiPlugin,
 };
-use acacia_window::{WindowCommands, WindowInputFrames, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowState, Windows};
 
 fn document() -> acacia_ui::CompiledUiDocument {
     let markup = include_str!("../../../ui/launcher.html").replace(

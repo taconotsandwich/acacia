@@ -9,9 +9,11 @@ fn project_asset_register_refresh_open_workflow() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "node_asset").unwrap();
 
-    assert!(session
-        .register_asset("assets/custom/player.node_asset")
-        .is_success());
+    assert!(
+        session
+            .register_asset("assets/custom/player.node_asset")
+            .is_success()
+    );
     session.refresh_assets();
     let asset_id = session
         .snapshot()
@@ -31,11 +33,13 @@ fn project_asset_register_refresh_open_workflow() {
     }));
 
     let (reopened, _) = EditorSession::open_project(&project_dir).unwrap();
-    assert!(reopened
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/player.node_asset"));
+    assert!(
+        reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.node_asset")
+    );
 }
 
 #[test]
@@ -63,12 +67,14 @@ fn launcher_job_and_asset_lifecycle_workflow() {
     let jobs = session.jobs();
     assert_eq!(jobs[0].status, EditorJobStatus::Succeeded);
     assert_eq!(jobs[0].progress_percent, 100);
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/enemy.txt"
-            && asset.lifecycle_state == AssetLifecycleState::Imported));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/enemy.txt"
+                && asset.lifecycle_state == AssetLifecycleState::Imported)
+    );
 
     let opened = launcher.open_project(&project_dir).unwrap();
     assert_eq!(opened.action, LauncherProjectAction::Opened);

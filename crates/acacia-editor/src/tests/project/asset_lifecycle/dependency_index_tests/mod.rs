@@ -86,15 +86,19 @@ fn prepared_registry_refresh_materializes_candidate_assets_without_publishing_he
         prepared.changed,
         "a newly discovered package-owned source must retain a staged write"
     );
-    assert!(prepared
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/candidate.lifecycletest"));
-    assert!(prepared
-        .write
-        .registry()
-        .lookup_by_path("assets/candidate.lifecycletest")
-        .is_some());
+    assert!(
+        prepared
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/candidate.lifecycletest")
+    );
+    assert!(
+        prepared
+            .write
+            .registry()
+            .lookup_by_path("assets/candidate.lifecycletest")
+            .is_some()
+    );
     drop(assert_writer_lease_is_held(&project_root));
     drop(prepared);
     assert!(
@@ -352,10 +356,12 @@ fn registered_import_source_exposes_configured_importer_inspection() {
         "test-multi-output"
     );
     assert_eq!(inspection_value(entry, "Import Action", "Algorithm"), "v1");
-    assert!(entry
-        .inspector_fields
-        .iter()
-        .all(|field| field.group != "Import Output"));
+    assert!(
+        entry
+            .inspector_fields
+            .iter()
+            .all(|field| field.group != "Import Output")
+    );
 }
 
 #[test]
@@ -435,12 +441,16 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
         .iter()
         .find(|field| field.name == generated_output.subasset.as_deref().unwrap())
         .expect("generated artifact is listed on the primary action");
-    assert!(generated_artifact
-        .value
-        .contains(&format!("asset_id={}", generated_output.asset_id)));
-    assert!(generated_artifact
-        .value
-        .contains(&format!("object_sha256={}", generated_output.object_sha256)));
+    assert!(
+        generated_artifact
+            .value
+            .contains(&format!("asset_id={}", generated_output.asset_id))
+    );
+    assert!(
+        generated_artifact
+            .value
+            .contains(&format!("object_sha256={}", generated_output.object_sha256))
+    );
 
     state.select_asset(&generated_output.asset_id.to_string());
     let generated_snapshot = state.snapshot();
@@ -490,9 +500,13 @@ fn selected_multi_output_assets_expose_committed_import_inspection() {
         inspection_value(generated, "Import Output", "Dependencies"),
         format!("asset_id={primary_id}")
     );
-    assert!(inspection_rows(generated)
-        .iter()
-        .all(|field| !field.editable && field.field_key.is_empty() && field.editor_kind == "none"));
+    assert!(
+        inspection_rows(generated)
+            .iter()
+            .all(|field| !field.editable
+                && field.field_key.is_empty()
+                && field.editor_kind == "none")
+    );
 }
 
 #[test]

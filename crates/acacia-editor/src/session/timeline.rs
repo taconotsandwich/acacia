@@ -1,7 +1,7 @@
 #[path = "timeline/interaction.rs"]
 mod interaction;
 
-use super::{project, EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     /// Create an empty timeline asset (the timeline editor's "New Timeline").

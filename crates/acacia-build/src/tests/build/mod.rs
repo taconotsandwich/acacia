@@ -4,19 +4,19 @@ use super::native_plugins::{
     acquire_native_plugin_build_lock, dylib_filename_for_target, native_plugin_dylib_output_path,
     snapshot_native_plugin_artifact, validate_rust_script_product,
 };
-use super::node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities};
+use super::node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature};
 use super::runtime::{
+    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION, RuntimeBuildReceipt,
     build_features_cargo_features, graphics_backend_cargo_feature, remove_runtime_build_receipt,
-    runtime_target_abi_matches_host, write_runtime_build_receipt, RuntimeBuildReceipt,
-    RUNTIME_BUILD_RECEIPT, RUNTIME_BUILD_RECEIPT_VERSION,
+    runtime_target_abi_matches_host, write_runtime_build_receipt,
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
 use acacia_core::AssetId;
 use acacia_file_lock::{FileLock, TryLockError};
 use acacia_loader::{
-    catalog::Compression, BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest,
-    SoftwareAdapterPolicy,
+    BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
+    catalog::Compression,
 };
 use acacia_project::{
     manifest::{BuildFeaturesSection, ProjectKind},

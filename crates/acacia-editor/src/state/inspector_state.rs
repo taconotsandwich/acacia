@@ -1,12 +1,12 @@
 use acacia_api_desc::ComponentDescriptor;
 
 use super::diagnostics::{component_descriptor_matches_name, editor_diagnostics_for_nodes};
-use super::inspector::{group_fields_into_sections, InspectorSection, SectionKind};
+use super::inspector::{InspectorSection, SectionKind, group_fields_into_sections};
 use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
 use super::value_format::{
     format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless,
 };
-use super::{transform_section_title, EditorState, Node, NodeDimension, SelectionState};
+use super::{EditorState, Node, NodeDimension, SelectionState, transform_section_title};
 
 impl EditorState {
     pub(crate) fn inspector_target_id(&self) -> String {

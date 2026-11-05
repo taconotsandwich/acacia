@@ -1,4 +1,4 @@
-use crate::presentation::options::{component_options, COMPONENT_GROUP_KIND};
+use crate::presentation::options::{COMPONENT_GROUP_KIND, component_options};
 use crate::state::{EditorState, Node, ScriptBehaviorEntry, ScriptDimension};
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
@@ -117,8 +117,9 @@ fn component_category_headers_have_no_icon() {
         .collect::<Vec<_>>();
     assert_eq!(groups.len(), 2);
     assert!(groups.iter().all(|row| row.icon.is_empty()));
-    assert!(rows
-        .iter()
-        .filter(|row| row.kind != COMPONENT_GROUP_KIND)
-        .all(|row| !row.icon.is_empty()));
+    assert!(
+        rows.iter()
+            .filter(|row| row.kind != COMPONENT_GROUP_KIND)
+            .all(|row| !row.icon.is_empty())
+    );
 }

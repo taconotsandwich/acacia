@@ -53,11 +53,11 @@ fn ui_canvas_node_appends_ui_document_rows() {
     assert!(rows.focused_element);
     assert_eq!(rows.rows[0].editor_kind.as_str(), "ui-section-header");
     assert!(
-            rows.rows
-                .iter()
-                .all(|row| row.editor_kind.as_str() != "ui-template-row"),
-            "UI template creation belongs on the Asset Structure right-click menu, not Inspector buttons"
-        );
+        rows.rows
+            .iter()
+            .all(|row| row.editor_kind.as_str() != "ui-template-row"),
+        "UI template creation belongs on the Asset Structure right-click menu, not Inspector buttons"
+    );
     let element_rows = rows
         .rows
         .iter()

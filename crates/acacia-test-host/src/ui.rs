@@ -2,7 +2,7 @@ use acacia_script_rs::NodeRef;
 use acacia_test::{
     FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget,
 };
-use acacia_ui::{presentation::*, UiDocumentStore};
+use acacia_ui::{UiDocumentStore, presentation::*};
 use std::collections::BTreeMap;
 
 pub fn resolve(
@@ -44,13 +44,13 @@ pub fn resolve(
                     return Err(TestFailure::assertion(format!(
                         "UI element {:?} is not mounted on window {window:?}",
                         locator.element
-                    )))
+                    )));
                 }
                 _ => {
                     return Err(TestFailure::assertion(format!(
-                    "UI element {:?} is ambiguous on window {window:?}; use a canvas fixture alias",
-                    locator.element
-                )))
+                        "UI element {:?} is ambiguous on window {window:?}; use a canvas fixture alias",
+                        locator.element
+                    )));
                 }
             }
         }
@@ -128,7 +128,9 @@ pub fn resolve(
             })
             .unwrap_or(false);
         if !window_focused || !within(document, document.focused_node, target_node) {
-            return Err(TestFailure::assertion("UI element must hold keyboard focus before text or key input; click it and wait for a frame"));
+            return Err(TestFailure::assertion(
+                "UI element must hold keyboard focus before text or key input; click it and wait for a frame",
+            ));
         }
         return Ok(vec![match action {
             UiTestAction::TypeText { text } => TestCommand::TypeText { window, text },

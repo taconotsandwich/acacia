@@ -75,7 +75,7 @@ pub fn assemble_mobile_application(
             return Err(BuildError::Other(format!(
                 "target {} does not produce a mobile application",
                 target.as_str()
-            )))
+            )));
         }
     };
     let output = acacia_process_supervisor::run_captured(

@@ -1,5 +1,5 @@
 use super::component_tables::seed_script_table;
-use super::field_path::{field_path_value, parse_field_path, set_field_path_value, FieldPathSeg};
+use super::field_path::{FieldPathSeg, field_path_value, parse_field_path, set_field_path_value};
 use super::field_values::invalid_script_field;
 use super::reference_field_commands::{restore_missing_baseline_refs, role_path_belongs_to_root};
 use super::script_field_defaults::script_field_value;

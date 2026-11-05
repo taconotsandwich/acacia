@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 
 use acacia_project::native_plugins::{
-    play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
     ResolvedNativePlugin,
+    play_image::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode},
 };
 use acacia_script_manifest::ScriptManifestJson;
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use super::{
-    cargo_jobs::append_explicit_jobs, runtime_toolchain::configure_runtime_build_env, CliError,
+    CliError, cargo_jobs::append_explicit_jobs, runtime_toolchain::configure_runtime_build_env,
 };
 use crate::platform::TargetPlatform;
 

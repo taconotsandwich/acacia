@@ -1,8 +1,8 @@
 use crate::{
     host::object,
     state::{
-        console_entries_with_diagnostics, AssetEntry, ConsoleEntry, EditorDiagnostic,
-        EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, Node,
+        AssetEntry, ConsoleEntry, EditorDiagnostic, EditorDiagnosticScope, EditorPanelSnapshot,
+        InspectorField, Node, console_entries_with_diagnostics,
     },
 };
 use acacia_editor_protocol::EditorHostValue;

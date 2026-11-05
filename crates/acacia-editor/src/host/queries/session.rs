@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use acacia_editor_protocol::routes::{
-    closest_routes_hint, registry_fingerprint, route_spec, route_specs, ApplicationRoute,
-    BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute, RouteSpec, UndoRoute,
+    ApplicationRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, JobsRoute, LauncherRoute,
+    RouteSpec, UndoRoute, closest_routes_hint, registry_fingerprint, route_spec, route_specs,
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
@@ -19,7 +19,7 @@ use crate::host::{
     script_change_policy_label, script_reload_state_label, session_value, snapshot_value,
     string_arg,
 };
-use crate::state::{console_entries_with_diagnostics, EditorPanelSnapshot};
+use crate::state::{EditorPanelSnapshot, console_entries_with_diagnostics};
 
 pub(in crate::host) fn answer_headless(
     snapshot: &EditorPanelSnapshot,

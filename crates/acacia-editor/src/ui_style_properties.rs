@@ -9,7 +9,7 @@
 //! editor invented.
 
 use acacia_ui_style::{
-    descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands, UiPropertyDescriptor,
+    UiPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands,
 };
 
 pub use acacia_ui_style::{UiEditorControl, UiPropertyId};

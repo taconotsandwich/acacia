@@ -72,10 +72,12 @@ fn create_without_selection_adds_new_world_root() {
             .count(),
         2
     );
-    assert!(snapshot
-        .nodes
-        .iter()
-        .any(|node| node.id == snapshot.selected_node_id && node.parent_id.is_none()));
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .any(|node| node.id == snapshot.selected_node_id && node.parent_id.is_none())
+    );
 }
 
 #[test]

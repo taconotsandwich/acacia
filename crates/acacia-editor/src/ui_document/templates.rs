@@ -6,8 +6,8 @@ use std::ops::Range;
 use acacia_ui_compiler::UiSourceDocument;
 
 use super::{
-    element_with_local_id, embedded_style_blocks, html_spans, insert_embedded_style_block,
-    local_id, ui_source, UiDocumentError, LOCAL_ID_ATTRIBUTE,
+    LOCAL_ID_ATTRIBUTE, UiDocumentError, element_with_local_id, embedded_style_blocks, html_spans,
+    insert_embedded_style_block, local_id, ui_source,
 };
 
 /// Editor-authorable creation defaults for one ordinary HTML element.

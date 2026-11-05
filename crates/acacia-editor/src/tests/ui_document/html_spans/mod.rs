@@ -1,6 +1,6 @@
 use super::{
-    delete_element, duplicate_element, insert_element, insert_into_body, move_element,
-    remove_attribute, set_attribute, set_text, HtmlSpanError, InsertPosition,
+    HtmlSpanError, InsertPosition, delete_element, duplicate_element, insert_element,
+    insert_into_body, move_element, remove_attribute, set_attribute, set_text,
 };
 use crate::ui_document::{check, element_children, element_with_local_id, local_id, ui_source};
 

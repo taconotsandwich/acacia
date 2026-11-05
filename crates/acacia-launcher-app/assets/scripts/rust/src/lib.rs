@@ -1,7 +1,7 @@
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{
-    arena_slice, arena_str, UiActionEvent, UiCollectionRows, UiPresentationCommands,
-    UiPresentationSnapshot,
+    UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot, arena_slice,
+    arena_str,
 };
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
 

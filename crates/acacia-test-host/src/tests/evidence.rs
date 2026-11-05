@@ -133,10 +133,12 @@ fn expected_warnings_cannot_hide_an_error_discarded_by_console_overflow() {
             0,
         )
         .unwrap();
-    assert!(evidence
-        .validate()
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Infrastructure));
+    assert!(
+        evidence
+            .validate()
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Infrastructure)
+    );
 }
 
 #[test]
@@ -156,16 +158,18 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
         "snapshots/state.json",
         "images/frame.png",
     ] {
-        assert!(evidence
-            .accept(
-                TestCommand::AttachText {
-                    name: name.into(),
-                    text: "invalid".into()
-                },
-                0,
-                0
-            )
-            .is_err());
+        assert!(
+            evidence
+                .accept(
+                    TestCommand::AttachText {
+                        name: name.into(),
+                        text: "invalid".into()
+                    },
+                    0,
+                    0
+                )
+                .is_err()
+        );
     }
     evidence
         .accept(
@@ -177,16 +181,18 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
             0,
         )
         .unwrap();
-    assert!(evidence
-        .accept(
-            TestCommand::AttachText {
-                name: "once.txt".into(),
-                text: "replacement".into()
-            },
-            0,
-            0
-        )
-        .is_err());
+    assert!(
+        evidence
+            .accept(
+                TestCommand::AttachText {
+                    name: "once.txt".into(),
+                    text: "replacement".into()
+                },
+                0,
+                0
+            )
+            .is_err()
+    );
     assert_eq!(
         std::fs::read_to_string(evidence.root.join("once.txt")).unwrap(),
         "original"
@@ -194,16 +200,18 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(directory.path(), evidence.root.join("escape")).unwrap();
-        assert!(evidence
-            .accept(
-                TestCommand::AttachText {
-                    name: "escape/outside.txt".into(),
-                    text: "invalid".into()
-                },
-                0,
-                0
-            )
-            .is_err());
+        assert!(
+            evidence
+                .accept(
+                    TestCommand::AttachText {
+                        name: "escape/outside.txt".into(),
+                        text: "invalid".into()
+                    },
+                    0,
+                    0
+                )
+                .is_err()
+        );
         assert!(!directory.path().join("outside.txt").exists());
     }
 }
@@ -245,12 +253,14 @@ fn snapshot_failures_keep_authored_locations_and_actual_diff_artifacts() {
     assert_eq!(failures[0].frame, Some(5));
     assert_eq!(failures[0].fixed_tick, Some(3));
     assert_eq!(failures[0].source.as_ref().unwrap().line, 17);
-    assert!(run
-        .artifacts
-        .iter()
-        .any(|path| path.ends_with("player.actual.json")));
-    assert!(run
-        .artifacts
-        .iter()
-        .any(|path| path.ends_with("player.diff.json")));
+    assert!(
+        run.artifacts
+            .iter()
+            .any(|path| path.ends_with("player.actual.json"))
+    );
+    assert!(
+        run.artifacts
+            .iter()
+            .any(|path| path.ends_with("player.diff.json"))
+    );
 }

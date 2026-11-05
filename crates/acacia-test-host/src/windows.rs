@@ -26,20 +26,19 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
                 TestWindow::Title(title) => state.title == *title,
             }
     };
-    let ids = if let Some(windows) = world.get_resource::<Windows>() {
-        windows
+    let ids = match world.get_resource::<Windows>() {
+        Some(windows) => windows
             .states
             .values()
             .filter(|state| matches(state))
             .map(|state| state.id)
-            .collect::<Vec<_>>()
-    } else {
-        world
+            .collect::<Vec<_>>(),
+        _ => world
             .get_resource::<WindowState>()
             .filter(|state| matches(state))
             .map(|state| state.id)
             .into_iter()
-            .collect()
+            .collect(),
     };
     match ids.as_slice() {
         [] => Ok(None),

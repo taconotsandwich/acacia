@@ -1,6 +1,6 @@
 use acacia_editor_protocol::{
-    routes::InspectionRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-    EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::InspectionRoute,
 };
 
 #[path = "inspection/args.rs"]

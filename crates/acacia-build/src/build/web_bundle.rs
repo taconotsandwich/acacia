@@ -1,11 +1,11 @@
 use std::path::{Component, Path};
 
 use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 use serde::Serialize;
 
 use super::{
-    runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files, BuildContext, CliError,
+    BuildContext, CliError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files,
 };
 
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";

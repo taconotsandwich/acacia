@@ -4,7 +4,7 @@ use std::io::{Error, ErrorKind};
 use std::path::Path;
 
 #[cfg(target_os = "macos")]
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 
 use crate::bundle::apple::{append_declared_info_plist, xml_escaped};
 

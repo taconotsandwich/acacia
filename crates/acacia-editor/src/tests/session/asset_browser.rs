@@ -30,9 +30,11 @@ fn create_gesture_reveals_selects_and_preserves_the_previous_asset() {
         .iter()
         .find(|asset| asset.id == after.selected_asset_id)
         .unwrap();
-    assert!(std::path::Path::new(&after.project_path)
-        .join(&selected.path)
-        .is_file());
+    assert!(
+        std::path::Path::new(&after.project_path)
+            .join(&selected.path)
+            .is_file()
+    );
     assert!(second.refresh_hints.contains(&EditorRefreshHint::Inspector));
     assert!(second.refresh_hints.contains(&EditorRefreshHint::Assets));
 
@@ -85,9 +87,11 @@ fn unavailable_asset_packages_leave_the_browser_and_assets_unchanged() {
     for (_, request) in requests.into_iter().filter(|(available, _)| !available) {
         let result = session.create_and_select_asset(request);
         assert!(!result.is_success(), "{result:?}");
-        assert!(result
-            .message
-            .contains("This editor build does not include"));
+        assert!(
+            result
+                .message
+                .contains("This editor build does not include")
+        );
         let after = session.snapshot();
         assert_eq!(after.assets, before.assets);
         assert_eq!(after.selected_asset_id, before.selected_asset_id);

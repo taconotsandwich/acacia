@@ -2,8 +2,8 @@ use super::*;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -94,9 +94,11 @@ fn malformed_metadata_and_failed_tools_keep_their_diagnostics() {
         "metadata fixture",
     )
     .unwrap_err();
-    assert!(failure
-        .to_string()
-        .contains("cargo metadata returned invalid JSON"));
+    assert!(
+        failure
+            .to_string()
+            .contains("cargo metadata returned invalid JSON")
+    );
     let failure = run_cargo_metadata(
         &context,
         Command::new("sh").args(["-c", "printf solver-error >&2; exit 13"]),

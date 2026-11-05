@@ -24,7 +24,7 @@ impl EditorState {
                     field,
                     "",
                     "field path does not resolve to a serialized-reference role",
-                ))
+                ));
             }
         };
         let meta = self.expansion.get(node_id).cloned();

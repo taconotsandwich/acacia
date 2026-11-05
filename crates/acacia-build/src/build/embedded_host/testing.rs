@@ -31,7 +31,9 @@ pub(super) fn dependencies(runtime: &Path, features: &[String], target: TargetPl
     };
     format!(
         "acacia-test-host = {{ path = \"{}\", default-features = false, features = {:?} }}\nacacia-test = {{ path = \"{}\", default-features = false, features = {:?} }}\n",
-        super::toml_escape(&crates.join("acacia-test-host").display().to_string()), host_features,
-        super::toml_escape(&crates.join("acacia-test").display().to_string()), sdk_features,
+        super::toml_escape(&crates.join("acacia-test-host").display().to_string()),
+        host_features,
+        super::toml_escape(&crates.join("acacia-test").display().to_string()),
+        sdk_features,
     )
 }

@@ -76,7 +76,7 @@ fn startup_rejection_does_not_hide_a_shutdown_failure() {
 
 #[test]
 fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
-    use acacia_app::{console_plugin::LogStoreResource, App, ControlledClock};
+    use acacia_app::{App, ControlledClock, console_plugin::LogStoreResource};
     use acacia_console::{LogEntry, LogLevel, LogSource, LogStore};
     use acacia_test::{SourceLocation, TestDescriptor};
     let directory = tempfile::tempdir().unwrap();
@@ -138,9 +138,11 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
     };
     let failure = worker.shutdown_test_worker().unwrap_err();
     assert_eq!(failure.kind, FailureKind::Teardown);
-    assert!(failure
-        .message
-        .contains("Infrastructure: test console evidence is incomplete"));
+    assert!(
+        failure
+            .message
+            .contains("Infrastructure: test console evidence is incomplete")
+    );
     assert!(failure.message.contains("Script: unexpected error"));
     assert!(failure.message.contains("cleanup script failed"));
     assert_eq!(
@@ -169,8 +171,8 @@ impl acacia_script_rs::OnDestroy for CleanupFault {
 #[test]
 fn shutdown_collects_native_faults_even_before_a_session_was_installed() {
     use acacia_script_rs::{
-        attach_pending_native_scripts, register_script_components, run_native_despawn_teardown,
-        NativeScriptRegistry,
+        NativeScriptRegistry, attach_pending_native_scripts, register_script_components,
+        run_native_despawn_teardown,
     };
     use acacia_scripting_core::PendingScriptFields;
     let mut app = acacia_app::App::new();

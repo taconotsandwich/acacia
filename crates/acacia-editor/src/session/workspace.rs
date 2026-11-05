@@ -1,4 +1,4 @@
-use crate::file_stamp::{read_if_changed, FileStamp};
+use crate::file_stamp::{FileStamp, read_if_changed};
 use crate::state::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 use acacia_import::ProjectImportService;

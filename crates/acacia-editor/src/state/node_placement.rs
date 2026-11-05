@@ -1,6 +1,6 @@
 use acacia_node::validate_dimension_edge_kinds;
 
-use super::{dimension_label, NodeDimension};
+use super::{NodeDimension, dimension_label};
 
 /// Where a freshly created world node should attach. The two surfaces that
 /// create nodes want different defaults when no explicit parent is given, and

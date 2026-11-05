@@ -2,10 +2,10 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use crate::state::{
-    asset_type_for_field, collapsed_foldouts, editor_kind_for_descriptor_field, field_label,
-    format_component_field, format_component_value, ordered, place_in_foldouts, raw_number_field,
-    resolve_layer_names, AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField,
-    InspectorSection, Node, ScriptBehaviorEntry, SectionKind,
+    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node,
+    ScriptBehaviorEntry, SectionKind, asset_type_for_field, collapsed_foldouts,
+    editor_kind_for_descriptor_field, field_label, format_component_field, format_component_value,
+    ordered, place_in_foldouts, raw_number_field, resolve_layer_names,
 };
 use acacia_api_desc::ComponentDescriptor;
 
@@ -13,7 +13,7 @@ use crate::presentation::inspector::InspectorRow;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::css_stylesheet::css_structure_id_exists;
-use super::inspector::{blank_inspector_row, inspector_section_rows, InspectorOptions};
+use super::inspector::{InspectorOptions, blank_inspector_row, inspector_section_rows};
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::authoring_source::{is_css_stylesheet_asset, read_css_asset_source};
 use crate::authoring_source::{is_node_asset, read_node_asset_nodes};

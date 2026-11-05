@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::project::{DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE};
 
-use super::{json, DataAssetManifest, DataManifestError, DataTypeSchema};
+use super::{DataAssetManifest, DataManifestError, DataTypeSchema, json};
 
 pub(super) fn load(scripts_native_dir: &Path) -> Result<DataAssetManifest, DataManifestError> {
     let managed = load_optional(scripts_native_dir, DATA_MANIFEST_FILE, json::decode_managed)?;
@@ -26,7 +26,7 @@ fn load_optional(
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            return Ok(DataAssetManifest::default())
+            return Ok(DataAssetManifest::default());
         }
         Err(error) => {
             return Err(DataManifestError::Io {

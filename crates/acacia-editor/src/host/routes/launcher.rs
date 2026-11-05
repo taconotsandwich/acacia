@@ -1,11 +1,11 @@
 use acacia_editor_protocol::{
-    routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute,
 };
 
 use crate::{
     host::{
-        launcher_error_response, launcher_project_info_value, queries::session as snapshot_queries,
-        string_arg, LauncherProjectCommand,
+        LauncherProjectCommand, launcher_error_response, launcher_project_info_value,
+        queries::session as snapshot_queries, string_arg,
     },
     session::EditorSession,
 };
@@ -51,7 +51,7 @@ impl EditorSession {
                 let replacement = match self.prepare_project_replacement(path) {
                     Ok(replacement) => replacement,
                     Err(error) => {
-                        return command.failure_response(EditorHostErrorKind::State, error)
+                        return command.failure_response(EditorHostErrorKind::State, error);
                     }
                 };
                 let result = match self.record_opened_project(path) {
@@ -66,7 +66,7 @@ impl EditorSession {
                     match self.prepare_created_project_replacement(path, template_id.clone()) {
                         Ok(replacement) => replacement,
                         Err(error) => {
-                            return command.failure_response(EditorHostErrorKind::State, error)
+                            return command.failure_response(EditorHostErrorKind::State, error);
                         }
                     };
                 let result = match self.record_created_project(path) {

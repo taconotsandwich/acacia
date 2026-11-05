@@ -123,9 +123,11 @@ fn session_owns_play_lifecycle_and_console_preferences() {
     session.enter_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Paused);
     let console = session.snapshot().console_entries;
-    assert!(!console
-        .iter()
-        .any(|entry| entry.message == "remove on play"));
+    assert!(
+        !console
+            .iter()
+            .any(|entry| entry.message == "remove on play")
+    );
     assert!(console.iter().any(|entry| entry.message == "runtime error"));
 
     session.resume_play_mode().unwrap();
@@ -400,30 +402,38 @@ fn settings_edits_report_next_play_only_when_changed_during_active_play() {
             .filter(|entry| entry.message == "Settings change applies on next play.")
             .count()
     };
-    assert!(session
-        .set_project_setting("player/default_width", "1280")
-        .is_success());
+    assert!(
+        session
+            .set_project_setting("player/default_width", "1280")
+            .is_success()
+    );
     assert_eq!(notices(&session), 0);
     session
         .install_play_backend(LifecycleBackend::with_enter_error_log())
         .unwrap();
     session.enter_play_mode().unwrap();
-    assert!(session
-        .set_project_setting("player/default_width", "1600")
-        .is_success());
+    assert!(
+        session
+            .set_project_setting("player/default_width", "1600")
+            .is_success()
+    );
     assert_eq!(notices(&session), 1);
     session.set_project_setting("player/default_width", "1600");
     session.set_project_setting("player/default_width", "invalid");
     assert_eq!(notices(&session), 1);
     session.pause_play_mode().unwrap();
-    assert!(session
-        .set_project_setting("player/default_width", "1920")
-        .is_success());
+    assert!(
+        session
+            .set_project_setting("player/default_width", "1920")
+            .is_success()
+    );
     assert_eq!(notices(&session), 2);
     session.exit_play_mode().unwrap();
-    assert!(session
-        .set_project_setting("player/default_width", "2560")
-        .is_success());
+    assert!(
+        session
+            .set_project_setting("player/default_width", "2560")
+            .is_success()
+    );
     assert_eq!(notices(&session), 2);
 }
 
@@ -500,17 +510,23 @@ fn inspector_edits_during_play_name_the_part_of_the_node_they_change() {
     session.enter_play_mode().unwrap();
 
     let weight = field_stamp(&session, "Light", "weight");
-    assert!(session
-        .edit_inspector_field(&weight, InspectorFieldEdit::Value("0.5"))
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(&weight, InspectorFieldEdit::Value("0.5"))
+            .is_success()
+    );
     let position = field_stamp(&session, "", "position");
-    assert!(session
-        .edit_inspector_field(&position, InspectorFieldEdit::Value("1, 2, 3"))
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(&position, InspectorFieldEdit::Value("1, 2, 3"))
+            .is_success()
+    );
     let target = inspector(&session).target.stamp;
-    assert!(session
-        .act_on_inspector_node(&target, InspectorNodeAction::SetActive(false))
-        .is_success());
+    assert!(
+        session
+            .act_on_inspector_node(&target, InspectorNodeAction::SetActive(false))
+            .is_success()
+    );
 
     let lamp = |edit| ("Lamp".to_string(), edit);
     assert_eq!(
@@ -536,15 +552,17 @@ fn section_enable_edits_during_play_reach_the_running_game() {
     session.enter_play_mode().unwrap();
 
     let target = inspector(&session).target.stamp;
-    assert!(session
-        .act_on_inspector_node(
-            &target,
-            InspectorNodeAction::SetSectionEnabled {
-                section: "Light",
-                enabled: false,
-            },
-        )
-        .is_success());
+    assert!(
+        session
+            .act_on_inspector_node(
+                &target,
+                InspectorNodeAction::SetSectionEnabled {
+                    section: "Light",
+                    enabled: false,
+                },
+            )
+            .is_success()
+    );
 
     assert_eq!(
         *live_edits.lock().unwrap(),

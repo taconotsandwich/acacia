@@ -5,8 +5,8 @@ use acacia_import::ProjectImportService;
 
 use super::paths::open_project_dir_from_state;
 use super::{
-    import_project_asset, normalize_asset_stem, AssetFilesystemOperation, EditorProjectError,
-    TIMELINE_DATA_TYPE,
+    AssetFilesystemOperation, EditorProjectError, TIMELINE_DATA_TYPE, import_project_asset,
+    normalize_asset_stem,
 };
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
@@ -33,9 +33,9 @@ use defaults::{
     timeline_apply_default_keyframes, timeline_default_binding_target,
     timeline_ensure_binding_slot, timeline_scene_transforms,
 };
+pub(super) use document::TimelineFieldEdit;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use document::set_project_timeline_field_journaled;
-pub(super) use document::TimelineFieldEdit;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,

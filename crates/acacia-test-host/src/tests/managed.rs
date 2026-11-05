@@ -7,10 +7,10 @@ fn invalid_managed_discovery_is_rejected_before_case_execution() {
     let parsed =
         parse_discovery(&serde_json::json!({"tests":[valid.clone()]}).to_string()).unwrap();
     assert_eq!(parsed[0].options.max_frames, 60);
-    assert!(parse_discovery(
-        &serde_json::json!({"tests":[valid.clone(), valid.clone()]}).to_string()
-    )
-    .is_err());
+    assert!(
+        parse_discovery(&serde_json::json!({"tests":[valid.clone(), valid.clone()]}).to_string())
+            .is_err()
+    );
     let mut invalid = valid.clone();
     invalid["options"]["max_frames"] = 0.into();
     assert!(parse_discovery(&serde_json::json!({"tests":[invalid]}).to_string()).is_err());

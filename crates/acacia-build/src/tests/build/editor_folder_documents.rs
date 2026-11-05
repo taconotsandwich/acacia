@@ -72,10 +72,12 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
         );
     }
     let store = acacia_asset::ProjectImportStore::open(root).unwrap();
-    assert!(store
-        .read_output(&acacia_asset::ImportTarget::editor(), editor_ids[0])
-        .unwrap()
-        .is_some());
+    assert!(
+        store
+            .read_output(&acacia_asset::ImportTarget::editor(), editor_ids[0])
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[test]

@@ -195,11 +195,13 @@ fn instance_script_field_auto_revert_keeps_other_edits_and_instances() {
     state
         .set_node_script_field(&member, SCRIPT, "loops", "2")
         .unwrap();
-    assert!(!state.nodes[0]
-        .overrides
-        .as_ref()
-        .unwrap()
-        .contains_key("nodes"));
+    assert!(
+        !state.nodes[0]
+            .overrides
+            .as_ref()
+            .unwrap()
+            .contains_key("nodes")
+    );
     assert_eq!(
         script_override(&state, &root)["loops"].as_integer(),
         Some(4)
@@ -266,9 +268,11 @@ fn instance_script_array_edits_override_the_root_and_round_trip() {
         assert_eq!(scores(&state, &id), [0, 1, 2, 3]);
         let before = state.nodes.clone();
         let history = state.history.undo_stack.len();
-        assert!(state
-            .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Remove(99))
-            .is_err());
+        assert!(
+            state
+                .mutate_node_script_array(&id, SCRIPT, "scores", ComponentArrayOp::Remove(99))
+                .is_err()
+        );
         assert_eq!(state.nodes, before);
         assert_eq!(state.history.undo_stack.len(), history);
     }
@@ -299,8 +303,10 @@ fn instance_script_array_insert_materializes_an_absent_array() {
         .unwrap();
     assert_eq!(scores(&state, &member), [0]);
     state.undo();
-    assert!(expanded(&state, &member).scripts[SCRIPT]
-        .get("scores")
-        .is_none());
+    assert!(
+        expanded(&state, &member).scripts[SCRIPT]
+            .get("scores")
+            .is_none()
+    );
     assert!(state.nodes[0].overrides.is_none());
 }

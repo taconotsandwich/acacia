@@ -1,10 +1,10 @@
 use std::any::Any;
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::play::frame_handles::SharedTextureMemory;
-use crate::play::frame_ring::{ring_directory, FrameRing, FrameStorage};
+use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
     FrameDescriptor, PlayError, PlayLog, PlayLogLevel, PlayModeBackend, PlayViewport,
     PresentTarget, SharedFrameSlots,

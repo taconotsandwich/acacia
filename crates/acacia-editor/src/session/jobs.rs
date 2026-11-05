@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use super::{
-    merge_refresh_hints, EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus,
-    EditorRefreshHint, EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
+    EditorSession, merge_refresh_hints,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -369,7 +369,7 @@ impl EditorSession {
                     "The background worker owns this job.",
                     "jobs",
                     vec![EditorRefreshHint::Jobs],
-                )
+                );
             }
             EditorJobOperation::NoOp => {
                 self.update_job_progress(id, 100, "Job completed.");

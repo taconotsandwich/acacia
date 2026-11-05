@@ -43,11 +43,13 @@ pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
 /// pointer is undefined behaviour. The pointer is dangling after this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostHandle) {
-    if host.is_null() {
-        return;
-    }
+    unsafe {
+        if host.is_null() {
+            return;
+        }
 
-    drop(Box::from_raw(host));
+        drop(Box::from_raw(host));
+    }
 }
 
 /// Dispatch a JSON request against the editor host, returning a JSON response
@@ -64,39 +66,41 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
     request_ptr: *const u8,
     request_len: usize,
 ) -> AcaciaEditorHostBuffer {
-    if host.is_null() {
-        return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
-            &EditorHostResponse::error(
-                EditorHostErrorKind::HostFailure,
-                "The editor host pointer was null.",
-            ),
-        ));
-    }
-
-    if request_ptr.is_null() {
-        return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
-            &EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                "The editor host request pointer was null.",
-            ),
-        ));
-    }
-
-    let request_bytes = slice::from_raw_parts(request_ptr, request_len);
-    let request_json = match str::from_utf8(request_bytes) {
-        Ok(value) => value,
-        Err(err) => {
+    unsafe {
+        if host.is_null() {
             return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
                 &EditorHostResponse::error(
-                    EditorHostErrorKind::InvalidArguments,
-                    format!("Invalid editor host request UTF-8: {err}"),
+                    EditorHostErrorKind::HostFailure,
+                    "The editor host pointer was null.",
                 ),
             ));
         }
-    };
 
-    let handle = &mut *host;
-    string_buffer(handle.host.dispatch_json(&mut handle.session, request_json))
+        if request_ptr.is_null() {
+            return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
+                &EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "The editor host request pointer was null.",
+                ),
+            ));
+        }
+
+        let request_bytes = slice::from_raw_parts(request_ptr, request_len);
+        let request_json = match str::from_utf8(request_bytes) {
+            Ok(value) => value,
+            Err(err) => {
+                return string_buffer(acacia_editor_protocol::encode_response_or_fallback(
+                    &EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        format!("Invalid editor host request UTF-8: {err}"),
+                    ),
+                ));
+            }
+        };
+
+        let handle = &mut *host;
+        string_buffer(handle.host.dispatch_json(&mut handle.session, request_json))
+    }
 }
 
 /// Release a buffer previously returned by `acacia_editor_host_dispatch_json`.
@@ -107,13 +111,15 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
 /// that has not already been freed. An empty (null-pointer) buffer is a no-op.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHostBuffer) {
-    if buffer.ptr.is_null() {
-        return;
-    }
+    unsafe {
+        if buffer.ptr.is_null() {
+            return;
+        }
 
-    drop(Box::from_raw(ptr::slice_from_raw_parts_mut(
-        buffer.ptr, buffer.len,
-    )));
+        drop(Box::from_raw(ptr::slice_from_raw_parts_mut(
+            buffer.ptr, buffer.len,
+        )));
+    }
 }
 
 fn string_buffer(value: String) -> AcaciaEditorHostBuffer {

@@ -2,7 +2,7 @@ use crate::host::queries::authoring as authoring_queries;
 mod snap_settings;
 use crate::host::{command_response, string_arg};
 use crate::session::EditorSession;
-use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::AuthoringRoute};
 
 #[cfg(not(any(
     feature = "editor-package-acacia-navigation2d",

@@ -9,7 +9,7 @@ use crate::play::{
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
-use super::{overlay_live_transforms, PlayDomain, PlayStatus};
+use super::{PlayDomain, PlayStatus, overlay_live_transforms};
 
 impl PlayDomain {
     pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), String>

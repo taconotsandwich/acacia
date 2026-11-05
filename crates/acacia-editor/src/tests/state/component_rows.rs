@@ -17,17 +17,23 @@ fn component_fields_render_labeled_schema_rows_and_hide_internal_fields() {
     assert_eq!(volume.value, "1.000");
 
     // A field with no stored value still appears (empty since it has no default).
-    assert!(fields
-        .iter()
-        .any(|field| field.group == "Audio Listener" && field.name == "Spatial"));
-    assert!(fields
-        .iter()
-        .any(|field| field.group == "Audio Listener" && field.name == "Mode"));
+    assert!(
+        fields
+            .iter()
+            .any(|field| field.group == "Audio Listener" && field.name == "Spatial")
+    );
+    assert!(
+        fields
+            .iter()
+            .any(|field| field.group == "Audio Listener" && field.name == "Mode")
+    );
 
     // The hidden field never appears.
-    assert!(!fields
-        .iter()
-        .any(|field| field.name == "Internal Gain" || field.name == "internalGain"));
+    assert!(
+        !fields
+            .iter()
+            .any(|field| field.name == "Internal Gain" || field.name == "internalGain")
+    );
 
     // Component rows are inserted before the Scripts group (none here, so at the end,
     // after the base Node/Transform rows).
@@ -208,10 +214,12 @@ fn a_fieldless_component_is_a_section_without_rows() {
             "{component}: {:?}",
             section.fields
         );
-        assert!(!snapshot
-            .inspector_fields
-            .iter()
-            .any(|field| field.component == component));
+        assert!(
+            !snapshot
+                .inspector_fields
+                .iter()
+                .any(|field| field.component == component)
+        );
     }
 }
 

@@ -1,7 +1,7 @@
-use crate::panels::{PanelRole, ASSETS, ASSET_PREVIEW, GAME_VIEW, VIEWPORT, WORLD_HIERARCHY};
+use crate::panels::{ASSET_PREVIEW, ASSETS, GAME_VIEW, PanelRole, VIEWPORT, WORLD_HIERARCHY};
 
 use super::DockState;
-use crate::dock::model::{drop_zone, DockNode, DropPosition, Side};
+use crate::dock::model::{DockNode, DropPosition, Side, drop_zone};
 use crate::dock::registry::Region;
 
 impl DockState {

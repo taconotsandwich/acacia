@@ -1,5 +1,5 @@
-use super::command_state::{AssetState, WorldState};
 use super::EditorState;
+use super::command_state::{AssetState, WorldState};
 
 impl EditorState {
     pub(super) fn current_world_state(&self) -> WorldState {

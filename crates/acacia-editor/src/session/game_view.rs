@@ -1,5 +1,5 @@
 use super::EditorSession;
-use crate::presentation::{game_view::GameViewScale, GameViewSize};
+use crate::presentation::{GameViewSize, game_view::GameViewScale};
 
 impl EditorSession {
     fn game_view_state_path(&self) -> Option<std::path::PathBuf> {

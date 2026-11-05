@@ -67,8 +67,10 @@ fn remote_player_serves_chunked_baselines_and_shutdown_on_real_tcp() {
 fn expired_connection_budget_releases_the_listener() {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
-    assert!(serve_listener(listener, Instant::now())
-        .unwrap_err()
-        .contains("did not connect"));
+    assert!(
+        serve_listener(listener, Instant::now())
+            .unwrap_err()
+            .contains("did not connect")
+    );
     assert!(std::net::TcpStream::connect(address).is_err());
 }

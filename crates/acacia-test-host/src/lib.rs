@@ -21,7 +21,7 @@ pub mod managed;
 pub use managed::discover as discover_managed;
 pub use managed::parse_discovery as parse_managed_discovery;
 mod session;
-pub use session::{shutdown, TestSession};
+pub use session::{TestSession, shutdown};
 
 pub type CaptureFuture<'a> = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>,

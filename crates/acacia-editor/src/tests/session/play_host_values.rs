@@ -2,7 +2,7 @@ use acacia_api_desc::FieldType;
 use acacia_binary::{Table, Value};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-use crate::host::{object, EditorHost};
+use crate::host::{EditorHost, object};
 
 use super::super::play_node_actions::lamp_and_fan_state;
 use super::*;
@@ -166,9 +166,11 @@ fn host_runtime_value_edits_report_the_games_refusal() {
     game.lock().unwrap().refuses = true;
     assert!(!set(&mut session, bullet, "speed", number(9.0)).is_success());
     let request = request("ArrayEdit", bullet, "samples").with_argument("op", "insert".into());
-    assert!(!EditorHost::new()
-        .dispatch(&mut session, request)
-        .is_success());
+    assert!(
+        !EditorHost::new()
+            .dispatch(&mut session, request)
+            .is_success()
+    );
     assert_eq!(game_node(&game, bullet), before);
     assert!(sent(&game).is_empty());
     session.exit_play_mode().unwrap();

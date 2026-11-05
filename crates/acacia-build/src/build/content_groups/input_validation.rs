@@ -1,10 +1,10 @@
-use crate::build::content_group_assets::ImportOutputIndex;
 use crate::build::BuildContext;
+use crate::build::content_group_assets::ImportOutputIndex;
 use crate::error::BuildError;
 use acacia_app::SettingsProvider;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_input::{config::InputConfig, InputResource, InputSettings};
+use acacia_input::{InputResource, InputSettings, config::InputConfig};
 use std::collections::HashSet;
 
 pub(super) fn validate_input_assets(

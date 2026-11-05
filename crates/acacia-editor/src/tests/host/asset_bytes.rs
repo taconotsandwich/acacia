@@ -113,9 +113,11 @@ fn write_bytes_import_failure_removes_new_source_and_restores_previous_source() 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    assert!(session
-        .new_world(Some("assets/source.acacia".into()))
-        .is_success());
+    assert!(
+        session
+            .new_world(Some("assets/source.acacia".into()))
+            .is_success()
+    );
     assert!(session.save_world().is_success());
     let valid = std::fs::read(project_dir.join("assets/source.acacia")).unwrap();
     let mut host = EditorFixture::with_session(session);

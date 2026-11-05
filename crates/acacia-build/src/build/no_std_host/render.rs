@@ -32,7 +32,9 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
         acacia_project::manifest::BuildHostKind::NoStd,
     );
     let targets = match spec.shape {
-        NoStdHostShape::DesktopShell => "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n",
+        NoStdHostShape::DesktopShell => {
+            "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n"
+        }
         NoStdHostShape::BareStaticlib => {
             "[lib]\nname = \"acacia_host\"\ncrate-type = [\"staticlib\", \"rlib\"]\n\n[[bin]]\nname = \"acacia-runtime-linkcheck\"\npath = \"src/bin/acacia-runtime-linkcheck.rs\"\n"
         }

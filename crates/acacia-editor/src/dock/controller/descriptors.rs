@@ -1,6 +1,6 @@
 use crate::panels::{self, PanelRole};
 
-use super::{projection::WindowMenuEntry, DockState};
+use super::{DockState, projection::WindowMenuEntry};
 use crate::dock::registry::{self, Region};
 
 #[derive(Clone, Copy)]

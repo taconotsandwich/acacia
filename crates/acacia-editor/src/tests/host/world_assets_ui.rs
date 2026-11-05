@@ -123,13 +123,14 @@ fn host_routes_import_asset_job_into_service() {
     );
 
     assert!(run.is_success());
-    assert!(host
-        .session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/route.txt"
-            && asset.lifecycle_state.label() == "Imported"));
+    assert!(
+        host.session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/route.txt"
+                && asset.lifecycle_state.label() == "Imported")
+    );
 }
 
 #[test]
@@ -156,13 +157,14 @@ fn host_refresh_route_scan_only_then_import_stale() {
     let scan_value = scan.value.as_ref().expect("refresh returns counts");
     assert_eq!(i64_field(scan_value, "staleCount"), 1);
     assert_eq!(i64_field(scan_value, "importedCount"), 0);
-    assert!(host
-        .session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/refresh.txt"
-            && asset.lifecycle_state.label() == "Import Stale"));
+    assert!(
+        host.session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/refresh.txt"
+                && asset.lifecycle_state.label() == "Import Stale")
+    );
 
     let import = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
@@ -175,13 +177,14 @@ fn host_refresh_route_scan_only_then_import_stale() {
     let import_value = import.value.as_ref().expect("refresh returns counts");
     assert_eq!(i64_field(import_value, "staleCount"), 1);
     assert_eq!(i64_field(import_value, "importedCount"), 1);
-    assert!(host
-        .session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/refresh.txt"
-            && asset.lifecycle_state.label() == "Imported"));
+    assert!(
+        host.session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/refresh.txt"
+                && asset.lifecycle_state.label() == "Imported")
+    );
 }
 
 #[test]

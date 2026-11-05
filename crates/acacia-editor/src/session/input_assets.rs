@@ -1,4 +1,4 @@
-use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     /// Rename a map, or an action of a map, in the input action map asset

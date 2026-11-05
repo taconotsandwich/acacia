@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::{host::EditorHost, session::EditorSession};
 
-use super::{dispatch_session_line, SessionLineOutcome};
+use super::{SessionLineOutcome, dispatch_session_line};
 
 pub const SESSION_LOG_FORMAT_VERSION: u64 = 1;
 pub const DEFAULT_REPLAY_MAX_STEPS: usize = 10_000;

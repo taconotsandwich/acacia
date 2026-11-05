@@ -17,8 +17,8 @@ use crate::state::AssetEntry;
 use crate::ui_document::{UiDocumentOutlineRow, UiStyleConditionKind, UiStyleFacts};
 
 use super::UiDocumentStyleSource;
-use crate::presentation::inspector::blank_inspector_row;
 use crate::presentation::inspector::InspectorRow;
+use crate::presentation::inspector::blank_inspector_row;
 
 /// The rows describing what `sources` declare, or none when they declare
 /// nothing beyond plain rules.
@@ -121,9 +121,5 @@ fn ui_style_fact_row(
 
 /// `singular` for one of something and `plural` for any other count.
 fn plural(count: usize, singular: &'static str, plural: &'static str) -> &'static str {
-    if count == 1 {
-        singular
-    } else {
-        plural
-    }
+    if count == 1 { singular } else { plural }
 }

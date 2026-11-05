@@ -34,18 +34,22 @@ fn inspector_sections_group_by_component_and_track_fold() {
     );
 
     // Transform / Node sections are never removable.
-    assert!(folded
-        .iter()
-        .filter(|s| matches!(s.kind, SectionKind::Intrinsic | SectionKind::Transform))
-        .all(|s| !s.is_removable));
+    assert!(
+        folded
+            .iter()
+            .filter(|s| matches!(s.kind, SectionKind::Intrinsic | SectionKind::Transform))
+            .all(|s| !s.is_removable)
+    );
 
     // Expand-all clears the fold state.
     state.set_all_sections_folded(false);
-    assert!(state
-        .snapshot()
-        .inspector_sections
-        .iter()
-        .all(|s| !s.collapsed));
+    assert!(
+        state
+            .snapshot()
+            .inspector_sections
+            .iter()
+            .all(|s| !s.collapsed)
+    );
 }
 
 #[test]
@@ -74,10 +78,12 @@ fn raw_component_sections_keep_component_identity() {
     assert_eq!(component.title, "SpriteRenderer");
     assert_eq!(component.component, "SpriteRenderer");
     assert!(component.is_removable);
-    assert!(component
-        .fields
-        .iter()
-        .all(|field| field.component == "SpriteRenderer"));
+    assert!(
+        component
+            .fields
+            .iter()
+            .all(|field| field.component == "SpriteRenderer")
+    );
 }
 
 #[test]

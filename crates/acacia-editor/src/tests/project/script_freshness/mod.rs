@@ -186,8 +186,12 @@ fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
     assert_eq!(built_script_assembly(root).unwrap(), None);
     for (project, assembly) in [("A", "Other.Game"), ("B", "Chosen.Game")] {
         write_at(
-            &root.join("assets/scripts/csharp").join(format!("{project}.csproj")),
-            &format!("<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"),
+            &root
+                .join("assets/scripts/csharp")
+                .join(format!("{project}.csproj")),
+            &format!(
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
+            ),
             epoch(2),
         );
         write_at(

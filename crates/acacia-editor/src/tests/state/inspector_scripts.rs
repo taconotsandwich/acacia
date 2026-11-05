@@ -457,11 +457,13 @@ fn script_inspector_rows_are_typed_and_editable_per_field() {
     // Every script row carries the script flag, including the read-only
     // identity row Unity-style script components show above serialized
     // fields.
-    assert!(snapshot
-        .inspector_fields
-        .iter()
-        .filter(|field| field.group == "PlayerController")
-        .all(|field| field.is_script));
+    assert!(
+        snapshot
+            .inspector_fields
+            .iter()
+            .filter(|field| field.group == "PlayerController")
+            .all(|field| field.is_script)
+    );
 }
 
 #[test]
@@ -618,7 +620,9 @@ fn script_field_edit_without_selection_warns() {
     let result = state.set_selected_node_script_field("PlayerController", "lives", "1");
 
     assert!(matches!(result, Err(EditorStateError::NoSelectedNode)));
-    assert!(state.snapshot().console_entries.iter().any(|entry| entry
-        .message
-        .contains("Select a node before editing scripts.")));
+    assert!(state.snapshot().console_entries.iter().any(|entry| {
+        entry
+            .message
+            .contains("Select a node before editing scripts.")
+    }));
 }

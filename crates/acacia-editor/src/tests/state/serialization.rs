@@ -34,10 +34,12 @@ fn delete_only_root_is_blocked() {
 
     assert_eq!(snapshot.nodes.len(), 1);
     assert_eq!(snapshot.nodes[0].id, root_id);
-    assert!(snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "Root node cannot be deleted."));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "Root node cannot be deleted.")
+    );
 }
 
 #[test]
@@ -72,12 +74,13 @@ fn to_node_file_rejects_loader_invalid_node_name() {
 fn to_node_file_rejects_nonfinite_transform() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root")
-        .with_transform(
+    state.set_nodes(vec![
+        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
             [f32::NAN, 0.0, 0.0],
             [0.0, 0.0, 0.0, 1.0],
             [1.0, 1.0, 1.0],
-        )]);
+        ),
+    ]);
 
     let result = state.to_node_file();
 
@@ -91,8 +94,13 @@ fn to_node_file_rejects_nonfinite_transform() {
 fn to_node_file_rejects_zero_rotation() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root")
-        .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 1.0, 1.0])]);
+    state.set_nodes(vec![
+        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0],
+            [1.0, 1.0, 1.0],
+        ),
+    ]);
 
     let result = state.to_node_file();
 
@@ -106,12 +114,13 @@ fn to_node_file_rejects_zero_rotation() {
 fn to_node_file_accepts_loader_valid_small_rotation() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
-    state.set_nodes(vec![Node::new(Uuid::new_v4().to_string(), "Root")
-        .with_transform(
+    state.set_nodes(vec![
+        Node::new(Uuid::new_v4().to_string(), "Root").with_transform(
             [0.0, 0.0, 0.0],
             [0.0, 0.0, 0.0, 0.0001],
             [1.0, 1.0, 1.0],
-        )]);
+        ),
+    ]);
 
     let result = state.to_node_file();
 
@@ -139,8 +148,13 @@ fn to_node_file_preserves_node_fields() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4();
-    state.set_nodes(vec![Node::new(node_id.to_string(), "Player")
-        .with_transform([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [2.0, 2.0, 2.0])]);
+    state.set_nodes(vec![
+        Node::new(node_id.to_string(), "Player").with_transform(
+            [1.0, 2.0, 3.0],
+            [0.0, 0.0, 0.0, 1.0],
+            [2.0, 2.0, 2.0],
+        ),
+    ]);
 
     let node_file = state.to_node_file().unwrap();
 

@@ -149,7 +149,7 @@ impl super::EditorState {
         label: &str,
         old: Option<&str>,
         new: &str,
-    ) -> Result<impl FnOnce(&mut Self), super::EditorStateError> {
+    ) -> Result<impl FnOnce(&mut Self) + use<>, super::EditorStateError> {
         let mut command = super::command_state::EditorCommand::Settings {
             transaction_id,
             label: label.to_string(),
@@ -417,7 +417,7 @@ impl super::EditorState {
                     "names",
                     "",
                     "invalid tag slot",
-                ))
+                ));
             }
         }
         self.set_classification_value(node_id, component, "names", table.remove("names").unwrap())

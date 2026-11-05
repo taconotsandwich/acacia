@@ -5,8 +5,8 @@ use acacia_asset::registry::{AssetRegistry, RegistryEntry};
 
 use crate::state::AssetLifecycleState;
 
-use super::super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 use super::super::EditorProjectError;
+use super::super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 
 #[derive(Clone, Copy)]
 pub(super) enum AssetLifecycleScanContext<'a> {

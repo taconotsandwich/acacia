@@ -67,7 +67,7 @@ impl EditorSession {
                     "assets",
                     super::EditorCommandErrorKind::State,
                     Vec::new(),
-                )
+                );
             }
             #[cfg(not(feature = "editor-package-acacia-ui"))]
             AssetCreation::UiDocument => {
@@ -76,7 +76,7 @@ impl EditorSession {
                     "assets",
                     super::EditorCommandErrorKind::State,
                     Vec::new(),
-                )
+                );
             }
             #[cfg(not(feature = "editor-package-acacia-animation3d"))]
             AssetCreation::AnimationClip => {
@@ -85,7 +85,7 @@ impl EditorSession {
                     "assets",
                     super::EditorCommandErrorKind::State,
                     Vec::new(),
-                )
+                );
             }
             #[cfg(not(feature = "editor-package-acacia-timeline"))]
             AssetCreation::Timeline => {
@@ -94,7 +94,7 @@ impl EditorSession {
                     "assets",
                     super::EditorCommandErrorKind::State,
                     Vec::new(),
-                )
+                );
             }
 
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),

@@ -26,12 +26,10 @@ pub(super) fn publish_node_artifact(
         ImporterSettingsSchema::empty(),
     )
     .unwrap();
-    let catalog = ImporterCatalog::new(vec![ImporterCatalogEntry::new(
-        declaration,
-        ImporterImplementation::BuiltIn,
-        "test-engine",
-    )
-    .unwrap()])
+    let catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(declaration, ImporterImplementation::BuiltIn, "test-engine")
+            .unwrap(),
+    ])
     .unwrap();
     let primary_id = catalog
         .register_imported_source(write.registry_mut(), source_path, "acacia.node.nodeasset")

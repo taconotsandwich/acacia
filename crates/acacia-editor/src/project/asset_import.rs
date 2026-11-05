@@ -7,16 +7,15 @@ use acacia_import::{
 
 use crate::state::EditorState;
 
+use super::EditorProjectError;
 use super::asset_lifecycle::{
-    asset_entries_from_store, import_project_file, load_asset_registry,
+    AssetLifecycleScan, asset_entries_from_store, import_project_file, load_asset_registry,
     load_asset_registry_with_scan, refresh_data_asset_type_names, stale_source_paths_from_assets,
-    AssetLifecycleScan,
 };
 use super::paths::{
     normalize_asset_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
     source_path_from_registry_path,
 };
-use super::EditorProjectError;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectImportOptions {

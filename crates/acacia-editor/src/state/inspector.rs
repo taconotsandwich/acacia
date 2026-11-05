@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{foldout_key, FieldHints};
+use super::{FieldHints, foldout_key};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InspectorField {

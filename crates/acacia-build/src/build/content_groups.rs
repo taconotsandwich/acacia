@@ -5,10 +5,10 @@ use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId
 use acacia_loader::{BinaryCatalog, Catalog};
 use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
-use super::authoring_registry::{authoring_components, AuthoringComponents};
-use super::content_group_assets::{editor_only_asset_ids, validate_ui_payload, ImportOutputIndex};
+use super::authoring_registry::{AuthoringComponents, authoring_components};
+use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{
-    write_staged_group, GroupAsset, StagedGroup, STORED_GROUP_SUFFIX,
+    GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group,
 };
 use super::shader_validation::ProjectShaders;
 use crate::build::BuildContext;

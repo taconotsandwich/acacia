@@ -20,8 +20,12 @@ pub(super) fn source_name(target: TargetPlatform) -> &'static str {
 
 pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
     match target {
-        TargetPlatform::Android | TargetPlatform::Web => "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"cdylib\"]\n",
-        TargetPlatform::Ios | TargetPlatform::IosSimulator => "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n",
+        TargetPlatform::Android | TargetPlatform::Web => {
+            "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"cdylib\"]\n"
+        }
+        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+            "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n"
+        }
         _ => "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n",
     }
 }

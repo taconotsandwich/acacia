@@ -5,10 +5,10 @@ use acacia_ecs::{Name, World};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_rs::NodeRef;
 use acacia_scripting_core::PendingScriptFields;
-use acacia_test::{native, FailureKind, TestFailure, TestHost, TestResult, TestStatus};
+use acacia_test::{FailureKind, TestFailure, TestHost, TestResult, TestStatus, native};
 
 use super::ApplicationHost;
-use crate::{evidence::Evidence, Host, TestSession};
+use crate::{Host, TestSession, evidence::Evidence};
 
 /// Run a registered Rust case in a constructed application, using the same
 /// command processing, evidence, frame budgets and teardown as the Player.

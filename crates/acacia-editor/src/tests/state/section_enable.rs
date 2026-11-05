@@ -1,5 +1,5 @@
 use super::*;
-use acacia_node::{component_table_enabled, COMPONENT_METADATA_TABLE};
+use acacia_node::{COMPONENT_METADATA_TABLE, component_table_enabled};
 /// One component per entry, each with a single field so it gets a section;
 /// the flag is whether its type declares enablement.
 fn enablement_manifest(components: &[(&str, bool)]) -> DescriptorManifest {
@@ -47,10 +47,12 @@ fn component_section_enable_is_undoable_and_hidden_from_fields() {
         .find(|s| s.component == "Marker")
         .unwrap();
     assert!(!section.enabled);
-    assert!(section
-        .fields
-        .iter()
-        .all(|f| f.name != COMPONENT_METADATA_TABLE));
+    assert!(
+        section
+            .fields
+            .iter()
+            .all(|f| f.name != COMPONENT_METADATA_TABLE)
+    );
     let saved = state.to_node_file().unwrap();
     assert!(!component_table_enabled(
         saved.nodes[0].components["Marker"].as_table().unwrap()
@@ -88,9 +90,11 @@ fn transforms_reject_enablement_and_still_round_trip_edits() {
         state.select_node(&id);
         let before = state.nodes.clone();
         for enabled in [false, true] {
-            assert!(state
-                .set_section_enabled_on_node(&id, transform_section_title(dimension), enabled)
-                .is_err());
+            assert!(
+                state
+                    .set_section_enabled_on_node(&id, transform_section_title(dimension), enabled)
+                    .is_err()
+            );
             assert_eq!(state.nodes, before);
         }
         state
@@ -145,9 +149,11 @@ fn only_components_that_declare_enablement_offer_and_take_it() {
 
     let before = state.nodes.clone();
     for enabled in [false, true] {
-        assert!(state
-            .set_section_enabled_on_node(&id, "Filter", enabled)
-            .is_err());
+        assert!(
+            state
+                .set_section_enabled_on_node(&id, "Filter", enabled)
+                .is_err()
+        );
         assert_eq!(state.nodes, before);
     }
     state

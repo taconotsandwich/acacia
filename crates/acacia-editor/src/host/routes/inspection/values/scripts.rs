@@ -24,7 +24,7 @@ impl EditorSession {
         let ty = match self.script_field_type(script, path) {
             Ok(ty) => ty,
             Err(error) => {
-                return EditorHostResponse::error(EditorHostErrorKind::State, error.to_string())
+                return EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
             }
         };
         let running = self.is_running_only_node(entity);
@@ -36,7 +36,7 @@ impl EditorSession {
                     return EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
                         message,
-                    )
+                    );
                 }
             };
             if running {
@@ -77,7 +77,7 @@ impl EditorSession {
         let value = match property_value_to_edit_string(requested) {
             Ok(value) => value,
             Err(message) => {
-                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
             }
         };
         if running {

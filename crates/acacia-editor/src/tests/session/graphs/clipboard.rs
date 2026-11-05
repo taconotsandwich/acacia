@@ -161,9 +161,11 @@ fn paste_commits_a_single_undo_step_and_selects_the_copies() {
     assert_eq!(snapshot.document.nodes.len(), 5);
     // The pasted nodes replaced the selection.
     assert_eq!(snapshot.view.selection.len(), 2);
-    assert!(created
-        .iter()
-        .all(|element| snapshot.view.selection.contains(element)));
+    assert!(
+        created
+            .iter()
+            .all(|element| snapshot.view.selection.contains(element))
+    );
 
     // ONE undo removes BOTH pasted nodes at once -- proving one transaction.
     assert_eq!(service.undo().status, EditorCommandStatus::Succeeded);

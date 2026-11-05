@@ -97,9 +97,11 @@ fn cargo_plugin_artifacts_follow_workspace_config_and_environment() {
             expected.canonicalize().unwrap(),
             "layout {layout}"
         );
-        assert!(expected
-            .join(format!(".acacia-native-plugin-{triple}-debug.lock"))
-            .is_file());
+        assert!(
+            expected
+                .join(format!(".acacia-native-plugin-{triple}-debug.lock"))
+                .is_file()
+        );
         let mut build = cargo_command(&super::super::super::workspace_root()).unwrap();
         build
             .args(["build", "--offline", "--target", triple])

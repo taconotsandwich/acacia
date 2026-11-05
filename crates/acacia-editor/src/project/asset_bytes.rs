@@ -7,7 +7,7 @@ use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
-use crate::state::{component_descriptor_matches_name, EditorState, EditorStateError};
+use crate::state::{EditorState, EditorStateError, component_descriptor_matches_name};
 
 use super::paths::{
     editor_asset_trash_file, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
@@ -15,9 +15,10 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, load_project_world_file, AssetFileMove, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions, asset_entries_from_store,
+    begin_journaled_asset_write, committed_generation, import_project_file,
+    load_project_world_file,
 };
 
 pub(crate) fn resolve_tilemap3d_data_path(

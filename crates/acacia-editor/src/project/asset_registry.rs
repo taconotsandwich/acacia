@@ -15,11 +15,12 @@ use super::paths::{
 };
 use super::scripts::normalize_script_class_name;
 use super::{
-    asset_entries_from_store, asset_entry_from_registry_entry, begin_journaled_asset_write,
-    commit_project_asset_write, committed_generation, import_project_asset_sources,
-    load_asset_registry_with_scan, load_data_asset_manifest, refresh_data_asset_type_names,
-    stale_source_paths_from_assets, validate_asset_registry_for_project, AssetFileMove,
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    AssetFileMove, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, asset_entries_from_store, asset_entry_from_registry_entry,
+    begin_journaled_asset_write, commit_project_asset_write, committed_generation,
+    import_project_asset_sources, load_asset_registry_with_scan, load_data_asset_manifest,
+    refresh_data_asset_type_names, stale_source_paths_from_assets,
+    validate_asset_registry_for_project,
 };
 
 #[path = "asset_registry/csharp_rename.rs"]

@@ -173,25 +173,29 @@ fn editing_instance_field_to_baseline_clears_the_override() {
     state
         .set_selected_node_component_field("TypedSample", "gain", "50")
         .unwrap();
-    assert!(state
-        .nodes
-        .iter()
-        .find(|n| n.id == id)
-        .unwrap()
-        .overrides
-        .is_some());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_some()
+    );
 
     // Setting it back to the node_asset value auto-clears the delta.
     state
         .set_selected_node_component_field("TypedSample", "gain", "100")
         .unwrap();
-    assert!(state
-        .nodes
-        .iter()
-        .find(|n| n.id == id)
-        .unwrap()
-        .overrides
-        .is_none());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_none()
+    );
 }
 
 #[test]
@@ -209,13 +213,15 @@ fn revert_all_drops_every_override() {
         .set_selected_node_component_field("TypedSample", "gain", "50")
         .unwrap();
     state.revert_all_instance_overrides(&id).unwrap();
-    assert!(state
-        .nodes
-        .iter()
-        .find(|n| n.id == id)
-        .unwrap()
-        .overrides
-        .is_none());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .overrides
+            .is_none()
+    );
 }
 
 #[test]
@@ -275,10 +281,12 @@ fn instance_override_writer_rejects_unversioned_existing_delta_without_mutation(
         state.expanded_nodes().is_empty(),
         "malformed instance data is rejected instead of exposed as an authored fallback"
     );
-    assert!(state
-        .console_entries
-        .last()
-        .is_some_and(|entry| entry.message.contains("missing required `schema = 1`")));
+    assert!(
+        state
+            .console_entries
+            .last()
+            .is_some_and(|entry| entry.message.contains("missing required `schema = 1`"))
+    );
 }
 
 #[test]

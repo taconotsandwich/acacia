@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
-use acacia_fs::{copy_dir_if_exists, walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
 use acacia_project::bundle_staging::{
-    native_library_applies, portable_bundle_path, reserve_destination, stage_native_libraries,
-    stage_resources, StagedDestinations,
+    StagedDestinations, native_library_applies, portable_bundle_path, reserve_destination,
+    stage_native_libraries, stage_resources,
 };
 use acacia_project::manifest::BundleSection;
 

@@ -9,8 +9,8 @@ use acacia_ui_compiler::authored_element_is_void;
 use super::*;
 use crate::ui_document::html_spans::{self, HtmlSpanError};
 use crate::ui_document::{
-    check, element_children, element_with_local_id, local_id, move_ui_element, ui_source,
-    UiDocumentError, LOCAL_ID_ATTRIBUTE,
+    LOCAL_ID_ATTRIBUTE, UiDocumentError, check, element_children, element_with_local_id, local_id,
+    move_ui_element, ui_source,
 };
 
 /// A component filling a named slot, and an element outside it to move things

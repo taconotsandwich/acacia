@@ -2,7 +2,7 @@
 //! own parser reports it.
 
 use crate::ui_document::{
-    ui_style_facts, UiStyleConditionKind, UiStyleSourceKind, UiStylesheetSource,
+    UiStyleConditionKind, UiStyleSourceKind, UiStylesheetSource, ui_style_facts,
 };
 
 /// One embedded source, the way the inspector hands its sheets over.

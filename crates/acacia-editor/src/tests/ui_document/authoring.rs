@@ -1,6 +1,6 @@
-use super::{outline, MARKUP, RICH};
+use super::{MARKUP, RICH, outline};
 use crate::ui_document::{
-    add_missing_authoring_ids, check, edit_ui_element_field, ui_source, UiDocumentError,
+    UiDocumentError, add_missing_authoring_ids, check, edit_ui_element_field, ui_source,
 };
 
 #[test]
@@ -63,7 +63,9 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
     assert!(prepared.starts_with("<!doctype html>"));
     assert!(prepared.contains("url(\"project://assets/ui/chrome/title-background.png\")"));
     assert!(prepared.contains("id=\"title-screen\" data-acacia-id=\"title-screen\""));
-    assert!(prepared.contains("id=\"play-button\" class=\"button\" data-acacia-id=\"play-button\""));
+    assert!(
+        prepared.contains("id=\"play-button\" class=\"button\" data-acacia-id=\"play-button\"")
+    );
     assert!(prepared.contains("<span data-acacia-id=\"span\">Ready</span>"));
     assert!(prepared.contains("id=\"play-button\" data-acacia-id=\"play-button-2\""));
 

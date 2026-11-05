@@ -12,8 +12,8 @@ use super::node_instance_overrides::{
 use super::node_instances::ExpansionMeta;
 use super::requirements::with_requirements;
 use super::{
-    component_attaches_to, component_dimension_label, dimension_label, EditorState,
-    EditorStateError, Node, NodeDimension,
+    EditorState, EditorStateError, Node, NodeDimension, component_attaches_to,
+    component_dimension_label, dimension_label,
 };
 
 impl EditorState {

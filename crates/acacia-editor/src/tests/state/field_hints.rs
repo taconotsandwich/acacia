@@ -325,11 +325,15 @@ fn group_folds_its_rows_under_a_header() {
     state.toggle_section_fold(&motion.field_key);
     assert_eq!(
         shown(&state, "Health"),
-        ["HP", "[Motion]", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW"]
+        [
+            "HP", "[Motion]", "ARMOR", "[Look]", "TINT", "[Glow]", "GLOW"
+        ]
     );
-    assert!(section_rows(&state, "Health")
-        .iter()
-        .any(|row| row.editor_kind == "group-header" && row.collapsed));
+    assert!(
+        section_rows(&state, "Health")
+            .iter()
+            .any(|row| row.editor_kind == "group-header" && row.collapsed)
+    );
     assert_eq!(shown(&state, "Game.Mover"), open);
     state.toggle_section_fold(&motion.field_key);
     assert_eq!(shown(&state, "Health"), open);

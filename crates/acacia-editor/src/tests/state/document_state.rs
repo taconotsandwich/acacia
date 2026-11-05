@@ -275,13 +275,15 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     let mut state = EditorState::default();
     state.set_project("Project", project.path().to_string_lossy(), "Ready");
     state.set_component_manifest(typed_component_manifest());
-    state.set_assets(vec![AssetEntry::new(
-        fragment_id.to_string(),
-        "hero",
-        "acacia.node.nodeasset",
-        fragment_path,
-    )
-    .with_import_action_sha256("first")]);
+    state.set_assets(vec![
+        AssetEntry::new(
+            fragment_id.to_string(),
+            "hero",
+            "acacia.node.nodeasset",
+            fragment_path,
+        )
+        .with_import_action_sha256("first"),
+    ]);
     attach_world_document(&mut state);
     let instance_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![instance_node(&instance_id, fragment_path, None)]);
@@ -315,13 +317,15 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
         .0,
         fragment_id
     );
-    state.set_assets_preserving_history(vec![AssetEntry::new(
-        fragment_id.to_string(),
-        "hero",
-        "acacia.node.nodeasset",
-        fragment_path,
-    )
-    .with_import_action_sha256("second")]);
+    state.set_assets_preserving_history(vec![
+        AssetEntry::new(
+            fragment_id.to_string(),
+            "hero",
+            "acacia.node.nodeasset",
+            fragment_path,
+        )
+        .with_import_action_sha256("second"),
+    ]);
 
     assert_eq!(gain(&state), 20.0);
     assert!(

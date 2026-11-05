@@ -1,6 +1,6 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::WorldDocumentRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::WorldDocumentRoute,
 };
 
 use crate::{

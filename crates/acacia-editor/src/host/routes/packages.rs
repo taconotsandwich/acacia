@@ -1,13 +1,13 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::PackagesRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-    EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::PackagesRoute,
 };
 
 use std::path::PathBuf;
 
 use acacia_engine_packages::{
-    catalog, resolve_engine_packages, EnginePackageDomain, EnginePackageKind,
+    EnginePackageDomain, EnginePackageKind, catalog, resolve_engine_packages,
 };
 use acacia_project::manifest::ProjectManifest;
 

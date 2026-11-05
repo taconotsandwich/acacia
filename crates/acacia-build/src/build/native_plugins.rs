@@ -11,8 +11,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
-    workspace_root, BuildContext, CliError,
+    BuildContext, CliError, project_play::inspect_project_scripts,
+    runtime_toolchain::configure_runtime_build_env, workspace_root,
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
@@ -387,7 +387,7 @@ pub(super) fn dylib_filename_for_target(
         TargetPlatform::Web => {
             return Err(CliError::Other(
                 "web target does not build native plugin dylibs".to_string(),
-            ))
+            ));
         }
         TargetPlatform::Bare => return Err(CliError::BareHostPending),
     })

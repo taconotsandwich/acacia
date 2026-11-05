@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{RecentProjectEntry, RecentProjectStatus, MAX_RECENTS};
+use super::{MAX_RECENTS, RecentProjectEntry, RecentProjectStatus};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(super) struct RecentProjectsFile {

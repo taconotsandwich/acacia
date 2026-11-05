@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::ResolvedEnginePackages;
-use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
+use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 
 use super::{BuildContext, CliError};
 

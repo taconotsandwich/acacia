@@ -1,9 +1,9 @@
 use std::path::Path;
 
+use super::CliError;
 use super::managed_metadata::reset_metadata_assembly_list;
 use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{inject_source_generator_targets, msbuild_absolute_path};
-use super::CliError;
 
 pub(super) fn build_coreclr_project(
     ctx: &super::BuildContext,

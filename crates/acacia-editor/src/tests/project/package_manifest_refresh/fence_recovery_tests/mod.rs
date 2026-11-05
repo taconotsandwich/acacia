@@ -104,9 +104,11 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
         Err(pending) => pending,
     };
 
-    assert!(pending
-        .message()
-        .contains("durable write-fence clearing remains pending"));
+    assert!(
+        pending
+            .message()
+            .contains("durable write-fence clearing remains pending")
+    );
     assert!(!journal_directory(project.path()).exists());
     drop(assert_writer_lease_is_held(project.path()));
 

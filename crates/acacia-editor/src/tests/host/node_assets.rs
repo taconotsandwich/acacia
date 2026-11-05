@@ -222,9 +222,11 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     let EditorHostValue::List(attachable) = attachable.value.unwrap() else {
         panic!("expected attachable list");
     };
-    assert!(attachable
-        .iter()
-        .any(|schema| string_field(schema, "displayName") == "Audio Emitter"));
+    assert!(
+        attachable
+            .iter()
+            .any(|schema| string_field(schema, "displayName") == "Audio Emitter")
+    );
 
     let attached = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.AttachComponent")
@@ -302,7 +304,9 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
         panic!("expected schema list");
     };
-    assert!(!schemas
-        .iter()
-        .any(|schema| string_field(schema, "displayName") == "Audio Emitter"));
+    assert!(
+        !schemas
+            .iter()
+            .any(|schema| string_field(schema, "displayName") == "Audio Emitter")
+    );
 }

@@ -22,7 +22,7 @@ use std::collections::HashSet;
 use acacia_ui_compiler::authored_element_is_void;
 
 use super::rewrite::{self, Element, RewriteError, SourceTree};
-use super::{authoring::check, LOCAL_ID_ATTRIBUTE};
+use super::{LOCAL_ID_ATTRIBUTE, authoring::check};
 
 /// Where an insertion sits relative to its target: the same three places the
 /// rewriter splices into, named once.

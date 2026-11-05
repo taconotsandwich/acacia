@@ -1,10 +1,10 @@
 use std::{
     path::{Path, PathBuf},
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
     time::Instant,
 };
 
-use super::{context::TestBuildHost, BuildContext, BuildOptions, CliError};
+use super::{BuildContext, BuildOptions, CliError, context::TestBuildHost};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 #[derive(Clone, Debug)]

@@ -1,4 +1,4 @@
-use super::{project, EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     pub fn select_animation_key(

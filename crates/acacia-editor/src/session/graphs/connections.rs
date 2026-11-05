@@ -41,7 +41,7 @@ impl EditorSession {
                 _ => {
                     return Err(GraphAuthoringError::InvalidEdit(
                         "a connection requires one input and one output port".into(),
-                    ))
+                    ));
                 }
             };
         if output_port.data_type != input_port.data_type {
@@ -74,7 +74,7 @@ impl EditorSession {
                 return (
                     self.report_graph_error("Graph connection failed", error),
                     None,
-                )
+                );
             }
         };
         let graph = self
@@ -126,7 +126,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(id.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         self.apply_graph_commands(
@@ -152,7 +152,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(node_id.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let Some(session) = self.graph.session.as_ref() else {
@@ -209,7 +209,7 @@ impl EditorSession {
                         GraphAuthoringError::InvalidElementId(port_id.to_string()),
                     ),
                     None,
-                )
+                );
             }
         };
         let Some(session) = self.graph.session.as_ref() else {

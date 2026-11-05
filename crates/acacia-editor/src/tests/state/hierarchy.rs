@@ -168,10 +168,12 @@ fn reparent_to_root_allows_multiple_world_roots() {
 
     assert!(result.is_ok());
     let snapshot = state.snapshot();
-    assert!(snapshot
-        .nodes
-        .iter()
-        .any(|node| node.id == child_id && node.parent_id.is_none()));
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .any(|node| node.id == child_id && node.parent_id.is_none())
+    );
     assert!(snapshot.can_undo);
 }
 
@@ -617,9 +619,11 @@ fn move_node_before_root_allows_multiple_world_roots() {
     let result = state.move_node(&child, &root, DropPosition::Before);
     assert!(result.is_ok());
     let snapshot = state.snapshot();
-    assert!(snapshot
-        .nodes
-        .iter()
-        .any(|node| node.id == child && node.parent_id.is_none()));
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .any(|node| node.id == child && node.parent_id.is_none())
+    );
     assert!(snapshot.can_undo);
 }

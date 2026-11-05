@@ -1,7 +1,7 @@
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile};
 
 use super::super::{
-    context::OwnedHostSelection, host_config::validate_host_build_config_parts, TargetPlatform,
+    TargetPlatform, context::OwnedHostSelection, host_config::validate_host_build_config_parts,
 };
 
 fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection {

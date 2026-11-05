@@ -1,7 +1,7 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::{job_start_value, BuildRoute},
     EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{BuildRoute, job_start_value},
 };
 
 #[path = "build/scripts.rs"]

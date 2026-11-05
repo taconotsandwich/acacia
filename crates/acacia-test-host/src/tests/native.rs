@@ -5,8 +5,8 @@ use acacia_test::{
     native::{ScriptTest, TestContext, TestStep},
 };
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
     Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 
 #[acacia_test(max_frames = 8)]
@@ -71,10 +71,12 @@ fn constructed_app_case_uses_session_evidence_and_scoped_shutdown() {
 fn application_failure_shuts_down_and_clears_the_case_before_retry() {
     let (result, calls) = run(true);
     assert_eq!(result.status, TestStatus::Failed);
-    assert!(result
-        .failures
-        .iter()
-        .any(|failure| failure.message.contains("application failed")));
+    assert!(
+        result
+            .failures
+            .iter()
+            .any(|failure| failure.message.contains("application failed"))
+    );
     assert_eq!(calls, 1);
     assert!(native::snapshot().is_none());
     assert_eq!(run(false).0.status, TestStatus::Passed);

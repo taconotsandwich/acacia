@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use crate::asset_tree::{join_asset_folder, normalize_folder_arg};
 
 use super::{
-    project, EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
-    EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
+    EditorSession, project,
 };
 
 impl EditorSession {

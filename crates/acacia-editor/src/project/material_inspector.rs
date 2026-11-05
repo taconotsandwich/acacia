@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::material_fields::{material_fields, MaterialFieldDescriptor};
+use crate::material_fields::{MaterialFieldDescriptor, material_fields};
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_value, FieldHints, InspectorField,
+    FieldHints, InspectorField, asset_type_for_field, editor_kind_for_field, format_component_value,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};

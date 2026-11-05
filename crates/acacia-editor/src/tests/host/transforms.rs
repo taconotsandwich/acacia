@@ -470,12 +470,14 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     // The transient new-node id is never observable: only the root and the
     // 3D parent exist, so no third id leaked into the message. (Assert no
     // extra node was attached under the 3D parent either.)
-    assert!(!host
-        .session
-        .snapshot()
-        .nodes
-        .iter()
-        .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
+    assert!(
+        !host
+            .session
+            .snapshot()
+            .nodes
+            .iter()
+            .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str()))
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]

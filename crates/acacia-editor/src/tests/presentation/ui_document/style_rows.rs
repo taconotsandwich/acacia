@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::state::AssetEntry;
-use crate::ui_style_properties::{ui_style_authoring_field, UiEditorControl};
+use crate::ui_style_properties::{UiEditorControl, ui_style_authoring_field};
 
 use super::super::style_specs::UI_STYLE_GROUPS;
 use super::super::ui_document_inspector_rows;

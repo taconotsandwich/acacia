@@ -1,10 +1,9 @@
-use acacia_ui_style::{parse_stylesheet, BoxSizing, CssProperty, LengthPercentageAuto};
+use acacia_ui_style::{BoxSizing, CssProperty, LengthPercentageAuto, parse_stylesheet};
 
-use super::{outline, MARKUP, RICH};
+use super::{MARKUP, RICH, outline};
 use crate::ui_document::{
-    check, edit_ui_element_field, embedded_style_blocks, insert_ui_element_template,
-    insert_ui_element_template_with_registry, UiElementTemplateDescriptor,
-    UiElementTemplateRegistry,
+    UiElementTemplateDescriptor, UiElementTemplateRegistry, check, edit_ui_element_field,
+    embedded_style_blocks, insert_ui_element_template, insert_ui_element_template_with_registry,
 };
 
 #[test]

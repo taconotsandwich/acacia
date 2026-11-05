@@ -108,9 +108,11 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
         frames.get(WindowId(7)).unwrap().cursor_position(),
         Some([48.0, 48.0])
     );
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .is_none_or(|frame| frame.cursor_position().is_none()));
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .is_none_or(|frame| frame.cursor_position().is_none())
+    );
     assert!(pending.events().is_empty());
 }
 
@@ -135,11 +137,13 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     frame(&mut world, &mut pending);
     let frames = world.resource::<WindowInputFrames>();
     assert!(frames.get(WindowId(7)).unwrap().focus_lost());
-    assert!(!frames
-        .get(WindowId(7))
-        .unwrap()
-        .buttons()
-        .contains(acacia_window::WindowMouseButton::Left));
+    assert!(
+        !frames
+            .get(WindowId(7))
+            .unwrap()
+            .buttons()
+            .contains(acacia_window::WindowMouseButton::Left)
+    );
     drop(frames);
     window_action(
         &mut world,
@@ -179,15 +183,17 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         .get_mut(WindowId(7))
         .unwrap()
         .title = "Acacia".into();
-    assert!(resolve(
-        &world,
-        &aliases,
-        &UiTestTarget::window("Acacia", "choice"),
-        UiTestAction::Click
-    )
-    .unwrap_err()
-    .message
-    .contains("ambiguous"));
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UiTestTarget::window("Acacia", "choice"),
+            UiTestAction::Click
+        )
+        .unwrap_err()
+        .message
+        .contains("ambiguous")
+    );
     let (mut overlay, overlay_aliases) = fixture(1.0);
     let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].uuid()).unwrap();
     let document = overlay
@@ -198,24 +204,28 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
     world
         .resource_mut::<UiDocumentStore>()
         .insert(entity, document);
-    assert!(resolve(
-        &world,
-        &aliases,
-        &UiTestTarget::fixture("Hud", "choice"),
-        UiTestAction::Click
-    )
-    .unwrap_err()
-    .message
-    .contains("occluded"));
-    assert!(resolve(
-        &world,
-        &aliases,
-        &UiTestTarget::window(0, "choice"),
-        UiTestAction::Click
-    )
-    .unwrap_err()
-    .message
-    .contains("ambiguous"));
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UiTestTarget::fixture("Hud", "choice"),
+            UiTestAction::Click
+        )
+        .unwrap_err()
+        .message
+        .contains("occluded")
+    );
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &UiTestTarget::window(0, "choice"),
+            UiTestAction::Click
+        )
+        .unwrap_err()
+        .message
+        .contains("ambiguous")
+    );
 }
 
 #[test]
@@ -278,10 +288,12 @@ html, body {margin: 0; padding: 0;} list-view {width: 200px; height: 100px;} tog
     )
     .unwrap();
     fill(&mut world, &[10]);
-    assert!(resolve(&world, &aliases, &target, UiTestAction::Click)
-        .unwrap_err()
-        .message
-        .contains("not mounted"));
+    assert!(
+        resolve(&world, &aliases, &target, UiTestAction::Click)
+            .unwrap_err()
+            .message
+            .contains("not mounted")
+    );
 }
 
 #[test]
@@ -328,9 +340,11 @@ fn input_before_and_after_focus_change_keeps_its_order_in_one_frame() {
             .collect::<Vec<_>>(),
         [true, false, true]
     );
-    assert!(frames
-        .get(PRIMARY_WINDOW_ID)
-        .is_none_or(|frame| !frame.is_key_held("Keyboard/Space")));
+    assert!(
+        frames
+            .get(PRIMARY_WINDOW_ID)
+            .is_none_or(|frame| !frame.is_key_held("Keyboard/Space"))
+    );
 }
 
 #[test]
@@ -340,17 +354,19 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
     let (mut world, aliases) = fixture_markup(1.0, markup);
     let target = UiTestTarget::fixture("Hud", "name");
     let mut pending = PendingInput::default();
-    assert!(resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::TypeText {
-            text: "rejected".into()
-        }
-    )
-    .unwrap_err()
-    .message
-    .contains("focus"));
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &target,
+            UiTestAction::TypeText {
+                text: "rejected".into()
+            }
+        )
+        .unwrap_err()
+        .message
+        .contains("focus")
+    );
     perform(
         &mut world,
         &aliases,
@@ -408,13 +424,15 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         WindowTestAction::Focus { focused: false },
     );
     frame(&mut world, &mut pending);
-    assert!(resolve(
-        &world,
-        &aliases,
-        &target,
-        UiTestAction::TypeText {
-            text: "rejected".into()
-        }
-    )
-    .is_err());
+    assert!(
+        resolve(
+            &world,
+            &aliases,
+            &target,
+            UiTestAction::TypeText {
+                text: "rejected".into()
+            }
+        )
+        .is_err()
+    );
 }

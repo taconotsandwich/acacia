@@ -29,8 +29,10 @@ fn overridden_knobs_render_cargo_syntax() {
     assert!(toml.contains("lto = false\n"));
     assert!(toml.contains("strip = \"none\"\n"));
     assert!(toml.contains("panic = \"abort\"\n"));
-    assert!(release_profile_cargo_env(&release, BuildHostKind::Std)
-        .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
+    assert!(
+        release_profile_cargo_env(&release, BuildHostKind::Std)
+            .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string()))
+    );
 }
 
 #[test]
@@ -50,8 +52,10 @@ fn default_knobs_inject_the_manifest_equal_env_overrides() {
 #[test]
 fn no_std_hosts_force_abort_in_env_and_tables() {
     let release = BuildReleaseSection::default();
-    assert!(release_profile_cargo_env(&release, BuildHostKind::NoStd)
-        .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
+    assert!(
+        release_profile_cargo_env(&release, BuildHostKind::NoStd)
+            .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string()))
+    );
     assert!(host_profile_tables_toml(&release, BuildHostKind::NoStd)
         .contains("[profile.release]\nopt-level = \"s\"\nlto = \"fat\"\ncodegen-units = 1\nstrip = \"symbols\"\npanic = \"abort\"\n"));
 }
@@ -134,7 +138,9 @@ fn immediate_abort_panics_travel_as_encoded_rustflags() {
     // Inherited flags keep their place ahead of ours.
     assert_eq!(
         release_encoded_rustflags(&release, None, Some("-C target-cpu=native")).as_deref(),
-        Some("-C\x1ftarget-cpu=native\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
+        Some(
+            "-C\x1ftarget-cpu=native\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no"
+        )
     );
     // An encoded flag carrying a space survives the round trip, and the
     // encoded form wins over `RUSTFLAGS` exactly as cargo resolves it.
@@ -145,7 +151,9 @@ fn immediate_abort_panics_travel_as_encoded_rustflags() {
             Some("-C target-cpu=native")
         )
         .as_deref(),
-        Some("-C\x1flink-arg=-Wl,-dead_strip\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no")
+        Some(
+            "-C\x1flink-arg=-Wl,-dead_strip\x1f-Zunstable-options\x1f-Cpanic=immediate-abort\x1f-Cforce-unwind-tables=no"
+        )
     );
     // An exported-but-empty encoded value means "no inherited flags".
     assert_eq!(
@@ -204,9 +212,11 @@ fn bare_rustflags_keep_linkme_sections() {
         false,
         &mut non_bare_command,
     );
-    assert!(!non_bare_command
-        .get_envs()
-        .any(|(key, _)| key == OsStr::new(&target_key)));
+    assert!(
+        !non_bare_command
+            .get_envs()
+            .any(|(key, _)| key == OsStr::new(&target_key))
+    );
 }
 
 #[test]
@@ -245,7 +255,9 @@ fn web_worklet_appends_wasm_atomics_rustflags() {
     );
     assert_eq!(
         command_env(&enabled_command, &target_key).as_deref(),
-        Some("-C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base")
+        Some(
+            "-C target-cpu=generic -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base"
+        )
     );
 
     let native_target = ResolvedBuildTarget {
@@ -394,7 +406,9 @@ fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
     );
     assert_eq!(
         command_env(&plain_command, &target_key).as_deref(),
-        Some("-C target-cpu=mvp -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base")
+        Some(
+            "-C target-cpu=mvp -C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base"
+        )
     );
     assert_eq!(command_env(&plain_command, "RUSTFLAGS"), None);
 }

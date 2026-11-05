@@ -31,13 +31,10 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         );
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         let id = acacia_core::AssetId::from_stable_name("camera-target").to_string();
-        state.set_assets(vec![AssetEntry::new(
-            &id,
-            "Camera Target",
-            "Data",
-            "assets/target.acaciadata",
-        )
-        .with_data_type_name("RenderTextureAsset")]);
+        state.set_assets(vec![
+            AssetEntry::new(&id, "Camera Target", "Data", "assets/target.acaciadata")
+                .with_data_type_name("RenderTextureAsset"),
+        ]);
         let node_id = uuid::Uuid::new_v4().to_string();
         let mut node = Node::new_with_dimension(&node_id, "Camera", dimension);
         node.components.insert(
@@ -55,9 +52,11 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         assert_eq!(row.asset_type, "RenderTextureAsset");
         assert_eq!(row.value, "None");
         assert_eq!(row.raw_value, "");
-        assert!(session
-            .edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&id))
-            .is_success());
+        assert!(
+            session
+                .edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&id))
+                .is_success()
+        );
         let picked = target_row(&session);
         assert_eq!(picked.raw_value, id);
         assert!(picked.value.contains("Camera Target"));
@@ -65,9 +64,11 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
             session.snapshot().nodes[0].components[camera]["TargetTexture"].as_str(),
             Some(id.as_str())
         );
-        assert!(session
-            .edit_inspector_field(&picked.stamp, InspectorFieldEdit::Value(""))
-            .is_success());
+        assert!(
+            session
+                .edit_inspector_field(&picked.stamp, InspectorFieldEdit::Value(""))
+                .is_success()
+        );
         assert_eq!(target_row(&session).value, "None");
         session.undo();
         assert_eq!(target_row(&session).raw_value, id);
@@ -80,9 +81,11 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
         session.install_play_backend(backend).unwrap();
         session.enter_play_mode().unwrap();
         let row = target_row(&session);
-        assert!(session
-            .edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&id))
-            .is_success());
+        assert!(
+            session
+                .edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&id))
+                .is_success()
+        );
         assert_eq!(
             *edits.lock().unwrap(),
             [(

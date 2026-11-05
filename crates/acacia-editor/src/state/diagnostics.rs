@@ -1,6 +1,6 @@
 use acacia_api_desc::ComponentDescriptor;
 
-use super::{EditorDiagnostic, Node, ScriptBehaviorEntry, DISABLED_COMPONENT_KEY};
+use super::{DISABLED_COMPONENT_KEY, EditorDiagnostic, Node, ScriptBehaviorEntry};
 
 pub(crate) fn component_descriptor_matches_name(
     descriptor: &ComponentDescriptor,

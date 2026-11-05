@@ -193,13 +193,14 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
     }
     action(&mut host, WindowTestAction::Close);
     action(&mut host, WindowTestAction::ExpectOpen { value: true });
-    assert!(host
-        .app
-        .as_mut()
-        .unwrap()
-        .world
-        .resource_mut::<WindowCloseRequests>()
-        .take(WindowId(4)));
+    assert!(
+        host.app
+            .as_mut()
+            .unwrap()
+            .world
+            .resource_mut::<WindowCloseRequests>()
+            .take(WindowId(4))
+    );
     host.step().unwrap();
     action(&mut host, WindowTestAction::ExpectOpen { value: true });
     host.app
@@ -210,25 +211,27 @@ fn authored_window_commands_and_deferred_close_share_the_application_lifecycle()
         .request_close_for(WindowId(4));
     host.step().unwrap();
     action(&mut host, WindowTestAction::ExpectOpen { value: false });
-    assert!(host
-        .queue_input(&TestCommand::Press {
+    assert!(
+        host.queue_input(&TestCommand::Press {
             window: 4,
             key: "Space".into()
         })
         .unwrap_err()
         .message
-        .contains("not open"));
+        .contains("not open")
+    );
     host.queue_input(&TestCommand::Window {
         window: 0.into(),
         action: WindowTestAction::Close,
         source: None,
     })
     .unwrap();
-    assert!(host
-        .app
-        .as_mut()
-        .unwrap()
-        .world
-        .resource::<acacia_app::AppExit>()
-        .is_requested());
+    assert!(
+        host.app
+            .as_mut()
+            .unwrap()
+            .world
+            .resource::<acacia_app::AppExit>()
+            .is_requested()
+    );
 }

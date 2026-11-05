@@ -132,9 +132,11 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
     let shipping: toml::Value = toml::from_str(&shipping).unwrap();
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
     assert!(shipping["dependencies"].get("acacia-test").is_none());
-    assert!(shipping["dependencies"]["project_plugin_0"]
-        .get("features")
-        .is_none());
+    assert!(
+        shipping["dependencies"]["project_plugin_0"]
+            .get("features")
+            .is_none()
+    );
     let error = explain_host_error(&[], CliError::Other("managed-only build failed".into()));
     assert!(error.to_string().contains("managed-only build failed"));
 }

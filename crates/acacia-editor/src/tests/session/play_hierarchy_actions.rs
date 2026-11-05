@@ -15,12 +15,14 @@ fn deleting_runtime_nodes_reaches_the_game_and_clears_selection_and_lock() {
         let history = session.undo_history_head();
         let result = session.delete_node_selection();
         assert!(result.is_success(), "{result:?}");
-        assert!(!game
-            .lock()
-            .unwrap()
-            .nodes
-            .iter()
-            .any(|node| node.id == bullet));
+        assert!(
+            !game
+                .lock()
+                .unwrap()
+                .nodes
+                .iter()
+                .any(|node| node.id == bullet)
+        );
         assert_eq!(hierarchy(&session), ["Lamp"]);
         assert!(session.snapshot().selected_node_ids.is_empty());
         assert!(!session.snapshot().inspector_locked);

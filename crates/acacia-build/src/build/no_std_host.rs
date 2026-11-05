@@ -2,25 +2,26 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    cargo_feature_entries_for_package, package_spec, CargoFeatureContext, EnginePackageDomain,
-    EnginePackageKind, ResolvedEnginePackages,
+    CargoFeatureContext, EnginePackageDomain, EnginePackageKind, ResolvedEnginePackages,
+    cargo_feature_entries_for_package, package_spec,
 };
 use acacia_project::manifest::BuildReleaseSection;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
+    BuildContext, CliError,
     cargo_jobs::append_explicit_jobs,
     embedded_host::{
-        copy_workspace_cargo_lock, embedded_host_cargo_layout, EmbeddedHostCargoLayout,
-        EmbeddedNativePlugin, HOST_CARGO_CONFIG,
+        EmbeddedHostCargoLayout, EmbeddedNativePlugin, HOST_CARGO_CONFIG,
+        copy_workspace_cargo_lock, embedded_host_cargo_layout,
     },
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
         remove_runtime_build_receipt, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
-    workspace_root, BuildContext, CliError,
+    workspace_root,
 };
 
 #[path = "no_std_host/render.rs"]

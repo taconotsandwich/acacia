@@ -94,10 +94,12 @@ fn project_settings_target_type_and_sections_from_schema() {
     // Each slot is an indexed row (array_index >= 0) but a *fixed-size* one,
     // so the inspector suppresses the move/remove structure strip: reordering
     // or deleting a layer slot is meaningless.
-    assert!(layer_rows
-        .iter()
-        .enumerate()
-        .all(|(index, field)| field.array_index == index as i32 && field.fixed_size));
+    assert!(
+        layer_rows
+            .iter()
+            .enumerate()
+            .all(|(index, field)| field.array_index == index as i32 && field.fixed_size)
+    );
 }
 
 #[test]
@@ -199,17 +201,19 @@ fn user_settings_without_user_directories_are_not_saved_in_the_project() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
     state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
-    state.set_settings_categories(vec![SettingsCategory::new(
-        "grid",
-        "Grid",
-        SettingsSchema {
-            sections: vec![SettingsSection {
-                title: "Grid".to_string(),
-                fields: vec![settings_field("size", "Size", SettingsFieldType::Int)],
-            }],
-        },
-    )
-    .with_scope(SettingsScope::User)]);
+    state.set_settings_categories(vec![
+        SettingsCategory::new(
+            "grid",
+            "Grid",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Grid".to_string(),
+                    fields: vec![settings_field("size", "Size", SettingsFieldType::Int)],
+                }],
+            },
+        )
+        .with_scope(SettingsScope::User),
+    ]);
     let error = crate::project::set_project_setting_journaled(&mut state, "grid/size", "4")
         .err()
         .unwrap();

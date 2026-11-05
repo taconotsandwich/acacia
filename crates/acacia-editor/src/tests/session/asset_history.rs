@@ -49,10 +49,12 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
     // `first` here because the labels are identical; id matching must refuse it.
     let mut history = super::super::workspace::OperationHistory::default();
     history.record_asset(first);
-    assert!(history
-        .undo_if_matches(Some(second.transaction_id), Some(&import_service))
-        .unwrap()
-        .is_empty());
+    assert!(
+        history
+            .undo_if_matches(Some(second.transaction_id), Some(&import_service))
+            .unwrap()
+            .is_empty()
+    );
     assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));
 }
 
@@ -91,9 +93,11 @@ fn asset_undo_returns_replay_metadata_for_document_reload() {
     );
     assert_eq!(replay.affected_asset_ids, vec![asset_id.parse().unwrap()]);
     assert!(replay.affected_paths.contains(&css_file));
-    assert!(std::fs::read_to_string(&css_file)
-        .unwrap()
-        .contains("white"));
+    assert!(
+        std::fs::read_to_string(&css_file)
+            .unwrap()
+            .contains("white")
+    );
 
     let redone = service.redo();
     let redo_replay = redone.history_replay.unwrap();
@@ -147,9 +151,11 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
 
     let added_track = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
     assert_eq!(added_track.status, EditorCommandStatus::Succeeded);
-    assert!(added_track
-        .refresh_hints
-        .contains(&EditorRefreshHint::History));
+    assert!(
+        added_track
+            .refresh_hints
+            .contains(&EditorRefreshHint::History)
+    );
     assert_eq!(counts(&source), (1, 0));
     let track_id = {
         let text = std::fs::read_to_string(&source).unwrap();
@@ -205,11 +211,13 @@ fn session_noop_asset_move_does_not_block_previous_undo() {
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
     assert!(project_dir.join("assets/custom/player.txt").exists());
     assert!(!project_dir.join("assets/custom/hero.txt").exists());
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/player.txt"));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.txt")
+    );
 }
 
 #[test]
@@ -233,20 +241,24 @@ fn session_undo_redo_restores_deleted_asset_files() {
     let deleted = session.delete_asset(&asset_id);
     assert_eq!(deleted.status, EditorCommandStatus::Succeeded);
     assert!(!asset_path.exists());
-    assert!(!session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+    assert!(
+        !session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/delete-me.txt")
+    );
 
     let undone = session.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
     assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "delete-me");
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/delete-me.txt"));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/delete-me.txt")
+    );
 
     let redone = session.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded);
@@ -277,9 +289,11 @@ fn session_asset_undo_conflicts_leave_state_unchanged() {
 
     assert_eq!(undone.status, EditorCommandStatus::Failed);
     assert_eq!(std::fs::read_to_string(&asset_path).unwrap(), "conflict");
-    assert!(!session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/conflict.txt"));
+    assert!(
+        !session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/conflict.txt")
+    );
 }

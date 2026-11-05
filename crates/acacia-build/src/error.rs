@@ -58,7 +58,9 @@ pub enum BuildError {
     #[error("no_std hosts cannot be servers; use --host std for a dedicated server build")]
     NoStdServer,
 
-    #[error("--managed-mode is not supported by no_std hosts; use --host std to select a managed runtime")]
+    #[error(
+        "--managed-mode is not supported by no_std hosts; use --host std to select a managed runtime"
+    )]
     NoStdManagedMode,
 
     #[error("no native desktop host is available to inspect a no_std Rust-script plugin")]

@@ -205,16 +205,18 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
             .with_argument("enabled", true.into()),
     );
     assert!(enable.is_success());
-    assert!(host
-        .dispatch(EditorHostRequest::new(
+    assert!(
+        host.dispatch(EditorHostRequest::new(
             "Acacia.Editor.EditorApplication.EnterPlayMode",
         ))
-        .is_success());
-    assert!(host
-        .dispatch(EditorHostRequest::new(
+        .is_success()
+    );
+    assert!(
+        host.dispatch(EditorHostRequest::new(
             "Acacia.Editor.EditorApplication.StepFrame",
         ))
-        .is_success());
+        .is_success()
+    );
     let state = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.EditorApplication.PlayModeState",
     ));
@@ -236,16 +238,18 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
             .with_argument("enabled", true.into()),
     );
     assert!(enable.is_success());
-    assert!(host
-        .dispatch(EditorHostRequest::new(
+    assert!(
+        host.dispatch(EditorHostRequest::new(
             "Acacia.Editor.EditorApplication.EnterPlayMode",
         ))
-        .is_success());
-    assert!(host
-        .dispatch(EditorHostRequest::new(
+        .is_success()
+    );
+    assert!(
+        host.dispatch(EditorHostRequest::new(
             "Acacia.Editor.EditorApplication.StepFrame",
         ))
-        .is_success());
+        .is_success()
+    );
     let state = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.EditorApplication.PlayModeState",
     ));

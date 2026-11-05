@@ -2,8 +2,8 @@
 //! `platform.rs` to keep that file under the module size budget.
 
 use super::{
-    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
     BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, TargetPlatform,
+    resolve_managed_host_mode, resolve_requested_runtime, validate_managed_mode_override,
 };
 
 const DEVICE_TARGETS: [TargetPlatform; 3] = [
@@ -282,7 +282,9 @@ fn managed_mode_override_rejected_on_web_and_device_targets() {
                     PlatformError::ManagedModeTargetFixed { target: token } => {
                         assert_eq!(token, target.package_token());
                     }
-                    other => panic!("{target:?}/{profile:?}/{requested:?}: expected ManagedModeTargetFixed, got {other:?}"),
+                    other => panic!(
+                        "{target:?}/{profile:?}/{requested:?}: expected ManagedModeTargetFixed, got {other:?}"
+                    ),
                 }
                 assert!(err.to_string().contains("--managed-mode"));
             }

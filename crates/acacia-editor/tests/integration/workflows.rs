@@ -13,7 +13,7 @@ use acacia_editor::{
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_scripting_core::field_map::{
-    seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1,
+    FIELD_MAP_V1, FieldBlobEntry, seal_script_layout_fingerprint,
 };
 use std::collections::BTreeMap;
 

@@ -78,10 +78,11 @@ fn test_bundle_macos() {
     let exe = dir.path().join("test_exe");
     std::fs::write(&exe, "fake").unwrap();
     bundle_macos(dir.path(), "TestGame", &exe, None, None, &|| false).unwrap();
-    assert!(dir
-        .path()
-        .join("TestGame.app/Contents/MacOS/TestGame")
-        .exists());
+    assert!(
+        dir.path()
+            .join("TestGame.app/Contents/MacOS/TestGame")
+            .exists()
+    );
     assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
     assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
 
@@ -491,9 +492,11 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
 
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         assert!(error.to_string().contains("generated app payload"));
-        assert!(error
-            .to_string()
-            .contains(destination.split('/').next().unwrap()));
+        assert!(
+            error
+                .to_string()
+                .contains(destination.split('/').next().unwrap())
+        );
     }
 }
 

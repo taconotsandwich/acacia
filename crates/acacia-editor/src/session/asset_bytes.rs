@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
 
-use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     /// An unoccupied source path, suffixing the file stem while preserving its folder and extension.

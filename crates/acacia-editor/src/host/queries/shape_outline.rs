@@ -2,10 +2,10 @@ use acacia_editor_protocol::routes::AuthoringRoute;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
-use acacia_terrain::terrain2d::{outline, ShapePoint};
+use acacia_terrain::terrain2d::{ShapePoint, outline};
 use glam::Vec2;
 use serde::de::DeserializeOwned;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 pub(super) fn answer(route: AuthoringRoute, request: &EditorHostRequest) -> EditorHostResponse {
     match query(route, request) {

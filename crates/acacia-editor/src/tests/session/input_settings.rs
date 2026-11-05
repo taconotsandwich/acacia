@@ -26,12 +26,14 @@ fn input(source: &str) -> Input {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("input-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session.set_settings_categories(vec![crate::settings_fields::SettingsCategory::new(
-        "input",
-        "Input",
-        acacia_input::InputSettings::schema(),
-    )
-    .with_type_name("InputSettings")]);
+    session.set_settings_categories(vec![
+        crate::settings_fields::SettingsCategory::new(
+            "input",
+            "Input",
+            acacia_input::InputSettings::schema(),
+        )
+        .with_type_name("InputSettings"),
+    ]);
     let file = project_dir.join(INPUT_PATH);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, source).unwrap();

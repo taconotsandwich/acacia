@@ -8,8 +8,8 @@ use acacia_editor_protocol::routes::AssetsRoute;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
-use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 
 use crate::asset_tree::{
     asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder,
@@ -20,7 +20,7 @@ use crate::host::{
     asset_value, importer_descriptor_value, object, object_field, object_list_string_field,
     object_string_field, read_editor_import_manifest, string_arg,
 };
-use crate::project::{read_project_asset_bytes, EditorProjectError};
+use crate::project::{EditorProjectError, read_project_asset_bytes};
 use crate::state::EditorPanelSnapshot;
 
 pub(in crate::host) fn answer(

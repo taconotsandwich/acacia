@@ -1,15 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_fs::{copy_dir_recursive, walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};
 
 use crate::platform::TargetPlatform;
 
 use super::{
+    BuildContext, CliError,
     content_image::write_content_image,
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
     no_std_host::NoStdHostShape,
-    wasm, workspace_root, BuildContext, CliError,
+    wasm, workspace_root,
 };
 
 // Stages (copies) the runtime binary, scripts, and data into
