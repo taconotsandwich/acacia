@@ -299,8 +299,14 @@ impl EditorServices {
             );
         }
         self.route_dispatches.set(self.route_dispatches.get() + 1);
-        let mut response =
-            crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let dispatch =
+            || crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        // An invocation's steps are timed and named by the invocation.
+        let mut response = if self.agentic_pumping.get() {
+            dispatch()
+        } else {
+            self.agentic_board.timed(None, &request.api, dispatch)
+        };
         let hints = acacia_editor::protocol::refresh_hints(&response);
         let refresh = self
             .render

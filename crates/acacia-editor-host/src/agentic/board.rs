@@ -9,7 +9,12 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Mutex, MutexGuard, PoisonError,
     },
+    time::{Duration, Instant},
 };
+
+/// How long one operation may hold the session thread before it is reported. A
+/// tenth of a second is a hitch anyone working in the editor can see.
+const SLOW_OPERATION: Duration = Duration::from_millis(100);
 
 /// What a session shows other threads about its invocations, so they can be
 /// observed and cancelled while the session thread is busy. The session thread
@@ -33,6 +38,26 @@ impl Board {
 
     pub(crate) fn events(&self) -> MutexGuard<'_, Events> {
         self.events.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Run `operation` on the session thread, reporting it when it holds the
+    /// thread too long, so an agent can tell which call stalled the session.
+    pub(crate) fn timed<T>(
+        &self,
+        job: Option<&str>,
+        operation: &str,
+        run: impl FnOnce() -> T,
+    ) -> T {
+        let started = Instant::now();
+        let value = run();
+        let elapsed = started.elapsed();
+        if elapsed >= SLOW_OPERATION {
+            self.events().push(
+                "operation.slow",
+                json!({"jobId":job,"operation":operation,"elapsedMs":elapsed.as_millis() as u64}),
+            );
+        }
+        value
     }
 
     fn jobs(&self) -> MutexGuard<'_, BTreeMap<String, AgenticJob>> {

@@ -278,6 +278,45 @@ async fn async_create(name: String) -> Result<Value, AgenticError> {
     create(name)
 }
 
+#[agentic_tool("fixture.agentic.slow")]
+fn slow() {
+    std::thread::sleep(std::time::Duration::from_millis(150));
+}
+
+#[test]
+fn a_step_that_holds_the_session_thread_is_reported_by_name() {
+    let services = fixture();
+    let slow_events = |services: &Rc<EditorServices>| -> Value {
+        let page = invoke(
+            services,
+            "agentic.observe",
+            json!({"topic":"operation.slow"}),
+        );
+        serde_json::to_value(page.value).unwrap()["events"].clone()
+    };
+    let quick = invoke(
+        &services,
+        "agentic.run",
+        json!({"operation":"fixture.agentic.create","args":{"name":"Quick"}}),
+    );
+    finish(&services, serde_json::to_value(quick.value).unwrap());
+    assert_eq!(slow_events(&services), json!([]));
+
+    let slow = invoke(
+        &services,
+        "agentic.run",
+        json!({"operation":"fixture.agentic.slow"}),
+    );
+    let job = finish(&services, serde_json::to_value(slow.value).unwrap());
+    let events = slow_events(&services);
+    assert_eq!(events.as_array().unwrap().len(), 1, "{events}");
+    let event = &events[0]["data"];
+    assert_eq!(event["operation"], "fixture.agentic.slow");
+    assert_eq!(event["jobId"], job["jobId"]);
+    assert!(event["elapsedMs"].as_u64().unwrap() >= 100, "{event}");
+    services.shutdown_with_host();
+}
+
 #[agentic_tool("fixture.agentic.pending")]
 async fn pending() {
     std::future::pending::<()>().await;

@@ -317,7 +317,11 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         let outcome = if call.provider.is_some() {
             poll_provider(services, run, &call, true)
         } else {
-            let result = native_call(services, metrics, &call.call);
+            let result = services
+                .agentic_board
+                .timed(Some(&run.id), &call.call.operation, || {
+                    native_call(services, metrics, &call.call)
+                });
             run.following = result
                 .as_ref()
                 .ok()
@@ -497,7 +501,11 @@ fn poll_provider(
     } else {
         AgenticRequest::Poll { id }
     };
-    provider(services, owner).invoke(&request)
+    services
+        .agentic_board
+        .timed(Some(&run.id), &call.call.operation, || {
+            provider(services, owner).invoke(&request)
+        })
 }
 
 fn native_call(
