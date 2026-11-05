@@ -190,7 +190,9 @@ public static partial class ShippedMetadataCompiler
                         variant.ValueKind != JsonValueKind.String ||
                         string.IsNullOrWhiteSpace(variant.GetString())) ||
                     type.GetProperty("values").ValueKind != JsonValueKind.Array ||
-                    type.GetProperty("values").GetArrayLength() != type.GetProperty("variants").GetArrayLength())
+                    type.GetProperty("values").GetArrayLength() != type.GetProperty("variants").GetArrayLength() ||
+                    type.GetProperty("values").EnumerateArray().Any(value =>
+                        value.ValueKind is not (JsonValueKind.Number or JsonValueKind.String)))
                 {
                     throw new WeaverException(
                         $"descriptor script owner '{ownerName}' has malformed enum variants.");

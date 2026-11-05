@@ -59,6 +59,15 @@ public sealed partial class ShippedMetadataTests
             "DescriptorFieldType.Script",
             component => component["fields"]![0]!["ty"]!["kind"] = "mystery",
             "unknown field type");
+        AssertDescriptorRejected(
+            "DescriptorEnumValue.Script",
+            component => component["fields"]![0]!["ty"] = new JsonObject
+            {
+                ["kind"] = "enum",
+                ["variants"] = new JsonArray("First"),
+                ["values"] = new JsonArray(true),
+            },
+            "malformed enum variants");
 
         static void AssertDescriptorRejected(
             string fullName,
