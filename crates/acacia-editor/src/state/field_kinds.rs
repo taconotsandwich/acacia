@@ -13,7 +13,7 @@ use super::value_format::{read_settings_table, settings_csv_slots};
 pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
     match ty {
         FieldType::Bool => ("bool", Vec::new(), true),
-        FieldType::Enum { variants } => ("enum", variants.clone(), true),
+        FieldType::Enum { variants, .. } => ("enum", variants.clone(), true),
         // Unsigned integers render through a digit-only integer field: the type
         // cannot hold a sign or fraction, so the widget rejects both up front
         // instead of leaving them to fail at commit time. Signed integers keep

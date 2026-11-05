@@ -133,6 +133,7 @@ fn audio_listener_manifest() -> DescriptorManifest {
         "Mode",
         FieldType::Enum {
             variants: vec!["TwoD".to_string(), "ThreeD".to_string()],
+            values: Vec::new(),
         },
     ));
     let mut hidden =
@@ -179,6 +180,7 @@ fn typed_component_manifest() -> DescriptorManifest {
         "Display Mode",
         FieldType::Enum {
             variants: vec!["Linear".to_string(), "Smooth".to_string()],
+            values: Vec::new(),
         },
     ));
     descriptor.fields.push(acacia_api_desc::field_descriptor!(

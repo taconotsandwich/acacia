@@ -286,6 +286,7 @@ fn ux_component_manifest(project_root: &Path) -> acacia_api_manifest::Descriptor
         "Mode",
         FieldType::Enum {
             variants: vec!["Idle".into(), "Patrol".into(), "Attack".into()],
+            values: Vec::new(),
         },
         "Patrol",
     ));

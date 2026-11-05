@@ -17,7 +17,9 @@ namespace Acacia.SourceGenerator
             switch (field.Category)
             {
                 case "enum":
-                    return FieldTypeJson.ForEnum(GeneratorStrings.JsonStringArray(field.EnumVariants));
+                    return FieldTypeJson.ForEnum(
+                        GeneratorStrings.JsonStringArray(field.EnumVariants.Select(member => member.Name)),
+                        "[" + string.Join(",", field.EnumVariants.Select(member => member.ValueJson)) + "]");
                 case "array":
                 case "list":
                 case "hashSet":
@@ -61,7 +63,7 @@ namespace Acacia.SourceGenerator
             string? category,
             string? typeName,
             string? componentTypeDescriptorKey,
-            IReadOnlyList<string>? enumVariants = null,
+            IReadOnlyList<EnumMemberInfo>? enumVariants = null,
             List<SerializableFieldInfo>? subFields = null,
             ReferenceContractInfo? referenceContract = null)
         {

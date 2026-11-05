@@ -184,11 +184,13 @@ public static partial class ShippedMetadataCompiler
                 RequireExactProperties(type, ["kind"], "descriptor field type");
                 return;
             case "enum":
-                RequireExactProperties(type, ["kind", "variants"], "descriptor enum field type");
+                RequireExactProperties(type, ["kind", "variants", "values"], "descriptor enum field type");
                 if (type.GetProperty("variants").ValueKind != JsonValueKind.Array ||
                     type.GetProperty("variants").EnumerateArray().Any(variant =>
                         variant.ValueKind != JsonValueKind.String ||
-                        string.IsNullOrWhiteSpace(variant.GetString())))
+                        string.IsNullOrWhiteSpace(variant.GetString())) ||
+                    type.GetProperty("values").ValueKind != JsonValueKind.Array ||
+                    type.GetProperty("values").GetArrayLength() != type.GetProperty("variants").GetArrayLength())
                 {
                     throw new WeaverException(
                         $"descriptor script owner '{ownerName}' has malformed enum variants.");

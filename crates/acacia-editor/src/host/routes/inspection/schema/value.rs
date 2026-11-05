@@ -4,7 +4,9 @@ use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
 use acacia_node::SerializedReferenceTable;
 
 use crate::host::{object_bool_field, object_f64_field, object_i64_field, object_string_field};
-use crate::state::{EditorStateError, parse_component_field_value};
+use crate::state::{
+    EditorStateError, format_component_json, format_component_value, parse_component_field_value,
+};
 use acacia_editor_protocol::EditorHostValue;
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
@@ -58,7 +60,7 @@ fn property_value_from_toml(
             "colorValue",
             Some(toml_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
         ),
-        FieldType::Enum { .. } => property_text_value("Enum", value.as_str().unwrap_or_default()),
+        FieldType::Enum { .. } => property_text_value("Enum", &format_component_value(ty, value)),
         FieldType::AssetRef { asset_type } => {
             let mut fields = property_value_fields("Asset");
             fields.insert(
@@ -160,7 +162,7 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             "colorValue",
             Some(json_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
         ),
-        FieldType::Enum { .. } => property_text_value("Enum", value.as_str().unwrap_or_default()),
+        FieldType::Enum { .. } => property_text_value("Enum", &format_component_json(ty, value)),
         FieldType::AssetRef { asset_type } => {
             let mut fields = property_value_fields("Asset");
             fields.insert(
@@ -238,7 +240,7 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         FieldType::Color => {
             property_vector_value("Color", "colorValue", Some(vec![0.0, 0.0, 0.0, 1.0]))
         }
-        FieldType::Enum { variants } => property_text_value(
+        FieldType::Enum { variants, .. } => property_text_value(
             "Enum",
             variants.first().map(String::as_str).unwrap_or_default(),
         ),

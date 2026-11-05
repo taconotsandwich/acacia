@@ -28,6 +28,7 @@ fn shape_host() -> (EditorFixture, String, EditorHostValue) {
                                 "Continuous".to_string(),
                                 "Broken".to_string(),
                             ],
+                            values: Vec::new(),
                         },
                     ),
                     acacia_api_desc::field_descriptor!("Corner", "Corner", FieldType::Bool),

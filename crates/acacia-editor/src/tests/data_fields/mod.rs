@@ -395,7 +395,8 @@ fn enum_field_carries_variants() {
     assert_eq!(
         rarity.ty,
         FieldType::Enum {
-            variants: vec!["Common".to_string(), "Rare".to_string(), "Epic".to_string()]
+            variants: vec!["Common".to_string(), "Rare".to_string(), "Epic".to_string()],
+            values: Vec::new(),
         }
     );
 }

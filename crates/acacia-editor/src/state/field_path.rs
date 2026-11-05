@@ -1,5 +1,7 @@
 use acacia_api_desc::FieldType;
 
+use super::component_tables::enum_member_value;
+
 /// One segment of a component field path: a named struct field or an array
 /// index. Lets the inspector address values nested inside `Table`/`Array`
 /// fields (e.g. `waypoints[2].speed`).
@@ -198,9 +200,7 @@ pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
         | FieldType::EntityRef
         | FieldType::ComponentRef { .. } => acacia_binary::Value::String(String::new()),
         FieldType::Reference { .. } => acacia_binary::Value::Integer(0),
-        FieldType::Enum { variants } => {
-            acacia_binary::Value::String(variants.first().cloned().unwrap_or_default())
-        }
+        FieldType::Enum { variants, values } => enum_member_value(variants, values, 0),
         FieldType::Vec2 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 2]),
         FieldType::Vec3 => acacia_binary::Value::Array(vec![acacia_binary::Value::Float(0.0); 3]),
         FieldType::Vec4 | FieldType::Quat | FieldType::Color => {

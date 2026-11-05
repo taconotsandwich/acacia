@@ -133,26 +133,62 @@ fn set_script_field_writes_defaultless_field_and_is_undoable() {
     assert!(!attached_script_table(&state, &node_id, "Game.Mover").contains_key("target"));
 }
 
+/// A managed enum's fixed field holds its value, so that is what attaching and
+/// choosing a member store, while the Inspector keeps speaking in names.
 #[test]
-fn set_script_field_parses_typed_enum_through_descriptor() {
+fn a_script_enum_field_holds_the_value_of_the_member_chosen_by_name() {
+    let values = [3, 7].map(|value| acacia_api_desc::DescriptorValue(value.into()));
     let (mut state, node_id) = world_with_field_script(
         "Game.Mover",
         vec![field_with_default(
             "mode",
             FieldType::Enum {
                 variants: vec!["Idle".to_string(), "Run".to_string()],
+                values: values.to_vec(),
             },
-            "Idle",
+            3,
         )],
     );
+    let shown = |state: &EditorState| {
+        let node = state
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap();
+        let rows = state.script_inspector_fields(node);
+        let row = rows.iter().find(|row| row.field_key == "mode").unwrap();
+        assert_eq!(row.enum_variants, ["Idle", "Run"]);
+        row.value.clone()
+    };
+    let held = |state: &EditorState| {
+        let table = attached_script_table(state, &node_id, "Game.Mover");
+        let fields = [acacia_scripting_core::field_map::FieldEntry {
+            type_tag: 1,
+            replication: Default::default(),
+            ecs_offset: 0,
+            name: "mode".to_string(),
+            former_names: Vec::new(),
+        }];
+        let mut blob = [0; 4];
+        acacia_scripting_core::field_map::try_apply_value_table_to_blob(&table, &fields, &mut blob)
+            .unwrap();
+        i32::from_le_bytes(blob)
+    };
+
     state.attach_script_to_node(&node_id, "Game.Mover").unwrap();
+    assert_eq!(held(&state), 3);
+    assert_eq!(shown(&state), "Idle");
 
     state
         .set_node_script_field(&node_id, "Game.Mover", "mode", "Run")
         .unwrap();
-    assert_eq!(
-        attached_script_table(&state, &node_id, "Game.Mover").get("mode"),
-        Some(&acacia_binary::Value::String("Run".to_string()))
+    assert_eq!(held(&state), 7);
+    assert_eq!(shown(&state), "Run");
+
+    assert!(
+        state
+            .set_node_script_field(&node_id, "Game.Mover", "mode", "7")
+            .is_err()
     );
 }
 

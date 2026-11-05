@@ -298,6 +298,12 @@ public partial class SourceGeneratorTests
                 .GetProperty("variants")
                 .EnumerateArray()
                 .Select(value => value.GetString()));
+        Assert.Equal(
+            new[] { 1, 2 },
+            descriptorFields["_modes"].GetProperty("ty").GetProperty("element")
+                .GetProperty("values")
+                .EnumerateArray()
+                .Select(value => value.GetInt32()));
 
         JsonElement cameraValueType = descriptorFields["Cameras"]
             .GetProperty("ty")

@@ -150,23 +150,9 @@ namespace Acacia.SourceGenerator
                 return false;
             }
 
+            // A fixed field holds an enum as its value, so that is what a default states.
             if (targetType.TypeKind == TypeKind.Enum && targetType is INamedTypeSymbol enumType)
-            {
-                foreach (IFieldSymbol member in enumType.GetMembers().OfType<IFieldSymbol>())
-                {
-                    if (!member.HasConstantValue || member.ConstantValue == null)
-                        continue;
-                    if (TrySerializeConstant(member.ConstantValue, enumType.EnumUnderlyingType!, out string memberJson) &&
-                        TrySerializeConstant(value, enumType.EnumUnderlyingType!, out string valueJson) &&
-                        memberJson == valueJson)
-                    {
-                        json = GeneratorStrings.JsonString(member.Name);
-                        return true;
-                    }
-                }
-                json = string.Empty;
-                return false;
-            }
+                return TrySerializeDescriptorConstant(value, enumType.EnumUnderlyingType!, out json);
 
             if (targetType.SpecialType == SpecialType.System_Char)
             {

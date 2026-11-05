@@ -147,6 +147,7 @@ pub use dimensions::{
     transform_section_title,
 };
 pub use error::EditorStateError;
+pub(crate) use field_display::format_component_json;
 pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};
 pub use field_hints::{FieldHints, FieldRange};

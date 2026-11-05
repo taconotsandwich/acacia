@@ -37,7 +37,7 @@ namespace Acacia.SourceGenerator
             {
                 var underlying = enumType.EnumUnderlyingType;
                 string? underlyingName = underlying?.ClrName();
-                List<string> enumVariants = GetEnumVariantsForSymbol(enumType);
+                List<EnumMemberInfo> enumVariants = GetEnumVariantsForSymbol(enumType);
                 return new SerializableFieldInfo(fieldName, codeTypeName, "enum",
                     enumUnderlyingType: underlyingName,
                     enumVariants: enumVariants);
@@ -400,17 +400,21 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static List<string> GetEnumVariantsForSymbol(ITypeSymbol typeSymbol)
+        private static List<EnumMemberInfo> GetEnumVariantsForSymbol(ITypeSymbol typeSymbol)
         {
+            List<EnumMemberInfo> members = new List<EnumMemberInfo>();
             if (typeSymbol.TypeKind != TypeKind.Enum || typeSymbol is not INamedTypeSymbol enumType)
-                return new List<string>();
+                return members;
 
-            return enumType
-                .GetMembers()
-                .OfType<IFieldSymbol>()
-                .Where(member => member.HasConstantValue)
-                .Select(member => member.Name)
-                .ToList();
+            foreach (IFieldSymbol member in enumType.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (member.HasConstantValue &&
+                    TrySerializeDescriptorConstant(member.ConstantValue, enumType, out string valueJson))
+                {
+                    members.Add(new EnumMemberInfo(member.Name, valueJson));
+                }
+            }
+            return members;
         }
 
         private static bool IsSerializableElementType(string fullTypeName, ITypeSymbol typeSymbol)
