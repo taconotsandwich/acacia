@@ -87,6 +87,11 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
         "Awake should have called the plugin's add(2, 3)"
     );
     assert_eq!(
+        probe_field(&app, source, &layout, "GeneratedValue"),
+        2,
+        "Awake should have reached the plugin through its generated bindings"
+    );
+    assert_eq!(
         probe_field(&app, source, &layout, "ErrorRead"),
         1,
         "PluginError should read what the plugin reported"

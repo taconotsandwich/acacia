@@ -1,6 +1,6 @@
 /* A plugin written in C against the public header, with nothing from Rust. */
 
-#include "acacia_plugin.h"
+#include "c_plugin_api.h"
 
 static int32_t load_calls;
 
@@ -40,7 +40,7 @@ ACACIA_PLUGIN_API size_t c_plugin_host_size(void) {
 }
 
 static const acacia_plugin_export exports[] = {
-    {"c_add", (acacia_plugin_fn)c_add, "i32(i32,i32)"},
+    C_PLUGIN_EXPORTS
 };
 
 static const acacia_plugin_info info = {

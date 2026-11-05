@@ -20,6 +20,8 @@ pub mod dynamic;
 mod entry_point;
 #[cfg(feature = "library")]
 pub mod error;
+#[cfg(feature = "std")]
+pub mod exports;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "host-symbol")]
@@ -52,6 +54,8 @@ pub use entry_point::{EntryPointFault, guard_entry_point};
 pub use entry_point::{no_plugin_load, run_plugin_load, run_plugin_unload};
 #[cfg(feature = "library")]
 pub use error::{DylibError, format_error_chain};
+#[cfg(feature = "std")]
+pub use exports::{PluginFunctionMissing, plugin_function};
 #[cfg(feature = "host")]
 pub use host::register_service;
 #[cfg(feature = "host-symbol")]

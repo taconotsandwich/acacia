@@ -36,6 +36,8 @@ load a
 plugins linked_plugin_a,linked_plugin_b
 value 1
 value 2
+binding 2
+binding 7
 error linked-plugin-a failed
 unload a
 done

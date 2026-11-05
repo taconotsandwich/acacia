@@ -178,6 +178,49 @@ fn a_plugin_logs_through_the_host() {
 }
 
 #[test]
+fn a_loaded_plugins_exports_can_be_found_by_name_until_it_unloads() {
+    const EXPORT: &str = "lifecycle_plugin_load_calls";
+
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    let library = unsafe { registry.load(&fixture.dylib) }.expect("load should succeed");
+
+    let address = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap();
+    // SAFETY: the fixture exports this with exactly this signature.
+    let load_calls = unsafe { std::mem::transmute::<*const (), extern "C" fn() -> i32>(address) };
+    assert_eq!(load_calls(), 1);
+    assert!(acacia_dylib::plugin_function("lifecycle_plugin", "no_such_export").is_err());
+
+    registry.unload("lifecycle_plugin").unwrap();
+    drop(library);
+    let missing = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap_err();
+    assert!(missing.to_string().contains(EXPORT));
+}
+
+#[test]
+#[cfg(feature = "hot-reload")]
+fn a_reload_leaves_the_new_images_exports_published() {
+    const EXPORT: &str = "lifecycle_plugin_load_calls";
+
+    let fixture = LifecycleFixture::new();
+    let mut registry = FunctionRegistry::new();
+    // SAFETY: `fixture.dylib` is a fixture this workspace built from trusted `export_plugin!` code.
+    drop(unsafe { registry.load(&fixture.dylib) }.expect("load should succeed"));
+    let before = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT).unwrap();
+
+    // SAFETY: as above.
+    drop(
+        unsafe { registry.reload("lifecycle_plugin", &fixture.dylib) }
+            .expect("reload should succeed"),
+    );
+
+    let after = acacia_dylib::plugin_function("lifecycle_plugin", EXPORT)
+        .expect("retiring the old image must not remove the new one's exports");
+    assert_ne!(before, after);
+}
+
+#[test]
 fn a_refused_load_names_the_plugin_and_gets_no_unload() {
     let fixture = LifecycleFixture::new();
     fixture.set_load_mode(REFUSE);

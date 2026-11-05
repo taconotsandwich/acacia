@@ -18,6 +18,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if has_flag(&args, "--check") {
         check(&args[1..]);
     }
+    if let Some(api_file) = get_arg(&args, "--plugin-api") {
+        return write_plugin_bindings(
+            Path::new(&api_file),
+            get_arg(&args, "--plugin-key").as_deref(),
+            &get_arg(&args, "--plugin-out").map_or_else(|| PathBuf::from("."), PathBuf::from),
+        );
+    }
 
     // Descriptors come from every source in `api_sources::API_SOURCE_DIRS`,
     // resolved against this root: no caller picks the set of locations.
@@ -159,6 +166,23 @@ fn load_model(api_root: &Path) -> ApiModel {
         eprintln!("Warning: {}", w.message);
     }
     model
+}
+
+/// Write one native plugin's bindings, generated from its API file.
+fn write_plugin_bindings(
+    api_file: &Path,
+    import_key: Option<&str>,
+    out_dir: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let source = std::fs::read_to_string(api_file)?;
+    let bindings = acacia_bindgen::emit_plugin::emit(&source, import_key)?;
+    std::fs::create_dir_all(out_dir)?;
+    for (name, content) in [&bindings.c_header, &bindings.csharp, &bindings.rust] {
+        let path = out_dir.join(name);
+        std::fs::write(&path, content)?;
+        eprintln!("Wrote {}", path.display());
+    }
+    Ok(())
 }
 
 fn load_timeline(input_path: &Path) -> TimelineApi {

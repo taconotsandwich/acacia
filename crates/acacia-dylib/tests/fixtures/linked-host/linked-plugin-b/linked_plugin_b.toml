@@ -1,0 +1,11 @@
+plugin = "linked_plugin_b"
+
+[[functions]]
+name = "linked_plugin_b_value"
+returns = "i32"
+
+# A parameter named like a Rust keyword, and one named like a generated local.
+[[functions]]
+name = "linked_plugin_b_add"
+returns = "i32"
+params = [{ name = "type", type = "i32" }, { name = "function", type = "i32" }]

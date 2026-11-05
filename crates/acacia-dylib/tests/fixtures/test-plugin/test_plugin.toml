@@ -1,0 +1,12 @@
+plugin = "test_plugin"
+namespace = "ScriptTestAssembly"
+
+[[functions]]
+name = "get_value"
+returns = "i32"
+
+# Parameters named like C# keywords, which the generated import has to escape.
+[[functions]]
+name = "add"
+returns = "i32"
+params = [{ name = "in", type = "i32" }, { name = "out", type = "i32" }]

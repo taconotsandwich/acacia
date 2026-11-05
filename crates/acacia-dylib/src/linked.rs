@@ -55,6 +55,14 @@ impl LinkedPlugins {
 impl Drop for LinkedPlugins {
     fn drop(&mut self) {
         for plugin in self.plugins.iter().rev() {
+            crate::exports::retire(
+                &plugin.meta.name,
+                plugin
+                    .exports
+                    .iter()
+                    .map(String::as_str)
+                    .zip(plugin.addresses.iter().copied()),
+            );
             if let Some(unload) = plugin.unload {
                 // SAFETY: its `load` succeeded, and this is the only `unload` call.
                 unsafe { unload() };

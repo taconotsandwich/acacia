@@ -65,6 +65,7 @@ pub struct LoadedLibrary {
     library: Option<DynamicLibrary>,
     unload: Option<unsafe extern "C" fn()>,
     exports: Vec<String>,
+    addresses: Vec<usize>,
     meta: LibMeta,
     path: PathBuf,
     temporary_image: Option<TemporaryLibraryImage>,
@@ -176,6 +177,13 @@ impl Drop for LoadedLibrary {
     fn drop(&mut self) {
         // This is the plugin's `unload`, not the registry's unload: importers and
         // retained C# images hold this handle, and can call in until it drops.
+        crate::exports::retire(
+            &self.meta.name,
+            self.exports
+                .iter()
+                .map(String::as_str)
+                .zip(self.addresses.iter().copied()),
+        );
         if let Some(unload) = self.unload.take() {
             // SAFETY: `unload` came from the description of the image `library`
             // maps, which drops only after this body, and the `load` contract
@@ -309,6 +317,7 @@ impl FunctionRegistry {
             library: Some(plugin.library),
             unload: description.unload,
             exports: description.exports,
+            addresses: description.addresses,
             meta: description.meta,
             path: source_path.to_path_buf(),
             temporary_image,
@@ -405,6 +414,7 @@ impl FunctionRegistry {
             library: Some(plugin.library),
             unload: plugin.description.unload,
             exports: plugin.description.exports,
+            addresses: plugin.description.addresses,
             meta: plugin.description.meta,
             path: path.to_path_buf(),
             temporary_image: Some(TemporaryLibraryImage::ReloadShadow(load_path)),

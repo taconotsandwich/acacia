@@ -1,0 +1,6 @@
+plugin = "c_plugin"
+
+[[functions]]
+name = "c_add"
+returns = "i32"
+params = [{ name = "a", type = "i32" }, { name = "b", type = "i32" }]

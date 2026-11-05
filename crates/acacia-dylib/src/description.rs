@@ -32,37 +32,47 @@ pub enum PluginFault {
 pub(crate) struct DescribedPlugin {
     pub(crate) meta: LibMeta,
     pub(crate) exports: Vec<String>,
+    /// Each export's function, in the order of `exports`.
+    pub(crate) addresses: Vec<usize>,
     load: Option<unsafe extern "C" fn(*const PluginHost) -> i32>,
     pub(crate) unload: Option<unsafe extern "C" fn()>,
 }
 
 impl DescribedPlugin {
-    /// Run the plugin's `load`. On failure the plugin gets no `unload`, and the
-    /// message is whatever it last gave `set_error` on this thread.
+    /// Run the plugin's `load`, then publish its exports. On failure the plugin gets
+    /// no `unload`, and the message is whatever it last gave `set_error` on this
+    /// thread.
     pub(crate) fn run_load(&self) -> Result<(), PluginFault> {
-        let Some(load) = self.load else {
-            return Ok(());
-        };
-        crate::last_error::store_last_error(c"".to_owned());
-        // SAFETY: `load` comes from a description whose reader's caller vouched
-        // that it stays mapped and is sound to run. `HOST` is a static it only
-        // reads.
-        let status = unsafe { load(&HOST) };
-        if status == PLUGIN_OK {
-            return Ok(());
+        if let Some(load) = self.load {
+            crate::last_error::store_last_error(c"".to_owned());
+            // SAFETY: `load` comes from a description whose reader's caller vouched
+            // that it stays mapped and is sound to run. `HOST` is a static it only
+            // reads.
+            let status = unsafe { load(&HOST) };
+            if status != PLUGIN_OK {
+                // SAFETY: `get_last_error` returns this thread's NUL-terminated
+                // message, which stays valid until the thread sets another, after
+                // this copy.
+                let message = unsafe { CStr::from_ptr(crate::get_last_error().cast()) };
+                let message = match message.to_string_lossy() {
+                    message if message.is_empty() => "it gave no reason".to_owned(),
+                    message => message.into_owned(),
+                };
+                return Err(PluginFault::LoadFailed {
+                    library: self.meta.name.clone(),
+                    status,
+                    message,
+                });
+            }
         }
-        // SAFETY: `get_last_error` returns this thread's NUL-terminated message,
-        // which stays valid until the thread sets another, after this copy.
-        let message = unsafe { CStr::from_ptr(crate::get_last_error().cast()) };
-        let message = match message.to_string_lossy() {
-            message if message.is_empty() => "it gave no reason".to_owned(),
-            message => message.into_owned(),
-        };
-        Err(PluginFault::LoadFailed {
-            library: self.meta.name.clone(),
-            status,
-            message,
-        })
+        crate::exports::publish(
+            &self.meta.name,
+            self.exports
+                .iter()
+                .map(String::as_str)
+                .zip(self.addresses.iter().copied()),
+        );
+        Ok(())
     }
 }
 
@@ -129,6 +139,7 @@ pub(crate) unsafe fn read_description(
     };
 
     let mut export_names = Vec::with_capacity(exports.len());
+    let mut addresses = Vec::with_capacity(exports.len());
     for export in exports {
         // SAFETY: each export's `name` comes from the table read above: null or a
         // NUL-terminated static string in the plugin, as `read_c_str` requires.
@@ -138,11 +149,13 @@ pub(crate) unsafe fn read_description(
             return Err(invalid("an export has a null function"));
         }
         export_names.push(export_name);
+        addresses.push(export.function as usize);
     }
 
     Ok(DescribedPlugin {
         meta: LibMeta { name, version },
         exports: export_names,
+        addresses,
         load: info.load,
         unload: info.unload,
     })
