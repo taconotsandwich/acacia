@@ -366,7 +366,7 @@ impl MountedUiInstance {
             generation: 1,
             pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
-            placements: Default::default(),
+            placements: crate::systems::layout::geometry::PlacementState::for_nodes(node_count),
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
             shaped_text: HashMap::new(),
