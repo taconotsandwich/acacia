@@ -10,7 +10,9 @@ use acacia_build::TargetPlatform;
 use acacia_build::{
     BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options,
 };
-use acacia_cli::check::{cmd_check, CheckArgs};
+#[cfg(feature = "lighting")]
+use acacia_cli::bake_lighting::BuildAction;
+use acacia_cli::check::{CheckArgs, cmd_check};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -48,7 +50,13 @@ enum Commands {
     },
     /// Build an Acacia project for a target platform.
     #[cfg(feature = "build")]
+    #[command(args_conflicts_with_subcommands = true)]
     Build {
+        /// Build something other than the player.
+        #[cfg(feature = "lighting")]
+        #[command(subcommand)]
+        action: Option<BuildAction>,
+
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
         project: PathBuf,
@@ -187,26 +195,6 @@ enum Commands {
         /// baseline so a collaborator receives this asset-id map.
         #[arg(long)]
         publish_baseline: bool,
-    },
-
-    /// Bake a scene's probe volumes and lightmap targets. Import the project
-    /// first.
-    ///
-    /// Writes `<scene>.lighting-probes-<node>.acaciadata` and
-    /// `<scene>.lighting-lightmap-<node>.acaciadata` beside the scene.
-    #[cfg(feature = "lighting")]
-    BakeLighting {
-        /// The scene's `.acacia` node file.
-        scene: PathBuf,
-
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
-
-        /// A `LightingBakeProfile` `.acaciadata` file. Defaults to 256
-        /// samples and 3 bounces.
-        #[arg(long)]
-        profile: Option<PathBuf>,
     },
 
     /// Manage package dependencies.
@@ -397,8 +385,21 @@ fn main() {
         }
         #[cfg(feature = "test")]
         Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
+        #[cfg(feature = "lighting")]
+        Commands::Build {
+            action:
+                Some(BuildAction::Lighting {
+                    scene,
+                    project,
+                    profile,
+                }),
+            ..
+        } => acacia_cli::bake_lighting::cmd_bake_lighting(&project, &scene, profile.as_deref()),
+
         #[cfg(feature = "build")]
         Commands::Build {
+            #[cfg(feature = "lighting")]
+                action: None,
             project,
             profile,
             target,
@@ -572,13 +573,6 @@ fn main() {
                 cmd_import(&project, &target, role, publish_baseline).map_err(Into::into)
             }
         }
-
-        #[cfg(feature = "lighting")]
-        Commands::BakeLighting {
-            scene,
-            project,
-            profile,
-        } => acacia_cli::bake_lighting::cmd_bake_lighting(&project, &scene, profile.as_deref()),
 
         Commands::Pkg { action } => match action {
             PkgAction::Add {

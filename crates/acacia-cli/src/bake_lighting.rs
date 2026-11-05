@@ -1,6 +1,32 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use clap::Subcommand;
 
 use crate::error::CliError;
+
+/// What `acacia build` makes besides the player.
+#[derive(Subcommand)]
+pub enum BuildAction {
+    /// Bake a scene's probe volumes and lightmap targets. Import the project
+    /// first.
+    ///
+    /// Writes `<scene>.lighting-probes-<node>.acaciadata` and
+    /// `<scene>.lighting-lightmap-<node>.acaciadata` beside the scene.
+    Lighting {
+        /// The scene's `.acacia` node file.
+        #[arg(long)]
+        scene: PathBuf,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// A `LightingBakeProfile` `.acaciadata` file. Defaults to 256
+        /// samples and 3 bounces.
+        #[arg(long)]
+        profile: Option<PathBuf>,
+    },
+}
 
 /// Bake every enabled probe volume and lightmap target of the scene at `scene`
 /// into its canonical baked asset sources, then print each file written.

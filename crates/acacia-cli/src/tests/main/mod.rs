@@ -86,41 +86,70 @@ fn package_override_path_subcommand_parses() {
 
 #[cfg(feature = "lighting")]
 #[test]
-fn bake_lighting_subcommand_parses_the_scene_project_and_profile() {
+fn bake_lighting_runs_under_build_with_its_scene_project_and_profile() {
     use std::path::Path;
 
-    let cli = Cli::try_parse_from(["acacia", "bake-lighting", "scenes/room.acacia"])
-        .expect("bake-lighting should parse");
-    let Commands::BakeLighting {
-        scene,
-        project,
-        profile,
+    let cli = Cli::try_parse_from(["acacia", "build", "lighting", "--scene", "room.acacia"])
+        .expect("build lighting should parse");
+    let Commands::Build {
+        action:
+            Some(BuildAction::Lighting {
+                scene,
+                project,
+                profile,
+            }),
+        ..
     } = cli.command
     else {
-        panic!("expected bake-lighting");
+        panic!("expected build lighting");
     };
-    assert_eq!(scene, Path::new("scenes/room.acacia"));
+    assert_eq!(scene, Path::new("room.acacia"));
     assert_eq!(project, Path::new("."));
     assert_eq!(profile, None);
 
     let cli = Cli::try_parse_from([
         "acacia",
-        "bake-lighting",
+        "build",
+        "lighting",
+        "--scene",
         "room.acacia",
         "--project",
         "game",
         "--profile",
         "fast.acaciadata",
     ])
-    .expect("bake-lighting should parse its options");
-    let Commands::BakeLighting {
-        project, profile, ..
+    .expect("build lighting should parse its options");
+    let Commands::Build {
+        action: Some(BuildAction::Lighting {
+            project, profile, ..
+        }),
+        ..
     } = cli.command
     else {
-        panic!("expected bake-lighting");
+        panic!("expected build lighting");
     };
     assert_eq!(project, Path::new("game"));
     assert_eq!(profile.as_deref(), Some(Path::new("fast.acaciadata")));
+
+    for refused in [
+        &["acacia", "bake-lighting", "room.acacia"][..],
+        &["acacia", "build", "lighting"],
+        &[
+            "acacia",
+            "build",
+            "--profile",
+            "dev",
+            "lighting",
+            "--scene",
+            "room.acacia",
+        ],
+    ] {
+        assert!(Cli::try_parse_from(refused).is_err(), "{refused:?}");
+    }
+
+    let cli = Cli::try_parse_from(["acacia", "build", "--profile", "dev"])
+        .expect("a plain build still parses");
+    assert!(matches!(cli.command, Commands::Build { action: None, .. }));
 }
 
 #[cfg(feature = "import")]
