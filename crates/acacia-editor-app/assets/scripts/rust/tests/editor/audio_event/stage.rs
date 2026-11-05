@@ -320,6 +320,15 @@ pub(in crate::audio_authoring) fn assert_follows(
     }
 }
 
+/// Where a level that fell and has started back up leaves its lowest.
+pub(in crate::audio_authoring) fn rises_from(heard: &[f32]) -> usize {
+    let lowest = heard.iter().copied().fold(f32::INFINITY, f32::min);
+    heard
+        .iter()
+        .rposition(|sample| *sample <= lowest + 0.0005)
+        .unwrap()
+}
+
 /// Every frame of `frames` holds `wanted`.
 #[track_caller]
 pub(in crate::audio_authoring) fn assert_holds(
