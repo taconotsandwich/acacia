@@ -158,7 +158,7 @@ fn node(key: &str, position: [f32; 2], parent: Option<NodeId>, order: Option<i32
     }
 }
 
-struct Fixture {
+struct HierarchyFixture {
     _temp: tempfile::TempDir,
     app: App,
     thread: SessionThread,
@@ -167,7 +167,7 @@ struct Fixture {
     nodes: Nodes,
 }
 
-fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> Fixture {
+fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture {
     let a = node(STATE, [0.0, 0.0], None, None);
     let b = node(STATE, [420.0, 0.0], None, None);
     let machine = node(MACHINE, [0.0, 200.0], None, None);
@@ -205,7 +205,7 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> Fixture {
         .with_services(|services| services.graph_surface().set_snap_enabled(false))
         .unwrap();
     run_until_idle(&mut app);
-    Fixture {
+    HierarchyFixture {
         _temp,
         app,
         thread,
@@ -215,7 +215,7 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> Fixture {
     }
 }
 
-impl Fixture {
+impl HierarchyFixture {
     fn graph(&self) -> GraphDocument {
         let state = self.thread.handle().read();
         state
@@ -351,8 +351,8 @@ impl Fixture {
     }
 }
 
-fn finish(fixture: Fixture) {
-    let Fixture {
+fn finish(fixture: HierarchyFixture) {
+    let HierarchyFixture {
         mut app, thread, ..
     } = fixture;
     app.shutdown().unwrap();
@@ -380,7 +380,7 @@ fn double_clicking_a_container_enters_it_and_the_crumbs_and_up_button_walk_back(
     fixture.enter(inner);
     assert_eq!(fixture.region(), [machine, inner]);
 
-    let crumb = |fixture: &Fixture, depth: &str| {
+    let crumb = |fixture: &HierarchyFixture, depth: &str| {
         fixture.center(item(
             &fixture.app,
             fixture.entity,
@@ -459,7 +459,7 @@ fn a_port_drag_makes_each_transition_and_a_press_selects_and_edits_each_alone() 
     let point = fixture.center(input);
     type_at(&mut fixture.app, point, "0.75");
     viewport::keys(&mut fixture.app, &[("Enter", true), ("Enter", false)]);
-    let weight = |fixture: &Fixture, edge: EdgeId| {
+    let weight = |fixture: &HierarchyFixture, edge: EdgeId| {
         let graph = fixture.graph();
         let edge = graph.edges.iter().find(|candidate| candidate.id == edge);
         edge.unwrap().properties[&descriptor(WEIGHT).unwrap().key].clone()
@@ -547,7 +547,7 @@ fn a_drag_reorders_ordered_children_in_one_undo_step() {
     let sequence = fixture.nodes.sequence;
     let [first, second, third] = fixture.nodes.steps;
     fixture.enter(sequence);
-    let order = |fixture: &Fixture| {
+    let order = |fixture: &HierarchyFixture| {
         let graph = fixture.graph();
         let children = graph.children(Some(sequence));
         children.iter().map(|child| child.id).collect::<Vec<_>>()
@@ -557,7 +557,7 @@ fn a_drag_reorders_ordered_children_in_one_undo_step() {
     let start = fixture.node_point(third);
     fixture.drag(start, [start[0], start[1] - 150.0]);
     assert_eq!(order(&fixture), [first, third, second]);
-    let title = |fixture: &Fixture, node: NodeId| {
+    let title = |fixture: &HierarchyFixture, node: NodeId| {
         let row = item(
             &fixture.app,
             fixture.entity,
@@ -598,7 +598,7 @@ fn a_node_moves_into_a_container_by_a_drop_and_out_by_its_menu() {
         fixture.nodes.held,
     );
     fixture.enter(machine);
-    let parent = |fixture: &Fixture| fixture.graph().node(held).unwrap().parent;
+    let parent = |fixture: &HierarchyFixture| fixture.graph().node(held).unwrap().parent;
     assert_eq!(parent(&fixture), Some(machine));
 
     let start = fixture.node_point(held);
