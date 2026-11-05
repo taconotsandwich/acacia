@@ -283,6 +283,9 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     }
 
     refresh_audio_mixer_state_with_config(&mut app.world, &effective_config);
+    app.world
+        .resource_mut::<AudioState>()
+        .set_soundfield_order_cap(config.ambisonic_order);
     if let Some((control, generation)) = process_lifecycle {
         register_process_audio_lifecycle(app, control, generation);
     }

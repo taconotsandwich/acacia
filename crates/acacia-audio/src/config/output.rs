@@ -1,6 +1,17 @@
+use acacia_app::SettingsError;
+
 use super::AudioConfig;
 
 impl AudioConfig {
+    pub(super) fn validate_ambisonic_order(&self) -> Result<(), SettingsError> {
+        self.ambisonic_order
+            .validate()
+            .map_err(|error| SettingsError::InvalidValue {
+                field: "ambisonic_order".into(),
+                message: error.to_string(),
+            })
+    }
+
     pub(crate) fn select_output<T>(
         &self,
         mut open: impl FnMut(&Self) -> Result<T, String>,

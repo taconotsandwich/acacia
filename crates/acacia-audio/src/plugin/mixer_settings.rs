@@ -197,6 +197,11 @@ pub(crate) fn apply_mixer_settings(world: &mut World, next: &AudioConfig) {
     }
     apply_concurrency(world, &previous.concurrency, &next.concurrency);
     apply_output_rows(world, &previous, next);
+    if previous.ambisonic_order != next.ambisonic_order
+        && let Some(state) = world.get_resource_mut::<AudioState>()
+    {
+        state.set_soundfield_order_cap(next.ambisonic_order);
+    }
 }
 
 #[cfg(test)]

@@ -14,6 +14,9 @@ use crate::{
     HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind, PlayOptions, SpeakerLayout,
 };
 
+#[path = "mixer_settings/soundfield_cap.rs"]
+mod soundfield_cap;
+
 const BLOCK: usize = 128;
 /// A full-scale voice sits 12 dB over this window, so it holds 9 dB.
 const WINDOW: HdrConfig = HdrConfig {

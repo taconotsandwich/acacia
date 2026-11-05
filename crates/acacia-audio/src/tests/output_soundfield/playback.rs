@@ -5,6 +5,9 @@ use crate::mixer::state::MixerEngine;
 use crate::test_allocation::measure_memory_operations;
 use crate::{AmbisonicOptions, AudioCommand, AudioConfig};
 
+#[path = "cap.rs"]
+mod cap;
+
 struct Harness {
     audio: AudioState,
     mixer: MixerEngine,
@@ -20,6 +23,7 @@ impl Harness {
             mix_layout: Some(layout),
             physical_voices: 2,
             virtual_voices: 4,
+            ambisonic_order: order(5),
             ..Default::default()
         };
         let (sender, commands) = crossbeam_channel::bounded(16);

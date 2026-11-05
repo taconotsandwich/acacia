@@ -89,6 +89,8 @@ pub struct AudioConfig {
     /// Rows the audio editor authors, which the engine checks and loading does not.
     #[serde(default)]
     pub secondary_outputs: Vec<SecondaryOutputRow>,
+    /// The highest order a soundfield decodes at. One above it plays as this
+    /// order; one below it keeps its own.
     #[serde(default)]
     pub ambisonic_order: crate::AmbisonicOrder,
     /// A list, as the settings route takes elements out and not records.
@@ -372,6 +374,7 @@ impl AudioConfig {
                 message: error.to_string(),
             })?;
         validate_concurrency(&self.concurrency)?;
+        self.validate_ambisonic_order()?;
         let mut retired = HashSet::with_capacity(self.retired_buses.len());
         for (index, bus) in self.retired_buses.iter().enumerate() {
             let invalid = |message: &str| SettingsError::InvalidValue {

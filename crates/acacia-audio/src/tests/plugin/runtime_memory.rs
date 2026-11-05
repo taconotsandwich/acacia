@@ -259,3 +259,45 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
     );
     close(&mut process);
 }
+
+/// A process runtime keeps the config it first opened with, and a session on it
+/// still holds soundfields to the order its own settings ask for.
+#[test]
+fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
+    let first = AudioConfig {
+        ambisonic_order: crate::AmbisonicOrder(1),
+        ..config()
+    };
+    let mut process = None;
+    let handles = prepare_process_runtime(&first, Some(AudioMemory::default()), &mut process);
+    let state = AudioState::from_runtime(
+        handles.command_tx,
+        handles.clock,
+        handles.diagnostics,
+        handles.reclaim_rx,
+        handles.runtime_control,
+        handles.generation,
+        true,
+        &handles.effective_config,
+    )
+    .unwrap();
+    assert!(state.runtime_config_is_frozen());
+
+    let mut app = App::new();
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        ambisonic_order: crate::AmbisonicOrder(3),
+        ..config()
+    });
+    app.add_resource(state);
+    app.add_plugin(AudioPlugin::without_output());
+
+    let held = app
+        .world
+        .resource::<AudioState>()
+        .runtime_config()
+        .ambisonic_order;
+    assert_eq!(held, crate::AmbisonicOrder(3));
+    drop(app);
+    close(&mut process);
+}
