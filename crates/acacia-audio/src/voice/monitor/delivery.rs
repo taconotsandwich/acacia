@@ -146,12 +146,24 @@ impl std::fmt::Debug for DeliveryQueue {
 
 impl VoiceMonitor {
     pub(crate) fn route_delivery(&mut self, queue: DeliveryQueue) {
+        self.route_voice_delivery(queue, &mut None);
+    }
+
+    /// Routes the monitor of a voice built before it had a route. That voice
+    /// already holds the only marker writer, which moves to the route here, so
+    /// the markers it defers still reach the monitor and reach it once.
+    pub(crate) fn route_voice_delivery(
+        &mut self,
+        queue: DeliveryQueue,
+        held: &mut Option<MarkerWriter>,
+    ) {
         if self.1.is_none() {
+            let writer = held.take().or_else(|| self.0.timeline.take_marker_writer());
             self.1 = Some(Arc::new(DeliveryRoute {
                 generation: queue.0.generation.load(Ordering::Relaxed),
                 queue,
                 writer: Arc::new(MarkerDelivery {
-                    writer: Mutex::new(self.0.timeline.take_marker_writer()),
+                    writer: Mutex::new(writer),
                     _storage: Arc::clone(&self.0.delivery_storage),
                 }),
                 state: AtomicU8::new(self.read().state as u8),

@@ -73,7 +73,7 @@ impl VoiceTransition {
     pub(crate) fn route_delivery(&mut self, queue: crate::voice::monitor::delivery::DeliveryQueue) {
         for voice in self.voices.iter_mut().flatten() {
             if let Some(monitor) = &mut voice.monitor {
-                monitor.route_delivery(queue.clone());
+                monitor.route_voice_delivery(queue.clone(), &mut voice.marker_writer);
             }
             if let VoiceSampleSource::Stream(source) = &mut voice.sample_source {
                 source.route_delivery(queue.clone());
