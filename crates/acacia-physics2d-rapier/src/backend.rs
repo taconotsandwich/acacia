@@ -12,7 +12,9 @@ use acacia_core::Entity;
 use glam::Vec2;
 use hashbrown::{HashMap, HashSet};
 use rapier2d::dynamics::CoefficientCombineRule;
+use rapier2d::geometry::NEW_CONTACT_BIT;
 use rapier2d::parry::query::ShapeCastOptions;
+use rapier2d::parry::utils::PoseOpt;
 use rapier2d::prelude::*;
 use smallvec::SmallVec;
 
@@ -62,6 +64,7 @@ pub struct RapierBackend2D {
     pub(crate) collider_set: ColliderSet,
     pub(crate) impulse_joint_set: ImpulseJointSet,
     pub(crate) multibody_joint_set: MultibodyJointSet,
+    pub(crate) soft_body_set: SoftBodySet,
     pub(crate) island_manager: IslandManager,
     pub(crate) broad_phase: BroadPhaseBvh,
     pub(crate) narrow_phase: NarrowPhase,
@@ -100,6 +103,7 @@ impl RapierBackend2D {
             collider_set: ColliderSet::new(),
             impulse_joint_set: ImpulseJointSet::new(),
             multibody_joint_set: MultibodyJointSet::new(),
+            soft_body_set: SoftBodySet::new(),
             island_manager: IslandManager::new(),
             broad_phase: BroadPhaseBvh::new(),
             narrow_phase: NarrowPhase::new(),
@@ -169,8 +173,13 @@ impl RapierBackend2D {
     /// Remove just a collider (not its parent body).
     pub fn remove_collider(&mut self, entity: Entity) {
         if let Some(ch) = self.entity_to_collider.remove(&entity) {
-            self.collider_set
-                .remove(ch, &mut self.island_manager, &mut self.rigid_body_set, true);
+            self.collider_set.remove(
+                ch,
+                &mut self.island_manager,
+                &mut self.rigid_body_set,
+                &mut self.soft_body_set,
+                true,
+            );
             self.collider_to_entity.remove(&ch);
         }
     }
@@ -221,6 +230,7 @@ impl RapierBackend2D {
             &mut self.collider_set,
             &mut self.impulse_joint_set,
             &mut self.multibody_joint_set,
+            &mut self.soft_body_set,
             &mut self.ccd_solver,
             &(),
             &(),
@@ -274,17 +284,32 @@ impl RapierBackend2D {
             let mut total_normal_impulse = 0.0_f32;
             let mut total_tangent_impulse = 0.0_f32;
 
-            for manifold in &pair.manifolds {
+            let (Some(collider_a), Some(collider_b)) = (
+                self.collider_set.get(pair.collider1),
+                self.collider_set.get(pair.collider2),
+            ) else {
+                continue;
+            };
+            for manifold in pair.solver_manifolds() {
                 let normal = vec2_from_rapier(manifold.data.normal);
+                let pose_a = manifold.subshape_pos1().prepend_to(collider_a.position());
+                let pose_b = manifold.subshape_pos2().prepend_to(collider_b.position());
                 for sc in &manifold.data.solver_contacts {
+                    // Solver contacts hold body-local anchors and no impulses;
+                    // both live on the manifold point they were made from.
+                    let id = sc.contact_id[0] & !NEW_CONTACT_BIT;
+                    let Some(point) = manifold.points.get(id as usize) else {
+                        continue;
+                    };
+                    let position = (pose_a * point.local_p1).midpoint(pose_b * point.local_p2);
                     contact_points.push(ContactPoint2D {
-                        position: vec2_from_rapier(sc.point),
+                        position: vec2_from_rapier(position),
                         normal,
                         penetration: -sc.dist,
-                        impulse: sc.warmstart_impulse,
+                        impulse: point.data.warmstart_impulse,
                     });
-                    total_normal_impulse += sc.warmstart_impulse;
-                    total_tangent_impulse += sc.warmstart_tangent_impulse[0];
+                    total_normal_impulse += point.data.warmstart_impulse;
+                    total_tangent_impulse += point.data.warmstart_tangent_impulse[0];
                 }
             }
 
