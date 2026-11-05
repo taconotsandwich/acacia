@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     fs,
     path::Path,
@@ -135,17 +135,21 @@ fn persistent_headless_session_keeps_edits_and_ephemeral_authoring_is_independen
             snapshot,
         ],
     );
-    assert!(state["result"]["value"]["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|node| node["name"] == "Kept in session"));
+    assert!(
+        state["result"]["value"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["name"] == "Kept in session")
+    );
     let ephemeral = success(project, &["editor", "headless", "run", snapshot]);
-    assert!(!ephemeral["result"]["value"]["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|node| node["name"] == "Kept in session"));
+    assert!(
+        !ephemeral["result"]["value"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|node| node["name"] == "Kept in session")
+    );
     let wrong_mode = run(
         project,
         &["editor", "live", "--socket", &session.socket, "list"],
@@ -331,4 +335,196 @@ fn only_a_session_this_command_starts_takes_an_idle_timeout() {
     );
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("--idle-timeout"));
+}
+
+const CREATE_NODE: &str = "Acacia.Editor.World.WorldNodes.CreateNode";
+const SET_ENABLED: &str = "Acacia.Editor.World.WorldNodes.SetEnabled";
+
+fn create_step(name: &str) -> Value {
+    json!({"operation":CREATE_NODE,"args":{"options":{"name":name,"dimension":"general"}}})
+}
+
+/// Everything an agent does to build a world, through the binary, with no window
+/// anywhere: start a session, ask if it is ready, edit, take back a failed batch,
+/// refuse an edit based on an old read, save, stop, and read the results after.
+#[test]
+fn a_world_is_authored_end_to_end_without_a_window() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    project_fixture(project);
+    let started = success(project, &["editor", "headless", "run", "session.start"]);
+    let session = Session {
+        project,
+        id: started["session"].as_str().unwrap().into(),
+        socket: started["socket"].as_str().unwrap().into(),
+    };
+    let on_session = |arguments: &[&str]| {
+        let mut all = vec!["editor", "headless", "--session", &session.id];
+        all.extend_from_slice(arguments);
+        run(project, &all)
+    };
+    let read = |arguments: &[&str]| -> Value {
+        let output = on_session(arguments);
+        assert!(
+            output.status.success(),
+            "{arguments:?}: {}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice(&output.stdout).unwrap()
+    };
+    let node_names = || -> Vec<String> {
+        read(&["run", "Acacia.Editor.Headless.Snapshot"])["result"]["value"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|node| node["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let status = read(&["run", "session.status"]);
+    assert_eq!(status["status"], "succeeded", "{status}");
+    assert_eq!(status["result"]["value"]["projectOpen"], true, "{status}");
+    assert_eq!(status["result"]["value"]["mode"], "headless", "{status}");
+
+    let world_path = "assets/worlds/main.acacia";
+    fs::create_dir(project.join("assets/worlds")).unwrap();
+    let batch = json!([
+        {"operation":"Acacia.Editor.World.WorldDocument.New","args":{"path":world_path}},
+        create_step("Ground")
+    ])
+    .to_string();
+    let built = read(&["run", "--batch", &batch]);
+    let world_id = built["result"]["results"][0]["value"]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no world id in {built}"))
+        .to_owned();
+    assert!(node_names().contains(&"Ground".to_owned()));
+
+    let failing = json!([
+        create_step("Rolled back"),
+        {"operation":SET_ENABLED,"args":{"node":"00000000-0000-0000-0000-000000000000","enabled":true}}
+    ])
+    .to_string();
+    let refused = on_session(&["run", "--batch", &failing, "--atomic"]);
+    assert!(!refused.status.success());
+    let answer = String::from_utf8_lossy(&refused.stdout);
+    assert!(answer.contains("rolled back"), "{answer}");
+    assert!(!node_names().contains(&"Rolled back".to_owned()));
+
+    // The revision is sampled as the session thread comes around, so read until
+    // it holds still rather than racing the end of the last edit.
+    let revision = || -> u64 {
+        let mut last = u64::MAX;
+        loop {
+            let current = read(&["run", "session.status"])["result"]["value"]["worldRevision"]
+                .as_u64()
+                .unwrap();
+            if current == last {
+                return current;
+            }
+            last = current;
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let current = revision();
+    let args = |name: &str| create_step(name)["args"].to_string();
+    let stale = on_session(&[
+        "run",
+        CREATE_NODE,
+        "--args",
+        &args("Stale"),
+        "--expect-revision",
+        &(current + 1).to_string(),
+    ]);
+    assert!(!stale.status.success());
+    let answer = String::from_utf8_lossy(&stale.stdout);
+    assert!(answer.contains("conflict"), "{answer}");
+    assert!(!node_names().contains(&"Stale".to_owned()));
+    let fresh = read(&[
+        "run",
+        CREATE_NODE,
+        "--args",
+        &args("Fresh"),
+        "--expect-revision",
+        &current.to_string(),
+    ]);
+    let fresh_job = fresh["jobId"].as_str().unwrap().to_owned();
+
+    // Cancelling answers with the job's state at once rather than waiting on it.
+    let cancel_args = json!({"jobId":fresh_job}).to_string();
+    let cancelled = read(&["run", "jobs.cancel", "--args", &cancel_args]);
+    assert_eq!(cancelled["status"], "succeeded", "{cancelled}");
+
+    let save_args = json!({"id":world_id}).to_string();
+    read(&[
+        "run",
+        "Acacia.Editor.World.WorldDocument.Save",
+        "--args",
+        &save_args,
+    ]);
+    let saved = fs::read_to_string(project.join(world_path)).unwrap();
+    assert!(
+        saved.contains("Ground") && saved.contains("Fresh"),
+        "{saved}"
+    );
+    assert!(!saved.contains("Rolled back") && !saved.contains("Stale"));
+
+    drop(session);
+    let afterwards = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "stream",
+            "job.completed",
+            "--job-id",
+            &fresh_job,
+            "--once",
+        ],
+    );
+    assert_eq!(afterwards["job"]["status"], "succeeded", "{afterwards}");
+}
+
+/// A bake answers with a job and carries on elsewhere. A temporary session lasts
+/// only as long as its command, so the command has to wait for the bake itself,
+/// not for its acknowledgement, or the session would take the bake down with it.
+#[test]
+fn a_temporary_session_stays_up_until_a_job_has_really_finished() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path();
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = ['acacia-navigation3d']\n",
+    )
+    .unwrap();
+    fs::create_dir(project.join("assets")).unwrap();
+    let quad = json!({
+        "vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],
+        "indices":[0,2,1,0,3,2]
+    })
+    .to_string();
+    let baked = success(
+        project,
+        &[
+            "editor",
+            "headless",
+            "run",
+            "Acacia.Editor.Authoring.Navigation.Bake",
+            "--args",
+            &quad,
+        ],
+    );
+    assert_eq!(baked["status"], "succeeded", "{baked}");
+    let report = &baked["result"]["value"]["result"];
+    assert!(report["polygonCount"].as_u64().unwrap() >= 1, "{baked}");
+    let registered = project.join(".acacia/editor/sessions");
+    assert!(
+        fs::read_dir(&registered).is_ok_and(|mut entries| !entries.any(|entry| entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|extension| extension == "json"))),
+        "the temporary session is still registered"
+    );
 }

@@ -69,6 +69,11 @@ impl Fixture {
             Self::ImportWorkerAndManagedEditor => {
                 &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"]
             }
+            Self::ImportWorkerPlayChildAndManagedEditor => &[
+                IMPORT_WORKER_FIXTURE,
+                "editor.play-child-fixture",
+                "editor.managed-declarations",
+            ],
             Self::PlayChildOnly => &["editor.play-child-fixture"],
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
             // Its tests find these where the fixture steps publish them in
@@ -251,6 +256,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
             matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
         Fixture::ImportWorkerAndManagedEditor => package == "acacia-editor-ui",
+        Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",
         Fixture::PlayChildOnly => package == "acacia-play-child",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
         Fixture::AcceptanceExecutables => package == "acacia-acceptance",
@@ -569,16 +575,24 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         }
         Fixture::ImportWorker
         | Fixture::ImportWorkerAndPlayChild
-        | Fixture::ImportWorkerAndManagedEditor => {
+        | Fixture::ImportWorkerAndManagedEditor
+        | Fixture::ImportWorkerPlayChildAndManagedEditor => {
             with_executable(
                 &mut row,
                 "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
                 IMPORT_FIXTURE_WORKER,
             );
-            if first.fixture == Fixture::ImportWorkerAndPlayChild {
+            if matches!(
+                first.fixture,
+                Fixture::ImportWorkerAndPlayChild | Fixture::ImportWorkerPlayChildAndManagedEditor
+            ) {
                 with_executable(&mut row, "ACACIA_PLAY_CHILD_PATH", PLAY_CHILD.published);
             }
-            if first.fixture == Fixture::ImportWorkerAndManagedEditor {
+            if matches!(
+                first.fixture,
+                Fixture::ImportWorkerAndManagedEditor
+                    | Fixture::ImportWorkerPlayChildAndManagedEditor
+            ) {
                 row.workspace_env
                     .push(("ACACIA_EDITOR_DOTNET_DIR", MANAGED_EDITOR_OUTPUT));
                 row.workspace_env.push((

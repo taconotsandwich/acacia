@@ -42,6 +42,13 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
 
+/// Rows whose tests run a bin that starts another package's bin from beside
+/// itself, by row: they hold that bin's lane as well as their own.
+pub const ROW_BIN_LANES: &[(&str, &str)] = &[(
+    "breadth.acacia-cli.editor-sessions",
+    "acacia-play-child-bin",
+)];
+
 /// One generated verifier step, which `acacia-dev-catalog` prints as the line
 /// the step runner expands.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -244,6 +251,12 @@ impl Row {
                         .filter(|(package, _)| {
                             libtest.suites.iter().any(|suite| suite.package == *package)
                         })
+                        .map(|&(_, lane)| lane),
+                );
+                resources.extend(
+                    ROW_BIN_LANES
+                        .iter()
+                        .filter(|(id, _)| *id == self.id)
                         .map(|&(_, lane)| lane),
                 );
                 resources
