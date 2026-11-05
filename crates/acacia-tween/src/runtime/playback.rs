@@ -20,7 +20,7 @@ use super::{
 };
 
 mod instantiate;
-pub(super) use instantiate::resolve_leaf;
+pub(super) use instantiate::{new_node, resolve_leaf};
 
 // Inline storage lets the bounded node pool reuse restoration targets without
 // allocating one box per leaf on each replay.
@@ -81,6 +81,27 @@ pub(super) fn child_nodes(nodes: &[Node], parent: usize) -> impl Iterator<Item =
         Some(parent + 1).filter(|&first| first < end),
         move |&child| Some(nodes[child].subtree_end).filter(|&next| next < end),
     )
+}
+
+pub(super) fn output_count(nodes: &[Node]) -> usize {
+    nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
+}
+
+pub(super) fn prepare_targets(nodes: &mut [Node], world: &mut World) -> Result<(), TweenError> {
+    for node in nodes {
+        if let NodeContent::Leaf {
+            target,
+            restore_target,
+            ..
+        } = &mut node.content
+        {
+            target.prepare(world)?;
+            if let Some(restore_target) = restore_target {
+                restore_target.prepare(world)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -169,7 +190,7 @@ impl Playback {
         }
     }
     pub(super) fn output_count(&self) -> usize {
-        self.nodes.iter().filter(|node| matches!(&node.content, NodeContent::Leaf { target, .. } if target.output().is_some())).count()
+        output_count(&self.nodes)
     }
     pub(super) fn set_output_owners(&mut self) {
         for node in &mut self.nodes {
@@ -188,20 +209,7 @@ impl Playback {
     }
 
     pub(super) fn prepare_targets(&mut self, world: &mut World) -> Result<(), TweenError> {
-        for node in &mut self.nodes {
-            if let NodeContent::Leaf {
-                target,
-                restore_target,
-                ..
-            } = &mut node.content
-            {
-                target.prepare(world)?;
-                if let Some(restore_target) = restore_target {
-                    restore_target.prepare(world)?;
-                }
-            }
-        }
-        Ok(())
+        prepare_targets(&mut self.nodes, world)
     }
 
     pub fn validate_targets(&self, world: &World) -> Result<(), TweenOutcome> {

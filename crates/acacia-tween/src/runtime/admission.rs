@@ -1,7 +1,6 @@
 use super::{
     ExternalPending, Playback, TweenRuntime,
-    definition::PreparedNode,
-    playback::{self, NodeContent},
+    playback::{self, Node, NodeContent},
     preview, session,
     target::{ResolvedTarget, local_transform_passes},
 };
@@ -32,23 +31,7 @@ pub(crate) fn play(
     bindings: &TweenBindings,
 ) -> Result<TweenHandle, TweenError> {
     prepare_admission(world)?;
-    admit_templates(world, &clip.prepared()?.nodes, bindings)
-}
-
-/// Plays a definition nothing will replay, with no clip behind it.
-pub(crate) fn play_nodes(
-    world: &mut World,
-    templates: &[PreparedNode],
-) -> Result<TweenHandle, TweenError> {
-    prepare_admission(world)?;
-    admit_templates(world, templates, TweenBindings::empty())
-}
-
-fn admit_templates(
-    world: &mut World,
-    templates: &[PreparedNode],
-    bindings: &TweenBindings,
-) -> Result<TweenHandle, TweenError> {
+    let templates = &clip.prepared()?.nodes;
     let live = runtime(world);
     check_node_space(live, templates.len())?;
     let (sequence, previews_open) = (live.sequence, live.previews_open);
@@ -91,6 +74,44 @@ fn admit_templates(
         return Err(TweenError::CapacityExceeded);
     };
     *slot = playback;
+    enter_root(world, id, counts, reservation)
+}
+
+/// Readies the runtime for a sequence being built and lends it a node list.
+pub(super) fn begin_sequence(world: &mut World) -> Result<Vec<Node>, TweenError> {
+    prepare_admission(world)?;
+    Ok(runtime(world).storage.take_nodes())
+}
+
+/// Plays a sequence whose nodes were resolved as they were added. The root takes
+/// over that list as it is, so nothing is compiled or copied per node here.
+pub(super) fn play_sequence(
+    world: &mut World,
+    mut nodes: Vec<Node>,
+) -> Result<TweenHandle, TweenError> {
+    let live = runtime(world);
+    check_node_space(live, nodes.len())?;
+    if live.previews_open {
+        for node in &nodes {
+            if let NodeContent::Leaf { target, .. } = &node.content {
+                preview::check_target_conflicts(world, target)?;
+            }
+        }
+    }
+    let counts = RootCounts {
+        is_sequence: true,
+        markers: 0,
+        outputs: playback::output_count(&nodes),
+    };
+    let reservation = claim_capacity(world, counts)?;
+    playback::prepare_targets(&mut nodes, world)?;
+    let live = runtime(world);
+    let sequence = live.sequence;
+    let storage = live.storage.take_group();
+    let Some((id, slot)) = live.playbacks.emplace() else {
+        return Err(TweenError::CapacityExceeded);
+    };
+    slot.place_nodes(sequence, nodes, storage);
     enter_root(world, id, counts, reservation)
 }
 

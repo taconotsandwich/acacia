@@ -125,7 +125,8 @@ fn delay(world: &mut World) -> TweenHandle {
 }
 
 fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
-    Tween::sequence()
+    Tween::sequence(world)
+        .unwrap()
         .join(
             TweenTarget::local_position_3d(target).unwrap(),
             END,
@@ -149,7 +150,7 @@ fn one_shot_sequence(world: &mut World, target: Entity) -> TweenHandle {
         .unwrap()
         .with(coexisting())
         .unwrap()
-        .play(world)
+        .play()
         .unwrap()
 }
 

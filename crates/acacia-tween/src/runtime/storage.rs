@@ -69,6 +69,27 @@ impl StoragePool {
         else {
             return Storage::default();
         };
+        self.remove(index)
+    }
+    /// The node list of the storage returned last, for a sequence that does not
+    /// know its size yet. `take_group` collects the rest of it when that plays.
+    pub fn take_nodes(&mut self) -> Vec<Node> {
+        let Some(storage) = self.spare.last_mut() else {
+            return Vec::new();
+        };
+        let nodes = std::mem::take(&mut storage.nodes);
+        self.retained_nodes -= nodes.capacity();
+        self.retained_bytes -= nodes.capacity() * size_of::<Node>();
+        self.update_measurements();
+        nodes
+    }
+    pub fn take_group(&mut self) -> Storage {
+        match self.spare.len().checked_sub(1) {
+            Some(last) => self.remove(last),
+            None => Storage::default(),
+        }
+    }
+    fn remove(&mut self, index: usize) -> Storage {
         let storage = self.spare.swap_remove(index);
         self.retained_nodes -= storage.nodes.capacity();
         self.retained_bytes -= storage.retained_bytes();

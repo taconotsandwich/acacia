@@ -14,9 +14,10 @@ pub struct Tween;
 
 impl Tween {
     /// Builds a sequence to play once, without the per-child clips that make a
-    /// [`crate::TweenClip`] replayable.
-    pub fn sequence() -> crate::OneShotSequence {
-        crate::OneShotSequence::new()
+    /// [`crate::TweenClip`] replayable. It holds the world until it plays, because
+    /// each child is resolved against it as it is added.
+    pub fn sequence(world: &mut World) -> Result<crate::OneShotSequence<'_>, TweenError> {
+        crate::OneShotSequence::new(world)
     }
     pub fn float(
         world: &mut World,

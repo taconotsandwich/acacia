@@ -111,21 +111,40 @@ impl Playback {
             }
         }
         if count > 1 {
-            self.activation_order =
-                SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
-            self.activation_order.reserve_exact(count);
-            self.completion_backup =
-                SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
-            self.completion_backup.reserve_exact(count);
-            self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
-            self.times.reserve_exact(count);
-            // A lone node has at most one capture; a group can add two of its own.
-            self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
-            self.capture_order.reserve_exact(count * 2);
-            self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
+            self.take_group_storage(count, storage);
         }
         self.finish_compile(preview);
         Ok(())
+    }
+
+    #[inline(always)]
+    fn take_group_storage(&mut self, count: usize, storage: &mut crate::runtime::storage::Storage) {
+        self.activation_order = SmallVec::from_vec(std::mem::take(&mut storage.activation_order));
+        self.activation_order.reserve_exact(count);
+        self.completion_backup = SmallVec::from_vec(std::mem::take(&mut storage.completion_backup));
+        self.completion_backup.reserve_exact(count);
+        self.times = SmallVec::from_vec(std::mem::take(&mut storage.times));
+        self.times.reserve_exact(count);
+        // A lone node has at most one capture; a group can add two of its own.
+        self.capture_order = SmallVec::from_vec(std::mem::take(&mut storage.capture_order));
+        self.capture_order.reserve_exact(count * 2);
+        self.ordered_writes = std::mem::take(&mut storage.ordered_writes);
+    }
+
+    /// Overwrites this vacant slot with a sequence built outside the runtime,
+    /// taking over its node list.
+    #[inline(always)]
+    pub fn place_nodes(
+        &mut self,
+        sequence: u64,
+        nodes: Vec<Node>,
+        mut storage: crate::runtime::storage::Storage,
+    ) {
+        measure_stage!(Instantiation);
+        let count = nodes.len();
+        *self = Self::holding(sequence, SmallVec::from_vec(nodes));
+        self.take_group_storage(count, &mut storage);
+        self.finish_compile(false);
     }
 
     /// Overwrites this vacant slot with a playback of one node, moving its parts
@@ -292,7 +311,7 @@ pub(in crate::runtime) fn resolve_leaf(
 
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
-fn new_node(
+pub(in crate::runtime) fn new_node(
     content: NodeContent,
     settings: crate::TweenSettings,
     parent: Option<usize>,

@@ -50,6 +50,43 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
     }
 }
 
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
+    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_tween::{Tween, TweenHandle, TweenTarget};
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    TweenPlugin::initialize(&mut world, 16).unwrap();
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::default());
+    let start = |world: &mut World| -> TweenHandle {
+        Tween::sequence(world)
+            .unwrap()
+            .join(
+                TweenTarget::local_position_3d(entity).unwrap(),
+                glam::Vec3::X,
+                1.,
+                Default::default(),
+            )
+            .unwrap()
+            .join(
+                TweenTarget::local_scale_3d(entity).unwrap(),
+                glam::Vec3::ONE,
+                1.,
+                Default::default(),
+            )
+            .unwrap()
+            .play()
+            .unwrap()
+    };
+    start(&mut world).kill(&mut world).unwrap();
+    TweenPlugin::drain_callbacks(&mut world);
+    let (handle, allocations) = allocations_during(|| start(&mut world));
+    assert_eq!(allocations, 0);
+    assert!(handle.is_active(&world));
+}
+
 #[cfg(all(feature = "camera-2d", feature = "camera-3d"))]
 #[test]
 fn camera_adapter_sampling_and_completion_allocate_nothing() {

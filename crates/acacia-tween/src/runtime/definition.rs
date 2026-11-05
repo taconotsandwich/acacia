@@ -44,20 +44,6 @@ impl PreparedClip {
     }
 }
 
-/// Finishes a root whose children were placed directly after it, as `append`
-/// does for a clip's. The root's duration is already the children's extent.
-pub(crate) fn finish_root(nodes: &mut [PreparedNode]) -> Result<(), TweenError> {
-    let count = nodes.len();
-    let root = &mut nodes[0];
-    root.settings.validate(root.duration)?;
-    root.warp = TimeWarp::compile(&root.settings.ease)?.map(Arc::new);
-    if root.warp.is_some() && !root.duration.is_finite() {
-        return Err(TweenError::InvalidTime);
-    }
-    root.subtree_end = count;
-    Ok(())
-}
-
 #[cfg(feature = "ffi")]
 fn names(nodes: &[PreparedNode]) -> (hashbrown::HashSet<Arc<str>>, hashbrown::HashSet<Arc<str>>) {
     use crate::{clip::ClipCallback, target::TargetBinding};

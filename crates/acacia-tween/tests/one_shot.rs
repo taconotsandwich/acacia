@@ -54,7 +54,8 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        let one_shot = Tween::sequence()
+        let one_shot = Tween::sequence(&mut world)
+            .unwrap()
             .append(position(shot), Vec3::X, 1., Default::default())
             .unwrap()
             .join(scale(shot), Vec3::splat(2.), 2., Default::default())
@@ -65,7 +66,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             .unwrap()
             .with(root)
             .unwrap()
-            .play(&mut world)
+            .play()
             .unwrap();
         assert_eq!(
             one_shot.get_snapshot(&world).unwrap().duration,
@@ -92,10 +93,11 @@ fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("Transform");
     let target = entity(&mut world);
-    let handle = Tween::sequence()
+    let handle = Tween::sequence(&mut world)
+        .unwrap()
         .append(position(target), Vec3::X, 1., Default::default())
         .unwrap()
-        .play(&mut world)
+        .play()
         .unwrap();
     let outcomes = Arc::new(Mutex::new(Vec::new()));
     let reported = outcomes.clone();
@@ -118,13 +120,64 @@ fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
     world.register_component::<LocalTransform3D>("Transform");
     let target = entity(&mut world);
     assert_eq!(
-        Tween::sequence()
+        Tween::sequence(&mut world)
+            .unwrap()
             .append(position(target), Vec3::NAN, 1., Default::default())
             .err(),
         Some(TweenError::InvalidValue)
     );
     assert_eq!(
-        Tween::sequence().append_delay(f64::NAN).err(),
+        Tween::sequence(&mut world)
+            .unwrap()
+            .append_delay(f64::NAN)
+            .err(),
         Some(TweenError::InvalidTime)
     );
+}
+
+#[test]
+fn a_one_shot_sequence_rejects_a_missing_target_when_it_is_added() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let bare = world.spawn();
+    assert_eq!(
+        Tween::sequence(&mut world)
+            .unwrap()
+            .append(position(bare), Vec3::X, 1., Default::default())
+            .err(),
+        Some(TweenError::MissingBinding)
+    );
+    assert_eq!(TweenPlugin::get_statistics(&world).live_sequences, 0);
+}
+
+#[test]
+fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let target = entity(&mut world);
+    let finished = Tween::sequence(&mut world)
+        .unwrap()
+        .append(position(target), Vec3::X, 1., Default::default())
+        .unwrap()
+        .play()
+        .unwrap();
+    finished.kill(&mut world).unwrap();
+    drop(
+        Tween::sequence(&mut world)
+            .unwrap()
+            .append(position(target), Vec3::Y, 1., Default::default())
+            .unwrap(),
+    );
+    let handle = Tween::sequence(&mut world)
+        .unwrap()
+        .append(position(target), Vec3::Z, 1., Default::default())
+        .unwrap()
+        .append(scale(target), Vec3::ONE, 1., Default::default())
+        .unwrap()
+        .play()
+        .unwrap();
+    runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    assert_eq!(pose(&world, target).position, Vec3::Z);
+    assert!(handle.is_active(&world));
+    assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
 }

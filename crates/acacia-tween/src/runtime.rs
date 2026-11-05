@@ -14,7 +14,7 @@ use crate::{
 
 mod admission;
 mod budget;
-pub(crate) use admission::{play, play_local_transform, play_node, play_nodes};
+pub(crate) use admission::{play, play_local_transform, play_node};
 use budget::ExternalPending;
 mod advancement;
 pub(crate) use advancement::run_manual;
@@ -23,6 +23,8 @@ mod control;
 pub(crate) use control::{Control, control};
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
+mod one_shot;
+pub use one_shot::OneShotSequence;
 mod ordering;
 mod ownership;
 mod ownership_index;
