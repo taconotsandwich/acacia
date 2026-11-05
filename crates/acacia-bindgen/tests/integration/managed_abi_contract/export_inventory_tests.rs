@@ -1,8 +1,39 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::{validate_generated_retention, validate_retained_parity};
+use super::{named_test_exports, validate_generated_retention, validate_retained_parity};
 use crate::managed_abi_contract::managed_imports::parse_managed_imports;
+
+#[test]
+fn a_test_export_needs_a_managed_test_that_names_it() {
+    let supplemental = BTreeMap::from([
+        ("acacia_test_named".to_owned(), vec![1_usize]),
+        ("acacia_test_named_longer".to_owned(), vec![2_usize]),
+        ("acacia_shipping".to_owned(), vec![3_usize]),
+    ]);
+    let sources = [r#"Resolve("acacia_test_named"); Resolve("acacia_shipping");"#.to_owned()];
+    let named = named_test_exports(&supplemental, &sources);
+    assert_eq!(named, BTreeSet::from(["acacia_test_named".to_owned()]));
+
+    let mut errors = Vec::new();
+    validate_retained_parity(
+        &BTreeSet::new(),
+        &BTreeMap::new(),
+        &supplemental,
+        &BTreeSet::new(),
+        &named,
+        &mut errors,
+    );
+    let flagged = |symbol: &str| {
+        errors
+            .iter()
+            .any(|error| error.contains(&format!("export {symbol} has no managed import")))
+    };
+    assert!(!flagged("acacia_test_named"), "{errors:#?}");
+    assert!(flagged("acacia_test_named_longer"), "{errors:#?}");
+    // Being named is not enough for an export a shipping build relies on.
+    assert!(flagged("acacia_shipping"), "{errors:#?}");
+}
 
 #[test]
 fn parity_validator_detects_missing_unexpected_and_duplicate_symbols() {
