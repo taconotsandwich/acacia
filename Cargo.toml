@@ -176,7 +176,7 @@ uuid = { version = "=1.28.0", features = ["v4", "v5", "serde", "js"] }
 # type carrying a SmallVec shrink whenever the GPU backend happened to be in
 # the same graph - and a plugin dylib, built as its own workspace without
 # wgpu, then disagreed with the host it loaded into.
-smallvec = { version = "=1.16.3", features = ["union"] }
+smallvec = { version = "=1.16.4", features = ["union"] }
 thiserror = "=2.0.21"
 encase = "=0.12.1"
 glam = { version = "=0.33.7", features = ["serde"] }
@@ -185,13 +185,13 @@ serde_with = { version = "=3.24.0", default-features = false, features = ["macro
 # `serde` and `std` became optional features in toml 1.x; both were
 # unconditional in 0.8, so enable them here to keep the crate-level
 # `parse`/`display` selections meaning what they used to.
-toml = { version = "=1.1.8", default-features = false, features = ["std", "serde"] }
+toml = { version = "=1.2.0", default-features = false, features = ["std", "serde"] }
 hashbrown = "=0.17.1"
 # The hash builder `hashbrown` already uses, pinned to the same version so a
 # fixed-seed builder and the default one stay interchangeable.
 foldhash = "=0.2.0"
 proptest = "=1.12.0"
-realfft = "=3.5.0"
+realfft = "=3.5.1"
 xxhash-rust = { version = "=0.8.19", features = ["xxh3", "xxh64"] }
 linkme = "=0.3.37"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
@@ -246,13 +246,13 @@ sha2 = { version = "=0.11.1", features = ["zeroize"] }
 zeroize = "=1.9.1"
 winit = { version = "=0.30.13", default-features = false }
 semver = { version = "=1.0.28", features = ["serde"] }
-toml_edit = "=0.25.17"
+toml_edit = "=0.25.18"
 dirs = "=6.0.0"
 tempfile = "=3.27.0"
 memmap2 = "=0.9.12"
 object = { version = "=0.40.0", default-features = false, features = ["read_core", "pe", "std"] }
 which = { version = "=8.0.6", default-features = false, features = ["real-sys"] }
-ignore = "=0.4.33"
+ignore = "=0.4.34"
 libc = { version = "=0.2.191", default-features = false }
 tracing = { version = "=0.1.44", features = ["release_max_level_info"] }
 # No env-filter here: the RUST_LOG matcher drags regex-automata/regex-syntax
