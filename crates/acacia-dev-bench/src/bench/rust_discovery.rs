@@ -5,11 +5,10 @@ use std::{
 };
 
 use syn::{
-    bracketed, parenthesized,
+    Expr, ExprCall, ExprMethodCall, Lit, LitStr, Macro, Token, bracketed, parenthesized,
     parse::{Parse, ParseStream},
     punctuated::Punctuated,
     visit::{self, Visit},
-    Expr, ExprCall, ExprMethodCall, Lit, LitStr, Macro, Token,
 };
 
 const CASE_MACRO: &str = "criterion_case";
@@ -36,14 +35,16 @@ pub(super) fn validate_rust_source(
     if contract.required != expected_samples {
         return Err(format!(
             "benchmark required samples do not match registry for {}: registered={expected_samples:?}, discovered={:?}",
-            path.display(), contract.required
+            path.display(),
+            contract.required
         ));
     }
     let expected_consumed = expected_samples.iter().cloned().collect::<BTreeSet<_>>();
     if contract.consumed != expected_consumed {
         return Err(format!(
             "benchmark consumed samples do not match registry for {}: registered={expected_consumed:?}, discovered={:?}",
-            path.display(), contract.consumed
+            path.display(),
+            contract.consumed
         ));
     }
     Ok(())

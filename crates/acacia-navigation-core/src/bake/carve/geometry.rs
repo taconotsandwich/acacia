@@ -34,11 +34,7 @@ pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon, vertices: &[Vec3]) -> f3
             count += 1;
         }
     }
-    if count == 0 {
-        0.0
-    } else {
-        sum / count as f32
-    }
+    if count == 0 { 0.0 } else { sum / count as f32 }
 }
 
 fn no_separating_axis(subject: &[Vec2], other: &[Vec2]) -> bool {

@@ -6,7 +6,7 @@ use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeE
 use acacia_ui_core::authoring::CORE_AUTHORING_OWNER;
 use acacia_ui_style::STYLE_AUTHORING_OWNER;
 
-use super::{assemble_authoring_manifest, AUTHORING_MANIFEST_PATH};
+use super::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 
 fn package(owner: &str, element: &str) -> UiAuthoringFragment {
     let key = DescriptorKey::new(owner).expect("the owner key is valid");
@@ -25,12 +25,16 @@ fn the_engine_always_contributes_its_own_surface() {
         .collect();
 
     assert_eq!(owners, [CORE_AUTHORING_OWNER, STYLE_AUTHORING_OWNER]);
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Element, "div")
-        .is_some());
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Property, "color")
-        .is_some());
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Element, "div")
+            .is_some()
+    );
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Property, "color")
+            .is_some()
+    );
 }
 
 #[test]
@@ -39,9 +43,11 @@ fn a_selected_package_adds_its_entries_and_changes_the_digest() {
     let with_video =
         assemble_authoring_manifest(&[package("acacia-video", "video")]).expect("video merges");
 
-    assert!(engine
-        .entry(UiAuthoringEntryKind::Element, "video")
-        .is_none());
+    assert!(
+        engine
+            .entry(UiAuthoringEntryKind::Element, "video")
+            .is_none()
+    );
     let entry = with_video
         .entry(UiAuthoringEntryKind::Element, "video")
         .expect("the package declares the element");

@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode as EngineStatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
-use acacia_scripting_core::StatusCode as EngineStatusCode;
 
 use crate::{HttpError, HttpServer};
 

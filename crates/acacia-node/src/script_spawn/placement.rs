@@ -1,6 +1,6 @@
 use acacia_ecs::World;
-use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 
 use super::failure;
 use crate::{NodeFile, NodeRootPlacement};
@@ -38,13 +38,13 @@ pub(super) fn root_placement(
             return Err(failure(
                 StatusCode::DimensionMismatch,
                 "2D placement requires a 2D root",
-            ))
+            ));
         }
         Some(SpawnPlacement::D3 { .. }) if dimension != crate::NodeDimension::D3 => {
             return Err(failure(
                 StatusCode::DimensionMismatch,
                 "3D placement requires a 3D root",
-            ))
+            ));
         }
         Some(SpawnPlacement::D2 {
             position,
@@ -120,7 +120,7 @@ pub(super) fn root_placement(
         #[cfg(feature = "dimension-2d")]
         crate::NodeDimension::D2 => {
             use acacia_ecs::transform2d::{
-                decompose_affine_2d, GlobalTransform2D, LocalTransform2D,
+                GlobalTransform2D, LocalTransform2D, decompose_affine_2d,
             };
             let pose = match placement {
                 Some(NodeRootPlacement::D2(pose)) => pose,

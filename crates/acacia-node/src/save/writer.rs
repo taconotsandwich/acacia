@@ -4,18 +4,18 @@ pub(super) use std::fs;
 pub(super) use std::path::Path;
 
 pub(super) use acacia_core::Entity;
+pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 pub(super) use acacia_ecs::tags::Name;
 #[cfg(feature = "dimension-2d")]
 pub(super) use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_ecs::transform3d::LocalTransform3D;
-pub(super) use acacia_ecs::World;
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::field_map::{
-    blob_to_value_table, canonicalize_authored_script_table, dynamic_binary_to_value,
-    dynamic_value_to_binary, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-    FieldMapResource, DYNAMIC_TAG_AGGREGATE,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    FieldMapResource, blob_to_value_table, canonicalize_authored_script_table,
+    dynamic_binary_to_value, dynamic_value_to_binary,
 };
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -27,18 +27,18 @@ pub(super) use acacia_scripting_core::{
 pub(super) use uuid::Uuid;
 
 pub(super) use crate::error::NodeError;
+#[cfg(feature = "managed-scripting")]
+pub(super) use crate::file::COMPONENT_METADATA_TABLE;
 #[cfg(feature = "dimension-2d")]
 pub(super) use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
 pub(super) use crate::file::TransformData3D;
-#[cfg(feature = "managed-scripting")]
-pub(super) use crate::file::COMPONENT_METADATA_TABLE;
 pub(super) use crate::file::{
-    component_storage_key, encode_component_payload, set_component_table_enabled, NodeData,
-    NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable,
+    NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, component_storage_key,
+    encode_component_payload, set_component_table_enabled,
 };
 pub(super) use crate::instance::NodeInstance;
-pub(super) use crate::plugin::{node_dimension, NodeDimension};
+pub(super) use crate::plugin::{NodeDimension, node_dimension};
 pub(super) use crate::registry::NodeComponentRegistry;
 
 use super::output::*;

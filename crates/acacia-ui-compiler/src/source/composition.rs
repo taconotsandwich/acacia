@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use super::{parse_ui_source, UiSourceDocument, UiSourceNodeKind, UiSourceRange};
+use super::{UiSourceDocument, UiSourceNodeKind, UiSourceRange, parse_ui_source};
 use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 
 /// Read an entry document and its `<link rel="ui-component" href="…">` files.

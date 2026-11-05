@@ -104,11 +104,7 @@ fn clip_polygon_half_plane(polygon: &[Vec2], a: Vec2, b: Vec2, side: Side) -> Ve
             out.pop();
         }
     }
-    if out.len() < 3 {
-        Vec::new()
-    } else {
-        out
-    }
+    if out.len() < 3 { Vec::new() } else { out }
 }
 
 /// Push a vertex to `out`, skipping if it equals the previous vertex

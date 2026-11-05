@@ -2,7 +2,7 @@ use crate::authored_element_is_void;
 
 mod composition;
 
-use super::{parse_ui_source, UiSourceNodeKind, UiSourceRange};
+use super::{UiSourceNodeKind, UiSourceRange, parse_ui_source};
 
 #[test]
 fn builds_the_authored_tree_with_parents_and_children() {

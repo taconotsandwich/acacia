@@ -12,9 +12,9 @@ use acacia_api_desc::{
 };
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{Resource, World};
-use serde::de::DeserializeOwned;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::error::NodeError;
 

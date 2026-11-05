@@ -5,15 +5,15 @@
 //! decode-only even when graph visualization is enabled.
 
 use acacia_core::Asset;
-use acacia_graph_view::{
-    decode_graph_view_asset, GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor,
-    RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote,
-    RawGraphViewPort, RawGraphViewVariable,
-};
 pub use acacia_graph_view::{
     GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
     GraphViewNoteId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId,
     GraphViewVariableId, GraphViewVariableScope,
+};
+use acacia_graph_view::{
+    GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge,
+    RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
+    RawGraphViewVariable, decode_graph_view_asset,
 };
 
 /// Import fingerprint salt for the encoder and its payload layout.

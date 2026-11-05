@@ -130,6 +130,6 @@ fn contract(target: &str, class: &str, case: &str) -> ManagedTargetContract {
 
 fn benchmark_source(class: &str, case: &str) -> String {
     format!(
-            "public sealed class {class}\n{{\n    private ulong _seed;\n    public void Setup() {{ BenchmarkFixture fixture = BenchmarkSamples.Require(\"sample-core\"); _seed = fixture.WorkloadSeed(\"sample-core\"); }}\n    [Benchmark(Description = \"{case}\")]\n    public ulong Run() => _seed;\n}}\n"
-        )
+        "public sealed class {class}\n{{\n    private ulong _seed;\n    public void Setup() {{ BenchmarkFixture fixture = BenchmarkSamples.Require(\"sample-core\"); _seed = fixture.WorkloadSeed(\"sample-core\"); }}\n    [Benchmark(Description = \"{case}\")]\n    public ulong Run() => _seed;\n}}\n"
+    )
 }

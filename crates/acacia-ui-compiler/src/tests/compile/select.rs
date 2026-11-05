@@ -27,7 +27,9 @@ fn duplicate_static_option_keys_are_rejected_before_mount() {
     let errors =
         compile(r#"<select><option value="a">A</option><option value="a">B</option></select>"#)
             .unwrap_err();
-    assert!(kinds(&errors)
-        .iter()
-        .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. })));
+    assert!(
+        kinds(&errors)
+            .iter()
+            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. }))
+    );
 }

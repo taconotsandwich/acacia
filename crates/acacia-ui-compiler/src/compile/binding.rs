@@ -1,13 +1,13 @@
 //! Compiling binding attributes into the named slots a consumer writes.
 
-use acacia_ui_api::{UiBindingId, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiSelectionMode};
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface,
     CompiledBindingTarget, CompiledItemBinding, CompiledItemSource, CompiledNodeId,
     INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
 };
 
-use crate::compile::{is_authoring_identity, DocumentBuilder};
+use crate::compile::{DocumentBuilder, is_authoring_identity};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceElement, UiSourceRange};
 

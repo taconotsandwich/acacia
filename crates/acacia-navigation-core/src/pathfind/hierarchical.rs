@@ -29,8 +29,8 @@ use std::collections::BinaryHeap;
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use super::astar;
 use super::Corridor;
+use super::astar;
 use crate::area::MAX_AREAS;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
 

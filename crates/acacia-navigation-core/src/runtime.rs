@@ -9,8 +9,9 @@ use crate::events::OffMeshLinkTraversal;
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 use crate::systems::{
-    apply_config_area_costs_system, apply_navigation_obstacles_system, nav_debug_draw,
-    reset_navigation_obstacles_system, rvo_step_system, NavigationObstacleObservations,
+    NavigationObstacleObservations, apply_config_area_costs_system,
+    apply_navigation_obstacles_system, nav_debug_draw, reset_navigation_obstacles_system,
+    rvo_step_system,
 };
 
 pub const NAV_CONFIG_INIT_SET: &str = "NavConfigInit";

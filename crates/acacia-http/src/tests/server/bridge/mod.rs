@@ -1,4 +1,4 @@
-use super::{lock, IngressBudget};
+use super::{IngressBudget, lock};
 
 impl IngressBudget {
     fn reserved_bytes(&self) -> usize {

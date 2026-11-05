@@ -6,10 +6,10 @@ use acacia_core::__private::collections::HashMap;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldAccess};
 use acacia_loader::HandleState;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{self, CoreCommand, WorldCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
-use acacia_scripting_core::StatusCode;
 use uuid::Uuid;
 
 use crate::{NodeComponentRegistry, NodeDimension, NodeFile, NodeInstantiationOptions};
@@ -34,7 +34,7 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
                     .error()
                     .map(|e| e.to_string())
                     .unwrap_or_else(|| "node asset load failed".into()),
-            ))
+            ));
         }
         _ => return Err(failure(StatusCode::NotReady, "node asset is not loaded")),
     }

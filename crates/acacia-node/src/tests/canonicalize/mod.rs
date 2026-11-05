@@ -141,10 +141,12 @@ fn invalid_component_enable_metadata_is_rejected() {
         acacia_binary::Value::Boolean(false),
     );
     let registry = registry_with_health();
-    assert!(crate::file::encode_component_payload(
-        &registry.get_by_name("Health").unwrap().component_descriptor,
-        acacia_binary::Value::Table(health),
-    )
-    .unwrap_err()
-    .contains("metadata must be a table"));
+    assert!(
+        crate::file::encode_component_payload(
+            &registry.get_by_name("Health").unwrap().component_descriptor,
+            acacia_binary::Value::Table(health),
+        )
+        .unwrap_err()
+        .contains("metadata must be a table")
+    );
 }

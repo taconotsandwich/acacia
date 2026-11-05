@@ -1,14 +1,14 @@
 #[cfg(any(not(feature = "dimension-2d"), not(feature = "dimension-3d")))]
 use acacia_ecs::World;
 use acacia_node::{
+    NODE_FILE_FORMAT,
     binary::{
         read_binary,
         test_layout::{BASE_NODE_RECORD_SIZE, ENTRY_SIZE, HEADER_SIZE},
     },
-    NODE_FILE_FORMAT,
 };
 #[cfg(any(not(feature = "dimension-2d"), not(feature = "dimension-3d")))]
-use acacia_node::{load::load_node_file, NodeComponentRegistry, NodeError};
+use acacia_node::{NodeComponentRegistry, NodeError, load::load_node_file};
 use uuid::Uuid;
 
 /// One transformless node with an authored dimension, hand-assembled so the

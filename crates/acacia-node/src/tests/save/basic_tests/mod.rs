@@ -495,9 +495,11 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
         )
         .unwrap();
         let restored = loaded.lookup_by_id(id).unwrap();
-        assert!(loaded
-            .get_component::<acacia_ecs::Disabled>(restored)
-            .is_some());
+        assert!(
+            loaded
+                .get_component::<acacia_ecs::Disabled>(restored)
+                .is_some()
+        );
         let resaved = save_node(&loaded, &registry, file_id, "Round trip", &[restored]).unwrap();
         assert_eq!(toml::to_string(&resaved).unwrap(), text);
     }

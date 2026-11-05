@@ -6,7 +6,7 @@ use acacia_app::AuthoringSettingsProvider;
 use acacia_app::{SettingsError, SettingsProvider};
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::to_value;
-use acacia_binary::{from_value, Table, Value};
+use acacia_binary::{Table, Value, from_value};
 use acacia_ecs::Resource;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]

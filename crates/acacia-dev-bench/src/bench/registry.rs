@@ -10,7 +10,7 @@ mod managed_discovery;
 mod required_features;
 mod rust_discovery;
 
-use managed_discovery::{validate_managed_discovery, ManagedTargetContract};
+use managed_discovery::{ManagedTargetContract, validate_managed_discovery};
 use required_features::validate_required_features;
 use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
@@ -468,7 +468,7 @@ fn validate_target(
             return Err(format!(
                 "benchmark target '{}' has unknown runner '{other}'",
                 target.id
-            ))
+            ));
         }
     }
     if target.runner != "bundle-size" {

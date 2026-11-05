@@ -1,7 +1,7 @@
 use crate::completion::{CompletionQueueFfi, CompletionTable};
 use crate::pool::{TweenId, TweenPool};
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use super::TweenCompletedFfi;
 

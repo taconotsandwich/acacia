@@ -3,7 +3,7 @@ use std::{
     path::Path,
 };
 
-use super::{read_baseline_for_compare, BaselineCase, CaseMedian, MedianConfidenceInterval};
+use super::{BaselineCase, CaseMedian, MedianConfidenceInterval, read_baseline_for_compare};
 
 struct Comparison {
     id: String,

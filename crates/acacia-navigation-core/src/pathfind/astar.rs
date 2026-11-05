@@ -184,11 +184,7 @@ pub fn polygon_centroid(navmesh: &NavMesh3D, poly_index: u32) -> Vec3 {
             count += 1.0;
         }
     }
-    if count > 0.0 {
-        acc / count
-    } else {
-        Vec3::ZERO
-    }
+    if count > 0.0 { acc / count } else { Vec3::ZERO }
 }
 
 /// Treat the polygon's centroid as the supplied `anchor` instead of the

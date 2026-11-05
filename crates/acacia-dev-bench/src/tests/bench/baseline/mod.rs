@@ -176,9 +176,9 @@ fn missing_case_errors_name_the_case_and_recovery() {
     }];
     let error = compare(&path, &selected, 5.0, 15.0).unwrap_err();
     assert_eq!(
-            error,
-            "benchmark case 'ecs.change-readers.0' is absent from the baseline; record a baseline first"
-        );
+        error,
+        "benchmark case 'ecs.change-readers.0' is absent from the baseline; record a baseline first"
+    );
 }
 
 #[test]
@@ -191,10 +191,10 @@ fn old_schemas_tell_user_to_rerecord() {
         let error = parse_baseline(path, &text).unwrap_err();
 
         assert_eq!(
-                error,
-                format!(
-                    "unsupported benchmark baseline schema {version}; expected 3; remove the old baseline, then re-record it with --baseline record"
-                )
-            );
+            error,
+            format!(
+                "unsupported benchmark baseline schema {version}; expected 3; remove the old baseline, then re-record it with --baseline record"
+            )
+        );
     }
 }

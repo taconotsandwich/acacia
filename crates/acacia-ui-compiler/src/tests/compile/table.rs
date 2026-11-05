@@ -1,5 +1,5 @@
 use super::{compile, document};
-use acacia_ui_core::compiled::{table::CompiledColumnWidth, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledUiDocument, table::CompiledColumnWidth};
 
 const ROW: &str = r#"<ui-template name="row"><table-row data-item-key="$key"><table-cell name="label" data-bind-text="$item.label"></table-cell></table-row></ui-template>"#;
 

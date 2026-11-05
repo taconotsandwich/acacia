@@ -6,8 +6,8 @@
 //! the typed event channel.
 
 use acacia_core::Entity;
-use acacia_ecs::event::Event;
 use acacia_ecs::Resource;
+use acacia_ecs::event::Event;
 
 use crate::pool::TweenId;
 

@@ -161,9 +161,10 @@ fn extreme_finite_coordinates_preserve_overflow_radius_and_zero_distance() {
         })
         .collect();
     let tree = KdTree2D::build(&positions);
-    assert!(tree
-        .query_radius(Vec2::ZERO, 1.0, 10, usize::MAX)
-        .is_empty());
+    assert!(
+        tree.query_radius(Vec2::ZERO, 1.0, 10, usize::MAX)
+            .is_empty()
+    );
     assert_eq!(
         tree.query_radius(positions[0].0, 1.0, 10, usize::MAX),
         vec![(0, 0.0)]

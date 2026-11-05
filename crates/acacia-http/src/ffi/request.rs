@@ -116,39 +116,41 @@ pub unsafe extern "C" fn acacia_http_server_complete(
     body_ptr: *const u8,
     body_len: u64,
 ) -> u32 {
-    let status = match StatusCode::from_u16(status) {
-        Ok(status) => status,
-        Err(error) => return invalid(&format!("invalid HTTP response status: {error}")),
-    };
-    let (max_header_frame_bytes, max_headers, max_body_bytes) =
-        match with_server(|server| server.completion_wire_limits(generation, request_id)) {
-            Ok(limits) => limits,
-            Err(code) => return code,
+    unsafe {
+        let status = match StatusCode::from_u16(status) {
+            Ok(status) => status,
+            Err(error) => return invalid(&format!("invalid HTTP response status: {error}")),
         };
-    let header_frame = match read_bytes_u64(
-        header_frame_ptr,
-        header_frame_len,
-        max_header_frame_bytes,
-        "header_frame",
-    ) {
-        Ok(frame) => frame,
-        Err(message) => return invalid(&message),
-    };
-    let body = match read_bytes_u64(body_ptr, body_len, max_body_bytes, "body") {
-        Ok(body) => body,
-        Err(message) => return invalid(&message),
-    };
-    let headers = match decode_response_headers(header_frame, max_headers) {
-        Ok(headers) => headers,
-        Err(error) => return map_error(error),
-    };
-    let response = HttpResponse {
-        status,
-        headers,
-        body: Bytes::copy_from_slice(body),
-    };
-    match with_server(|server| server.complete(generation, request_id, response)) {
-        Ok(()) => ok(),
-        Err(code) => code,
+        let (max_header_frame_bytes, max_headers, max_body_bytes) =
+            match with_server(|server| server.completion_wire_limits(generation, request_id)) {
+                Ok(limits) => limits,
+                Err(code) => return code,
+            };
+        let header_frame = match read_bytes_u64(
+            header_frame_ptr,
+            header_frame_len,
+            max_header_frame_bytes,
+            "header_frame",
+        ) {
+            Ok(frame) => frame,
+            Err(message) => return invalid(&message),
+        };
+        let body = match read_bytes_u64(body_ptr, body_len, max_body_bytes, "body") {
+            Ok(body) => body,
+            Err(message) => return invalid(&message),
+        };
+        let headers = match decode_response_headers(header_frame, max_headers) {
+            Ok(headers) => headers,
+            Err(error) => return map_error(error),
+        };
+        let response = HttpResponse {
+            status,
+            headers,
+            body: Bytes::copy_from_slice(body),
+        };
+        match with_server(|server| server.complete(generation, request_id, response)) {
+            Ok(()) => ok(),
+            Err(code) => code,
+        }
     }
 }

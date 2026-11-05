@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::super::{write_baseline, BaselineFile, BASELINE_SCHEMA_VERSION};
+use super::super::{BASELINE_SCHEMA_VERSION, BaselineFile, write_baseline};
 use super::*;
 
 fn case(
@@ -55,13 +55,13 @@ fn spread_exclusion_does_not_prevent_another_case_from_being_gated() {
 
     assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
     assert_eq!(
-            String::from_utf8(output).unwrap(),
-            "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-20.00% baseline_spread=0.00% current_spread=0.00%\n\
+        String::from_utf8(output).unwrap(),
+        "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-20.00% baseline_spread=0.00% current_spread=0.00%\n\
 CASE unstable.case baseline=100ns current=200ns delta=+100.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
 UNSTABLE unstable.case spread=8.00% exceeds spread bound 5%; not gated\n\
 REGRESSION gated.case +6.00% exceeds 5%\n\
 SUMMARY gated=1 excluded_as_unstable=1\n"
-        );
+    );
 }
 
 #[test]
@@ -86,9 +86,9 @@ fn spread_above_regression_threshold_but_within_bound_is_gated() {
 
     assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
     assert_eq!(
-            String::from_utf8(output).unwrap(),
-            "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
+        String::from_utf8(output).unwrap(),
+        "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
 REGRESSION gated.case +6.00% exceeds 5%\n\
 SUMMARY gated=1 excluded_as_unstable=0\n"
-        );
+    );
 }

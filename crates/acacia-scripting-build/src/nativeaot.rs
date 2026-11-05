@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::manifest::CSharpManifest;
-use crate::{ensure_pinned_dotnet_sdk, DotnetSdk, DotnetSdkControl, DotnetSdkError};
+use crate::{DotnetSdk, DotnetSdkControl, DotnetSdkError, ensure_pinned_dotnet_sdk};
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativeAotError {

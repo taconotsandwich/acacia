@@ -11,7 +11,7 @@ use crate::{
 
 use super::support::{invalid, ok, read_utf8, with_server};
 use super::{
-    http_status, FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats,
+    FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status,
 };
 
 /// Register or clear the per-frame managed HTTP world-request pump.
@@ -61,14 +61,17 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     if out_route_id.is_null() {
         return invalid("out_route_id is null");
     }
-    let method = match read_utf8(method_ptr, method_len, 32, "method").and_then(|value| {
+    // SAFETY: the caller guarantees both inputs are readable for their
+    // declared lengths.
+    let method = unsafe { read_utf8(method_ptr, method_len, 32, "method") };
+    let method = match method.and_then(|value| {
         Method::from_bytes(value.as_bytes())
             .map_err(|error| format!("invalid HTTP method: {error}"))
     }) {
         Ok(method) => method,
         Err(message) => return invalid(&message),
     };
-    let template = match read_utf8(template_ptr, template_len, 8 * 1024, "template") {
+    let template = match unsafe { read_utf8(template_ptr, template_len, 8 * 1024, "template") } {
         Ok(template) => template.to_owned(),
         Err(message) => return invalid(&message),
     };
@@ -112,15 +115,17 @@ pub unsafe extern "C" fn acacia_http_server_start(
     if config.is_null() || out_info.is_null() {
         return invalid("config and out_info must be non-null");
     }
-    let bind_addr =
-        match read_utf8(bind_addr_ptr, bind_addr_len, 128, "bind_addr").and_then(|value| {
-            value
-                .parse::<SocketAddr>()
-                .map_err(|error| format!("invalid socket address: {error}"))
-        }) {
-            Ok(bind_addr) => bind_addr,
-            Err(message) => return invalid(&message),
-        };
+    // SAFETY: the caller guarantees `bind_addr_ptr` is readable for
+    // `bind_addr_len` bytes.
+    let bind_addr = unsafe { read_utf8(bind_addr_ptr, bind_addr_len, 128, "bind_addr") };
+    let bind_addr = match bind_addr.and_then(|value| {
+        value
+            .parse::<SocketAddr>()
+            .map_err(|error| format!("invalid socket address: {error}"))
+    }) {
+        Ok(bind_addr) => bind_addr,
+        Err(message) => return invalid(&message),
+    };
     let config = match ffi_config(unsafe { &*config }, bind_addr) {
         Ok(config) => config,
         Err(message) => return invalid(&message),

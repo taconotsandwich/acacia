@@ -27,20 +27,20 @@ pub mod source;
 pub use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget, CompiledUiDocument,
 };
-pub use acacia_ui_core::{authored_element_is_void, authored_element_role, UiAuthoredElementRole};
+pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 pub use compile::{
-    compile_ui_document, compile_ui_source, is_authoring_identity, LOCAL_ID_ATTRIBUTE,
+    LOCAL_ID_ATTRIBUTE, compile_ui_document, compile_ui_source, is_authoring_identity,
 };
 pub use descriptor::{
-    describe_ui_document, describe_ui_source, UiAttributeDescription, UiAttributeRole,
-    UiBindingDescription, UiComponentDescription, UiComponentParamDescription,
-    UiComponentSlotDescription, UiDocumentDescription, UiElementDescription, UiPackageDescription,
+    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiComponentDescription,
+    UiComponentParamDescription, UiComponentSlotDescription, UiDocumentDescription,
+    UiElementDescription, UiPackageDescription, describe_ui_document, describe_ui_source,
 };
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
-pub use manifest::{assemble_authoring_manifest, AUTHORING_MANIFEST_PATH};
+pub use manifest::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 pub use source::{
-    parse_ui_source, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind,
-    UiSourceRange,
+    UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind, UiSourceRange,
+    parse_ui_source,
 };
 
 // The crate's two entry points answer for one document: what the editor

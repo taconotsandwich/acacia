@@ -25,7 +25,8 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_extents() {
         document(
             ROW,
             &format!(
-        "<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"),
+                "<list-view data-items=\"rows\" data-item-template=\"row\" {attributes}></list-view>"
+            ),
         )
     };
     let compiled = compile(&markup("item-height=\"32\" overscan=\"3\"")).unwrap();
@@ -119,10 +120,12 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
         ],
         "a binding is recorded once the element that carries it is compiled"
     );
-    assert!(compiled
-        .item_bindings()
-        .iter()
-        .all(|binding| binding.template == 0));
+    assert!(
+        compiled
+            .item_bindings()
+            .iter()
+            .all(|binding| binding.template == 0)
+    );
 
     let field = compiled.collection_fields()[0];
     assert_eq!(field.id, label);

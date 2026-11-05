@@ -2,15 +2,15 @@ use alloc::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey, FieldDescriptor, FieldType, ReferenceContract};
 use acacia_scripting_core::field_map::{
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldMapResource, ReferenceFieldRole,
-    SerializedTypeOwnerKind, FIELD_TAG_REFERENCE_RID,
+    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
+    FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind,
 };
 use acacia_scripting_core::{
-    encode_owner_payload_from_value, ReferenceMark, ReferenceRoleContract, ReferenceRoot,
-    ScriptReferenceTable,
+    ReferenceMark, ReferenceRoleContract, ReferenceRoot, ScriptReferenceTable,
+    encode_owner_payload_from_value,
 };
 
-use crate::file::{decode_component_fields, try_decode_component_payload, NodeData};
+use crate::file::{NodeData, decode_component_fields, try_decode_component_payload};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 pub(crate) fn sweep_unreachable_node_references(

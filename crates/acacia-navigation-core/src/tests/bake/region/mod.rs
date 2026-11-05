@@ -1,7 +1,7 @@
 use super::*;
 use crate::agent_type::AgentType;
-use crate::bake::voxelize::{voxelize, CompactHeightfield, CompactSpan, NEIGHBOR_NONE};
 use crate::bake::BakeSurface;
+use crate::bake::voxelize::{CompactHeightfield, CompactSpan, NEIGHBOR_NONE, voxelize};
 
 fn flat_quad(size: f32, y: f32) -> BakeSurface {
     let v0 = glam::Vec3::new(0.0, y, 0.0);

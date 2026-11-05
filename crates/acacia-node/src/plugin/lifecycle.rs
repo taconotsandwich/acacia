@@ -15,7 +15,7 @@ use acacia_loader::{AssetServer, GroupHandle};
 use uuid::Uuid;
 
 use crate::error::NodeError;
-use crate::file::{try_decode_component_payload, NodeFile, COMPONENT_FIELDS_FIELD};
+use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, try_decode_component_payload};
 #[cfg(feature = "std")]
 use crate::load::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
@@ -252,7 +252,7 @@ fn collect_references(
                         .and_then(|group| registry.group_error(group))
                         .unwrap_or_else(|| {
                             NodeError::UnknownComponent(payload.descriptor_id.to_string())
-                        }))
+                        }));
                 }
             };
             let component = descriptor.component_descriptor.name.clone();
@@ -335,7 +335,7 @@ fn collect_asset_refs_from_fields(
                     return Err(NodeError::ComponentDeserialize {
                         component: component_key.to_string(),
                         message,
-                    })
+                    });
                 }
             }
         }

@@ -119,14 +119,16 @@ acacia-dylib feature \"host-symbol\"\n\
 acacia-ecs feature \"dimension-2d\"\n\
 acacia-runtime feature \"tracing-max-off\"\n";
     validate_feature_tree(exact).unwrap();
-    assert!(validate_feature_tree(
-        &exact.replace("acacia-rhi-metal v0.1.0", "acacia-rhi-wgpu v0.1.0")
-    )
-    .is_err());
-    assert!(validate_feature_tree(
-        &exact.replace("acacia-runtime feature \"native-plugin-embedded\"\n", "")
-    )
-    .is_err());
+    assert!(
+        validate_feature_tree(&exact.replace("acacia-rhi-metal v0.1.0", "acacia-rhi-wgpu v0.1.0"))
+            .is_err()
+    );
+    assert!(
+        validate_feature_tree(
+            &exact.replace("acacia-runtime feature \"native-plugin-embedded\"\n", "")
+        )
+        .is_err()
+    );
     assert!(
         validate_feature_tree(&exact.replace("acacia-dylib feature \"host-symbol\"\n", ""))
             .is_err()
@@ -139,14 +141,18 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(
         validate_feature_tree(&format!("{exact}acacia-runtime feature \"hot-reload\"\n")).is_err()
     );
-    assert!(validate_feature_tree(&format!(
-        "{exact}acacia-runtime feature \"native-plugin-dylib\"\n"
-    ))
-    .is_err());
-    assert!(validate_feature_tree(&format!(
-        "{exact}acacia-app feature \"native-plugin-dylib\"\n"
-    ))
-    .is_err());
+    assert!(
+        validate_feature_tree(&format!(
+            "{exact}acacia-runtime feature \"native-plugin-dylib\"\n"
+        ))
+        .is_err()
+    );
+    assert!(
+        validate_feature_tree(&format!(
+            "{exact}acacia-app feature \"native-plugin-dylib\"\n"
+        ))
+        .is_err()
+    );
     assert!(validate_feature_tree(&format!("{exact}acacia-dylib feature \"loader\"\n")).is_err());
     assert!(
         validate_feature_tree(&format!("{exact}acacia-dylib feature \"hot-reload\"\n")).is_err()
@@ -158,14 +164,18 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(validate_feature_tree(&format!("{exact}acacia-node feature \"authoring\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}ash v0.38.0\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}tokio v1.53.1\n")).is_err());
-    assert!(validate_feature_tree(&format!(
-        "{exact}acacia-runtime feature \"submit-validation\"\n"
-    ))
-    .is_err());
-    assert!(validate_feature_tree(&format!(
-        "{exact}acacia-runtime feature \"async-loading\"\n"
-    ))
-    .is_err());
+    assert!(
+        validate_feature_tree(&format!(
+            "{exact}acacia-runtime feature \"submit-validation\"\n"
+        ))
+        .is_err()
+    );
+    assert!(
+        validate_feature_tree(&format!(
+            "{exact}acacia-runtime feature \"async-loading\"\n"
+        ))
+        .is_err()
+    );
     assert!(
         validate_feature_tree(&format!("{exact}acacia-loader feature \"async-loading\"\n"))
             .is_err()
@@ -189,20 +199,24 @@ acacia-runtime feature \"tracing-max-off\"\n";
 fn generated_profile_must_be_z_with_default_unwind() {
     validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\npanic = \"unwind\"\n")
         .unwrap();
-    assert!(validate_runtime_host_manifest(
-        "[profile.release]\nopt-level = \"s\"\npanic = \"unwind\"\n"
-    )
-    .is_err());
+    assert!(
+        validate_runtime_host_manifest(
+            "[profile.release]\nopt-level = \"s\"\npanic = \"unwind\"\n"
+        )
+        .is_err()
+    );
     assert!(validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\n").is_err());
-    assert!(validate_runtime_host_manifest(
-        "[profile.release]\nopt-level = \"z\"\npanic = \"abort\"\n"
-    )
-    .is_err());
-    assert!(validate_runtime_host_manifest(
-        "[profile.release]\nopt-level = \"z\"\npanic = \"unwind\"\n\
+    assert!(
+        validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\npanic = \"abort\"\n")
+            .is_err()
+    );
+    assert!(
+        validate_runtime_host_manifest(
+            "[profile.release]\nopt-level = \"z\"\npanic = \"unwind\"\n\
          [profile.release.package.acacia-ecs]\nopt-level = 3\n"
-    )
-    .is_err());
+        )
+        .is_err()
+    );
 }
 
 #[test]

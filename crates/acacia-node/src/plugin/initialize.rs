@@ -20,10 +20,10 @@ pub fn validate_node_initialization(
 ) -> Result<(), NodeInitializationError> {
     match dimension {
         NodeDimension::D2 if !cfg!(feature = "dimension-2d") => {
-            return Err(NodeInitializationError::UnavailableDimension(dimension))
+            return Err(NodeInitializationError::UnavailableDimension(dimension));
         }
         NodeDimension::D3 if !cfg!(feature = "dimension-3d") => {
-            return Err(NodeInitializationError::UnavailableDimension(dimension))
+            return Err(NodeInitializationError::UnavailableDimension(dimension));
         }
         _ => {}
     }

@@ -1,6 +1,6 @@
-use std::ffi::c_char;
 #[cfg(not(target_arch = "wasm32"))]
 use std::ffi::CStr;
+use std::ffi::c_char;
 use std::sync::OnceLock;
 
 use acacia_scripting_core::error_buffer::set_last_error;

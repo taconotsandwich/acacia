@@ -25,8 +25,8 @@
 
 #![allow(clippy::too_many_arguments)]
 
-use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
 use super::NavMeshBakeSettings;
+use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
 use crate::area::AREA_NOT_WALKABLE;
 
 mod remap;

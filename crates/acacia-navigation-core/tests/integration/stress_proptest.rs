@@ -411,11 +411,7 @@ fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f3
         }
     }
     let d = dist[goal as usize];
-    if d.is_infinite() {
-        None
-    } else {
-        Some(d)
-    }
+    if d.is_infinite() { None } else { Some(d) }
 }
 
 proptest! {

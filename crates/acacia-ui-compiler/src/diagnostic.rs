@@ -64,7 +64,9 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
-    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
+    #[error(
+        "virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan"
+    )]
     InvalidListLayout,
     #[error("invalid table: {reason}")]
     InvalidTable { reason: String },

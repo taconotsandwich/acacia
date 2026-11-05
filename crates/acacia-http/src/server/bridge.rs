@@ -12,7 +12,7 @@ use crate::route::{ExecutionKind, RouteId, RouteParam, RouteTable};
 use crate::{HttpError, HttpLimits};
 
 use super::response::{service_unavailable_response, validate_response};
-use super::{lock, HttpRequest, HttpResponse, HttpStats, RequestAborted, RequestProbe};
+use super::{HttpRequest, HttpResponse, HttpStats, RequestAborted, RequestProbe, lock};
 
 #[derive(Default)]
 pub(super) struct StatsAtomic {

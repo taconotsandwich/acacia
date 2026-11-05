@@ -35,10 +35,12 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
         .descriptor
         .id
         .to_string();
-    assert!(!saved.nodes[0].components[&descriptor_id]
-        .as_table()
-        .unwrap()
-        .contains_key(crate::COMPONENT_METADATA_TABLE));
+    assert!(
+        !saved.nodes[0].components[&descriptor_id]
+            .as_table()
+            .unwrap()
+            .contains_key(crate::COMPONENT_METADATA_TABLE)
+    );
     let mut loaded = world_with_data();
     crate::load::load_node_file(&mut loaded, &registry, &saved).unwrap();
     for authored in [false, true] {

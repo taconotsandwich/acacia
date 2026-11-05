@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use acacia_fs::{walk_files, SymlinkPolicy, WalkOptions};
+use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files};
 use serde::{Deserialize, Serialize};
 
 /// Manifest tracking C# source file hashes for incremental build detection.

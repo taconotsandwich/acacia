@@ -13,8 +13,8 @@ use acacia_api_desc::DescriptorKey;
 use acacia_core::Asset;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId};
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentError,
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledBindingTarget,
+    CompiledUiDocument, CompiledUiDocumentError,
 };
 
 use crate::compile::{compile_ui_document, compile_ui_source};

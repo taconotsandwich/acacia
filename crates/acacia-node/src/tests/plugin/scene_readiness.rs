@@ -1,7 +1,7 @@
 use crate::{
+    NodeComponentDescriptor, NodeComponentRegistry, NodeFile, NodePlugin,
     canonicalize_node_components, load_node_async, load_node_file_into_world,
-    load_node_file_into_world_with_sources, NodeComponentDescriptor, NodeComponentRegistry,
-    NodeFile, NodePlugin,
+    load_node_file_into_world_with_sources,
 };
 use acacia_app::App;
 use acacia_core::{Asset, AssetId, ComponentTypeId, Resource};
@@ -12,7 +12,7 @@ use acacia_loader::{
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
-use tracing_subscriber::{layer::SubscriberExt, Layer};
+use tracing_subscriber::{Layer, layer::SubscriberExt};
 
 struct SceneData;
 impl Resource for SceneData {}

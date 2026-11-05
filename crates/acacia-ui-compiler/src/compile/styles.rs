@@ -5,7 +5,7 @@ use acacia_ui_core::compiled::{
     CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
 };
 use acacia_ui_style::{
-    parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics, CssDiagnostic,
+    CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics,
 };
 
 use crate::compile::DocumentBuilder;

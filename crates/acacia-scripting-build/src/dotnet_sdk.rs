@@ -305,7 +305,7 @@ fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
     const MOVE_FILE_REPLACE_EXISTING: u32 = 0x1;
     const MOVE_FILE_WRITE_THROUGH: u32 = 0x8;
     #[link(name = "Kernel32")]
-    extern "system" {
+    unsafe extern "system" {
         fn MoveFileExW(existing: *const u16, replacement: *const u16, flags: u32) -> i32;
     }
     let existing = source

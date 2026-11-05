@@ -1,6 +1,6 @@
 use std::fs::OpenOptions;
 
-use super::{write_file_atomically, DotnetSdk, DotnetSdkControl, DotnetSdkError};
+use super::{DotnetSdk, DotnetSdkControl, DotnetSdkError, write_file_atomically};
 
 pub(super) const WASM_TOOLS_MARKER: &str = ".acacia-dotnet-workload-wasm-tools-complete";
 

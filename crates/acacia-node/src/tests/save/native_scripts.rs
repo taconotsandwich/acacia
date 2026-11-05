@@ -1,7 +1,7 @@
 use super::test_support::*;
 use super::*;
 use acacia_binary::{Table, Value};
-use acacia_script_rs::{register_script_components, NativeScriptRegistry};
+use acacia_script_rs::{NativeScriptRegistry, register_script_components};
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
 use alloc::sync::Arc;

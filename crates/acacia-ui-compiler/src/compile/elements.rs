@@ -7,17 +7,17 @@ mod select;
 #[path = "table.rs"]
 mod table;
 use acacia_ui_core::compiled::{
-    writable_text_slot, CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId,
-    CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement,
-    CompiledPackageRequirement, CompiledStringId, CompiledTextSlot,
+    CompiledAttribute, CompiledBindingTarget, CompiledElement, CompiledLocalId, CompiledNode,
+    CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement,
+    CompiledStringId, CompiledTextSlot, writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
 
+use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
 use crate::compile::template::{
-    ITEMS_ATTRIBUTE, ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, TEMPLATE_TAG,
+    ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG,
 };
-use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
 

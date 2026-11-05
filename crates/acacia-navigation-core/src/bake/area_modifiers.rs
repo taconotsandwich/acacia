@@ -1,4 +1,4 @@
-use super::{voxelize::CompactHeightfield, AreaModifierShape, BakeAreaModifier, Vec3};
+use super::{AreaModifierShape, BakeAreaModifier, Vec3, voxelize::CompactHeightfield};
 
 pub(crate) fn apply_area_modifiers(
     compact: &mut CompactHeightfield,

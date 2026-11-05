@@ -187,7 +187,8 @@ pub(super) fn collect_script_tables(
                         strict_reference_graph,
                         format!(
                             "pending script owner {script_name:?} has {} fixed bytes; authoritative layout requires {}",
-                            blob.len(), entry.blob_size
+                            blob.len(),
+                            entry.blob_size
                         ),
                     ));
                 }

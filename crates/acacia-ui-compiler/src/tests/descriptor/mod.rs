@@ -3,10 +3,10 @@
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget};
 use acacia_ui_core::UiAuthoredElementRole;
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget};
 
-use super::{describe_ui_document, UiAttributeRole, UiDocumentDescription, UiElementDescription};
+use super::{UiAttributeRole, UiDocumentDescription, UiElementDescription, describe_ui_document};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::manifest::assemble_authoring_manifest;
 use crate::source::UiSourceRange;
@@ -502,8 +502,10 @@ fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
         ),
     ] {
         let description = describe(&format!("<html><body>{markup}</body></html>"));
-        assert!(element(&description, tag)
-            .bindable()
-            .contains(&(CompiledBindingTarget::Value, expected)));
+        assert!(
+            element(&description, tag)
+                .bindable()
+                .contains(&(CompiledBindingTarget::Value, expected))
+        );
     }
 }

@@ -237,9 +237,11 @@ async fn encoded_operational_routes_cannot_alias_user_routes() {
     assert_eq!(ready.body, b"ready");
     let metrics = raw_request(started.bound_addr, "GET", "/%6detrics", vec![], b"").await;
     assert_eq!(metrics.status, StatusCode::OK.as_u16());
-    assert!(String::from_utf8(metrics.body)
-        .unwrap()
-        .contains("acacia_http_received_requests_total"));
+    assert!(
+        String::from_utf8(metrics.body)
+            .unwrap()
+            .contains("acacia_http_received_requests_total")
+    );
     let encoded_separator =
         raw_request(started.bound_addr, "GET", "/health%2Flive", vec![], b"").await;
     assert_eq!(encoded_separator.status, StatusCode::BAD_REQUEST.as_u16());

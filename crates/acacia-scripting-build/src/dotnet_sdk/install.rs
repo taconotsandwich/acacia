@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::archive;
 use super::download;
 use super::manifest::ResolvedManifest;
-use super::{sync_directory, DotnetSdk, DotnetSdkControl, DotnetSdkError};
+use super::{DotnetSdk, DotnetSdkControl, DotnetSdkError, sync_directory};
 
 const COMPLETION_MARKER: &str = ".acacia-dotnet-sdk-complete";
 static NEXT_TEMP_INSTALL: AtomicU64 = AtomicU64::new(1);

@@ -2,13 +2,13 @@ use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
 
-use super::{fixture_resolved, DotnetSdkError};
+use super::{DotnetSdkError, fixture_resolved};
 use crate::DotnetSdkControl;
 
 fn accept(listener: &TcpListener) -> TcpStream {

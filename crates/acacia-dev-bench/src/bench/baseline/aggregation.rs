@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use super::{
-    cargo_target_dir, read_current_medians, select_medians, BaselineCase, CaseMedian,
-    CriterionMedian,
+    BaselineCase, CaseMedian, CriterionMedian, cargo_target_dir, read_current_medians,
+    select_medians,
 };
 
 #[derive(Debug, PartialEq)]

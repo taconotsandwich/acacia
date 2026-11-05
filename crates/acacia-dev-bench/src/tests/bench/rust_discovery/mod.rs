@@ -35,9 +35,11 @@ fn discovers_single_and_parameterized_cases() {
 #[test]
 fn rejects_direct_or_duplicate_registration() {
     let direct = "fn bench(group: &mut Group) { group.bench_function(\"core.case\", run); }";
-    assert!(discover_cases(&parsed(direct))
-        .unwrap_err()
-        .contains("bypasses"));
+    assert!(
+        discover_cases(&parsed(direct))
+            .unwrap_err()
+            .contains("bypasses")
+    );
 
     let duplicate = r#"
             fn bench(group: &mut Group) {
@@ -45,9 +47,11 @@ fn rejects_direct_or_duplicate_registration() {
                 acacia_benchmark_support::criterion_case!(group, "core.case", run);
             }
         "#;
-    assert!(discover_cases(&parsed(duplicate))
-        .unwrap_err()
-        .contains("more than once"));
+    assert!(
+        discover_cases(&parsed(duplicate))
+            .unwrap_err()
+            .contains("more than once")
+    );
 }
 
 #[test]

@@ -36,7 +36,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     z: i32,
     out_len: *mut u32,
 ) -> *mut u8 {
-    use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
+    use crate::tiled::{NavMeshTile3D, TileCoord, write_tile};
 
     if !out_len.is_null() {
         unsafe { *out_len = 0 };

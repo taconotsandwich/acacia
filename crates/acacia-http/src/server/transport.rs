@@ -1,29 +1,29 @@
 use std::convert::Infallible;
 use std::net::{SocketAddr, TcpListener as StdTcpListener};
 use std::sync::atomic::Ordering;
-use std::sync::{mpsc as std_mpsc, Arc};
+use std::sync::{Arc, mpsc as std_mpsc};
 use std::time::Duration;
 
 use bytes::{Bytes, BytesMut};
 use http::header::{ALLOW, CONTENT_LENGTH};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use http_body_util::BodyExt;
+use hyper::Request;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
-use hyper::Request;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder as ConnectionBuilder;
 use hyper_util::server::graceful::GracefulShutdown;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
-use crate::route::{CanonicalPath, Resolution, RouteParam};
 use crate::HttpError;
+use crate::route::{CanonicalPath, Resolution, RouteParam};
 
 use super::bridge::{HttpRequestDraft, IngressReservation, RunShared, StatsAtomic};
 use super::response::{
-    built_in_response, header_bytes, into_hyper_response, plain_response, reject,
-    service_unavailable_hyper_response, HttpResult,
+    HttpResult, built_in_response, header_bytes, into_hyper_response, plain_response, reject,
+    service_unavailable_hyper_response,
 };
 
 struct ActiveConnectionGuard {

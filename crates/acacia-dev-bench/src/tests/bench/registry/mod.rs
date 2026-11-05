@@ -30,8 +30,8 @@ fn registry_accepts_manifest_defined_set_extensions() {
             1,
         );
     let extended = format!(
-            "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"sample-core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
-        );
+        "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"sample-core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
+    );
     let registry = BenchmarkRegistry::parse(&extended).unwrap();
     assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
     assert_eq!(registry.select("all").unwrap().case_count(), all + 1);
@@ -94,11 +94,13 @@ fn committed_targets_use_the_canonical_sample_contract() {
     for id in gpu_targets {
         assert_eq!(registry.targets[id].capabilities, ["gpu"], "{id}");
     }
-    assert!(registry
-        .targets
-        .iter()
-        .filter(|(id, _)| !gpu_targets.contains(&id.as_str()))
-        .all(|(_, target)| target.capabilities.is_empty()));
+    assert!(
+        registry
+            .targets
+            .iter()
+            .filter(|(id, _)| !gpu_targets.contains(&id.as_str()))
+            .all(|(_, target)| target.capabilities.is_empty())
+    );
 }
 
 #[test]
@@ -108,10 +110,12 @@ fn manual_experiments_require_explicit_classification() {
     for omitted in ["eviction", "eviction_allocations"] {
         let mut registry = BenchmarkRegistry::parse(&text).unwrap();
         let public = registry.select("all").unwrap();
-        assert!(public
-            .targets
-            .iter()
-            .all(|target| target.package.as_deref() != Some("acacia-loader")));
+        assert!(
+            public
+                .targets
+                .iter()
+                .all(|target| target.package.as_deref() != Some("acacia-loader"))
+        );
         registry
             .manual_experiments
             .retain(|experiment| experiment.bench != omitted);

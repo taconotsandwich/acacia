@@ -13,18 +13,18 @@
 //! a compiled document that may not exist.
 
 use acacia_ui_api::{
-    UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation,
-    UiBindingId, UiSelectionMode, SELECTION_MODE_ATTRIBUTE,
+    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest,
+    UiAuthoringObligation, UiBindingId, UiSelectionMode,
 };
 use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget,
 };
-use acacia_ui_core::{authored_element_role, UiAuthoredElementRole};
+use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
-use crate::compile::component::{collect_definitions, ComponentDefinition};
-use crate::compile::{compile_ui_source, LOCAL_ID_ATTRIBUTE};
+use crate::compile::component::{ComponentDefinition, collect_definitions};
+use crate::compile::{LOCAL_ID_ATTRIBUTE, compile_ui_source};
 use crate::diagnostic::UiCompileError;
-use crate::source::{parse_ui_source, UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source};
 
 /// Describe the document authored at `document`.
 ///

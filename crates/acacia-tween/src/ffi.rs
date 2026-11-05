@@ -9,13 +9,13 @@
 //! retention list.
 
 use acacia_core::Entity;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
 use crate::ease::EaseKind;
 use crate::pool::{LoopMode, TweenData, TweenId, TweenPool};
-use crate::property::{write_interpolated_value, TweenProperty};
+use crate::property::{TweenProperty, write_interpolated_value};
 use crate::registry::TweenRegistry;
 
 /// FFI-exposed completion record. Layout matches [`TweenCompletedFfiEntry`]
