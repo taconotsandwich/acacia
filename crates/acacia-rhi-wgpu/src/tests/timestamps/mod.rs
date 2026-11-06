@@ -4,10 +4,10 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterRequest, CommandPacket, DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures,
-    GraphicsRequirements, ObjectHandle, OrderedSubmission, QuerySetDescriptor, QueryType,
-    RhiBackendFactory, RhiDevice, RhiError, SubmissionId, TimestampReadback, TransferCommand,
-    TransferPacket,
+    AdapterRequest, CommandPacket, ComputePassPacket, DeviceClass, DeviceDescriptor,
+    FrameOperation, GraphicsFeatures, GraphicsRequirements, ObjectHandle, OrderedSubmission,
+    QuerySetDescriptor, QueryType, RhiBackendFactory, RhiDevice, RhiError, SubmissionId,
+    TimestampReadback, TimestampWrites, TransferCommand, TransferPacket,
 };
 
 use crate::{
@@ -249,15 +249,9 @@ fn timestamp_device_loss_is_reported_and_releases_pending_resources() {
     assert!(native.timestamp_readbacks.lock().is_empty());
 }
 
+// Pass-boundary writes need only TIMESTAMP_QUERY: Apple GPUs sample counters
+// at stage boundaries alone, so they never offer timestamps inside encoders.
 fn write_timestamps(device: &dyn RhiDevice) -> TimestampReadback {
-    let scratch = device
-        .create_buffer(&acacia_rhi::BufferDescriptor {
-            label: Some("timestamp test workload".into()),
-            size: 4096,
-            usage: acacia_rhi::BufferUsages::COPY_DST,
-            memory: acacia_rhi::MemoryIntent::GpuOnly,
-        })
-        .unwrap();
     let query_set = device
         .create_query_set(&QuerySetDescriptor {
             label: None,
@@ -270,33 +264,18 @@ fn write_timestamps(device: &dyn RhiDevice) -> TimestampReadback {
             label: None,
             packets: vec![CommandPacket {
                 label: None,
-                operations: vec![FrameOperation::Transfer(TransferPacket {
+                operations: vec![FrameOperation::Compute(ComputePassPacket {
                     label: None,
-                    commands: vec![
-                        TransferCommand::WriteTimestamp {
-                            query_set,
-                            query_index: 0,
-                        },
-                        TransferCommand::ClearBuffer {
-                            buffer: scratch,
-                            offset: 0,
-                            size: Some(4096),
-                        },
-                        TransferCommand::WriteTimestamp {
-                            query_set,
-                            query_index: 1,
-                        },
-                        TransferCommand::ClearBuffer {
-                            buffer: scratch,
-                            offset: 0,
-                            size: Some(4096),
-                        },
-                    ],
+                    timestamp_writes: Some(TimestampWrites {
+                        query_set,
+                        beginning_of_pass: Some(0),
+                        end_of_pass: Some(1),
+                    }),
+                    commands: Vec::new(),
                 })],
             }],
         })
         .unwrap();
-    device.destroy(ObjectHandle::Buffer(scratch)).unwrap();
     TimestampReadback {
         query_set,
         range: 0..2,
@@ -307,8 +286,7 @@ fn write_timestamps(device: &dyn RhiDevice) -> TimestampReadback {
 fn timestamp_device() -> Option<Arc<dyn RhiDevice>> {
     let factory = WgpuBackendFactory::new();
     let require_software = required_software_adapter();
-    let required =
-        GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    let required = GraphicsFeatures::TIMESTAMP_QUERY;
     let adapters = block_on(factory.enumerate_adapters(None)).expect("enumerate adapters");
     let Some(index) = adapters.iter().position(|adapter| {
         (adapter.device_class == DeviceClass::Software) == require_software
@@ -320,7 +298,7 @@ fn timestamp_device() -> Option<Arc<dyn RhiDevice>> {
             "hardware"
         };
         assert!(!gpu_is_required(), "{expected} timestamp adapter required");
-        eprintln!("skip: no {expected} adapter with encoder timestamp support");
+        eprintln!("skip: no {expected} adapter with timestamp support");
         return None;
     };
     Some(
