@@ -1,4 +1,5 @@
 use super::*;
+use crate::managed_editor::fixture::MANAGED_TEST_LOCK;
 use acacia_paths::AcaciaPaths;
 
 fn services(fixture: &Fixture, paths: &AcaciaPaths) -> std::rc::Rc<EditorServices> {
@@ -22,6 +23,9 @@ fn restart(placement: bool) {
     let fixture = Fixture::new();
     windows::source(&fixture, "first");
     fixture.build();
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let first = services(&fixture, &paths);
@@ -147,6 +151,9 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     let fixture = Fixture::new();
     windows::source(&fixture, "first");
     fixture.build();
+    let _lock = MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let user = tempfile::tempdir().unwrap();
     let paths = AcaciaPaths::from_root(user.path());
     let location = crate::managed_editor::EditorWindowStateLocation::for_project(

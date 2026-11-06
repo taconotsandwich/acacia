@@ -63,6 +63,9 @@ fn startup_registers_its_project_only_in_the_recents_it_is_given() {
 
 #[test]
 fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
+    let _lock = crate::managed_editor::fixture::MANAGED_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let project = tempfile::tempdir().unwrap();
     let plugin = project.path().join("plugin");
     let script_api = plugin.join("script-api");

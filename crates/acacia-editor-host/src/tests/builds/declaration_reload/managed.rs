@@ -49,7 +49,7 @@ fn assert_command(marker: &Path, id: &str, title: &str) {
 #[test]
 #[ignore = "rebuilds a real C# project through the editor service completion queue"]
 fn managed_rebuild_completion_refreshes_declarations_and_callbacks_without_restart() {
-    let _lock = RELOAD_LOCK
+    let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let markers = tempfile::tempdir().unwrap();

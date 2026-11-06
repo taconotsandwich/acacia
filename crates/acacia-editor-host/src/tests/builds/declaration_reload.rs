@@ -20,12 +20,12 @@ use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
 use std::path::PathBuf;
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
+use crate::managed_editor::fixture::MANAGED_TEST_LOCK;
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::dock::controller::DockState;
 
 const PLUGIN: &str = include_str!("declaration_plugin.rs");
-static RELOAD_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(all(
     feature = "editor-package-acacia-rendering",
@@ -221,7 +221,7 @@ impl Drop for BuildFixtureHost {
 #[test]
 #[ignore = "builds real project Play images and drives editor service build completions"]
 fn project_rebuild_completion_refreshes_declaration_surfaces_without_restart() {
-    let _lock = RELOAD_LOCK
+    let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let project = project();
