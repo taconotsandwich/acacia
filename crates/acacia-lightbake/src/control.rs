@@ -46,6 +46,7 @@ impl BakeControl {
         }
     }
 
+    #[cfg(any(test, feature = "scene"))]
     pub(crate) fn phase(&self, phase: &'static str) -> Self {
         Self {
             phase,
