@@ -20,7 +20,7 @@ test:
     bash -n "$CI_RECIPES/common.sh"
     record 'every shell recipe parses as Bash'
     ci _test-catalog
-    record 'general steps run on any host and are required, fast and dev-support-environment steps run on both dev hosts, target steps keep to their target tier, and each platform tier keeps its gate or probe'
+    record 'the any, host, dev-only-host, web and no-std tiers each hold exactly the steps of their label, any steps are required, fast steps run on both dev hosts, target, macos and linux steps keep to their own tier, qemu steps are in no-std, and each platform tier keeps its gate'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
     ci _test-evidence
@@ -129,8 +129,8 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
-    check jq -e '.tiers == ["general","dev-support-environment"]' <<<"$spec"
-    record 'a submission without a tier selects general and dev-support-environment'
+    check jq -e '.tiers == ["host"]' <<<"$spec"
+    record 'a submission without a tier selects host'
     check jq -e '.cpus == 4 and .memory_mib == 4096' <<<"$spec"
     record 'a submission without a budget asks for 4 CPUs and 4 GiB'
     settings=$(jq -r '.recipes.up.body[] | map(strings) | join("")' "$temporary/recipes.json" | sed -n "s/^ *settings='\(.*\)'$/\1/p")

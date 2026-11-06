@@ -66,7 +66,10 @@ pub enum EnvValue {
 // The gates .config/just/run-steps accepts.
 const HOSTS: &[&str] = &[
     "any",
-    "dev-support-environment",
+    "per-host",
+    "dev-only-host",
+    "web",
+    "no-std",
     "macos",
     "macos-aarch64",
     "linux",
@@ -105,12 +108,12 @@ impl CatalogStep {
     }
 
     /// The environment its evidence needs: a graphical session its probe
-    /// asks for, else its host, headless when that is `any`.
+    /// asks for, else its host, headless when that is `any` or `per-host`.
     pub fn required_environment(&self) -> &'static str {
         match (self.probe.as_deref(), self.host.as_str()) {
             (Some("linux-kde-gui"), _) => "linux-kde-gui",
             (Some("macos-gui"), _) => "macos-gui",
-            (_, "any") => "headless",
+            (_, "any" | "per-host") => "headless",
             (_, host) => HOSTS
                 .iter()
                 .copied()

@@ -59,7 +59,7 @@ fn formal_projection_rejects_catalog_environment_relabeling() {
     .unwrap_err();
     assert!(
         error.contains(
-            "step `fast.dev-tests` requires environment `dev-support-environment`, but evidence `formal.fast.dev-tests` declares `macos`"
+            "step `fast.dev-tests` requires environment `dev-only-host`, but evidence `formal.fast.dev-tests` declares `macos`"
         ),
         "{error}"
     );

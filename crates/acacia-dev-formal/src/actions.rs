@@ -76,7 +76,15 @@ pub(crate) const ACTIONS: ActionCatalog = ActionCatalog::new(catalog::GROUPS);
 const COVERED_MEANING: &str = "reviewed evidence binding; not scenario-level semantic proof";
 
 /// The tiers that gather other tiers' steps.
-const AGGREGATE_TIERS: &[&str] = &["general", "dev-support-environment", "host"];
+const AGGREGATE_TIERS: &[&str] = &[
+    "any",
+    "dev-only-host",
+    "host",
+    "macos",
+    "linux",
+    "web",
+    "no-std",
+];
 
 const fn action(
     id: &'static str,

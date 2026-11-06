@@ -10,6 +10,8 @@ pub(crate) use crate::test_support::{
 mod bin_uplift;
 #[path = "browser.rs"]
 mod browser;
+#[path = "host_labels.rs"]
+mod host_labels;
 #[path = "resources.rs"]
 mod resources;
 
@@ -337,7 +339,12 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
 fn a_step_needs_its_probe_session_else_its_host() {
     let mut step = catalog_step("fixture.step", None, &["cargo", "test"]);
     assert_eq!(step.required_environment(), "headless");
-    for host in HOSTS.iter().filter(|host| **host != "any") {
+    step.host = "per-host".to_owned();
+    assert_eq!(step.required_environment(), "headless");
+    for host in HOSTS
+        .iter()
+        .filter(|host| !matches!(**host, "any" | "per-host"))
+    {
         step.host = (*host).to_owned();
         assert_eq!(step.required_environment(), *host);
     }

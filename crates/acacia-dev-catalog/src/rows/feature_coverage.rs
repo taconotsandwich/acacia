@@ -36,11 +36,12 @@ pub fn feature_row(package: &str, check: Check) -> Row {
         "{package} {target} {} feature coverage",
         check.mode
     ));
-    // The Windows rows run on Windows, in the windows target tier only.
+    // Each row runs in the tier of its host: the bare rows check the pinned
+    // aarch64-unknown-none target, the no-std platform.
     let (host, tiers): (_, &'static [&'static str]) = match check.target {
-        Target::Linux => (Host::LinuxX86_64, &["host"]),
-        Target::Macos => (Host::MacOsAarch64, &["host"]),
-        Target::Bare => (Host::Any, &["host"]),
+        Target::Linux => (Host::LinuxX86_64, &["linux"]),
+        Target::Macos => (Host::MacOsAarch64, &["macos"]),
+        Target::Bare => (Host::NoStd, &["no-std"]),
         Target::Windows => (Host::Windows, &["windows"]),
     };
     Row {

@@ -404,6 +404,9 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
         ("gates.linux", "gates.macos", "macos")
     };
     assert_step(&output, here, "passed", "");
+    assert_step(&output, "gates.per-host", "passed", "");
+    assert_step(&output, "gates.web", "passed", "");
+    assert_step(&output, "gates.no-std", "passed", "");
     let ran = ran(&output);
     assert!(
         !ran.iter().any(|id| id == elsewhere || id == "gates.both"),
@@ -411,7 +414,7 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     );
     assert!(
         stdout(&output).ends_with(
-            "run-steps: 2 passed, 1 failed, 0 timed out, 1 unavailable, 0 not run, \
+            "run-steps: 5 passed, 1 failed, 0 timed out, 1 unavailable, 0 not run, \
              2 left out for other hosts\n"
         ),
         "{}",
