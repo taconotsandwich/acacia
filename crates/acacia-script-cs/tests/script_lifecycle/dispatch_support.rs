@@ -78,6 +78,19 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::transform3d::acacia_entity_get_global_transform_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
     );
+    // A 2D node's reparent keeps its world pose by writing it back as a local pose.
+    #[cfg(feature = "dimension-2d")]
+    {
+        type FfiTransform2D = acacia_script_cs::types::FfiTransform2D;
+        std::hint::black_box(
+            acacia_script_cs::ffi::transform_2d::acacia_entity_get_global_transform_2d
+                as unsafe extern "C" fn(FfiEntity, *mut FfiTransform2D) -> StatusCode,
+        );
+        std::hint::black_box(
+            acacia_script_cs::ffi::transform_2d::acacia_entity_set_transform_2d
+                as unsafe extern "C" fn(FfiEntity, *const FfiTransform2D) -> StatusCode,
+        );
+    }
     std::hint::black_box(
         acacia_script_cs::ffi::hierarchy::acacia_entity_set_parent
             as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
