@@ -205,7 +205,11 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
     assert!(linkcheck.contains("acacia_host_init(core::ptr::null(), 0, core::ptr::null())"));
     assert!(linkcheck.contains("acacia_host_tick(0)"));
     assert!(linkcheck.contains("acacia_host_shutdown()"));
-    assert!(!linkcheck.replace("#[unsafe(no_mangle)]", "").contains("unsafe"));
+    assert!(
+        !linkcheck
+            .replace("#[unsafe(no_mangle)]", "")
+            .contains("unsafe")
+    );
 }
 
 #[test]
