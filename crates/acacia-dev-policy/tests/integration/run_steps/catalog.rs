@@ -10,7 +10,7 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_eq!(
         stdout(&output),
         "adapter 4\nall 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\ngap 1\n\
-         gap-optional 1\ngates 6\njobs 3\nkeep 2\nlock 4\nprobes 4\nrows 2\nsignal 2\nslow 1\n\
+         gap-optional 1\ngates 7\njobs 3\nkeep 2\nlock 4\nprobes 4\nrows 2\nsignal 2\nslow 1\n\
          stubborn 2\nunlimited 1\n"
     );
 }

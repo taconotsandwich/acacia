@@ -144,6 +144,11 @@ gates-linux:
 [metadata("id=gates.macos", "timeout=30", "host=macos")]
 gates-macos:
 
+# Runs anywhere, with a result that depends on the host
+[group("gates")]
+[metadata("id=gates.per-host", "timeout=30", "host=per-host")]
+gates-per-host:
+
 # Finds its widget
 [group("gates")]
 [metadata("id=gates.ready", "timeout=30", "host=any", "probe=ready")]

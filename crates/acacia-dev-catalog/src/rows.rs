@@ -127,7 +127,7 @@ impl Host {
     /// `android` gate depends on a device, not the host, so no host admits it.
     pub fn admits(self, gate: &str) -> bool {
         match gate {
-            "any" => true,
+            "any" | "per-host" => true,
             "dev-only-host" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
             "linux" | "linux-x86_64" => self == Self::LinuxX86_64,

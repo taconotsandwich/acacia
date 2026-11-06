@@ -14,7 +14,8 @@
 # A step is a public recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
 # of 0 waits without a deadline; INT and TERM still stop the step. Its host
-# gates say where it runs, and every one must hold: any, dev-only-host
+# gates say where it runs, and every one must hold: any, per-host (both hold
+# everywhere; a per-host step's result depends on the host), dev-only-host
 # (macos-aarch64 or linux-x86_64), macos, macos-aarch64, linux, linux-aarch64,
 # linux-x86_64, windows, android (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set) or
 # ios (macOS). Its [group("<tier>")] attributes are its tiers and its doc
@@ -45,8 +46,8 @@
 set -uo pipefail
 
 IFS= read -r -d '' jq_defs <<'JQ' || true
-def gates: ["any", "dev-only-host", "macos", "macos-aarch64", "linux", "linux-aarch64", "linux-x86_64", "windows",
-  "android", "ios"];
+def gates: ["any", "per-host", "dev-only-host", "macos", "macos-aarch64", "linux", "linux-aarch64", "linux-x86_64",
+  "windows", "android", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
@@ -284,7 +285,7 @@ host_os=$(uname -s)
 host_arch=$(uname -m)
 gate_holds() {
     case "$1" in
-    any) ;;
+    any | per-host) ;;
     macos | ios) [ "$host_os" = Darwin ] ;;
     macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
     linux) [ "$host_os" = Linux ] ;;
