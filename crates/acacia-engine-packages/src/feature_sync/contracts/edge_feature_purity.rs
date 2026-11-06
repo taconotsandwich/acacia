@@ -149,9 +149,9 @@ const GAME_LINKABLE_ROOTS: &[&str] = &["acacia-runtime", "acacia"];
 ///
 /// Build-dependency edges are exempt: the walk reads only `[dependencies]` and
 /// `[target.*.dependencies]`, never `[build-dependencies]`. The workspace pins
-/// `resolver = "2"`, under which cargo resolves the build graph's features
-/// independently of the target graph, so a build tool's features cannot unify
-/// into the shipped game. [`verify_build_dependency_isolation`] re-checks that
+/// `resolver = "3"`, under which, as under "2", cargo resolves the build
+/// graph's features independently of the target graph, so a build tool's
+/// features cannot unify into the shipped game. [`verify_build_dependency_isolation`] re-checks that
 /// pin so the exemption cannot silently rot. Dev-dependencies are likewise
 /// invisible (the reader never returns them, and they never propagate) — which
 /// is exactly why moving the incident edge into dev-dependencies fixed it.
@@ -169,10 +169,11 @@ pub(crate) fn edge_feature_purity_contract_report(
     })
 }
 
-/// Re-checks the `resolver = "2"` assumption the build-dependency exemption
-/// rests on. Under resolver 1 a build dependency's features unify into the
-/// normal graph, so a build tool enabling `authoring` would leak into the game
-/// and the exemption would be unsound; a downgrade must fail this contract.
+/// Re-checks the resolver assumption the build-dependency exemption rests on:
+/// resolver 2 or 3, which share the same feature resolution. Under resolver 1
+/// a build dependency's features unify into the normal graph, so a build tool
+/// enabling `authoring` would leak into the game and the exemption would be
+/// unsound; a downgrade must fail this contract.
 fn verify_build_dependency_isolation(
     root: &Path,
     mismatches: &mut Vec<String>,
@@ -186,9 +187,9 @@ fn verify_build_dependency_isolation(
         .get("workspace")
         .and_then(|workspace| workspace.get("resolver"))
         .and_then(toml::Value::as_str);
-    if resolver != Some("2") {
+    if !matches!(resolver, Some("2" | "3")) {
         mismatches.push(format!(
-            "workspace root {} must declare resolver = \"2\" so build-dependency features stay out of the game graph; found {resolver:?}",
+            "workspace root {} must declare resolver = \"2\" or \"3\" so build-dependency features stay out of the game graph; found {resolver:?}",
             manifest_path.display()
         ));
     }
