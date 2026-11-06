@@ -108,39 +108,51 @@ fn session_replay_rejects_format_mismatches() {
     assert!(format_log.to_json_lines().is_err());
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    assert!(replay_session_log(
-        &host,
-        &mut session,
-        &format_log,
-        &SessionReplayOptions::default()
-    )
-    .unwrap_err()
-    .contains("unsupported session replay log format"));
+    assert!(
+        replay_session_log(
+            &host,
+            &mut session,
+            &format_log,
+            &SessionReplayOptions::default()
+        )
+        .unwrap_err()
+        .contains("unsupported session replay log format")
+    );
 }
 
 #[test]
 fn session_replay_rejects_corrupt_or_truncated_logs() {
-    assert!(SessionReplayLog::from_json_lines("")
-        .unwrap_err()
-        .contains("empty"));
-    assert!(SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
-        .unwrap_err()
-        .contains("invalid session replay header JSON"));
-    assert!(SessionReplayLog::from_json_lines("not json")
-        .unwrap_err()
-        .contains("invalid session replay header JSON"));
-    assert!(SessionReplayLog::from_json_lines(
-        r#"{"type":"header","formatVersion":1}
+    assert!(
+        SessionReplayLog::from_json_lines("")
+            .unwrap_err()
+            .contains("empty")
+    );
+    assert!(
+        SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
+            .unwrap_err()
+            .contains("invalid session replay header JSON")
+    );
+    assert!(
+        SessionReplayLog::from_json_lines("not json")
+            .unwrap_err()
+            .contains("invalid session replay header JSON")
+    );
+    assert!(
+        SessionReplayLog::from_json_lines(
+            r#"{"type":"header","formatVersion":1}
 {"type":"entry","step":0,"request":"{}"}"#
-    )
-    .unwrap_err()
-    .contains("missing field `response`"));
-    assert!(SessionReplayLog::from_json_lines(
-        r#"{"type":"header","formatVersion":1}
+        )
+        .unwrap_err()
+        .contains("missing field `response`")
+    );
+    assert!(
+        SessionReplayLog::from_json_lines(
+            r#"{"type":"header","formatVersion":1}
 {"type":"footer"}"#
-    )
-    .unwrap_err()
-    .contains("invalid session replay entry JSON"));
+        )
+        .unwrap_err()
+        .contains("invalid session replay entry JSON")
+    );
 }
 
 #[test]

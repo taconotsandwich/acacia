@@ -8,10 +8,10 @@ use super::paths::{
     write_project_file_atomically,
 };
 use super::{
+    ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
     asset_entries_from_store, begin_journaled_asset_write, committed_generation,
     import_project_file, load_asset_registry, normalize_asset_stem, resolve_asset_source_file,
-    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
-    ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE,
 };
 
 #[path = "animation/view.rs"]

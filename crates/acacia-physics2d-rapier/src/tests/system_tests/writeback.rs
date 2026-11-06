@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use acacia_physics2d::components::{PrevGlobalTransform2D, Rigidbody2D};
 use acacia_physics2d::systems::writeback::{
-    collect_writeback_data_into, PhysicsWritebackScratch2D,
+    PhysicsWritebackScratch2D, collect_writeback_data_into,
 };
 use acacia_physics2d::{PhysicsBackend2D, PhysicsWorlds2D};
 

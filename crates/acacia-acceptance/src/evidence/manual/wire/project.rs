@@ -1,22 +1,22 @@
 use std::path::PathBuf;
 
-use crate::evidence::ObservationId;
 use crate::ScenarioReviewStatus;
+use crate::evidence::ObservationId;
 
 use super::{
+    ManualWireDocument, WireManualJudgment,
     validate::{
         decoded_artifact, decoded_fixture, decoded_run, parsed_controls, parsed_execution,
         parsed_target,
     },
-    ManualWireDocument, WireManualJudgment,
 };
 use crate::evidence::manual::{
+    ManualJudgment, ManualReviewerIdentityBasis,
     projection::{
         ManualQualificationAuthority, ManualQualificationCounts, ManualQualificationFixture,
         ManualQualificationFixtureFile, ManualQualificationMetadata, ManualQualificationProjection,
         ManualQualificationReview, ManualQualificationScenario, ManualQualificationSubject,
     },
-    ManualJudgment, ManualReviewerIdentityBasis,
 };
 
 pub(super) fn semantic_projection(

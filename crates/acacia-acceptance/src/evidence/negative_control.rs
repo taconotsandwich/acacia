@@ -5,14 +5,14 @@ use acacia_validation::{
     MutationSource, NegativeControlId, OracleId,
 };
 
-use crate::{contract::ScenarioEvidenceAuthority, ScenarioExecutionId};
+use crate::{ScenarioExecutionId, contract::ScenarioEvidenceAuthority};
 
 use super::{
+    ScenarioArtifactSet,
     observation::{
         ObservationContract, ObservationId, ObservationSetError, ObservationValue,
         ObservationVerdict, ObservedObservation, TypedObservation, TypedObservationSet,
     },
-    ScenarioArtifactSet,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

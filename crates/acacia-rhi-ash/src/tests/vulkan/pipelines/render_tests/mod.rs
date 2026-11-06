@@ -1,12 +1,11 @@
 use acacia_rhi::{
-    validation::ValidationResolver, BufferBindingType, ColorTargetState, ColorWrites,
-    FragmentState, GraphicsFeatures, ObjectHandle, PrimitiveTopology, RenderPipelineDescriptor,
-    RhiDevice, RhiError, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, TextureFormat,
-    VertexState,
+    BufferBindingType, ColorTargetState, ColorWrites, FragmentState, GraphicsFeatures,
+    ObjectHandle, PrimitiveTopology, RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry,
+    ShaderEntryPointId, ShaderStage, TextureFormat, VertexState, validation::ValidationResolver,
 };
 
-use crate::vulkan::live_device::live_adapter;
 use crate::VulkanEntryPointExtension;
+use crate::vulkan::live_device::live_adapter;
 
 use super::super::render_pipeline_validation::validate_render_shader_interfaces_for_test;
 use super::super::{
@@ -127,16 +126,18 @@ fn render_interfaces_link_locations_and_color_outputs() {
     .unwrap();
 
     fragment.interface.inputs[0].ty.scalar = crate::vulkan::shader_interfaces::ShaderScalar::U32;
-    assert!(validate_render_shader_interfaces_for_test(
-        &descriptor,
-        &vertex,
-        Some(&fragment),
-        &render_limits(),
-        0,
-        true,
-        true,
-    )
-    .is_err());
+    assert!(
+        validate_render_shader_interfaces_for_test(
+            &descriptor,
+            &vertex,
+            Some(&fragment),
+            &render_limits(),
+            0,
+            true,
+            true,
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -154,16 +155,18 @@ fn fragment_color_format_must_match_the_output_class() {
         ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
     });
 
-    assert!(validate_render_shader_interfaces_for_test(
-        &descriptor,
-        &vertex,
-        Some(&fragment),
-        &render_limits(),
-        0,
-        true,
-        true,
-    )
-    .is_err());
+    assert!(
+        validate_render_shader_interfaces_for_test(
+            &descriptor,
+            &vertex,
+            Some(&fragment),
+            &render_limits(),
+            0,
+            true,
+            true,
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -173,27 +176,31 @@ fn point_lists_require_reflected_point_size() {
     let mut vertex = render_entry(ShaderStage::Vertex, 1, "vs");
     descriptor.fragment = None;
 
-    assert!(validate_render_shader_interfaces_for_test(
-        &descriptor,
-        &vertex,
-        None,
-        &render_limits(),
-        0,
-        true,
-        true,
-    )
-    .is_err());
+    assert!(
+        validate_render_shader_interfaces_for_test(
+            &descriptor,
+            &vertex,
+            None,
+            &render_limits(),
+            0,
+            true,
+            true,
+        )
+        .is_err()
+    );
     vertex.interface.writes_point_size = true;
-    assert!(validate_render_shader_interfaces_for_test(
-        &descriptor,
-        &vertex,
-        None,
-        &render_limits(),
-        0,
-        true,
-        true,
-    )
-    .is_ok());
+    assert!(
+        validate_render_shader_interfaces_for_test(
+            &descriptor,
+            &vertex,
+            None,
+            &render_limits(),
+            0,
+            true,
+            true,
+        )
+        .is_ok()
+    );
 }
 
 #[test]

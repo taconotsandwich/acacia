@@ -251,13 +251,14 @@ pub(super) async fn drive_connection(
                     }
                 }
                 ChannelKind::ReliableUnordered => match writer_conn.open_uni().await {
-                    Ok(mut s) => {
-                        if let Err(e) = write_framed(&mut s, &payload).await {
+                    Ok(mut s) => match write_framed(&mut s, &payload).await {
+                        Err(e) => {
                             tracing::warn!("uni write failed: {e}");
-                        } else {
+                        }
+                        _ => {
                             let _ = s.finish();
                         }
-                    }
+                    },
                     Err(e) => tracing::warn!("open_uni failed: {e}"),
                 },
                 ChannelKind::Unreliable => {

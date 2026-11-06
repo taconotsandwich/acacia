@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use acacia_ui_layout::LayoutResult;
 use acacia_ui_style::{Display, Position, TextAlign, TextOverflow};
 use acacia_ui_text::{
-    decoration, prepare_inline_fragments, BreakPolicy, FontSystem, InlineFragment,
-    InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph, ShapedLine, ShapedText,
-    ShapingSpan, TextShaper,
+    BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow,
+    PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper, decoration,
+    prepare_inline_fragments,
 };
 
 use crate::mounted::MountedUiInstance;

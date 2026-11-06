@@ -9,14 +9,19 @@ thread_local! {
 }
 
 unsafe extern "C" fn register(name: *const u8, len: i32, path: *const u8, path_len: i32) {
-    let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
-    let path = core::str::from_utf8(core::slice::from_raw_parts(path, path_len as usize)).unwrap();
-    REGISTRATIONS.with_borrow_mut(|log| log.push((name.into(), path.into())));
+    unsafe {
+        let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
+        let path =
+            core::str::from_utf8(core::slice::from_raw_parts(path, path_len as usize)).unwrap();
+        REGISTRATIONS.with_borrow_mut(|log| log.push((name.into(), path.into())));
+    }
 }
 
 unsafe extern "C" fn unregister(name: *const u8, len: i32) {
-    let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
-    REMOVALS.with_borrow_mut(|log| log.push(name.into()));
+    unsafe {
+        let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
+        REMOVALS.with_borrow_mut(|log| log.push(name.into()));
+    }
 }
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {
@@ -35,7 +40,7 @@ fn fixture() -> (tempfile::TempDir, PathBuf) {
             "{source}\n{}",
             r#"
 static VALUE: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fixture_exchange(value: i32) -> i32 {
     VALUE.swap(value, core::sync::atomic::Ordering::Relaxed)
 }

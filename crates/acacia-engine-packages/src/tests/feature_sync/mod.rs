@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::cargo_manifest::{read_target_feature_names, CargoDependencyInfo, CargoManifestInfo};
+use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo, read_target_feature_names};
 use super::contracts::{
-    activated_crate_target, activated_engine_dependencies, crate_ownership_map,
+    CrateActivation, activated_crate_target, activated_engine_dependencies, crate_ownership_map,
     crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
-    package_dependency_closure_for_context, package_features_for_context, CrateActivation,
+    package_dependency_closure_for_context, package_features_for_context,
 };
 use super::*;
 use crate::{
@@ -243,14 +243,16 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
         )]),
         build_dependencies: BTreeMap::new(),
     };
-    assert!(activated_engine_dependencies(
-        &fixed_tilemap,
-        &package_ids,
-        CrateActivation::Full {
-            default_features: true,
-        },
-    )
-    .is_empty());
+    assert!(
+        activated_engine_dependencies(
+            &fixed_tilemap,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        )
+        .is_empty()
+    );
     let forwarded = activated_engine_dependencies(
         &fixed_tilemap,
         &package_ids,
@@ -284,22 +286,26 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
         )]),
         build_dependencies: BTreeMap::new(),
     };
-    assert!(activated_engine_dependencies(
-        &default_gated_vfx,
-        &package_ids,
-        CrateActivation::Full {
-            default_features: true,
-        },
-    )
-    .contains("acacia-physics2d"));
-    assert!(activated_engine_dependencies(
-        &default_gated_vfx,
-        &package_ids,
-        CrateActivation::Full {
-            default_features: false,
-        },
-    )
-    .is_empty());
+    assert!(
+        activated_engine_dependencies(
+            &default_gated_vfx,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        )
+        .contains("acacia-physics2d")
+    );
+    assert!(
+        activated_engine_dependencies(
+            &default_gated_vfx,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: false,
+            },
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -358,9 +364,9 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
     let mut physics3d_allowed = package_dependency_closure("acacia-physics3d");
     physics3d_allowed.insert("acacia-physics3d");
     assert!(
-            engine_dependency_reachable("acacia-physics3d", &physics3d_allowed, &owners),
-            "the acacia-physics3d package owns the acacia-physics3d crate directly, so the forward is reachable"
-        );
+        engine_dependency_reachable("acacia-physics3d", &physics3d_allowed, &owners),
+        "the acacia-physics3d package owns the acacia-physics3d crate directly, so the forward is reachable"
+    );
 
     // (b) Declared under a package whose closure does not reach the sole
     // owner (acacia-physics3d) must be flagged.
@@ -589,10 +595,11 @@ fn editor_build_plan_resolves_catalog_package_selection() {
     assert!(plan.packages.contains("acacia-ui"));
     assert!(plan.packages.contains("acacia-rendering"));
     assert!(!plan.packages.contains("acacia-rendering2d"));
-    assert!(plan
-        .manifest
-        .managed_defines
-        .contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+    assert!(
+        plan.manifest
+            .managed_defines
+            .contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI")
+    );
 }
 
 include!("tests_facade.rs");

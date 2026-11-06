@@ -9,11 +9,11 @@ use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{self, TextureFormat};
 use acacia_gpu::{BindGroupStore, Color, GpuDevice, GpuError};
 use acacia_mesh::SurfaceVertex;
+use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
-use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
 use crate::camera_uniforms::CameraUniformBuffer;

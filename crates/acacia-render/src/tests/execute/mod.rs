@@ -338,8 +338,8 @@ fn two_pass_chain_executes_in_order() {
         },
     );
 
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     let sequence = Arc::new(AtomicU32::new(0));
 
@@ -508,8 +508,8 @@ fn orphan_pass_callback_never_invoked() {
         },
     );
 
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     let dead_called = Arc::new(AtomicBool::new(false));
 

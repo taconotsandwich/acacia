@@ -30,9 +30,11 @@ fn stale_selection_or_document_cannot_redirect_a_field_commit() {
     assert_eq!(first.snapshot().nodes, before);
     let mut second = session("/tmp/inspector-b");
     let before = second.snapshot().nodes;
-    assert!(!second
-        .edit_inspector_field(&stamp, InspectorFieldEdit::Value("9, 8, 7"))
-        .is_success());
+    assert!(
+        !second
+            .edit_inspector_field(&stamp, InspectorFieldEdit::Value("9, 8, 7"))
+            .is_success()
+    );
     assert_eq!(second.snapshot().nodes, before);
 }
 
@@ -40,28 +42,34 @@ fn stale_selection_or_document_cannot_redirect_a_field_commit() {
 fn channels_use_current_values_and_stale_edits_cannot_overwrite_a_new_value() {
     let mut session = session("/tmp/inspector-channels");
     let stale = position_stamp(&session);
-    assert!(session
-        .set_node_transform_field("a", "position", "4, 5, 6")
-        .is_success());
-    assert!(!session
-        .edit_inspector_field(
-            &stale,
-            InspectorFieldEdit::Channel {
-                index: 0,
-                value: "9"
-            }
-        )
-        .is_success());
+    assert!(
+        session
+            .set_node_transform_field("a", "position", "4, 5, 6")
+            .is_success()
+    );
+    assert!(
+        !session
+            .edit_inspector_field(
+                &stale,
+                InspectorFieldEdit::Channel {
+                    index: 0,
+                    value: "9"
+                }
+            )
+            .is_success()
+    );
     let stamp = position_stamp(&session);
-    assert!(session
-        .edit_inspector_field(
-            &stamp,
-            InspectorFieldEdit::Channel {
-                index: 2,
-                value: "10"
-            }
-        )
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(
+                &stamp,
+                InspectorFieldEdit::Channel {
+                    index: 2,
+                    value: "10"
+                }
+            )
+            .is_success()
+    );
     let position = |session: &EditorSession| {
         session
             .snapshot()
@@ -84,9 +92,11 @@ fn locked_inspector_commits_to_its_displayed_target() {
     session.set_inspector_locked(true);
     let stamp = position_stamp(&session);
     session.select_node("b");
-    assert!(session
-        .edit_inspector_field(&stamp, InspectorFieldEdit::Value("3, 2, 1"))
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(&stamp, InspectorFieldEdit::Value("3, 2, 1"))
+            .is_success()
+    );
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, "b");
     assert_eq!(
@@ -124,12 +134,16 @@ fn header_rename_rejects_stale_names_and_keeps_locked_node_identity() {
     let original = panel(&session).target.stamp;
     session.set_inspector_locked(true);
     session.select_node("b");
-    assert!(session
-        .rename_inspector_target(&original, "Renamed")
-        .is_success());
-    assert!(!session
-        .rename_inspector_target(&original, "Stale")
-        .is_success());
+    assert!(
+        session
+            .rename_inspector_target(&original, "Renamed")
+            .is_success()
+    );
+    assert!(
+        !session
+            .rename_inspector_target(&original, "Stale")
+            .is_success()
+    );
     let snapshot = session.snapshot();
     assert_eq!(
         snapshot
@@ -183,17 +197,23 @@ fn locked_asset_metadata_and_commits_follow_the_inspector() {
     let stamp = panel(&session).target.stamp;
     session.select_asset(&second);
     assert_eq!(panel(&session).target.asset_path, "assets/first.txt");
-    assert!(session
-        .set_inspector_asset_labels(&stamp, " locked, item, locked ")
-        .is_success());
-    assert!(!session
-        .set_inspector_asset_labels(&stamp, "stale")
-        .is_success());
+    assert!(
+        session
+            .set_inspector_asset_labels(&stamp, " locked, item, locked ")
+            .is_success()
+    );
+    assert!(
+        !session
+            .set_inspector_asset_labels(&stamp, "stale")
+            .is_success()
+    );
     assert_eq!(panel(&session).target.asset_labels, "item, locked");
     let stamp = panel(&session).target.stamp;
-    assert!(session
-        .rename_inspector_target(&stamp, "renamed.txt")
-        .is_success());
+    assert!(
+        session
+            .rename_inspector_target(&stamp, "renamed.txt")
+            .is_success()
+    );
     assert!(root.join("assets/renamed.txt").is_file());
     assert!(!root.join("assets/first.txt").exists());
     assert_eq!(
@@ -216,9 +236,11 @@ fn node_action_uses_locked_target_and_is_undoable() {
     session.set_inspector_locked(true);
     let stamp = panel(&session).target.stamp;
     session.select_node("b");
-    assert!(session
-        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
-        .is_success());
+    assert!(
+        session
+            .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+            .is_success()
+    );
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_node_id, "b");
     assert!(
@@ -247,18 +269,22 @@ fn node_action_rejects_stale_selection_and_project_without_creating_history() {
     let stamp = panel(&first).target.stamp;
     first.select_node("b");
     let before = first.snapshot();
-    assert!(!first
-        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
-        .is_success());
+    assert!(
+        !first
+            .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+            .is_success()
+    );
     assert!(first.snapshot().nodes.iter().all(|node| node.active));
     assert_eq!(first.snapshot().undo_label, before.undo_label);
     first.undo();
     assert_eq!(first.snapshot().selected_node_id, "a");
     let mut second = session("/tmp/inspector-action-second");
     let before = second.snapshot();
-    assert!(!second
-        .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
-        .is_success());
+    assert!(
+        !second
+            .act_on_inspector_node(&stamp, InspectorNodeAction::SetActive(false))
+            .is_success()
+    );
     assert!(second.snapshot().nodes.iter().all(|node| node.active));
     assert_eq!(second.snapshot().can_undo, before.can_undo);
     assert_eq!(second.snapshot().undo_label, before.undo_label);

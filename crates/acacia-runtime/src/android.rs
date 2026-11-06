@@ -71,7 +71,10 @@ pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
     );
 
     let data_dir = base.join("data");
-    std::env::set_var("ACACIA_DATA_DIR", &data_dir);
+    // SAFETY: android_main calls this before build_app starts this activity's
+    // engine threads. Threads an earlier activity left in the same process are
+    // not ruled out here.
+    unsafe { std::env::set_var("ACACIA_DATA_DIR", &data_dir) };
     Some(data_dir)
 }
 
@@ -98,5 +101,7 @@ pub fn prepare_temp_dir(android_app: &AndroidApp) {
         );
         return;
     }
-    std::env::set_var("TMPDIR", &dir);
+    // SAFETY: only the first activity in a process gets here, and android_main
+    // calls this before build_app starts any engine thread.
+    unsafe { std::env::set_var("TMPDIR", &dir) };
 }

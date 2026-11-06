@@ -158,7 +158,7 @@ pub(in crate::host) fn node_transform_2d(
             return EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 "worldSpace must be a bool".to_string(),
-            )
+            );
         }
     };
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -246,7 +246,7 @@ pub(in crate::host) fn node_transform_3d(
             return EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 "worldSpace must be a bool".to_string(),
-            )
+            );
         }
     };
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]

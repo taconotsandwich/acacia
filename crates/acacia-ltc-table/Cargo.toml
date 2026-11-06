@@ -1,0 +1,10 @@
+[package]
+name = "acacia-ltc-table"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
+half.workspace = true
+sha2.workspace = true

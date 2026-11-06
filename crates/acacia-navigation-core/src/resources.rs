@@ -9,7 +9,7 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::agent_type::AgentType;
-use crate::area::{NavMeshArea, MAX_AREAS};
+use crate::area::{MAX_AREAS, NavMeshArea};
 use crate::bake::carve::carve_navmesh;
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;

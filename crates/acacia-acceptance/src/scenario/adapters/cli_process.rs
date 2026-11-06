@@ -8,19 +8,19 @@ use std::{
 };
 
 use super::{
-    cargo_process::{outer_owner::RetainedOuterProcessOwner, RetainedRustToolchain},
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources,
+    cargo_process::{RetainedRustToolchain, outer_owner::RetainedOuterProcessOwner},
     platform_build::environment::{
         prepare_command_environment_with_verifier_token, set_controlled_command_path,
     },
     process_boundary::validate_cli_process_installation,
-    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
-    scenario::ScenarioScope,
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter,
+    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    scenario::ScenarioScope,
 };
 
 const RESOURCE_NAME: &str = "cli-process";

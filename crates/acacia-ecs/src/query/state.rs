@@ -5,7 +5,7 @@ use acacia_core::{ArchetypeId, Entity};
 
 use super::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use super::filter::QueryFilter;
-use super::iter::{matches_table, QueryOne};
+use super::iter::{QueryOne, matches_table};
 use super::policy::ActivityPolicy;
 use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, ChangeReader};

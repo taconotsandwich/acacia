@@ -109,12 +109,14 @@ fn checksum_project_identity_and_file_version_are_checked_before_entries() {
     };
     write_entries(&location, &[]).unwrap();
     let valid = std::fs::read(&location.file).unwrap();
-    assert!(read_entries(&EditorWindowStateLocation {
-        project_identity: "other".into(),
-        ..location.clone()
-    })
-    .unwrap_err()
-    .contains("another project"));
+    assert!(
+        read_entries(&EditorWindowStateLocation {
+            project_identity: "other".into(),
+            ..location.clone()
+        })
+        .unwrap_err()
+        .contains("another project")
+    );
     for index in [4, valid.len() - 1] {
         let mut bytes = valid.clone();
         bytes[index] ^= 1;

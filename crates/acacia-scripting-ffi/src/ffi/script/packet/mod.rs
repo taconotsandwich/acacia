@@ -13,24 +13,24 @@ mod transaction;
 #[path = "../../../tests/ffi/script/packet/mod.rs"]
 mod tests;
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
+use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::limits::MAX_PACKET_BYTES;
 use acacia_scripting_core::script_packet::wire::{
-    read_u16, read_u64, Opcode, OwnerKind, PacketHeader, PacketStatus, PacketView,
-    PACKET_HEADER_BYTES,
+    Opcode, OwnerKind, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView, read_u16,
+    read_u64,
 };
-use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use acacia_scripting_core::script_packet::{Revision, RevisionExhausted};
 use acacia_scripting_core::{
+    ScriptMutationJournal, ScriptStorageMutation, ScriptStorageMutationObserver,
     advance_or_join_script_storage_mutation_publication,
-    advance_script_storage_mutation_publication, ScriptMutationJournal, ScriptStorageMutation,
-    ScriptStorageMutationObserver,
+    advance_script_storage_mutation_publication,
 };
 
-use self::decode::{decode_request, error_response, PacketFailure, PacketResult};
+use self::decode::{PacketFailure, PacketResult, decode_request, error_response};
 use self::owner::ScriptPacketRevisionStore;
 use self::transaction::PreparedTransactionRegistry;
 
@@ -38,7 +38,7 @@ use self::transaction::PreparedTransactionRegistry;
 ///
 /// When non-null, `packet_ptr` must point to `packet_len` readable and writable
 /// bytes; the buffer is overwritten in place with the response.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     let capacity = packet_len as usize;
     if packet_ptr.is_null() || !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {

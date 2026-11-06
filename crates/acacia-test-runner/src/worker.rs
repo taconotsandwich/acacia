@@ -1,7 +1,7 @@
 use std::{
     path::Path,
     process::Command,
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 

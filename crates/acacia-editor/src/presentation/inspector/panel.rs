@@ -1,13 +1,13 @@
 use super::{
-    blank_inspector_row, inspector_section_rows_for_mode, is_internal_node_section,
-    InspectorOptions, InspectorRow, InspectorTarget,
+    InspectorOptions, InspectorRow, InspectorTarget, blank_inspector_row,
+    inspector_section_rows_for_mode, is_internal_node_section,
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::asset_inspector::css_asset_inspector_rows;
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::presentation::ui_document::ui_document_inspector_rows;
-use crate::presentation::{asset_structure::AssetStructurePanel, AssetElementSelection};
+use crate::presentation::{AssetElementSelection, asset_structure::AssetStructurePanel};
 use crate::session::{ComponentEditorGui, DefaultFields};
 use crate::state::{EditorPanelSnapshot, InspectorSection, SectionKind};
 use std::collections::{HashMap, HashSet};

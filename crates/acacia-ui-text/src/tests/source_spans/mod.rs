@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
+use crate::preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 
 #[test]
 fn a_single_span_resolves_clusters_against_its_own_source() {

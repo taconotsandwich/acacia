@@ -166,12 +166,14 @@ fn feature_ids_are_stable_and_distinct() {
         Frustum::from_view_proj(shadow_view_proj).planes
     );
     assert!(frustum_for_pass(&world, TerrainPassKind::GBuffer, None).is_none());
-    assert!(frustum_for_pass(
-        &world,
-        TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb),
-        None
-    )
-    .is_none());
+    assert!(
+        frustum_for_pass(
+            &world,
+            TerrainPassKind::Debug(TextureFormat::Rgba8UnormSrgb),
+            None
+        )
+        .is_none()
+    );
 }
 
 #[test]
@@ -346,8 +348,8 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
 #[test]
 fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
     use acacia_light3d::shadow::{
-        compute_point_cube_face_view_proj, compute_spot_light_view_proj, LocalShadowData,
-        LocalShadowKind, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
+        LocalShadowData, LocalShadowKind, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS,
+        POINT_SHADOW_FACE_COUNT, compute_point_cube_face_view_proj, compute_spot_light_view_proj,
     };
     use acacia_light3d::{ShadowConfig, ShadowState};
 

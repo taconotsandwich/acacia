@@ -4,14 +4,14 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_render::ScreenSize;
 use glam::Vec2;
 
+use super::ViewportRenderer;
+use super::picking2d_geometry::SpriteQuad;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking2d_geometry::canvas2d_world_hit;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 use super::picking2d_geometry::terrain2d_world_hit;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::picking2d_geometry::tilemap_world_hit;
-use super::picking2d_geometry::SpriteQuad;
-use super::ViewportRenderer;
 
 /// Draw-order key for 2D picking. Larger means drawn later (visually on top),
 /// so picking the maximum key returns the topmost hit.

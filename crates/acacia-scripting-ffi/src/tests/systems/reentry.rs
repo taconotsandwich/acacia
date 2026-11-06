@@ -126,10 +126,12 @@ fn managed_script_removal_prunes_live_entity_from_dispatch_index() {
     assert_eq!(world.resource::<ScriptDispatchIndex>().len(), 1);
 
     let revisions_before = world.resource::<ManagedScriptStore>().revisions();
-    assert!(world
-        .resource_mut::<ManagedScriptStore>()
-        .remove(entity, script_type)
-        .is_some());
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .remove(entity, script_type)
+            .is_some()
+    );
     remove_indexed_script(&mut world, entity, script_type, revisions_before);
     reset_counts();
     script_late_update(&mut world, 0.016);

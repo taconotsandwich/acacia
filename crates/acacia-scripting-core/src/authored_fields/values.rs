@@ -197,7 +197,7 @@ pub(super) fn finite_float_value(
                 slot,
                 expected,
                 format!("expected a number, found {}", kind_of(other)),
-            ))
+            ));
         }
     };
     if n.is_finite() {
@@ -235,7 +235,7 @@ pub(super) fn number_array_value<const N: usize>(
                 slot,
                 expected,
                 format!("expected an array of {N} numbers, found {}", kind_of(other)),
-            ))
+            ));
         }
     };
     if array.len() != N {
@@ -255,7 +255,7 @@ pub(super) fn number_array_value<const N: usize>(
                     slot,
                     expected,
                     format!("component {i} is not a number (found {})", kind_of(other)),
-                ))
+                ));
             }
         };
         let narrowed = n as f32;
@@ -299,7 +299,7 @@ pub trait AuthoredElement: Sized {
 /// Implement [`AuthoredElement`] by naming the element type and the conversion
 /// that reads one value of it.
 macro_rules! authored_element {
-    ($ty:ty, $name:literal, $read:expr) => {
+    ($ty:ty, $name:literal, $read:expr_2021) => {
         impl AuthoredElement for $ty {
             const ELEMENT_TYPE: &'static str = $name;
             const LIST_TYPE: &'static str = concat!("Vec<", $name, ">");

@@ -52,10 +52,12 @@ fn paste_allocates_and_rewrites_every_internal_identity() {
         .collect::<Vec<_>>();
     assert_eq!(new_nodes.len(), graph.nodes.len() * 2);
     assert!(new_nodes.iter().all(|node| !old_nodes.contains(&node.id)));
-    assert!(new_nodes
-        .iter()
-        .flat_map(|node| &node.ports)
-        .all(|port| !old_ports.contains(&port.id)));
+    assert!(
+        new_nodes
+            .iter()
+            .flat_map(|node| &node.ports)
+            .all(|port| !old_ports.contains(&port.id))
+    );
 
     let first_source = new_nodes
         .iter()
@@ -94,11 +96,13 @@ fn paste_allocates_and_rewrites_every_internal_identity() {
     assert!(first_ids.contains(&GraphElementId::Node(first_edge.to.node)));
     assert!(first_ids.contains(&GraphElementId::Port(first_edge.from.port.unwrap())));
     assert!(first_ids.contains(&GraphElementId::Port(first_edge.to.port.unwrap())));
-    assert!(commit
-        .changes()
-        .added
-        .iter()
-        .all(|element| first_ids.contains(element) || second_ids.contains(element)));
+    assert!(
+        commit
+            .changes()
+            .added
+            .iter()
+            .all(|element| first_ids.contains(element) || second_ids.contains(element))
+    );
 }
 
 #[test]

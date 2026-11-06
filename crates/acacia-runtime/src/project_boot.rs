@@ -1,5 +1,6 @@
 use acacia_app::App;
 
+use crate::StartupFailure;
 #[cfg(feature = "scripting")]
 use crate::managed_scripts::load_managed_scripts;
 #[cfg(feature = "native-plugin-dylib")]
@@ -10,15 +11,14 @@ use crate::managed_scripts::register_embedded_native_plugins;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-rendering")]
 use crate::world_boot::apply_project_renderer_merge;
-use crate::StartupFailure;
-#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
-use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 use crate::{
+    RuntimeConfig,
     asset_data::{discover_data_dir, mount_asset_data},
     project_time::configure_fixed_timestep,
     world_boot::load_startup_node,
-    RuntimeConfig,
 };
+#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
+use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route_pending_scripts};
 
 pub(crate) fn load_project(
     app: &mut App,
@@ -66,8 +66,8 @@ fn load_project_from_data_dir(
 #[cfg(feature = "project-tests")]
 use crate::{TestAppMode, TestAppOptions};
 
-use crate::boot::AppBootHook;
 use crate::AppBootInfo;
+use crate::boot::AppBootHook;
 
 pub(crate) fn boot_project(
     app: &mut App,

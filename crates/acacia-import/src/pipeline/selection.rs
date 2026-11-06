@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use acacia_asset::{AssetKey, AssetRegistryError};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{source_failure, FailingSource};
+use super::failure::{FailingSource, source_failure};
 use super::{ImportPipeline, PublishedImportGraph};
 
 impl ImportPipeline {

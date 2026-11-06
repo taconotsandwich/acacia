@@ -1,11 +1,9 @@
 use std::path::PathBuf;
 
+use acacia_dev_support::{parse_clap, prepare_clap_args};
 use clap::Parser;
 
-use crate::{
-    arguments::{parse_clap, prepare_clap_args},
-    target_platform::TargetPlatform,
-};
+use crate::target_platform::TargetPlatform;
 
 use super::{bundle_id::BundleId, parse_prefix};
 

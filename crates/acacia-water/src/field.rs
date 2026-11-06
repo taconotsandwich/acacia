@@ -11,7 +11,7 @@ use glam::{Vec2, Vec3};
 use crate::cascade::WaveCascade;
 use crate::fft::{Complex, InverseFft2};
 use crate::random::normal_pair;
-use crate::spectrum::{deep_water_frequency, WaveSpectrum};
+use crate::spectrum::{WaveSpectrum, deep_water_frequency};
 
 /// Samples per tile side of the CPU field.
 pub const CPU_RESOLUTION: usize = 64;

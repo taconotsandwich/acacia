@@ -3,7 +3,7 @@
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiTransform3D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_transform_3d(
     entity: FfiEntity,
     out: *mut FfiTransform3D,
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_entity_get_transform_3d(
 /// # Safety
 ///
 /// `transform` must point to a valid, readable `FfiTransform3D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_3d(
     entity: FfiEntity,
     transform: *const FfiTransform3D,
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
 /// # Safety
 ///
 /// `transform` must point to a valid, readable `FfiTransform3D`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_teleport_transform_3d(
     entity: FfiEntity,
     transform: *const FfiTransform3D,
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_entity_teleport_transform_3d(
 /// `FfiEntity` values and `transforms` must point to `count` readable
 /// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
     entities: *const FfiEntity,
     transforms: *const FfiTransform3D,
@@ -204,7 +204,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_3d(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -256,7 +256,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d(
 /// # Safety
 ///
 /// `position` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_3d(
     entity: FfiEntity,
     position: *const FfiVec3,
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_3d(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec3,
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
 /// `FfiEntity` values and `positions` must point to `count` readable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
     entities: *const FfiEntity,
     positions: *const FfiVec3,

@@ -1,6 +1,6 @@
 mod common;
-pub(crate) use common::{write_mesh_filter, write_mesh_renderer};
 pub use common::{FfiMeshFilter, FfiMeshRenderer};
+pub(crate) use common::{write_mesh_filter, write_mesh_renderer};
 
 mod decal;
 pub use decal::*;

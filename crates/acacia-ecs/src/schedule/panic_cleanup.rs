@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::{Resource, World};
-use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::FixedTimestep;
 

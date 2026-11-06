@@ -16,14 +16,14 @@ use acacia_scripting_core::script_commands;
 /// Begin a per-script command overlay. Must be balanced with
 /// [`acacia_script_overlay_end`] by the managed batch loop around each script
 /// callback while a batched crossing is in progress.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_overlay_begin() {
     script_commands::begin_script_overlay();
 }
 
 /// End the current per-script command overlay, committing its commands to the
 /// deferred frame queue.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_overlay_end() {
     script_commands::end_script_overlay();
 }

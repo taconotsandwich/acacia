@@ -1,6 +1,6 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use acacia_ecs::Resource;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;

@@ -271,7 +271,7 @@ where
 /// # Safety
 ///
 /// `out_data` must be null or valid for a write of one [`FfiAtmosphere`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_atmosphere_get(
     entity: FfiEntity,
     out_data: *mut FfiAtmosphere,
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn acacia_environment_atmosphere_get(
 /// # Safety
 ///
 /// `data` must be null or valid for a read of one [`FfiAtmosphere`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_atmosphere_set(
     entity: FfiEntity,
     data: *const FfiAtmosphere,
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn acacia_environment_atmosphere_set(
 /// # Safety
 ///
 /// `out_data` must be null or valid for a write of one [`FfiSkyCubemap`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_sky_cubemap_get(
     entity: FfiEntity,
     out_data: *mut FfiSkyCubemap,
@@ -315,7 +315,7 @@ pub unsafe extern "C" fn acacia_environment_sky_cubemap_get(
 /// # Safety
 ///
 /// `data` must be null or valid for a read of one [`FfiSkyCubemap`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_sky_cubemap_set(
     entity: FfiEntity,
     data: *const FfiSkyCubemap,

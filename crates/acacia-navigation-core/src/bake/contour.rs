@@ -20,9 +20,9 @@
 
 #![allow(clippy::too_many_arguments)]
 
+use super::NavMeshBakeSettings;
 use super::region::REGION_NONE;
 use super::voxelize::{CompactHeightfield, NEIGHBOR_NONE};
-use super::NavMeshBakeSettings;
 use crate::area::AREA_NOT_WALKABLE;
 
 /// Sentinel neighbor region for an edge that faces "outside the navmesh"

@@ -33,7 +33,7 @@ impl From<FfiSkinInfluence> for SkinInfluence {
 ///
 /// `matrices` must point to `matrix_count * 16` readable `f32` values in column-major order,
 /// or be null when `matrix_count` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     entity: FfiEntity,
     matrices: *const f32,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
 /// # Safety
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
     out_count: *mut u32,
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
 ///
 /// `influences` must point to `influence_count` readable `FfiSkinInfluence` values,
 /// or be null when `influence_count` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     entity: FfiEntity,
     influences: *const FfiSkinInfluence,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
 /// # Safety
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,
     out_count: *mut u32,

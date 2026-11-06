@@ -198,7 +198,8 @@ struct ScopedEnvironmentVariable {
 impl ScopedEnvironmentVariable {
     fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
         let previous = std::env::var_os(name);
-        std::env::set_var(name, value);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, value) };
         Self { name, previous }
     }
 }
@@ -206,9 +207,11 @@ impl ScopedEnvironmentVariable {
 impl Drop for ScopedEnvironmentVariable {
     fn drop(&mut self) {
         if let Some(previous) = &self.previous {
-            std::env::set_var(self.name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(self.name, previous) };
         } else {
-            std::env::remove_var(self.name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(self.name) };
         }
     }
 }

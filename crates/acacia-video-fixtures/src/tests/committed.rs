@@ -8,7 +8,7 @@ use super::{
     assert_decoded_audio_properties, assert_encoded_video_properties, assert_video_properties,
 };
 use crate::capability::{
-    missing_capabilities_reason, DecoderCapability, FfmpegCapabilities, MissingCapability,
+    DecoderCapability, FfmpegCapabilities, MissingCapability, missing_capabilities_reason,
 };
 use crate::generate::{AbsentFixture, GeneratedFixtures};
 use crate::inspect;

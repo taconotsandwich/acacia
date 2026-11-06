@@ -1,4 +1,7 @@
 // unlit/unlit.wgsl - Unlit material shader
+#ifdef BINDLESS
+enable wgpu_binding_array;
+#endif
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"
 

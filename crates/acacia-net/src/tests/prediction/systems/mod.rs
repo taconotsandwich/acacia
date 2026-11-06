@@ -381,7 +381,7 @@ fn reconnect_does_not_reuse_the_previous_ack() {
     use crate::core::error::DisconnectReason;
     use crate::core::net::NetEvent;
     use crate::prediction::bridge::{
-        net_drain_prediction_input_ack, LatestProcessedInput, PredictionInputAck,
+        LatestProcessedInput, PredictionInputAck, net_drain_prediction_input_ack,
     };
 
     let server = ConnectionId(1);

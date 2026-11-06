@@ -74,10 +74,11 @@ fn plugin_registers_terrain_components() {
     assert!(app.world.get_component::<TerrainTile>(e).is_some());
     app.world
         .add_component(e, TerrainStreamingSource::default());
-    assert!(app
-        .world
-        .get_component::<TerrainStreamingSource>(e)
-        .is_some());
+    assert!(
+        app.world
+            .get_component::<TerrainStreamingSource>(e)
+            .is_some()
+    );
 }
 
 #[cfg(not(feature = "render-3d"))]
@@ -87,10 +88,11 @@ fn runtime_only_plugin_omits_the_gpu_release_queue() {
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(TerrainPlugin3D);
 
-    assert!(app
-        .world
-        .get_resource::<crate::streaming::TerrainGpuReleaseQueue>()
-        .is_none());
+    assert!(
+        app.world
+            .get_resource::<crate::streaming::TerrainGpuReleaseQueue>()
+            .is_none()
+    );
 }
 
 #[test]

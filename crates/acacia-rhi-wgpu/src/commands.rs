@@ -245,13 +245,16 @@ impl<'a> EncoderStream<'a> {
     }
 
     fn finish(mut self) -> wgpu::SubmissionIndex {
-        if let Some(encoder) = self.encoder.take() {
-            self.queue.submit([encoder.finish()])
-        } else if self.pending_write {
-            self.queue.submit([])
-        } else {
-            self.last_submission
-                .unwrap_or_else(|| self.queue.submit([]))
+        match self.encoder.take() {
+            Some(encoder) => self.queue.submit([encoder.finish()]),
+            _ => {
+                if self.pending_write {
+                    self.queue.submit([])
+                } else {
+                    self.last_submission
+                        .unwrap_or_else(|| self.queue.submit([]))
+                }
+            }
         }
     }
 }

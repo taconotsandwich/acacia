@@ -47,9 +47,9 @@ use std::any::TypeId;
 use std::time::Duration;
 
 use acacia_app::{App, MinimalPlugins, Time};
+use acacia_scripting_core::PendingScriptFields;
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::time::TimeResource;
-use acacia_scripting_core::PendingScriptFields;
 
 use self::fixtures::{TICKER, TRAIL};
 use super::{run_native_boot_attach, wire_native_rust_scripts};

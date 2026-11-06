@@ -5,7 +5,7 @@ use acacia_ecs::World;
 pub use acacia_navigation_core::resources::*;
 
 use crate::bake::{
-    add_area_modifiers_from_world, BakeError, NavMeshBakeSettings, NavMeshBuilder3D,
+    BakeError, NavMeshBakeSettings, NavMeshBuilder3D, add_area_modifiers_from_world,
 };
 use crate::config::NavigationConfig;
 

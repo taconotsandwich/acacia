@@ -9,7 +9,7 @@ use super::{quat_from_ffi_checked, vec3_from_ffi_checked};
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_velocity(
 /// # Safety
 ///
 /// `velocity` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec3,
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_get_angular_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_angular_velocity(
 /// # Safety
 ///
 /// `velocity` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
     entity: FfiEntity,
     velocity: *const FfiVec3,
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
 /// # Safety
 ///
 /// `target` must point to a valid, readable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
     entity: FfiEntity,
     target: *const FfiVec3,
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
 /// # Safety
 ///
 /// `target` must point to a valid, readable `FfiQuat`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
     entity: FfiEntity,
     target: *const FfiQuat,

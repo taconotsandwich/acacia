@@ -178,11 +178,13 @@ fn unknown_claims_fail_the_gate_even_when_the_case_failed() {
     )
     .unwrap();
     assert_eq!(coverage.unknown_claims["game.movement.stpo"], ["typo"]);
-    assert!(coverage
-        .require_coverage()
-        .unwrap_err()
-        .message
-        .contains("game.movement.stpo"));
+    assert!(
+        coverage
+            .require_coverage()
+            .unwrap_err()
+            .message
+            .contains("game.movement.stpo")
+    );
 }
 
 #[test]
@@ -235,10 +237,13 @@ fn invalid_catalog_emits_terminal_failure_before_building_a_project() {
         .unwrap_err();
     assert_eq!(failure.kind, FailureKind::Setup);
     assert!(failure.message.contains("invalid contract catalog"));
-    let [acacia_test::TestEvent::RunStarted { run_id }, acacia_test::TestEvent::RunFailed {
-        run_id: failed_run,
-        failure: terminal,
-    }] = events.as_slice()
+    let [
+        acacia_test::TestEvent::RunStarted { run_id },
+        acacia_test::TestEvent::RunFailed {
+            run_id: failed_run,
+            failure: terminal,
+        },
+    ] = events.as_slice()
     else {
         panic!("unexpected events: {events:?}");
     };

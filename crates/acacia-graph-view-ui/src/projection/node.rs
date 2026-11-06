@@ -1,4 +1,4 @@
-use super::{screen_position_size, style, ProjectedRecord, NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT};
+use super::{NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT, ProjectedRecord, screen_position_size, style};
 use acacia_graph_view::{
     GraphViewElementId, GraphViewNode, GraphViewPortDirection, GraphViewState, GraphViewTelemetry,
 };

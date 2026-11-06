@@ -27,7 +27,7 @@ fn require_matching_binding(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     entity: FfiEntity,
     binding_signature: u64,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_weight` must
 /// point to a valid, writable `f32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     entity: FfiEntity,
     binding_signature: u64,

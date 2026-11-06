@@ -61,11 +61,13 @@ fn build_choices_follow_package_tokens_and_reject_disabled_targets() {
         "android"
     );
     manifest(temp.path(), &["acacia-platform-linux"]);
-    assert!(session
-        .presentation()
-        .build
-        .target_for_project(temp.path())
-        .is_err());
+    assert!(
+        session
+            .presentation()
+            .build
+            .target_for_project(temp.path())
+            .is_err()
+    );
     assert_eq!(
         BuildPanel::from_snapshot(&session.snapshot()).selected_index,
         -1

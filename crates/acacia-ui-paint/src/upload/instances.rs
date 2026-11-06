@@ -3,9 +3,9 @@ use std::collections::HashMap;
 use super::background::resolve_background_image_layout;
 use super::fit::{resolve_object_image_layout, resolve_sampled_picture, snap_to_pixels};
 use super::resolvers::ResolvedUiImage;
+use crate::UiPixelGrid;
 use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
 use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
-use crate::UiPixelGrid;
 
 /// Turn the frame's painted image instances into the GPU instances the shader
 /// reads, with every source's UV rect and natural size folded in.

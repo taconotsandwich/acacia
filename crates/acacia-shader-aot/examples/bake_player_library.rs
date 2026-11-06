@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
 
 const USAGE: &str = "usage: bake_player_library <wgpu|metal|ash> <output> <package>...";
 

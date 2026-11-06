@@ -42,10 +42,12 @@ fn builtin_layouts_name_every_engine_control() {
 
     assert_eq!(names(&table, "Keyboard"), KEY_NAMES);
     let keyboard = table.get("Keyboard").unwrap();
-    assert!(keyboard
-        .controls()
-        .iter()
-        .all(|resolved| resolved.control.value == LayoutValue::Button));
+    assert!(
+        keyboard
+            .controls()
+            .iter()
+            .all(|resolved| resolved.control.value == LayoutValue::Button)
+    );
     let gamepad = names(&table, "Gamepad");
     for control in GAMEPAD_BUTTONS.iter().chain(GAMEPAD_AXES) {
         assert!(gamepad.iter().any(|name| name == control), "{control}");

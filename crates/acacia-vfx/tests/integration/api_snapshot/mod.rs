@@ -16,7 +16,7 @@ use std::path::Path;
 
 use syn::{Attribute, Fields, ImplItem, Item, ItemImpl, ItemUse, Type, TypeInfer, Visibility};
 
-use crate_walk::{item_name, use_leaves, Crate, ModulePath, Resolved};
+use crate_walk::{Crate, ModulePath, Resolved, item_name, use_leaves};
 
 #[test]
 fn the_public_api_matches_its_snapshot() {
@@ -96,6 +96,7 @@ fn render(krate: &Crate) -> String {
         }
         out.push_str(&prettyplease::unparse(&syn::File {
             shebang: None,
+            frontmatter: None,
             attrs: Vec::new(),
             items,
         }));
@@ -148,7 +149,7 @@ fn impls_of(
                 module.join("::")
             ),
         }
-        if let Some((_, trait_path, _)) = &imp.trait_ {
+        if let Some((trait_path, _)) = &imp.trait_ {
             if names_private_item(krate, module, trait_path, exported) {
                 continue;
             }
@@ -358,6 +359,7 @@ fn clean_fields(fields: &mut Fields, hide_private: bool) -> bool {
             for field in &mut unnamed.unnamed {
                 if !matches!(field.vis, Visibility::Public(_)) {
                     field.ty = Type::Infer(TypeInfer {
+                        attrs: Vec::new(),
                         underscore_token: Default::default(),
                     });
                 }

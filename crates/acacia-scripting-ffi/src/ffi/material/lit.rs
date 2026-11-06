@@ -1,14 +1,14 @@
 use acacia_material::{LitMaterial, MaterialStore};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
-use acacia_scripting_core::StatusCode;
 
 use super::helpers::material_id_from_halves;
 
 /// # Safety
 ///
 /// `out_shininess` must be a valid writable pointer. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_shininess(
     id_lo: u64,
     id_hi: u64,
@@ -44,7 +44,7 @@ pub unsafe extern "C" fn acacia_material_get_shininess(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_shininess(
     id_lo: u64,
     id_hi: u64,

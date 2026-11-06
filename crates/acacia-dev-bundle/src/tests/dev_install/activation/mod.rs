@@ -1,7 +1,7 @@
 use std::{fs, path::Path};
 
 use super::*;
-use crate::dev_install::{slot_install::install_bundle_slot, InstallPlatform};
+use crate::dev_install::{InstallPlatform, slot_install::install_bundle_slot};
 
 fn stage(root: &Path, commands: &[&str]) -> std::path::PathBuf {
     let stage = root.join("stage");

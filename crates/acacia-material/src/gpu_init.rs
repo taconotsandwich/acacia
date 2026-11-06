@@ -7,7 +7,7 @@ use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::{create_model_bind_group_layout, DrawLists};
+use crate::draw::{DrawLists, create_model_bind_group_layout};
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::light_buffer::LightBuffer3D;
 use crate::lighting_group::LightingGroup;
@@ -16,7 +16,7 @@ use crate::material::ForwardPipelineLayouts;
 use crate::pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrPipelineRes};
 use crate::shadow_feature::ShadowDepthPipelineRes;
 use crate::stylized::{StylizedMaterial, StylizedPipelineRes};
-use crate::unlit::{create_white_fallback_texture, UnlitMaterial, UnlitPipelineRes};
+use crate::unlit::{UnlitMaterial, UnlitPipelineRes, create_white_fallback_texture};
 
 /// Result of GPU pipeline resource initialization.
 /// Contains resources to be inserted into the ECS World and layout/bind-group

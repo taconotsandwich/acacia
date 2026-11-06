@@ -310,13 +310,13 @@ fn validate_sample_submissions(
                 return Err(RhiError::InvalidDescriptor {
                     object: "timestamp readback",
                     reason: "a requested slot was rewritten after the requested submission".into(),
-                })
+                });
             }
             None => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "timestamp readback",
                     reason: "a requested slot has not been submitted".into(),
-                })
+                });
             }
         }
     }

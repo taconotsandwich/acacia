@@ -4,7 +4,7 @@
 // draws from no clip, and pressed wherever they are.
 
 use super::input::{input_world, press, settle};
-use super::paint::{entry_batches, fills, COVER};
+use super::paint::{COVER, entry_batches, fills};
 use super::*;
 
 /// An opener near the bottom of the mounted canvas, and a list that opens

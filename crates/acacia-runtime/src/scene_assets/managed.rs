@@ -1,9 +1,9 @@
-use super::{reference_value, Value};
+use super::{Value, reference_value};
 use acacia_ecs::World;
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
-    blob_to_value_table, dynamic_binary_to_value, AggregateLeaf, DynamicFieldEntry,
-    DynamicFieldKind, FieldBlobEntry, FieldMapResource, DYNAMIC_TAG_AGGREGATE, FIELD_TAG_ASSET_REF,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF,
+    FieldBlobEntry, FieldMapResource, blob_to_value_table, dynamic_binary_to_value,
 };
 
 pub(super) fn collect(

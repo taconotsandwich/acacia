@@ -75,12 +75,14 @@ fn instantiate_3d_rooted_under_3d_parent_and_top_level_succeeds() {
     let top_level = state
         .instantiate_node_asset(path, None)
         .expect("3D-rooted asset attaches at the file root");
-    assert!(state
-        .nodes
-        .iter()
-        .find(|node| node.id == top_level)
-        .map(|node| node.parent_id.is_none())
-        .unwrap_or(false));
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|node| node.id == top_level)
+            .map(|node| node.parent_id.is_none())
+            .unwrap_or(false)
+    );
 }
 
 /// A 2D-rooted asset attaches under a 2D parent (same dimension).

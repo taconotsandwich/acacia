@@ -10,8 +10,8 @@ pub(crate) use lease::{
     WebToolchainOwner,
 };
 pub use lease::{
-    CapabilityProbeFacts, CapabilityProbeLease, CompleteDescendantContainmentFacts,
-    ProcessContainmentBackend, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityProbeFacts, CapabilityProbeLease,
+    CompleteDescendantContainmentFacts, ProcessContainmentBackend,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

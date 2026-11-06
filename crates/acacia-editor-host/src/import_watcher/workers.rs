@@ -6,9 +6,9 @@ use acacia_import::{
     ProjectImportService,
 };
 
+use super::ImportFlight;
 use super::events::ImportWorkerMessage;
 use super::pending::ImportDependencyIndex;
-use super::ImportFlight;
 
 pub(super) fn reap_finished_threads(worker_threads: &mut Vec<JoinHandle<()>>) -> usize {
     let mut reaped = 0;

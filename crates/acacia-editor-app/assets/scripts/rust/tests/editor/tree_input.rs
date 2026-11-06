@@ -138,13 +138,15 @@ fn hierarchy_rename_delete_and_clear_respect_text_focus_and_modals() {
     key(&mut app, "Delete");
     assert_eq!(thread.handle().read().snapshot.nodes.len(), before);
     key(&mut app, "Escape");
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .rename
-        .is_none());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .rename
+            .is_none()
+    );
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);
     click_at(&mut app, row);
     app.world

@@ -27,11 +27,13 @@ fn session_reports_failed_component_edit() {
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));
     assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.starts_with("Component edit blocked:")));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.starts_with("Component edit blocked:"))
+    );
 }
 
 #[test]
@@ -83,11 +85,13 @@ fn session_reports_failed_transform_edit() {
         .unwrap()
         .value;
     assert_eq!(scale, "1.000, 1.000, 1.000");
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.starts_with("Transform edit blocked:")));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.starts_with("Transform edit blocked:"))
+    );
 }
 
 #[test]

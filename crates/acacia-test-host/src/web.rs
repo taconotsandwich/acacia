@@ -8,10 +8,10 @@ use acacia_test::{
 };
 use wasm_bindgen::prelude::*;
 
-use crate::{evidence::RemoteEvidence, runtime_host, TestSession};
+use crate::{TestSession, evidence::RemoteEvidence, runtime_host};
 
 #[wasm_bindgen]
-extern "C" {
+unsafe extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaTestPanic)]
     fn report_browser_panic(message: &str);
 }

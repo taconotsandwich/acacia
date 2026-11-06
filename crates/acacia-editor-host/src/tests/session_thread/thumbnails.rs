@@ -58,9 +58,11 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
         let (session, _) = EditorSession::open_project(&root).unwrap();
         let mut session = session.with_launcher(LauncherService::with_recents_path(recents));
         for name in ["first", "second"] {
-            assert!(session
-                .register_asset(&format!("assets/{name}.png"))
-                .is_success());
+            assert!(
+                session
+                    .register_asset(&format!("assets/{name}.png"))
+                    .is_success()
+            );
         }
         assert!(session.refresh_assets().is_success());
         let (_, logs) = acacia_console::LogCollector::channel();

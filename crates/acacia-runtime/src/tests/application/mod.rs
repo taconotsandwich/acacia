@@ -43,8 +43,9 @@ fn failed_service_installation_stops_boot_with_its_cause() {
     let error = install_plugins(&mut app, &info(), &plugins).unwrap_err();
     assert!(error.contains("editor"));
     assert!(error.contains("project is already open"));
-    assert!(app
-        .world
-        .get_resource::<InstalledApplicationPlugins>()
-        .is_none());
+    assert!(
+        app.world
+            .get_resource::<InstalledApplicationPlugins>()
+            .is_none()
+    );
 }

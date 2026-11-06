@@ -1,8 +1,8 @@
 use super::*;
 use crate::editor_services::EditorServices;
 use crate::managed_editor::{
-    fixture::{build_fixture_assembly, managed_editor_dir, MANAGED_TEST_LOCK},
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    fixture::{MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir},
 };
 use crate::session_thread::state::SessionState;
 

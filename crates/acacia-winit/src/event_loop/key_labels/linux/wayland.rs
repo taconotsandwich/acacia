@@ -10,7 +10,7 @@ use std::ptr::NonNull;
 
 use acacia_input_core::key_labels::KeyLabels;
 use wayland_backend::client::Backend;
-use wayland_client::globals::{registry_queue_init, GlobalListContents};
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_keyboard::{self, KeymapFormat, WlKeyboard};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::protocol::wl_seat::{self, Capability, WlSeat};
@@ -177,9 +177,14 @@ impl Dispatch<WlSeat, ()> for Keyboard {
             if state.keyboard.is_none() {
                 state.keyboard = Some(seat.get_keyboard(queue, ()));
             }
-        } else if let Some(keyboard) = state.keyboard.take() {
-            if keyboard.version() >= 3 {
-                keyboard.release();
+        } else {
+            match state.keyboard.take() {
+                Some(keyboard) => {
+                    if keyboard.version() >= 3 {
+                        keyboard.release();
+                    }
+                }
+                _ => {}
             }
         }
     }

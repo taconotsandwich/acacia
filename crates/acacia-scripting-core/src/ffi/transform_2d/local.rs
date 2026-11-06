@@ -3,7 +3,7 @@
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiTransform2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_transform_2d(
     entity: FfiEntity,
     out: *mut FfiTransform2D,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_entity_get_transform_2d(
 /// # Safety
 ///
 /// `transform` must point to a valid, readable `FfiTransform2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_2d(
     entity: FfiEntity,
     transform: *const FfiTransform2D,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d(
 /// `FfiEntity` values and `transforms` must point to `count` readable
 /// `FfiTransform2D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
     entities: *const FfiEntity,
     transforms: *const FfiTransform2D,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_2d(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -209,7 +209,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d(
 /// # Safety
 ///
 /// `position` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_2d(
     entity: FfiEntity,
     position: *const FfiVec2,
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec2`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec2,
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
 /// `FfiEntity` values and `positions` must point to `count` readable `FfiVec2`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
     entities: *const FfiEntity,
     positions: *const FfiVec2,
@@ -362,7 +362,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_rotation_2d(
     entity: FfiEntity,
     out: *mut f32,
@@ -411,7 +411,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d(
 /// # Safety
 ///
 /// `rotation` must point to a valid, readable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_rotation_2d(
     entity: FfiEntity,
     rotation: *const f32,
@@ -459,7 +459,7 @@ pub unsafe extern "C" fn acacia_entity_set_rotation_2d(
 /// `FfiEntity` values and `out` must point to `count` writable `f32` values.
 /// `statuses`, when non-null, must point to `count` writable `StatusCode`
 /// values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
     entities: *const FfiEntity,
     out: *mut f32,
@@ -510,7 +510,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
 /// `FfiEntity` values and `rotations` must point to `count` readable `f32`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_rotation_2d_batch(
     entities: *const FfiEntity,
     rotations: *const f32,

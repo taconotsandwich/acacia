@@ -42,18 +42,18 @@ use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 
 use crate::tiled_tileset_emit::{
-    emit_tiled_tileset_assets, TiledTilesetAssetScope, TiledTilesetTextureSettings,
+    TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets,
 };
 use crate::tileset_settings::{
-    merge_with_defaults, GridParams, SlicingMode, TilesetColorSpace, TilesetFilter,
-    TilesetFormatOverride, TilesetTextureSettings, TilesetWrap,
+    GridParams, SlicingMode, TilesetColorSpace, TilesetFilter, TilesetFormatOverride,
+    TilesetTextureSettings, TilesetWrap, merge_with_defaults,
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
 use acacia_import_support::compression::{
-    compress_mip, premultiply_srgb_bytes, InputColorSpace, ATEX_MAGIC, ATEX_V1,
+    ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes,
 };
-use acacia_import_support::sprite_emit::{emit_sprite_outputs, encode_stored, StoredSpriteCommon};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const TILESET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata-tile-animation";

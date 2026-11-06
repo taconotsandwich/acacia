@@ -1,4 +1,4 @@
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 
 use super::{ImageTextureEntry, UiGpuBuffers};
 use crate::dynamic_source::{UiDynamicFrame, UiDynamicPlanarFrame, UiDynamicSourceId};

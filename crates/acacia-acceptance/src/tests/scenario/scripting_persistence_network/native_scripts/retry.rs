@@ -2,8 +2,8 @@ use std::fs;
 
 use super::super::super::unique_feature_directory;
 use crate::{
-    scenario::reviewed_native_scripts::exercise_attachment_retry, ClockControl, FixedTimestep,
-    RandomnessControl, RuntimePlayAdapter,
+    ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
+    scenario::reviewed_native_scripts::exercise_attachment_retry,
 };
 
 #[test]

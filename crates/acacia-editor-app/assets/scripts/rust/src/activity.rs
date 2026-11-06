@@ -1,8 +1,8 @@
 use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_editor_host::session_thread::{SessionHandle, SESSION_THREAD_CLOSED};
-use acacia_ui::script::{arena_slice, arena_str, UiActionEvent, UiPresentationCommands};
+use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
+use acacia_ui::script::{UiActionEvent, UiPresentationCommands, arena_slice, arena_str};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 use acacia_ui_api::{
     UiActionKind, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiLengthPercentage,

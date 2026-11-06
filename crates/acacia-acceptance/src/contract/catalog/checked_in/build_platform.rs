@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, pixels, text, ClockSpec, ObservationSpec, ScenarioSpec};
+use super::{ClockSpec, ObservationSpec, ScenarioSpec, count, entry, pixels, text};
 use crate::{AcceptanceEnvironment, PlatformTarget, ScenarioAdapter, ScenarioCapability};
 
 const PLATFORM_RUNTIME_ADAPTERS: &[ScenarioAdapter] = &[ScenarioAdapter::PlatformBuild];

@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, rc::Rc};
 
 use files::TargetRuntimeArtifacts;
 pub use files::{TARGET_RUNTIME_EXECUTABLE_PATH_ENV, TARGET_RUNTIME_PACKAGE_PATH_ENV};
-use projection::{project_result, TargetRuntimeAuthority, TargetRuntimeObservations};
+use projection::{TargetRuntimeAuthority, TargetRuntimeObservations, project_result};
 
 use crate::{
     AcceptanceWorld, ArtifactLogicalPath, ArtifactMediaType, ObservationId, ObservationUnit,

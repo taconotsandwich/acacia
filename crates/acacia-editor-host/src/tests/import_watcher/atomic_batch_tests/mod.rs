@@ -152,9 +152,11 @@ fn changed_file_batch_streams_progress_and_publishes_once() {
             ..
         })
     ));
-    assert!(dependency_index
-        .expect("published batch refreshes dependency index")
-        .is_ok());
+    assert!(
+        dependency_index
+            .expect("published batch refreshes dependency index")
+            .is_ok()
+    );
     let outcomes = match completion {
         ImportBatchCompletion::Published { outcomes, .. } => outcomes,
         ImportBatchCompletion::Cancelled => panic!("uncancelled batch must publish"),
@@ -173,18 +175,24 @@ fn changed_file_batch_streams_progress_and_publishes_once() {
 
     let store =
         acacia_asset::ProjectImportStore::open(project.path()).expect("open published generation");
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/first.txt")
-        .is_some());
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/second.txt")
-        .is_some());
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/query-only.txt")
-        .is_none());
+    assert!(
+        store
+            .registry()
+            .lookup_by_path("assets/first.txt")
+            .is_some()
+    );
+    assert!(
+        store
+            .registry()
+            .lookup_by_path("assets/second.txt")
+            .is_some()
+    );
+    assert!(
+        store
+            .registry()
+            .lookup_by_path("assets/query-only.txt")
+            .is_none()
+    );
 }
 
 #[test]
@@ -206,8 +214,10 @@ fn cancelled_changed_file_batch_does_not_publish() {
     );
     let store =
         acacia_asset::ProjectImportStore::open(project.path()).expect("open baseline generation");
-    assert!(store
-        .registry()
-        .lookup_by_path("assets/cancelled.txt")
-        .is_none());
+    assert!(
+        store
+            .registry()
+            .lookup_by_path("assets/cancelled.txt")
+            .is_none()
+    );
 }

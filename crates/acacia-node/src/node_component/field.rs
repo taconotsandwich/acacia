@@ -175,7 +175,7 @@ impl<T: Asset> DescriptorField for AssetRef<T> {
 }
 
 macro_rules! float_field {
-    ($ty:ty, $field_type:expr) => {
+    ($ty:ty, $field_type:expr_2021) => {
         impl DescriptorField for $ty {
             fn descriptor_field_type() -> FieldType {
                 $field_type
@@ -208,7 +208,7 @@ float_field!(f32, FieldType::F32);
 float_field!(f64, FieldType::F64);
 
 macro_rules! integer_field {
-    ($ty:ty, $field_type:expr, $min:expr, $max:expr) => {
+    ($ty:ty, $field_type:expr_2021, $min:expr_2021, $max:expr_2021) => {
         impl DescriptorField for $ty {
             fn descriptor_field_type() -> FieldType {
                 $field_type

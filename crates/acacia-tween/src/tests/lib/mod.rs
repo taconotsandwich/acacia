@@ -11,18 +11,21 @@ fn build_inserts_all_resources_when_absent() {
     TweenPlugin { capacity: 64 }.build(&mut app);
 
     assert!(app.world.get_resource::<pool::TweenPool>().is_some());
-    assert!(app
-        .world
-        .get_resource::<registry::TweenRegistry>()
-        .is_some());
-    assert!(app
-        .world
-        .get_resource::<completion::CompletionTable>()
-        .is_some());
-    assert!(app
-        .world
-        .get_resource::<completion::CompletionQueueFfi>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<registry::TweenRegistry>()
+            .is_some()
+    );
+    assert!(
+        app.world
+            .get_resource::<completion::CompletionTable>()
+            .is_some()
+    );
+    assert!(
+        app.world
+            .get_resource::<completion::CompletionQueueFfi>()
+            .is_some()
+    );
 }
 
 #[test]

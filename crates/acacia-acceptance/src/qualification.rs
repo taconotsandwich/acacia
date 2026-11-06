@@ -21,25 +21,25 @@ use acacia_validation::{
 };
 
 use crate::{
-    fixture_inventory_digest, AutomatedEvidenceEnvelope, AutomatedRunAuthority,
-    AutomatedRunSubject, ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus, ScenarioCatalog,
-    ScenarioMetadata,
+    AutomatedEvidenceEnvelope, AutomatedRunAuthority, AutomatedRunSubject, ExecutionTarget,
+    FixtureIdentity, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata,
+    fixture_inventory_digest,
 };
 
-use report_mapping::{evidence_from_automated_projection, EvidenceArtifactTemplate};
+use report_mapping::{EvidenceArtifactTemplate, evidence_from_automated_projection};
 use repository::TrustedRepository;
 pub use repository::{acceptance_catalog, acceptance_catalog_digest};
 
 pub use aggregate::{
-    qualify_acceptance_reports, qualify_complete_acceptance_catalog,
     AcceptanceAggregateQualification, AcceptanceCatalogCounts, AcceptanceEvidenceSubmission,
-    AcceptanceExecutionQualification, CompleteAcceptanceCatalogQualification,
-    COMPLETE_ACCEPTANCE_CATALOG_MARKER,
+    AcceptanceExecutionQualification, COMPLETE_ACCEPTANCE_CATALOG_MARKER,
+    CompleteAcceptanceCatalogQualification, qualify_acceptance_reports,
+    qualify_complete_acceptance_catalog,
 };
 pub use manual::qualify_manual_evidence;
 pub use published::{
-    qualify_published_acceptance_catalog, qualify_published_acceptance_report,
-    PublishedAcceptanceCatalogArtifact,
+    PublishedAcceptanceCatalogArtifact, qualify_published_acceptance_catalog,
+    qualify_published_acceptance_report,
 };
 pub use run_authority::AcceptanceRunAuthoritySeed;
 

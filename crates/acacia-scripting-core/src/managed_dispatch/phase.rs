@@ -1,17 +1,17 @@
 use acacia_ecs::World;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use crate::dispatch::ScriptDispatcher;
 use crate::script_packet::{
-    DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketBuilder, PacketView,
-    ScriptDispatchPhase, WireRange, WireRecord, MAX_PHASE_ENTRIES, PACKET_HEADER_BYTES,
+    DispatchPhaseEntry, DispatchPhaseRecord, MAX_PHASE_ENTRIES, Opcode, PACKET_HEADER_BYTES,
+    PacketBuilder, PacketView, ScriptDispatchPhase, WireRange, WireRecord,
 };
 
 use super::{
-    align8, claim_storage_epoch,
+    ActiveDispatchScope, ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate, align8,
+    claim_storage_epoch,
     control::{clear_deferred_control_calls, drain_deferred_control_calls},
-    invoke, poison_managed_dispatch, ActiveDispatchScope, ManagedDispatchPoison,
-    ManagedDispatchState, ReverseDispatchGate,
+    invoke, poison_managed_dispatch,
 };
 
 pub fn dispatch_phase(

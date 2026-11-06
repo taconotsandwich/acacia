@@ -5,18 +5,18 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
 use flate2::{Compression, GzBuilder};
 use sha2::{Digest as _, Sha512};
 
-use crate::scenario::{set_controlled_command_path, ScenarioScope};
+use crate::scenario::{ScenarioScope, set_controlled_command_path};
 
 mod tar;
 
-use tar::{fixture_tar, TarEntry};
+use tar::{TarEntry, fixture_tar};
 
 pub(super) const SDK_VERSION: &str = "10.0.403";
 const DISTRIBUTION_PATH: &str = "/dotnet-sdk.tar.gz";
@@ -507,7 +507,7 @@ fn hostfxr_anchor() -> Result<String, String> {
         os => {
             return Err(format!(
                 "managed SDK acceptance has no reviewed hostfxr library for {os}"
-            ))
+            ));
         }
     };
     Ok(format!("host/fxr/{SDK_VERSION}/{library}"))

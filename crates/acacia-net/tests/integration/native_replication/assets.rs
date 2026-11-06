@@ -101,7 +101,7 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
     use acacia_net::replication::{NetworkScriptCommands, NetworkScriptExt};
     use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
     use acacia_script_rs::ctx::ScriptSeams;
-    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     let mut source = Fixture::new(false);
     source
         .world
@@ -167,8 +167,10 @@ fn rust_can_spawn_a_loaded_asset_and_assign_its_owner_in_one_callback() {
         .id_for(root)
         .unwrap();
     assert_eq!(batch.spawns().len(), 2);
-    assert!(batch
-        .owners()
-        .iter()
-        .any(|owner| owner.entity() == root_id && owner.owner() == Some(PEER)));
+    assert!(
+        batch
+            .owners()
+            .iter()
+            .any(|owner| owner.entity() == root_id && owner.owner() == Some(PEER))
+    );
 }

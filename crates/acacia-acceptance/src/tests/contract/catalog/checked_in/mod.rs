@@ -139,29 +139,33 @@ fn approved_literal_policy_rejects_missing_or_changed_reviewed_source() {
 
     let mut missing = approved.clone();
     missing.reviewed_source_path = None;
-    assert!(missing
-        .evidence_authority(
-            execution_id.clone(),
-            scenario,
-            std::path::Path::new(source.path),
-            &source_digest,
-            &corpus_digest,
-        )
-        .unwrap_err()
-        .contains("approved scenario evidence authority requires a catalog-reviewed source"));
+    assert!(
+        missing
+            .evidence_authority(
+                execution_id.clone(),
+                scenario,
+                std::path::Path::new(source.path),
+                &source_digest,
+                &corpus_digest,
+            )
+            .unwrap_err()
+            .contains("approved scenario evidence authority requires a catalog-reviewed source")
+    );
 
     let mut changed = approved;
     changed.reviewed_source_digest = Some(EvidenceDigest::from_bytes(b"changed reviewed source"));
-    assert!(changed
-        .evidence_authority(
-            execution_id,
-            scenario,
-            std::path::Path::new(source.path),
-            &source_digest,
-            &corpus_digest,
-        )
-        .unwrap_err()
-        .contains("source differs from its catalog review"));
+    assert!(
+        changed
+            .evidence_authority(
+                execution_id,
+                scenario,
+                std::path::Path::new(source.path),
+                &source_digest,
+                &corpus_digest,
+            )
+            .unwrap_err()
+            .contains("source differs from its catalog review")
+    );
 }
 
 #[test]

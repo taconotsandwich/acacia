@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_engine_identity::{capture, EngineBuildIdentity};
+use acacia_engine_identity::{EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
 
 use super::process::run_prepared_status;

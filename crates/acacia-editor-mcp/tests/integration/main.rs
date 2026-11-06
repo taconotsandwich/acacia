@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpStream, UnixListener};
 use tokio::time::timeout;
 
-use support::{tool_value, EditorSocket, McpProcess, StdioClient, DEADLINE, PNG};
+use support::{DEADLINE, EditorSocket, McpProcess, PNG, StdioClient, tool_value};
 
 #[tokio::test]
 async fn stdio_process_forwards_tools_recovers_after_restart_and_exits_on_eof() {
@@ -71,10 +71,12 @@ async fn stdio_process_reports_missing_editor_as_a_tool_error() {
         .await;
     assert!(reply.get("error").is_none(), "{reply}");
     assert_eq!(reply["result"]["isError"], true);
-    assert!(reply["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("cannot connect"));
+    assert!(
+        reply["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("cannot connect")
+    );
     client.shutdown().await;
 }
 
@@ -388,9 +390,11 @@ async fn http_process_with_a_supplied_token_requires_it_on_loopback_too() {
         .unwrap()
         .to_owned();
 
-    assert!(initialize_status_line(&address, None)
-        .await
-        .starts_with("HTTP/1.1 401"));
+    assert!(
+        initialize_status_line(&address, None)
+            .await
+            .starts_with("HTTP/1.1 401")
+    );
     assert!(
         initialize_status_line(&address, Some("Bearer supplied-secret"))
             .await

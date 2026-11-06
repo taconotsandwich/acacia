@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use crate::error::AssetRegistryError;
 
 use super::{
-    asset_key_err, canonical_path_for_key, project_key_for_path, AssetRegistry, RegistryEntry,
+    AssetRegistry, RegistryEntry, asset_key_err, canonical_path_for_key, project_key_for_path,
 };
 
 impl AssetRegistry {

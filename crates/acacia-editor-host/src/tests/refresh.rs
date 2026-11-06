@@ -58,22 +58,26 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     let render = render();
     render.refresh_editor(&mut session, &[EditorRefreshHint::World]);
     #[cfg(feature = "editor-package-acacia-rendering3d")]
-    assert!(render
-        .state()
-        .viewport
-        .app
-        .world
-        .lookup_by_id(node)
-        .is_some());
+    assert!(
+        render
+            .state()
+            .viewport
+            .app
+            .world
+            .lookup_by_id(node)
+            .is_some()
+    );
     let command = session.close_world_document();
     assert!(command.is_success());
     let refresh = render.refresh_editor(&mut session, &command.refresh_hints);
     assert!(!session.has_world());
-    assert!(!refresh
-        .snapshot
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("reflect serialize failed")));
+    assert!(
+        !refresh
+            .snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("reflect serialize failed"))
+    );
     #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         let state = render.state();
@@ -84,12 +88,14 @@ fn closing_a_world_clears_both_renderers_without_reporting_an_error() {
     let _ = node;
     let mut state = render.state_mut();
     let mut key = state.active_viewport_preview.take();
-    assert!(!crate::viewport_preview::sync_authoring_viewport_preview(
-        &session,
-        &mut state.viewport,
-        &mut key
-    )
-    .unwrap());
+    assert!(
+        !crate::viewport_preview::sync_authoring_viewport_preview(
+            &session,
+            &mut state.viewport,
+            &mut key
+        )
+        .unwrap()
+    );
     drop(state);
     render.shutdown();
 }

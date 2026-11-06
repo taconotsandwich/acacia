@@ -3,8 +3,8 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use acacia_binary::{Table, Value};
 
 use super::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsError, INITIAL_SETTINGS_VERSION, SETTINGS_VERSION_FIELD,
+    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettingValue,
+    ImporterSettings, ImporterSettingsError, SETTINGS_VERSION_FIELD,
 };
 
 pub(super) fn collect_schema_fields<I, K>(

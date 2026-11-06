@@ -28,7 +28,7 @@ pub(crate) mod voxelize;
 mod area_modifiers;
 
 pub(crate) use area_modifiers::apply_area_modifiers;
-pub use incremental::{rebake_region, Aabb3D};
+pub use incremental::{Aabb3D, rebake_region};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use glam::{Quat, Vec3};
@@ -509,7 +509,7 @@ impl NavMeshBuilder3D {
         settings: &NavMeshBakeSettings,
     ) -> Result<TiledBakeOutput3D, BakeError> {
         use crate::pathfind::astar::polygon_centroid;
-        use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
+        use crate::tiled::{NavMeshTile3D, TileCoord, write_tile};
         if !tile_size.is_finite() || tile_size <= 0.0 {
             return Err(BakeError::InvalidSettings {
                 reason: format!("tile_size must be positive and finite, got {}", tile_size),

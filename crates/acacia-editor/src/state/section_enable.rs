@@ -1,4 +1,4 @@
-use acacia_node::{component_table_enabled, set_component_table_enabled, COMPONENT_METADATA_TABLE};
+use acacia_node::{COMPONENT_METADATA_TABLE, component_table_enabled, set_component_table_enabled};
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::node_instance_overrides::{

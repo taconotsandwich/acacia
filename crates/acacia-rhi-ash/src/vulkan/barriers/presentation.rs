@@ -3,9 +3,9 @@ use ash::vk;
 
 use super::super::surface_types::SurfaceFrameSynchronization;
 use super::{
+    BarrierLowering, BarrierResourceCatalog,
     mapping::AccessMapping,
     state::{ImageAspect, ImageState, ImageSubresource},
-    BarrierLowering, BarrierResourceCatalog,
 };
 
 #[derive(Debug)]

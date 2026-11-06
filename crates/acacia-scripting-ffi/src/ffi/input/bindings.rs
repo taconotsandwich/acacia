@@ -84,7 +84,7 @@ pub(super) fn status(result: Result<(), BindingError>) -> StatusCode {
 
 /// # Safety
 /// `scheme_ptr` points to `scheme_len` UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_count(
     user_index: i32,
     action_id: u64,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
 
 /// # Safety
 /// The scheme points to UTF-8 bytes; `out_key` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_resolve(
     user_index: i32,
     action_id: u64,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
 
 /// # Safety
 /// `key` is readable; `out_state` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_get_state(
     key: *const FfiInputBindingKey,
     out_state: *mut FfiInputBindingState,
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn acacia_input_binding_get_state(
 
 /// # Safety
 /// `key` points to a readable binding key.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_override(
     key: *const FfiInputBindingKey,
     path: u32,
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_input_binding_override(
 
 /// # Safety
 /// `key` points to a readable binding key.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_reset(key: *const FfiInputBindingKey) -> StatusCode {
     if key.is_null() {
         return StatusCode::InvalidArgument;
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_input_binding_reset(key: *const FfiInputBindingK
     .unwrap_or(StatusCode::InternalError)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
     super::user_access::write_user(user_index, |input, user| {
         status(input.reset_all_bindings(user))
@@ -250,7 +250,7 @@ pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
 
 /// # Safety
 /// `key` is readable; `out_key` points to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_conflict(
     key: *const FfiInputBindingKey,
     path: u32,

@@ -12,11 +12,11 @@
 //! key and writing the key clears the index, because until an element is given
 //! records there is nothing to translate one into the other with.
 
-use acacia_ui_api::{UiCommandError, UiElementId, UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiElementId, UiSelectionMode};
 
 use super::element_of;
-use crate::mounted::{MountedSelection, UiSelectionKey};
 use crate::MountedUiInstance;
+use crate::mounted::{MountedSelection, UiSelectionKey};
 
 /// How many records the element at `node` may have selected.
 fn selection_mode(state: &MountedUiInstance, node: u32) -> UiSelectionMode {

@@ -6,7 +6,7 @@ use thiserror::Error;
 use crate::core::net::ConnectionId;
 
 use super::super::bridge::{
-    ReplicationBridgeError, ReplicationBridgeRole, MAX_REPLICATION_BRIDGE_PEERS,
+    MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeError, ReplicationBridgeRole,
 };
 use super::super::ecs_ir_wire::EcsIrWireError;
 use super::super::entity::{NetworkEntityError, NetworkEntityId};
@@ -29,7 +29,9 @@ pub enum EcsIrServerError {
     ZeroBridgeGeneration,
     #[error("network entity registry instance space is exhausted")]
     RegistryInstanceSpaceExhausted,
-    #[error("network entity registry changed from instance {previous} to {current} while ECS IR peers were active")]
+    #[error(
+        "network entity registry changed from instance {previous} to {current} while ECS IR peers were active"
+    )]
     RegistryInstanceChanged { previous: u64, current: u64 },
     #[error("ECS IR ready peer count {actual} exceeds {MAX_REPLICATION_BRIDGE_PEERS}")]
     ReadyPeerLimit { actual: usize },

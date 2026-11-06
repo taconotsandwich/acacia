@@ -1,8 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
-use crate::ffi::{ffi_vec3, vec3, FfiAtmosphere};
-use crate::{mie_phase, rayleigh_phase, Atmosphere, AtmosphereMedium, MediumSample};
+use crate::ffi::{FfiAtmosphere, ffi_vec3, vec3};
+use crate::{Atmosphere, AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -103,7 +103,7 @@ unsafe fn query<T>(
 
 /// # Safety
 /// `out` must be null or writable for one medium.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_earth(
     out: *mut FfiAtmosphereMedium,
 ) -> StatusCode {
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_environment_medium_earth(
 
 /// # Safety
 /// Non-null `data` and `out` must be valid for one read and write respectively.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_atmosphere_medium(
     data: *const FfiAtmosphere,
     out: *mut FfiAtmosphereMedium,
@@ -138,19 +138,19 @@ pub unsafe extern "C" fn acacia_environment_atmosphere_medium(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_rayleigh_phase(cos_theta: f32) -> f32 {
     rayleigh_phase(cos_theta)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_mie_phase(cos_theta: f32, g: f32) -> f32 {
     mie_phase(cos_theta, g)
 }
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_thickness(
     data: *const FfiAtmosphereMedium,
     out: *mut f32,
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_environment_medium_thickness(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_rayleigh_density(
     data: *const FfiAtmosphereMedium,
     altitude: f32,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_environment_medium_rayleigh_density(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_mie_density(
     data: *const FfiAtmosphereMedium,
     altitude: f32,
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_environment_medium_mie_density(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_ozone_density(
     data: *const FfiAtmosphereMedium,
     altitude: f32,
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn acacia_environment_medium_ozone_density(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_sample(
     data: *const FfiAtmosphereMedium,
     altitude: f32,
@@ -213,7 +213,7 @@ pub unsafe extern "C" fn acacia_environment_medium_sample(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_ray_hits_ground(
     data: *const FfiAtmosphereMedium,
     r: f32,
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_environment_medium_ray_hits_ground(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_distance_to_top(
     data: *const FfiAtmosphereMedium,
     r: f32,
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_environment_medium_distance_to_top(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_distance_to_ground(
     data: *const FfiAtmosphereMedium,
     r: f32,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn acacia_environment_medium_distance_to_ground(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_optical_depth(
     data: *const FfiAtmosphereMedium,
     r: f32,
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn acacia_environment_medium_optical_depth(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_transmittance(
     data: *const FfiAtmosphereMedium,
     r: f32,
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn acacia_environment_medium_transmittance(
 
 /// # Safety
 /// Non-null pointers must be valid for one input read and output write.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_medium_transmittance_to_top(
     data: *const FfiAtmosphereMedium,
     r: f32,

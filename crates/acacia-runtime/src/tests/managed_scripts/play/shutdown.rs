@@ -1,7 +1,7 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::managed_scripts::play::shutdown::{
-    run_managed_play_shutdown_sequence, ManagedPlayShutdownSteps,
+    ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence,
 };
 
 #[derive(Default)]
@@ -263,14 +263,14 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
 #[cfg(feature = "internal-server-http")]
 mod http {
     use std::cell::Cell;
-    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 
     use crate::managed_scripts::play::session::{
         invoke_managed_play_exit, reset_native_play_administrative_state, stop_native_play_services,
     };
     use crate::managed_scripts::play::shutdown::{
-        run_managed_play_shutdown_sequence, ManagedPlayShutdownSteps,
+        ManagedPlayShutdownSteps, run_managed_play_shutdown_sequence,
     };
 
     static SERVER: Mutex<Option<acacia_http::HttpServer>> = Mutex::new(None);

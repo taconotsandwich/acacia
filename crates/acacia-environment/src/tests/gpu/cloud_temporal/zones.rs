@@ -36,13 +36,15 @@ fn zone(fixture: &mut Fixture, center: Vec3, radius: f32, coverage: f32, weight:
 fn qualify(gpu: &GpuDevice) {
     let mut zoned = Fixture::new(gpu, 0.0, false);
     let mut authored = Fixture::new(gpu, 0.0, false);
-    assert!(zoned
-        .scene
-        .app
-        .world
-        .resource::<CloudNoiseState>()
-        .textures
-        .is_none());
+    assert!(
+        zoned
+            .scene
+            .app
+            .world
+            .resource::<CloudNoiseState>()
+            .textures
+            .is_none()
+    );
     let a = View {
         position: Vec3::new(12_000.0, 0.0, 0.0),
         layers: 2,
@@ -260,10 +262,12 @@ fn qualify(gpu: &GpuDevice) {
         count + 1
     );
     let captured = super::super::capture::read_capture(&zoned.scene.app, gpu);
-    assert!(captured
-        .iter()
-        .zip(&clear_capture)
-        .any(|(a, b)| (*a - *b).abs().max_element() > 0.01));
+    assert!(
+        captured
+            .iter()
+            .zip(&clear_capture)
+            .any(|(a, b)| (*a - *b).abs().max_element() > 0.01)
+    );
     super::super::capture_sh::check_captured_coefficients(
         &zoned.scene.app,
         gpu,

@@ -37,7 +37,9 @@ fn metadata_rejects_unknown_fields_and_slot_mismatch() {
         br#"{"schema":1,"id":"other","selector":"core","platform":"ubuntu","shape":"tree","token":"1-2","commands":["acacia"],"legacy":true}"#,
     )
     .unwrap();
-    assert!(read_receipt(&slot)
-        .unwrap_err()
-        .contains("strict v1 fields"));
+    assert!(
+        read_receipt(&slot)
+            .unwrap_err()
+            .contains("strict v1 fields")
+    );
 }

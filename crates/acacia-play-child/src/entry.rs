@@ -10,11 +10,11 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 #[cfg(feature = "play-backend")]
-use acacia_editor_play::frame_handles::FrameHandleReceiver;
-#[cfg(feature = "play-backend")]
 use acacia_editor_play::PlayModeBackend;
+#[cfg(feature = "play-backend")]
+use acacia_editor_play::frame_handles::FrameHandleReceiver;
 
-use crate::{emit, Command};
+use crate::{Command, emit};
 
 /// The child binary's entry point: this crate's command line, served by the
 /// editor's live runtime backend.

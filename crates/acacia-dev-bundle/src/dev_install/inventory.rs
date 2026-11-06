@@ -1,11 +1,11 @@
 use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
 use super::{
+    InstallPlatform,
     bundle_id::BundleId,
-    layout::{BundleLayout, NamedBundleLock, ACTIVE_STATE_FILE},
+    layout::{ACTIVE_STATE_FILE, BundleLayout, NamedBundleLock},
     metadata::{read_active, read_receipt},
     ownership::validate_owned_payload,
-    InstallPlatform,
 };
 
 #[derive(Debug, Eq, PartialEq)]
@@ -32,7 +32,7 @@ pub(super) fn bundle_inventory(
             return Err(format!(
                 "read bundle directory {}: {err}",
                 layout.bundles_root.display()
-            ))
+            ));
         }
     };
     let mut installed = BTreeMap::new();

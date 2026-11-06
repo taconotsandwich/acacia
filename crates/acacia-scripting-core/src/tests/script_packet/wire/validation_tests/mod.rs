@@ -474,12 +474,14 @@ fn dispatch_phase_and_control_semantics_are_strict() {
         ..begin
     };
     entity_destroyed.encode(&mut bytes).unwrap();
-    assert!(DispatchControlRecord {
-        context_entity_bits: 0,
-        ..entity_destroyed
-    }
-    .encode(&mut bytes)
-    .is_err());
+    assert!(
+        DispatchControlRecord {
+            context_entity_bits: 0,
+            ..entity_destroyed
+        }
+        .encode(&mut bytes)
+        .is_err()
+    );
 
     let retire = DispatchControlRecord {
         control: ScriptDispatchControl::RetireReferences,
@@ -490,19 +492,23 @@ fn dispatch_phase_and_control_semantics_are_strict() {
         context_entity_bits: 4,
     };
     retire.encode(&mut bytes).unwrap();
-    assert!(DispatchControlRecord {
-        context_entity_bits: 0,
-        ..retire
-    }
-    .encode(&mut bytes)
-    .is_err());
-    assert!(DispatchControlRecord {
-        entries_offset: 96,
-        entry_count: 1,
-        ..begin
-    }
-    .encode(&mut bytes)
-    .is_err());
+    assert!(
+        DispatchControlRecord {
+            context_entity_bits: 0,
+            ..retire
+        }
+        .encode(&mut bytes)
+        .is_err()
+    );
+    assert!(
+        DispatchControlRecord {
+            entries_offset: 96,
+            entry_count: 1,
+            ..begin
+        }
+        .encode(&mut bytes)
+        .is_err()
+    );
 }
 
 #[test]

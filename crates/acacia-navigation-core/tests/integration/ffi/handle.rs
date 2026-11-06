@@ -1,9 +1,9 @@
 //! Handle lifetime, tile load/unload and cross-tile pathfinding.
 
 use acacia_navigation_core::ffi::{
-    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path,
-    acacia_tiled_nav_load_tile_from_bytes, acacia_tiled_nav_unload_tile, ERROR_INVALID_HANDLE,
-    FFI_FALSE, FFI_TRUE,
+    ERROR_INVALID_HANDLE, FFI_FALSE, FFI_TRUE, acacia_tiled_nav_create, acacia_tiled_nav_destroy,
+    acacia_tiled_nav_find_path, acacia_tiled_nav_load_tile_from_bytes,
+    acacia_tiled_nav_unload_tile,
 };
 use acacia_scripting_core::FfiVec3;
 
@@ -65,7 +65,7 @@ fn load_then_find_path_via_ffi() {
     use acacia_navigation_core::area::AREA_WALKABLE;
     use acacia_navigation_core::bvh::NavBvh;
     use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
-    use acacia_navigation_core::tiled::{write_tile, NavMeshTile3D, TileCoord};
+    use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, write_tile};
 
     // Build a single 10x10 grid mesh as one tile.
     let mut vertices: Vec<glam::Vec3> = Vec::new();

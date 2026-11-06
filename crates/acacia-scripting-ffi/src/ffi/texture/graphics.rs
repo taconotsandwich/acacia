@@ -3,14 +3,14 @@ use acacia_gpu::handle::Handle;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_gpu::{Extent3d, TexelCopyBufferLayout, TextureFormat};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 use super::gpu_resources::RemovedTextureGpuResources;
 
 /// Blit (copy) a source runtime texture to a destination render texture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_blit(src: u64, dst: u64) -> StatusCode {
     match with_world_mut(|world| blit_texture_to_render_texture(world, src, dst)) {
         Some(status) => status,

@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 /// # Safety
 ///
 /// `out` must point to a valid, writable `u8`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_character_controller3d_get_is_grounded(
     entity: FfiEntity,
     out: *mut u8,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_character_controller3d_get_is_grounded(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_character_controller3d_get_ground_normal(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_character_controller3d_get_ground_normal(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_character_controller3d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,

@@ -1,13 +1,13 @@
 use acacia_node::{
-    component_table_enabled, node_instance::OverrideDelta, NodeData, NodeDimension,
-    SerializedReferenceTable, TransformData2D, TransformData3D,
+    NodeData, NodeDimension, SerializedReferenceTable, TransformData2D, TransformData3D,
+    component_table_enabled, node_instance::OverrideDelta,
 };
 use uuid::Uuid;
 
 use super::component_tables::{node_components_active, normalize_active_components};
 use super::node_validation::transform_3d_from_transform_2d;
 use super::value_format::{format_euler_degrees, format_f32, format_vec2, format_vec3};
-use super::{transform_section_title, EditorStateError, InspectorField, NODE_FILE_FORMAT};
+use super::{EditorStateError, InspectorField, NODE_FILE_FORMAT, transform_section_title};
 
 /// Resolve a `NodeData`'s authoritative kind under the strict v1 node-file rule:
 /// the `dimension` key is required and authoritative, including `"general"`.

@@ -1,16 +1,16 @@
 use crate::AudioState;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::Placement;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 #[cfg(feature = "dimension-2d")]
 use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use super::{
-    resolve_audio_clip_handle, resolve_play_options, status_from_audio_error, FfiAudioPlayOptions,
+    FfiAudioPlayOptions, resolve_audio_clip_handle, resolve_play_options, status_from_audio_error,
 };
 
 /// Play a non-spatial audio asset and return a voice id.
@@ -20,7 +20,7 @@ use super::{
 /// `asset_handle` must be a loaded AudioClipAsset handle.
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play(
     asset_handle: u64,
     options: *const FfiAudioPlayOptions,
@@ -102,7 +102,7 @@ fn play_spatial_audio_at(
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "dimension-3d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at(
     asset_handle: u64,
     position: FfiVec3,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `options` may be null or point to `FfiAudioPlayOptions`.
 /// `out_voice_id` must point to a writable `u32`.
 #[cfg(feature = "dimension-2d")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
     asset_handle: u64,
     position: FfiVec2,

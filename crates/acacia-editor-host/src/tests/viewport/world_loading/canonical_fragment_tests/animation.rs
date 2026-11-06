@@ -6,13 +6,13 @@ use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_animation3d::skinning::{Skin, SkinInfluence};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
-use acacia_node::{remap_descendant_id, NodeFile, NodeHeader, NodeSettings};
+use acacia_node::{NodeFile, NodeHeader, NodeSettings, remap_descendant_id};
 use glam::Mat4;
 use uuid::Uuid;
 
 use super::{
-    canonical_component_entry, node_3d, write_fragment_manifest, write_manifest_output,
-    ViewportRenderer,
+    ViewportRenderer, canonical_component_entry, node_3d, write_fragment_manifest,
+    write_manifest_output,
 };
 
 fn canonical_animation_controller_components(
@@ -243,31 +243,37 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             .bone_count,
         1
     );
-    assert!(renderer
-        .app
-        .world
-        .get_component::<Animator3D>(controller)
-        .unwrap()
-        .graph_instance
-        .graph
-        .get()
-        .is_some());
-    assert!(renderer
-        .app
-        .world
-        .get_component::<SkinRef>(mesh)
-        .unwrap()
-        .skin
-        .get()
-        .is_some());
-    assert!(renderer
-        .app
-        .world
-        .get_component::<MorphTargetRef>(mesh)
-        .unwrap()
-        .morphs
-        .get()
-        .is_some());
+    assert!(
+        renderer
+            .app
+            .world
+            .get_component::<Animator3D>(controller)
+            .unwrap()
+            .graph_instance
+            .graph
+            .get()
+            .is_some()
+    );
+    assert!(
+        renderer
+            .app
+            .world
+            .get_component::<SkinRef>(mesh)
+            .unwrap()
+            .skin
+            .get()
+            .is_some()
+    );
+    assert!(
+        renderer
+            .app
+            .world
+            .get_component::<MorphTargetRef>(mesh)
+            .unwrap()
+            .morphs
+            .get()
+            .is_some()
+    );
 
     let replacement = Skeleton::new(
         vec!["root".to_string(), "child".to_string()],

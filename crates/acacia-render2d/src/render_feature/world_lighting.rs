@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{api::*, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api::*};
 use acacia_render::RenderResources;
 
 pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {

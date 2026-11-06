@@ -5,8 +5,8 @@ use acacia_validation::{EvidenceDigest, RunProvenance};
 use crate::{AutomationMode, ExecutionTarget, FixtureIdentity, ReviewedFeatureCorpus};
 
 use super::{
-    reject_disputed_target, require_exact_fixture_inventory, require_nonblank,
-    target_execution_ids, ManualScenarioJudgment,
+    ManualScenarioJudgment, reject_disputed_target, require_exact_fixture_inventory,
+    require_nonblank, target_execution_ids,
 };
 
 #[allow(clippy::too_many_arguments)]

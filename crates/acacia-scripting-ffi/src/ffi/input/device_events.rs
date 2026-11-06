@@ -1,6 +1,6 @@
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::FfiInputDeviceEvent;
+use acacia_scripting_core::ffi::access::write_resource;
 
 struct DeviceEvent {
     device: u32,
@@ -57,7 +57,7 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
 /// # Safety
 /// Output pointers are null or writable for their capacities. `out_utf8_required`
 /// is null or points to a writable i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_device_events(
     out_ptr: *mut FfiInputDeviceEvent,
     out_capacity: i32,

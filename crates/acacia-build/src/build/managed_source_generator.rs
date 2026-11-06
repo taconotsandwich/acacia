@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::dotnet_command::build_project;
-use super::{workspace_root, CliError};
+use super::{CliError, workspace_root};
 
 #[path = "managed_targets.rs"]
 mod targets;

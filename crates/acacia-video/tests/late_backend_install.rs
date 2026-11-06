@@ -7,7 +7,7 @@ mod support;
 
 use std::sync::Arc;
 
-use acacia_video::{default_registry, install_backends, BackendId, DecodeBackend};
+use acacia_video::{BackendId, DecodeBackend, default_registry, install_backends};
 
 use support::AcceptingBackend;
 

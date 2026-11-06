@@ -15,8 +15,8 @@
 //! buffer is empty, the storage buffer simply contains a single zeroed
 //! `InstanceData` so the WGSL `instances[instance_index]` access stays valid.
 
-use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::Resource;
+use acacia_ecs::system::param::{Res, ResMut};
 use acacia_gpu::{
     BindGroupStore, BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice,
     GpuError,

@@ -436,7 +436,7 @@ impl EditorState {
                 return Err(format!(
                     "authoritative reference role {:?} has no matching descriptor leaf",
                     role.path
-                ))
+                ));
             }
         };
         let mut descriptor_implementers = descriptor

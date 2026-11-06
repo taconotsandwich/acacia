@@ -29,13 +29,13 @@ pub mod tiled_streaming;
 
 pub use agent_type::AgentType;
 pub use area::{
-    NavMeshArea, AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE,
-    COST_WALKABLE, MAX_AREAS,
+    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE,
+    MAX_AREAS, NavMeshArea,
 };
 pub use bake::{
-    rebake_region, Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle,
-    BakeObstacle, BakeProgress, BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings,
-    NavMeshBuilder3D, TiledBakeOutput3D,
+    Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
+    BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
+    TiledBakeOutput3D, rebake_region,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
@@ -51,20 +51,20 @@ pub use path::NavPath3D;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use runtime::{
-    install_navigation_runtime, NavigationPluginError, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET,
-    NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+    NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET,
+    NAV_RVO_STEP_SET, NavigationPluginError, install_navigation_runtime,
 };
 pub use rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{
-    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
+    MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
 pub use systems::{
-    apply_config_area_costs_system, nav_debug_draw, update_nav_mesh_obstacles,
-    NavigationObstacleObservations,
+    NavigationObstacleObservations, apply_config_area_costs_system, nav_debug_draw,
+    update_nav_mesh_obstacles,
 };
 pub use tiled::{
-    read_tile, write_tile, NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal,
-    TiledNavMesh3D, TiledNavMeshQuery3D, TiledPoly,
+    NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh3D,
+    TiledNavMeshQuery3D, TiledPoly, read_tile, write_tile,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

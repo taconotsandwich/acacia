@@ -8,7 +8,7 @@ use acacia_ui_api::{UiActionKind, UiElementId};
 use acacia_ui_controls::value_edit::ValueContext;
 use acacia_window::WindowInputFrames;
 
-use super::editing::{commit_value, Target};
+use super::editing::{Target, commit_value};
 use crate::{collection_elements::CollectionElements, slider::Slider};
 
 pub(super) const ID: &str = "graph-property-slider";

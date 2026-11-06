@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform2D, LocalTransform2D, DEFAULT_FIXED_DELTA_SECS};
+use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform2D, LocalTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 

@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::hierarchy::Parent;
 use acacia_gpu::{
     GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore,
 };
@@ -20,14 +20,14 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin3D, TerrainTile, TileData, TileState, MAX_BASE_RESOLUTION,
+    HeightmapFormat, HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData,
+    TerrainDebugSettings, TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
 use super::{
-    check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render, world_space_app, Extra,
-    Pixel, SIZE,
+    Extra, Pixel, SIZE, check_same_under_4x, fill_green, glowing_blue, loaded, pixel, render,
+    world_space_app,
 };
 
 /// The width of the terrain's one tile, which is also how far its one

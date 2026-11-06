@@ -4,12 +4,16 @@ use encase::ShaderSize;
 #[test]
 fn tonemap_feature_requires_hdr_produces_ldr() {
     let feature = TonemapFeature::new();
-    assert!(feature
-        .requires()
-        .contains(&PipelineSlot::Color("hdr".into())));
-    assert!(feature
-        .produces()
-        .contains(&PipelineSlot::Color("ldr".into())));
+    assert!(
+        feature
+            .requires()
+            .contains(&PipelineSlot::Color("hdr".into()))
+    );
+    assert!(
+        feature
+            .produces()
+            .contains(&PipelineSlot::Color("ldr".into()))
+    );
 }
 
 #[test]

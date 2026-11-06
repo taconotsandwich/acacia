@@ -1,9 +1,9 @@
 use super::ScriptRpcContext;
-use super::{take_script_rpc, ScriptRpcInbox, ScriptRpcInvocation};
+use super::{ScriptRpcInbox, ScriptRpcInvocation, take_script_rpc};
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::{
-    managed_dispatch::{dispatch_controls, DispatchControlBatch, DispatchMethodTarget},
     ManagedScriptStore, PendingScriptFields, ScriptTypeId, ScriptTypeMap,
+    managed_dispatch::{DispatchControlBatch, DispatchMethodTarget, dispatch_controls},
 };
 use std::collections::HashSet;
 

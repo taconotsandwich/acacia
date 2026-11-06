@@ -3,12 +3,12 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
 use tracing::{
-    field::{Field, Visit},
     Event, Level, Subscriber,
+    field::{Field, Visit},
 };
 use tracing_subscriber::{
-    layer::{Context, SubscriberExt},
     Layer,
+    layer::{Context, SubscriberExt},
 };
 
 use super::*;
@@ -263,10 +263,11 @@ fn quarantined_pending_script_fields_survive_for_retry() {
         .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
         .expect("a quarantined script must keep its authored fields");
     assert!(pending.scripts.contains_key("Game.Quarantined"));
-    assert!(app
-        .world
-        .resource::<acacia_scripting_core::ScriptQuarantine>()
-        .contains("Game.Quarantined"));
+    assert!(
+        app.world
+            .resource::<acacia_scripting_core::ScriptQuarantine>()
+            .contains("Game.Quarantined")
+    );
 }
 
 #[test]

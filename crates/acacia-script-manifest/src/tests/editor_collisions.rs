@@ -79,10 +79,12 @@ fn levels_travel_in_the_document_as_camel_case_names() {
     )
     .unwrap();
     assert_eq!(document.field_drawers[0].level, DeclarationLevel::Package);
-    assert!(parse_declarations(
-        r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#
-    )
-    .is_err());
+    assert!(
+        parse_declarations(
+            r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]

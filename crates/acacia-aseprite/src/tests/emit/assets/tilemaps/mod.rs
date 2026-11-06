@@ -98,9 +98,11 @@ fn baked_variant_ids_are_sorted_stable_and_clear_runtime_flags() {
             .collect::<Vec<_>>(),
         [6, 4, 5, 4]
     );
-    assert!(encoded
-        .iter()
-        .all(|cell| { !cell.flip_horizontal() && !cell.flip_vertical() && !cell.flip_diagonal() }));
+    assert!(
+        encoded.iter().all(|cell| {
+            !cell.flip_horizontal() && !cell.flip_vertical() && !cell.flip_diagonal()
+        })
+    );
 }
 
 #[test]

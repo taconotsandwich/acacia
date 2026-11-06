@@ -6,7 +6,7 @@ mod scene;
 pub mod transmission;
 
 use acacia_gpu::GpuDevice;
-use acacia_material::{burley_radius, DIFFUSION_PROFILE_ENERGY};
+use acacia_material::{DIFFUSION_PROFILE_ENERGY, burley_radius};
 use half::f16;
 pub(crate) use probe::SHADERS;
 use probe::{Probe, RECORDS, SIZE};
@@ -174,9 +174,11 @@ fn floating_storage_brackets_endpoints() {
     for zero in [0.0_f64, -0.0_f64] {
         let neighbors = half_neighbors(zero);
         assert_eq!(neighbors, [0.0, 2.0_f64.powi(-24)]);
-        assert!(neighbors
-            .into_iter()
-            .all(|value| value.is_finite() && value >= 0.0));
+        assert!(
+            neighbors
+                .into_iter()
+                .all(|value| value.is_finite() && value >= 0.0)
+        );
     }
     assert_eq!(storage_interval(1.0, 0.0), [1.0, 1.0]);
     assert_eq!(
@@ -281,8 +283,15 @@ fn subpixel(frame: &Frame) {
                     (frame.identity_interval(x, y, c)[0]..=frame.identity_interval(x, y, c)[1])
                         .contains(&frame.value(x, y, 16 + c)),
                     "subpixel centre x={x} y={y} channel={c}: sharp={:?}, irradiance={:?}, albedo={:?}, published={:?}, expected={}, residual={}, bound={}, depth={}, model={:?}",
-                    rgba(0), rgba(4), rgba(8), rgba(16), frame.expected(x, y, c),
-                    frame.residual(x, y, c), frame.bound(x, y, c), frame.value(x, y, 20), frame.record(x, y, 21)
+                    rgba(0),
+                    rgba(4),
+                    rgba(8),
+                    rgba(16),
+                    frame.expected(x, y, c),
+                    frame.residual(x, y, c),
+                    frame.bound(x, y, c),
+                    frame.value(x, y, 20),
+                    frame.record(x, y, 21)
                 );
             }
         }
@@ -448,8 +457,10 @@ fn spread(frame: &Frame, distance: f32, channel: usize) -> (f64, f64, bool) {
             let change = frame.residual(x, y, channel);
             let error = frame.bound(x, y, channel);
             if metres > radius + 0.75 * h {
-                assert!(frame.preserves(x, y, channel),
-                "channel{channel} physical support exceeded: metres={metres}, radius={radius}, change={change}, bound={error}");
+                assert!(
+                    frame.preserves(x, y, channel),
+                    "channel{channel} physical support exceeded: metres={metres}, radius={radius}, change={change}, bound={error}"
+                );
                 far += 1;
             } else {
                 let side = usize::from(x > boundary);
@@ -464,7 +475,9 @@ fn spread(frame: &Frame, distance: f32, channel: usize) -> (f64, f64, bool) {
         "measured channel-specific near/far domains"
     );
     let positive = signed[0] > bound[0] && signed[1] > bound[1];
-    eprintln!("SSS channel{channel} distance={distance}m radius={radius}m h={h}m contrast={contrast} signed={signed:?}, storage/arithmetic={bound:?}, near={near}, far={far}, positive={positive}");
+    eprintln!(
+        "SSS channel{channel} distance={distance}m radius={radius}m h={h}m contrast={contrast} signed={signed:?}, storage/arithmetic={bound:?}, near={near}, far={far}, positive={positive}"
+    );
     (signed.iter().sum(), bound.iter().sum(), positive)
 }
 

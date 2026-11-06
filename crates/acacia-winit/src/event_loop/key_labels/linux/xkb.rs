@@ -6,8 +6,8 @@ use std::ffi::CStr;
 use acacia_input_core::key_labels::KeyLabels;
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use xkbcommon_dl::{
-    keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state, xkbcommon_option,
-    XkbCommon,
+    XkbCommon, keysyms, xkb_context, xkb_context_flags, xkb_keymap, xkb_keysym_t, xkb_state,
+    xkbcommon_option,
 };
 
 use super::super::labels_from;

@@ -1,17 +1,17 @@
 use std::ptr;
 
-use acacia_script_cs::{hosting::runtime::ScriptingError, types::FfiScriptTypeId, StatusCode};
+use acacia_script_cs::{StatusCode, hosting::runtime::ScriptingError, types::FfiScriptTypeId};
 use acacia_scripting_core::{
-    field_map::FieldMapResource, script_host::ScriptTypeId, ManagedLifecycleRegistry,
-    ManagedScriptStore, PendingScriptFields, ScriptQuarantine, ScriptReferenceFieldRegistry,
-    ScriptTypeMap,
+    ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields, ScriptQuarantine,
+    ScriptReferenceFieldRegistry, ScriptTypeMap, field_map::FieldMapResource,
+    script_host::ScriptTypeId,
 };
 use acacia_validation::EvidenceDigest;
 use serde::Serialize;
 
 use super::{
     fields::{SWAPPED_FIELD_FINGERPRINT, WRONG_FIELD_FINGERPRINT},
-    runtime::{ManagedRuntimeHarness, FIELD_SCRIPT_NAME},
+    runtime::{FIELD_SCRIPT_NAME, ManagedRuntimeHarness},
 };
 use crate::scenario::reviewed_managed::ManagedNegativeControlArtifact;
 
@@ -100,11 +100,13 @@ fn registration_control(
         "{control_id} left the mismatched script registered"
     );
     assert!(!script_types.registration_set_active());
-    assert!(!harness
-        .app
-        .world
-        .resource::<ManagedLifecycleRegistry>()
-        .registration_set_active());
+    assert!(
+        !harness
+            .app
+            .world
+            .resource::<ManagedLifecycleRegistry>()
+            .registration_set_active()
+    );
     assert_eq!(
         registration_rows(&harness.app.world)
             .into_iter()

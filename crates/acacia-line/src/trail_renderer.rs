@@ -1,14 +1,14 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::{
-    system::param::{Query, Res},
     Active, Commands, Component, Deactivated, GlobalTransform3D, IncludeInactive,
+    system::param::{Query, Res},
 };
 use glam::Vec3;
 
-use crate::line_renderer::{active_camera_position, LineMeshCache};
+use crate::line_renderer::{LineMeshCache, active_camera_position};
 use crate::mesh_gen::{
-    generate_ribbon_with_options, interpolate_colors, interpolate_widths, RibbonOptions,
+    RibbonOptions, generate_ribbon_with_options, interpolate_colors, interpolate_widths,
 };
 use crate::types::{LineAlignment, TextureMode};
 

@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::sync::Arc;
 
-use acacia_video::decode::registry::{parse_forced_backend, DeclineReason, Unsupported};
+use acacia_video::decode::registry::{DeclineReason, Unsupported, parse_forced_backend};
 use acacia_video::{
     BackendId, BackendPolicy, BackendRegistry, DecodeOptions, DecodeRequest, DisplayGeometry,
     SelectionError, VideoDecoder, VideoFrame, VideoSource,
@@ -11,8 +11,8 @@ use acacia_video::{
 
 use super::reference::{self, ReferenceFrame};
 use super::{
-    BackendTolerance, ConformanceFixture, ConformanceVerdict, Expectation, ReferenceRecordError,
-    RAV1D_BACKEND_NAME,
+    BackendTolerance, ConformanceFixture, ConformanceVerdict, Expectation, RAV1D_BACKEND_NAME,
+    ReferenceRecordError,
 };
 
 /// Frames a single fixture may produce before the suite calls it unbounded.
@@ -162,7 +162,7 @@ impl<'a> ConformanceSuite<'a> {
                     fixture: fixture.name.clone(),
                     backend,
                     reason,
-                }
+                };
             }
             // Turning hostile media away before opening it is a refusal, not
             // an absence. A fixture that exists to be refused is refused as
@@ -173,14 +173,14 @@ impl<'a> ConformanceSuite<'a> {
                     fixture: fixture.name.clone(),
                     backend,
                     error: reason,
-                }
+                };
             }
             Err(OpenFailure::Declined(reason)) => {
                 return ConformanceVerdict::Declined {
                     fixture: fixture.name.clone(),
                     backend,
                     reason,
-                }
+                };
             }
         };
         match &fixture.expectation {
@@ -233,13 +233,13 @@ impl<'a> ConformanceSuite<'a> {
                     fixture,
                     Some(backend),
                     format!("stored reference is invalid: {reason}"),
-                )
+                );
             }
         };
         let actual = match drain(decoder) {
             Ok(frames) => frames,
             Err(DrainError::Decode(error) | DrainError::Contract(error)) => {
-                return failed(fixture, Some(backend), error)
+                return failed(fixture, Some(backend), error);
             }
         };
         if actual.len() != expected.frames.len() {
@@ -414,7 +414,7 @@ fn drain(decoder: &mut dyn VideoDecoder) -> Result<Vec<VideoFrame>, DrainError> 
             Err(error) => {
                 return Err(DrainError::Decode(format!(
                     "decode failed before end of stream: {error}"
-                )))
+                )));
             }
         }
     }
@@ -435,12 +435,12 @@ fn end_of_stream_is_stable(decoder: &mut dyn VideoDecoder) -> Result<(), DrainEr
                 return Err(DrainError::Contract(format!(
                     "poll {poll} after end of stream produced another frame at {}",
                     frame.pts
-                )))
+                )));
             }
             Err(error) => {
                 return Err(DrainError::Contract(format!(
                     "poll {poll} after end of stream failed: {error}"
-                )))
+                )));
             }
         }
     }

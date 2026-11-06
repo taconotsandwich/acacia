@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use acacia_acceptance::{
-    validate_feature_metadata, OracleIndependence, PlatformTarget, RandomnessControl,
-    RequirementCriticality, ScenarioMetadata,
+    OracleIndependence, PlatformTarget, RandomnessControl, RequirementCriticality,
+    ScenarioMetadata, validate_feature_metadata,
 };
 use cucumber::gherkin::{Feature, GherkinEnv};
 

@@ -9,11 +9,11 @@ use acacia_script_cs::hosting::hostfxr::HostfxrError;
 
 use super::*;
 use crate::contract::{
-    execution::{
-        preflight_runner_capability_values, CapabilityPreflightOutcome, RunnerCapability,
-        GPU_CAPABILITY_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
-    },
     AcceptanceEnvironment, AutomationMode,
+    execution::{
+        CapabilityPreflightOutcome, GPU_CAPABILITY_ENV, RunnerCapability,
+        UNIX_EDITOR_HOST_CAPABILITY_ENV, preflight_runner_capability_values,
+    },
 };
 
 fn gpu_facts() -> CapabilityProbeFacts {
@@ -101,14 +101,11 @@ fn invalid_gpu_observations_are_not_available() {
         unreachable!();
     };
     *backend_id = 0;
-    assert!(CapabilityProbeLease::from_probe(
-        ScenarioCapability::Gpu,
-        GPU_PROBE_ID,
-        zero_backend,
-        ()
-    )
-    .unwrap_err()
-    .contains("backend ID"));
+    assert!(
+        CapabilityProbeLease::from_probe(ScenarioCapability::Gpu, GPU_PROBE_ID, zero_backend, ())
+            .unwrap_err()
+            .contains("backend ID")
+    );
 
     let mut no_attempts = gpu_facts();
     let CapabilityProbeFacts::Gpu {
@@ -119,28 +116,22 @@ fn invalid_gpu_observations_are_not_available() {
         unreachable!();
     };
     *selection_attempt_count = 0;
-    assert!(CapabilityProbeLease::from_probe(
-        ScenarioCapability::Gpu,
-        GPU_PROBE_ID,
-        no_attempts,
-        ()
-    )
-    .unwrap_err()
-    .contains("selection attempt"));
+    assert!(
+        CapabilityProbeLease::from_probe(ScenarioCapability::Gpu, GPU_PROBE_ID, no_attempts, ())
+            .unwrap_err()
+            .contains("selection attempt")
+    );
 
     let mut empty_driver = gpu_facts();
     let CapabilityProbeFacts::Gpu { driver, .. } = &mut empty_driver else {
         unreachable!();
     };
     *driver = Some("  ".to_owned());
-    assert!(CapabilityProbeLease::from_probe(
-        ScenarioCapability::Gpu,
-        GPU_PROBE_ID,
-        empty_driver,
-        ()
-    )
-    .unwrap_err()
-    .contains("must not be empty"));
+    assert!(
+        CapabilityProbeLease::from_probe(ScenarioCapability::Gpu, GPU_PROBE_ID, empty_driver, ())
+            .unwrap_err()
+            .contains("must not be empty")
+    );
 }
 
 #[test]
@@ -362,9 +353,11 @@ fn dotnet_version_requires_exact_host_fxr_layout() {
         .join("fxr")
         .join("10.0.1")
         .join(hostfxr_library_name());
-    assert!(hostfxr_runtime_version(&wrong_hierarchy)
-        .unwrap_err()
-        .contains("outside `host/fxr/<version>`"));
+    assert!(
+        hostfxr_runtime_version(&wrong_hierarchy)
+            .unwrap_err()
+            .contains("outside `host/fxr/<version>`")
+    );
     assert!(
         hostfxr_runtime_version(&hostfxr_path("10.0.1").with_file_name("not-hostfxr"))
             .unwrap_err()
@@ -474,10 +467,12 @@ fn collector_probes_each_requested_supported_capability_once() {
 
     let summary =
         preflight_runner_capability_values(&requirements, &registry, |_| Some("1".into()));
-    assert!(summary
-        .outcomes()
-        .iter()
-        .all(|outcome| matches!(outcome, CapabilityPreflightOutcome::Available { .. })));
+    assert!(
+        summary
+            .outcomes()
+            .iter()
+            .all(|outcome| matches!(outcome, CapabilityPreflightOutcome::Available { .. }))
+    );
 }
 
 #[test]

@@ -38,7 +38,7 @@ fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
         .map(|bytes| decode_vec3_list(&bytes))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_point_count(
     entity: FfiEntity,
     count: i32,
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_line_renderer3d_set_point_count(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_position(
     entity: FfiEntity,
     index: i32,
@@ -146,7 +146,7 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
 /// # Safety
 ///
 /// `out_x`, `out_y`, `out_z` must each point to valid writable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
     entity: FfiEntity,
     index: i32,
@@ -218,7 +218,7 @@ pub unsafe extern "C" fn acacia_line_renderer3d_get_position(
 /// # Safety
 ///
 /// `ptr` must point to a contiguous array of at least `count * 3` floats.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
     entity: FfiEntity,
     ptr: *const f32,

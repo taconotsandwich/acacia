@@ -1,7 +1,7 @@
-use acacia_input::{config::InputConfig, InputContextDescriptor, InputResource};
+use acacia_input::{InputContextDescriptor, InputResource, config::InputConfig};
 
 use crate::scenario::reviewed_input::{
-    action_id, drive_and_project, reviewed_routing_projection, ROUTING_CONFIG,
+    ROUTING_CONFIG, action_id, drive_and_project, reviewed_routing_projection,
 };
 
 #[test]

@@ -410,9 +410,11 @@ fn serde_round_trip_preserves_the_canonical_object() {
     assert_eq!(decoded, settings);
     let error = serde_json::from_str::<ImporterSettings>(r#"["not","an","object"]"#)
         .expect_err("root array must fail");
-    assert!(error
-        .to_string()
-        .contains("importer settings root must be an object"));
+    assert!(
+        error
+            .to_string()
+            .contains("importer settings root must be an object")
+    );
 }
 
 #[test]

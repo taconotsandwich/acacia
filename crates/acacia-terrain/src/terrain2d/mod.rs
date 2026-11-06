@@ -30,22 +30,22 @@ pub use collider::sync_terrain2d_collider_system;
 pub use component::{Terrain2D, TerrainError};
 pub use descriptor::register_terrain2d_descriptor;
 pub use mesh::{
-    ShapeEdgeBatch, ShapeMesh, ShapeMeshSettings, ShapeVertex, DEFAULT_CORNER_ANGLE_THRESHOLD,
-    DEFAULT_FILL_PIXELS_PER_UNIT, DEFAULT_SPLINE_DETAIL,
+    DEFAULT_CORNER_ANGLE_THRESHOLD, DEFAULT_FILL_PIXELS_PER_UNIT, DEFAULT_SPLINE_DETAIL,
+    ShapeEdgeBatch, ShapeMesh, ShapeMeshSettings, ShapeVertex,
 };
-pub use mesh_cache::{rebuild_terrain2d_mesh_system, ShapeMeshCache};
+pub use mesh_cache::{ShapeMeshCache, rebuild_terrain2d_mesh_system};
 pub use outline::OutlineNearest;
 pub use plugin::TerrainPlugin2D;
 pub use points::{
-    minimum_point_count, segment_count, ShapePoint, ShapePointError, ShapeTangentMode,
+    ShapePoint, ShapePointError, ShapeTangentMode, minimum_point_count, segment_count,
 };
 pub use profile::{
-    ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill, ShapeProfile,
-    ShapeProfileError, ShapeProfileLoader, StoredShapeAngleRange, StoredShapeCorner,
-    StoredShapeFill, StoredShapeProfile, SHAPE_PROFILE_TYPE_NAME,
+    SHAPE_PROFILE_TYPE_NAME, ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill,
+    ShapeProfile, ShapeProfileError, ShapeProfileLoader, StoredShapeAngleRange, StoredShapeCorner,
+    StoredShapeFill, StoredShapeProfile,
 };
 #[cfg(feature = "render-2d")]
-pub use render::{TerrainRenderPlugin2D, TERRAIN2D_DRAW_CONTRIBUTOR};
+pub use render::{TERRAIN2D_DRAW_CONTRIBUTOR, TerrainRenderPlugin2D};
 #[cfg(feature = "shader-authoring")]
 pub use shaders::SHAPE_SHADER_VARIANTS;
 

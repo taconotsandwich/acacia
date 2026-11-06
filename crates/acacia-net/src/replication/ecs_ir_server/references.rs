@@ -15,16 +15,16 @@ use super::super::entity::NetworkEntityId;
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
 use super::super::script::{
-    encode_script_snapshot, extract_script_snapshot, ScriptFieldRecord, ScriptFieldStorage,
-    ScriptRecordSchema, ScriptReplicationCatalog,
+    ScriptFieldRecord, ScriptFieldStorage, ScriptRecordSchema, ScriptReplicationCatalog,
+    encode_script_snapshot, extract_script_snapshot,
 };
 use super::super::script_reference::{
-    detach_script_reference_fields, NetworkReferenceId, MAX_NETWORK_REFERENCES_PER_ENTITY,
-    MAX_NETWORK_REFERENCE_ID,
+    MAX_NETWORK_REFERENCE_ID, MAX_NETWORK_REFERENCES_PER_ENTITY, NetworkReferenceId,
+    detach_script_reference_fields,
 };
+use super::MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES;
 use super::current::{CurrentScripts, RuntimeScriptStorage};
 use super::errors::EcsIrServerError;
-use super::MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES;
 
 #[derive(Default)]
 pub(super) struct ServerReferenceIdentities {
@@ -45,12 +45,15 @@ impl ServerReferenceIdentities {
                 .local_entities
                 .get(network_entity)
                 .expect("retained network entity has a local entity");
-            if let Some(table) = world.get_component::<ScriptReferenceTable>(*local_entity) {
-                let removed = identities.reconcile_table(&table);
-                self.total_assignments -= removed;
-            } else {
-                let removed = identities.clear_owner();
-                self.total_assignments -= removed;
+            match world.get_component::<ScriptReferenceTable>(*local_entity) {
+                Some(table) => {
+                    let removed = identities.reconcile_table(&table);
+                    self.total_assignments -= removed;
+                }
+                _ => {
+                    let removed = identities.clear_owner();
+                    self.total_assignments -= removed;
+                }
             }
         }
     }

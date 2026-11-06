@@ -39,8 +39,8 @@
 //! `all_holes_produces_all_sentinel_heights_without_panic` test.
 
 use acacia_core::Entity;
-use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform3D;
+use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsMaterial3D};
 use glam::{Quat, UVec2, Vec3};

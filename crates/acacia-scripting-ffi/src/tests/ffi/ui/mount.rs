@@ -65,9 +65,11 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
     assert_eq!(mount_of(child), (StatusCode::Ok, (host_bits, 3, 2)));
 
     assert_eq!(mount_at(child, 0, 0, 0), StatusCode::Ok);
-    assert!(world
-        .get_component::<acacia_ui::UICanvasMount>(child)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_ui::UICanvasMount>(child)
+            .is_none()
+    );
     assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
 
     clear_world_ptr();
@@ -87,9 +89,11 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
         unsafe { acacia_ui_canvas_remove(FfiEntity::from(child)) },
         StatusCode::Ok
     );
-    assert!(world
-        .get_component::<acacia_ui::UICanvasMount>(child)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_ui::UICanvasMount>(child)
+            .is_none()
+    );
     let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(child), &default_ffi_canvas()) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
@@ -122,9 +126,11 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
             "{why}"
         );
     }
-    assert!(world
-        .get_component::<acacia_ui::UICanvasMount>(child)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_ui::UICanvasMount>(child)
+            .is_none()
+    );
 
     assert_eq!(
         mount_at(plain, host_bits, 1, 1),

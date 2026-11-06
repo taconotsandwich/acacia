@@ -6,14 +6,14 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_loader::AssetServer;
 use acacia_node::{
-    load_node_file_into_world_with_sources, NodeComponentRegistry, NodeData, NodeFile,
+    NodeComponentRegistry, NodeData, NodeFile, load_node_file_into_world_with_sources,
 };
 use acacia_render3d::components::MeshFilter3D;
 use glam::Vec3;
 
 use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};
 
-use super::assets::{viewport_asset_status, ViewportAssetStatus};
+use super::assets::{ViewportAssetStatus, viewport_asset_status};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
 use super::{ViewportImportStore, ViewportRenderer};

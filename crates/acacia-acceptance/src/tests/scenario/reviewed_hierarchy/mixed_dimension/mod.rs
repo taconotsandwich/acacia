@@ -23,10 +23,12 @@ fn changing_world_during_rejection_is_rejected() {
     let error =
         qualify_mixed_dimension_drop(&observation).expect_err("world mutation must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("world after rejected drop")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("world after rejected drop"))
+    );
 }
 
 #[test]
@@ -52,10 +54,12 @@ fn generic_error_kind_is_not_accepted_as_typed_validation() {
     let error = qualify_mixed_dimension_drop(&observation)
         .expect_err("an erased validation kind must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("typed failed command error kind")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("typed failed command error kind"))
+    );
 }
 
 #[test]
@@ -66,10 +70,12 @@ fn altered_ui_diagnostic_is_rejected() {
     let error = qualify_mixed_dimension_drop(&observation)
         .expect_err("an altered UI diagnostic must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("error diagnostic level")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("error diagnostic level"))
+    );
 }
 
 fn exact_observation() -> HierarchyCallbackObservation {

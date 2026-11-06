@@ -75,7 +75,15 @@ impl WgpuDevice {
             code: "timestamp_map".into(),
             message: error.to_string(),
         })?;
-        let mapped = readback.staging.slice(..).get_mapped_range();
+        let mapped = readback
+            .staging
+            .slice(..)
+            .get_mapped_range()
+            .map_err(|error| RhiError::Backend {
+                backend: acacia_rhi::BackendId::WGPU,
+                code: "timestamp_map".into(),
+                message: error.to_string(),
+            })?;
         let values = mapped
             .as_chunks::<8>()
             .0

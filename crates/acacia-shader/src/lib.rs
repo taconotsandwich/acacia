@@ -28,16 +28,16 @@ pub use error::ShaderError;
 pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
 #[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{
-    shader_graph_domain, ShaderGraphCompiler, ShaderGraphDescriptorKeys,
     SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION,
+    ShaderGraphCompiler, ShaderGraphDescriptorKeys, shader_graph_domain,
 };
-pub use library_codec::{ShaderLibraryCodecError, EMPTY_SHADER_LIBRARY};
+pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 #[cfg(feature = "authoring")]
-pub use preprocessor::{preprocess, PreprocessOutput};
+pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]
 pub use registry::{
-    compose_variant, content_key, validate_composed_wgsl, validate_variant_set, ComposedVariant,
-    ShaderVariantSet, VariantValidationError,
+    ComposedVariant, ShaderVariantSet, VariantValidationError, compose_variant, content_key,
+    validate_composed_wgsl, validate_variant_set,
 };
 #[cfg(feature = "authoring")]
 pub use source_map::{SourceMap, SourceMapping};

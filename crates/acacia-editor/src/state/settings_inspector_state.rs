@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 
 use acacia_app::SettingsScope;
 
-use super::inspector::{group_fields_into_sections, InspectorField, InspectorSection, SectionKind};
-use super::value_format::{format_settings_value, read_settings_file, settings_csv_slots};
 use super::EditorState;
 use super::FieldHints;
+use super::inspector::{InspectorField, InspectorSection, SectionKind, group_fields_into_sections};
+use super::value_format::{format_settings_value, read_settings_file, settings_csv_slots};
 use crate::settings_fields::SettingsPage;
 
 impl EditorState {

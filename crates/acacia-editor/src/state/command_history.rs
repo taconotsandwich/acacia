@@ -1,7 +1,7 @@
+use super::EditorState;
 use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
 use super::operation_scopes::OperationScopeError;
-use super::EditorState;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
 impl EditorState {

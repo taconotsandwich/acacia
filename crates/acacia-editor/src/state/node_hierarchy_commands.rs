@@ -4,7 +4,7 @@ use super::error::DIMENSION_EDGE_RULE;
 use super::inspector::DropPosition;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::validate_node_graph;
-use super::{dimension_label, EditorState, EditorStateError};
+use super::{EditorState, EditorStateError, dimension_label};
 
 impl EditorState {
     /// Move `source_id` to sit before, inside, or after `target_id` in one

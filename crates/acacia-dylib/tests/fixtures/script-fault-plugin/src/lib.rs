@@ -25,12 +25,12 @@ impl Update for Survivor {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_fault_plugin_survivor_count() -> usize {
     SURVIVOR_COUNT.load(Ordering::SeqCst)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn script_fault_plugin_reset() {
     SURVIVOR_COUNT.store(0, Ordering::SeqCst);
 }

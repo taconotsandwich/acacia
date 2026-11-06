@@ -87,10 +87,17 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
         let mut status = status;
         let documents = collect_ui_document_refs(world);
         status.ui_documents = documents.len();
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            count_asset_states::<acacia_ui::CompiledUiDocument>(&server, &documents, &mut status);
-        } else {
-            status.missing += documents.len();
+        match world.get_resource::<AssetServer>() {
+            Some(server) => {
+                count_asset_states::<acacia_ui::CompiledUiDocument>(
+                    &server,
+                    &documents,
+                    &mut status,
+                );
+            }
+            _ => {
+                status.missing += documents.len();
+            }
         }
         status
     }

@@ -24,9 +24,11 @@ fn timeline_gestures_keep_untouched_timing_at_source_precision() {
     let clip = &view.clips[0].id;
     let start = 1.5888825642598103;
     let duration = 1.5157939759480836;
-    assert!(session
-        .timeline_trim_clip(&id, track, clip, start, duration)
-        .is_success());
+    assert!(
+        session
+            .timeline_trim_clip(&id, track, clip, start, duration)
+            .is_success()
+    );
     let source = project.join(path);
     let before = std::fs::read(&source).unwrap();
     for (mode, expected) in [

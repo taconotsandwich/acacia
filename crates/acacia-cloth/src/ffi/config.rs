@@ -1,8 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::generate::apply_pinning;
 use crate::ClothSkinningCoefficient;
+use crate::generate::apply_pinning;
 
 use super::common::{
     require_finite_vec3, require_non_negative, require_unit_interval, with_cloth_mut,
@@ -13,7 +13,7 @@ use super::common::{
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_stretch_stiffness(
     entity: FfiEntity,
     value: f32,
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_cloth_set_stretch_stiffness(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_bend_stiffness(
     entity: FfiEntity,
     value: f32,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_cloth_set_bend_stiffness(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("damping", value) {
         return StatusCode::InvalidArgument;
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32)
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_external_acceleration(
     entity: FfiEntity,
     x: f32,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_cloth_set_external_acceleration(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_use_gravity(
     entity: FfiEntity,
     use_gravity: u8,
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_cloth_set_use_gravity(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("friction", value) {
         return StatusCode::InvalidArgument;
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_self_collision_distance(
     entity: FfiEntity,
     value: f32,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_cloth_set_self_collision_distance(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_world_collision_distance(
     entity: FfiEntity,
     value: f32,
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn acacia_cloth_set_world_collision_distance(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_solver_frequency(
     entity: FfiEntity,
     freq: u32,
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_cloth_set_solver_frequency(
 ///
 /// `data_ptr` must point to a valid array of at least `count * 2` f32 values.
 /// Must not be null unless `count` is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_coefficients(
     entity: FfiEntity,
     data_ptr: *const f32,

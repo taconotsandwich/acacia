@@ -5,13 +5,13 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
 use super::helpers::{
-    defer_collider_kind, pending_collider_kind, COLLIDER_BOX_KEY, COLLIDER_CAPSULE_KEY,
-    COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY, COLLIDER_SPHERE_KEY,
+    COLLIDER_BOX_KEY, COLLIDER_CAPSULE_KEY, COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY,
+    COLLIDER_SPHERE_KEY, defer_collider_kind, pending_collider_kind,
 };
 use super::{
-    FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CYLINDER,
-    COLLIDER_TYPE_SPHERE,
+    COLLIDER_TYPE_SPHERE, FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider,
+    FfiSphereCollider,
 };
 
 /// Copy the entity's `Collider3D::Box` data into `out`.
@@ -20,7 +20,7 @@ use super::{
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiBoxCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_box_collider_get(
     entity: FfiEntity,
     out: *mut FfiBoxCollider,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_box_collider_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiBoxCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_box_collider_set(
     entity: FfiEntity,
     data: *const FfiBoxCollider,
@@ -156,7 +156,7 @@ pub unsafe extern "C" fn acacia_box_collider_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiSphereCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_sphere_collider_get(
     entity: FfiEntity,
     out: *mut FfiSphereCollider,
@@ -210,7 +210,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiSphereCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_sphere_collider_set(
     entity: FfiEntity,
     data: *const FfiSphereCollider,
@@ -269,7 +269,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiCapsuleCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_capsule_collider_get(
     entity: FfiEntity,
     out: *mut FfiCapsuleCollider,
@@ -331,7 +331,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiCapsuleCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_capsule_collider_set(
     entity: FfiEntity,
     data: *const FfiCapsuleCollider,
@@ -399,7 +399,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_set(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiCylinderCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cylinder_collider_get(
     entity: FfiEntity,
     out: *mut FfiCylinderCollider,
@@ -461,7 +461,7 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiCylinderCollider`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cylinder_collider_set(
     entity: FfiEntity,
     data: *const FfiCylinderCollider,

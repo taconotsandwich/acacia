@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
-use acacia_editor_host::graph_projection::{minimap_fit_region, GraphRect};
+use acacia_editor_host::graph_projection::{GraphRect, minimap_fit_region};
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::UiDocumentInstanceId;
 
-use super::{geometry, rows, Graph};
+use super::{Graph, geometry, rows};
 use crate::{
     elements::Elements,
     presentation::{flag, text},

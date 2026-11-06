@@ -6,11 +6,12 @@ use acacia_graph::{
     PortCapacity, PortDirection, VariableScope,
 };
 use acacia_graph_view_build::{
-    encode_graph_view_asset, GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot,
-    GraphViewEndpointSnapshot, GraphViewGraphId, GraphViewGroupId, GraphViewGroupSnapshot,
-    GraphViewNodeId, GraphViewNodeSnapshot, GraphViewNoteId, GraphViewNoteSnapshot,
-    GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot,
-    GraphViewSnapshot, GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot,
+    GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot, GraphViewEndpointSnapshot,
+    GraphViewGraphId, GraphViewGroupId, GraphViewGroupSnapshot, GraphViewNodeId,
+    GraphViewNodeSnapshot, GraphViewNoteId, GraphViewNoteSnapshot, GraphViewPortCapacity,
+    GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot, GraphViewSnapshot,
+    GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot,
+    encode_graph_view_asset,
 };
 
 use acacia_core::Asset;

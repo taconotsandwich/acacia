@@ -1,7 +1,7 @@
 //! A thread that waits for an unfinished submission leaves the device to every other thread.
 
 use std::{
-    sync::{atomic::Ordering, mpsc, Arc},
+    sync::{Arc, atomic::Ordering, mpsc},
     task::{Context, Poll, Waker},
     thread,
     time::{Duration, Instant},
@@ -16,7 +16,7 @@ use ash::vk;
 
 use super::InflightSubmission;
 use crate::vulkan::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     live_device::live_adapter,
     submission_lifetime::{OwnedCommandPool, OwnedFence, RecordedSubmission, RecordingResources},
 };

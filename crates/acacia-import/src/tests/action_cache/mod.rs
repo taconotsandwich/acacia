@@ -6,13 +6,13 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportManifest, ImportPrimaryInput, ImportRecord,
-    ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
+    AssetKey, ImportActionIdentity, ImportManifest, ImportPrimaryInput, ImportRecord, ImportTarget,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, hash_bytes,
 };
 use acacia_core::AssetId;
 
 use super::schema::{
-    canonical_descriptor_bytes, ActionDescriptor, ObjectDescriptor, DESCRIPTOR_SCHEMA,
+    ActionDescriptor, DESCRIPTOR_SCHEMA, ObjectDescriptor, canonical_descriptor_bytes,
 };
 use super::{ActionCacheError, ActionCacheTransport, CachedImport, HttpActionCacheTransport};
 
@@ -177,10 +177,12 @@ fn http_fetch_rejects_corrupt_objects_without_materializing_outputs() {
             && expected_bytes == object.len() as u64
             && actual_bytes == wrong_size.len() as u64
     ));
-    assert!(std::fs::read_dir(&wrong_size_output_dir)
-        .expect("wrong-size savepoint contents")
-        .next()
-        .is_none());
+    assert!(
+        std::fs::read_dir(&wrong_size_output_dir)
+            .expect("wrong-size savepoint contents")
+            .next()
+            .is_none()
+    );
     wrong_size_server.finish();
 
     let wrong_digest = b"cached object bytez".to_vec();
@@ -212,10 +214,12 @@ fn http_fetch_rejects_corrupt_objects_without_materializing_outputs() {
             ref actual,
         } if expected == &object_digest && actual == &hash_bytes(&wrong_digest)
     ));
-    assert!(std::fs::read_dir(&wrong_digest_output_dir)
-        .expect("wrong-digest savepoint contents")
-        .next()
-        .is_none());
+    assert!(
+        std::fs::read_dir(&wrong_digest_output_dir)
+            .expect("wrong-digest savepoint contents")
+            .next()
+            .is_none()
+    );
     wrong_digest_server.finish();
 }
 
@@ -232,10 +236,12 @@ fn http_fetch_treats_only_action_404_as_a_miss() {
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
 
-    assert!(miss_transport
-        .fetch(&record.action, &empty_manifest(), &output_dir)
-        .expect("404 cache miss")
-        .is_none());
+    assert!(
+        miss_transport
+            .fetch(&record.action, &empty_manifest(), &output_dir)
+            .expect("404 cache miss")
+            .is_none()
+    );
     miss_server.finish();
 
     let failure_server = MockServer::start(vec![ExpectedRequest::get(
@@ -310,10 +316,12 @@ fn http_fetch_rejects_wrong_descriptor_content_type_before_writing_outputs() {
             ..
         }
     ));
-    assert!(std::fs::read_dir(&output_dir)
-        .expect("savepoint contents")
-        .next()
-        .is_none());
+    assert!(
+        std::fs::read_dir(&output_dir)
+            .expect("savepoint contents")
+            .next()
+            .is_none()
+    );
     server.finish();
 }
 

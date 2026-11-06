@@ -9,10 +9,10 @@ use alloc::{boxed::Box, vec::Vec};
 use core::alloc::Layout;
 use core::any::Any;
 
-use acacia_core::__private::panic::{catch_unwind, panicking, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, panicking, resume_unwind};
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
-use super::{sealed, ComponentColumn};
+use super::{ComponentColumn, sealed};
 
 /// Type-erased component rows stored in an aligned region of a byte vector.
 ///
@@ -187,10 +187,11 @@ impl ByteColumn {
     #[cfg(test)]
     pub(crate) fn assert_invariants(&self) {
         assert!(self.base < self.item_layout.align());
-        assert!(self
-            .data_ptr()
-            .addr()
-            .is_multiple_of(self.item_layout.align()));
+        assert!(
+            self.data_ptr()
+                .addr()
+                .is_multiple_of(self.item_layout.align())
+        );
         assert!(self.buf.capacity() >= self.item_layout.align());
         assert_eq!(self.buf.len(), self.live_end());
     }

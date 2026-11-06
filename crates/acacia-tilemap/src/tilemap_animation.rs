@@ -1,5 +1,5 @@
 use acacia_animation2d::{
-    playback_cycle_duration, playback_frame_at, playback_repeat_duration, PlaybackDirection,
+    PlaybackDirection, playback_cycle_duration, playback_frame_at, playback_repeat_duration,
 };
 use acacia_app::Time;
 use acacia_core::{Asset, Resource};
@@ -46,9 +46,7 @@ impl std::fmt::Display for AnimationClipError {
                 f,
                 "AnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
             ),
-            Self::DurationOverflow => {
-                f.write_str("AnimationClip playback duration must be finite")
-            }
+            Self::DurationOverflow => f.write_str("AnimationClip playback duration must be finite"),
         }
     }
 }

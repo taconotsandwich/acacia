@@ -2,7 +2,7 @@ use acacia_rhi::{AccessPlan, CommandPosition, CommandSite, TextureAspect, Textur
 use ash::vk;
 
 use super::{
-    command, lower, texture, texture_access, texture_range, BarrierStateStore, SHARED_TEXTURE_INDEX,
+    BarrierStateStore, SHARED_TEXTURE_INDEX, command, lower, texture, texture_access, texture_range,
 };
 
 fn drawn_then_copied() -> AccessPlan {
@@ -57,9 +57,11 @@ fn a_shared_image_is_acquired_at_its_first_use_and_released_after_its_last() {
         first.images[0].new_layout,
         vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
     );
-    assert!(schedule.batches[1..]
-        .iter()
-        .all(|batch| batch.acquires.is_empty()));
+    assert!(
+        schedule.batches[1..]
+            .iter()
+            .all(|batch| batch.acquires.is_empty())
+    );
 
     let shared = &schedule.shared;
     assert_eq!(shared.textures, vec![texture(SHARED_TEXTURE_INDEX)]);
@@ -72,9 +74,11 @@ fn a_shared_image_is_acquired_at_its_first_use_and_released_after_its_last() {
         shared.transitions[0].new_layout,
         vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
     );
-    assert!(shared
-        .transition_stages
-        .contains(vk::PipelineStageFlags::TRANSFER));
+    assert!(
+        shared
+            .transition_stages
+            .contains(vk::PipelineStageFlags::TRANSFER)
+    );
     assert_eq!(shared.releases.len(), 1);
     let release = &shared.releases[0];
     assert_eq!(release.src_queue_family_index, 3);
@@ -140,10 +144,12 @@ fn an_image_nobody_else_maps_is_never_handed_over() {
 
     let schedule = lower(&BarrierStateStore::default(), &plan);
 
-    assert!(schedule
-        .batches
-        .iter()
-        .all(|batch| batch.acquires.is_empty()));
+    assert!(
+        schedule
+            .batches
+            .iter()
+            .all(|batch| batch.acquires.is_empty())
+    );
     assert!(schedule.shared.textures.is_empty());
     assert!(schedule.shared.releases.is_empty());
 }

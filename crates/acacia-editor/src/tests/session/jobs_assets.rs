@@ -221,12 +221,14 @@ fn session_runs_import_asset_jobs() {
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/job.txt"
-            && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/job.txt"
+                && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported)
+    );
 }
 
 #[test]
@@ -244,12 +246,14 @@ fn session_reimports_stale_assets() {
     let result = session.reimport_stale_assets();
 
     assert_eq!(result.status, EditorCommandStatus::Succeeded);
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/stale.txt"
-            && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/stale.txt"
+                && asset.lifecycle_state == crate::state::AssetLifecycleState::Imported)
+    );
 }
 
 #[test]
@@ -282,11 +286,13 @@ fn session_undo_redo_restores_renamed_asset_files() {
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
     assert!(project_dir.join("assets/custom/player.txt").exists());
     assert!(!project_dir.join("assets/custom/hero.txt").exists());
-    assert!(session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/player.txt"));
+    assert!(
+        session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.txt")
+    );
 
     let redone = session.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded);

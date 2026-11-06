@@ -1,7 +1,7 @@
 [package]
 name = "acacia-reflect"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [features]
@@ -10,4 +10,4 @@ std = []
 
 [dependencies]
 hashbrown = { version = "=0.17.1", default-features = false, features = ["default-hasher", "inline-more"] }
-spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex", "once"] }
+spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex", "once"] }

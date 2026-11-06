@@ -5,14 +5,14 @@ pub(crate) use acacia_api_desc::FieldType;
 use acacia_api_desc::{ComponentDescriptor, DescriptorValue};
 use acacia_api_manifest::DescriptorManifest;
 #[cfg(test)]
-use acacia_node::component_table_enabled;
+use acacia_node::COMPONENT_METADATA_TABLE;
 #[cfg(test)]
 use acacia_node::TransformData2D;
 #[cfg(test)]
-use acacia_node::COMPONENT_METADATA_TABLE;
+use acacia_node::component_table_enabled;
+use acacia_node::{NODE_FILE_FORMAT, NodeFile};
 #[cfg(test)]
 use acacia_node::{NodeError, NodeInstanceResolver};
-use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -137,23 +137,23 @@ use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocument
 #[cfg(test)]
 use component_tables::node_components_active;
 pub use console::{
-    console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorDiagnostic,
-    EditorDiagnosticCode, EditorDiagnosticScope, EditorDiagnosticSeverity,
+    ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
+    EditorDiagnosticSeverity, console_entries_with_diagnostics,
 };
 pub(crate) use diagnostics::component_descriptor_matches_name;
 pub use diagnostics::editor_diagnostics_for_nodes;
 pub use dimensions::{
-    component_attaches_to, component_dimension_label, dimension_label, transform_section_title,
-    NodeDimension,
+    NodeDimension, component_attaches_to, component_dimension_label, dimension_label,
+    transform_section_title,
 };
 pub use error::EditorStateError;
 pub(crate) use field_display::raw_number_field;
 pub use field_display::{format_component_field, format_component_value};
-pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldouts};
 pub use field_hints::{FieldHints, FieldRange};
-pub(crate) use field_kinds::editor_kind_for_field;
+pub(crate) use field_hints::{field_label, foldout_key, ordered, place_in_foldouts};
 #[cfg(test)]
 pub(crate) use field_kinds::LAYER_COUNT;
+pub(crate) use field_kinds::editor_kind_for_field;
 pub use field_kinds::{
     asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
     format_layer_mask_summary, inspector_attribute_keys, resolve_layer_names,
@@ -162,14 +162,14 @@ pub(crate) use field_kinds::{reference_picker_display, reference_type_option_val
 pub use field_path::ComponentArrayOp;
 #[cfg(test)]
 use field_path::{
-    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value, FieldPathSeg,
+    FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value,
 };
 pub(crate) use field_values::parse_component_field_value;
 pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
 pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{
-    is_transform_group, DropPosition, InspectorField, InspectorSection, SectionKind,
+    DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group,
 };
 #[cfg(test)]
 use inspector_rows::editor_kind_for_script_value;
@@ -183,7 +183,7 @@ pub use reference_field_commands::{
 use revised::Revised;
 pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
 pub use script_model::{
-    script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
+    ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension, script_attaches_to,
 };
 pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};

@@ -11,15 +11,17 @@ fn plugin_registers_dispatcher_resource() {
         dispatcher.is_some(),
         "ScriptDispatcher must be registered by ScriptingPlugin"
     );
-    assert!(app
-        .world
-        .get_resource::<ManagedDispatchTransactionCleanup>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<ManagedDispatchTransactionCleanup>()
+            .is_some()
+    );
     assert!(app.world.get_resource::<ManagedScriptStore>().is_some());
-    assert!(app
-        .world
-        .get_resource::<ManagedLifecycleRegistry>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<ManagedLifecycleRegistry>()
+            .is_some()
+    );
 }
 
 #[test]
@@ -40,10 +42,11 @@ fn plugin_registers_the_script_mutation_journal() {
 fn plugin_registers_the_script_storage_mutation_observer() {
     let mut app = App::new();
     app.add_plugin(ScriptingPlugin);
-    assert!(app
-        .world
-        .get_resource::<ScriptStorageMutationObserver>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<ScriptStorageMutationObserver>()
+            .is_some()
+    );
 }
 
 #[test]
@@ -61,10 +64,11 @@ fn plugin_fresh_world_without_script_type_map_updates_without_dispatch_index() {
 
     app.update();
 
-    assert!(app
-        .world
-        .get_resource::<crate::systems::ScriptDispatchIndex>()
-        .is_none());
+    assert!(
+        app.world
+            .get_resource::<crate::systems::ScriptDispatchIndex>()
+            .is_none()
+    );
 }
 
 #[test]

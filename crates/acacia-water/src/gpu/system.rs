@@ -12,10 +12,10 @@ use acacia_render::{CurrentViewHistory, RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
 
-use super::draw::{place_water_feature, SurfacePipeline};
+use super::draw::{SurfacePipeline, place_water_feature};
 use super::motion::WaterMotionState;
 use super::scene::ScenePipelines;
-use super::surface::{surface_layout, SurfaceBinding};
+use super::surface::{SurfaceBinding, surface_layout};
 use super::{GpuWaveField, WavePipelines};
 use crate::{WaterSurface, WaterSurfaces};
 

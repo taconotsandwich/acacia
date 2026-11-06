@@ -3,13 +3,13 @@ use std::collections::HashSet;
 
 use acacia_ecs::World;
 
+use crate::NetInbox;
 use crate::core::net::NetworkSession;
 use crate::core::sender::Sender;
-use crate::replication::acks::{cmp_tick, ClientAckCursor, ReplicationAcks};
+use crate::replication::acks::{ClientAckCursor, ReplicationAcks, cmp_tick};
 use crate::replication::entity::{InboundEntityDomain, NetworkEntityMappings};
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::wire::{ReplicationAck, ReplicationMessage};
-use crate::NetInbox;
 
 use super::client_apply;
 

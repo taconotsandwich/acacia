@@ -17,9 +17,7 @@ use crate::transition::TransitionTarget;
 
 /// `<easing-function>`: one of the five named curves, an explicit
 /// `cubic-bezier()`, or a `steps()` staircase.
-pub(crate) fn parse_timing_function<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<TimingFunction, ()> {
+pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<TimingFunction, ()> {
     if let Ok(curve) = input.try_parse(parse_cubic_bezier) {
         return Ok(TimingFunction::CubicBezier(curve));
     }
@@ -38,14 +36,12 @@ pub(crate) fn parse_timing_function<'i, 't>(
 }
 
 /// `cubic-bezier(<x1>, <y1>, <x2>, <y2>)`.
-fn parse_cubic_bezier<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CubicBezier, ()> {
+fn parse_cubic_bezier<'i>(input: &mut Parser<'i>) -> Result<CubicBezier, ()> {
     input
         .expect_function_matching("cubic-bezier")
         .map_err(|_| ())?;
     input
-        .parse_nested_block(|inner| -> Result<_, ParseError<'_, ()>> {
-            Ok(read_cubic_bezier(inner))
-        })
+        .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_cubic_bezier(inner)) })
         .unwrap_or(Err(()))
 }
 
@@ -53,7 +49,7 @@ fn parse_cubic_bezier<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CubicBezier,
 ///
 /// The x coordinates are the ones time runs along, so a curve whose control
 /// points leave [0, 1] is not a function of time and is refused.
-fn read_cubic_bezier(input: &mut Parser<'_, '_>) -> Result<CubicBezier, ()> {
+fn read_cubic_bezier(input: &mut Parser<'_>) -> Result<CubicBezier, ()> {
     let x1 = input.expect_number().map_err(|_| ())?;
     input.expect_comma().map_err(|_| ())?;
     let y1 = input.expect_number().map_err(|_| ())?;
@@ -68,15 +64,15 @@ fn read_cubic_bezier(input: &mut Parser<'_, '_>) -> Result<CubicBezier, ()> {
 }
 
 /// `steps(<count>, <position>?)`. `end` is the position CSS leaves out.
-fn parse_steps<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Steps, ()> {
+fn parse_steps<'i>(input: &mut Parser<'i>) -> Result<Steps, ()> {
     input.expect_function_matching("steps").map_err(|_| ())?;
     input
-        .parse_nested_block(|inner| -> Result<_, ParseError<'_, ()>> { Ok(read_steps(inner)) })
+        .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_steps(inner)) })
         .unwrap_or(Err(()))
 }
 
 /// How many steps a staircase has, and where each one jumps.
-fn read_steps(input: &mut Parser<'_, '_>) -> Result<Steps, ()> {
+fn read_steps(input: &mut Parser<'_>) -> Result<Steps, ()> {
     let count = input.expect_integer().map_err(|_| ())?;
     let position = match input.try_parse(|input| input.expect_comma()) {
         Ok(()) => parse_step_position(input)?,
@@ -98,7 +94,7 @@ fn read_steps(input: &mut Parser<'_, '_>) -> Result<Steps, ()> {
     })
 }
 
-fn parse_step_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<StepPosition, ()> {
+fn parse_step_position<'i>(input: &mut Parser<'i>) -> Result<StepPosition, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "jump-start" | "start" => Ok(StepPosition::JumpStart),
@@ -114,7 +110,7 @@ fn parse_step_position<'i, 't>(input: &mut Parser<'i, 't>) -> Result<StepPositio
 ///
 /// A name this runtime does not implement is rejected here rather than stored
 /// and silently never animated.
-fn parse_transition_target<'i, 't>(input: &mut Parser<'i, 't>) -> Result<TransitionTarget, ()> {
+fn parse_transition_target<'i>(input: &mut Parser<'i>) -> Result<TransitionTarget, ()> {
     let name = input.expect_ident().map_err(|_| ())?.as_ref().to_owned();
     if name.eq_ignore_ascii_case("all") {
         return Ok(TransitionTarget::All);
@@ -133,8 +129,8 @@ fn parse_transition_target<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Transit
 ///
 /// `none` is the empty list: an element that transitions nothing still has the
 /// three other lists, which say how long a movement it never starts would take.
-pub(crate) fn parse_transition_property<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_transition_property<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<TransitionTarget>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
@@ -146,27 +142,25 @@ pub(crate) fn parse_transition_property<'i, 't>(
 ///
 /// A negative duration is no duration at all, so it is refused rather than
 /// clamped to something the author did not write.
-pub(crate) fn parse_transition_duration<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<f32>, ()> {
+pub(crate) fn parse_transition_duration<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
     comma_list(input, parse_duration)
 }
 
 /// `<time>#`: how long each movement waits first. A negative delay is legal and
 /// starts the movement already part way through.
-pub(crate) fn parse_transition_delay<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<f32>, ()> {
+pub(crate) fn parse_transition_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
     comma_list(input, crate::dimension::time)
 }
 
 /// `<easing-function>#`: how each movement is paced.
-pub(crate) fn parse_transition_timing_function<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_transition_timing_function<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<TimingFunction>, ()> {
     comma_list(input, parse_timing_function)
 }
 
 /// `<time [0s,inf]>`: a span of time that can hold a movement.
-pub(crate) fn parse_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn parse_duration<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let seconds = crate::dimension::time(input)?;
     (seconds >= 0.0).then_some(seconds).ok_or(())
 }
@@ -185,8 +179,8 @@ pub(crate) struct TransitionShorthand {
 ///
 /// The shorthand resets all four longhands, so every component it leaves out
 /// is written as its own initial value rather than left as it was.
-pub(crate) fn parse_transition_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_transition_shorthand<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<TransitionShorthand, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(TransitionShorthand {
@@ -214,8 +208,8 @@ pub(crate) fn parse_transition_shorthand<'i, 't>(
 
 /// One `<single-transition>`: its four components in any order, each written at
 /// most once, with the ones left out at their initial values.
-fn parse_single_transition<'i, 't>(
-    input: &mut Parser<'i, 't>,
+fn parse_single_transition<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<(TransitionTarget, f32, f32, TimingFunction), ()> {
     let mut target = None;
     let mut duration = None;
@@ -267,9 +261,7 @@ fn parse_single_transition<'i, 't>(
 /// `none` is kept as an entry rather than dropped, because the eight lists pair
 /// up by index: `animation-name: none, fade` declares two animations and the
 /// second one is the only one that moves anything.
-pub(crate) fn parse_animation_name<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<Option<String>>, ()> {
+pub(crate) fn parse_animation_name<'i>(input: &mut Parser<'i>) -> Result<Vec<Option<String>>, ()> {
     comma_list(input, parse_single_animation_name)
 }
 
@@ -277,7 +269,7 @@ pub(crate) fn parse_animation_name<'i, 't>(
 ///
 /// The CSS-wide keywords are what a declaration says instead of a value, so
 /// they are not names a `@keyframes` rule can be found by.
-fn parse_single_animation_name<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Option<String>, ()> {
+fn parse_single_animation_name<'i>(input: &mut Parser<'i>) -> Result<Option<String>, ()> {
     if let Ok(quoted) =
         input.try_parse(|input| input.expect_string().map(|s| s.as_ref().to_owned()))
     {
@@ -301,19 +293,19 @@ fn is_css_wide_keyword(ident: &str) -> bool {
 }
 
 /// `<time [0s,inf]>#`: how long one run of each animation takes.
-pub(crate) fn parse_animation_duration<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<f32>, ()> {
+pub(crate) fn parse_animation_duration<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
     comma_list(input, parse_duration)
 }
 
 /// `<time>#`: how long each animation waits first. A negative delay starts it
 /// already part way through its first run.
-pub(crate) fn parse_animation_delay<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Vec<f32>, ()> {
+pub(crate) fn parse_animation_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<f32>, ()> {
     comma_list(input, crate::dimension::time)
 }
 
 /// `<single-animation-iteration-count>#`: how many runs each animation has.
-pub(crate) fn parse_animation_iteration_count<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_animation_iteration_count<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<IterationCount>, ()> {
     comma_list(input, parse_iteration_count)
 }
@@ -322,7 +314,7 @@ pub(crate) fn parse_animation_iteration_count<'i, 't>(
 ///
 /// A negative count is not a number of runs, so it is refused rather than
 /// clamped to one the author did not write.
-fn parse_iteration_count<'i, 't>(input: &mut Parser<'i, 't>) -> Result<IterationCount, ()> {
+fn parse_iteration_count<'i>(input: &mut Parser<'i>) -> Result<IterationCount, ()> {
     if input
         .try_parse(|i| i.expect_ident_matching("infinite"))
         .is_ok()
@@ -336,13 +328,13 @@ fn parse_iteration_count<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Iteration
 }
 
 /// `<single-animation-direction>#`: which way round each run plays.
-pub(crate) fn parse_animation_direction<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_animation_direction<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<PlaybackDirection>, ()> {
     comma_list(input, parse_playback_direction)
 }
 
-fn parse_playback_direction<'i, 't>(input: &mut Parser<'i, 't>) -> Result<PlaybackDirection, ()> {
+fn parse_playback_direction<'i>(input: &mut Parser<'i>) -> Result<PlaybackDirection, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "normal" => Ok(PlaybackDirection::Normal),
@@ -354,13 +346,11 @@ fn parse_playback_direction<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Playba
 }
 
 /// `<single-animation-fill-mode>#`: what each animation writes outside its runs.
-pub(crate) fn parse_animation_fill_mode<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<FillMode>, ()> {
+pub(crate) fn parse_animation_fill_mode<'i>(input: &mut Parser<'i>) -> Result<Vec<FillMode>, ()> {
     comma_list(input, parse_fill_mode)
 }
 
-fn parse_fill_mode<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FillMode, ()> {
+fn parse_fill_mode<'i>(input: &mut Parser<'i>) -> Result<FillMode, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(FillMode::None);
     }
@@ -371,7 +361,7 @@ fn parse_fill_mode<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FillMode, ()> {
 ///
 /// `none` is left out because it is also an animation name, and the `animation`
 /// shorthand has to read the two apart; every other spelling means one thing.
-fn parse_named_fill_mode<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FillMode, ()> {
+fn parse_named_fill_mode<'i>(input: &mut Parser<'i>) -> Result<FillMode, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "forwards" => Ok(FillMode::Forwards),
@@ -382,13 +372,11 @@ fn parse_named_fill_mode<'i, 't>(input: &mut Parser<'i, 't>) -> Result<FillMode,
 }
 
 /// `<single-animation-play-state>#`: whether each animation's clock is moving.
-pub(crate) fn parse_animation_play_state<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<PlayState>, ()> {
+pub(crate) fn parse_animation_play_state<'i>(input: &mut Parser<'i>) -> Result<Vec<PlayState>, ()> {
     comma_list(input, parse_play_state)
 }
 
-fn parse_play_state<'i, 't>(input: &mut Parser<'i, 't>) -> Result<PlayState, ()> {
+fn parse_play_state<'i>(input: &mut Parser<'i>) -> Result<PlayState, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
         "running" => Ok(PlayState::Running),
@@ -399,8 +387,8 @@ fn parse_play_state<'i, 't>(input: &mut Parser<'i, 't>) -> Result<PlayState, ()>
 
 /// `<easing-function>#`: the pacing each animation gives a key that states none
 /// of its own.
-pub(crate) fn parse_animation_timing_function<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_animation_timing_function<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<Vec<TimingFunction>, ()> {
     comma_list(input, parse_timing_function)
 }
@@ -422,8 +410,8 @@ pub(crate) struct AnimationShorthand {
 ///
 /// The shorthand resets all eight longhands, so a component it leaves out is
 /// written as its own initial value rather than left as it was.
-pub(crate) fn parse_animation_shorthand<'i, 't>(
-    input: &mut Parser<'i, 't>,
+pub(crate) fn parse_animation_shorthand<'i>(
+    input: &mut Parser<'i>,
 ) -> Result<AnimationShorthand, ()> {
     let items = comma_list(input, parse_single_animation)?;
     let mut shorthand = AnimationShorthand {
@@ -468,7 +456,7 @@ struct SingleAnimation {
 /// The name is read last, because a bare identifier that spells one of the
 /// keyword components is that component: `animation: 1s reverse` reverses the
 /// runs of an animation with no name rather than running `@keyframes reverse`.
-fn parse_single_animation<'i, 't>(input: &mut Parser<'i, 't>) -> Result<SingleAnimation, ()> {
+fn parse_single_animation<'i>(input: &mut Parser<'i>) -> Result<SingleAnimation, ()> {
     let mut duration = None;
     let mut delay = None;
     let mut timing = None;
@@ -565,9 +553,9 @@ fn parse_single_animation<'i, 't>(input: &mut Parser<'i, 't>) -> Result<SingleAn
 
 /// `<value>#`: one or more values separated by commas, all of them read or
 /// none of them.
-fn comma_list<'i, 't, T>(
-    input: &mut Parser<'i, 't>,
-    mut value: impl FnMut(&mut Parser<'i, 't>) -> Result<T, ()>,
+fn comma_list<'i, T>(
+    input: &mut Parser<'i>,
+    mut value: impl FnMut(&mut Parser<'i>) -> Result<T, ()>,
 ) -> Result<Vec<T>, ()> {
     let mut values = vec![value(input)?];
     while input.try_parse(|i| i.expect_comma()).is_ok() {

@@ -112,13 +112,15 @@ fn generated() {
         let state = canvas(&world, entity);
         let generated = state.generated.get(node, slot).unwrap();
         assert!(state.layout_tree.layout(generated.taffy_node).width > 0.0);
-        assert!(generated
-            .shaped
-            .as_ref()
-            .unwrap()
-            .lines
-            .iter()
-            .any(|line| !line.glyphs.is_empty()));
+        assert!(
+            generated
+                .shaped
+                .as_ref()
+                .unwrap()
+                .lines
+                .iter()
+                .any(|line| !line.glyphs.is_empty())
+        );
         drop(state);
         ui_paint_system(&mut world);
         assert!(!world.resource::<UiDrawList>().text_instances.is_empty());

@@ -132,8 +132,10 @@ impl acacia_test_host::Host for RuntimePlayBackend {
 impl RuntimePlayBackend {
     fn require_gameplay_host(&self) -> Result<(), TestFailure> {
         if self.test_host == Some(acacia_test::TestHost::Editor) {
-            return Err(TestFailure::new(acacia_test::FailureKind::Capability,
-                "gameplay input and semantic UI actions cannot target an Editor authoring session; use the typed Editor APIs"));
+            return Err(TestFailure::new(
+                acacia_test::FailureKind::Capability,
+                "gameplay input and semantic UI actions cannot target an Editor authoring session; use the typed Editor APIs",
+            ));
         }
         Ok(())
     }

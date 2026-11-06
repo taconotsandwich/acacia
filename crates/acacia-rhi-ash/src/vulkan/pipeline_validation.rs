@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_rhi::{
-    validation::ShaderBindingRequirement, BindGroupLayoutDescriptor, BindingType,
-    BufferBindingType, GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError,
-    RhiResult, SamplerBindingType, ShaderEntryPointId, ShaderStage, ShaderStages,
-    TextureSampleType,
+    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities,
+    PipelineConstant, PipelineConstantValue, RhiError, RhiResult, SamplerBindingType,
+    ShaderEntryPointId, ShaderStage, ShaderStages, TextureSampleType,
+    validation::ShaderBindingRequirement,
 };
 use ash::vk;
 

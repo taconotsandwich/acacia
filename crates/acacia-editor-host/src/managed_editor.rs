@@ -9,31 +9,31 @@ mod component_editors;
 #[path = "managed_editor/declarations.rs"]
 mod declarations;
 mod gizmos;
-pub(crate) use component_editors::show_component_editor_sections;
 pub use component_editors::ManagedComponentEditors;
+pub(crate) use component_editors::show_component_editor_sections;
 pub(crate) use component_editors::{section_guis, section_request_json};
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixture;
 mod invocations;
 mod snapshots;
 mod window_state;
-pub(crate) use snapshots::{window_snapshot, ManagedWindowSnapshot};
+pub(crate) use snapshots::{ManagedWindowSnapshot, window_snapshot};
 pub use window_state::EditorWindowStateLocation;
 pub(crate) use window_state::WindowStateRead;
 pub(crate) use window_state::{read_rust_window_state, write_rust_window_state};
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{
-    open_windows, settings_page, viewport_overlays, ManagedWindowContent, SettingsPageState,
-    ViewportOverlayState, WindowClosePrompt,
+    ManagedWindowContent, SettingsPageState, ViewportOverlayState, WindowClosePrompt, open_windows,
+    settings_page, viewport_overlays,
 };
 #[cfg(feature = "editor-package-acacia-terrain2d")]
 pub(crate) use tools::terrain_shape_tool;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 pub(crate) use tools::tilemap_brush;
 pub use tools::{
-    activate_tool, draw_tool, tool_available, tool_key, tool_pointer, ToolModifiers, ToolPointer,
-    ToolPointerPhase, ToolResponse,
+    ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse, activate_tool, draw_tool,
+    tool_available, tool_key, tool_pointer,
 };
 pub(crate) mod live_host;
 mod node_creation;
@@ -58,16 +58,16 @@ pub use declarations::{
     NodeCreationDeclaration, ShortcutChord, ShortcutDeclaration,
 };
 
-pub use producer::{default_declaration_producer, CoreClrDeclarationProducer, DeclarationProducer};
+pub use producer::{CoreClrDeclarationProducer, DeclarationProducer, default_declaration_producer};
 pub use project::{
-    apply_declared_tools, apply_startup_component_editors, apply_startup_settings_pages,
-    load_builtin_editor_declarations, load_project_editor_declarations,
-    load_project_startup_declarations, LinkedDeclarations,
+    LinkedDeclarations, apply_declared_tools, apply_startup_component_editors,
+    apply_startup_settings_pages, load_builtin_editor_declarations,
+    load_project_editor_declarations, load_project_startup_declarations,
 };
 pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{
-    resolve_callback, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn,
+    StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn, resolve_callback,
 };
 use paths::resolve_dotnet_dir;
 
@@ -114,7 +114,9 @@ fn shared_managed_editor_host(
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedEditorLoadError {
-    #[error("managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle")]
+    #[error(
+        "managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle"
+    )]
     DotnetDirNotFound,
     #[error("managed editor file was not found: {0}")]
     MissingFile(String),
@@ -134,7 +136,9 @@ pub enum ManagedEditorLoadError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedEditorInvokeError {
-    #[error("managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle")]
+    #[error(
+        "managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle"
+    )]
     DotnetDirNotFound,
     #[error("managed editor file was not found: {0}")]
     MissingFile(String),

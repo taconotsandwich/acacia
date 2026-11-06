@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use acacia_app::App;
 
 use super::AppBootInfo;
-use crate::{prepare_app_for_execution, AppPreparationError, PlayerGraphics, StartupFailure};
+use crate::{AppPreparationError, PlayerGraphics, StartupFailure, prepare_app_for_execution};
 
 pub(crate) type AppBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;

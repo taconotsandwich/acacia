@@ -76,12 +76,16 @@ fn launcher_service_create_project_threads_template() {
         std::fs::read_to_string(two_d_project.join("assets/worlds/main.acacia")).unwrap();
     assert!(default_world.contains("dimension = \"3d\""));
     assert!(two_d_world.contains("dimension = \"2d\""));
-    assert!(!default_project
-        .join("assets/scripts/csharp/DefaultGame.csproj")
-        .exists());
-    assert!(!two_d_project
-        .join("assets/scripts/csharp/TwoDGame.csproj")
-        .exists());
+    assert!(
+        !default_project
+            .join("assets/scripts/csharp/DefaultGame.csproj")
+            .exists()
+    );
+    assert!(
+        !two_d_project
+            .join("assets/scripts/csharp/TwoDGame.csproj")
+            .exists()
+    );
 }
 
 #[test]

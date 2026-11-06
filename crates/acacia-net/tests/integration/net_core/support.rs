@@ -4,10 +4,10 @@ pub(super) use std::time::Duration;
 pub(super) use acacia_app::App;
 pub(super) use acacia_net::core::plugin::TransportChoice;
 pub(super) use acacia_net::{
-    core::channel::ChannelKind,
-    core::transport::loopback::{LoopbackFabric, LoopbackFaults},
     NetError, NetInbox, NetPlugin, NetworkSession, Sender, SessionRole, SessionState,
     TransportConfig,
+    core::channel::ChannelKind,
+    core::transport::loopback::{LoopbackFabric, LoopbackFaults},
 };
 
 pub(super) fn addr(port: u16) -> SocketAddr {

@@ -11,8 +11,8 @@ use acacia_validation::EvidenceDigest;
 use super::super::super::*;
 use crate::scenario::reviewed_persistence::decode_hex;
 pub(super) use crate::scenario::reviewed_persistence::{
-    apply_slot, expected_inspection, reviewed_metadata, FixtureLoadError, LivePersistenceState,
-    ProjectionError,
+    FixtureLoadError, LivePersistenceState, ProjectionError, apply_slot, expected_inspection,
+    reviewed_metadata,
 };
 
 const APPROVED_SAVE_HEX: &str =

@@ -8,7 +8,7 @@ use crate::completion::{
     CompletionQueueFfi, CompletionTable, TweenCompleted, TweenCompletedFfiEntry,
 };
 use crate::pool::{LoopMode, TweenId, TweenPool, TweenState, TweenValue};
-use crate::property::{write_interpolated_value, TweenProperty};
+use crate::property::{TweenProperty, write_interpolated_value};
 
 /// Per-tween work item produced inside the pool iterator and consumed after
 /// the iterator is dropped, when we are free to re-borrow `world` mutably.

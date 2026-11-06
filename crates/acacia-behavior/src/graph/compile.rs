@@ -420,7 +420,7 @@ fn visit_region(
             return Err(invalid(format!(
                 "region reference cycle involving '{}'",
                 graph.region(id).name
-            )))
+            )));
         }
         _ => {}
     }

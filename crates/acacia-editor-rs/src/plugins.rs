@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, rc::Rc};
 
 use acacia_script_manifest::editor::DeclarationLevel;
 use acacia_script_rs::editor::{
-    EditorCallback, EditorDeclaration, EDITOR_CALLBACKS, EDITOR_DECLARATIONS,
+    EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorCallback, EditorDeclaration,
 };
 
 /// The plugins whose declarations and callbacks one session runs. An editor

@@ -17,7 +17,7 @@ impl Drop for GpuTestThread {
     }
 }
 
-extern "C" {
+unsafe extern "C" {
     fn atexit(callback: extern "C" fn()) -> std::os::raw::c_int;
 }
 

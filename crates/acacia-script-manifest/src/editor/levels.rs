@@ -72,7 +72,7 @@ pub(super) fn merged<T: LevelledDeclaration>(
                     id: entry.target().to_owned(),
                     first_producer: producer.to_owned(),
                     second_producer: other_producer.to_owned(),
-                })
+                });
             }
         }
     }

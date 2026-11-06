@@ -4,7 +4,7 @@ use crate::core::error::DisconnectReason;
 use crate::core::net::NetEvent;
 
 use super::common::{status_invalid, status_ok, with_net, write_out, write_out_slice};
-use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DETAIL_CAPACITY};
+use super::{FFI_NET_EVENT_DETAIL_CAPACITY, FfiDisconnectReason, FfiNetEvent, FfiNetEventKind};
 
 /// Drain queued net events into a caller-provided buffer, writing the number
 /// of events copied to `out_count` and returning a status code.
@@ -20,7 +20,7 @@ use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DET
 /// [`FfiNetEvent`] and exclusively writable for `capacity` records for this
 /// call. The records are out-only and may be uninitialized. No pointer is
 /// retained after the call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,
     capacity: i32,

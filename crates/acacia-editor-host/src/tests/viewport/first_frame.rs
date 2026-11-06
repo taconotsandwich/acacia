@@ -3,7 +3,7 @@ use super::*;
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use crate::render_coordinator::{
-    RenderCoordinator, VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS,
+    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers,
 };
 use crate::viewport_input::ViewportInput;
 use acacia_editor::dock::controller::DockState;

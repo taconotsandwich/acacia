@@ -28,7 +28,7 @@ pub(crate) fn load(
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok((GameViewSettings::default(), Vec::new()))
+            return Ok((GameViewSettings::default(), Vec::new()));
         }
         Err(error) => return Err(error.to_string()),
     };

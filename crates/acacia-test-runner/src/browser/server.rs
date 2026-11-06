@@ -7,8 +7,8 @@ use std::{
 
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -280,7 +280,7 @@ fn next_frame(
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) =>
             {
-                return Ok(None)
+                return Ok(None);
             }
             Err(error) => return Err(error.to_string()),
         };

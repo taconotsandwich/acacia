@@ -2,11 +2,11 @@ use std::net::SocketAddr;
 
 use crate::{NetworkCredentials, QuicClientTrust, TransportConfig};
 
+use super::super::FfiByteSlice;
 use super::super::common::{
     map_net_error, reject_managed_play_service_start, slice_arg, status_invalid, status_ok,
     str_arg, with_net, write_out,
 };
-use super::super::FfiByteSlice;
 use super::{bounded_arg_len, map_quic_config_error, server_name_from_bytes, socket_addr_arg_len};
 
 /// Connect with Mozilla WebPKI roots and an explicit TLS DNS name or IP.
@@ -25,7 +25,7 @@ use super::{bounded_arg_len, map_quic_config_error, server_name_from_bytes, sock
 /// one `u64` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -101,7 +101,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
 /// one `u64` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -177,7 +177,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
 /// one `u64` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,

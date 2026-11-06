@@ -275,17 +275,21 @@ fn dependency_query_reads_only_the_published_registry() {
     )
     .expect("start project import service");
 
-    assert!(service
-        .dependency_index()
-        .expect("read published dependency index")
-        .is_empty());
+    assert!(
+        service
+            .dependency_index()
+            .expect("read published dependency index")
+            .is_empty()
+    );
 
     let snapshot = ProjectImportStore::open(&project_root).expect("open import store");
     assert!(snapshot.generation_sha256().is_none());
-    assert!(snapshot
-        .registry()
-        .lookup_by_path("assets/query-only.txt")
-        .is_none());
+    assert!(
+        snapshot
+            .registry()
+            .lookup_by_path("assets/query-only.txt")
+            .is_none()
+    );
 }
 
 #[test]

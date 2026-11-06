@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::{
-    qualify_published_acceptance_report, AcceptanceEnvironment, AutomatedEvidenceEnvelope,
-    AutomationMode, ExecutionTarget, PlatformTarget,
+    AcceptanceEnvironment, AutomatedEvidenceEnvelope, AutomationMode, ExecutionTarget,
+    PlatformTarget, qualify_published_acceptance_report,
 };
 
 const USAGE: &str = "usage: acacia-acceptance partition <target> <evidence.ndjson>";

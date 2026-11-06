@@ -21,7 +21,7 @@ use glam::{DMat3, DMat4, DVec2, Quat, Vec2, Vec3};
 use super::sky_view::{set_output, spawn_light, sun, towards};
 use super::{execute, read_table, render, worst_error};
 use crate::atmosphere_luts::{
-    prepare_sky_view, AtmosphereLuts, GpuSkyView, SKY_VIEW_LUT, SKY_VIEW_SIZE,
+    AtmosphereLuts, GpuSkyView, SKY_VIEW_LUT, SKY_VIEW_SIZE, prepare_sky_view,
 };
 use crate::{Atmosphere, AtmosphereMedium, SkyCubemap};
 

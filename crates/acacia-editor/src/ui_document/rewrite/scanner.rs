@@ -44,7 +44,7 @@ pub(super) fn scan_elements(
                 attach(&mut stack, &mut roots, element);
             }
             Event::End(end) => {
-                let name = String::from_utf8_lossy(end.name().as_ref()).into_owned();
+                let name = end.name().as_ref().to_owned();
                 // A void element the author also closed is already attached.
                 if is_void(&name) {
                     continue;
@@ -80,7 +80,7 @@ pub(super) fn located(
     closed_at_tag: bool,
 ) -> Result<Element, RewriteError> {
     Ok(Element {
-        tag: String::from_utf8_lossy(start.name().as_ref()).into_owned(),
+        tag: start.name().as_ref().to_owned(),
         attributes: element_attributes(start)?,
         inner_span: open_span.end..open_span.end,
         full_span: open_span.clone(),
@@ -101,10 +101,7 @@ pub(super) fn element_attributes(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|err| RewriteError::Scan(err.to_string()))?
             .into_owned();
-        attributes.push((
-            String::from_utf8_lossy(attr.key.as_ref()).into_owned(),
-            value,
-        ));
+        attributes.push((attr.key.as_ref().to_owned(), value));
     }
     Ok(attributes)
 }

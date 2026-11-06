@@ -2,7 +2,7 @@ use acacia_core::ComponentTypeId;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_render2d::{
-    active_render_camera2d, Camera2D, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize,
+    Camera2D, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize, active_render_camera2d,
 };
 use glam::Vec2;
 

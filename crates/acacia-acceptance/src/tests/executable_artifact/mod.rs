@@ -243,10 +243,12 @@ fn hosted_copy_refuses_a_preexisting_dangling_symlink_destination() {
             ..
         })
     ));
-    assert!(fs::symlink_metadata(destination)
-        .unwrap()
-        .file_type()
-        .is_symlink());
+    assert!(
+        fs::symlink_metadata(destination)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 #[cfg(unix)]
@@ -270,9 +272,11 @@ fn hosted_copy_rejects_a_symlinked_host_directory_before_escape() {
             ..
         })
     ));
-    assert!(!real_host
-        .join(ExecutableRole::ImportWorker.file_name())
-        .exists());
+    assert!(
+        !real_host
+            .join(ExecutableRole::ImportWorker.file_name())
+            .exists()
+    );
 }
 
 #[test]
@@ -325,9 +329,11 @@ fn hosted_copy_uses_retained_directory_after_host_path_replacement() {
     drop(pending);
 
     assert_eq!(fs::read(&destination).unwrap(), b"replacement sentinel");
-    assert!(!displaced_host
-        .join(ExecutableRole::ImportWorker.file_name())
-        .exists());
+    assert!(
+        !displaced_host
+            .join(ExecutableRole::ImportWorker.file_name())
+            .exists()
+    );
 }
 
 #[cfg(unix)]

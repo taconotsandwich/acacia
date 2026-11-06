@@ -18,7 +18,7 @@ use acacia_app::App;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::{PlayError, PlayViewport, PresentTarget, SharedFrameSlots};
 #[cfg(test)]
-use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
+use acacia_node::{NodeComponentRegistry, NodeFile, save_world_node};
 use acacia_paths::AcaciaPaths;
 
 mod app_stack;

@@ -15,7 +15,7 @@ use acacia_render::{
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use glam::Vec3;
 
-use crate::mixed_camera_jobs::{world_space_app, Extra};
+use crate::mixed_camera_jobs::{Extra, world_space_app};
 use crate::render2d_frame::loaded;
 
 pub(super) const SIZE: u32 = 32;
@@ -197,11 +197,12 @@ impl Scene {
         }
     }
     pub fn set_sss(&mut self, enabled: bool) {
-        assert!(self
-            .app
-            .world
-            .resource_mut::<RenderPipeline>()
-            .set_feature_enabled("acacia::subsurface", enabled));
+        assert!(
+            self.app
+                .world
+                .resource_mut::<RenderPipeline>()
+                .set_feature_enabled("acacia::subsurface", enabled)
+        );
     }
     pub fn render(&mut self, gpu: &GpuDevice) -> Vec<[u8; 4]> {
         self.trace.clear();

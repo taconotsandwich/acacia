@@ -57,7 +57,7 @@ fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::
 }
 
 /// Get the number of overlay cameras assigned to a base camera.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiEntity`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_get_overlay(
     entity: FfiEntity,
     index: i32,
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_overlay(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
     let base = acacia_core::Entity::from(entity);
     let overlay_entity = acacia_core::Entity::from(overlay);
@@ -176,7 +176,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_remove_overlay(
     entity: FfiEntity,
     overlay: FfiEntity,
@@ -220,7 +220,7 @@ pub extern "C" fn acacia_camera3d_remove_overlay(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCode {
     let base = acacia_core::Entity::from(entity);
 

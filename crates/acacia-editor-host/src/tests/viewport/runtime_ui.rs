@@ -178,11 +178,13 @@ fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
         acacia_ui::presentation_text(state, play).unwrap(),
         "live text"
     );
-    assert!(state
-        .view()
-        .classes(state.resolve(play).unwrap())
-        .iter()
-        .any(|class| class == "live"));
+    assert!(
+        state
+            .view()
+            .classes(state.resolve(play).unwrap())
+            .iter()
+            .any(|class| class == "live")
+    );
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]

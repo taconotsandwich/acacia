@@ -46,10 +46,12 @@ fn pending_recovery_removes_candidate_head_when_original_was_absent() {
     let original_manifest = b"[project]\nname = \"original\"\n";
     let candidate_manifest = b"[project]\nname = \"candidate\"\n";
     write_manifest(project.path(), original_manifest);
-    assert!(ProjectImportStore::open(project.path())
-        .expect("empty store")
-        .generation_sha256()
-        .is_none());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("empty store")
+            .generation_sha256()
+            .is_none()
+    );
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
     let (_candidate_head, import_lease) =
@@ -59,10 +61,12 @@ fn pending_recovery_removes_candidate_head_when_original_was_absent() {
 
     recover_interrupted_package_refresh(project.path()).expect("recover absent original HEAD");
 
-    assert!(ProjectImportStore::open(project.path())
-        .expect("restored empty store")
-        .generation_sha256()
-        .is_none());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("restored empty store")
+            .generation_sha256()
+            .is_none()
+    );
     assert_eq!(
         std::fs::read(project.path().join("acacia.toml")).expect("original manifest"),
         original_manifest

@@ -152,7 +152,7 @@ impl CanonicalSelector {
                     Simple::Type(name) | Simple::Id(name) | Simple::Class(name)
                         if name.is_empty() =>
                     {
-                        return Err("empty selector name")
+                        return Err("empty selector name");
                     }
                     Simple::Type(_) => 1,
                     Simple::Id(_) => 1 << 20,
@@ -166,7 +166,7 @@ impl CanonicalSelector {
                         nested.iter().map(Self::specificity).max().unwrap_or(0)
                     }
                     Simple::Attribute { name, .. } if name.is_empty() => {
-                        return Err("empty attribute name")
+                        return Err("empty attribute name");
                     }
                     _ => 1 << 10,
                 };

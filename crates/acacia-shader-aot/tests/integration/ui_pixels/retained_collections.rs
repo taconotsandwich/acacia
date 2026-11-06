@@ -3,19 +3,19 @@ use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_ui::canvas_state::UiFontAssets;
 use acacia_ui::systems::*;
-use acacia_ui::test_support::{take, Work};
+use acacia_ui::test_support::{Work, take};
 use acacia_ui::{
-    replace_presentation_collection, CanvasScaleMode, CanvasScreenMatchMode, RenderMode,
-    UiBindingValue, UiCollectionFieldId, UiCollectionId, UiCollectionRecord, UiDocumentStore,
-    UiSelectionKey,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionFieldId,
+    UiCollectionId, UiCollectionRecord, UiDocumentStore, UiSelectionKey,
+    replace_presentation_collection,
 };
 use acacia_ui_paint::{
     UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use super::{render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, render_configured};
 
 struct Case {
     name: &'static str,
@@ -269,11 +269,13 @@ fn retained_collection_layout_preserves_streamed_pixels_without_rebuilding_the_c
             fresh.scroll();
         }
         let expected = fresh.pixels(&gpu);
-        assert!(expected
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|pixel| pixel[..3].iter().any(|&channel| channel != 0)));
+        assert!(
+            expected
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[..3].iter().any(|&channel| channel != 0))
+        );
         let changed = actual
             .as_chunks::<4>()
             .0

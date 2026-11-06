@@ -10,8 +10,8 @@ use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLangua
 use acacia_script_rs::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
-    begin, cancel, clear, drain_commands, install_editor_host, snapshot, NativeTestSnapshot,
-    NATIVE_TEST_DRIVER_NAME,
+    NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, drain_commands,
+    install_editor_host, snapshot,
 };
 pub use events::{EventProbe, ObservedEvent};
 pub use expect::Expect;

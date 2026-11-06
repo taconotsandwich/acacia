@@ -3,15 +3,15 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use crate::{
+    GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId,
+    GraphViewElementId, GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId,
+    GraphViewNode, GraphViewNodeId, GraphViewNote, GraphViewNoteId, GraphViewPort,
+    GraphViewPortDirection, GraphViewPortId, GraphViewVariable, GraphViewVariableId,
     payload::{
         RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
         RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
         RawGraphViewVariable,
     },
-    GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId,
-    GraphViewElementId, GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId,
-    GraphViewNode, GraphViewNodeId, GraphViewNote, GraphViewNoteId, GraphViewPort,
-    GraphViewPortDirection, GraphViewPortId, GraphViewVariable, GraphViewVariableId,
 };
 
 const MAX_STRING_BYTES: usize = 1024 * 1024;

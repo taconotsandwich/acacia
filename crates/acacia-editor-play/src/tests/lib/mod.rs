@@ -1,5 +1,5 @@
 use super::*;
-use acacia_node::{NodeHeader, NodeSettings, NODE_FILE_FORMAT};
+use acacia_node::{NODE_FILE_FORMAT, NodeHeader, NodeSettings};
 use std::fmt::Debug;
 
 mod backend_contract_suite;

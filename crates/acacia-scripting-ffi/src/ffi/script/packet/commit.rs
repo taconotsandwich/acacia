@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::revision::ScriptStorageEpoch;
-use acacia_scripting_core::script_packet::transaction::{terminal_digest, PreparedCommitHandle};
+use acacia_scripting_core::script_packet::transaction::{PreparedCommitHandle, terminal_digest};
 use acacia_scripting_core::script_packet::wire::{
     CommitBody, CommitHandleRecord, CommitReceipt, PacketHeader, PacketStatus, PacketView,
     WireRange, WireRecord,
@@ -13,12 +13,12 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, ScriptReferenceTable};
 
 use super::super::handles::collect_live_gc_handles;
-use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
+use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::fetch::{copy_fixed, script_payload};
-use super::owner::{entity_from_bits, ScriptPacketRevisionStore};
+use super::owner::{ScriptPacketRevisionStore, entity_from_bits};
 use super::transaction::{
-    digest_from_wire, map_transaction_error, require_active_serial, require_entry_serial,
     PreparedEntry, PreparedScriptSource, PreparedSource, PreparedTransactionRegistry,
+    digest_from_wire, map_transaction_error, require_active_serial, require_entry_serial,
 };
 
 const _: () = assert!(CommitReceipt::SIZE <= CommitBody::SIZE);

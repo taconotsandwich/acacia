@@ -53,10 +53,12 @@ fn inspector_preserves_declared_editor_icons_without_project_files() {
         .find(|section| section.component == "Health")
         .unwrap();
     assert_eq!(health.icon.as_deref(), Some(EditorIcons::CAMERA));
-    assert!(snapshot
-        .console_entries
-        .iter()
-        .all(|entry| !entry.message.contains("icon")));
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .all(|entry| !entry.message.contains("icon"))
+    );
 }
 
 #[test]

@@ -18,9 +18,11 @@ fn trace_is_ordered_across_actions_bounded_and_not_consumed() {
         trace.iter().map(|entry| entry.sequence).collect::<Vec<_>>(),
         [2, 3, 4]
     );
-    assert!(trace
-        .iter()
-        .all(|entry| entry.device == Some(crate::DeviceId(u32::MAX))));
+    assert!(
+        trace
+            .iter()
+            .all(|entry| entry.device == Some(crate::DeviceId(u32::MAX)))
+    );
     assert_eq!(log.read_trace(0), trace);
     assert_eq!(log.read_trace(3), trace[2..]);
     assert!(log.read_trace(4).is_empty());

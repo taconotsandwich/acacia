@@ -117,10 +117,12 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
         frames.drive_pointer(PRIMARY_WINDOW_ID, world, &["RightButton"]);
         app.update();
         keys(&mut app, &[("KeyW", true)]);
-        assert!(thread
-            .handle()
-            .with_services(|services| services.viewport_input().borrow().fly_dir().z < 0.0)
-            .unwrap());
+        assert!(
+            thread
+                .handle()
+                .with_services(|services| services.viewport_input().borrow().fly_dir().z < 0.0)
+                .unwrap()
+        );
         if modal {
             app.world
                 .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
@@ -134,19 +136,21 @@ fn a_camera_drag_releases_held_keys_when_a_modal_opens_or_focus_leaves() {
                 });
         }
         app.update();
-        assert!(thread
-            .handle()
-            .with_services(|services| {
-                services
-                    .viewport_input()
-                    .borrow()
-                    .fly_dir()
-                    .length_squared()
-                    == 0.0
-                    && services.viewport_input().borrow().drag_mode().is_none()
-                    && services.input_focus().borrow().unclaimed()
-            })
-            .unwrap());
+        assert!(
+            thread
+                .handle()
+                .with_services(|services| {
+                    services
+                        .viewport_input()
+                        .borrow()
+                        .fly_dir()
+                        .length_squared()
+                        == 0.0
+                        && services.viewport_input().borrow().drag_mode().is_none()
+                        && services.input_focus().borrow().unclaimed()
+                })
+                .unwrap()
+        );
         app.shutdown().unwrap();
         thread.stop().unwrap();
     }
@@ -172,21 +176,27 @@ fn hidden_world_surfaces_release_input_and_game_profiles_update_the_session() {
         }
     }
     run_until_idle(&mut app);
-    assert!(thread
-        .handle()
-        .with_services(|services| services.input_focus().borrow().unclaimed())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.input_focus().borrow().unclaimed())
+            .unwrap()
+    );
     let surface = app
         .world
         .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
-    assert!(!surface
-        .targets
-        .iter()
-        .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::World));
-    assert!(surface
-        .targets
-        .iter()
-        .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::GameView));
+    assert!(
+        !surface
+            .targets
+            .iter()
+            .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::World)
+    );
+    assert!(
+        surface
+            .targets
+            .iter()
+            .any(|target| target.kind == acacia_editor_ui::surfaces::SurfaceKind::GameView)
+    );
     drop(surface);
     {
         let store = app.world.resource::<UiDocumentStore>();
@@ -216,14 +226,18 @@ fn destroying_the_authored_shell_releases_camera_input() {
     run_until_idle(&mut app);
     let world = menus::point(&app, entity, "world-input", None);
     click_at(&mut app, world);
-    assert!(!thread
-        .handle()
-        .with_services(|services| services.input_focus().borrow().unclaimed())
-        .unwrap());
+    assert!(
+        !thread
+            .handle()
+            .with_services(|services| services.input_focus().borrow().unclaimed())
+            .unwrap()
+    );
     app.shutdown().unwrap();
-    assert!(thread
-        .handle()
-        .with_services(|services| services.input_focus().borrow().unclaimed())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| services.input_focus().borrow().unclaimed())
+            .unwrap()
+    );
     thread.stop().unwrap();
 }

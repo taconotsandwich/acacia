@@ -6,10 +6,10 @@ use std::rc::Rc;
 
 use super::*;
 use crate::managed_editor::ExtensionProvider;
+use crate::render_coordinator::VisibleRenderers;
 use crate::render_coordinator::gizmos::{
     ExtensionGizmos, GizmoBatch, GizmoBatchResult, GizmoDrawing, GizmoShape,
 };
-use crate::render_coordinator::VisibleRenderers;
 use crate::test_play_backend::Backend;
 use crate::viewport_contract::{GizmoLine, ViewportRenderer};
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
@@ -302,14 +302,18 @@ fn both_providers_draw_and_a_drawer_error_is_reported_once() {
     }
 
     assert!(!batches.borrow().is_empty());
-    assert!(batches
-        .borrow()
-        .iter()
-        .any(|batch| batch.runs.iter().any(|run| run.method == "DrawRange")));
-    assert!(batches
-        .borrow()
-        .iter()
-        .any(|batch| batch.runs.iter().any(|run| run.method == "draw_reach")));
+    assert!(
+        batches
+            .borrow()
+            .iter()
+            .any(|batch| batch.runs.iter().any(|run| run.method == "DrawRange"))
+    );
+    assert!(
+        batches
+            .borrow()
+            .iter()
+            .any(|batch| batch.runs.iter().any(|run| run.method == "draw_reach"))
+    );
     assert_eq!(errors, ["Gizmo drawer 'Game.Tools.DrawRange' failed",]);
     render.shutdown();
 }

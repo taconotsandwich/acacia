@@ -9,7 +9,7 @@ use acacia_ui_api::{
     UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
-use super::arena::{arena_slice, arena_str, UiMessageArena};
+use super::arena::{UiMessageArena, arena_slice, arena_str};
 use crate::action_stream::UiActionRecord;
 
 /// One semantic UI action, delivered to a script as an ECS event.

@@ -4,9 +4,9 @@ use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame,
 };
 
-use super::scratch::UploadedFrame;
 use super::VideoUiScratch;
-use crate::decode::{compose, FramePayload};
+use super::scratch::UploadedFrame;
+use crate::decode::{FramePayload, compose};
 use crate::instance::VideoState;
 
 /// Offer changed planar frames through paint's single dynamic-source sink.

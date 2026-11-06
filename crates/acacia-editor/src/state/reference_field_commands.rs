@@ -3,22 +3,22 @@ use std::sync::Arc;
 
 use acacia_api_desc::{FieldDescriptor, FieldType, ReferenceContract};
 use acacia_node::{
-    SerializedReferenceEntry, SerializedReferenceTable, MAX_SERIALIZED_REFERENCE_ID,
+    MAX_SERIALIZED_REFERENCE_ID, SerializedReferenceEntry, SerializedReferenceTable,
 };
 use acacia_scripting_core::field_map::{
-    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, FieldBlobEntry,
-    FieldMapResource, SerializedTypeOwnerKind,
+    FieldBlobEntry, FieldMapResource, SerializedTypeOwnerKind, blob_to_value_table,
+    dynamic_binary_to_value, dynamic_value_to_binary,
 };
 use acacia_scripting_core::{
-    encode_owner_payload_from_value as encode_owner_payload, ReferenceEdgeSlot,
-    ReferenceEdgeStorage, ReferenceId, ReferencePayload, ReferencePayloadRole,
+    ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceId, ReferencePayload, ReferencePayloadRole,
     ReferenceRoleContract, ReferenceRoleReplacement, ReferenceSchema,
+    encode_owner_payload_from_value as encode_owner_payload,
 };
 
 use super::command_state::EditorCommand;
 use super::field_path::{
-    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value, ComponentArrayOp, FieldPathSeg,
+    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path,
+    resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, invalid_script_field};
 use super::node_instance_overrides::{
@@ -28,7 +28,7 @@ use super::node_instance_overrides::{
 };
 use super::node_instances::ExpansionMeta;
 use super::script_field_defaults::materialize_script_path;
-use super::{EditorState, EditorStateError, DISABLED_COMPONENT_KEY};
+use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError};
 
 #[path = "reference_field_commands/graph.rs"]
 mod graph;
@@ -446,7 +446,7 @@ fn validate_collection_role_contracts(
             _ => {
                 return Err(format!(
                     "authoritative reference role {path:?} has no matching descriptor leaf"
-                ))
+                ));
             }
         };
         validate_descriptor_contract(descriptor, role.contract(), schema)?;

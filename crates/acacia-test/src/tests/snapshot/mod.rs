@@ -33,23 +33,27 @@ fn floating_tolerance_is_explicit_and_invalid_tolerance_is_rejected() {
             .len(),
         2
     );
-    assert!(compare_snapshot(
-        &expected,
-        &actual,
-        SnapshotTolerance {
-            absolute: 0.001,
-            relative: 0.001
-        }
-    )
-    .unwrap()
-    .is_empty());
-    assert!(compare_snapshot(
-        &expected,
-        &actual,
-        SnapshotTolerance {
-            absolute: f64::NAN,
-            relative: 0.0
-        }
-    )
-    .is_err());
+    assert!(
+        compare_snapshot(
+            &expected,
+            &actual,
+            SnapshotTolerance {
+                absolute: 0.001,
+                relative: 0.001
+            }
+        )
+        .unwrap()
+        .is_empty()
+    );
+    assert!(
+        compare_snapshot(
+            &expected,
+            &actual,
+            SnapshotTolerance {
+                absolute: f64::NAN,
+                relative: 0.0
+            }
+        )
+        .is_err()
+    );
 }

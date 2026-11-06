@@ -19,9 +19,11 @@ fn unix_owner_requires_marker_ancestor_and_owned_process_group() {
         validate_unix_observation(BOUNDARY, Some(valid), 73, 52, parent_of).unwrap(),
         41
     );
-    assert!(validate_unix_observation(BOUNDARY, None, 73, 52, parent_of)
-        .unwrap_err()
-        .contains("requires the Unix verifier process marker"));
+    assert!(
+        validate_unix_observation(BOUNDARY, None, 73, 52, parent_of)
+            .unwrap_err()
+            .contains("requires the Unix verifier process marker")
+    );
     assert!(
         validate_unix_observation(BOUNDARY, Some(valid), 73, 70, parent_of)
             .unwrap_err()
@@ -54,11 +56,7 @@ fn macos_process_accessors_observe_the_current_process() {
 }
 
 fn namespace_parent_of(pid: i32) -> Result<i32, String> {
-    if pid == 7 {
-        Ok(0)
-    } else {
-        parent_of(pid)
-    }
+    if pid == 7 { Ok(0) } else { parent_of(pid) }
 }
 
 #[test]
@@ -77,15 +75,17 @@ fn namespace_boundary_requires_complete_outer_ownership() {
         ("acacia-verify-41-2-3", 41),
         ("acacia-verify-41-2-3", 7),
     ] {
-        assert!(validate_unix_observation(
-            BOUNDARY,
-            Some(OsStr::new(marker)),
-            73,
-            group,
-            namespace_parent_of
-        )
-        .unwrap_err()
-        .contains("invalid parent PID 0"));
+        assert!(
+            validate_unix_observation(
+                BOUNDARY,
+                Some(OsStr::new(marker)),
+                73,
+                group,
+                namespace_parent_of
+            )
+            .unwrap_err()
+            .contains("invalid parent PID 0")
+        );
     }
     assert!(
         validate_unix_observation(BOUNDARY, Some(valid), 73, 52, |_| Ok(0))

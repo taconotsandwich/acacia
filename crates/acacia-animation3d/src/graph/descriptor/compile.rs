@@ -1,4 +1,4 @@
-use super::emit::{emit_node, EmitNodeContext};
+use super::emit::{EmitNodeContext, emit_node};
 use super::*;
 
 pub fn compile_descriptor(

@@ -10,7 +10,7 @@ use acacia_navigation3d::{
     OffMeshLink,
 };
 use acacia_node::{
-    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
 };
 use glam::Vec3;
 use smallvec::SmallVec;

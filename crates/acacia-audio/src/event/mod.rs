@@ -27,8 +27,8 @@ pub use definition::{AudioEventDefinition, AudioEventLoader, StealingMode};
 pub use instrument::{Instrument, SelectionMode};
 pub use parameter::{BuiltinParameter, ParameterDefinition, ParameterFlags, ParameterKind};
 pub use snapshot::{
-    blend, ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix,
-    SnapshotData,
+    ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,
+    blend,
 };
 pub use timeline::{Marker, Region, Timeline};
 

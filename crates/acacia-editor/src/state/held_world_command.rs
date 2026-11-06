@@ -8,7 +8,7 @@ use super::command_state::EditorCommand;
 use super::component_tables::seed_script_table;
 use super::field_path::set_field_path_value;
 use super::field_values::invalid_script_field;
-use super::node_instances::{build_expansion, ExpansionMeta};
+use super::node_instances::{ExpansionMeta, build_expansion};
 use super::{EditorState, EditorStateError, Node};
 
 /// Whether the next world command runs or is held back.

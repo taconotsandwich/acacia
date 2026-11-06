@@ -23,16 +23,20 @@ fn captured_drop_uses_shared_rows_and_commits_once() {
     assert_eq!(drop.source_id, "child");
     assert_eq!(drop.target_id, "root");
     let after = session.snapshot().nodes;
-    assert!(after
-        .iter()
-        .find(|node| node.id == "child")
-        .unwrap()
-        .parent_id
-        .is_none());
-    assert!(!session
-        .finish_hierarchy_drag(0, DropPosition::Inside)
-        .0
-        .is_success());
+    assert!(
+        after
+            .iter()
+            .find(|node| node.id == "child")
+            .unwrap()
+            .parent_id
+            .is_none()
+    );
+    assert!(
+        !session
+            .finish_hierarchy_drag(0, DropPosition::Inside)
+            .0
+            .is_success()
+    );
     session.undo();
     assert_eq!(session.snapshot().nodes, before);
     session.redo();
@@ -73,16 +77,20 @@ fn cancellation_and_invalid_indices_cannot_move_nodes() {
     let before = session.snapshot().nodes;
     assert!(session.begin_hierarchy_drag("child"));
     session.cancel_hierarchy_drag();
-    assert!(!session
-        .finish_hierarchy_drag(0, DropPosition::Before)
-        .0
-        .is_success());
+    assert!(
+        !session
+            .finish_hierarchy_drag(0, DropPosition::Before)
+            .0
+            .is_success()
+    );
     for index in [-1, i32::MAX] {
         assert!(session.begin_hierarchy_drag("child"));
-        assert!(!session
-            .finish_hierarchy_drag(index, DropPosition::Before)
-            .0
-            .is_success());
+        assert!(
+            !session
+                .finish_hierarchy_drag(index, DropPosition::Before)
+                .0
+                .is_success()
+        );
     }
     assert_eq!(session.snapshot().nodes, before);
 }

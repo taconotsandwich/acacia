@@ -28,16 +28,17 @@ fn project_target(
         .iter()
         .find(|asset| asset.path == "assets/icons/health.png")
         .unwrap();
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .any(|target| target.canvas == entity
-            && target.image == image
-            && target.container == container
-            && target.asset == asset.id
-            && target.project == snapshot.project_path));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .any(|target| target.canvas == entity
+                && target.image == image
+                && target.container == container
+                && target.asset == asset.id
+                && target.project == snapshot.project_path)
+    );
     image
 }
 
@@ -101,18 +102,19 @@ fn component_picker_draws_project_icons_and_releases_them_when_closed() {
         .iter()
         .find(|asset| asset.path == "assets/icons/health.png")
         .unwrap();
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .any(|target| {
-            target.canvas == entity
-                && target.image == image
-                && target.container == container
-                && target.asset == asset.id
-                && target.project == snapshot.project_path
-        }));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .any(|target| {
+                target.canvas == entity
+                    && target.image == image
+                    && target.container == container
+                    && target.asset == asset.id
+                    && target.project == snapshot.project_path
+            })
+    );
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui::presentation_element_rect(&app.world, document, container).unwrap();
@@ -121,12 +123,13 @@ fn component_picker_draws_project_icons_and_releases_them_when_closed() {
     let close = menus::point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
     run_until_idle(&mut app);
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .all(|target| target.image != image));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .all(|target| target.image != image)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -184,13 +187,14 @@ fn component_picker_refreshes_project_icon_handles_after_virtual_scrolling() {
 
     scroll(&mut app, entity, 60.0 * 38.0);
     project_target(&app, &thread, entity, "Component\nIcon60");
-    assert!(app
-        .world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .unwrap()
-        .resolve(original)
-        .is_err());
+    assert!(
+        app.world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .resolve(original)
+            .is_err()
+    );
 
     scroll(&mut app, entity, 0.0);
     let restored = project_target(&app, &thread, entity, "Component\nIcon00");

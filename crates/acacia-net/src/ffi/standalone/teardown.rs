@@ -8,17 +8,17 @@ use crate::core::net::NetworkSession;
 use super::super::common::{read_inout, status_invalid, status_ok, write_out};
 use super::super::net_status;
 use super::{
+    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_LIFECYCLE_GATE,
+    STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
     restore_standalone_session, shutdown_and_drop_standalone_session, standalone_panic_message,
-    take_standalone_session, StandaloneSession, ACTIVE_STANDALONE_SESSION_COUNT,
-    STANDALONE_LIFECYCLE_GATE, STANDALONE_SESSIONS, STANDALONE_SESSION_INVARIANT_BROKEN,
+    take_standalone_session,
 };
 
 #[cfg(test)]
 #[path = "../../tests/ffi/standalone/teardown/mod.rs"]
 mod tests;
 
-const ACTIVE_BORROW_RETRY: &str =
-    "an active FFI world borrow prevented clearing the world pointer; retry after the active call returns";
+const ACTIVE_BORROW_RETRY: &str = "an active FFI world borrow prevented clearing the world pointer; retry after the active call returns";
 
 struct ClearedStandaloneSession {
     handle: u64,
@@ -135,7 +135,7 @@ pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(),
 /// Teardown succeeds only on the creator thread. Unknown, stale, random, and
 /// foreign-thread IDs are rejected; a foreign-thread call cannot free the
 /// owning App.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -> u32 {
     if inout_handle.is_null() {
         return status_invalid("standalone in/out handle is null");

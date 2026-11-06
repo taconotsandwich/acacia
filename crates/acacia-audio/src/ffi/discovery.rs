@@ -12,14 +12,14 @@ fn missing_vca() -> AudioError {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_count() -> i32 {
     mixer::read(|mixer| Ok(mixer.buses().len() as i32)).unwrap_or(-1)
 }
 
 /// # Safety
 /// `out` must be null or point to a writable bus identifier.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: *mut u32) -> StatusCode {
     unsafe {
         value::write(
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: *mut u32
 
 /// # Safety
 /// `out` must be null or point to writable bus metadata.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_info(
     bus_id: u32,
     out: *mut FfiAudioBusInfo,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_info(
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
 /// # Safety
 /// `out` must be null or point to `capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
     bus_id: u32,
     out: *mut u8,
@@ -76,7 +76,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
 
 /// # Safety
 /// `path` must point to `len` readable bytes, and `out` to a writable identifier, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
     path: *const u8,
     len: i32,
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
 
 /// # Safety
 /// `out` must be null or point to a writable meter snapshot.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_meter(
     bus_id: u32,
     out: *mut FfiAudioBusMeter,
@@ -110,14 +110,14 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_meter(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_count() -> i32 {
     mixer::read(|mixer| Ok(mixer.vcas().len() as i32)).unwrap_or(-1)
 }
 
 /// # Safety
 /// `name` must point to `len` readable bytes, and `out` to a writable identifier, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_vca_find(
     name: *const u8,
     len: i32,
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_audio_vca_find(
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
 /// # Safety
 /// `out` must be null or point to `capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capacity: i32) -> i32 {
     mixer::read(|mixer| {
         let vca = mixer.vca(VcaId(vca)).ok_or_else(missing_vca)?;
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capac
     .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
     mixer::read(|mixer| {
         mixer
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
     .unwrap_or(f32::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_set_volume(
     vca: u32,
     volume: f32,

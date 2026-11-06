@@ -17,10 +17,12 @@ fn application_console_joins_the_boot_subscriber() {
     let mut app = acacia_app::App::new();
     app.add_resource(crate::application::subscribe_logs(sender));
     tracing::error!(target: "acacia_runtime", "application console subscription test");
-    assert!(receiver
-        .drain(100)
-        .iter()
-        .any(|entry| entry.message == "application console subscription test"));
+    assert!(
+        receiver
+            .drain(100)
+            .iter()
+            .any(|entry| entry.message == "application console subscription test")
+    );
     drop(app);
     assert!(receiver.is_disconnected());
 }

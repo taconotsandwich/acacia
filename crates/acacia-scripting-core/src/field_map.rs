@@ -38,15 +38,15 @@ mod types;
 mod tests;
 
 pub use types::{
-    AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
-    FieldBlobEntry, FieldEntry, FieldMapMetadata, ReferenceBinding, ReferenceContract,
-    ReferenceContractId, ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry,
-    ReplicationPolicy, SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL,
-    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_MAP_V1, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
-    FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
+    DYNAMIC_TAG_F64, DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64,
+    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
+    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_V1,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
+    FieldMapMetadata, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId,
+    ReferenceFieldRole, ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy,
+    SerializedTypeOwnerKind,
 };
 
 pub use container::{load_field_map, parse_field_map};
@@ -66,7 +66,7 @@ pub use dynamic_field::{
 pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
 
 pub(crate) use hash_collection::{
-    build_hash_collection_index, validate_standalone, HashCollectionIndex, HashCollectionSpec,
+    HashCollectionIndex, HashCollectionSpec, build_hash_collection_index, validate_standalone,
 };
 
 pub use array_element::{
@@ -74,7 +74,7 @@ pub use array_element::{
     array_remove_element, array_set_element, element_fixed_size,
 };
 
-pub use resource::{load_named_field_map, parse_named_field_map, FieldMapResource};
+pub use resource::{FieldMapResource, load_named_field_map, parse_named_field_map};
 
 use crate::script_reference_fields::{
     ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape,

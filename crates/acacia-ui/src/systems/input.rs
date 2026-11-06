@@ -15,12 +15,12 @@ use acacia_ui_controls::StepOp;
 use acacia_ui_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 
 use super::controls::{
-    self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
+    self, ControlKind, control_kind, is_within_disabled_control, nearest_interactive_control,
 };
 use super::scroll;
 use super::{
-    authoring_screen_camera_target, canvas_layout_size, push_ui_action,
-    screen_camera_viewport_for_state, ui_frame_context, UiActionSource, UiFrameContext,
+    UiActionSource, UiFrameContext, authoring_screen_camera_target, canvas_layout_size,
+    push_ui_action, screen_camera_viewport_for_state, ui_frame_context,
 };
 
 mod cancel;
@@ -55,7 +55,7 @@ mod tree;
 mod window;
 
 pub use capture::UiPointerCapture;
-use clipboard::{apply_clipboard_frame, ClipboardIntent};
+use clipboard::{ClipboardIntent, apply_clipboard_frame};
 pub(crate) use drag::DragState;
 pub(crate) use focus::settle_state as settle_popup_focus;
 pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
@@ -70,7 +70,7 @@ use hit_test::{
 pub(crate) use navigate::focus_step;
 pub use platform::ui_accessibility_action_system;
 pub(crate) use publish::{push_focus_change, push_scroll};
-pub(crate) use reduce::{focus_target, hand_focus, seat_focus, FocusHandoff};
+pub(crate) use reduce::{FocusHandoff, focus_target, hand_focus, seat_focus};
 pub use system::ui_input_system;
 pub(crate) use text_edit::TypedField;
 

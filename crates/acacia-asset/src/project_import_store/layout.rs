@@ -231,7 +231,7 @@ pub(super) fn create_confined_directory(
                 return Err(AssetRegistryError::Import(format!(
                     "directory {} is not a regular directory",
                     current.display()
-                )))
+                )));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 match std::fs::create_dir(&current) {

@@ -43,10 +43,12 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
         snapshot.menus[0].unavailable.as_deref(),
         Some(error.as_str())
     );
-    assert!(services
-        .execute_extension_command("missing")
-        .unwrap_err()
-        .contains("not registered"));
+    assert!(
+        services
+            .execute_extension_command("missing")
+            .unwrap_err()
+            .contains("not registered")
+    );
 }
 
 #[test]
@@ -70,10 +72,12 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
     services
         .install_extensions(LoadedEditorDeclarations::default())
         .unwrap();
-    assert!(services
-        .execute_extension_command("shared")
-        .unwrap_err()
-        .contains("not registered"));
+    assert!(
+        services
+            .execute_extension_command("shared")
+            .unwrap_err()
+            .contains("not registered")
+    );
     assert!(
         crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services)
             .menus
@@ -109,10 +113,12 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
     let before = count();
     services.sync_extension_windows();
     assert_eq!(count(), before + 1);
-    assert!(services
-        .extension_window_error("rust.window")
-        .unwrap()
-        .contains("no executable Rust window handler"));
+    assert!(
+        services
+            .extension_window_error("rust.window")
+            .unwrap()
+            .contains("no executable Rust window handler")
+    );
     services.sync_extension_windows();
     assert_eq!(count(), before + 1);
     services.dock().borrow_mut().float_panel("rust.window");
@@ -135,7 +141,7 @@ fn unavailable_windows_report_once_per_mount_and_retry_after_reopening() {
 
 #[test]
 fn reloading_the_extension_code_closes_a_scope_left_open() {
-    use acacia_editor_protocol::{routes::api, EditorHostRequest};
+    use acacia_editor_protocol::{EditorHostRequest, routes::api};
     let services =
         crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
     let dispatch = |request: EditorHostRequest| {
@@ -184,7 +190,7 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
     use crate::editor_events::tests::Recorder;
     use crate::managed_editor::tests::declaration_differential::{
-        managed_editor_dir, MANAGED_TEST_LOCK,
+        MANAGED_TEST_LOCK, managed_editor_dir,
     };
 
     let _lock = MANAGED_TEST_LOCK

@@ -1,12 +1,12 @@
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
-use crate::data_fields::{builtin_engine_data_schema, DataTypeSchema};
+use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
 use super::paths::open_project_dir_from_state;
 use super::{
-    import_project_asset, load_data_asset_manifest, normalize_asset_stem, EditorProjectError,
+    EditorProjectError, import_project_asset, load_data_asset_manifest, normalize_asset_stem,
 };
 
 /// Create an unlit material asset at `assets/materials/<name>.acaciadata` with

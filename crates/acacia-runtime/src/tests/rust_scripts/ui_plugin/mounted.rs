@@ -1,14 +1,14 @@
 use super::*;
 use acacia_app::Plugin;
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocumentLoader, RenderMode, UICanvas,
     UiPlugin, UiSelectionKey,
 };
-use acacia_window::{WindowCommands, WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Windows};
 
 const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -141,9 +141,10 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         app.world.despawn(entity);
     }
     app.update();
-    assert!(app
-        .world
-        .resource::<UiPresentationSnapshot>()
-        .documents()
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<UiPresentationSnapshot>()
+            .documents()
+            .is_empty()
+    );
 }

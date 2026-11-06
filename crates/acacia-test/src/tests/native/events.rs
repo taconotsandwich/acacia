@@ -4,9 +4,9 @@ use acacia_ecs::Event;
 use acacia_script_rs::EventAccessRegistry;
 
 use super::*;
-use crate::{acacia_test, TestCommand, TestStatus};
+use crate::{TestCommand, TestStatus, acacia_test};
 use acacia_ecs::{Entity, World};
-use acacia_script_rs::{run_native_fixed_update, run_native_update, NativeScriptRegistry};
+use acacia_script_rs::{NativeScriptRegistry, run_native_fixed_update, run_native_update};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]

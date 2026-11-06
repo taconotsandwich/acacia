@@ -1,7 +1,7 @@
 use acacia_script_rs::editor::EditorDeclarationKind;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{catch_callback, invoke_callback, EditorPluginSession};
+use super::{EditorPluginSession, catch_callback, invoke_callback};
 use crate::plugins::PluginScope;
 
 impl EditorPluginSession {

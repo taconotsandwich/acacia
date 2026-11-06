@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_app::SettingsScope;
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 use acacia_loader::ContentImageBuilder;
 use camino::Utf8Path;
 

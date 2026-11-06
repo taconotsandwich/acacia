@@ -1,11 +1,11 @@
 use super::super::super::entity::NetworkEntityId;
+use super::super::EcsIrClientApplyError;
 use super::super::plan::ScriptOwnership;
 use super::super::schema::{MetadataSnapshot, ScriptMetadata};
-use super::super::EcsIrClientApplyError;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    DynamicFieldDefault, FieldBlobEntry, FIELD_TAG_REFERENCE_RID,
+    DynamicFieldDefault, FIELD_TAG_REFERENCE_RID, FieldBlobEntry,
 };
 use acacia_scripting_core::reference_table::{CollectedReference, ReferencePayload};
 use acacia_scripting_core::script_packet::RetirementIdentity;

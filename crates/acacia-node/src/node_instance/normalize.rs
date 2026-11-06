@@ -53,7 +53,7 @@ pub(super) use uuid::Uuid;
 
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_scripting_core::field_map::{
-    canonicalize_authored_script_table, FieldMapResource,
+    FieldMapResource, canonicalize_authored_script_table,
 };
 
 pub(super) use crate::error::NodeError;
@@ -71,7 +71,7 @@ pub(super) use crate::plugin::NodeDimension;
     feature = "managed-scripting",
     all(test, feature = "std")
 ))]
-use super::expand::{expand_all_instances, InstanceRootMeta};
+use super::expand::{InstanceRootMeta, expand_all_instances};
 
 /// Node-key alias for the instance root inside the `structural` maps.
 pub const SELF_KEY: &str = "self";

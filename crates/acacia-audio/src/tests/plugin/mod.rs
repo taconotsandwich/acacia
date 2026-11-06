@@ -1,13 +1,13 @@
 use super::*;
+use crate::VoiceId;
 use crate::components::{AudioSource3D, AudioSourceSettings};
 use crate::spatial::ListenerState;
 use crate::state::{AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache};
-use crate::VoiceId;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_node::{
-    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
 };
 use uuid::Uuid;
 
@@ -50,10 +50,11 @@ fn plugin_without_output_installs_audio_resources() {
     assert!(app.world.get_resource::<AudioState>().is_some());
     assert!(app.world.get_resource::<ListenerState>().is_some());
     assert!(app.world.get_resource::<AudioCleanupScratch>().is_some());
-    assert!(app
-        .world
-        .get_resource::<AudioAssetLoadersRegistered>()
-        .is_some());
+    assert!(
+        app.world
+            .get_resource::<AudioAssetLoadersRegistered>()
+            .is_some()
+    );
 }
 
 #[test]
@@ -82,11 +83,12 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
         .resource::<AudioState>()
         .try_send(AudioCommand::SetMasterVolume { volume: 0.25 })
         .expect("first command fits");
-    assert!(app
-        .world
-        .resource::<AudioState>()
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
-        .is_err());
+    assert!(
+        app.world
+            .resource::<AudioState>()
+            .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+            .is_err()
+    );
 
     app.update();
 
@@ -99,11 +101,12 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
             .master_volume,
         0.25
     );
-    assert!(app
-        .world
-        .resource::<AudioState>()
-        .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
-        .is_ok());
+    assert!(
+        app.world
+            .resource::<AudioState>()
+            .try_send(AudioCommand::SetMasterVolume { volume: 0.5 })
+            .is_ok()
+    );
 }
 
 #[test]
@@ -442,9 +445,11 @@ fn cleanup_noop_for_live_entities() {
     assert!(rx.try_recv().is_err());
 
     let state = app.world.resource::<AudioState>();
-    assert!(state
-        .tracked_audio_sources
-        .contains_key(&source3d_key(entity)));
+    assert!(
+        state
+            .tracked_audio_sources
+            .contains_key(&source3d_key(entity))
+    );
 }
 
 #[test]
@@ -593,8 +598,10 @@ fn component_cleanup_frees_voices() {
     assert!(stopped_ids.contains(&v2));
 
     let state = app.world.resource::<AudioState>();
-    assert!(!state
-        .tracked_audio_sources
-        .contains_key(&source3d_key(entity)));
+    assert!(
+        !state
+            .tracked_audio_sources
+            .contains_key(&source3d_key(entity))
+    );
     assert_eq!(state.voice_pool.virtual_voices.len(), 0);
 }

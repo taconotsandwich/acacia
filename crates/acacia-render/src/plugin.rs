@@ -7,11 +7,11 @@ use crate::depth_resolve::prepare_depth_resolve_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{
-    clear_immediate_draw_queue, prepare_immediate_draw_gpu, ImmediateDrawQueue,
+    ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
 };
 use crate::settings::RenderPipelineSettings;
 use crate::target_settings::RenderTargetSettings;
-use crate::view_history::{end_view_history_frame, ViewHistoryStore};
+use crate::view_history::{ViewHistoryStore, end_view_history_frame};
 use acacia_ecs::TransformMotionResets;
 
 /// Plugin that inserts a `RenderGraph` resource and registers render

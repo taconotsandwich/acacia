@@ -75,10 +75,12 @@ fn a_stale_inventory_catalog_binding_cannot_produce_a_complete_report() {
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
     assert!(!report.is_complete());
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::CatalogDigestMismatch {
-            inventory_catalog_digest,
-            actual_catalog_digest,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::CatalogDigestMismatch {
+                inventory_catalog_digest,
+                actual_catalog_digest,
+            })
+    );
 }

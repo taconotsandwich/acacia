@@ -81,11 +81,13 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
             .gc_handle,
         99
     );
-    assert!(fixture
-        .world
-        .resource::<PreparedTransactionRegistry>()
-        .get(transaction_id)
-        .is_ok());
+    assert!(
+        fixture
+            .world
+            .resource::<PreparedTransactionRegistry>()
+            .get(transaction_id)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -147,11 +149,13 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         &[],
     ));
     assert_eq!(rejected.header().status, PacketStatus::RevisionConflict);
-    assert!(fixture
-        .world
-        .resource::<PreparedTransactionRegistry>()
-        .get(transaction_id)
-        .is_ok());
+    assert!(
+        fixture
+            .world
+            .resource::<PreparedTransactionRegistry>()
+            .get(transaction_id)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -203,9 +207,11 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
         .unwrap()
         .transaction
         .staged_table();
-    assert!(staged
-        .get(ReferenceId::new(retained.reference_id).unwrap())
-        .is_some());
+    assert!(
+        staged
+            .get(ReferenceId::new(retained.reference_id).unwrap())
+            .is_some()
+    );
 
     let aborted = exchange(transaction_header(Opcode::Abort, 21, transaction_id, 64));
     assert_eq!(aborted.header().status, PacketStatus::Ok);
@@ -262,9 +268,11 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
         .unwrap()
         .transaction
         .staged_table();
-    assert!(staged
-        .get(ReferenceId::new(retained.reference_id).unwrap())
-        .is_some());
+    assert!(
+        staged
+            .get(ReferenceId::new(retained.reference_id).unwrap())
+            .is_some()
+    );
 
     let aborted = exchange(transaction_header(Opcode::Abort, 23, transaction_id, 64));
     assert_eq!(aborted.header().status, PacketStatus::Ok);

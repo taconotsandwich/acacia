@@ -1,8 +1,8 @@
 use acacia_loader::{AssetError, AssetEvent, HandleState, Text};
 
 use super::reload_support::{
-    asset_scope, reload_catalog, reload_id, IncompatibleLoader, PrefixLoader,
-    INCOMPATIBLE_ASSET_TYPE, REVIEWED_REJECTION,
+    INCOMPATIBLE_ASSET_TYPE, IncompatibleLoader, PrefixLoader, REVIEWED_REJECTION, asset_scope,
+    reload_catalog, reload_id,
 };
 
 #[test]

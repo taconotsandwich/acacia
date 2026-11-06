@@ -2,7 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiParticleEmitParams, StatusCode};
 use acacia_vfx::{EmitParams, StopBehavior};
 
-use super::access::{null_pointer, with_particle_system, FfiVector};
+use super::access::{FfiVector, null_pointer, with_particle_system};
 
 /// `FfiParticleEmitParams::flags` bits.
 const EMIT_POSITION: u32 = 1;
@@ -16,7 +16,7 @@ const EMIT_APPLY_SHAPE: u32 = 128;
 const EMIT_KNOWN: u32 = 255;
 
 /// Start or resume playing.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.play();
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, system_kind: u8
 }
 
 /// Freeze the system, keeping its particles.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.pause();
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, system_kind: u
 
 /// Stop emitting: `behavior` 0 lets the live particles finish, 1 clears
 /// them.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_stop(
     entity: FfiEntity,
     system_kind: u8,
@@ -57,7 +57,7 @@ pub extern "C" fn acacia_particle_system_stop(
 
 /// Clear the particles and play from the start, with the same seed when
 /// `keep_seed` is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_restart(
     entity: FfiEntity,
     system_kind: u8,
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_particle_system_restart(
 }
 
 /// Remove every live particle without changing the playback state.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
         system.clear();
@@ -81,7 +81,7 @@ pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, system_kind: u
 
 /// Advance the system by `seconds` now (from the start when `restart` is
 /// set) and leave it paused.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_simulate(
     entity: FfiEntity,
     system_kind: u8,
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_particle_system_simulate(
 }
 
 /// Emit `count` particles on the next step.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_emit(
     entity: FfiEntity,
     system_kind: u8,
@@ -136,7 +136,7 @@ fn emit_params<V: FfiVector>(params: &FfiParticleEmitParams) -> EmitParams<V> {
 /// # Safety
 ///
 /// `params` must point to a valid, readable `FfiParticleEmitParams`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_emit_with(
     entity: FfiEntity,
     system_kind: u8,

@@ -110,7 +110,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
                     "assets",
                     acacia_editor::session::EditorCommandErrorKind::Validation,
                     Vec::new(),
-                )
+                );
             }
         };
         session.create_and_select_asset(creation)

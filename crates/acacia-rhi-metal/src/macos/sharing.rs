@@ -8,11 +8,11 @@
 use std::{ffi::c_void, sync::Arc};
 
 use acacia_rhi::{
-    validate_shared_texture_descriptor, validation::validate_texture_descriptor, AddressSpace,
-    MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory, TextureAspect,
-    TextureDescriptor, TextureHandle,
+    AddressSpace, MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory,
+    TextureAspect, TextureDescriptor, TextureHandle, validate_shared_texture_descriptor,
+    validation::validate_texture_descriptor,
 };
-use objc2::{msg_send, rc::Retained, runtime::ProtocolObject, Encoding, RefEncode};
+use objc2::{Encoding, RefEncode, msg_send, rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSString;
 use objc2_metal::{MTLDevice, MTLResource, MTLStorageMode, MTLTexture, MTLTextureDescriptor};
 
@@ -118,7 +118,7 @@ struct CFDictionaryCallBacks {
 const CF_NUMBER_SINT64_TYPE: isize = 4;
 
 #[link(name = "IOSurface", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kIOSurfaceWidth: CFTypeRef;
     static kIOSurfaceHeight: CFTypeRef;
     static kIOSurfaceBytesPerElement: CFTypeRef;
@@ -131,7 +131,7 @@ extern "C" {
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kCFTypeDictionaryKeyCallBacks: CFDictionaryCallBacks;
     static kCFTypeDictionaryValueCallBacks: CFDictionaryCallBacks;
     fn CFNumberCreate(allocator: CFTypeRef, the_type: isize, value: *const c_void) -> CFTypeRef;

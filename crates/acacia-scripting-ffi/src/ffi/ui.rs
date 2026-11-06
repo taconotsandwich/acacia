@@ -1,13 +1,14 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world as with_world, write_world as with_world_mut,
 };
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
 
 #[path = "ui/helpers.rs"]
 mod helpers;
 
+pub use helpers::{FfiUiCanvas, FfiUiCanvasMount};
 use helpers::{
     bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, scale_mode_to_u8,
     screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode,
@@ -15,7 +16,6 @@ use helpers::{
     validate_target_camera, validate_target_window, validate_world_placement,
     validate_world_space_placement,
 };
-pub use helpers::{FfiUiCanvas, FfiUiCanvasMount};
 
 #[path = "ui/canvas.rs"]
 mod canvas;

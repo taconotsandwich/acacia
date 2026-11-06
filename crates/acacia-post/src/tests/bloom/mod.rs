@@ -7,12 +7,16 @@ use encase::ShaderSize;
 fn bloom_requires_hdr_and_produces_hdr_and_result() {
     let feature = BloomFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
-    assert!(feature
-        .produces()
-        .contains(&PipelineSlot::Color("bloomed_hdr".into())));
-    assert!(feature
-        .produces()
-        .contains(&PipelineSlot::Color("bloom_result".into())));
+    assert!(
+        feature
+            .produces()
+            .contains(&PipelineSlot::Color("bloomed_hdr".into()))
+    );
+    assert!(
+        feature
+            .produces()
+            .contains(&PipelineSlot::Color("bloom_result".into()))
+    );
 }
 
 #[test]

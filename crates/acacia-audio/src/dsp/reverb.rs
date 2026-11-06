@@ -1,8 +1,8 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    clamp_param, defaults, flush_non_finite, frames_for_ms, input_samples, DspEffect,
-    DspEffectKind, DspParam, MAX_CHANNELS,
+    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    frames_for_ms, input_samples,
 };
 
 const LINE_COUNT: usize = 8;

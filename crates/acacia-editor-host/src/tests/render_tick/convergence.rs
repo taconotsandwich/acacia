@@ -15,12 +15,14 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
     measure_viewport(&render, &mut session, &dock);
     {
         let mut state = render.state_mut();
-        assert!(state
-            .viewport
-            .app
-            .world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa"));
+        assert!(
+            state
+                .viewport
+                .app
+                .world
+                .resource_mut::<RenderPipeline>()
+                .remove_feature("acacia::temporal_aa")
+        );
         acacia_render::config::insert_feature_in_canonical_order(
             state.viewport.app.world.resource_mut::<RenderPipeline>(),
             Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
@@ -45,13 +47,15 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
             .surfaces
             .renderer_advanced
     );
-    assert!(!render
-        .state()
-        .viewport
-        .app
-        .world
-        .resource::<ViewHistoryStore>()
-        .needs_more_frames());
+    assert!(
+        !render
+            .state()
+            .viewport
+            .app
+            .world
+            .resource::<ViewHistoryStore>()
+            .needs_more_frames()
+    );
     render
         .state()
         .viewport

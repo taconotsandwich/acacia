@@ -1,15 +1,15 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crossbeam_channel::{Receiver, Sender};
 
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::reclaim::{drain_reclaims, ReclaimReceiver};
-use crate::voice::stream::{streaming_voice_with_latency, StreamingVoiceConsumer};
+use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_latency};
 use crate::{AudioCodec, AudioError};
 
 use super::decoder::codec_enabled;
-use super::set::{StreamPermit, StreamRequest, StreamSet, DECODE_FRAMES};
+use super::set::{DECODE_FRAMES, StreamPermit, StreamRequest, StreamSet};
 use super::source::StreamSource;
 
 pub(crate) struct StreamDriver {

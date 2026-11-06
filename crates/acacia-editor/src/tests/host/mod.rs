@@ -14,12 +14,12 @@ use acacia_editor_protocol::{
 };
 use acacia_node::NodeFile;
 use acacia_scripting_core::field_map::{
-    dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints, AggregateLeaf,
-    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry,
-    FieldEntry, FieldMapMetadata, FieldMapResource, ReferenceBinding,
+    AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry,
+    FieldMapMetadata, FieldMapResource, ReferenceBinding,
     ReferenceContract as FieldMapReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer as FieldMapReferenceImplementer, ReferenceTypeEntry,
-    SerializedTypeOwnerKind, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_U8, FIELD_TAG_REFERENCE_RID,
+    SerializedTypeOwnerKind, dynamic_value_to_binary, seal_field_map_metadata_layout_fingerprints,
 };
 use std::path::Path;
 
@@ -610,14 +610,16 @@ fn script_attach_host() -> (EditorFixture, String) {
     let mut state = EditorState::default();
     state.set_nodes(vec![node]);
     state.set_script_behavior_manifest(
-        vec![crate::state::ScriptBehaviorEntry::managed(
-            "Game.SampleBehaviour".to_string(),
-            "SampleBehaviour".to_string(),
-            1,
-            0,
-            crate::state::ScriptDimension::General,
-        )
-        .unwrap()],
+        vec![
+            crate::state::ScriptBehaviorEntry::managed(
+                "Game.SampleBehaviour".to_string(),
+                "SampleBehaviour".to_string(),
+                1,
+                0,
+                crate::state::ScriptDimension::General,
+            )
+            .unwrap(),
+        ],
         None,
     );
     (

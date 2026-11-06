@@ -38,7 +38,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
         int predicateCalls = 0;
         int subsystemStarts = 0;
 
-        Task<Exception> attempt = Task.Run(() => Record.Exception(() =>
+        Task<Exception?> attempt = Task.Run(() => Record.Exception(() =>
             ManagedServiceStartGate.BeginGeneration(
                 () =>
                 {
@@ -66,7 +66,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
             TaskCreationOptions.RunContinuationsAsynchronously);
         int subsystemStarts = 0;
 
-        Task<Exception> begin = Task.Run(() => Record.Exception(() =>
+        Task<Exception?> begin = Task.Run(() => Record.Exception(() =>
             ManagedServiceStartGate.BeginGeneration(
                 () =>
                 {
@@ -101,7 +101,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
     public async Task BeginGeneration_DrainsAdmissionAndFailureStaysClosedUntilRetry()
     {
         IDisposable admission = ManagedServiceStartGate.Enter();
-        Task<Exception> rejected = Task.Run(() => Record.Exception(() =>
+        Task<Exception?> rejected = Task.Run(() => Record.Exception(() =>
             ManagedServiceStartGate.BeginGeneration(() => false, static () => { })));
 
         Assert.True(SpinWait.SpinUntil(

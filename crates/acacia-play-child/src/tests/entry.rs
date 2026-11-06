@@ -4,10 +4,10 @@ use std::ffi::OsString;
 #[cfg(feature = "play-backend")]
 use std::process::ExitCode;
 
+use crate::EMIT_SCRIPT_MANIFESTS;
 use crate::entry::execute;
 #[cfg(feature = "play-backend")]
 use crate::run;
-use crate::EMIT_SCRIPT_MANIFESTS;
 
 #[cfg(feature = "play-backend")]
 use super::RecordingBackend;

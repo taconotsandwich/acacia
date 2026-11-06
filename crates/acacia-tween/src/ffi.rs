@@ -1,6 +1,6 @@
 //! FFI surface for the Rust tween system. See spec 7f §5.
 //!
-//! This crate owns the tween domain's `#[no_mangle] extern "C"` exports. The
+//! This crate owns the tween domain's `#[unsafe(no_mangle)] extern "C"` exports. The
 //! descriptors they are generated from live beside them in `api/tween.toml`,
 //! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
 //! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:
@@ -9,13 +9,13 @@
 //! retention list.
 
 use acacia_core::Entity;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
 use crate::ease::EaseKind;
 use crate::pool::{LoopMode, TweenData, TweenId, TweenPool};
-use crate::property::{write_interpolated_value, TweenProperty};
+use crate::property::{TweenProperty, write_interpolated_value};
 use crate::registry::TweenRegistry;
 
 /// FFI-exposed completion record. Layout matches [`TweenCompletedFfiEntry`]
@@ -153,7 +153,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 /// Initialize the tween resources in the active World. No-op when they are
 /// already present, so this is safe to call multiple times.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
     let result = with_world_mut(|world| {
         if world.get_resource::<TweenPool>().is_none() {
@@ -192,7 +192,7 @@ where
 
 /// Jump the tween to `t = 1.0`, fire OnComplete if registered, and free the
 /// slot.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
         let id = TweenId { index, generation };
@@ -254,7 +254,7 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
 ///
 /// `out_count` must be null or point to writable `u32` storage. `out_buffer`
 /// must be null or point to at least `buffer_capacity` writable entries.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_debug_list(
     out_buffer: *mut TweenDebugInfoFfi,
     buffer_capacity: u32,

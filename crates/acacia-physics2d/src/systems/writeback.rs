@@ -229,22 +229,25 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                     rotation,
                     scale: prev_gt.scale,
                 }
-            } else if let Some(parent_global) = world
-                .get_component::<GlobalTransform2D>(pe)
-                .filter(|_| world.is_active_in_hierarchy(pe))
-            {
-                let (position, rotation) =
-                    local_from_parent_global(&parent_global, world_pos, world_angle);
-                LocalTransform2D {
-                    position,
-                    rotation,
-                    scale: prev_gt.scale,
-                }
             } else {
-                LocalTransform2D {
-                    position: world_pos,
-                    rotation: world_angle,
-                    scale: prev_gt.scale,
+                match world
+                    .get_component::<GlobalTransform2D>(pe)
+                    .filter(|_| world.is_active_in_hierarchy(pe))
+                {
+                    Some(parent_global) => {
+                        let (position, rotation) =
+                            local_from_parent_global(&parent_global, world_pos, world_angle);
+                        LocalTransform2D {
+                            position,
+                            rotation,
+                            scale: prev_gt.scale,
+                        }
+                    }
+                    _ => LocalTransform2D {
+                        position: world_pos,
+                        rotation: world_angle,
+                        scale: prev_gt.scale,
+                    },
                 }
             }
         } else {

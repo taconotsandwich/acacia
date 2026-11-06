@@ -8,8 +8,8 @@ mod fixtures;
 #[path = "pass_ordering.rs"]
 mod pass_ordering;
 use fixtures::{
-    assert_samples, initialize, open_device, query, read_buffer, read_completed, resolve,
-    resolve_buffer, submit, transfer, write, Work,
+    Work, assert_samples, initialize, open_device, query, read_buffer, read_completed, resolve,
+    resolve_buffer, submit, transfer, write,
 };
 
 #[test]
@@ -153,27 +153,33 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
         &device,
         vec![transfer(vec![write(query_set, 0), write(query_set, 1)])],
     );
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set,
-            range: 0..3,
-            after: id
-        })
-        .is_err());
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set,
-            range: 0..0,
-            after: id
-        })
-        .is_err());
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set,
-            range: 0..2,
-            after: SubmissionId::new(id.get() + 1).unwrap(),
-        })
-        .is_err());
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set,
+                range: 0..3,
+                after: id
+            })
+            .is_err()
+    );
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set,
+                range: 0..0,
+                after: id
+            })
+            .is_err()
+    );
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set,
+                range: 0..2,
+                after: SubmissionId::new(id.get() + 1).unwrap(),
+            })
+            .is_err()
+    );
     let occlusion = device
         .create_query_set(&QuerySetDescriptor {
             label: None,
@@ -181,13 +187,15 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
             count: 2,
         })
         .unwrap();
-    assert!(device
-        .read_timestamps(&TimestampReadback {
-            query_set: occlusion,
-            range: 0..2,
-            after: id
-        })
-        .is_err());
+    assert!(
+        device
+            .read_timestamps(&TimestampReadback {
+                query_set: occlusion,
+                range: 0..2,
+                after: id
+            })
+            .is_err()
+    );
     let first = read_completed(&device, query_set, 2, id);
     let next = submit(
         &device,

@@ -14,7 +14,7 @@
 //! what the source declares so an author can see what a document responds to.
 
 use acacia_ui_style::{
-    any_rule_targets, custom_state_name, parse_stylesheet, PseudoElement, Stylesheet,
+    PseudoElement, Stylesheet, any_rule_targets, custom_state_name, parse_stylesheet,
 };
 
 use super::UiStylesheetSource;

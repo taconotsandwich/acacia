@@ -1,14 +1,13 @@
 use super::{
-    output,
+    ListArgs, OutputFormat, RunArgs, output,
     reports::{finish_report, prepare_report_path, report_failure},
-    ListArgs, OutputFormat, RunArgs,
 };
 use crate::error::CliError;
 use acacia_test::{FailureKind, TestDescriptor, TestEvent, TestFailure};
 use acacia_test_runner::{TestRunRequest, TestRunner};
 use std::{
     io::Write,
-    sync::{atomic::AtomicBool, Arc, Mutex},
+    sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
 pub(super) fn list(

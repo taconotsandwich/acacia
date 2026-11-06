@@ -14,8 +14,8 @@ mod routes;
 mod values;
 
 pub use ffi::{
-    acacia_editor_host_create, acacia_editor_host_destroy, acacia_editor_host_dispatch_json,
-    acacia_editor_host_free_buffer, AcaciaEditorHostBuffer, AcaciaEditorHostHandle,
+    AcaciaEditorHostBuffer, AcaciaEditorHostHandle, acacia_editor_host_create,
+    acacia_editor_host_destroy, acacia_editor_host_dispatch_json, acacia_editor_host_free_buffer,
 };
 pub use launcher_project_command::LauncherProjectCommand;
 pub(crate) use route_args::*;

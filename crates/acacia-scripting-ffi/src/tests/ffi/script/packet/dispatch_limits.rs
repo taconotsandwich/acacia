@@ -63,19 +63,23 @@ fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and
             }
         ));
         assert!(REVERSE_TRANSACTION_OK.load(Ordering::SeqCst));
-        assert!(fixture
-            .world
-            .get_resource::<ActiveManagedDispatchSerial>()
-            .is_none());
+        assert!(
+            fixture
+                .world
+                .get_resource::<ActiveManagedDispatchSerial>()
+                .is_none()
+        );
         let reference_id = u64::from_le_bytes(fixture.fixed_a().try_into().unwrap());
         assert_ne!(reference_id, 0);
         let table = fixture
             .world
             .get_component::<ScriptReferenceTable>(fixture.entity)
             .unwrap();
-        assert!(table
-            .get(acacia_scripting_core::ReferenceId::new(reference_id).unwrap())
-            .is_some());
+        assert!(
+            table
+                .get(acacia_scripting_core::ReferenceId::new(reference_id).unwrap())
+                .is_some()
+        );
         assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > initial_epoch);
     }
 
@@ -101,10 +105,12 @@ fn dispatch_expiry_aborts_unfinished_transactions_without_visible_changes() {
     ));
     assert_eq!(missing.header().status, PacketStatus::TransactionNotFound);
     assert_eq!(fixture.fixed_a(), initial_fixed);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
     assert!(drain_mutations(&mut fixture.world).is_empty());
 }
 
@@ -124,10 +130,12 @@ fn active_transaction_limit_is_enforced_without_mutating_sources() {
     let limited = exchange(prepare_packet(owners[64], 1, 200, 512));
     assert_eq!(limited.header().status, PacketStatus::LimitExceeded);
     for owner in owners {
-        assert!(fixture
-            .world
-            .get_component::<ScriptReferenceTable>(entity_from_bits(owner.entity_bits))
-            .is_none());
+        assert!(
+            fixture
+                .world
+                .get_component::<ScriptReferenceTable>(entity_from_bits(owner.entity_bits))
+                .is_none()
+        );
     }
 }
 

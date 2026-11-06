@@ -58,12 +58,16 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InternalError
     );
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(native_entity, ScriptTypeId::from(TYPE_ID)));
-    assert!(world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(native_entity, ScriptTypeId::from(TYPE_ID))
+    );
+    assert!(
+        world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
     assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
     let pending = world.get_component::<PendingScriptFields>(native_entity);
     assert_eq!(
@@ -93,9 +97,11 @@ fn managed_play_teardown_barrier_rejects_attach_without_partial_storage() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::InternalError
     );
-    assert!(world
-        .get_resource::<ManagedScriptStore>()
-        .is_none_or(|store| !store.contains(native_entity, script_type_id)));
+    assert!(
+        world
+            .get_resource::<ManagedScriptStore>()
+            .is_none_or(|store| !store.contains(native_entity, script_type_id))
+    );
     assert_eq!(AWAKE_COUNT.with(Cell::get), 0);
     assert_eq!(ENABLE_COUNT.with(Cell::get), 0);
 

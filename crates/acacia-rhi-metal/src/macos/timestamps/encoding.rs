@@ -7,7 +7,7 @@ use objc2_metal::{
     MTLRenderCommandEncoder, MTLRenderPassDescriptor,
 };
 
-use super::{backend_error, SamplingMode};
+use super::{SamplingMode, backend_error};
 use crate::macos::{device::MetalDevice, resources::NativeQueryStorage};
 
 // MTLCounterDontSample is NSUIntegerMax in Metal's headers.

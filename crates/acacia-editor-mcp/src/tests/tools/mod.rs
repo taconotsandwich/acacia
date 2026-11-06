@@ -11,11 +11,13 @@ fn dispatch_forwards_only_api_and_arguments() {
         request_json(&request),
         json!({ "api": "X.Route", "arguments": { "name": "n" } })
     );
-    assert!(build_request(
-        "editor.dispatch",
-        &json!({ "api": "X.Route", "command": true })
-    )
-    .is_err());
+    assert!(
+        build_request(
+            "editor.dispatch",
+            &json!({ "api": "X.Route", "command": true })
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -140,9 +142,11 @@ fn tool_list_exposes_seven_tools_under_the_cap() {
     let count = tools.as_array().unwrap().len();
     assert_eq!(count, 7);
     assert!(count < 10);
-    assert!(tools[0]["inputSchema"]["properties"]
-        .get("command")
-        .is_none());
+    assert!(
+        tools[0]["inputSchema"]["properties"]
+            .get("command")
+            .is_none()
+    );
     for index in [2, 3] {
         assert_eq!(
             tools[index]["inputSchema"]["properties"]["width"]["minimum"],

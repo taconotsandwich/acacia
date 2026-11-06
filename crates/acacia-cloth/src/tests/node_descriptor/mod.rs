@@ -133,9 +133,11 @@ fn registers_cloth3d_once() {
         descriptor.component_descriptor.dimension,
         desc::ComponentDimension::Requires3D
     );
-    assert!(descriptor
-        .component_descriptor
-        .fields
-        .iter()
-        .any(|field| field.name == "solver_frequency"));
+    assert!(
+        descriptor
+            .component_descriptor
+            .fields
+            .iter()
+            .any(|field| field.name == "solver_frequency")
+    );
 }

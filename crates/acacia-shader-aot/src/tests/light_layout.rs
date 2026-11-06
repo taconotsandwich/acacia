@@ -191,6 +191,9 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
         let direction = (ray(14.0, 7.0) - predicted).normalize();
         assert!(((predicted + direction * (bias * 0.99)) - predicted).length() < bias);
         assert!(((predicted + direction * (bias * 1.01)) - predicted).length() > bias);
-        eprintln!("contact projection perspective={perspective}:legacy={legacy},step_residual={},valid slopes=1/10/1000", (actual-predicted).length());
+        eprintln!(
+            "contact projection perspective={perspective}:legacy={legacy},step_residual={},valid slopes=1/10/1000",
+            (actual - predicted).length()
+        );
     }
 }

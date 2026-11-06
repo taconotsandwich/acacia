@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    registry::{AssetRegistry, RegistryEntry},
     ImportManifest, ImporterCatalog, ProjectImportStore, ProjectImportWrite,
+    registry::{AssetRegistry, RegistryEntry},
 };
 use acacia_import::{
     ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction,
@@ -12,6 +12,7 @@ use acacia_import::{
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
 
+use super::EditorProjectError;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use super::animation::animation_clip_inspector_fields;
 use super::asset_import::ProjectImportOptions;
@@ -22,21 +23,20 @@ use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;
-use super::EditorProjectError;
 
 #[path = "asset_lifecycle/lifecycle_state.rs"]
 mod lifecycle_state;
 #[path = "asset_lifecycle/registry_io.rs"]
 mod registry_io;
-use lifecycle_state::{asset_lifecycle_state, AssetLifecycleScanContext};
+use lifecycle_state::{AssetLifecycleScanContext, asset_lifecycle_state};
 #[cfg(test)]
 pub(crate) use registry_io::fixture_worker_executable;
 #[cfg(test)]
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
-    begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    prepare_editor_target, project_import_service_for_project, register_project_source_asset,
-    validate_asset_registry_for_project, EditorTargetHeal,
+    EditorTargetHeal, begin_journaled_asset_write, commit_project_asset_write,
+    committed_generation, prepare_editor_target, project_import_service_for_project,
+    register_project_source_asset, validate_asset_registry_for_project,
 };
 pub(crate) fn load_asset_registry(
     service: &ProjectImportService,
@@ -153,7 +153,7 @@ impl PreparedAssetRegistryRefresh {
                     return Err(AssetRegistryRefreshFailure {
                         message: error.to_string(),
                         lease: Box::new(write.into_commit_lease()),
-                    })
+                    });
                 }
             };
             (store, write.into_commit_lease())

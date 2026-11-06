@@ -101,10 +101,10 @@ pub use authored_fields::{AuthoredElement, AuthoredFieldError, AuthoredScriptFie
 pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 #[cfg(feature = "managed")]
 pub use domain_ffi::{
-    no_mangle_exports_in_source, unregistered_domain_ffi_exports, DomainFfiExports,
-    DomainFfiScanError, DomainFfiSymbol,
+    DomainFfiExports, DomainFfiScanError, DomainFfiSymbol, no_mangle_exports_in_source,
+    unregistered_domain_ffi_exports,
 };
-pub use field_tlv::{decode_fields, encode_fields, AuthoredValue, TlvError};
+pub use field_tlv::{AuthoredValue, TlvError, decode_fields, encode_fields};
 
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
 // vector/quat types that authored `#[field]` values deserialize into without
@@ -122,8 +122,8 @@ pub use glam;
 pub use host_marker::acacia_ffi_main_program_marker;
 #[cfg(feature = "managed")]
 pub use managed_lifecycle::{
-    ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
-    ManagedLifecycleRegistryError, MANAGED_SCRIPT_STATE_DOMAIN,
+    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleAccessMode, ManagedLifecycleDescriptor,
+    ManagedLifecycleRegistry, ManagedLifecycleRegistryError,
 };
 #[cfg(feature = "managed")]
 pub use managed_script_store::{
@@ -133,29 +133,30 @@ pub use managed_script_store::{
 pub use native_script_claims::NativeScriptClaims;
 #[cfg(feature = "managed-data")]
 pub use pending_script_fields::PendingScriptFieldOrigin;
-pub use pending_script_fields::{PendingScriptFields, PENDING_SCRIPT_FIELDS_COMPONENT_NAME};
+pub use pending_script_fields::{PENDING_SCRIPT_FIELDS_COMPONENT_NAME, PendingScriptFields};
 #[cfg(feature = "managed-data")]
 pub use reference_table::{
-    encode_owner_payload_from_value, AdoptedReference, CollectedReference, DetachedReferenceNode,
-    DrainedReferenceHandle, ReferenceEdgeSlot, ReferenceEdgeStorage, ReferenceEntry, ReferenceId,
-    ReferenceImplementation, ReferenceLayoutId, ReferenceLink, ReferenceMark, ReferenceMutation,
-    ReferenceMutationPatch, ReferenceMutationRollback, ReferenceMutationSource, ReferenceOwnerId,
-    ReferenceOwnerRoleContract, ReferencePayload, ReferencePayloadFingerprint,
-    ReferencePayloadRole, ReferenceRoleContract, ReferenceRoleReplacement, ReferenceRoot,
-    ReferenceSchema, ReferenceSchemaDigest, ReferenceTableError, ReferenceTableTransaction,
-    ScriptReferenceTable, DETACHED_REFERENCE_EXTERNAL_FLAG, MAX_REFERENCE_ID,
+    AdoptedReference, CollectedReference, DETACHED_REFERENCE_EXTERNAL_FLAG, DetachedReferenceNode,
+    DrainedReferenceHandle, MAX_REFERENCE_ID, ReferenceEdgeSlot, ReferenceEdgeStorage,
+    ReferenceEntry, ReferenceId, ReferenceImplementation, ReferenceLayoutId, ReferenceLink,
+    ReferenceMark, ReferenceMutation, ReferenceMutationPatch, ReferenceMutationRollback,
+    ReferenceMutationSource, ReferenceOwnerId, ReferenceOwnerRoleContract, ReferencePayload,
+    ReferencePayloadFingerprint, ReferencePayloadRole, ReferenceRoleContract,
+    ReferenceRoleReplacement, ReferenceRoot, ReferenceSchema, ReferenceSchemaDigest,
+    ReferenceTableError, ReferenceTableTransaction, ScriptReferenceTable,
+    encode_owner_payload_from_value,
 };
 #[cfg(feature = "managed-data")]
 pub use script_host::GCHandle;
 pub use script_host::{CallbackMask, ScriptTypeId};
 #[cfg(feature = "managed")]
 pub use script_mutation::{
-    advance_or_join_script_storage_mutation_publication,
-    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
-    publish_script_storage_mutations, ScriptFieldMutation, ScriptMutationBatch,
+    DEFAULT_SCRIPT_MUTATION_CAPACITY, ScriptFieldMutation, ScriptMutationBatch,
     ScriptMutationJournal, ScriptMutationRecordOutcome, ScriptStorageMutation,
     ScriptStorageMutationObserver, ScriptStorageMutationObserverFn,
-    ScriptStorageMutationPublication, DEFAULT_SCRIPT_MUTATION_CAPACITY,
+    ScriptStorageMutationPublication, advance_or_join_script_storage_mutation_publication,
+    advance_script_storage_mutation_publication, begin_script_storage_mutation_publication,
+    publish_script_storage_mutations,
 };
 pub use script_quarantine::{QuarantinedScript, ScriptQuarantine};
 pub use script_reference_fields::{

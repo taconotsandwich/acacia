@@ -1,8 +1,8 @@
-use core::ffi::{c_char, CStr};
+use core::ffi::{CStr, c_char};
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use crate::abi::{LibManifest, LibMeta, ABI_V1};
+use crate::abi::{ABI_V1, LibManifest, LibMeta};
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 

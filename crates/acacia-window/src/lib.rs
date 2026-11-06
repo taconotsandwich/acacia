@@ -29,8 +29,8 @@ pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    pointer_grab, report_input_cursor, take_input_cursor_request, PointerCapabilities,
-    PointerOperation, WindowCursorIcon,
+    PointerCapabilities, PointerOperation, WindowCursorIcon, pointer_grab, report_input_cursor,
+    take_input_cursor_request,
 };
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
@@ -44,7 +44,7 @@ pub use menu::{
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
-pub use text_claims::{claim_text_input, TextInputClaim, TextInputClaims, TextInputOwner};
+pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, claim_text_input};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is

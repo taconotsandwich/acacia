@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
-    decode_model_import_settings, CubicSplineMode, MaterialPipeline, ModelImportCapabilities,
-    ModelImportSettings,
+    CubicSplineMode, MaterialPipeline, ModelImportCapabilities, ModelImportSettings,
+    decode_model_import_settings,
 };
 use acacia_asset::ImporterSettings;
 
@@ -113,10 +113,12 @@ fn absent_morph_binding_overrides_materialize_for_every_model_format() {
             materialized.get("morph_bindings"),
             Some(ImporterSettingValue::Table(bindings)) if bindings.is_empty()
         ));
-        assert!(decode_model_import_settings(&materialized, capabilities)
-            .unwrap()
-            .morph_bindings
-            .is_empty());
+        assert!(
+            decode_model_import_settings(&materialized, capabilities)
+                .unwrap()
+                .morph_bindings
+                .is_empty()
+        );
     }
 }
 

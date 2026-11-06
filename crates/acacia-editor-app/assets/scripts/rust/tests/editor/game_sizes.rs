@@ -78,7 +78,7 @@ fn custom_size_controls_refuse_bad_values_then_add_edit_and_remove() {
 
 #[test]
 fn scale_uses_physical_pixels_while_surface_measurement_stays_at_the_stage_size() {
-    use acacia_editor::presentation::{game_view::GameViewScale, GameViewSize};
+    use acacia_editor::presentation::{GameViewSize, game_view::GameViewScale};
     let (_temp, mut app, thread, entity) = project(&[]);
     activity::show(&mut app, "game-view");
     app.world

@@ -1,8 +1,8 @@
 use std::fs;
 
-use acacia_import_cli::{cmd_import_model_with_service, ImportCliError};
+use acacia_import_cli::{ImportCliError, cmd_import_model_with_service};
 
-use super::support::{worker_service, write_text_fixture, PublicationProjection, TestDirectory};
+use super::support::{PublicationProjection, TestDirectory, worker_service, write_text_fixture};
 
 #[test]
 fn unsupported_external_model_typed_cause_remains_generic_at_the_command_boundary() {

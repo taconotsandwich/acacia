@@ -4,13 +4,13 @@ use super::types::invalid;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_scripting_core::{
-    types::{FfiColor, FfiEntity},
     StatusCode,
+    types::{FfiColor, FfiEntity},
 };
 
 /// # Safety
 /// `out_value` must be writable for one u8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_is_open_ended(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -28,7 +28,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_is_open_ended(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
         return invalid("shape flag must be zero or one");
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u
 
 /// # Safety
 /// `out_value` must be writable for one i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_spline_detail(
     entity: FfiEntity,
     out_value: *mut i32,
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_spline_detail(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_spline_detail(entity: FfiEntity, value: i32) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.spline_detail = u32::try_from(value).map_err(|_| TerrainError::Detail)?;
@@ -69,7 +69,7 @@ pub extern "C" fn acacia_terrain2d_set_spline_detail(entity: FfiEntity, value: i
 
 /// # Safety
 /// `out_value` must be writable for one f32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
     entity: FfiEntity,
     out_value: *mut f32,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
     entity: FfiEntity,
     value: f32,
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
 
 /// # Safety
 /// `out_value` must be writable for one f32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
     entity: FfiEntity,
     out_value: *mut f32,
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
     entity: FfiEntity,
     value: f32,
@@ -131,7 +131,7 @@ pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
 
 /// # Safety
 /// `out_value` must be writable for one u8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_world_space_uv(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_world_space_uv(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
         return invalid("shape flag must be zero or one");
@@ -162,7 +162,7 @@ pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: 
 
 /// # Safety
 /// `out_value` must be writable for one u8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_stretch_uv(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_stretch_uv(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
         return invalid("shape flag must be zero or one");
@@ -193,7 +193,7 @@ pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) 
 
 /// # Safety
 /// `out_value` must be writable for one u8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_sort_layer(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_sort_layer(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) -> StatusCode {
     mutate(entity, move |terrain| {
         terrain.sort_layer = value;
@@ -221,7 +221,7 @@ pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) 
 
 /// # Safety
 /// `out_value` must be writable for one i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_sort_order(
     entity: FfiEntity,
     out_value: *mut i32,
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_sort_order(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32) -> StatusCode {
     let Ok(value) = i16::try_from(value) else {
         return invalid("shape sort order must fit a signed 16-bit value");
@@ -252,7 +252,7 @@ pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32)
 
 /// # Safety
 /// `out_value` must be writable for one u8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_update_collider(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_update_collider(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
         return invalid("shape flag must be zero or one");
@@ -283,7 +283,7 @@ pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value:
 
 /// # Safety
 /// `out_value` must be writable for one i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_collider_detail(
     entity: FfiEntity,
     out_value: *mut i32,
@@ -301,7 +301,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_collider_detail(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_collider_detail(
     entity: FfiEntity,
     value: i32,
@@ -314,7 +314,7 @@ pub extern "C" fn acacia_terrain2d_set_collider_detail(
 
 /// # Safety
 /// `out_value` must be writable for one f32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_collider_offset(
     entity: FfiEntity,
     out_value: *mut f32,
@@ -332,7 +332,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_collider_offset(
     StatusCode::Ok
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_collider_offset(
     entity: FfiEntity,
     value: f32,
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_terrain2d_set_collider_offset(
 
 /// # Safety
 /// `out_value` must be writable for 16 UUID bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_profile(
     entity: FfiEntity,
     out_value: *mut u8,
@@ -369,7 +369,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_profile(
 
 /// # Safety
 /// `value` must be readable for 16 UUID bytes; a nil UUID removes the profile.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_set_profile(
     entity: FfiEntity,
     value: *const u8,
@@ -390,7 +390,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_profile(
 
 /// # Safety
 /// `out_value` must be writable for one FfiColor.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_color(
     entity: FfiEntity,
     out_value: *mut FfiColor,
@@ -411,7 +411,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_color(
 
 /// # Safety
 /// `value` must be readable for one FfiColor.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_set_color(
     entity: FfiEntity,
     value: *const FfiColor,

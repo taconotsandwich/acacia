@@ -2,12 +2,12 @@
 mod animation;
 
 use acacia_api_desc::{DescriptorKey, FieldId};
-use acacia_asset::{hash_bytes, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore};
+use acacia_asset::{ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore, hash_bytes};
 use acacia_core::AssetId;
 use acacia_material::MaterialStore;
 use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
 use acacia_node::{
-    remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D,
+    NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D, remap_descendant_id,
 };
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use uuid::Uuid;

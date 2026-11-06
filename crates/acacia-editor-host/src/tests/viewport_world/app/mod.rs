@@ -400,7 +400,7 @@ fn editor_viewport_registers_render2d_authored_constructor() {
 
 #[test]
 fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
-    use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
+    use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
 
     let mut app = build_editor_viewport_app();
     let config = PipelineConfig {

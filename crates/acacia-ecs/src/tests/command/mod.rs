@@ -1,7 +1,7 @@
 use super::*;
+use crate::ChangeReader;
 use crate::component::{Health, Position, Velocity};
 use crate::world::ComponentHook;
-use crate::ChangeReader;
 use acacia_core::{ArchetypeId, ComponentTypeId, RemovalPolicy};
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};

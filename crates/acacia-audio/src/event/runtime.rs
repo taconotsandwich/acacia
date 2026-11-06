@@ -1,6 +1,6 @@
 use super::instance::{AudioEventId, EventInstance, EventState};
 use super::notices::{AudioNotice, Notices};
-use super::parameter_value::{invalid, ParameterValue};
+use super::parameter_value::{ParameterValue, invalid};
 use super::selection::{Random, SelectionState};
 use super::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, StealingMode};
 use crate::clock::BeatTracker;

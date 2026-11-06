@@ -11,11 +11,13 @@ fn collision_filters_require_mutual_agreement() {
     };
     assert!(player.allows(enemy));
     assert!(!player.allows(CollisionFilter { mask: 0, ..enemy }));
-    assert!(!CollisionFilter {
-        membership: 0,
-        ..player
-    }
-    .allows(enemy));
+    assert!(
+        !CollisionFilter {
+            membership: 0,
+            ..player
+        }
+        .allows(enemy)
+    );
     assert!(enemy.matches_query(2));
     assert!(!enemy.matches_query(1));
     assert!(CollisionFilter::default().allows(CollisionFilter::default()));

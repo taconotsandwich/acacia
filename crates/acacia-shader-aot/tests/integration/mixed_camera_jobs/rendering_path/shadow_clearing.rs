@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use super::super::{bare_mixed_app, pixel, render, world_space_app, NO_EXTRA};
-use super::{face_view, shadow_occluder, sun, white, FACE};
+use super::super::{NO_EXTRA, bare_mixed_app, pixel, render, world_space_app};
+use super::{FACE, face_view, shadow_occluder, sun, white};
 use acacia_app::FrameExecution;
 use acacia_ecs::{Active, Entity, With, World};
 use acacia_gpu::api::{
@@ -10,9 +10,9 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, Texture, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice, PipelineCache,
-    SamplerCache, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
-    TextureHandle, TexturePool, TextureStore, TextureUsages, COPY_BYTES_PER_ROW_ALIGNMENT,
+    BindGroupStore, BufferPool, BufferStore, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d,
+    GpuDevice, PipelineCache, SamplerCache, TexelCopyBufferLayout, TextureAspect, TextureDimension,
+    TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
@@ -191,9 +191,11 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
     let mut buffers = app.world.remove_resource::<BufferStore>().unwrap();
     let seed = if casters { 1.0 } else { 0.5 };
     let handle = seeded_depth(gpu, &mut textures, size, layers, seed);
-    assert!(depths(gpu, textures.texture(handle).unwrap(), size, layers)
-        .iter()
-        .all(|v| *v == seed));
+    assert!(
+        depths(gpu, textures.texture(handle).unwrap(), size, layers)
+            .iter()
+            .all(|v| *v == seed)
+    );
     let mut graph = RenderGraph::new(size, size);
     graph.import_texture(name, handle);
     graph.set_depth_clear(false);
@@ -269,7 +271,9 @@ fn shadow_array_first_writer_clears_dont_clear_depth_without_casters() {
         return;
     };
     if !gpu.supports_multiview() || gpu.max_multiview_view_count() < 2 {
-        println!("directional-array clear requires two-view multiview; atlas remains independently selected");
+        println!(
+            "directional-array clear requires two-view multiview; atlas remains independently selected"
+        );
         return;
     }
     let values = shadow_output(&gpu, true, false, false);

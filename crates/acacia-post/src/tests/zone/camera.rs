@@ -139,15 +139,17 @@ fn camera_effect_settings_blend_and_never_exceed_the_renderers_radius_budget() {
         0.001
     );
     assert!(crate::dof::current_lens_params(&world, 0.0).is_none());
-    assert!(crate::motion_blur::current_params(
-        &world,
-        &RenderGraph::new(64, 64),
-        crate::MotionBlurConfig {
-            max_blur_radius: 0.0,
-            ..Default::default()
-        }
-    )
-    .is_none());
+    assert!(
+        crate::motion_blur::current_params(
+            &world,
+            &RenderGraph::new(64, 64),
+            crate::MotionBlurConfig {
+                max_blur_radius: 0.0,
+                ..Default::default()
+            }
+        )
+        .is_none()
+    );
 }
 
 #[test]

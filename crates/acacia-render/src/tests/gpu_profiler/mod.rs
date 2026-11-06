@@ -73,10 +73,11 @@ fn full_ring_retains_pending_queries_and_skips_without_waiting_or_reallocation()
     assert_eq!(state.queries.len(), allocated);
     assert_eq!(state.destroyed, destroyed);
     assert_eq!(state.reads.len(), 3);
-    assert!(state
-        .reads
-        .iter()
-        .all(|read| read.query_set == first_query && read.after == first && read.range == (0..4)));
+    assert!(
+        state.reads.iter().all(|read| read.query_set == first_query
+            && read.after == first
+            && read.range == (0..4))
+    );
     drop(state);
 
     ready(&fixture, first, &[100, 160, 170, 230]);

@@ -3,7 +3,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    audio_has_error, AudioClock, AudioConfig, AudioPlugin, AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
+    AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioClock, AudioConfig, AudioPlugin, audio_has_error,
 };
 
 const REQUESTED_OUTPUT_RATE: u32 = AUDIO_OUTPUT_PROBE_SAMPLE_RATE;

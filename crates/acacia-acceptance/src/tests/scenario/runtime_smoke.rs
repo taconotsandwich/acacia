@@ -4,7 +4,7 @@ use acacia_editor_play::PlayError;
 use acacia_node::{parse_node_file, read_node_file};
 
 use super::*;
-use crate::{identify_fixture_source, project_world_roots, FixtureSourceKind};
+use crate::{FixtureSourceKind, identify_fixture_source, project_world_roots};
 
 const CORE_SAMPLE: &str = "sample-core";
 const STARTUP_WORLD: &str = "assets/worlds/main.acacia";

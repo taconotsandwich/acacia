@@ -1,10 +1,11 @@
 [package]
 name = "acacia-dev-bundle"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-build = { path = "../acacia-build" }
 acacia-project = { path = "../acacia-project" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }

@@ -1,8 +1,9 @@
 use acacia_editor::{
     presentation::{
+        TreeView,
         asset_structure::AssetStructurePanel,
         inspector::{InspectorPanel, InspectorRow},
-        options, TreeView,
+        options,
     },
     session::{InspectorFieldEdit, InspectorNodeAction},
     state::EditorPanelSnapshot,

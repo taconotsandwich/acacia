@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use acacia_engine_packages::{
-    cargo_feature_entries_for_package, CargoFeatureContext, ResolvedEnginePackages,
+    CargoFeatureContext, ResolvedEnginePackages, cargo_feature_entries_for_package,
 };
 
 use super::ProjectError;

@@ -1,8 +1,8 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
 
 use crate::{LineAlignment, LineRendererData, TextureMode};
 
@@ -103,7 +103,7 @@ pub use points::{
     acacia_line_renderer3d_set_position, acacia_line_renderer3d_set_positions,
 };
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
@@ -119,7 +119,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_width(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_width(
     entity: FfiEntity,
     width: f32,
@@ -135,7 +135,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_width(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_start_color(
     entity: FfiEntity,
     r: f32,
@@ -166,7 +166,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_color(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_color(
     entity: FfiEntity,
     r: f32,
@@ -197,7 +197,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_color(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     entity: FfiEntity,
     count: i32,
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     entity: FfiEntity,
     count: i32,
@@ -231,7 +231,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     entity: FfiEntity,
     use_world: u8,
@@ -247,7 +247,7 @@ pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_alignment(
     entity: FfiEntity,
     alignment: i32,
@@ -263,7 +263,7 @@ pub extern "C" fn acacia_line_renderer3d_set_alignment(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_texture_mode(
     entity: FfiEntity,
     mode: i32,

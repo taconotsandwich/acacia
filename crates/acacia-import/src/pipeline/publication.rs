@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::failure::action_failure;
-use super::resolution::{apply_record_to_registry, ResolvedImport};
+use super::resolution::{ResolvedImport, apply_record_to_registry};
 use super::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ImportPipeline};
 
 impl ImportPipeline {

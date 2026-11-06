@@ -151,8 +151,12 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
         ] {
             let offset = ((32 * SIZE + x) * 4) as usize;
             let got = &pixels[offset..offset + 4];
-            assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-                "mixed {mixed}, GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles through their own camera {want:?}");
+            assert!(
+                got.iter()
+                    .zip(want)
+                    .all(|(got, want)| got.abs_diff(want) <= 1),
+                "mixed {mixed}, GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles through their own camera {want:?}"
+            );
         }
     }
 }
@@ -274,8 +278,12 @@ fn assert_dimension_viewports(on_gpu: bool) {
         (60, [0, 0, 0, 255]),
     ] {
         let got = super::super::mixed_camera_jobs::pixel(&pixels, x);
-        assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-            "GPU particles {on_gpu}, column {x}: got {got:?}, want particles through their own camera {want:?}");
+        assert!(
+            got.iter()
+                .zip(want)
+                .all(|(got, want)| got.abs_diff(want) <= 1),
+            "GPU particles {on_gpu}, column {x}: got {got:?}, want particles through their own camera {want:?}"
+        );
     }
 }
 
@@ -363,8 +371,10 @@ fn assert_particle_order(on_gpu: bool) {
     for (x, front, back) in [(20, 0, 2), (44, 2, 0)] {
         let offset = ((32 * SIZE + x) * 4) as usize;
         let got = &pixels[offset..offset + 4];
-        assert!(u16::from(got[front]) > u16::from(got[back]) + 20,
-            "GPU particles {on_gpu}, column {x}: got {got:?}, want the nearest particle on top for this camera");
+        assert!(
+            u16::from(got[front]) > u16::from(got[back]) + 20,
+            "GPU particles {on_gpu}, column {x}: got {got:?}, want the nearest particle on top for this camera"
+        );
     }
     let particles = if on_gpu {
         acacia_vfx::unstable::read_gpu_particles_2d(&app.world, emitter)
@@ -503,8 +513,12 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
             ] {
                 let offset = ((32 * SIZE + x) * 4) as usize;
                 let got = &pixels[offset..offset + 4];
-                assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-                    "GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles in the first loading camera over the preserved frame {want:?}");
+                assert!(
+                    got.iter()
+                        .zip(want)
+                        .all(|(got, want)| got.abs_diff(want) <= 1),
+                    "GPU particles {on_gpu}, scale {scale}, samples {samples}, column {x}: got {got:?}, want particles in the first loading camera over the preserved frame {want:?}"
+                );
             }
         }
     }

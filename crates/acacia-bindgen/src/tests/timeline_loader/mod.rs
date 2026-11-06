@@ -78,9 +78,10 @@ fn shipped_timeline_toml_parses() {
         api.track_types.len() >= 7,
         "expected at least 7 built-in track types"
     );
-    assert!(api
-        .track_types
-        .iter()
-        .any(|t| t.name == "TransformPosition"));
+    assert!(
+        api.track_types
+            .iter()
+            .any(|t| t.name == "TransformPosition")
+    );
     assert!(api.track_types.iter().any(|t| t.name == "Audio"));
 }

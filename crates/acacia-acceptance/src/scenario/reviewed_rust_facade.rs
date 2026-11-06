@@ -17,17 +17,13 @@ use process::{CargoAction, FacadeExecution};
 const FIXTURE_NAME: &str = "rust_facade";
 const CORE_SENTINEL: &str = "acacia-rust-facade-core-ok";
 const ONLY_DIRECT_FIRST_PARTY: &str = "acacia is the only direct first-party dependency";
-const CORE_PURITY: &str =
-    "no optional facade package, authoring lane, editor crate, or C# scripting host is in the normal closure";
-const DEFAULT_PROJECTION: &str =
-    "default activates acacia-core, acacia-input, acacia-post, acacia-rendering, acacia-rendering3d, and acacia-window";
+const CORE_PURITY: &str = "no optional facade package, authoring lane, editor crate, or C# scripting host is in the normal closure";
+const DEFAULT_PROJECTION: &str = "default activates acacia-core, acacia-input, acacia-post, acacia-rendering, acacia-rendering3d, and acacia-window";
 const ENGINE_PROVENANCE: &str =
     "every linked first-party implementation resolves to an existing engine crate";
 const FACADE_IMPORTS: &str = "all reviewed probe imports resolve only through acacia";
-const DIMENSION_REQUIRED: &str =
-    "dimension-2d=>acacia-physics2d,acacia-rendering2d; dimension-3d=>acacia-physics3d,acacia-rendering3d";
-const DIMENSION_FORBIDDEN: &str =
-    "dimension-2d excludes acacia-physics3d,acacia-rendering3d; dimension-3d excludes acacia-physics2d,acacia-rendering2d";
+const DIMENSION_REQUIRED: &str = "dimension-2d=>acacia-physics2d,acacia-rendering2d; dimension-3d=>acacia-physics3d,acacia-rendering3d";
+const DIMENSION_FORBIDDEN: &str = "dimension-2d excludes acacia-physics3d,acacia-rendering3d; dimension-3d excludes acacia-physics2d,acacia-rendering2d";
 const PREREQUISITE_PROJECTION: &str = "tilemap=>core,rendering,rendering2d; light2d=>core,rendering,rendering2d; terrain=>core,post,rendering,rendering3d; cloth=>core,physics3d,post,rendering,rendering3d; graph=>core,input,rendering,ui,window; video=>audio,core,input,rendering,ui,window; timeline=>animation3d,audio,core,tweening; particles2d=>core,rendering,rendering2d; particles3d=>core,post,rendering,rendering3d";
 const FEATURE_PURITY: &str =
     "no authoring, editor, internal runtime, or C# scripting lane is activated";
@@ -187,7 +183,7 @@ impl AcceptanceWorld {
             (_, requested) => {
                 return Err(format!(
                     "reviewed Rust facade execution {requested:?} does not belong to {scenario:?}"
-                ))
+                ));
             }
         };
         if self.reviewed_rust_facade.execution.is_some() {
@@ -397,7 +393,7 @@ impl AcceptanceWorld {
             (scenario, assertion) => {
                 return Err(format!(
                     "reviewed Rust facade assertion {assertion:?} does not belong to {scenario:?}"
-                ))
+                ));
             }
         };
         self.record_rust_facade_observation(id, unit, value)

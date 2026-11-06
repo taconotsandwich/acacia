@@ -6,11 +6,11 @@
 //! this crate both go through here so stable declared type names and the typed
 //! payload envelope are shared by every producer and consumer.
 
-use acacia_binary::{typed_payload, BinaryError};
+use acacia_binary::{BinaryError, typed_payload};
 use acacia_core::Asset;
-use serde::de::DeserializeOwned;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 /// Encode a baked animation asset.
 #[cfg(any(feature = "authoring", test))]

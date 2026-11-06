@@ -10,19 +10,19 @@ use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{
-    api::{BindGroup, Texture},
     GpuDevice, GpuDeviceId, TextureHandle,
+    api::{BindGroup, Texture},
 };
 use acacia_material::PipelineTarget;
 use acacia_render::{
-    camera::CurrentRenderCameraOutput, CurrentRenderCamera, EnvironmentEffects, RenderGraph,
-    RenderTargetSettings,
+    CurrentRenderCamera, EnvironmentEffects, RenderGraph, RenderTargetSettings,
+    camera::CurrentRenderCameraOutput,
 };
 use acacia_render3d::{CloudQuality, SceneCameraBuffer};
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
 use field::prepare_field;
-pub(crate) use field::{field_for_query, selected_clouds, CloudField, CloudKey, CloudQuery};
+pub(crate) use field::{CloudField, CloudKey, CloudQuery, field_for_query, selected_clouds};
 use gpu::CloudGpu;
 pub(crate) use params::GpuClouds;
 use weather::CloudWeather;

@@ -6,11 +6,11 @@ use std::{
 };
 
 use super::{
-    require_absolute_paths, CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease,
+    CapabilityLeaseOwner, CapabilityProbeFacts, CapabilityProbeLease, require_absolute_paths,
 };
 use crate::{
     contract::ScenarioCapability,
-    executable_artifact::{executable_identity_token, ExecutableFileIdentity},
+    executable_artifact::{ExecutableFileIdentity, executable_identity_token},
 };
 
 pub(crate) use bare::BareToolchainOwner;

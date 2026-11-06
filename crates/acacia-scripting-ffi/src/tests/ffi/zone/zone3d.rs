@@ -220,10 +220,12 @@ fn an_entity_without_a_zone_is_reported() {
     assert_eq!(peek_last_error(), "entity has no Zone3D");
     assert_eq!(set(entity, defaults()), StatusCode::ComponentNotFound);
     assert_eq!(peek_last_error(), "entity has no Zone3D");
-    assert!(read_world(|world| world
-        .get_component::<Zone3D>(Entity::from(entity))
-        .is_none())
-    .unwrap());
+    assert!(
+        read_world(|world| world
+            .get_component::<Zone3D>(Entity::from(entity))
+            .is_none())
+        .unwrap()
+    );
 }
 
 #[test]

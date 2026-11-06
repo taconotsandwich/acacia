@@ -1,11 +1,11 @@
 use acacia_app::{App, AppExit, MinimalPlugins};
 use acacia_ecs::Resource;
 use acacia_script_rs::{
-    register_native_records, NativeDataRegistry, NativeScriptRegistry, ScriptCtx, Update,
+    NativeDataRegistry, NativeScriptRegistry, ScriptCtx, Update, register_native_records,
 };
 use acacia_scripting_core::PendingScriptFields;
 
-use crate::rust_scripts::{wiring, NativeScriptHost};
+use crate::rust_scripts::{NativeScriptHost, wiring};
 
 struct EditorService(usize);
 impl Resource for EditorService {}

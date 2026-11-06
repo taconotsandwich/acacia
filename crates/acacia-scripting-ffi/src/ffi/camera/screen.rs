@@ -52,7 +52,7 @@ fn pixel_ray(
 ///
 /// `world_point` must point to a valid, readable `FfiVec3`.
 /// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
     entity: FfiEntity,
     world_point: *const FfiVec3,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
 ///
 /// `screen_point` must point to a valid, readable `FfiVec3`.
 /// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
     entity: FfiEntity,
     screen_point: *const FfiVec3,
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
 ///
 /// `out_origin` and `out_direction` must point to valid, writable `FfiVec3`s.
 /// Neither must be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_screen_point_to_ray(
     entity: FfiEntity,
     screen_x: f32,

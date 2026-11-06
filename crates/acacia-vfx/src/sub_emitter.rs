@@ -40,14 +40,14 @@
 
 use acacia_core::AssetRef;
 
-use crate::buffer::{ParticleBuffer, ParticleVec, MAX_PARTICLE_CAPACITY};
+use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec};
 use crate::compiled::{CompiledEffect, EvalContext};
 use crate::effect::{ParticleEffect, SubEmitterDesc, SubEmitterEventDesc};
 use crate::emitter::StepScratch;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
-use crate::random::{channel, hash_u32, particle_seed, ParticleRandom};
+use crate::random::{ParticleRandom, channel, hash_u32, particle_seed};
 use crate::simulate::{
-    finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt, OpContext,
+    OpContext, finite, initial_values, integrate, kill_expired_in, run_ops, sanitize_dt,
 };
 use crate::space::{EmitterTransform, SimFrame, SimVec};
 

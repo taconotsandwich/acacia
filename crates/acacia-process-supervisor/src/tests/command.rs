@@ -3,19 +3,19 @@ use std::{
     io::{self, Write},
     process::{Command, Stdio},
     sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
 };
 
 #[cfg(unix)]
-use rustix::process::{kill_process, setsid, Pid, Signal};
+use rustix::process::{Pid, Signal, kill_process, setsid};
 
-use super::{run_captured, ProcessRunErrorKind};
+use super::{ProcessRunErrorKind, run_captured};
 use crate::capture::{
-    read_bounded_pipe, MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM,
+    MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM, read_bounded_pipe,
 };
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";

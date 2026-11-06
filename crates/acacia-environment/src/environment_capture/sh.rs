@@ -1,12 +1,12 @@
 //! One projection pipeline and scratch allocation, with a target for each
 //! distinct radiance field the environment needs.
 
-use acacia_gpu::api::*;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::api::*;
 use acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-use super::gpu::{capture_pipeline, sampler_entry, CAPTURE_SIZE};
+use super::gpu::{CAPTURE_SIZE, capture_pipeline, sampler_entry};
 
 const TILE_TEXELS: u32 = 16;
 const TILES: u32 = CAPTURE_SIZE.div_ceil(TILE_TEXELS);

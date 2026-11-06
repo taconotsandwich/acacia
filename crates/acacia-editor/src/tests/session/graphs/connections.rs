@@ -37,9 +37,11 @@ fn shader_graph_creation_seeds_compilable_unlit_nodes() {
     assert!(create_options.iter().any(|option| {
         option.kind == "constant-color" && option.label == "Color" && option.category == "Constants"
     }));
-    assert!(create_options
-        .iter()
-        .any(|option| option.kind == "sample-texture-2d"));
+    assert!(
+        create_options
+            .iter()
+            .any(|option| option.kind == "sample-texture-2d")
+    );
 
     let (created, outcome) = service.create_graph_node("constant-color", 128.0, 320.0);
     assert_eq!(

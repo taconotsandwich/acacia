@@ -1,10 +1,10 @@
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_script_rs::{
-    read_component, register_script_components, ScriptFieldAccess, ScriptFieldAccessError,
+    ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components,
 };
-use acacia_scripting_core::{encode_fields, AuthoredValue};
+use acacia_scripting_core::{AuthoredValue, encode_fields};
 
-use super::{derived, id_of, load, Collector, Holder};
+use super::{Collector, Holder, derived, id_of, load};
 
 fn holder() -> (World, Entity, ComponentTypeId, ScriptFieldAccess) {
     let mut registry = load();

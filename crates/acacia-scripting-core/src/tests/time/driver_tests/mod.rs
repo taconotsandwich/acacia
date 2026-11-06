@@ -4,7 +4,7 @@ use acacia_app::app::App;
 use acacia_app::{MinimalPlugins, Time};
 use acacia_ecs::Phase;
 
-use super::{install_script_time, script_time_key, TimeResource};
+use super::{TimeResource, install_script_time, script_time_key};
 
 fn app_with_script_clock() -> App {
     let mut app = App::new();

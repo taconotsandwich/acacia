@@ -16,7 +16,7 @@ mod recovery;
 #[cfg(test)]
 use recovery::recover_interrupted_with_fault;
 use recovery::recover_pending_locked;
-pub(crate) use recovery::{recover_interrupted_package_refresh, PackageRefreshRecoveryOutcome};
+pub(crate) use recovery::{PackageRefreshRecoveryOutcome, recover_interrupted_package_refresh};
 
 const JOURNAL_DIRECTORY_NAME: &str = "package-refresh";
 const STAGING_DIRECTORY_NAME: &str = "package-refresh.staging";
@@ -100,7 +100,7 @@ impl PackageManifestRefresh {
                     &journal_root,
                     &staging_root,
                     error,
-                ))
+                ));
             }
         };
         if let Err(error) = write_fence.mark_pending() {
@@ -313,7 +313,7 @@ impl PackageManifestRefresh {
                         import_lease: Box::new(import_lease),
                         action: PendingRecoveryAction::RetireCommitted,
                         last_error,
-                    })
+                    });
                 }
             }
         }
@@ -365,7 +365,7 @@ impl PackageManifestRefresh {
                 return Err((
                     format!("failed to inspect project import HEAD: {error}"),
                     Box::new(import_lease),
-                ))
+                ));
             }
         };
         if current_head != self.original_head {

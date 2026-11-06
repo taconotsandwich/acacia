@@ -44,9 +44,11 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
     let error = AcaciaDataImporter::for_packages(false, false, false, false)
         .execute(&context, &mut ())
         .unwrap_err();
-    assert!(error
-        .to_string()
-        .contains("requires engine package acacia-tilemap3d"));
+    assert!(
+        error
+            .to_string()
+            .contains("requires engine package acacia-tilemap3d")
+    );
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(&source, "type = \"acacia.tilemap.tiledata3d\"\nbounds_min = [0, 0, 0]\nbounds_size = [1, 1, 1]\n[[chunks]]\nkey = [0, 0, 0]\ncells = [[0, 7, 24]]\n").unwrap();
     let error = AcaciaDataImporter::default()
@@ -55,8 +57,10 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
     assert!(error.to_string().contains("orientation 24"), "{error}");
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
     fs::write(&source, TileData3D::new().to_bytes()).unwrap();
-    assert!(AcaciaDataImporter::default()
-        .execute(&context, &mut ())
-        .is_err());
+    assert!(
+        AcaciaDataImporter::default()
+            .execute(&context, &mut ())
+            .is_err()
+    );
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

@@ -5,8 +5,8 @@ use std::{
 
 use super::*;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeLease,
-    ProcessContainmentGuarantee,
+    CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee,
+    contract::runner_capability,
 };
 
 #[test]

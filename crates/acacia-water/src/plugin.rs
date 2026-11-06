@@ -3,7 +3,7 @@ use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
 use crate::node_descriptor::{register_buoyancy_descriptor, register_water_surface_descriptor};
-use crate::surfaces::{update_water_surfaces, WATER_SURFACES_SET};
+use crate::surfaces::{WATER_SURFACES_SET, update_water_surfaces};
 use crate::{Buoyancy, WaterSurface, WaterSurfaces};
 
 /// Registers the water surface and the buoyancy of the bodies in it with
@@ -49,7 +49,7 @@ impl Plugin for WaterPlugin {
 
 #[cfg(feature = "physics-3d")]
 fn float_bodies_in_order(app: &mut App) {
-    use crate::float::{float_bodies, BUOYANCY_SET, PHYSICS_STEP_SET, PHYSICS_SYNC_SET};
+    use crate::float::{BUOYANCY_SET, PHYSICS_STEP_SET, PHYSICS_SYNC_SET, float_bodies};
 
     app.schedule
         .add_system_to_set(Phase::FixedUpdate, BUOYANCY_SET, float_bodies);

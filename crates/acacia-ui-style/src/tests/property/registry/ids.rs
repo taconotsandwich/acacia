@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::custom::CustomProperties;
-use crate::specified::{presentation_declarations, Declaration};
+use crate::specified::{Declaration, presentation_declarations};
 use crate::units;
 
 /// Every canonical longhand with the identifier it must keep forever, and a

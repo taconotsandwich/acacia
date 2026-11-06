@@ -9,7 +9,7 @@
 
 use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
-use acacia_render::{PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot, RenderPipeline};
 
 mod rendering_path;
 mod support;
@@ -287,9 +287,11 @@ enabled = true
         .iter()
         .find(|feature| feature.id == "acacia::ui_overlay")
         .expect("overlay present");
-    assert!(overlay
-        .requires
-        .contains(&PipelineSlot::Color("swapchain".into())));
+    assert!(
+        overlay
+            .requires
+            .contains(&PipelineSlot::Color("swapchain".into()))
+    );
 }
 
 #[test]

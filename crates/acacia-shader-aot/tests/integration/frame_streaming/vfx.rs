@@ -2,8 +2,8 @@ use acacia_app::{App, FrameExecution, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_loader::AssetServer;
 use acacia_render::FrameTarget;
 use acacia_vfx::{
@@ -13,7 +13,7 @@ use acacia_vfx::{
 use glam::{Vec3, Vec4};
 
 use super::{counting_device, frame_writes};
-use crate::mixed_camera_jobs::{bare_mixed_app_with, pixel, render, Pixel};
+use crate::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
 
 const FRAMES: usize = 8;
 /// Frames before this one may still make the copies they write into: a

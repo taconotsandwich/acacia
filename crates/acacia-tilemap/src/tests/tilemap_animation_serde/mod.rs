@@ -45,12 +45,14 @@ fn descriptor_requires_every_field_and_rejects_unknown_fields() {
     );
     table.insert("Speed".into(), acacia_binary::Value::Float(1.0));
     let entity = world.spawn();
-    assert!((descriptor.deserialize_fn)(
-        &mut world,
-        entity,
-        &acacia_binary::Value::Table(table.clone())
-    )
-    .is_err());
+    assert!(
+        (descriptor.deserialize_fn)(
+            &mut world,
+            entity,
+            &acacia_binary::Value::Table(table.clone())
+        )
+        .is_err()
+    );
 
     table.insert("Autoplay".into(), acacia_binary::Value::Boolean(false));
     table.insert(

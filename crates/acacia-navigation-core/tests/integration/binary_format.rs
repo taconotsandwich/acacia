@@ -6,7 +6,7 @@
 
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::serialize::{
-    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
+    MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
 use glam::Vec3;
 

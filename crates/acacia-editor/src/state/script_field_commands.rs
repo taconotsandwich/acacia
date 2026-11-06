@@ -4,8 +4,8 @@ use super::command_state::EditorCommand;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_to_range;
 use super::field_path::{
-    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value, ComponentArrayOp, FieldPathSeg,
+    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path,
+    resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{
     invalid_script_field, parse_component_field_value, parse_script_field_value,
@@ -382,7 +382,7 @@ impl EditorState {
                         path,
                         "",
                         "field path does not point to an array",
-                    ))
+                    ));
                 }
             }
         };

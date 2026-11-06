@@ -29,33 +29,33 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use acacia_app::App;
 #[cfg(test)]
+use acacia_scripting_core::StatusCode;
+#[cfg(test)]
 use acacia_scripting_core::error_buffer::peek_last_error;
 #[cfg(test)]
 use acacia_scripting_core::ffi::access::read_world as with_world;
 #[cfg(test)]
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-#[cfg(test)]
-use acacia_scripting_core::StatusCode;
 
+#[cfg(all(test, feature = "quic"))]
+use crate::QuicLocalDevelopmentIdentity;
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 use crate::core::message::MessageTypeId;
 #[cfg(test)]
 use crate::core::net::NetEvent;
 use crate::core::net::{
-    ConnectionId, NetStats, SessionRole, SessionState, FFI_EVENT_QUEUE_CAPACITY,
+    ConnectionId, FFI_EVENT_QUEUE_CAPACITY, NetStats, SessionRole, SessionState,
 };
-#[cfg(all(test, feature = "quic"))]
-use crate::QuicLocalDevelopmentIdentity;
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod authority;
 mod input;
-pub use input::{acacia_net_acknowledge_input, acacia_net_input_ack, FfiNetworkInputAck};
+pub use input::{FfiNetworkInputAck, acacia_net_acknowledge_input, acacia_net_input_ack};
 #[cfg(test)]
 pub(crate) use input::{acknowledge_and_capture, take_acknowledgments};
 mod clock;
-pub use clock::{acacia_net_time, FfiNetworkTime};
+pub use clock::{FfiNetworkTime, acacia_net_time};
 mod retain;
 pub use retain::retain_managed_exports;
 mod common;
@@ -70,7 +70,7 @@ mod script_rpc;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod server;
 mod session;
-pub use script_rpc::{acacia_net_script_rpc_send, FfiScriptRpcRequest};
+pub use script_rpc::{FfiScriptRpcRequest, acacia_net_script_rpc_send};
 #[cfg(test)]
 pub(crate) use script_rpc::{
     capture as capture_script_rpc, take_calls as take_script_rpc_calls,
@@ -81,7 +81,7 @@ mod standalone;
 mod validator;
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub use server::{acacia_net_server_start, FfiServerListener};
+pub use server::{FfiServerListener, acacia_net_server_start};
 
 pub use common::{acacia_net_authenticated_abi_v1, acacia_net_message_type_id_from_path};
 pub use ecs_ir::{
@@ -93,8 +93,8 @@ pub use ecs_ir::{
 };
 pub use events::acacia_net_drain_events;
 pub use identity::{
-    acacia_net_entity_find, acacia_net_entity_identity, acacia_net_entity_set_owner,
-    acacia_net_peer_disconnect, acacia_net_peer_ready, FfiNetworkIdentity,
+    FfiNetworkIdentity, acacia_net_entity_find, acacia_net_entity_identity,
+    acacia_net_entity_set_owner, acacia_net_peer_disconnect, acacia_net_peer_ready,
 };
 pub use interest::{
     acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_untrack,
@@ -134,11 +134,11 @@ use common::status_ok;
 use events::encode_event;
 #[cfg(test)]
 use standalone::{
-    next_standalone_session_id, restore_standalone_session, StandaloneSession,
-    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSIONS, STANDALONE_SESSION_INVARIANT_BROKEN,
+    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS,
+    StandaloneSession, next_standalone_session_id, restore_standalone_session,
 };
 #[cfg(all(test, feature = "quic"))]
-use validator::{register_managed_validator_lease, ManagedValidatorLease};
+use validator::{ManagedValidatorLease, register_managed_validator_lease};
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types

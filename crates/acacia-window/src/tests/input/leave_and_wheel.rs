@@ -140,10 +140,12 @@ fn leaving_that_ends_the_press_releases_every_button_outside() {
             (WindowMouseButton::Right, false)
         ]
     );
-    assert!(pointer
-        .transitions()
-        .iter()
-        .all(|edge| edge.sample.outside && edge.sample.position == [10.0, 20.0]));
+    assert!(
+        pointer
+            .transitions()
+            .iter()
+            .all(|edge| edge.sample.outside && edge.sample.position == [10.0, 20.0])
+    );
 }
 
 #[test]

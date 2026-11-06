@@ -3,12 +3,12 @@ use std::collections::BTreeMap;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls, dispatch_reference_retirements, has_managed_dispatch_callback,
-    DispatchControlBatch,
+    DispatchControlBatch, dispatch_controls, dispatch_reference_retirements,
+    has_managed_dispatch_callback,
 };
 use acacia_scripting_core::script_teardown::{
-    fire_entity_reference_teardown, fire_entity_script_teardown, fire_script_teardown,
-    with_script_entity_retiring, ScriptTeardownObserverInstalled,
+    ScriptTeardownObserverInstalled, fire_entity_reference_teardown, fire_entity_script_teardown,
+    fire_script_teardown, with_script_entity_retiring,
 };
 use acacia_scripting_core::{
     GCHandle, ManagedScriptEntry, ManagedScriptStore, PendingScriptFields, ScriptReferenceTable,
@@ -70,8 +70,13 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             if !world.despawn(despawn.entity) {
                 panic!("despawn target died during teardown");
             }
-        } else if let Some(cleanup) = despawn.cleanup.take() {
-            commit_entity_plan(world, cleanup, &no_spawned_entities);
+        } else {
+            match despawn.cleanup.take() {
+                Some(cleanup) => {
+                    commit_entity_plan(world, cleanup, &no_spawned_entities);
+                }
+                _ => {}
+            }
         }
         if !despawn.physical_removed {
             super::owner::restore_owner(world, peer, despawn.entity);

@@ -4,8 +4,8 @@ use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
 use acacia_render::pipeline::RenderPipeline;
-use acacia_render3d::visibility::VisibilityBitset3D;
 use acacia_render3d::Projection;
+use acacia_render3d::visibility::VisibilityBitset3D;
 use fixtures::loaded_mesh_handle;
 use glam::{Quat, Vec2, Vec3};
 
@@ -585,7 +585,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
 
 #[test]
 fn camera_collection_skips_disabled_renderers() {
-    use super::camera_collection::{active_entities, BillboardRows, MeshRows, SkinnedMeshRows};
+    use super::camera_collection::{BillboardRows, MeshRows, SkinnedMeshRows, active_entities};
 
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");

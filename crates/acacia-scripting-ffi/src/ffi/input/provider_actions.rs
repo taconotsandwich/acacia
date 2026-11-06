@@ -1,5 +1,5 @@
 use super::helpers::write_str_to_buffer;
-use super::provider_state::{lock, Providers};
+use super::provider_state::{Providers, lock};
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };
@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiControlValue, StatusCode};
 
 /// # Safety
 /// `value` is readable; payload points to the value's payload_len bytes, if nonzero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write_action(
     context: u64,
     user: i32,
@@ -130,7 +130,7 @@ pub(super) unsafe fn decode_value(
 /// # Safety
 /// Non-null outputs are writable for their indicated capacities. A null user
 /// output peeks; a complete copy consumes only this managed notification.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_maps(
     context: u64,
     out_user: *mut i32,
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 
 /// # Safety
 /// A non-null buffer is writable for capacity bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_map_name(
     map: u64,
     buffer: *mut u8,
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(
 
 /// # Safety
 /// out_opened is writable. The panel opens after releasing the world borrow.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_open_binding_panel(
     user: i32,
     out_opened: *mut u8,

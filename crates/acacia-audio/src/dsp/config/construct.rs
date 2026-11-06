@@ -76,7 +76,7 @@ impl DspEffectConfig {
             DspEffectKind::ConvolutionReverb => {
                 return Err(crate::AudioError::UnsupportedFormat(
                     "convolution support is disabled".into(),
-                ))
+                ));
             }
             DspEffectKind::Eq => Self::Eq {
                 low_frequency: eq_low_frequency_default(),

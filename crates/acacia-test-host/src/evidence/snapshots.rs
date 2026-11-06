@@ -2,7 +2,7 @@ use super::EvidenceStore;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_test::{compare_snapshot, FailureKind, SnapshotTolerance, TestFailure};
+use acacia_test::{FailureKind, SnapshotTolerance, TestFailure, compare_snapshot};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -102,7 +102,10 @@ impl SnapshotStore {
         let bytes = match self.store.read(&baseline_path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Err(TestFailure::assertion(format!("snapshot baseline is missing: {}; review the actual artifact, then run with --update-baselines to create it", baseline_path.display())));
+                return Err(TestFailure::assertion(format!(
+                    "snapshot baseline is missing: {}; review the actual artifact, then run with --update-baselines to create it",
+                    baseline_path.display()
+                )));
             }
             Err(error) => return Err(infrastructure(error)),
         };

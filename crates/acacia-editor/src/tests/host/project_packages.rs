@@ -241,9 +241,11 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     assert!(manifest.contains(r#""acacia-rendering2d""#));
     assert!(manifest.contains(r#""acacia-import-aseprite""#));
     assert!(!manifest.contains("[plugins]"));
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
     let snapshot = host.session.snapshot();
     assert!(
         snapshot
@@ -323,9 +325,11 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
     );
     assert_eq!(std::fs::read(&manifest_path).unwrap(), original_manifest);
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
     assert_eq!(
@@ -433,9 +437,11 @@ fn host_engine_packages_set_rejects_dirty_asset_state_without_side_effects() {
 
     let error = response.error.expect("dirty preflight must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(error
-        .message
-        .contains("asset registry to have no unsaved edits"));
+    assert!(
+        error
+            .message
+            .contains("asset registry to have no unsaved edits")
+    );
     assert_eq!(std::fs::read(&manifest_path).unwrap(), original_manifest);
     assert_eq!(import_store_tree(&project_dir), original_store);
     let after = host.session.snapshot();
@@ -621,11 +627,11 @@ fn host_lists_builtin_importer_descriptors() {
     );
     assert_eq!(string_field(copy, "package"), "acacia-core");
     assert_eq!(string_field(copy, "stage"), "source");
-    assert!(list_field(copy, "extensions")
-        .iter()
-        .all(|extension| extension.as_str().is_some_and(|value| {
-            value == value.to_ascii_lowercase() && !value.starts_with('.')
-        })));
+    assert!(list_field(copy, "extensions").iter().all(|extension| {
+        extension
+            .as_str()
+            .is_some_and(|value| value == value.to_ascii_lowercase() && !value.starts_with('.'))
+    }));
 
     let image = importers
         .iter()

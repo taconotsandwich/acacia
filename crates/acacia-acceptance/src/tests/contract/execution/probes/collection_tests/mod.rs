@@ -2,12 +2,12 @@ use acacia_process_supervisor::ProcessContainmentGuarantee;
 
 use super::*;
 use crate::contract::{
-    execution::{
-        preflight_runner_capability_values, CapabilityPreflightOutcome, CapabilityPreflightReason,
-        CompleteDescendantContainmentFacts, ProcessContainmentBackend,
-        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
-    },
     AcceptanceEnvironment, AutomationMode,
+    execution::{
+        COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CapabilityPreflightOutcome,
+        CapabilityPreflightReason, CompleteDescendantContainmentFacts, ProcessContainmentBackend,
+        preflight_runner_capability_values,
+    },
 };
 
 const TEST_TARGET: ExecutionTarget =

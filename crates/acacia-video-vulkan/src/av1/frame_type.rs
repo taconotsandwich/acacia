@@ -1,9 +1,9 @@
+use super::ParseResult;
 use super::bitstream::BitReader;
 use super::frame::{FrameSize, FrameType};
 use super::frame_refs::{parse_frame_size, parse_reference_indices};
 use super::reference::ReferenceState;
 use super::sequence::SequenceHeader;
-use super::ParseResult;
 
 pub(super) struct TypeSpecificFields {
     pub(super) refresh_frame_flags: u8,

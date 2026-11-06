@@ -1,6 +1,6 @@
 use super::*;
-use crate::scene_bake::tests::{closed_box, wall};
 use crate::CpuBackend;
+use crate::scene_bake::tests::{closed_box, wall};
 
 fn place(scene: &BakeScene, grid: &[Vec3], step: f32) -> Vec<PlacedProbe> {
     place_probes(

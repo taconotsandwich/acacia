@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
+    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
+    TextureDimension, TextureHandle, TextureViewHandle,
     validation::{
         ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
         ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
         ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
     },
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
-    TextureDimension, TextureHandle, TextureViewHandle,
 };
 
-use super::device::{lock, VulkanDevice};
+use super::device::{VulkanDevice, lock};
 
 impl ValidationResolver for VulkanDevice {
     fn resolve_buffer(&self, handle: BufferHandle) -> RhiResult<ResolvedBuffer> {

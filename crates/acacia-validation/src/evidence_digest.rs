@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    evidence_error::{finish_validation, EvidenceValidationError},
+    evidence_error::{EvidenceValidationError, finish_validation},
     evidence_validation::validate_digest,
 };
 

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use crate::{ImportTarget, ProjectImportStore};
 
-use super::{resolve_node_instance_source, ResolvedNodeInstanceSource};
+use super::{ResolvedNodeInstanceSource, resolve_node_instance_source};
 
 /// Node-instance resolver pinned to one immutable project-import generation.
 pub struct ProjectNodeInstanceSourceResolver {

@@ -73,8 +73,6 @@ impl ToCss for PseudoClass {
 }
 
 impl NonTSPseudoClass for PseudoClass {
-    type Impl = AcaciaSelector;
-
     fn is_active_or_hover(&self) -> bool {
         matches!(self, PseudoClass::Hover | PseudoClass::Active)
     }
@@ -153,22 +151,19 @@ impl ToCss for PseudoElement {
     }
 }
 
-impl parser::PseudoElement for PseudoElement {
-    type Impl = AcaciaSelector;
-}
+impl parser::PseudoElement for PseudoElement {}
 
 pub struct SelectorParser;
 
 impl<'i> parser::Parser<'i> for SelectorParser {
     type Impl = AcaciaSelector;
-    type Error = selectors::parser::SelectorParseErrorKind<'i>;
+    type Error = selectors::parser::SelectorParseErrorKind;
 
     fn parse_non_ts_pseudo_class(
         &self,
-        location: cssparser::SourceLocation,
-        name: cssparser::CowRcStr<'i>,
-    ) -> Result<PseudoClass, cssparser::ParseError<'i, Self::Error>> {
-        match name.as_ref() {
+        name: &str,
+    ) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
+        match name {
             "hover" => Ok(PseudoClass::Hover),
             "active" => Ok(PseudoClass::Active),
             "focus" => Ok(PseudoClass::Focus),
@@ -181,14 +176,9 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "disabled" => Ok(PseudoClass::Disabled),
             "selected" => Ok(PseudoClass::Selected),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
-            _ => Err(cssparser::ParseError {
-                kind: cssparser::ParseErrorKind::Custom(
-                    selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(
-                        name,
-                    ),
-                ),
-                location,
-            }),
+            _ => Err(cssparser::ParseError::custom(
+                selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+            )),
         }
     }
 
@@ -199,15 +189,15 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     /// never compares strings. A `:state()` with anything but one identifier
     /// inside it is refused, and the rule carrying it is dropped with the
     /// diagnostic every unsupported selector gets.
-    fn parse_non_ts_functional_pseudo_class<'t>(
+    fn parse_non_ts_functional_pseudo_class(
         &self,
-        name: cssparser::CowRcStr<'i>,
-        parser: &mut Parser<'i, 't>,
+        name: &str,
+        parser: &mut Parser<'i>,
         _after_part: bool,
-    ) -> Result<PseudoClass, cssparser::ParseError<'i, Self::Error>> {
-        if name.as_ref() != "state" {
-            return Err(parser.new_custom_error(
-                selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(name),
+    ) -> Result<PseudoClass, cssparser::ParseError<Self::Error>> {
+        if name != "state" {
+            return Err(cssparser::ParseError::custom(
+                selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             ));
         }
         let state = parser.expect_ident()?.as_ref().to_owned();
@@ -222,21 +212,15 @@ impl<'i> parser::Parser<'i> for SelectorParser {
     /// parsing into a rule that could never take effect.
     fn parse_pseudo_element(
         &self,
-        location: cssparser::SourceLocation,
-        name: cssparser::CowRcStr<'i>,
-    ) -> Result<PseudoElement, cssparser::ParseError<'i, Self::Error>> {
-        match name.as_ref() {
+        name: &str,
+    ) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
+        match name {
             "before" => Ok(PseudoElement::Before),
             "after" => Ok(PseudoElement::After),
             "selection" => Ok(PseudoElement::Selection),
-            _ => Err(cssparser::ParseError {
-                kind: cssparser::ParseErrorKind::Custom(
-                    selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(
-                        name,
-                    ),
-                ),
-                location,
-            }),
+            _ => Err(cssparser::ParseError::custom(
+                selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+            )),
         }
     }
 }

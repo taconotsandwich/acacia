@@ -11,8 +11,9 @@ use crate::queries::{
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
 use super::types::{
-    invalid_ffi, nonzero_vec2_from_ffi_checked, require_non_negative, require_positive,
-    require_positive_vec2, vec2_from_ffi_checked, vec2_to_ffi, FfiPhysicsQuery2D, FfiRaycastHit2D,
+    FfiPhysicsQuery2D, FfiRaycastHit2D, invalid_ffi, nonzero_vec2_from_ffi_checked,
+    require_non_negative, require_positive, require_positive_vec2, vec2_from_ffi_checked,
+    vec2_to_ffi,
 };
 
 fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {
@@ -109,7 +110,7 @@ fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) 
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null
 /// (in which case `FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast(
     world_id: u32,
     origin: FfiVec2,
@@ -156,7 +157,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiRaycastHit2D`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     world_id: u32,
     origin: FfiVec2,
@@ -202,7 +203,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
 /// # Safety
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
     world_id: u32,
     origin: FfiVec2,
@@ -266,7 +267,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_circle(
 /// # Safety
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit2D`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
     world_id: u32,
     origin: FfiVec2,
@@ -330,7 +331,7 @@ pub unsafe extern "C" fn acacia_physics_2d_shapecast_box(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     world_id: u32,
     center: FfiVec2,
@@ -371,7 +372,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     world_id: u32,
     center: FfiVec2,
@@ -417,7 +418,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
 /// # Safety
 ///
 /// `out_buf` must point to a writable array of `buf_len` `FfiEntity`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     world_id: u32,
     point: FfiVec2,

@@ -96,17 +96,14 @@ fn node_selection_updates_selection_inspector_and_console() {
 #[test]
 fn asset_selection_populates_inspector_sections_from_asset_fields() {
     let mut state = EditorState::default();
-    state.set_assets(vec![AssetEntry::new(
-        "asset-1",
-        "hero.png",
-        "Texture2D",
-        "textures/hero.png",
-    )
-    .with_inspector_fields(vec![
-        InspectorField::new("Asset", "Id", "asset-1"),
-        InspectorField::new("Asset", "Kind", "Texture2D"),
-        InspectorField::new("Import", "State", "Imported"),
-    ])]);
+    state.set_assets(vec![
+        AssetEntry::new("asset-1", "hero.png", "Texture2D", "textures/hero.png")
+            .with_inspector_fields(vec![
+                InspectorField::new("Asset", "Id", "asset-1"),
+                InspectorField::new("Asset", "Kind", "Texture2D"),
+                InspectorField::new("Import", "State", "Imported"),
+            ]),
+    ]);
 
     state.select_asset("asset-1");
     let snapshot = state.snapshot();
@@ -281,7 +278,7 @@ fn transform_edit_on_2d_node_writes_transform_2d_undoably() {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![
-        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default())
+        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default()),
     ]);
     state.select_node(&node_id);
 
@@ -323,7 +320,7 @@ fn transform_edit_on_2d_node_rejects_invalid_input() {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![
-        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default())
+        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default()),
     ]);
     state.select_node(&node_id);
 

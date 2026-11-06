@@ -51,9 +51,11 @@ fn output_stream_families_follow_actual_history_and_scope() {
     assert!(TerrainUniformUse::Output.output_streams(&world).is_none());
     output_scope(&mut world);
     let first = TerrainUniformUse::Output.output_streams(&world).unwrap();
-    assert!(TerrainUniformUse::FrameShadow(0)
-        .output_streams(&world)
-        .is_none());
+    assert!(
+        TerrainUniformUse::FrameShadow(0)
+            .output_streams(&world)
+            .is_none()
+    );
     world.insert_resource(history(&mut store, &mut pool, 2));
     let second = TerrainUniformUse::Output.output_streams(&world).unwrap();
     assert!(!Arc::ptr_eq(&first, &second));
@@ -90,11 +92,13 @@ fn fallback_and_frame_shadow_stream_uses_are_disjoint_and_checked() {
     }
     for view in 0..acacia_light3d::shadow::MAX_LOCAL_SHADOW_SLOTS {
         for terrain in 0..count {
-            assert!(indices.insert(
-                TerrainUniformUse::FrameShadow(view)
-                    .index(terrain, count)
-                    .unwrap()
-            ));
+            assert!(
+                indices.insert(
+                    TerrainUniformUse::FrameShadow(view)
+                        .index(terrain, count)
+                        .unwrap()
+                )
+            );
         }
     }
     assert_eq!(

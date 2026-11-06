@@ -6,7 +6,7 @@ use acacia_editor::host::LauncherProjectCommand;
 use acacia_editor::recent::{LauncherProjectResult, LauncherServiceError};
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::LauncherRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute,
 };
 
 const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];

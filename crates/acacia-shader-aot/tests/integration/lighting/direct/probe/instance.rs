@@ -1,5 +1,5 @@
 use super::*;
-use acacia_material::{InstanceGpuBuffer, INSTANCE_DATA_SIZE};
+use acacia_material::{INSTANCE_DATA_SIZE, InstanceGpuBuffer};
 use acacia_render3d::InstanceData;
 
 const MAX_INSTANCES: u64 = 8;

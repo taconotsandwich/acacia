@@ -3,8 +3,8 @@ use std::sync::Arc;
 use acacia_video::{Demuxer, MemorySource};
 
 use crate::av1::{
-    test_support, FrameType, ParsedFrame, Parser, Picture, ReferenceSlotError, ReferenceSlots,
-    SequenceHeader,
+    FrameType, ParsedFrame, Parser, Picture, ReferenceSlotError, ReferenceSlots, SequenceHeader,
+    test_support,
 };
 
 const WEBM: &[u8] =
@@ -106,9 +106,11 @@ fn both_fixtures_parse_hidden_and_visible_frames_in_decode_order() {
         assert_eq!(fixture.pictures[0].frame_type, FrameType::Key);
         assert!(fixture.pictures[0].show_frame);
         assert_eq!(fixture.pictures[0].refresh_frame_flags, 0xff);
-        assert!(fixture.pictures[1..]
-            .iter()
-            .all(|picture| picture.frame_type == FrameType::Inter));
+        assert!(
+            fixture.pictures[1..]
+                .iter()
+                .all(|picture| picture.frame_type == FrameType::Inter)
+        );
         assert_eq!(
             fixture
                 .pictures
@@ -125,10 +127,12 @@ fn both_fixtures_parse_hidden_and_visible_frames_in_decode_order() {
                 .count(),
             2
         );
-        assert!(fixture
-            .pictures
-            .iter()
-            .all(|picture| picture.tiles.len() == picture.tile_info.tile_count()));
+        assert!(
+            fixture
+                .pictures
+                .iter()
+                .all(|picture| picture.tiles.len() == picture.tile_info.tile_count())
+        );
     }
 }
 
@@ -404,9 +408,11 @@ fn packet_layer_preflight_happens_before_sequence_state_changes() {
     let error = parser
         .parse_packet(&packet)
         .expect_err("later temporal layer is unsupported");
-    assert!(error
-        .to_string()
-        .contains("temporal/spatial scalability is not supported"));
+    assert!(
+        error
+            .to_string()
+            .contains("temporal/spatial scalability is not supported")
+    );
     assert!(parser.sequence().is_none());
 }
 

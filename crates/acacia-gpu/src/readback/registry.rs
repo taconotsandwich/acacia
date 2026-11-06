@@ -1,5 +1,5 @@
-use std::sync::mpsc::{self, TryRecvError};
 use std::sync::Mutex;
+use std::sync::mpsc::{self, TryRecvError};
 
 use acacia_ecs::Resource;
 

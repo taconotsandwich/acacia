@@ -17,9 +17,11 @@ fn tag_rename_updates_descendants_and_refuses_deleting_references() {
     assert!(text.contains("Opponent.Boss"));
     assert!(text.contains("Enemyish"));
     apply_changes(&changes, true).unwrap();
-    assert!(std::fs::read_to_string(asset)
-        .unwrap()
-        .contains("Enemy.Boss"));
+    assert!(
+        std::fs::read_to_string(asset)
+            .unwrap()
+            .contains("Enemy.Boss")
+    );
 }
 
 #[test]
@@ -59,7 +61,9 @@ fn rename_canonical_instance_override_uses_stable_field_id() {
     std::fs::write(&path, doc.to_string()).unwrap();
     let changes = tag_reference_changes(dir.path(), "Enemy", Some("Opponent")).unwrap();
     apply_changes(&changes, false).unwrap();
-    assert!(std::fs::read_to_string(&path)
-        .unwrap()
-        .contains("Opponent.Boss"));
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("Opponent.Boss")
+    );
 }

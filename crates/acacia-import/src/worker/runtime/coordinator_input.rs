@@ -1,9 +1,9 @@
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 use acacia_import_protocol::{
-    read_coordinator_frame, CoordinatorFrame, FrameError, ImporterInvocation,
+    CoordinatorFrame, FrameError, ImporterInvocation, read_coordinator_frame,
 };
 
 pub(super) enum CoordinatorInputEvent {

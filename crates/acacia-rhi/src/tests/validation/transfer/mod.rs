@@ -5,7 +5,7 @@ use crate::{
     TransferCommand, TransferPacket,
 };
 
-use super::test_support::{copyable_texture, TestResolver};
+use super::test_support::{TestResolver, copyable_texture};
 
 fn capabilities() -> GraphicsCapabilities {
     GraphicsCapabilities {
@@ -64,13 +64,15 @@ fn buffer_writes_reject_ranges_past_the_resolved_size() {
     );
     assert!(error.contains("buffer write range"));
 
-    assert!(transfer(vec![TransferCommand::WriteBuffer {
-        buffer,
-        offset: 4,
-        data: vec![0; 12].into(),
-    }])
-    .validate(&capabilities(), &resolver)
-    .is_ok());
+    assert!(
+        transfer(vec![TransferCommand::WriteBuffer {
+            buffer,
+            offset: 4,
+            data: vec![0; 12].into(),
+        }])
+        .validate(&capabilities(), &resolver)
+        .is_ok()
+    );
 }
 
 #[test]
@@ -121,9 +123,11 @@ fn buffer_self_copies_reject_overlapping_ranges() {
     let error = reject(&resolver, vec![overlapping(0, 8)]);
     assert!(error.contains("overlap"));
 
-    assert!(transfer(vec![overlapping(0, 16)])
-        .validate(&capabilities(), &resolver)
-        .is_ok());
+    assert!(
+        transfer(vec![overlapping(0, 16)])
+            .validate(&capabilities(), &resolver)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -143,9 +147,11 @@ fn query_resolve_offsets_require_256_byte_alignment() {
     let error = reject(&resolver, vec![resolve(8)]);
     assert!(error.contains("query resolve offset"));
 
-    assert!(transfer(vec![resolve(256)])
-        .validate(&capabilities(), &resolver)
-        .is_ok());
+    assert!(
+        transfer(vec![resolve(256)])
+            .validate(&capabilities(), &resolver)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -187,12 +193,14 @@ fn timestamp_writes_require_timestamp_query_feature() {
     let mut supported = capabilities();
     supported.features =
         GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
-    assert!(transfer(vec![TransferCommand::WriteTimestamp {
-        query_set,
-        query_index: 0,
-    }])
-    .validate(&supported, &resolver)
-    .is_ok());
+    assert!(
+        transfer(vec![TransferCommand::WriteTimestamp {
+            query_set,
+            query_index: 0,
+        }])
+        .validate(&supported, &resolver)
+        .is_ok()
+    );
 }
 
 #[test]
@@ -256,9 +264,11 @@ fn buffer_texture_copies_require_256_byte_rows() {
     let error = reject(&resolver, vec![copy(32)]);
     assert!(error.contains("256-byte row alignment"));
 
-    assert!(transfer(vec![copy(256)])
-        .validate(&capabilities(), &resolver)
-        .is_ok());
+    assert!(
+        transfer(vec![copy(256)])
+            .validate(&capabilities(), &resolver)
+            .is_ok()
+    );
 }
 
 #[test]
@@ -294,13 +304,15 @@ fn multi_row_copies_require_an_explicit_row_stride() {
     );
     assert!(error.contains("multi-row texel copies require bytes_per_row"));
 
-    assert!(transfer(vec![write(BufferDataLayout {
-        offset: 0,
-        bytes_per_row: Some(8),
-        rows_per_image: Some(2),
-    })])
-    .validate(&capabilities(), &resolver)
-    .is_ok());
+    assert!(
+        transfer(vec![write(BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(8),
+            rows_per_image: Some(2),
+        })])
+        .validate(&capabilities(), &resolver)
+        .is_ok()
+    );
 }
 
 #[test]
@@ -403,13 +415,15 @@ fn depth32float_may_be_read_into_a_buffer_but_not_written_from_one() {
         depth_or_array_layers: 1,
     };
 
-    assert!(transfer(vec![TransferCommand::CopyTextureToBuffer {
-        source: view,
-        destination: buffer_view,
-        size,
-    }])
-    .validate(&capabilities(), &resolver)
-    .is_ok());
+    assert!(
+        transfer(vec![TransferCommand::CopyTextureToBuffer {
+            source: view,
+            destination: buffer_view,
+            size,
+        }])
+        .validate(&capabilities(), &resolver)
+        .is_ok()
+    );
 
     let error = reject(
         &resolver,
@@ -433,7 +447,7 @@ fn buffer_copy_ranges_may_be_adjacent_but_not_overlap() {
 
 #[test]
 fn d3_copy_regions_may_be_adjacent_but_not_overlap() {
-    use crate::{validation::texture_copy_regions_overlap, TextureDimension};
+    use crate::{TextureDimension, validation::texture_copy_regions_overlap};
 
     let size = Extent3d {
         width: 4,

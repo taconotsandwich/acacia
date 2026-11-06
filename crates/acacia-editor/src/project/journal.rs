@@ -5,8 +5,8 @@ use acacia_import::ProjectImportService;
 
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
-use super::paths::{apply_asset_file_moves, write_project_file_atomically};
 use super::EditorProjectError;
+use super::paths::{apply_asset_file_moves, write_project_file_atomically};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetFilesystemOperation {

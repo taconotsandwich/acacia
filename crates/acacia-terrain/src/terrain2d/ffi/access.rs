@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::world_ptr::{with_world, with_world_mut};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
-use acacia_scripting_core::{types::FfiEntity, StatusCode};
+use acacia_scripting_core::{StatusCode, types::FfiEntity};
 
 use super::super::{Terrain2D, TerrainError};
 use super::types::invalid;

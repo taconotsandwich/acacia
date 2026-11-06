@@ -8,7 +8,7 @@ use acacia_render3d::{Camera3D, CameraEffects, MeshFilter3D, MeshRenderer3D};
 use glam::Vec2;
 
 use super::mixed_camera_jobs::jitter::look_orthographically;
-use super::mixed_camera_jobs::{composed_mixed_app, pixel, render, Pixel};
+use super::mixed_camera_jobs::{Pixel, composed_mixed_app, pixel, render};
 use super::motion_vectors::{covering, spawn_cube, unlit_blue};
 
 struct BlurView {

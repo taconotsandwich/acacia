@@ -266,9 +266,11 @@ fn jobs_wire_namespace_is_session_owned_without_an_alias() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let protocol_root = manifest_dir.join("../acacia-editor-protocol/src");
     let sources = rust_sources(&protocol_root);
-    assert!(sources
-        .iter()
-        .any(|(_, source)| { source.contains("Acacia.Editor.Session.Jobs.EnqueueImportAsset") }));
+    assert!(
+        sources.iter().any(|(_, source)| {
+            source.contains("Acacia.Editor.Session.Jobs.EnqueueImportAsset")
+        })
+    );
     for (path, source) in sources {
         assert!(
             !source.contains("Acacia.Editor.Service.Jobs")

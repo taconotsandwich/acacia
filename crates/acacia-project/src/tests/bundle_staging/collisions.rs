@@ -76,12 +76,14 @@ fn trusted_output_parents_are_normalized_without_applying_target_filename_rules(
 
     let mut paths = StagedDestinations::new("linux");
     reserve_destination(&mut paths, Path::new("../../output/game"), "executable").unwrap();
-    assert!(reserve_destination(
-        &mut paths,
-        Path::new("../../output/temporary/../game"),
-        "resource",
-    )
-    .is_err());
+    assert!(
+        reserve_destination(
+            &mut paths,
+            Path::new("../../output/temporary/../game"),
+            "resource",
+        )
+        .is_err()
+    );
     reserve_destination(&mut paths, Path::new("../output/game"), "different output").unwrap();
 }
 

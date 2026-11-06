@@ -1,9 +1,9 @@
-use acacia_import_support::compression::{bake_atex_texture, AtexBakeOptions, InputColorSpace};
+use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
 use acacia_ui_paint::{
     ResolvedUiImage, UiDrawList, UiImageResolveContext, UiImageResolvers, UiOverlayDrawList,
 };
 
-use super::{assert_pixel, configured_world, gallery, render_prepared, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 
 fn image_id() -> acacia_core::AssetId {
     "00000000-0000-0000-0000-000000000001".parse().unwrap()

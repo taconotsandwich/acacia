@@ -275,7 +275,9 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
     let pbr = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
         pbr,
-        &[srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,]
+        &[
+            srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,
+        ]
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Rgba8, pbr[0]),

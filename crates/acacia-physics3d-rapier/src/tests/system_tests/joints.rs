@@ -1,4 +1,4 @@
-use crate::backend::{build_rapier_joint, RapierBackend3D};
+use crate::backend::{RapierBackend3D, build_rapier_joint};
 use acacia_core::Entity;
 use acacia_physics3d::{Joint3D, JointMotor3D, JointType3D, PhysicsBackend3D};
 use glam::Vec3;

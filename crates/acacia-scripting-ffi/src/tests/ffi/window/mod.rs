@@ -1,11 +1,11 @@
 use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_window::{
-    WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId, WindowSafeArea,
-    WindowState, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
+    WindowSafeArea, WindowState, Windows,
 };
 
 fn setup_world() -> World {

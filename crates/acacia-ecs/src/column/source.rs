@@ -1,5 +1,5 @@
 use alloc::boxed::Box;
-use core::any::{type_name, Any};
+use core::any::{Any, type_name};
 use core::mem;
 
 use acacia_core::ComponentTypeId;

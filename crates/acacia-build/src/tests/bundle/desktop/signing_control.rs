@@ -80,11 +80,15 @@ fn signing_control_child() {
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
     let mut paths = vec![tools];
     paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
-    if tool == "codesign" {
-        std::env::set_var("ACACIA_CODESIGN_IDENTITY", "-");
-    } else {
-        std::env::remove_var("ACACIA_CODESIGN_IDENTITY");
+    // SAFETY: this test runs alone in a child process started with --exact, so
+    // no other thread reads the environment while it changes.
+    unsafe {
+        std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
+        if tool == "codesign" {
+            std::env::set_var("ACACIA_CODESIGN_IDENTITY", "-");
+        } else {
+            std::env::remove_var("ACACIA_CODESIGN_IDENTITY");
+        }
     }
     let output = directory.path().join("bundle");
     let previous = output.join("TestGame.app/previous.txt");

@@ -3,8 +3,8 @@ use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 
 use super::*;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 struct TestFeature {
     id: &'static str,

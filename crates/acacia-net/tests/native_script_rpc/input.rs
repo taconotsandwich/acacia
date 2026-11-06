@@ -1,6 +1,6 @@
 use super::*;
 use acacia_net::prediction::InputSeq;
-use acacia_net::replication::{network_input_ack, set_network_owner, NetworkInputAck};
+use acacia_net::replication::{NetworkInputAck, network_input_ack, set_network_owner};
 
 fn acknowledgment(fixture: &Fixture, entity: Entity) -> Option<NetworkInputAck> {
     network_input_ack(

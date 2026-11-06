@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{hash_bytes, ImportManifest, ManifestOutput};
+use acacia_asset::{ImportManifest, ManifestOutput, hash_bytes};
 use acacia_core::AssetId;
 
 use super::super::schema::{
-    canonical_descriptor_bytes, validate_fetched_descriptor, ActionDescriptor, ObjectDescriptor,
-    DESCRIPTOR_SCHEMA, MAX_DESCRIPTOR_BYTES,
+    ActionDescriptor, DESCRIPTOR_SCHEMA, MAX_DESCRIPTOR_BYTES, ObjectDescriptor,
+    canonical_descriptor_bytes, validate_fetched_descriptor,
 };
 use super::{empty_manifest, fixture_record};
 

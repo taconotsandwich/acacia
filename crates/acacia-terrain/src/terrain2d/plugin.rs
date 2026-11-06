@@ -4,8 +4,8 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
 use super::{
-    rebuild_terrain2d_mesh_system, register_terrain2d_descriptor, ShapeMeshCache,
-    ShapeProfileLoader, Terrain2D,
+    ShapeMeshCache, ShapeProfileLoader, Terrain2D, rebuild_terrain2d_mesh_system,
+    register_terrain2d_descriptor,
 };
 
 pub struct TerrainPlugin2D;

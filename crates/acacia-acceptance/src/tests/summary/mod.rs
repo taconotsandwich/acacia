@@ -10,10 +10,12 @@ fn summary_counts_the_reviewed_feature_corpus() {
     assert_eq!(summary.definitions, 57);
     assert_eq!(summary.executions, 85);
     assert!(summary.acceptance_digest.as_str().starts_with("sha256:"));
-    assert!(summary
-        .feature_corpus_digest
-        .as_str()
-        .starts_with("sha256:"));
+    assert!(
+        summary
+            .feature_corpus_digest
+            .as_str()
+            .starts_with("sha256:")
+    );
 }
 
 #[test]

@@ -10,12 +10,12 @@ use std::{
 };
 
 use acacia_process_supervisor::{
-    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessContainmentGuarantee,
-    ProcessSpawnStage,
+    ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnStage, child_has_exited,
+    wait_error_means_reaped,
 };
 use rustix::{
     io::Errno,
-    process::{kill_process, setsid, test_kill_process, Pid, Signal},
+    process::{Pid, Signal, kill_process, setsid, test_kill_process},
 };
 
 const HELPER_ROLE_ENV: &str = "ACACIA_PROCESS_SUPERVISOR_HELPER_ROLE";

@@ -126,10 +126,12 @@ armor = 4.0
     let open = ["hp", "[Motion]", "speed", "drag", "armor"];
     for owner in ["Health", "Game.Mover"] {
         assert_eq!(shown(&state, owner), open, "{owner}");
-        assert!(rows(&state, owner)
-            .iter()
-            .filter(|row| !row.field_key.is_empty() && row.editor_kind != "group-header")
-            .all(|row| !row.editable));
+        assert!(
+            rows(&state, owner)
+                .iter()
+                .filter(|row| !row.field_key.is_empty() && row.editor_kind != "group-header")
+                .all(|row| !row.editable)
+        );
     }
     let motion = header(&state, "Health", "group-header");
     assert!(!motion.collapsed);

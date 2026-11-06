@@ -1,7 +1,7 @@
 use super::{
+    FieldPathSeg::{Index, Key},
     array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
     set_field_path_value,
-    FieldPathSeg::{Index, Key},
 };
 use acacia_api_desc::FieldType;
 

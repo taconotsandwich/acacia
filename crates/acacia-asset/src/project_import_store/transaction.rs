@@ -9,14 +9,15 @@ use acacia_core::AssetId;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    hash::hash_reader, hash_bytes, AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget,
-    ImporterCatalog, Sha256Digest,
+    AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ImporterCatalog, Sha256Digest,
+    hash::hash_reader, hash_bytes,
 };
 
+use super::ProjectImportStore;
 use super::fence::{ExclusiveFenceInner, ProjectImportFenceGuard};
 use super::layout::{
-    create_confined_directory, optional_metadata, require_confined_directory, sync_directory,
-    StoreLayout, GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE,
+    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory,
+    optional_metadata, require_confined_directory, sync_directory,
 };
 use super::read::{
     baseline_selects, load_current, load_exact, load_generation, validate_output_reference,
@@ -26,7 +27,6 @@ use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
     hash_confined_regular_file, open_confined_regular_file, validate_relative_components,
 };
-use super::ProjectImportStore;
 
 #[path = "transaction/commit.rs"]
 mod commit;
@@ -131,7 +131,7 @@ impl ProjectImportCommitLease {
                 return Err(ProjectImportCommitFailure {
                     error,
                     lease: Box::new(self),
-                })
+                });
             }
         };
         match self.write.remove_published_generation_after_rollback() {

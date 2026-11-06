@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::Value;
 
-use crate::{plugins::PluginScope, EditorContext, EditorEvent, EditorEventKind};
+use crate::{EditorContext, EditorEvent, EditorEventKind, plugins::PluginScope};
 
 pub(crate) mod commands;
 mod processors;
@@ -26,13 +26,14 @@ impl EditorPluginSession {
             crate::native::HostRequest::ClaimToken => {
                 static NEXT: std::sync::atomic::AtomicU64 =
                     std::sync::atomic::AtomicU64::new(1 << 63);
-                Ok(serde_json::json!(NEXT
-                    .try_update(
+                Ok(serde_json::json!(
+                    NEXT.try_update(
                         std::sync::atomic::Ordering::Relaxed,
                         std::sync::atomic::Ordering::Relaxed,
                         |id| id.checked_add(1)
                     )
-                    .map_err(|_| "Window token space exhausted")?))
+                    .map_err(|_| "Window token space exhausted")?
+                ))
             }
             _ => Err("No presentation transport is bound".into()),
         })

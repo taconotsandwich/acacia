@@ -39,13 +39,13 @@ pub fn animation_evaluate(
 
         let skeleton_id = skeleton_ref.skeleton.id();
         if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
-            if let Some(handle) = server.get_handle::<Skeleton>(skeleton_id) {
+            match server.get_handle::<Skeleton>(skeleton_id) { Some(handle) => {
                 skeleton_ref.skeleton = handle;
-            } else if skeleton_ref.skeleton.state() == HandleState::NotLoaded
+            } _ => if skeleton_ref.skeleton.state() == HandleState::NotLoaded
                 && server.has_catalog_entry(skeleton_id)
             {
                 skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
-            }
+            }}
         }
 
         let Some(skeleton_arc) = skeleton_ref.skeleton.get() else {

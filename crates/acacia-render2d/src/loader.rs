@@ -12,9 +12,9 @@
 use acacia_core::AssetId;
 #[cfg(feature = "render")]
 use acacia_image::Texture;
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 
 use crate::atlas_loader::decode_stored;

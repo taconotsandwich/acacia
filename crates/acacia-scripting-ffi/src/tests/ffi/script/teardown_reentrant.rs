@@ -98,9 +98,11 @@ fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
         "B's nested teardown must not observe A's retired managed handle"
     );
     assert_eq!(TEARDOWN_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
-    assert!(world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -145,9 +147,11 @@ fn later_destroy_callback_cannot_lookup_retiring_sibling_handle() {
         TEARDOWN_LOOKUP_HANDLES.with(|value| value.borrow().clone()),
         Some(Vec::new())
     );
-    assert!(world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, ManifestOutput, hash_bytes,
 };
 use acacia_core::AssetId;
 

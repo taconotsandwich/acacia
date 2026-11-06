@@ -238,10 +238,12 @@ fn enter_loads_multi_root_world() {
     let result = backend.enter(&world, Path::new(".")).unwrap();
 
     assert_eq!(result.frame, 0);
-    assert!(result
-        .logs
-        .iter()
-        .any(|log| log.message.contains("loaded 2 entities")));
+    assert!(
+        result
+            .logs
+            .iter()
+            .any(|log| log.message.contains("loaded 2 entities"))
+    );
     let readback = backend.snapshot().unwrap();
     assert_eq!(
         readback
@@ -292,10 +294,12 @@ fn enter_hydrates_authored_classification_settings_at_play_start() {
         .resolve("Enemy.Boss")
         .unwrap();
     let entity = world.lookup_by_id(tagged_id).unwrap();
-    assert!(world
-        .get_component::<acacia_ecs::Tags>(entity)
-        .unwrap()
-        .has_tag(tag));
+    assert!(
+        world
+            .get_component::<acacia_ecs::Tags>(entity)
+            .unwrap()
+            .has_tag(tag)
+    );
     assert_eq!(
         world.resource::<RenderLayerNames>().get(1),
         Some("Gameplay")
@@ -432,9 +436,9 @@ fn plain_3d_node_file(name: &str) -> NodeFile {
 /// plus a Node subasset output, both recorded in the project import manifest.
 fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &NodeFile) -> String {
     use acacia_asset::{
-        hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput,
-        ImportRecord, ImportTarget, ImporterActionIdentity, ImporterImplementation,
-        ImporterSettings, ManifestOutput, ProjectImportStore,
+        AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
+        ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+        ManifestOutput, ProjectImportStore, hash_bytes,
     };
 
     let source_id = acacia_core::AssetId::new();

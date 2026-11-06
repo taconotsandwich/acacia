@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{load_by_id, load_by_key, reload_from_bytes};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_id_from_ptr, asset_op, asset_status, required_str};
 
@@ -11,7 +11,7 @@ use super::{asset_id_from_ptr, asset_op, asset_status, required_str};
 /// `key_ptr` must point to valid UTF-8 bytes of length `key_len`.
 /// `key_len` must be non-negative.
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load(
     key_ptr: *const u8,
     key_len: i32,
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_asset_load(
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load_ref(
     asset_id_ptr: *const u8,
     out_handle: *mut u64,
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_asset_load_ref(
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 /// `data_ptr` must point to `data_len` readable bytes when `data_len` is positive.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_reload_ref(
     asset_id_ptr: *const u8,
     data_ptr: *const u8,

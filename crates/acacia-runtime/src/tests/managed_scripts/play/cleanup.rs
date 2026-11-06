@@ -1,14 +1,14 @@
 use std::cell::Cell;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
+use crate::managed_scripts::play::ManagedScriptRetrySnapshot;
 use crate::managed_scripts::play::cleanup::{
     finish_initialized_managed_setup, finish_terminal_reload_stage,
 };
-use crate::managed_scripts::play::ManagedScriptRetrySnapshot;
 
 use super::{entity_bits, rollback_test_reload};
 
@@ -248,9 +248,11 @@ fn failed_reload_does_not_restore_storage_for_despawned_entity() {
 
     assert_eq!(error, "despawn callback failed");
     assert!(!world.is_alive(entity));
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type_id));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type_id)
+    );
 }
 
 #[test]

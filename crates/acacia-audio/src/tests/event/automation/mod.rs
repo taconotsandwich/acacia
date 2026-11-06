@@ -1,5 +1,5 @@
 use super::*;
-use acacia_binary::{to_value, Value};
+use acacia_binary::{Value, to_value};
 use proptest::prelude::*;
 
 fn curve(points: Vec<(f32, f32)>) -> Automation {

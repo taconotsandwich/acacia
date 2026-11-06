@@ -19,9 +19,9 @@
 
 use glam::Vec3;
 
+use super::NavMeshBakeSettings;
 use super::mesh::PolygonMesh;
 use super::voxelize::Heightfield;
-use super::NavMeshBakeSettings;
 use crate::navmesh::NavMeshPolygon;
 
 /// Output of [`build_detail_mesh`]. The `detail_triangles` array packs each
@@ -147,11 +147,7 @@ fn safe_offset(base: u32, local: u8) -> u8 {
     // Detail vertex counts per polygon stay well under 256 for realistic
     // navmeshes (corner count + ~6x6 sample grid).
     let v = base.saturating_add(local as u32);
-    if v > 255 {
-        255
-    } else {
-        v as u8
-    }
+    if v > 255 { 255 } else { v as u8 }
 }
 
 fn local_index(index: usize) -> u8 {

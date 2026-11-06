@@ -1,4 +1,4 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
@@ -11,11 +11,11 @@ use acacia_scripting_core::{
 };
 
 use crate::lifecycle_graph::{
-    abort_lifecycle_dispatch, dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
-    ManagedLifecycleEvent, ManagedLifecycleEventWave,
+    ManagedLifecycleEvent, ManagedLifecycleEventWave, abort_lifecycle_dispatch,
+    dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
 };
 
-use super::{attach_script_storage, validate_attach_context, AttachDispatch, AttachedStorageKind};
+use super::{AttachDispatch, AttachedStorageKind, attach_script_storage, validate_attach_context};
 
 #[cfg(test)]
 #[path = "../../../tests/ffi/script/attach/batch/mod.rs"]

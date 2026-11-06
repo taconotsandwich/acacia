@@ -10,7 +10,7 @@ use crate::{NativeScriptRegistry, ScriptTypeId};
 
 use super::batch::{self, BehaviorBatch};
 use super::effects::DeferredEffects;
-use super::pump::{run_tasks, BehaviorReport};
+use super::pump::{BehaviorReport, run_tasks};
 use super::world::WorldService;
 
 pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTypeEntry> {

@@ -65,17 +65,18 @@ mod validate;
 mod value;
 
 pub use budget::{
-    CullingConfig, VfxBudget, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
-    DEFAULT_GPU_BUDGET_BYTES,
+    CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET,
+    DEFAULT_GPU_BUDGET_BYTES, VfxBudget,
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    decode_effect, BlendMode, Burst, ColorModifier, DecodedEffect, DragModifier, EffectDecodeError,
-    EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc,
-    InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, MeshRef,
-    ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig, RenderMode, RotationModifier,
-    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
-    SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, CURRENT_SCHEMA,
+    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DecodedEffect, DragModifier,
+    EffectDecodeError, EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier,
+    InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig,
+    LimitVelocityModifier, MeshRef, ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig,
+    RenderMode, RotationModifier, ShapeOptions, SimulationSpace, SizeModifier, SortMode,
+    StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
+    VelocityModifier, decode_effect,
 };
 #[cfg(feature = "particles2d")]
 pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
@@ -92,10 +93,10 @@ pub use lod::LodConfig;
 pub use parameters::{
     ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue,
 };
-pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
+pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::{
-    validate_effect, validate_effect_for, Capability, Diagnostic, EffectReport, Severity,
-    ValidationTarget, CAPABILITIES,
+    CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget,
+    validate_effect, validate_effect_for,
 };
 pub use value::{ParticleColor, ParticleValue, RandomMode, ValueType};
 

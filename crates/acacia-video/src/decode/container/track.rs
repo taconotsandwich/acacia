@@ -1,10 +1,10 @@
+use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::well_known::{
     CODEC_ID_AAC, CODEC_ID_FLAC, CODEC_ID_MP3, CODEC_ID_OPUS, CODEC_ID_VORBIS,
 };
 use symphonia::core::codecs::video::well_known::{
     CODEC_ID_AV1, CODEC_ID_H264, CODEC_ID_HEVC, CODEC_ID_VP8, CODEC_ID_VP9,
 };
-use symphonia::core::codecs::CodecParameters;
 use symphonia::core::formats::{FormatReader, TrackType};
 use symphonia::core::units::TimeBase;
 

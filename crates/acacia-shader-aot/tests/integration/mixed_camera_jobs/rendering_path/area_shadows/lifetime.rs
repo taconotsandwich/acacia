@@ -116,11 +116,12 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
                 near(disabled, lit),
                 "disabled casting must restore light: {disabled:?}, {lit:?}"
             );
-            assert!(app
-                .world
-                .resource::<ShadowState>()
-                .slots_of(light, 0)
-                .is_none());
+            assert!(
+                app.world
+                    .resource::<ShadowState>()
+                    .slots_of(light, 0)
+                    .is_none()
+            );
             assert_eq!(map_handle(&app), handle);
             set_casts(&mut app.world, light, shape, true);
             let restored = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -148,11 +149,12 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
                 resized_handle, handle,
                 "resolution change replaces the owned texture"
             );
-            assert!(app
-                .world
-                .resource::<TextureStore>()
-                .texture(handle)
-                .is_err());
+            assert!(
+                app.world
+                    .resource::<TextureStore>()
+                    .texture(handle)
+                    .is_err()
+            );
             assert!(app.world.despawn(light));
             let removed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
             assert!(lit[1] >= removed[1].saturating_add(64));
@@ -316,10 +318,11 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
             .is_some(),
         "freed projected layer is reused"
     );
-    assert!(app
-        .world
-        .resource::<ShadowState>()
-        .slots_of(spots[0], 1)
-        .is_none());
+    assert!(
+        app.world
+            .resource::<ShadowState>()
+            .slots_of(spots[0], 1)
+            .is_none()
+    );
     assert_eq!(map_handle(&app), handle);
 }

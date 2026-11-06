@@ -10,8 +10,8 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::panels::VIEWPORT;
 use acacia_editor_host::session_thread::{
-    forward_presentation, EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases,
-    SessionHandle,
+    EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
+    forward_presentation,
 };
 use acacia_loader::Handle;
 use acacia_ui::script::UiPresentationForwarder;

@@ -33,8 +33,8 @@ pub use acacia_import_support::terrain_settings::{
 };
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    is_power_of_two_plus_one_resolution, HeightmapFormat, HoleMask, HoleMaskOutOfBounds,
-    TileBlobError, TileData, MAX_GRID_AXIS, MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, HoleMaskOutOfBounds, MAX_GRID_AXIS, MAX_RESOLUTION, TileBlobError,
+    TileData, is_power_of_two_plus_one_resolution,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};

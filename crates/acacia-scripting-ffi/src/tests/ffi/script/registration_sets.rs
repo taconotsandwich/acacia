@@ -21,10 +21,12 @@ fn registration_commit_applies_staged_storage_and_preserves_field_map() {
         StatusCode::Ok
     );
     let type_id = ScriptTypeId(entry.type_id);
-    assert!(world
-        .resource::<ScriptTypeMap>()
-        .active_info(type_id)
-        .is_none());
+    assert!(
+        world
+            .resource::<ScriptTypeMap>()
+            .active_info(type_id)
+            .is_none()
+    );
 
     assert_eq!(
         acacia_script_registration_commit(),
@@ -198,10 +200,12 @@ fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields()
     assert_eq!(world.component_registry().iter().count(), registry_len);
     let quarantine = world.resource::<ScriptQuarantine>();
     assert_eq!(quarantine.len(), 1);
-    assert!(quarantine
-        .reason(name)
-        .expect("quarantine reason")
-        .contains("layout fingerprint"));
+    assert!(
+        quarantine
+            .reason(name)
+            .expect("quarantine reason")
+            .contains("layout fingerprint")
+    );
     assert_eq!(
         world.resource::<FieldMapResource>().instance_id(),
         field_map_instance_id
@@ -283,18 +287,22 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
         .expect("the healthy script registers beside a quarantined one");
     assert_eq!(healthy_info.user_field_size, healthy.blob_size as usize);
     assert_eq!(healthy_info.field_blob_size, healthy.blob_size as usize);
-    assert!(script_types
-        .active_info(ScriptTypeId(refused.type_id))
-        .is_none());
+    assert!(
+        script_types
+            .active_info(ScriptTypeId(refused.type_id))
+            .is_none()
+    );
     let quarantine = world.resource::<ScriptQuarantine>();
     assert_eq!(
         quarantine.iter().map(|(name, _)| name).collect::<Vec<_>>(),
         [refused_name]
     );
-    assert!(quarantine
-        .reason(refused_name)
-        .expect("quarantine reason")
-        .contains("layout fingerprint"));
+    assert!(
+        quarantine
+            .reason(refused_name)
+            .expect("quarantine reason")
+            .contains("layout fingerprint")
+    );
     assert_eq!(
         world
             .get_component::<PendingScriptFields>(entity)
@@ -330,9 +338,11 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
             .is_some(),
         "the reload that repairs a mismatch registers the quarantined type again"
     );
-    assert!(world
-        .get_resource::<ScriptQuarantine>()
-        .is_none_or(|quarantine| quarantine.is_empty()));
+    assert!(
+        world
+            .get_resource::<ScriptQuarantine>()
+            .is_none_or(|quarantine| quarantine.is_empty())
+    );
 
     clear_world_ptr();
 }
@@ -348,10 +358,12 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
         load_staged_registration_set(std::slice::from_ref(&first), &[first_name]),
         StatusCode::Ok
     );
-    assert!(world
-        .resource::<ScriptTypeMap>()
-        .get(ScriptTypeId(first.type_id))
-        .is_some());
+    assert!(
+        world
+            .resource::<ScriptTypeMap>()
+            .get(ScriptTypeId(first.type_id))
+            .is_some()
+    );
 
     let second_name = "Game.SecondScript";
     let second = fixed_i32_field_map_entry(second_name, "Value");
@@ -367,14 +379,18 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
     assert!(field_map.get_by_id(second.type_id).is_some());
 
     assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
-    assert!(world
-        .resource::<ScriptTypeMap>()
-        .registration_snapshot()
-        .is_empty());
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_id(second.type_id)
-        .is_none());
+    assert!(
+        world
+            .resource::<ScriptTypeMap>()
+            .registration_snapshot()
+            .is_empty()
+    );
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_id(second.type_id)
+            .is_none()
+    );
 
     clear_world_ptr();
 }
@@ -399,19 +415,25 @@ fn registration_set_commit_purges_removed_neutralized_storage() {
     pending.insert_authored_fields(retained_name.to_owned(), retained_payload.clone());
     PendingScriptFields::register(&mut world);
     world.add_component(entity, pending);
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, type_id));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, type_id)
+    );
 
     assert_eq!(load_staged_registration_set(&[], &[]), StatusCode::Ok);
     assert!(!world.resource::<ScriptTypeMap>().is_registered(type_id));
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_id(entry.type_id)
-        .is_none());
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, type_id));
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_id(entry.type_id)
+            .is_none()
+    );
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, type_id)
+    );
     let pending = world
         .get_component::<PendingScriptFields>(entity)
         .expect("unrelated pending script must remain");
@@ -453,10 +475,12 @@ fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
         Some(&active_info)
     );
     assert!(!world.resource::<ScriptTypeMap>().registration_set_active());
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_id(entry.type_id)
-        .is_some());
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_id(entry.type_id)
+            .is_some()
+    );
     let store = world.resource::<ManagedScriptStore>();
     assert!(store.contains(neutralized_entity, type_id));
     assert_eq!(
@@ -551,16 +575,20 @@ fn field_map_load_registers_the_shipped_subset_and_quarantines_the_rest() {
         .expect("the shipped script still registers beside a quarantined one");
     assert_eq!(shipped_info.user_field_size, shipped.blob_size as usize);
     assert!(script_types.get(ScriptTypeId(unshipped.type_id)).is_none());
-    assert!(world
-        .resource::<FieldMapResource>()
-        .get_by_id(unshipped.type_id)
-        .is_none());
+    assert!(
+        world
+            .resource::<FieldMapResource>()
+            .get_by_id(unshipped.type_id)
+            .is_none()
+    );
     let quarantine = world.resource::<ScriptQuarantine>();
     assert_eq!(quarantine.len(), 1);
-    assert!(quarantine
-        .reason(unshipped_name)
-        .expect("quarantine reason")
-        .contains("absent from the paired behavior manifest"));
+    assert!(
+        quarantine
+            .reason(unshipped_name)
+            .expect("quarantine reason")
+            .contains("absent from the paired behavior manifest")
+    );
 
     clear_world_ptr();
 }

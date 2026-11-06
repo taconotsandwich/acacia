@@ -8,8 +8,8 @@
 //! `acacia-ui` calls it from its shared UI plugin build so both `UiPlugin`
 //! variants register the same set.
 
-use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
+use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
 
 use crate::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiScreenCameraTargetFeature,

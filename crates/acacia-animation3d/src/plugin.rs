@@ -4,12 +4,12 @@ use acacia_ecs::Phase;
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
-    animation_evaluate, animation_transform_propagate, apply_transform_animation_targets,
+    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationFrameDemandCache,
+    AnimationGraphSkeletonMismatchReports, SkinnedMorphSyncCache, animation_evaluate,
+    animation_transform_propagate, apply_transform_animation_targets,
     collect_animation_controller_outputs, collect_socket_attachment_sources,
     request_animation_frames, root_motion_apply, root_motion_clear_deactivated,
     sync_morph_targets_to_render, sync_skinned_mesh_renderers, update_socket_attachments,
-    AnimationControllerOutputCache, AnimationEvaluationCache, AnimationFrameDemandCache,
-    AnimationGraphSkeletonMismatchReports, SkinnedMorphSyncCache,
 };
 
 pub struct AnimationPlugin3D;

@@ -1,7 +1,7 @@
 //! Immutable popup subgraph for an authored select's options.
 
 use super::*;
-use acacia_ui_api::{UiSelectionMode, SELECTION_MODE_ATTRIBUTE};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiSelectionMode};
 
 impl DocumentBuilder<'_> {
     pub(super) fn compile_select(

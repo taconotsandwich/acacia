@@ -70,11 +70,12 @@ acacia-host-tool = { path = "../acacia-host-tool", optional = true }
         dependencies: read_cargo_dependencies(path, &manifest).unwrap(),
         build_dependencies,
     };
-    assert!(info
-        .dependencies
-        .get("acacia-shader-aot")
-        .or_else(|| info.build_dependencies.get("acacia-shader-aot"))
-        .is_some());
+    assert!(
+        info.dependencies
+            .get("acacia-shader-aot")
+            .or_else(|| info.build_dependencies.get("acacia-shader-aot"))
+            .is_some()
+    );
     assert!(!info.dependencies.contains_key("acacia-shader-aot"));
 }
 

@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use crate::loader::ApiModel;
 use crate::schema::TypeKind;
 use crate::type_size::{
-    compute_struct_size, field_alignment, field_size, to_screaming_snake_case, FieldSize,
+    FieldSize, compute_struct_size, field_alignment, field_size, to_screaming_snake_case,
 };
 
 pub fn emit_rust_assertions(model: &ApiModel) -> String {
@@ -125,7 +125,7 @@ pub fn emit_rust_managed_component_enablement(model: &ApiModel) -> String {
     out
 }
 
-/// Emit `retain_generated_ffi_exports()`, which references every `#[no_mangle]`
+/// Emit `retain_generated_ffi_exports()`, which references every `#[unsafe(no_mangle)]`
 /// FFI export so the linker keeps it in the program image. The managed
 /// native import surface resolves `acacia_ffi` against the host program image
 /// (`GetMainProgramHandle()`), so each symbol must survive dead-code
@@ -151,7 +151,7 @@ pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
     out.push_str("/// tree. Never call these declarations: only their addresses are taken.\n");
     out.push_str("pub fn retain_generated_ffi_exports() {\n");
     out.push_str("    use std::hint::black_box;\n");
-    out.push_str("    extern \"C\" {\n");
+    out.push_str("    unsafe extern \"C\" {\n");
     for (name, cfg) in &names {
         write_retention_cfg(&mut out, "        ", cfg);
         writeln!(out, "        fn {name}();").unwrap();

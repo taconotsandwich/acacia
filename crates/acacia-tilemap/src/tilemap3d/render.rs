@@ -24,10 +24,10 @@ use acacia_render3d::{
 use bytemuck::Zeroable;
 use glam::{Affine3A, IVec3, Mat4, Vec3};
 
-use super::cells::{chunk_cell, Chunk3D};
+use super::cells::{Chunk3D, chunk_cell};
 use super::meshes::{mesh_handle, transformed_box};
 use super::tilemap::Tilemap3D;
-use super::tileset::{loaded_tileset, Tileset3D};
+use super::tileset::{Tileset3D, loaded_tileset};
 
 /// What every chunk of a tilemap was built from.
 #[derive(Clone)]

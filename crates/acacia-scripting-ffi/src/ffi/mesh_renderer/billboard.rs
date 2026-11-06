@@ -82,7 +82,7 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiBillboardRenderer`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_billboard_renderer_get(
     entity: FfiEntity,
     out: *mut FfiBillboardRenderer,
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn acacia_billboard_renderer_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiBillboardRenderer`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_billboard_renderer_set(
     entity: FfiEntity,
     data: *const FfiBillboardRenderer,

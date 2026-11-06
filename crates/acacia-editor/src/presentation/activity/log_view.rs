@@ -1,4 +1,4 @@
-use super::{log_row, selected_log_index, visible_log_entries, LogOptions, LogRow};
+use super::{LogOptions, LogRow, log_row, selected_log_index, visible_log_entries};
 use crate::state::EditorPanelSnapshot;
 use std::cell::Cell;
 

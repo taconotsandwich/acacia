@@ -6,10 +6,10 @@ use std::{
 
 use acacia_core::Resource;
 use acacia_launcher::{
-    presentation::{
-        movable_to_trash, removable_from_list, LauncherController, ProjectOpen, ProjectRemoval,
-    },
     EditorStartup, GraphicsBackend, LauncherError, ProjectInfo, SystemTrash,
+    presentation::{
+        LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list,
+    },
 };
 
 #[derive(Clone, Copy)]

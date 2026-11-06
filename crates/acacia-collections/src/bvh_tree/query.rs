@@ -27,8 +27,8 @@ pub struct RayHit<'a, T> {
 }
 
 /// Convert our `Aabb3D` into parry's `Aabb`. Both store `min`/`max` as f32 3-vectors;
-/// the only difference is the field names and the vector type (which is just
-/// `glam::Vec3` re-exported through `parry3d::math::Vector`).
+/// the only difference is the field names and the vector type (`parry3d::math::Vector`
+/// is `glam::Vec3` from the older glam major that glamx depends on).
 pub(super) fn to_parry_aabb(a: &Aabb3D) -> ParryAabb {
     ParryAabb::new(
         Vector::new(a.min.x, a.min.y, a.min.z),

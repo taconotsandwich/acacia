@@ -50,12 +50,16 @@ fn a_video_import_reports_stages_and_monotonic_frame_progress() {
         frames.iter().any(|update| update.total.is_some()),
         "the fixture's demuxer-stated frame count reaches the importer"
     );
-    assert!(frames
-        .windows(2)
-        .all(|pair| pair[0].completed <= pair[1].completed));
-    assert!(frames
-        .iter()
-        .all(|update| update.total.is_none_or(|total| update.completed <= total)));
+    assert!(
+        frames
+            .windows(2)
+            .all(|pair| pair[0].completed <= pair[1].completed)
+    );
+    assert!(
+        frames
+            .iter()
+            .all(|update| update.total.is_none_or(|total| update.completed <= total))
+    );
 
     fs::remove_dir_all(&source_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

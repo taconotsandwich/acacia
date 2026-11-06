@@ -2,24 +2,24 @@ mod gpu;
 mod projection;
 mod volume;
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    api::{BufferInitDescriptor, BufferUsages, Texture},
     GpuDevice, GpuDeviceId, GpuError, TextureHandle, TextureStore,
+    api::{BufferInitDescriptor, BufferUsages, Texture},
 };
 use acacia_light3d::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 use acacia_render::{
-    camera::CurrentRenderCameraOutput, CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects,
-    FrameRenderViews, FrameTarget, RenderGraph,
+    CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget,
+    RenderGraph, camera::CurrentRenderCameraOutput,
 };
 use acacia_shader::{ShaderError, ShaderVariantCache};
 use glam::Vec3;
 
-use crate::cloud_render::{field_for_query, selected_clouds, CloudField, CloudQuery};
+use crate::cloud_render::{CloudField, CloudQuery, field_for_query, selected_clouds};
 use gpu::{Dispatch, ShadowGpu};
 use projection::{Bounds, Packing};
 use volume::Volume;

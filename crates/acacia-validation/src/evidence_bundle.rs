@@ -3,9 +3,9 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    EvidenceDigest, EvidenceValidationError, GitCommit,
     evidence::{EvidenceMapping, RunIdentity},
     evidence_validation::validate_bundle,
-    EvidenceDigest, EvidenceValidationError, GitCommit,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

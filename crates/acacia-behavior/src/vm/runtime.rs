@@ -203,7 +203,7 @@ impl BehaviorVm {
                 self.arena.resume_bt(runtime, BtResponse::Task(status))?
             }
             (ExternalPending::FsmStateChange(_) | ExternalPending::BtLeafAbort(_), _) => {
-                return Err(VmError::NotWaitingForLeaf)
+                return Err(VmError::NotWaitingForLeaf);
             }
             _ => return Err(VmError::WrongLeafResultKind),
         };

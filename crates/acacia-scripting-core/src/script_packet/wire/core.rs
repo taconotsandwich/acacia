@@ -2,7 +2,7 @@ use std::fmt;
 use std::str;
 
 pub(super) use super::super::limits::{
-    ensure_limit, ensure_packet_bytes, ensure_text_bytes, LimitError, LimitKind, MAX_PACKET_BYTES,
+    LimitError, LimitKind, MAX_PACKET_BYTES, ensure_limit, ensure_packet_bytes, ensure_text_bytes,
 };
 
 pub const PACKET_MAGIC: u32 = 0x5053_4341;
@@ -61,7 +61,7 @@ macro_rules! wire_enum {
     (
         $(#[$attribute:meta])*
         pub enum $name:ident: $repr:ty {
-            $($variant:ident = $value:expr),+ $(,)?
+            $($variant:ident = $value:expr_2021),+ $(,)?
         }
         field = $field:literal
     ) => {
@@ -346,7 +346,10 @@ impl fmt::Display for WireError {
                 "packet has unreferenced trailing bytes: ranges end at {expected_end}, used is {used}"
             ),
             Self::NonZeroPadding { offset } => {
-                write!(formatter, "packet alignment padding at byte {offset} is nonzero")
+                write!(
+                    formatter,
+                    "packet alignment padding at byte {offset} is nonzero"
+                )
             }
             Self::NonZeroReserved { field } => {
                 write!(formatter, "reserved field {field} must be zero")

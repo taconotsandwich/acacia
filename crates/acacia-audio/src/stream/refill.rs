@@ -1,10 +1,10 @@
 use std::ops::Range;
 
-use super::decoder::{open_decoder, AudioDecoder};
+use super::decoder::{AudioDecoder, open_decoder};
 use super::set::DECODE_FRAMES;
 use super::source::StreamSource;
 use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::resample::{convert_source_format_into, ResampleSpec};
+use crate::resample::{ResampleSpec, convert_source_format_into};
 use crate::voice::stream::StreamingVoiceProducer;
 use crate::{AudioCodec, AudioError};
 

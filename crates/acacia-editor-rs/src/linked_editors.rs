@@ -36,7 +36,7 @@ pub trait LinkedEditors {
     /// The asset `package://<package>/<path>` that one of the chosen linked
     /// `plugins` embeds.
     fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str)
-        -> Result<&'static [u8], String>;
+    -> Result<&'static [u8], String>;
 
     /// Runs the unload hooks and retires every window, tool and inspector.
     /// Returns the failures they reported.

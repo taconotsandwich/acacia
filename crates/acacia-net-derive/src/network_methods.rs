@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{spanned::Spanned, FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type};
+use syn::{FnArg, ImplItem, ItemImpl, LitStr, Pat, ReturnType, Type, spanned::Spanned};
 
 pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     if item.trait_.is_some()
@@ -112,7 +112,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         if !unit
             || sig.asyncness.is_some()
             || sig.constness.is_some()
-            || sig.unsafety.is_some()
+            || matches!(sig.safety, syn::Safety::Unsafe(_))
             || sig.abi.is_some()
             || sig.variadic.is_some()
             || !sig.generics.params.is_empty()
@@ -125,7 +125,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         }
         let mut inputs = sig.inputs.iter();
         if !matches!(inputs.next(), Some(FnArg::Receiver(receiver))
-            if receiver.reference.is_some() && receiver.mutability.is_some() && receiver.colon_token.is_none())
+            if matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, Some(_))))
         {
             return Err(syn::Error::new_spanned(
                 sig,
@@ -262,7 +262,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
                     return Err(syn::Error::new_spanned(
                         attribute,
                         "target must be all, owner, others, observers, or single",
-                    ))
+                    ));
                 }
             };
             (

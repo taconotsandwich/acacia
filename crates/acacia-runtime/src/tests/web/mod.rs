@@ -1,6 +1,6 @@
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
     Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 
 use acacia_ecs::Resource;
@@ -92,9 +92,11 @@ fn failed_web_boot_combines_boot_and_shutdown_failures() {
     match error {
         RuntimeError::WebBootAndShutdown { boot, shutdown } => {
             assert_eq!(boot.to_string(), "injected web boot failure");
-            assert!(shutdown
-                .to_string()
-                .contains("injected web shutdown failure"));
+            assert!(
+                shutdown
+                    .to_string()
+                    .contains("injected web shutdown failure")
+            );
         }
         other => panic!("expected combined web boot/shutdown failure, got {other}"),
     }

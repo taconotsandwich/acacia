@@ -10,7 +10,7 @@ use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use acacia_render::camera::CameraClearMode;
 
-use crate::camera2d::{clear_mode_from_raw, clear_mode_to_raw, Camera2D};
+use crate::camera2d::{Camera2D, clear_mode_from_raw, clear_mode_to_raw};
 
 /// The 2D camera's viewport authors as four scalars suffixed `X`, `Y`, `Width`
 /// and `Height`, defaulting to the whole target.

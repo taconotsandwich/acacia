@@ -131,7 +131,13 @@ fn independent_annular_reference_retains_physical_mass_and_moment() {
         "bounded reference convergence for a compact smooth source: {change}"
     );
     assert!((b.iter().sum::<f64>() / incident - 1.0).abs() < 1e-11);
-    println!("independent finite reference: radial/angular=1024/2048, deposited_positions=5242880, reusable_bins={}/{}, active_sources={active}, source_pixels=14400, reference_L1_change={change}, cpu_elapsed_ms={}, vector_storage_bytes={}", coarse.taps.len(),fine.taps.len(),started.elapsed().as_millis(),(source.len()+a.len()+b.len())*std::mem::size_of::<f64>());
+    println!(
+        "independent finite reference: radial/angular=1024/2048, deposited_positions=5242880, reusable_bins={}/{}, active_sources={active}, source_pixels=14400, reference_L1_change={change}, cpu_elapsed_ms={}, vector_storage_bytes={}",
+        coarse.taps.len(),
+        fine.taps.len(),
+        started.elapsed().as_millis(),
+        (source.len() + a.len() + b.len()) * std::mem::size_of::<f64>()
+    );
 
     // GPU24's actual planar footprint, retained exactly as its f32 value.
     let texel = f64::from(f32::from_bits(0x3d4c_cc80));
@@ -152,7 +158,11 @@ fn independent_annular_reference_retains_physical_mass_and_moment() {
                 / mass;
             assert!(mass.is_finite() && (mass - 1.0).abs() < 1e-11);
             assert!(moment.is_finite() && moment > distance * distance);
-            println!("GPU24 independent reference c{channel}: d_m={distance}, texel_m={texel}, divisions={divisions}, bins={}, mass={mass}, moment_m2={moment}, elapsed_ms={}",kernel.taps.len(),started.elapsed().as_millis());
+            println!(
+                "GPU24 independent reference c{channel}: d_m={distance}, texel_m={texel}, divisions={divisions}, bins={}, mass={mass}, moment_m2={moment}, elapsed_ms={}",
+                kernel.taps.len(),
+                started.elapsed().as_millis()
+            );
             moments.push(moment);
             if DIVISIONS.contains(&divisions) {
                 outputs.push(kernel.apply(&source, 120));
@@ -188,7 +198,10 @@ fn independent_annular_reference_retains_physical_mass_and_moment() {
         for output in &outputs {
             assert!((output.iter().sum::<f64>() / incident - 1.0).abs() < 1e-10);
         }
-        println!("selected independent reference c{channel}: pair={DIVISIONS:?}, moment_relative={relative}, normalized_spatial_L1={spatial}, total_ms={}",started.elapsed().as_millis());
+        println!(
+            "selected independent reference c{channel}: pair={DIVISIONS:?}, moment_relative={relative}, normalized_spatial_L1={spatial}, total_ms={}",
+            started.elapsed().as_millis()
+        );
         if relative > 0.0005 {
             failed.push((channel, relative));
         }

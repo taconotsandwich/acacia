@@ -22,7 +22,7 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` bytes of valid UTF-8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_by_name(
     domain: u8,
     name_ptr: *const u8,
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_name(
     domain: u8,
     layer: i32,
@@ -90,7 +90,7 @@ mod tests;
 /// Resolve a named collision preset into its concrete collider filter.
 /// # Safety
 /// The input must cover `len` bytes and both outputs must point to writable u32s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collision_preset_get(
     ptr: *const u8,
     len: i32,

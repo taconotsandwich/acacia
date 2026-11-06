@@ -8,6 +8,7 @@ use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
+use crate::Fade;
 use crate::command::AudioCommand;
 #[cfg(feature = "dimension-2d")]
 use crate::components::{AudioListener2D, AudioSource2D};
@@ -16,10 +17,9 @@ use crate::components::{AudioListener3D, AudioSource3D};
 use crate::components::{AudioSourceComponent, AudioSourceSettings};
 use crate::spatial::ListenerState;
 use crate::state::{
-    velocity_from_delta, AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState,
-    CachedVoiceUpdate,
+    AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState, CachedVoiceUpdate,
+    velocity_from_delta,
 };
-use crate::Fade;
 
 #[derive(Default)]
 pub(super) struct AudioCleanupScratch {

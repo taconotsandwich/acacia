@@ -1,5 +1,5 @@
-use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 use super::ViewportRenderer;
+use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 
 /// Layout-pixel thickness of the selection-highlight outline drawn over the UI
 /// document preview. Kept thin to match the editor's other selection outlines.

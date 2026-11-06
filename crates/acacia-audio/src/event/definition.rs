@@ -1,16 +1,16 @@
-use acacia_binary::{binary_value, Value};
+use acacia_binary::{Value, binary_value};
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::Fade;
 use crate::error::AudioError;
 use crate::event::automation::Automation;
 use crate::event::instrument::Instrument;
 use crate::event::nested_field;
 use crate::event::parameter::{BuiltinParameter, ParameterDefinition};
 use crate::event::timeline::Timeline;
-use crate::Fade;
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

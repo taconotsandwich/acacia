@@ -11,9 +11,9 @@
 use acacia_ecs::World;
 use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
+use acacia_render::RenderFeature;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::RenderFeature;
 use glam::UVec3;
 
 /// A lit scene: the lights, then a pass that lights `hdr` and writes `depth`.

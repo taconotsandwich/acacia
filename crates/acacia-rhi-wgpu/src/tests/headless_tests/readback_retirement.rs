@@ -1,4 +1,4 @@
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
     BufferDescriptor, BufferHandle, BufferReadback, BufferUsages, CommandPacket, FrameOperation,
@@ -127,19 +127,23 @@ fn qualify_cancel_and_error(
     request: &BufferReadback,
 ) {
     let canceled = device.map_buffer(request.clone(), Box::new(|_| panic!("unpolled visitor")));
-    assert!(native
-        .active_readbacks
-        .lock()
-        .contains(&request.buffer.to_bits()));
+    assert!(
+        native
+            .active_readbacks
+            .lock()
+            .contains(&request.buffer.to_bits())
+    );
     let duplicate = block_on(device.map_buffer(
         request.clone(),
         Box::new(|_| panic!("a duplicate reservation must not map")),
     ));
     assert!(matches!(duplicate, Err(RhiError::InvalidDescriptor { .. })));
-    assert!(native
-        .active_readbacks
-        .lock()
-        .contains(&request.buffer.to_bits()));
+    assert!(
+        native
+            .active_readbacks
+            .lock()
+            .contains(&request.buffer.to_bits())
+    );
     drop(canceled);
     assert!(native.active_readbacks.lock().is_empty());
     assert!(native.completed_submission.load(Ordering::Acquire) < request.after.get());

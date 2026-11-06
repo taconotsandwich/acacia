@@ -9,11 +9,11 @@ use acacia_render::{
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::*;
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera_selection::{
-    active_camera2d, active_render_camera2d, camera2d_job, render2d_view, ExclusiveCamera2D,
-    Render2DView, RenderCamera2D,
+    ExclusiveCamera2D, Render2DView, RenderCamera2D, active_camera2d, active_render_camera2d,
+    camera2d_job, render2d_view,
 };
+use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::view_uniform::sprite_view_data;
 
 const BACKGROUND: [f32; 4] = [0.25, 0.5, 0.75, 1.0];

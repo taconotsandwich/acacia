@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn native_play_app_advances_the_script_clock_without_a_managed_host() {
-    use acacia_scripting_core::time::{install_script_time, TimeResource};
+    use acacia_scripting_core::time::{TimeResource, install_script_time};
 
     let mut app = build_physics_app();
     install_script_time(&mut app);

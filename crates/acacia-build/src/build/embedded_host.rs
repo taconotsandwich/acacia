@@ -18,9 +18,10 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
+    BuildContext, CliError,
     cargo_jobs::append_explicit_jobs,
     content_groups::content_compression_cargo_features,
-    node_capabilities::{node_reference_cargo_feature, PackedNodeCapabilities},
+    node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{
         apply_runtime_build_config, cargo_uses_host_default_layout, host_profile_tables_toml,
         release_profile_tables_toml,
@@ -32,7 +33,7 @@ use super::{
         write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
-    workspace_root, BuildContext, CliError,
+    workspace_root,
 };
 
 /// A native plugin linked into the runtime host cargo graph.

@@ -18,12 +18,12 @@ use crate::graph::parameter::AnimationParameters;
 use crate::ik;
 use crate::motion_matching::async_query::{MotionMatchAsyncQueries, MotionMatchQueryKey};
 use crate::motion_matching::database::MotionDatabase;
-use crate::motion_matching::lod::{effective_query_rate, MotionMatchLodConfig};
+use crate::motion_matching::lod::{MotionMatchLodConfig, effective_query_rate};
 use crate::motion_matching::query::query_database;
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::Skeleton;
-use crate::sync::{compute_sync_time, SyncGroupConfig};
+use crate::sync::{SyncGroupConfig, compute_sync_time};
 
 mod blending;
 mod nodes;

@@ -37,7 +37,7 @@ impl BeatTracker {
         }
     }
 
-    pub fn poll(&mut self, clock: &BeatClock) -> impl Iterator<Item = BeatNotice> {
+    pub fn poll(&mut self, clock: &BeatClock) -> impl Iterator<Item = BeatNotice> + use<> {
         let sample = clock.clock_sample();
         let current_beat = clock.whole_beat_for_sample(sample).min(i64::MAX as u64) as i64;
         let beats_per_bar = i64::from(clock.signature().0);

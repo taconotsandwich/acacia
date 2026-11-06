@@ -1,4 +1,4 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use super::detach::{detach_all_managed_scripts, drain_managed_reference_handles};
 use super::session::{

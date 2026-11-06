@@ -21,9 +21,9 @@ use super::snapshot::UiDocumentSnapshot;
 use super::value::{collection_key, wire_value};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::presentation::{
-    focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
+    FocusPath, focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
     presentation_enabled, presentation_number, presentation_selected_index,
-    presentation_selected_keys, presentation_text, presentation_visible, FocusPath,
+    presentation_selected_keys, presentation_text, presentation_visible,
 };
 use crate::systems::{canvas_window_frame, scroll};
 
@@ -215,9 +215,5 @@ fn element_bindings(
 /// The record's own constraint is that its coordinates are finite; a mount that
 /// has not been laid out has no offset rather than one that cannot be encoded.
 fn finite(value: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        0.0
-    }
+    if value.is_finite() { value } else { 0.0 }
 }

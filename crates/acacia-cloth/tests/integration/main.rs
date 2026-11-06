@@ -6,21 +6,20 @@
 //! lookup. The collider entry points additionally take a reference to the
 //! entity that carries the shape, so two tests install a world and hold what
 //! that reference does to the list. One further test holds the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
 
+use acacia_cloth::ClothData;
 use acacia_cloth::ffi::{
-    acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
+    DOMAIN_FFI_EXPORTS, acacia_cloth_add_capsule_collider, acacia_cloth_add_sphere_collider,
     acacia_cloth_clear_colliders, acacia_cloth_remove_collider, acacia_cloth_set_bend_stiffness,
     acacia_cloth_set_coefficients, acacia_cloth_set_damping,
     acacia_cloth_set_external_acceleration, acacia_cloth_set_friction,
     acacia_cloth_set_self_collision_distance, acacia_cloth_set_solver_frequency,
     acacia_cloth_set_stretch_stiffness, acacia_cloth_set_world_collision_distance,
-    DOMAIN_FFI_EXPORTS,
 };
-use acacia_cloth::ClothData;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
@@ -190,7 +189,7 @@ fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

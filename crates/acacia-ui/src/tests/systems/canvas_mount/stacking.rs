@@ -2,7 +2,7 @@
 // drawn one over another, and a pointer that reaches several of them is the
 // topmost one's, the way the topmost of overlapping elements takes it.
 
-use super::input::{input_world, mount_controls, press, settle, ON_TARGET};
+use super::input::{ON_TARGET, input_world, mount_controls, press, settle};
 use super::*;
 
 /// A list a mounted canvas opens as a popup at a point of its own.

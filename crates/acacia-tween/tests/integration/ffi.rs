@@ -3,7 +3,7 @@
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
 //! entry points exposed by `acacia_tween::ffi`, and clears the pointer on the
 //! way out so other tests start clean. Two further tests hold the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares, and every name in it is carried by the runtime's generated
 //! retention list.
 
@@ -18,11 +18,11 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompleted};
 use acacia_tween::ease::EaseKind;
 use acacia_tween::ffi::{
-    acacia_tween_active_count, acacia_tween_complete, acacia_tween_create_position,
-    acacia_tween_debug_list, acacia_tween_drain_completions, acacia_tween_init,
-    acacia_tween_is_active, acacia_tween_kill, acacia_tween_kill_all_for_entity,
-    acacia_tween_pause, acacia_tween_resume, acacia_tween_set_ease, acacia_tween_set_on_complete,
-    TweenCompletedFfi, TweenDebugInfoFfi, DOMAIN_FFI_EXPORTS,
+    DOMAIN_FFI_EXPORTS, TweenCompletedFfi, TweenDebugInfoFfi, acacia_tween_active_count,
+    acacia_tween_complete, acacia_tween_create_position, acacia_tween_debug_list,
+    acacia_tween_drain_completions, acacia_tween_init, acacia_tween_is_active, acacia_tween_kill,
+    acacia_tween_kill_all_for_entity, acacia_tween_pause, acacia_tween_resume,
+    acacia_tween_set_ease, acacia_tween_set_on_complete,
 };
 use acacia_tween::pool::TweenPool;
 use acacia_tween::registry::TweenRegistry;
@@ -469,7 +469,7 @@ fn debug_list_round_trip() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

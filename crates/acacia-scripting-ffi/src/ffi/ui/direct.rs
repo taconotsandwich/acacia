@@ -12,7 +12,7 @@ use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 ///
 /// # Safety
 /// Input bytes and both writable outputs must be valid for this call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_execute(
     input: *const u8,
     input_len: i32,
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
 /// # Safety
 /// Pointer and length must be the unchanged pair from one successful call,
 /// released exactly once, after all readers have finished.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_result_release(message: *mut u8, len: i32) {
     if !message.is_null() && len > 0 {
         unsafe {

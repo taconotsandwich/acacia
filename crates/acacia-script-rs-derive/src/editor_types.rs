@@ -11,7 +11,7 @@ use quote::quote;
 use syn::parse::Parser;
 use syn::{DeriveInput, Expr, ExprArray, ExprLit, Lit, LitStr};
 
-use crate::editor::{declaration, Args};
+use crate::editor::{Args, declaration};
 
 /// Declare a window's identity, dock defaults and instance policy.
 pub fn editor_window(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -206,7 +206,7 @@ pub(crate) fn settings_declaration(
             return Err(syn::Error::new_spanned(
                 scope,
                 format!("{LABEL} on `{name}`: the scope must be \"project\" or \"user\""),
-            ))
+            ));
         }
         Some(scope) => scope.value(),
         None => "project".to_owned(),

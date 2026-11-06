@@ -163,9 +163,11 @@ fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
             FailureKind::Capability,
             "{result:?}"
         );
-        assert!(result.failures[0]
-            .message
-            .contains("Editor authoring session"));
+        assert!(
+            result.failures[0]
+                .message
+                .contains("Editor authoring session")
+        );
         assert!(!backend.is_active());
         MANAGED_HOST.with(|host| assert!(host.borrow().is_none()));
     }

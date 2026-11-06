@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
-use acacia_gpu::{api, BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, GpuDeviceId};
+use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, GpuDeviceId, api};
 use acacia_light3d::{
     LightmapAtlasLayout, LightmapData, ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
     ProbeVolumeAtlasGpu, ProbeVolumeData,

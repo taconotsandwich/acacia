@@ -54,15 +54,15 @@ use acacia_render::graph::RenderGraph;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
+use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
 use glam::Mat4;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
 use crate::gpu_driven_unlit::{
-    build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key,
-    UnlitBatchInput, UnlitGpuDrivenState,
+    UnlitBatchInput, UnlitGpuDrivenState, build_batch_resources, build_eligible_entity_indices,
+    cached_lod_gpu_mesh, stable_key,
 };
 use crate::lit::LitMaterial;
 use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};

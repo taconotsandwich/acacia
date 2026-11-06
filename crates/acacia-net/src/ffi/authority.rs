@@ -1,10 +1,10 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
+use super::FfiJoinTicketValidator;
 use super::common::{map_net_error, status_invalid, status_ok, with_net, write_out};
 use super::validator::{
-    register_managed_validator_lease, remove_managed_validator_lease, ManagedValidatorLease,
+    ManagedValidatorLease, register_managed_validator_lease, remove_managed_validator_lease,
 };
-use super::FfiJoinTicketValidator;
 use crate::{AuthHandler, TransportConfig};
 
 // The caller validates the output pointer before invoking this helper. The

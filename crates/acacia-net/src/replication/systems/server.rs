@@ -11,8 +11,8 @@ use crate::replication::entity::NetworkEntityId;
 use crate::replication::registry::ReplicationRegistry;
 use crate::replication::ticks::{ReplicationClock, ReplicationTicks};
 use crate::replication::wire::{
-    varint_len, DeltaEntry, ReplicationMessage, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
-    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    DeltaEntry, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    ReplicationMessage, varint_len,
 };
 
 use super::server_identity;

@@ -1,12 +1,12 @@
 use std::path::{Component, Path, PathBuf};
 use std::{fs::OpenOptions, io::Write};
 
-use acacia_asset::{registry::RegistryEntry, AssetKey};
+use acacia_asset::{AssetKey, registry::RegistryEntry};
 use acacia_core::AssetId;
 
 use crate::state::EditorState;
 
-use super::{journal::AssetFileMove, EditorProjectError};
+use super::{EditorProjectError, journal::AssetFileMove};
 
 #[path = "paths/registry.rs"]
 mod registry;

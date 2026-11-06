@@ -1,8 +1,8 @@
 use crate::{ComputeCommand, ComputePassPacket, ComputePipelineHandle, RhiResult};
 
 use super::{
-    bindings::{collect_bind_group_accesses, set_bind_group, BoundBindGroups},
     AccessPlan, BufferRange, BufferUse, CommandPosition, CommandSite, SubmissionCatalog,
+    bindings::{BoundBindGroups, collect_bind_group_accesses, set_bind_group},
 };
 
 /// An indirect dispatch argument record is three `u32` workgroup counts.

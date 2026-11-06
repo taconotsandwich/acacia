@@ -223,7 +223,7 @@ impl<'w> StagedNodes<'w> {
                 Err(_) => {
                     return Err(EcsIrClientApplyError::NodeAsset(
                         "asset materialization panicked".into(),
-                    ))
+                    ));
                 }
             }
         }

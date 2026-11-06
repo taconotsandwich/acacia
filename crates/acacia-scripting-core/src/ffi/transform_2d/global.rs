@@ -3,7 +3,7 @@
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiTransform2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_transform_2d(
     entity: FfiEntity,
     out: *mut FfiTransform2D,
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d(
 /// `FfiEntity` values and `out` must point to `count` writable
 /// `FfiTransform2D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
     entities: *const FfiEntity,
     out: *mut FfiTransform2D,
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_position_2d(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d(
     entity: FfiEntity,
     out: *mut f32,
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec2`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec2,
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
 /// `FfiEntity` values and `out` must point to `count` writable `f32` values.
 /// `statuses`, when non-null, must point to `count` writable `StatusCode`
 /// values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d_batch(
     entities: *const FfiEntity,
     out: *mut f32,

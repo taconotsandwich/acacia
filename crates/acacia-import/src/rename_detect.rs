@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_file, AssetRegistry, Sha256Digest};
+use acacia_asset::{AssetRegistry, Sha256Digest, hash_file};
 use acacia_core::AssetId;
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 
 /// Detects file renames and moves by comparing content hashes.
 ///

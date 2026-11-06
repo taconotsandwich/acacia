@@ -163,7 +163,7 @@ fn create_tween(
 
 /// Create a position tween. Reads the entity's current `LocalTransform3D.position`
 /// as the start value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_position(
     entity: FfiEntity,
     to_x: f32,
@@ -184,7 +184,7 @@ pub extern "C" fn acacia_tween_create_position(
 }
 
 /// Create a rotation tween (slerp from current value to the given quaternion).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_rotation(
     entity: FfiEntity,
     to_x: f32,
@@ -206,7 +206,7 @@ pub extern "C" fn acacia_tween_create_rotation(
 }
 
 /// Create a non-uniform scale tween targeting `LocalTransform3D.scale`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_scale(
     entity: FfiEntity,
     to_x: f32,
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_tween_create_scale(
 
 /// Create a uniform scale tween: scalar lerp broadcast to all three
 /// components of `LocalTransform3D.scale`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_uniform_scale(
     entity: FfiEntity,
     to: f32,
@@ -248,7 +248,7 @@ pub extern "C" fn acacia_tween_create_uniform_scale(
 
 /// Create an `f32` field tween at `byte_offset` inside the component
 /// identified by `component_type`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_float(
     entity: FfiEntity,
     component_type: u32,
@@ -273,7 +273,7 @@ pub extern "C" fn acacia_tween_create_float(
 
 /// Create a `Vec4` color tween at `byte_offset` inside the component
 /// identified by `component_type`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_create_color(
     entity: FfiEntity,
     component_type: u32,

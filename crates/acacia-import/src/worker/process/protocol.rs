@@ -2,16 +2,16 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::ChildStdout,
-    sync::{mpsc, Mutex},
+    sync::{Mutex, mpsc},
 };
 
 use acacia_asset::{
     ImportProgressUpdate, ImportTarget, ImporterCatalog, ImporterRequest, ImporterResponse,
 };
 use acacia_import_protocol::{
-    read_worker_frame, read_worker_hello, validate_failure_match, validate_operation_match,
-    write_coordinator_frame, CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome,
-    SessionToken, WorkerFrame, WorkerInitialization,
+    CoordinatorFrame, ImporterInvocation, ImporterInvocationOutcome, SessionToken, WorkerFrame,
+    WorkerInitialization, read_worker_frame, read_worker_hello, validate_failure_match,
+    validate_operation_match, write_coordinator_frame,
 };
 
 use super::super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};

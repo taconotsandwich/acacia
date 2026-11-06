@@ -254,7 +254,7 @@ fn create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
 /// edges (all the dimension check reads) are preserved.
 pub(super) fn assert_world_loads_into_node_world(state: &EditorState) {
     use acacia_app::App;
-    use acacia_node::{load_node_file_into_world_with_sources, NodePlugin};
+    use acacia_node::{NodePlugin, load_node_file_into_world_with_sources};
 
     let mut node_file = state.to_node_file().expect("world serializes");
     for node in &mut node_file.nodes {

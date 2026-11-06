@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    observed_executable_identity, run_required, ExecutableFileIdentity, ProbeCommandOutput,
-    ProbeIssue, ProbeSystem,
+    ExecutableFileIdentity, ProbeCommandOutput, ProbeIssue, ProbeSystem,
+    observed_executable_identity, run_required,
 };
 
 pub(super) fn resolve_web_rust_lld(

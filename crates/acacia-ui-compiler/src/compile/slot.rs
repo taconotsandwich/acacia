@@ -8,7 +8,7 @@
 use acacia_ui_core::compiled::CompiledNodeId;
 
 use crate::compile::component::{
-    slot_identity, slot_named, ComponentDefinition, FILL_TAG, NAME_ATTRIBUTE, SLOT_ATTRIBUTE,
+    ComponentDefinition, FILL_TAG, NAME_ATTRIBUTE, SLOT_ATTRIBUTE, slot_identity, slot_named,
 };
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;

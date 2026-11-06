@@ -47,15 +47,18 @@ fn custom_sizes_reject_invalid_values_without_changing_the_menu() {
             },
         ),
     ] {
-        assert!(!view
-            .upsert_custom(None, label, size)
-            .unwrap_err()
-            .is_empty());
+        assert!(
+            !view
+                .upsert_custom(None, label, size)
+                .unwrap_err()
+                .is_empty()
+        );
         assert_eq!(view, before);
     }
-    assert!(view
-        .upsert_custom(None, &"a".repeat(65), fixed(512, 512))
-        .is_err());
+    assert!(
+        view.upsert_custom(None, &"a".repeat(65), fixed(512, 512))
+            .is_err()
+    );
 }
 
 #[test]
@@ -68,16 +71,17 @@ fn custom_sizes_add_edit_remove_and_compare_ratios_by_value() {
         view.labels((640, 360)).last().unwrap(),
         "Square (512 x 512)"
     );
-    assert!(view
-        .upsert_custom(None, "Duplicate", fixed(512, 512))
-        .is_err());
+    assert!(
+        view.upsert_custom(None, "Duplicate", fixed(512, 512))
+            .is_err()
+    );
     let wide = GameViewSize::Aspect {
         width: 2,
         height: 1,
     };
     let next = view.upsert_custom(None, "Wide", wide).unwrap();
-    assert!(view
-        .upsert_custom(
+    assert!(
+        view.upsert_custom(
             None,
             "Equivalent",
             GameViewSize::Aspect {
@@ -85,7 +89,8 @@ fn custom_sizes_add_edit_remove_and_compare_ratios_by_value() {
                 height: 4
             }
         )
-        .is_err());
+        .is_err()
+    );
     let before = view.clone();
     assert!(view.upsert_custom(Some(index), "Duplicate", wide).is_err());
     assert_eq!(view, before, "a refused edit is atomic");

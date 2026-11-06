@@ -13,10 +13,10 @@ use acacia_validation::MutationOutcome;
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, AcceptanceWorld,
-    CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease, FeatureCorpusSnapshot,
-    FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
-    ReviewedManagedAssertion, ScenarioExecutionId,
+    AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
+    FeatureCorpusSnapshot, FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
+    ReviewedManagedAssertion, ScenarioExecutionId, contract::runner_capability,
+    dotnet_tooling::discover_tooling_hostfxr,
 };
 
 extern "C" fn native_ffi_marker() -> u32 {
@@ -32,7 +32,8 @@ impl EnvironmentGuard {
         let name =
             crate::executable_artifact::ExecutableRole::AcceptanceTest.environment_variable();
         let previous = std::env::var_os(name);
-        std::env::set_var(name, worker);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(name, worker) };
         Self { previous }
     }
 }
@@ -42,9 +43,11 @@ impl Drop for EnvironmentGuard {
         let name =
             crate::executable_artifact::ExecutableRole::AcceptanceTest.environment_variable();
         if let Some(previous) = &self.previous {
-            std::env::set_var(name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(name, previous) };
         } else {
-            std::env::remove_var(name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(name) };
         }
     }
 }

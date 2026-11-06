@@ -12,7 +12,7 @@ use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas, DEFAULT_PIXELS_PER_UNIT,
+    Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas,
 };
 use acacia_tilemap::{
     CollectedTilemap, RectInt, TileCell, TileData, Tilemap2D, TilemapInfo, TilemapPlugin,

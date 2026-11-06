@@ -1,8 +1,8 @@
 use serde_json::Value;
 
 use super::{
-    image_collection_error, normalize_grid, validate_v1_version, TileAnimationFrame, TileDef,
-    TiledTileset, TilesetImage,
+    TileAnimationFrame, TileDef, TiledTileset, TilesetImage, image_collection_error,
+    normalize_grid, validate_v1_version,
 };
 use crate::tiled_map::TiledParseError;
 use crate::tiled_object::json::{self, parse_object, parse_properties};
@@ -19,7 +19,7 @@ pub(super) fn parse_value(
                 return Err(TiledParseError::InvalidValue {
                     field: "tileset.version".to_string(),
                     value: other.to_string(),
-                })
+                });
             }
             None => return Err(TiledParseError::MissingField("tileset.version".to_string())),
         };

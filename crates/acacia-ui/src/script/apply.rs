@@ -25,23 +25,23 @@ use acacia_ui_api::{
     UiPresentationCommand, UiPresentationCommandData, UiSliceRef, UiValue, UiValueData,
 };
 
-use super::arena::{arena_slice, UiMessageArena};
+use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, collection_key, selection_key, wire_value};
 use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal, UiSelectionKey};
 pub(super) use crate::presentation::element_owner as owner;
 use crate::presentation::{
-    apply_presentation_bindings, clear_presentation_focus, clear_presentation_style,
-    move_presentation_focus, presentation_binding, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_focus_within, presentation_hit_test, presentation_number,
-    presentation_selected_index, presentation_selected_key, presentation_selected_keys,
-    presentation_text, presentation_visible, set_presentation_binding, set_presentation_checked,
-    set_presentation_class, set_presentation_enabled, set_presentation_number,
-    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
-    set_presentation_style, set_presentation_text, set_presentation_visible,
-    try_presentation_close_popup, try_presentation_focus, try_presentation_open_popup,
-    try_presentation_scroll_into_view, UiBindingWrite,
+    UiBindingWrite, apply_presentation_bindings, clear_presentation_focus,
+    clear_presentation_style, move_presentation_focus, presentation_binding, presentation_checked,
+    presentation_element_rect, presentation_enabled, presentation_focus_within,
+    presentation_hit_test, presentation_number, presentation_selected_index,
+    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_visible,
+    set_presentation_binding, set_presentation_checked, set_presentation_class,
+    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
+    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
+    set_presentation_text, set_presentation_visible, try_presentation_close_popup,
+    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
 };
 
 /// Apply `commands` and answer one result per command, in the same order.

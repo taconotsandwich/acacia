@@ -147,9 +147,7 @@ pub enum ScriptReplicationError {
     NoReferenceIntegrationPending,
     #[error("resolved reference field count mismatch: expected {expected}, got {actual}")]
     ResolvedReferenceFieldCountMismatch { expected: usize, actual: usize },
-    #[error(
-        "resolved reference field set mismatch: expected field {expected_id}, got {actual_id}"
-    )]
+    #[error("resolved reference field set mismatch: expected field {expected_id}, got {actual_id}")]
     ResolvedReferenceFieldMismatch {
         expected_id: NonZeroU32,
         actual_id: NonZeroU32,

@@ -1,10 +1,10 @@
 use std::{collections::BTreeSet, fmt};
 
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, CapabilityPreflightReason,
-    CapabilityPreflightStatus, CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability,
-    ScenarioCapability, ScenarioTeardownFailure, ScenarioTeardownPhaseReport,
-    ScenarioTeardownReport,
+    CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
+    CapabilityProbeFacts, CapabilityProbeLease, RunnerCapability, ScenarioCapability,
+    ScenarioTeardownFailure, ScenarioTeardownPhaseReport, ScenarioTeardownReport,
+    contract::runner_capability,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

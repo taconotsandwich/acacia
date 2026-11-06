@@ -1,12 +1,12 @@
-use acacia_gpu::api::*;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::api::*;
 use acacia_gpu_test_support::linked_gpu;
-use acacia_shader_aot::{build_shader_library, player_shader_registries, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
 use glam::{Vec2, Vec3};
 
-use crate::gpu::pipelines::WavePipelines;
 use crate::gpu::GpuWaveField;
-use crate::{WaveField, WaveSpectrum, CPU_RESOLUTION, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
+use crate::gpu::pipelines::WavePipelines;
+use crate::{CPU_RESOLUTION, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveField, WaveSpectrum};
 
 // Absolute metres plus relative displacement: covers f32 shader arithmetic
 // and Stockham's different summation order, without hiding missing waves.
@@ -127,7 +127,10 @@ fn physical_cascades_match_cpu_field() {
                         texture_samples(&gpu, &cascade.previous_texture, cascade.resolution);
                     assert_eq!(
                         retained,
-                        previous_samples[index].as_ref().unwrap_or(&samples).as_slice(),
+                        previous_samples[index]
+                            .as_ref()
+                            .unwrap_or(&samples)
+                            .as_slice(),
                         "previous cascade {index} must be the prior evaluation, seeded on first use"
                     );
                     assert_eq!(
@@ -143,8 +146,10 @@ fn physical_cascades_match_cpu_field() {
                         let error = (actual - reference).abs().max_element();
                         let tolerance =
                             ABSOLUTE_TOLERANCE + RELATIVE_TOLERANCE * reference.abs().max_element();
-                        assert!(actual.is_finite() && error <= tolerance,
-                            "cascade {index}, cell {cell}, time {time}, visual resolution {visual_resolution}: error {error} m exceeds {tolerance} m; actual {actual:?}, CPU {reference:?}");
+                        assert!(
+                            actual.is_finite() && error <= tolerance,
+                            "cascade {index}, cell {cell}, time {time}, visual resolution {visual_resolution}: error {error} m exceeds {tolerance} m; actual {actual:?}, CPU {reference:?}"
+                        );
                     }
                 }
                 if wind > 0.0 {

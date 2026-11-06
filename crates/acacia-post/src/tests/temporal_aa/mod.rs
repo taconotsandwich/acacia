@@ -7,9 +7,9 @@ use acacia_render::reactive::{REACTIVE, REACTIVE_FORMAT};
 use acacia_render::{
     CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
+use glam::Quat;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
-use glam::Quat;
 
 fn perspective_view() -> Mat4 {
     perspective(60f32.to_radians(), 1.0, 0.1, 100.0)

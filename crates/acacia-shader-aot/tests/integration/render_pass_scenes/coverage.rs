@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::World;
-use acacia_gpu::{api::*, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
 use acacia_shader::{ShaderVariantSet, VariantKey};
@@ -154,10 +154,11 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         lit, covered,
         "all participating pixels must receive irradiance"
     );
-    assert!(app
-        .world
-        .resource_mut::<FeaturePipeline>()
-        .remove_feature(ID));
+    assert!(
+        app.world
+            .resource_mut::<FeaturePipeline>()
+            .remove_feature(ID)
+    );
     println!(
         "SSS untimed coverage: {covered}/{} pixels, lit={lit}",
         WIDTH * HEIGHT

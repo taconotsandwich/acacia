@@ -144,9 +144,11 @@ fn an_emboldened_ellipsis_uses_the_same_advance_as_the_text_it_ends() {
     );
     let glyphs = &shaped.lines[0].glyphs;
     assert_eq!(glyphs.len(), 3);
-    assert!(glyphs
-        .iter()
-        .all(|glyph| (glyph.advance_width - advance).abs() < 0.001));
+    assert!(
+        glyphs
+            .iter()
+            .all(|glyph| (glyph.advance_width - advance).abs() < 0.001)
+    );
     assert_eq!(glyphs.last().unwrap().source_end, 8);
     assert!(shaped.width <= width);
 }

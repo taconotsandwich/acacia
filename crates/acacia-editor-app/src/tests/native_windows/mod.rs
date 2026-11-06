@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use acacia_app::FrameDemand;
@@ -16,7 +16,7 @@ use acacia_editor_host::viewport_contract::ViewportRenderer;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_window::{WindowCommand, WindowCommands, WindowDescriptor, WindowState, Windows};
 
-use super::{open_floating_window, sync, DockWindows};
+use super::{DockWindows, open_floating_window, sync};
 
 use crate::test_driver as driver;
 

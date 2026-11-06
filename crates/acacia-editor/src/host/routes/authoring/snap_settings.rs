@@ -28,7 +28,7 @@ pub(super) fn dispatch(
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
                     format!("Invalid snap settings: {error}"),
-                )
+                );
             }
         };
         if [

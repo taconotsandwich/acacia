@@ -6,7 +6,7 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// TOML text parser for the inline timeline schema. Built on Tomlyn, the standard .NET TOML
-/// library, so the full v1.0 specification is supported (inline tables, multi-line strings,
+/// library, so the full v1.1 specification is supported (inline tables, multi-line strings,
 /// hex/oct/bin integers, dates, underscored numbers, literal strings).
 /// </summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public static class TimelineTomlText
         TomlTable model;
         try
         {
-            model = Toml.ToModel(toml);
+            model = TomlSerializer.Deserialize<TomlTable>(toml)!;
         }
         catch (TomlException ex)
         {

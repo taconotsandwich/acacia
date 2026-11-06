@@ -193,7 +193,7 @@ pub(in crate::scenario) fn validated_scenario_directory(
             return Err(format!(
                 "{label} `{}` is not a real directory",
                 candidate.display()
-            ))
+            ));
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -204,7 +204,7 @@ pub(in crate::scenario) fn validated_scenario_directory(
             return Err(format!(
                 "inspect {label} `{}`: {error}",
                 candidate.display()
-            ))
+            ));
         }
     }
     let canonical = candidate
@@ -285,14 +285,14 @@ fn require_no_cargo_config(directory: &Path, owner: &str) -> Result<(), String> 
                 return Err(format!(
                     "platform-build {owner} contains ambient Cargo configuration at {}",
                     path.display()
-                ))
+                ));
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => {
                 return Err(format!(
                     "inspect platform-build {owner} configuration entry `{}`: {error}",
                     path.display()
-                ))
+                ));
             }
         }
     }

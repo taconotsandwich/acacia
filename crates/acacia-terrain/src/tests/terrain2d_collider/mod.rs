@@ -130,8 +130,9 @@ fn an_incompatible_collider_is_preserved() {
         *app.world.get_component::<Collider2D>(entity).unwrap(),
         original
     );
-    assert!(app
-        .world
-        .get_component::<ShapeColliderWarning>(entity)
-        .is_some());
+    assert!(
+        app.world
+            .get_component::<ShapeColliderWarning>(entity)
+            .is_some()
+    );
 }

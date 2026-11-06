@@ -101,10 +101,12 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     }
 
     let replacement = ScriptSlot::new(GCHandle(99), entity_bits, CallbackMask::NONE);
-    assert!(world
-        .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(entity, script_type, replacement, 3)
-        .unwrap());
+    assert!(
+        world
+            .resource_mut::<ManagedScriptStore>()
+            .adopt_neutralized(entity, script_type, replacement, 3)
+            .unwrap()
+    );
     assert!(!acacia_scripting_core::managed_component::is_enabled(
         &world,
         entity,
@@ -143,9 +145,11 @@ fn restore_prunes_retry_state_for_dead_entities() {
     assert!(world.despawn(entity));
     snapshot.restore(&mut world);
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, script_type));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, script_type)
+    );
 }
 
 #[test]

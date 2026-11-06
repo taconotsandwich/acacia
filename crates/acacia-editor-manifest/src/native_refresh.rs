@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
-use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
+use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
+use acacia_script_manifest::{SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
 
 use super::native_manifest;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -38,7 +38,7 @@ pub fn refresh_native_script_manifest(
         Err(error) => {
             return Err(format!(
                 "failed to load project manifest for native script metadata: {error}"
-            ))
+            ));
         }
     };
     let scripts_dir = project_root.join(SCRIPTS_DIR);
@@ -86,14 +86,17 @@ pub fn refresh_native_script_manifest(
                     .unwrap()
                     .package_name
                     .clone(),
-            })
+            });
         }
     };
     let text = std::fs::read_to_string(&image.manifest).map_err(|error| error.to_string())?;
     let document: ScriptManifestJson = serde_json::from_str(&text)
         .map_err(|error| format!("invalid project script metadata: {error}"))?;
     if document.schema != SCRIPT_MANIFEST_JSON_SCHEMA {
-        return Err(format!("project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts", document.schema));
+        return Err(format!(
+            "project script metadata has schema {}, expected {SCRIPT_MANIFEST_JSON_SCHEMA}; rebuild native scripts",
+            document.schema
+        ));
     }
     native_manifest::write_documents(&[document], &scripts_dir)?;
     Ok(NativeScriptManifestRefresh::Written { plugins: scripts })

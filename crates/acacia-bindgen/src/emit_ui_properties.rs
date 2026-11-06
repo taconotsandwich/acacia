@@ -17,7 +17,7 @@
 
 use std::fmt::Write as _;
 
-use acacia_ui_style::{keyword_identity, keyword_spellings, longhands, UiPropertyDescriptor};
+use acacia_ui_style::{UiPropertyDescriptor, keyword_identity, keyword_spellings, longhands};
 
 /// Path of the generated property enum, relative to the managed source root.
 pub const CSHARP_PROPERTY_IDS_PATH: &str = "Engine/UI/UiPropertyId.g.cs";

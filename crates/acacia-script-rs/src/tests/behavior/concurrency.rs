@@ -63,9 +63,11 @@ fn disjoint_behavior_components_follow_the_selected_executor() {
         .unwrap();
     pool.install(|| f.schedule.run_once(&mut f.world));
     assert_eq!(probe.overlap.load(Ordering::SeqCst), parallel);
-    assert!(handles
-        .iter()
-        .all(|h| h.status() == BehaviorStatus::Completed));
+    assert!(
+        handles
+            .iter()
+            .all(|h| h.status() == BehaviorStatus::Completed)
+    );
     assert_eq!((f.state(0).value, f.state(1).value), (1, 1));
 }
 #[test]
@@ -85,7 +87,9 @@ fn conflicting_component_behaviors_serialize_resource_updates() {
         .unwrap();
     pool.install(|| f.schedule.run_once(&mut f.world));
     assert_eq!(f.world.get_resource::<Counter>().unwrap().0, 2);
-    assert!(handles
-        .iter()
-        .all(|h| h.status() == BehaviorStatus::Completed));
+    assert!(
+        handles
+            .iter()
+            .all(|h| h.status() == BehaviorStatus::Completed)
+    );
 }

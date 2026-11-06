@@ -6,12 +6,12 @@ use std::{
 };
 
 use acacia_paths::install::{Bundle, Tool};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{
+    InstallPlatform,
     bundle_id::BundleId,
     layout::{BundleLayout, SlotLocations},
-    InstallPlatform,
 };
 
 pub(super) const BUNDLE_OWNER_FILE: &str = ".acacia-dev-bundle-owner";
@@ -199,7 +199,7 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Str
             return Err(format!(
                 "read active bundle state {}: {err}",
                 layout.active_path.display()
-            ))
+            ));
         }
     };
     let value: Value = serde_json::from_str(&text).map_err(|err| {

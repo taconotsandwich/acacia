@@ -9,9 +9,9 @@ use crate::{
 };
 
 use super::{
+    AcceptanceQualification, AcceptanceQualificationError, TrustedRepository,
     catalog_from_metadata, invalid_input, qualify_acceptance_report, qualify_manual_evidence,
-    require_fixture_inventory, require_nonempty, AcceptanceQualification,
-    AcceptanceQualificationError, TrustedRepository,
+    require_fixture_inventory, require_nonempty,
 };
 
 pub const COMPLETE_ACCEPTANCE_CATALOG_MARKER: &str = "ACACIA_ACCEPTANCE_CATALOG_COMPLETE";

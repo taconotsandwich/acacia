@@ -1,7 +1,7 @@
 use super::*;
+use crate::BackendId;
 use crate::api::CommandEncoderDescriptor;
 use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
-use crate::BackendId;
 
 /// Counters belong to a device, and the shared test device also counts the
 /// writes of every test running beside this one.

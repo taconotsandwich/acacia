@@ -6,7 +6,7 @@ use acacia_ecs::GlobalTransform3D;
 use glam::{Quat, Vec3};
 
 use super::scene::count;
-use super::{bluish, reddish, Scene, WIDTH};
+use super::{Scene, WIDTH, bluish, reddish};
 
 /// Where the eye looks from under the water: 5 m under the rest height,
 /// 20 degrees down along +Z, as the camera above looks.

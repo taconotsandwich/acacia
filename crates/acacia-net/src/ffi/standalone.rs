@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 #[cfg(feature = "quic")]
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -287,7 +287,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
 /// or dropped, so the storage may be uninitialized. The pointer is not
 /// retained. A returned non-zero handle may subsequently be used only on the
 /// thread that made this call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_create(out_handle: *mut u64) -> u32 {
     if out_handle.is_null() {
         return status_invalid("out_handle is null");
@@ -376,7 +376,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create(out_handle: *mut u64) -> u
 /// [`acacia_net_quic_listen_authenticated_v1`]. In addition, `out_handle` and
 /// `out_validator_lease` must not alias each other.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -465,7 +465,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
 /// thread, provided it has not been destroyed. No raw pointer is dereferenced.
 /// Unknown, stale, random, and foreign-thread registry IDs are rejected with
 /// `InvalidArgument`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     let mut session = match take_standalone_session(handle) {
         Ok(session) => session,

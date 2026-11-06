@@ -5,9 +5,9 @@ use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
-use acacia_scripting_core::StatusCode;
 
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 
@@ -93,7 +93,7 @@ pub fn install_editor_play_native_payload_paths(
     Ok(EditorPlayNativePayloadGuard(()))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_quit(exit_code: i32) -> StatusCode {
     match access::read_resource::<AppExit, _>(|exit| exit.request_with_code(exit_code)) {
         Ok(()) => StatusCode::Ok,
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_application_quit(exit_code: i32) -> StatusCode {
 
 const FFI_ERROR_ENUM: u8 = u8::MAX;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
     access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(
         |_| {
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCode {
     let Some(mode) = FrameUpdateMode::from_u8(mode) else {
         set_last_error("frame update mode must be 0 or 1");
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCo
     frame_demand_status(|demand| demand.set_update_mode(mode))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
     access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(
         |_| {
@@ -135,7 +135,7 @@ pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
     )
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_render_mode(mode: u8) -> StatusCode {
     let Some(mode) = FrameRenderMode::from_u8(mode) else {
         set_last_error("frame render mode must be 0 or 1");
@@ -144,17 +144,17 @@ pub extern "C" fn acacia_application_set_frame_render_mode(mode: u8) -> StatusCo
     frame_demand_status(|demand| demand.set_render_mode(mode))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_update() -> StatusCode {
     frame_demand_status(FrameDemand::request_update)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_render() -> StatusCode {
     frame_demand_status(FrameDemand::request_render)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_frame() -> StatusCode {
     frame_demand_status(FrameDemand::request_frame)
 }
@@ -177,7 +177,7 @@ fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {
 /// # Safety
 ///
 /// `out_buf` must be null or point to at least `out_capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_application_native_library_directory(
     out_buf: *mut u8,
     out_capacity: i32,
@@ -202,7 +202,7 @@ pub unsafe extern "C" fn acacia_application_native_library_directory(
 /// # Safety
 ///
 /// `out_buf` must be null or point to at least `out_capacity` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_application_native_resource_directory(
     out_buf: *mut u8,
     out_capacity: i32,
@@ -282,8 +282,10 @@ fn current_packaged_desktop_layout() -> PackagedDesktopLayout {
 }
 
 unsafe fn write_path(path: Option<&Path>, out_buf: *mut u8, out_capacity: i32) -> i32 {
-    let value = path.map(Path::to_string_lossy).unwrap_or_default();
-    write_utf8(&value, out_buf, out_capacity)
+    unsafe {
+        let value = path.map(Path::to_string_lossy).unwrap_or_default();
+        write_utf8(&value, out_buf, out_capacity)
+    }
 }
 
 unsafe fn write_utf8(value: &str, out_buf: *mut u8, out_capacity: i32) -> i32 {

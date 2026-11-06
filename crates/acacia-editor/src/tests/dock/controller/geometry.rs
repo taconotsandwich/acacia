@@ -115,9 +115,10 @@ fn drop_panel_center_allows_same_role_target_leaf() {
     let (path, selected) = state.tree.find_panel(TASKS).unwrap();
     match state.tree.node_at(&path) {
         Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-            assert!(tabs
-                .iter()
-                .all(|tab| { matches!(registry::role_for(tab), Some(PanelRole::Tool)) }));
+            assert!(
+                tabs.iter()
+                    .all(|tab| { matches!(registry::role_for(tab), Some(PanelRole::Tool)) })
+            );
             assert_eq!(selected, tabs.len() - 1);
         }
         other => panic!("unexpected node: {other:?}"),

@@ -1,26 +1,27 @@
 use acacia_core::{Asset, AssetId, ComponentTypeId};
 use acacia_ecs::World;
 use acacia_graph_view::{
-    decode_graph_view_asset, GraphView, GraphViewDiagnosticSeverity, GraphViewElementId,
-    GraphViewExecutionStatus, GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection,
-    GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope,
-    GraphViewer, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
-    RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
+    GraphView, GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus,
+    GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewRuntimeDiagnostic,
+    GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope, GraphViewer, RawGraphView,
+    RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup,
+    RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
+    decode_graph_view_asset,
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
 use acacia_ui::{
-    systems::ui_canvas_sync_system, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas,
-    UiActionKind, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll,
-    UiActionStream, UiDocumentStore, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiUnitScalar,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionKind, UiActionModifiers,
+    UiActionPayload, UiActionPayloadData, UiActionScroll, UiActionStream, UiDocumentStore,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    systems::ui_canvas_sync_system,
 };
 use acacia_ui_style::{CssProperty, LengthPercentageAuto};
 use uuid::Uuid;
 
 use crate::{
-    graph_view_ui_system, project_graph_view, register_graph_view_descriptor, GraphViewUi,
-    GraphViewUiBundle,
+    GraphViewUi, GraphViewUiBundle, graph_view_ui_system, project_graph_view,
+    register_graph_view_descriptor,
 };
 
 const NODE_A: u128 = 2;
@@ -77,10 +78,12 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         .collection_item_handle(view, &crate::projection::key(node), "item")
         .unwrap();
     let index = mounted.resolve(item).unwrap();
-    assert!(mounted
-        .classes_at(index)
-        .iter()
-        .any(|class| class == "is-selected"));
+    assert!(
+        mounted
+            .classes_at(index)
+            .iter()
+            .any(|class| class == "is-selected")
+    );
     assert!(
         acacia_ui_style::DomAccess::presentation_declarations(&mounted.view(), index)
             .iter()
@@ -282,10 +285,12 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
             .id(),
         asset_id
     );
-    assert!(!world
-        .get_component::<GraphViewUi>(entity)
-        .unwrap()
-        .interactive());
+    assert!(
+        !world
+            .get_component::<GraphViewUi>(entity)
+            .unwrap()
+            .interactive()
+    );
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();

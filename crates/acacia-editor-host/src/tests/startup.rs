@@ -12,12 +12,14 @@ fn recovery_has_no_project_declarations_or_project_worker() {
     let mut dock = acacia_editor::dock::controller::DockState::new();
     initialize_dock(&mut prepared.session, &mut dock);
     assert!(!missing.exists());
-    assert!(prepared
-        .session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Startup project failed")));
+    assert!(
+        prepared
+            .session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Startup project failed"))
+    );
 }
 
 #[test]
@@ -94,18 +96,20 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     let services = services_for_session(prepared.session);
     services.initialize_extensions(false).unwrap();
     assert!(services.managed_editor().borrow().windows.is_empty());
-    assert!(services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| {
-            entry
-                .message
-                .contains("Project editor extensions are unavailable")
-                && entry.message.contains("Rebuild")
-        }));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| {
+                entry
+                    .message
+                    .contains("Project editor extensions are unavailable")
+                    && entry.message.contains("Rebuild")
+            })
+    );
     services.shutdown_with_host();
     let services =
         services_for_session(prepare_editor(project.path(), true, None).unwrap().session);

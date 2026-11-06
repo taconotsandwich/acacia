@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_navigation_core::TileCoord;
+use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 
 use super::{ERROR_INVALID_ARG, TRUNCATED};
 
@@ -121,7 +121,7 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput3D) ->
 /// agent types by id rather than authoring full type records.
 /// Number of tiles produced by `handle`. Returns -1 when the handle is
 /// invalid.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
     if handle == 0 {
         return -1;
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
 ///
 /// Each out-pointer may be null (skipped) or point to a writable slot of
 /// the declared size.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_bake_tiled_get_tile(
     handle: u64,
     index: u32,
@@ -183,7 +183,7 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_get_tile(
 ///
 /// `out_buf` must point to `buf_cap` writable bytes (or be null when
 /// `buf_cap == 0`).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
     handle: u64,
     index: u32,
@@ -219,7 +219,7 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
 
 /// Release the iterator slab entry identified by `handle`. Returns `true`
 /// when an entry was removed; `false` for handle 0 / unknown ids.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_bake_tiled_destroy(handle: u64) -> bool {
     if handle == 0 {
         return false;

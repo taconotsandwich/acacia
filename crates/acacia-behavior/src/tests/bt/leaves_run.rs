@@ -132,10 +132,12 @@ fn reset_tears_down_active_leaves_then_restores_initial_snapshot() {
             BtRequest::Complete(BtCompletion::Reset),
         ]
     );
-    assert!(runtime
-        .snapshot()
-        .iter()
-        .all(|node| node.status == LayerStatus::Running));
+    assert!(
+        runtime
+            .snapshot()
+            .iter()
+            .all(|node| node.status == LayerStatus::Running)
+    );
 }
 
 #[test]

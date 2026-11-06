@@ -5,7 +5,7 @@ use acacia_asset::{
     ImporterSettingsSchema,
 };
 
-use super::{render_import_settings, ResolvedImportSettings};
+use super::{ResolvedImportSettings, render_import_settings};
 
 #[test]
 fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {

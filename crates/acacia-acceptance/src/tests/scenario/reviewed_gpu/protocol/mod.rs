@@ -25,9 +25,11 @@ fn decoder_rejects_noncanonical_and_wrong_case_results() {
         decode(&noncanonical, GpuWorkerCase::QuadrantReadback).unwrap_err(),
         "GPU worker result is not canonical JSON"
     );
-    assert!(decode(&canonical, GpuWorkerCase::ResizeIntegrity)
-        .unwrap_err()
-        .contains("returned QuadrantReadback"));
+    assert!(
+        decode(&canonical, GpuWorkerCase::ResizeIntegrity)
+            .unwrap_err()
+            .contains("returned QuadrantReadback")
+    );
 }
 
 #[test]

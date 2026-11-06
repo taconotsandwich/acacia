@@ -6,7 +6,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 ///
 /// # Safety
 /// `out` must point to one writable byte.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_camera3d_get_convergence(
     entity: FfiEntity,
     out: *mut u8,

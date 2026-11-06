@@ -49,9 +49,11 @@ fn serialize_returns_none_for_missing_component() {
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("TestHealth").unwrap();
-    assert!((descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
-        .unwrap()
-        .is_none());
+    assert!(
+        (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]

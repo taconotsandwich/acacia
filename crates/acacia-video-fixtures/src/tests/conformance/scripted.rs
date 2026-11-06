@@ -7,13 +7,13 @@
 use acacia_video::{BackendId, FramePayload};
 
 use crate::conformance::{
-    run_every_backend, BackendTolerance, ConformanceSuite, ConformanceVerdict, BACKEND_TOLERANCES,
-    RAV1D_BACKEND_NAME,
+    BACKEND_TOLERANCES, BackendTolerance, ConformanceSuite, ConformanceVerdict, RAV1D_BACKEND_NAME,
+    run_every_backend,
 };
 
 use super::{
-    fixture, frame, frame_at, hardware_registry, recorded_reference, registry, rejecting_fixture,
-    scripted_registry, Script, Tail,
+    Script, Tail, fixture, frame, frame_at, hardware_registry, recorded_reference, registry,
+    rejecting_fixture, scripted_registry,
 };
 
 const VIDEOTOOLBOX_BACKEND_NAME: &str = "videotoolbox";
@@ -22,8 +22,8 @@ const VULKAN_BACKEND_NAME: &str = "vulkan";
 const WEBCODECS_BACKEND_NAME: &str = "webcodecs";
 
 #[test]
-fn a_deliberately_perturbed_reference_makes_the_suite_fail_and_the_failure_names_the_fixture_the_backend_the_plane_and_the_pixel_count_that_differed(
-) {
+fn a_deliberately_perturbed_reference_makes_the_suite_fail_and_the_failure_names_the_fixture_the_backend_the_plane_and_the_pixel_count_that_differed()
+ {
     let actual = frame(41);
     let mut perturbed = actual.clone();
     let FramePayload::Yuv420Planar(planes) = &mut perturbed.payload else {
@@ -62,8 +62,8 @@ fn a_fixture_whose_frame_count_differs_by_one_fails_on_count_rather_than_on_pixe
 }
 
 #[test]
-fn a_backend_that_declines_to_open_a_fixture_is_reported_as_declined_with_the_reason_not_as_a_pixel_mismatch(
-) {
+fn a_backend_that_declines_to_open_a_fixture_is_reported_as_declined_with_the_reason_not_as_a_pixel_mismatch()
+ {
     let reference = recorded_reference(vec![frame(7)]);
     let registry = registry(Script::refusing("scripted decoder is unavailable"));
     let fixture = fixture("declined.webm", reference);
@@ -163,8 +163,8 @@ fn a_backend_that_decodes_media_the_reference_decoder_refuses_fails_rather_than_
 }
 
 #[test]
-fn a_backend_that_reports_an_error_on_media_the_reference_decoder_refuses_is_a_pass_that_keeps_the_error(
-) {
+fn a_backend_that_reports_an_error_on_media_the_reference_decoder_refuses_is_a_pass_that_keeps_the_error()
+ {
     let registry =
         registry(Script::frames(Vec::new()).with_tail(Tail::Error("read packet: eof".to_owned())));
     let fixture = rejecting_fixture("malformed.webm");
@@ -269,8 +269,8 @@ fn a_present_backend_that_refuses_hostile_media_still_passes_the_fixture_that_ex
 }
 
 #[test]
-fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends(
-) {
+fn a_backend_in_the_registry_with_no_recorded_tolerance_fails_instead_of_borrowing_another_backends()
+ {
     let reference = recorded_reference(vec![frame(1)]);
     let registry = scripted_registry(
         BackendId::WebCodecs,

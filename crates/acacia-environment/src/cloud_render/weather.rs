@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_gpu::{api::TextureView, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureView};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle};
-use acacia_material::{upload_image_texture, UploadColorSpace};
+use acacia_material::{UploadColorSpace, upload_image_texture};
 
 #[derive(Default)]
 pub(super) struct CloudWeather {

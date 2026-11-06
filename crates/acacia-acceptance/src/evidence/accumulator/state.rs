@@ -1,6 +1,6 @@
 use crate::{
-    contract::ScenarioEvidenceAuthority, CapabilityExecutionDecision, FixtureIdentity,
-    ScenarioTeardownReport,
+    CapabilityExecutionDecision, FixtureIdentity, ScenarioTeardownReport,
+    contract::ScenarioEvidenceAuthority,
 };
 
 use super::super::ScenarioSkip;

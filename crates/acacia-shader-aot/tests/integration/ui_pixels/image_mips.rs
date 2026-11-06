@@ -5,15 +5,15 @@
 //! other level shows by its colour: a derivative taken across an edge or a
 //! seam lands on the 1x1 level.
 
-use super::{gallery, pixel, render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, gallery, pixel, render_configured};
 use acacia_ecs::World;
 use acacia_ui::systems::*;
 use acacia_ui::{
-    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
     UiDocumentStore,
+    canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 const LEVEL_2: [u8; 4] = [0, 255, 0, 255];
 

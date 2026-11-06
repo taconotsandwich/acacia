@@ -10,12 +10,12 @@ use std::path::Path;
 use std::collections::HashSet;
 
 use acacia_ui_compiler::{
-    authored_element_is_void, authored_element_role, is_authoring_identity, UiAuthoredElementRole,
+    UiAuthoredElementRole, authored_element_is_void, authored_element_role, is_authoring_identity,
 };
 
 use super::html_spans::HtmlSpanError;
-use super::rewrite::{escape_attribute_value, SourceTree};
-use super::{authoring::check, UiDocumentError, LOCAL_ID_ATTRIBUTE};
+use super::rewrite::{SourceTree, escape_attribute_value};
+use super::{LOCAL_ID_ATTRIBUTE, UiDocumentError, authoring::check};
 
 pub fn add_missing_authoring_ids(
     path: Option<&Path>,

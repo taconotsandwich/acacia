@@ -152,10 +152,12 @@ fn batch_entries_are_cleared_after_every_crossing() {
     );
 
     script_fixed_update(&mut world, 0.02);
-    assert!(world
-        .resource::<ScriptDispatchScratch>()
-        .phase_entries
-        .is_empty());
+    assert!(
+        world
+            .resource::<ScriptDispatchScratch>()
+            .phase_entries
+            .is_empty()
+    );
 }
 
 #[test]
@@ -225,11 +227,13 @@ fn despawn_after_hierarchy_deactivation_does_not_disable_twice() {
     world.set_active(entity, false);
     script_active_transitions(&mut world);
     assert_eq!(disable_count(), 1);
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .get(entity, tid)
-        .unwrap()
-        .is_lifecycle_active());
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .get(entity, tid)
+            .unwrap()
+            .is_lifecycle_active()
+    );
 
     assert!(world.despawn(entity));
     assert_eq!(disable_count(), 1);

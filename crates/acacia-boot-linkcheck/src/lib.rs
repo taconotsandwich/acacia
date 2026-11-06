@@ -1,6 +1,6 @@
 #![no_std]
 use acacia_boot::AppExit;
-use acacia_script_rs::{script, Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Update};
+use acacia_script_rs::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Update, script};
 use core::sync::atomic::{AtomicU32, Ordering};
 static UPDATE_COUNT: AtomicU32 = AtomicU32::new(0);
 pub const BEHAVIOR_EXIT_CODE: i32 = 23;

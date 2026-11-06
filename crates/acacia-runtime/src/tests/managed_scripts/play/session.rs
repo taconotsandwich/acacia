@@ -5,11 +5,11 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap};
 
 use crate::managed_scripts::play::session::{
-    activate_managed_play_generation, begin_managed_play_session,
-    invoke_managed_play_administration, ManagedPlaySessionOwner, ManagedWebRuntimeResource,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,
+    begin_managed_play_session, invoke_managed_play_administration,
 };
 use crate::managed_scripts::play::{
-    cleanup_loaded_managed_play_setup, teardown_managed_play, ManagedScriptRetrySnapshot,
+    ManagedScriptRetrySnapshot, cleanup_loaded_managed_play_setup, teardown_managed_play,
 };
 
 use super::{entity_bits, install_test_dispatch};
@@ -209,9 +209,11 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, first_owner);
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_some());
     assert!(world.resource::<ManagedScriptStore>().is_empty());
-    assert!(world
-        .get_resource::<acacia_script_cs::systems::ScriptDispatchIndex>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<acacia_script_cs::systems::ScriptDispatchIndex>()
+            .is_none()
+    );
 
     GENERATION_EXIT_STATUS.with(|status| status.set(0));
     assert_eq!(teardown_managed_play(&mut world), Ok(0));
@@ -220,9 +222,11 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     register_generation_test_script(&mut world, live_type);
     let second_attachment = attach_generation_test_script(&mut world, live_entity, live_type, 202);
     assert_ne!(second_attachment, first_attachment);
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(placeholder_entity, placeholder_type));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(placeholder_entity, placeholder_type)
+    );
     assert_eq!(teardown_managed_play(&mut world), Ok(1));
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_none());

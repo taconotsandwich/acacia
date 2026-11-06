@@ -9,11 +9,11 @@ use acacia_gpu::{
 use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
 };
-use acacia_render2d::{render2d_pipeline_system, Camera2D};
+use acacia_render2d::{Camera2D, render2d_pipeline_system};
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
 
-use super::render2d_frame::{texture, tilemap_app, SIZE};
+use super::render2d_frame::{SIZE, texture, tilemap_app};
 
 mod lighting;
 mod post_chain;
@@ -361,7 +361,7 @@ fn camera2d_jobs_draw_into_their_single_sampled_targets_under_multisampling() {
 
 #[test]
 fn each_camera2d_sees_its_own_parallax_offset() {
-    use super::render2d_frame::{loaded, render2d_app, white_atlas, RENDER2D_REGISTRIES};
+    use super::render2d_frame::{RENDER2D_REGISTRIES, loaded, render2d_app, white_atlas};
     use acacia_render2d::{ParallaxLayer, Rect2, Sprite, SpriteRenderer};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;

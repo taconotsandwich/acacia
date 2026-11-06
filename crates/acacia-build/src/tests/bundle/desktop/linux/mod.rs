@@ -6,14 +6,16 @@ fn annotation_cleanup_preserves_executable_loading_and_debug_info() {
     let source = temp.path().join("fixture.c");
     let binary = temp.path().join("fixture");
     std::fs::write(&source, "int main(void) { return 0; }\n").unwrap();
-    assert!(Command::new("cc")
-        .arg("-g")
-        .arg(&source)
-        .arg("-o")
-        .arg(&binary)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("cc")
+            .arg("-g")
+            .arg(&source)
+            .arg("-o")
+            .arg(&binary)
+            .status()
+            .unwrap()
+            .success()
+    );
     let before = std::fs::metadata(&binary).unwrap().len();
     strip_annotations(
         &binary,

@@ -9,8 +9,8 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, Texture, TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, TexelCopyBufferLayout, TextureAspect, TextureDimension,
-    TextureFormat, TextureHandle, TextureUsages, COPY_BYTES_PER_ROW_ALIGNMENT,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, TexelCopyBufferLayout,
+    TextureAspect, TextureDimension, TextureFormat, TextureHandle, TextureUsages,
 };
 
 const SIZE: u32 = 4;

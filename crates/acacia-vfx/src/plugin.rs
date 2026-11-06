@@ -38,7 +38,7 @@ use crate::emitter::{CpuParticleSystem2D, GpuParticleSystem2D};
 use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent, ParticleSystemFinishedEvent};
 use crate::node_descriptors::register_emitter_descriptors;
-use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
+use crate::render::{VfxBillboardFeature, VfxBillboardTarget, register_vfx_render_systems};
 #[cfg(feature = "particles2d")]
 use crate::simulate::particle_simulate_2d;
 #[cfg(feature = "particles3d")]

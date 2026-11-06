@@ -11,11 +11,7 @@ pub const DEFAULT_NAMESPACE: &str = "Acacia.Engine";
 
 /// Return the effective namespace for an item, falling back to the default.
 pub fn resolve_namespace(ns: &str) -> &str {
-    if ns.is_empty() {
-        DEFAULT_NAMESPACE
-    } else {
-        ns
-    }
+    if ns.is_empty() { DEFAULT_NAMESPACE } else { ns }
 }
 
 /// Map a dotted namespace to a subfolder path relative to the output root.

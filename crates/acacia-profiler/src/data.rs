@@ -64,7 +64,7 @@ impl PhaseTimings {
     }
 
     /// Iterate over (phase_name, duration_us) pairs.
-    pub fn iter(&self) -> impl Iterator<Item = (&'static str, f64)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, f64)> + use<> {
         [
             ("EarlyUpdate", self.early_update.as_secs_f64() * 1_000_000.0),
             ("FixedUpdate", self.fixed_update.as_secs_f64() * 1_000_000.0),

@@ -9,10 +9,10 @@ use acacia_video::decode::registry::{
 use acacia_video::decode::{FramePayload, VideoDecoder, VideoError, VideoFrame};
 use acacia_video::{Demuxer, MemorySource, VideoCodec};
 
-use self::device::{physical_device_support, PhysicalDeviceSupport};
+use self::device::{PhysicalDeviceSupport, physical_device_support};
 use super::gpu_or_skip;
-use crate::probe::DpbLayout;
 use crate::VulkanBackend;
+use crate::probe::DpbLayout;
 
 mod device;
 
@@ -317,14 +317,18 @@ fn assert_fixture_matches_software(
     for (hardware, software) in hardware_frames.iter().zip(&software_frames) {
         assert_frames_equal(hardware, software);
     }
-    assert!(hardware
-        .next_frame()
-        .expect("repeated EOF succeeds")
-        .is_none());
-    assert!(hardware
-        .next_frame()
-        .expect("repeated EOF succeeds")
-        .is_none());
+    assert!(
+        hardware
+            .next_frame()
+            .expect("repeated EOF succeeds")
+            .is_none()
+    );
+    assert!(
+        hardware
+            .next_frame()
+            .expect("repeated EOF succeeds")
+            .is_none()
+    );
 
     let seek_time = 0.11;
     hardware

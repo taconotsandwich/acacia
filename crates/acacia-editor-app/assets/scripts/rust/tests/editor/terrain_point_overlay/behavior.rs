@@ -166,12 +166,14 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
         editor.undo();
         assert_eq!(editor.points(), before);
         assert!(!editor.thread.handle().read().snapshot.can_undo);
-        assert!(editor
-            .thread
-            .handle()
-            .command(|session| session.redo())
-            .unwrap()
-            .is_success());
+        assert!(
+            editor
+                .thread
+                .handle()
+                .command(|session| session.redo())
+                .unwrap()
+                .is_success()
+        );
         editor.refresh();
         assert_eq!(editor.points(), after);
         assert_eq!(editor.text(field), value);
@@ -257,12 +259,14 @@ fn switching_selection_discards_drafts_and_hides_multiple_or_inactive_selection(
     assert!(editor.shown());
     let (canvas, source) = editor.control("point-height");
     type_field(&mut editor.app, canvas, &source, "8");
-    assert!(editor
-        .thread
-        .handle()
-        .command(|session| session.activate_tool("select"))
-        .unwrap()
-        .is_success());
+    assert!(
+        editor
+            .thread
+            .handle()
+            .command(|session| session.activate_tool("select"))
+            .unwrap()
+            .is_success()
+    );
     editor.refresh();
     assert!(!editor.shown(), "inactive shape tool");
     submit_field(&mut editor.app, canvas, source);
@@ -296,11 +300,13 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
         .handle()
         .with_services(move |services| {
             services.reload_extensions(Some(&assembly)).unwrap();
-            assert!(services
-                .session()
-                .borrow_mut()
-                .activate_tool("acacia.terrain2d.shape")
-                .is_success());
+            assert!(
+                services
+                    .session()
+                    .borrow_mut()
+                    .activate_tool("acacia.terrain2d.shape")
+                    .is_success()
+            );
             services.sync_active_tool();
         })
         .unwrap();
@@ -325,12 +331,14 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
 
     let (canvas, source) = editor.control("point-height");
     type_field(&mut editor.app, canvas, &source, "7");
-    assert!(editor
-        .thread
-        .handle()
-        .command(|session| session.delete_selected_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        editor
+            .thread
+            .handle()
+            .command(|session| session.delete_selected_node())
+            .unwrap()
+            .is_success()
+    );
     editor.refresh();
     assert!(!editor.shown());
     submit_field(&mut editor.app, canvas, source);

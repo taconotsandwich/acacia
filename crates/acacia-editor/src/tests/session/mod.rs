@@ -178,24 +178,26 @@ fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory>
     use acacia_app::{
         SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsScope, SettingsSection,
     };
-    vec![crate::settings_fields::SettingsCategory::new(
-        "player",
-        "Player",
-        SettingsSchema {
-            sections: vec![SettingsSection {
-                title: "Window".to_string(),
-                fields: vec![SettingsFieldDef {
-                    key: "default_width".to_string(),
-                    label: "Default Width".to_string(),
-                    field_type: SettingsFieldType::Int,
-                    tooltip: None,
-                    range: None,
-                    variants: None,
+    vec![
+        crate::settings_fields::SettingsCategory::new(
+            "player",
+            "Player",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Window".to_string(),
+                    fields: vec![SettingsFieldDef {
+                        key: "default_width".to_string(),
+                        label: "Default Width".to_string(),
+                        field_type: SettingsFieldType::Int,
+                        tooltip: None,
+                        range: None,
+                        variants: None,
+                    }],
                 }],
-            }],
-        },
-    )
-    .with_scope(SettingsScope::Player)]
+            },
+        )
+        .with_scope(SettingsScope::Player),
+    ]
 }
 
 mod asset_browser;

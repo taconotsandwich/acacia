@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::prediction::buffer::{InputBuffer, InputFrame};
-use crate::prediction::systems::{net_reconcile_system, PredictedState, PredictionConfig};
+use crate::prediction::systems::{PredictedState, PredictionConfig, net_reconcile_system};
 use crate::replication::applied::AppliedMessage;
 use crate::replication::wire::ReplicationMessage;
 

@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use acacia_script_manifest::{ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA};
-use acacia_script_rs::{render_manifest_from_registry, SCRIPT_ABI_REVISION};
+use acacia_script_manifest::{SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
+use acacia_script_rs::{SCRIPT_ABI_REVISION, render_manifest_from_registry};
 
 use crate::emit::emit_script_manifests;
 

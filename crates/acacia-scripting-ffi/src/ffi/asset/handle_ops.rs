@@ -1,13 +1,13 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{
     add_asset_ref, handle_error_message, handle_progress, handle_state, release_asset_handle,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{asset_failed, asset_status, copy_utf8};
 
 /// Get the loading state of an asset handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
     match handle_state(handle) {
         Ok(state) => state as u8,
@@ -19,7 +19,7 @@ pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
 }
 
 /// Get the loading progress of an asset or group handle (0.0 to 1.0).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
     match handle_progress(handle) {
         Ok(progress) => progress,
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
 /// # Safety
 ///
 /// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
     if out_len < 0 {
         set_last_error("invalid output buffer length");
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_
 }
 
 /// Release an asset handle, decrementing its reference count.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
     match release_asset_handle(handle) {
         Ok(()) => StatusCode::Ok,
@@ -66,7 +66,7 @@ pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
 }
 
 /// Add a reference to an asset handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_add_ref(handle: u64) -> StatusCode {
     match add_asset_ref(handle) {
         Ok(()) => StatusCode::Ok,

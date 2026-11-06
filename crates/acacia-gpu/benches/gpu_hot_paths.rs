@@ -9,7 +9,7 @@ use acacia_gpu::{
     FrameUploadBatch, GpuDevice, GpuError, LoadOp, Operations, StoreOp, TextureDimension,
     TextureFormat, TextureUsages,
 };
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 
 const BUFFER_COUNT: usize = 500;
 const BUFFER_SIZES: [u64; 6] = [64, 256, 1_024, 4_096, 16_384, 65_536];

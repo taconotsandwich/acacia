@@ -1,9 +1,9 @@
-use acacia_scripting_core::{types::FfiEntity, StatusCode};
+use acacia_scripting_core::{StatusCode, types::FfiEntity};
 
 use super::access::{mutate, read};
-use super::types::{copy_outline, invalid, read_points, FfiShapePoint};
+use super::types::{FfiShapePoint, copy_outline, invalid, read_points};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
     read(entity)
         .ok()
@@ -13,7 +13,7 @@ pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
 
 /// # Safety
 /// `out_point` must be writable for one FfiShapePoint.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_point(
     entity: FfiEntity,
     index: i32,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_point(
 
 /// # Safety
 /// `point` must be readable for one FfiShapePoint.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_set_point(
     entity: FfiEntity,
     index: i32,
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_point(
 
 /// # Safety
 /// `point` must be readable for one FfiShapePoint.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_insert_point(
     entity: FfiEntity,
     index: i32,
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_terrain2d_insert_point(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -> StatusCode {
     if index < 0 {
         return invalid("shape point index is out of range");
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -
 /// Returns the required point count, copying only if the buffer is large enough.
 /// # Safety
 /// Non-null `out_points` must be writable for `capacity` FfiShapePoints.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_points(
     entity: FfiEntity,
     out_points: *mut FfiShapePoint,
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
 
 /// # Safety
 /// `points` must be readable for `count` FfiShapePoints, or null when empty.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_set_points(
     entity: FfiEntity,
     points: *const FfiShapePoint,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
 /// Returns the required vector count; output vectors are packed (x, y) pairs.
 /// # Safety
 /// Non-null `out_xy` must be writable for twice `capacity` floats.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_outline(
     entity: FfiEntity,
     out_xy: *mut f32,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(
 
 /// # Safety
 /// `out_bounds` must be writable for four floats: x, y, width, height.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_local_bounds(
     entity: FfiEntity,
     out_bounds: *mut f32,

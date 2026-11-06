@@ -7,8 +7,8 @@ impl Evaluation<'_, '_, '_, '_> {
             runtime,
             arena,
             ctx,
-            ref mut slot_root_motion,
-            ref mut slot_sampled_clips,
+            slot_root_motion,
+            slot_sampled_clips,
             ..
         } = self;
         match node {

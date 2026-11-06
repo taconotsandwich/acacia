@@ -181,9 +181,11 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
         acacia_reflection_probe_request_capture(entity.into()),
         StatusCode::Ok
     );
-    assert!(world
-        .get_resource::<acacia_light3d::ReflectionProbeRequests>()
-        .is_none());
+    assert!(
+        world
+            .get_resource::<acacia_light3d::ReflectionProbeRequests>()
+            .is_none()
+    );
     script_commands::end_script_overlay();
     script_commands::exit_deferred();
     assert_eq!(
@@ -198,10 +200,12 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
         acacia_reflection_probe_request_capture(entity.into()),
         StatusCode::Ok
     );
-    assert!(world
-        .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
-        .unwrap()
-        .contains(entity));
+    assert!(
+        world
+            .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
+            .unwrap()
+            .contains(entity)
+    );
     data.mode = FfiReflectionProbeMode::BAKED;
     assert_eq!(
         unsafe { acacia_reflection_probe_set(entity.into(), &data) },

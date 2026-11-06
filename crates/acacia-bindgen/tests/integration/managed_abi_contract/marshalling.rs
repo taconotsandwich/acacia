@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use super::managed_imports::{csharp_paths, ManagedImport, ManagedSlot};
+use super::managed_imports::{ManagedImport, ManagedSlot, csharp_paths};
 
 const BLITTABLE_PRIMITIVES: &[&str] = &[
     "void", "float", "double", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong",

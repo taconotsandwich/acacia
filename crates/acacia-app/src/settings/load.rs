@@ -6,12 +6,12 @@ use alloc::{
 #[cfg(feature = "std")]
 use std::path::Path;
 
+use super::SettingsRegistry;
+use super::files::SettingsScope;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use super::files::scan_authored_settings_dir_report;
 #[cfg(feature = "std")]
 use super::files::scan_settings_dir_report;
-use super::files::SettingsScope;
-use super::SettingsRegistry;
 use acacia_binary::Table;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

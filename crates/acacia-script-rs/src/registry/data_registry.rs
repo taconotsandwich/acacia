@@ -9,7 +9,7 @@ use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
-use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
+use crate::identity::{RUST_PATH_SEPARATOR, ScriptName};
 use crate::registry::records::{ConstructThunk, DataRecord, DeserializeThunk, ScriptRecord};
 
 use super::manifest::decode_record_fields;

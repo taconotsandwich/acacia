@@ -6,8 +6,8 @@ use acacia_file_lock::{FileLock, TryLockError};
 
 use crate::AssetRegistryError;
 
-use super::layout::{optional_metadata, sync_directory, StoreLayout};
-use super::process_gate::{gate_for_root, GateReadGuard, GateWriteGuard};
+use super::layout::{StoreLayout, optional_metadata, sync_directory};
+use super::process_gate::{GateReadGuard, GateWriteGuard, gate_for_root};
 use super::{ProjectImportStore, ProjectImportWrite};
 
 pub struct ProjectImportWriteFence {
@@ -45,13 +45,13 @@ impl ProjectImportWriteFence {
         let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
-                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
+                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
             Err(TryLockError::Error(source)) => {
                 return Err(AssetRegistryError::ImportWriteFenceAcquire {
                     path: lock_path,
                     source,
-                })
+                });
             }
         };
         validate_open_lock_identity(&lock_path, lease.file())?;
@@ -123,7 +123,7 @@ impl ProjectImportWriteFence {
                 return Err(AssetRegistryError::Import(format!(
                     "project import write fence marker {} is not a regular file",
                     marker.display()
-                )))
+                )));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
@@ -158,26 +158,26 @@ impl ProjectImportFenceGuard {
         let lease = match FileLock::try_lock_shared(open_lock_file(&lock_path)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
-                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
+                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
             Err(TryLockError::Error(source)) => {
                 return Err(AssetRegistryError::ImportWriteFenceAcquire {
                     path: lock_path,
                     source,
-                })
+                });
             }
         };
         validate_open_lock_identity(&lock_path, lease.file())?;
         let marker = layout.write_fence_marker();
         match std::fs::symlink_metadata(&marker) {
             Ok(metadata) if metadata.file_type().is_file() => {
-                return Err(AssetRegistryError::ImportRecoveryPending { path: marker })
+                return Err(AssetRegistryError::ImportRecoveryPending { path: marker });
             }
             Ok(_) => {
                 return Err(AssetRegistryError::Import(format!(
                     "project import write fence marker {} is not a regular file",
                     marker.display()
-                )))
+                )));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
@@ -194,13 +194,13 @@ impl ProjectImportFenceGuard {
         let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
-                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path })
+                return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
             Err(TryLockError::Error(source)) => {
                 return Err(AssetRegistryError::ImportWriterLeaseAcquire {
                     path: lock_path,
                     source,
-                })
+                });
             }
         };
         validate_open_lock_identity(&lock_path, lease.file())?;
@@ -230,7 +230,7 @@ fn open_lock_file_with_hook(
             return Err(AssetRegistryError::Import(format!(
                 "project import write fence {} is not a regular file",
                 path.display()
-            )))
+            )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
@@ -339,7 +339,7 @@ fn ensure_marker(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
             return Err(AssetRegistryError::Import(format!(
                 "project import write fence marker {} is not a regular file",
                 marker.display()
-            )))
+            )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),

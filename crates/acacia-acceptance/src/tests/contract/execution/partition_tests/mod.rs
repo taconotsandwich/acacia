@@ -7,11 +7,11 @@ use std::{
 
 use super::{ExecutionPartition, ExecutionTarget};
 use crate::{
+    FeatureCorpusSnapshot,
     contract::{
         AcceptanceEnvironment, AutomationMode, ReviewedFeatureCorpus, ScenarioCatalog,
         ScenarioReviewStatus, TestAuthorityScenario,
     },
-    FeatureCorpusSnapshot,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);

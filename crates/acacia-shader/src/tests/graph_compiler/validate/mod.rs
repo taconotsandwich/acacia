@@ -34,9 +34,11 @@ fn valid_graph_has_no_errors() {
 fn flags_duplicate_edge() {
     let mut g = base();
     g.edges.push(g.edges[0]);
-    assert!(validate_structure(&g)
-        .iter()
-        .any(|e| matches!(e, CompileError::DuplicateEdge { .. })));
+    assert!(
+        validate_structure(&g)
+            .iter()
+            .any(|e| matches!(e, CompileError::DuplicateEdge { .. }))
+    );
 }
 
 #[test]
@@ -75,9 +77,11 @@ fn flags_duplicate_property_name() {
         name: "Roughness".into(),
         port_type: PortType::Float,
     });
-    assert!(validate_structure(&g)
-        .iter()
-        .any(|e| matches!(e, CompileError::DuplicateProperty(name) if name == "Roughness")));
+    assert!(
+        validate_structure(&g)
+            .iter()
+            .any(|e| matches!(e, CompileError::DuplicateProperty(name) if name == "Roughness"))
+    );
 }
 
 #[test]
@@ -87,9 +91,11 @@ fn flags_duplicate_node_id() {
         id: 1,
         kind: NodeKind::ConstFloat(0.0),
     });
-    assert!(validate_structure(&g)
-        .iter()
-        .any(|e| matches!(e, CompileError::DuplicateNode(1))));
+    assert!(
+        validate_structure(&g)
+            .iter()
+            .any(|e| matches!(e, CompileError::DuplicateNode(1)))
+    );
 }
 
 #[test]

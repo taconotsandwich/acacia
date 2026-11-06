@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::systems::controls::field_scroll;
-use crate::systems::coordinates::{field_text_rect, NodeCoordinates};
+use crate::systems::coordinates::{NodeCoordinates, field_text_rect};
 
 /// What the node at `idx` presents as its own content.
 ///

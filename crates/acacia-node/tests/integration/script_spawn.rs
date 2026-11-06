@@ -1,13 +1,13 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_node::script_spawn::enqueue_node_file;
-use acacia_node::{ensure_node_runtime, node_dimension, NodeInstanceSource};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodeFile};
+use acacia_node::{NodeInstanceSource, ensure_node_runtime, node_dimension};
 use acacia_scripting_core::script_commands::{
-    flush_core_commands, push_command, CoreCommand, DeferredWorldScope,
+    CoreCommand, DeferredWorldScope, flush_core_commands, push_command,
 };
-use acacia_scripting_core::{spawn::SpawnOptions, StatusCode};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use acacia_scripting_core::{StatusCode, spawn::SpawnOptions};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use uuid::Uuid;
 
 fn file() -> NodeFile {
@@ -93,23 +93,25 @@ fn spawn_reserves_identity_then_materializes_the_complete_asset() {
 fn callback_rollback_removes_reservations_and_pending_dimensions() {
     let mut world = world();
     let mut reserved = None;
-    assert!(catch_unwind(AssertUnwindSafe(|| {
-        let mut scope = DeferredWorldScope::enter(&mut world);
-        let root = enqueue_node_file(
-            scope.world(),
-            AssetId::from_uuid(Uuid::from_u128(100)),
-            file(),
-            SpawnOptions::default(),
-        )
-        .unwrap();
-        reserved = Some(root);
-        assert_eq!(
-            node_dimension(scope.world(), root),
-            Some(NodeDimension::General)
-        );
-        panic!("callback failed");
-    }))
-    .is_err());
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| {
+            let mut scope = DeferredWorldScope::enter(&mut world);
+            let root = enqueue_node_file(
+                scope.world(),
+                AssetId::from_uuid(Uuid::from_u128(100)),
+                file(),
+                SpawnOptions::default(),
+            )
+            .unwrap();
+            reserved = Some(root);
+            assert_eq!(
+                node_dimension(scope.world(), root),
+                Some(NodeDimension::General)
+            );
+            panic!("callback failed");
+        }))
+        .is_err()
+    );
     assert_eq!(world.alive_count(), 0);
     assert_eq!(node_dimension(&world, reserved.unwrap()), None);
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
@@ -485,10 +487,12 @@ fn a_foreign_world_is_rejected_before_allocation() {
     let mut first = world();
     let second = world();
     let scope = DeferredWorldScope::enter(&mut first);
-    assert!(catch_unwind(AssertUnwindSafe(|| {
-        enqueue_node_file(&second, AssetId::new(), file(), SpawnOptions::default())
-    }))
-    .is_err());
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| {
+            enqueue_node_file(&second, AssetId::new(), file(), SpawnOptions::default())
+        }))
+        .is_err()
+    );
     drop(scope);
     assert_eq!(first.alive_count(), 0);
     assert_eq!(second.alive_count(), 0);

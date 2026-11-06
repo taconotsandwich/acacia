@@ -400,9 +400,11 @@ fn descriptor_accepts_a_named_editor_icon() {
         assert_eq!(&png[24..26], &[8, 6], "{name} must be 8-bit RGBA");
     }
     let invalid = transform_descriptor().with_icon("editor:unknown");
-    assert!(invalid
-        .validate()
-        .unwrap_err()
-        .to_string()
-        .contains("unknown editor icon"));
+    assert!(
+        invalid
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("unknown editor icon")
+    );
 }

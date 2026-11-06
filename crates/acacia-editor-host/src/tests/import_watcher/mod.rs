@@ -243,13 +243,15 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
 fn removed_primary_source_is_not_queued_for_import() {
     let importable = exts(&["gltf"]);
 
-    assert!(event_import_targets(
-        "assets/hero.gltf",
-        EventState::Removed,
-        &importable,
-        &BTreeMap::new(),
-    )
-    .is_empty());
+    assert!(
+        event_import_targets(
+            "assets/hero.gltf",
+            EventState::Removed,
+            &importable,
+            &BTreeMap::new(),
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -375,23 +377,27 @@ fn action_digest_diff_reports_changed_added_and_removed_asset_ids() {
 #[test]
 fn action_tracker_is_idempotent_between_asset_refreshes() {
     let id = AssetId::new();
-    let assets = vec![AssetEntry::new(
-        id.to_string(),
-        "asset",
-        "acacia.asset.model",
-        "assets/asset.glb",
-    )
-    .with_import_action_sha256("first")];
+    let assets = vec![
+        AssetEntry::new(
+            id.to_string(),
+            "asset",
+            "acacia.asset.model",
+            "assets/asset.glb",
+        )
+        .with_import_action_sha256("first"),
+    ];
     let mut tracker = ImportedAssetActionTracker::new(&assets);
 
     assert!(tracker.update(&assets).is_empty());
-    let reimported = vec![AssetEntry::new(
-        id.to_string(),
-        "asset",
-        "acacia.asset.model",
-        "assets/asset.glb",
-    )
-    .with_import_action_sha256("second")];
+    let reimported = vec![
+        AssetEntry::new(
+            id.to_string(),
+            "asset",
+            "acacia.asset.model",
+            "assets/asset.glb",
+        )
+        .with_import_action_sha256("second"),
+    ];
     assert_eq!(tracker.update(&reimported).changed_ids(), vec![id]);
     assert!(tracker.update(&reimported).is_empty());
 }
@@ -446,15 +452,19 @@ fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
     assert_eq!(changes.events.len(), 2);
     assert_eq!(changes.changed_ids(), [id]);
     assert!(changes.removed_ids().is_empty());
-    assert!(changes
-        .events
-        .iter()
-        .any(|event| event.kind == AssetChangeKind::Moved
-            && event.old_path.as_deref() == Some("assets/old.test")));
-    assert!(changes
-        .events
-        .iter()
-        .any(|event| event.kind == AssetChangeKind::Imported));
+    assert!(
+        changes
+            .events
+            .iter()
+            .any(|event| event.kind == AssetChangeKind::Moved
+                && event.old_path.as_deref() == Some("assets/old.test"))
+    );
+    assert!(
+        changes
+            .events
+            .iter()
+            .any(|event| event.kind == AssetChangeKind::Imported)
+    );
     assert!(tracker.update(&after).is_empty());
 }
 
@@ -506,13 +516,15 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
         )
         .with_import_action_sha256("old-model"),
     ];
-    let after = vec![AssetEntry::new(
-        model_id.to_string(),
-        "hero",
-        "acacia.asset.model",
-        "assets/hero.glb",
-    )
-    .with_import_action_sha256("new-model")];
+    let after = vec![
+        AssetEntry::new(
+            model_id.to_string(),
+            "hero",
+            "acacia.asset.model",
+            "assets/hero.glb",
+        )
+        .with_import_action_sha256("new-model"),
+    ];
 
     let changes = imported_asset_changes(&before, &after);
 

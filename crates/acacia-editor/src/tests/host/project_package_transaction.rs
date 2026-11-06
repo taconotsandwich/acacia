@@ -64,17 +64,21 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
 
     let error = response.error.expect("commit marker fault must fail");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(error
-        .message
-        .contains("injected failure before package refresh commit marker"));
+    assert!(
+        error
+            .message
+            .contains("injected failure before package refresh commit marker")
+    );
     assert_eq!(
         std::fs::read(&manifest_path).expect("restored manifest"),
         original_manifest
     );
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
     let after = host.session.snapshot();
     assert_eq!(after.assets, original_snapshot.assets);
     assert_eq!(
@@ -115,9 +119,11 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
     let queued = host.dispatch(request());
     let queued_error = queued.error.expect("queued import must reject refresh");
     assert_eq!(queued_error.kind, EditorHostErrorKind::State);
-    assert!(queued_error
-        .message
-        .contains("asset imports are queued or running"));
+    assert!(
+        queued_error
+            .message
+            .contains("asset imports are queued or running")
+    );
 
     assert_eq!(
         host.session.start_job(import_job).status,
@@ -126,18 +132,22 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
     let running = host.dispatch(request());
     let running_error = running.error.expect("running import must reject refresh");
     assert_eq!(running_error.kind, EditorHostErrorKind::State);
-    assert!(running_error
-        .message
-        .contains("asset imports are queued or running"));
+    assert!(
+        running_error
+            .message
+            .contains("asset imports are queued or running")
+    );
 
     assert_eq!(
         std::fs::read(&manifest_path).expect("unchanged manifest"),
         original_manifest
     );
     assert_eq!(import_store_tree(&project_dir), original_store);
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
 }
 
 #[test]
@@ -165,16 +175,20 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
         "committed refresh failed: {response:?}"
     );
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
     let blocked = host
         .session
         .project_import_service()
         .expect_err("pending cleanup must block import access");
-    assert!(blocked
-        .to_string()
-        .contains("project import writes remain blocked"));
+    assert!(
+        blocked
+            .to_string()
+            .contains("project import writes remain blocked")
+    );
     for api in [
         "Acacia.Editor.EditorApplication.EnterPlayMode",
         "Acacia.Editor.Build.BuildScripts",
@@ -184,9 +198,11 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
             .error
             .expect("project operation must be blocked during recovery");
         assert_eq!(error.kind, EditorHostErrorKind::State);
-        assert!(error
-            .message
-            .contains("until package refresh recovery succeeds"));
+        assert!(
+            error
+                .message
+                .contains("until package refresh recovery succeeds")
+        );
     }
 
     let retry = host.dispatch(EditorHostRequest::new(
@@ -195,15 +211,18 @@ fn committed_cleanup_fault_blocks_import_access_until_route_retry() {
 
     assert!(retry.is_success(), "cleanup retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
-    assert!(host
-        .session
-        .project_import_service()
-        .expect("recovered import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query importer"));
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
+    assert!(
+        host.session
+            .project_import_service()
+            .expect("recovered import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query importer")
+    );
 }
 
 #[test]
@@ -261,9 +280,11 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
             .error
             .expect("mutating job execution must be blocked during recovery");
         assert_eq!(error.kind, EditorHostErrorKind::State);
-        assert!(error
-            .message
-            .contains("until package refresh recovery succeeds"));
+        assert!(
+            error
+                .message
+                .contains("until package refresh recovery succeeds")
+        );
     }
     let blocked_next = host.dispatch(EditorHostRequest::new("Acacia.Editor.Session.Jobs.RunNext"));
     assert_eq!(
@@ -326,15 +347,18 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("visible but not durably qualified"));
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
-    assert!(host
-        .session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/sprites/hero.aseprite"));
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
+    assert!(
+        host.session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+    );
 
     let retry = host.dispatch(EditorHostRequest::new(
         "Acacia.Editor.Packages.EnginePackages.GetPackages",
@@ -342,15 +366,18 @@ fn marker_sync_and_retirement_failure_is_not_reported_as_success() {
 
     assert!(retry.is_success(), "durability retry failed: {retry:?}");
     assert!(!host.session.package_refresh_recovery_pending());
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
-    assert!(host
-        .session
-        .project_import_service()
-        .expect("qualified import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query importer"));
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
+    assert!(
+        host.session
+            .project_import_service()
+            .expect("qualified import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query importer")
+    );
 }
 
 #[test]
@@ -370,11 +397,13 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     let source = project_dir.join("assets/sprites/hero.aseprite");
     std::fs::create_dir_all(source.parent().expect("source parent")).expect("create source parent");
     std::fs::write(&source, b"package-owned-source").expect("write package source");
-    assert!(!stale_session
-        .project_import_service()
-        .expect("original import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query original importer"));
+    assert!(
+        !stale_session
+            .project_import_service()
+            .expect("original import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query original importer")
+    );
     assert!(stale_session.snapshot().component_descriptors.is_empty());
 
     let (mut writer_session, _) =
@@ -396,16 +425,20 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
     drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join("caches/imports/assets.registry");
     let committed_head = std::fs::read(&head_path).expect("committed raw HEAD");
-    assert!(writer_host
-        .session
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/sprites/hero.aseprite"));
+    assert!(
+        writer_host
+            .session
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+    );
     drop(writer_host);
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
     assert!(matches!(
         acacia_asset::ProjectImportStore::open(&project_dir),
         Err(acacia_asset::AssetRegistryError::ImportRecoveryPending { .. })
@@ -420,9 +453,11 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         recovery.is_success(),
         "live committed recovery failed: {recovery:?}"
     );
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
     let recovered_store =
         acacia_asset::ProjectImportStore::open(&project_dir).expect("recovered import store");
     let recovered_generation = recovered_store
@@ -432,20 +467,26 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         std::fs::read(&head_path).expect("recovered raw HEAD"),
         committed_head
     );
-    assert!(std::str::from_utf8(&committed_head)
-        .expect("committed HEAD is UTF-8")
-        .contains(recovered_generation.as_str()));
-    assert!(stale_host
-        .session
-        .project_import_service()
-        .expect("reinstalled import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query reinstalled importer"));
+    assert!(
+        std::str::from_utf8(&committed_head)
+            .expect("committed HEAD is UTF-8")
+            .contains(recovered_generation.as_str())
+    );
+    assert!(
+        stale_host
+            .session
+            .project_import_service()
+            .expect("reinstalled import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query reinstalled importer")
+    );
     let recovered_snapshot = stale_host.session.snapshot();
-    assert!(recovered_snapshot
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/sprites/hero.aseprite"));
+    assert!(
+        recovered_snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+    );
     assert_eq!(
         recovered_snapshot.component_descriptors,
         audio_listener_manifest().components
@@ -484,9 +525,11 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "committed refresh failed: {refresh:?}"
     );
     drop(writer_host);
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
 
     stale_session.set_component_manifest_resolver(reject_live_recovery_reload);
     let mut stale_host = EditorFixture::with_session(stale_session);
@@ -498,13 +541,17 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         .error
         .expect("rejected session reload must fail live recovery");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(error
-        .message
-        .contains("injected live package recovery reload failure"));
+    assert!(
+        error
+            .message
+            .contains("injected live package recovery reload failure")
+    );
     assert!(stale_host.session.package_refresh_recovery_pending());
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
     assert!(acacia_asset::ProjectImportStore::open(&project_dir).is_ok());
     let still_stale = stale_host.session.snapshot();
     assert_eq!(still_stale.assets, stale_snapshot.assets);
@@ -533,20 +580,26 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         "deferred session reload retry failed: {retry:?}"
     );
     assert!(!stale_host.session.package_refresh_recovery_pending());
-    assert!(!acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .exists());
-    assert!(stale_host
-        .session
-        .project_import_service()
-        .expect("reinstalled import service")
-        .has_importer_for_file(Path::new("hero.aseprite"))
-        .expect("query reinstalled importer"));
+    assert!(
+        !acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .exists()
+    );
+    assert!(
+        stale_host
+            .session
+            .project_import_service()
+            .expect("reinstalled import service")
+            .has_importer_for_file(Path::new("hero.aseprite"))
+            .expect("query reinstalled importer")
+    );
     let recovered_snapshot = stale_host.session.snapshot();
-    assert!(recovered_snapshot
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/sprites/hero.aseprite"));
+    assert!(
+        recovered_snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/sprites/hero.aseprite")
+    );
     assert_eq!(
         recovered_snapshot.component_descriptors,
         audio_listener_manifest().components
@@ -574,14 +627,18 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
         .error
         .expect("failed manifest-only rollback must reject the refresh");
     assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(error
-        .message
-        .contains("injected component manifest rejection after external edit"));
+    assert!(
+        error
+            .message
+            .contains("injected component manifest rejection after external edit")
+    );
     assert!(error.message.contains("recovery is required"));
     assert!(host.session.package_refresh_recovery_pending());
-    assert!(acacia_paths::project_cache_dir(&project_dir)
-        .join("package-refresh")
-        .is_dir());
+    assert!(
+        acacia_paths::project_cache_dir(&project_dir)
+            .join("package-refresh")
+            .is_dir()
+    );
     assert_eq!(
         std::fs::read(project_dir.join("acacia.toml")).expect("external manifest edit"),
         b"[project]\nname = \"external-edit\"\n"
@@ -592,8 +649,10 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
         .error
         .expect("session must be gated after failed early rollback");
     assert_eq!(blocked_error.kind, EditorHostErrorKind::State);
-    assert!(blocked_error
-        .message
-        .contains("until package refresh recovery succeeds"));
+    assert!(
+        blocked_error
+            .message
+            .contains("until package refresh recovery succeeds")
+    );
     assert_eq!(host.session.snapshot().assets, original_snapshot.assets);
 }

@@ -24,8 +24,8 @@ pub mod equivalence;
 mod field;
 mod group;
 
-pub use field::{asset_reference_is_none, expect_table, field_error, DescriptorField};
-pub use group::{encode_group_default, group_key, DescriptorFieldGroup};
+pub use field::{DescriptorField, asset_reference_is_none, expect_table, field_error};
+pub use group::{DescriptorFieldGroup, encode_group_default, group_key};
 
 /// The descriptor and codecs `#[derive(NodeComponent)]` generates.
 pub trait NodeComponent: Send + Sync + Sized + 'static {

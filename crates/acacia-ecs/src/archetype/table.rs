@@ -1,5 +1,5 @@
 use acacia_core::__private::collections::HashMap;
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
@@ -7,8 +7,8 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
-    ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
-    CHANGE_CHUNK_ROWS,
+    CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers,
+    RowChange,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,

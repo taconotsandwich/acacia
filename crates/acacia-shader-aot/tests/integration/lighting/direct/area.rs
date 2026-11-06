@@ -7,10 +7,10 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 
-use super::compare::{direct, probes, Allowance, Tally};
-use super::lamps::{lamps, turned_away, Finish, Lamp, FINISHES};
+use super::compare::{Allowance, Tally, direct, probes};
+use super::lamps::{FINISHES, Finish, Lamp, lamps, turned_away};
 use super::reference::reflected;
-use super::scene::{configs, eye, shader_library, wall_point, LitScene, SIZE};
+use super::scene::{LitScene, SIZE, configs, eye, shader_library, wall_point};
 
 /// How far the GPU may stray from the reference. The software adapter
 /// strays under 2% of the reference; the rest is headroom for other
@@ -168,7 +168,14 @@ fn eye_iris_normal_changes_area_diffuse_without_changing_cornea() {
                 centre_light(&mut scene, lamp, iris_material(Standard, false, false)),
                 centre_light(&mut scene, lamp, iris_material(Standard, true, false)),
             ];
-            let [plain, tilted, cornea, tilted_cornea, standard, tilted_standard] = values;
+            let [
+                plain,
+                tilted,
+                cornea,
+                tilted_cornea,
+                standard,
+                tilted_standard,
+            ] = values;
             let plain_diffuse = plain.y - cornea.y;
             let tilted_diffuse = tilted.y - tilted_cornea.y;
             let reduction = (plain_diffuse - tilted_diffuse) / plain_diffuse;
@@ -414,9 +421,11 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                                 expected.max_element() * ALLOWANCE.of_peak + ALLOWANCE.floor,
                             );
                         if case != 3 {
-                            assert!((actual - expected).abs().cmple(tolerance).all(),
+                            assert!(
+                                (actual - expected).abs().cmple(tolerance).all(),
                                 "{backend} {config} {} case {case} rotation {rotation:?}: diffuse {actual:?}, integral {expected:?}",
-                                lamp.name);
+                                lamp.name
+                            );
                         } else {
                             eprintln!(
                                 "{backend} {config} {}: preserved cap approximation at deep horizon: {actual:?}; exact rectangle/disc integral {expected:?}",
@@ -424,18 +433,22 @@ fn diffuse_area_integral_preserves_rotated_front_and_horizon_receivers() {
                             );
                         }
                         if case == 0 || case == 3 {
-                            assert!(expected.min_element() > 0.01 && actual.min_element() > 0.01,
+                            assert!(
+                                expected.min_element() > 0.01 && actual.min_element() > 0.01,
                                 "{backend} {config} {} case {case}: front/horizon must gather real light",
-                                lamp.name);
+                                lamp.name
+                            );
                         }
                         if rotation == Quat::IDENTITY {
                             unrotated.push(actual);
                         } else {
                             let prior = unrotated[case];
                             let tolerance = DVec3::splat(0.002) + prior.abs() * 0.005;
-                            assert!((actual - prior).abs().cmple(tolerance).all(),
+                            assert!(
+                                (actual - prior).abs().cmple(tolerance).all(),
                                 "{backend} {config} {} case {case}: rotation changed diffuse {prior:?} -> {actual:?}",
-                                lamp.name);
+                                lamp.name
+                            );
                         }
                     }
                 }

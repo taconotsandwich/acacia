@@ -3,7 +3,7 @@
 use acacia_render2d::Rect2;
 use glam::Vec2;
 
-use super::mesh::{outer_normal, FlatOutline, FrameLookup, SpriteFrame};
+use super::mesh::{FlatOutline, FrameLookup, SpriteFrame, outer_normal};
 use super::profile::{ShapeCornerKind, ShapeProfile};
 
 /// A corner sprite placed at one point of the outline.

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::BuildError as CliError;
 
-use super::{workspace_root, BuildContext, BuildProfile};
+use super::{BuildContext, BuildProfile, workspace_root};
 
 const REQUIRED_WEB_ENTRY_EXPORT: &str = "acacia_runtime_run_web";
 

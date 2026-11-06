@@ -1,8 +1,8 @@
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::{
-    field_map::{element_fixed_size, FieldBlobEntry, FieldMapResource},
-    script_packet::wire::OwnerKey,
     ManagedScriptStore, ScriptFieldSnapshot, ScriptStorageMutation, ScriptTypeId,
+    field_map::{FieldBlobEntry, FieldMapResource, element_fixed_size},
+    script_packet::wire::OwnerKey,
 };
 
 #[derive(Clone)]
@@ -162,27 +162,28 @@ impl ScriptState {
     pub(crate) fn apply(self, world: &mut World) -> Result<(), String> {
         #[cfg(feature = "native-script-replication")]
         {
-            let prepared = if let Some(native) =
-                world.get_resource::<crate::replication::script::NativeScriptReplication>()
+            let prepared = match world
+                .get_resource::<crate::replication::script::NativeScriptReplication>()
             {
-                if let Some(entry) = native.registry.get(ScriptTypeId(self.metadata.type_id)) {
-                    Some((
-                        entry
-                            .component_type_id()
-                            .ok_or("missing native script column")?,
-                        acacia_script_rs::replication::prepare_script_fields(
-                            world,
-                            Some(self.entity),
-                            entry,
-                            &self.metadata,
-                            &self.fields,
-                        )?,
-                    ))
-                } else {
-                    None
+                Some(native) => {
+                    if let Some(entry) = native.registry.get(ScriptTypeId(self.metadata.type_id)) {
+                        Some((
+                            entry
+                                .component_type_id()
+                                .ok_or("missing native script column")?,
+                            acacia_script_rs::replication::prepare_script_fields(
+                                world,
+                                Some(self.entity),
+                                entry,
+                                &self.metadata,
+                                &self.fields,
+                            )?,
+                        ))
+                    } else {
+                        None
+                    }
                 }
-            } else {
-                None
+                _ => None,
             };
             if let Some((component, instance)) = prepared {
                 world

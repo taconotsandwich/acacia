@@ -15,8 +15,8 @@ use acacia_scripting_core::time::TimeResource;
 
 use super::eq_record;
 use super::{
-    attach_all, run_both, scripts, snapshot, spawn_scripted, Health, Position, Velocity, E,
-    RCHILDREN, RNAME, RPOS, RTIME, RVEL, WHP, WPOS,
+    E, Health, Position, RCHILDREN, RNAME, RPOS, RTIME, RVEL, Velocity, WHP, WPOS, attach_all,
+    run_both, scripts, snapshot, spawn_scripted,
 };
 use crate::callbacks::{FixedUpdate, LateUpdate, Start, Update};
 use crate::ctx::ScriptCtx;

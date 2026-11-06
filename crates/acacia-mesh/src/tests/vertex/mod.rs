@@ -46,8 +46,9 @@ fn canonical_vertices_keep_material_and_lightmap_uvs_independent() {
     assert_eq!(vertices[0].lightmap_uv, [0.25, 0.75]);
     assert_eq!(vertices[1].lightmap_uv, [0.5, 1.0]);
     mesh.uv_sets[1].pop();
-    assert!(mesh
-        .surface_vertices()
-        .iter()
-        .all(|vertex| vertex.lightmap_uv == [0.0; 2]));
+    assert!(
+        mesh.surface_vertices()
+            .iter()
+            .all(|vertex| vertex.lightmap_uv == [0.0; 2])
+    );
 }

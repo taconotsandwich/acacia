@@ -2,9 +2,9 @@ use std::path::Path;
 use std::{cell::Cell, marker::PhantomData, rc::Rc};
 
 use acacia_dylib::DynamicLibrary;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::native::{exchange, HostDispatch, PluginDispatch, ABI_VERSION};
+use crate::native::{ABI_VERSION, HostDispatch, PluginDispatch, exchange};
 
 #[derive(Clone, Copy)]
 pub struct EditorHostCallback(HostDispatch);
@@ -81,7 +81,7 @@ impl LoadedEditorImage {
             }
             "declarations" => {}
             _ if self.session.get() == SessionState::Prepared => {
-                return Err("This Rust editor image has no initialized session".into())
+                return Err("This Rust editor image has no initialized session".into());
             }
             _ => {}
         }

@@ -7,7 +7,7 @@ use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
 use crate::{
     collection_elements::CollectionElements,
     elements::Elements,
-    thumbnails::{clip, shown, ThumbnailTarget},
+    thumbnails::{ThumbnailTarget, clip, shown},
 };
 
 #[derive(Clone, Default)]

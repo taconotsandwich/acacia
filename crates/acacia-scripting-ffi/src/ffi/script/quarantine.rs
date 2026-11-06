@@ -7,7 +7,7 @@ use acacia_scripting_core::script_quarantine::ScriptQuarantine;
 /// A world with nothing quarantined reports 0, which is also what a world
 /// without the resource reports: the two are the same fact. Returns -1 if no
 /// world pointer is installed on this thread.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_quarantine_count() -> i32 {
     match read_resource_optional::<ScriptQuarantine, _>(ScriptQuarantine::len) {
         Some(count) => count.unwrap_or(0) as i32,
@@ -29,7 +29,7 @@ pub extern "C" fn acacia_script_quarantine_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_quarantine_get_name(
     index: i32,
     out_buf: *mut u8,

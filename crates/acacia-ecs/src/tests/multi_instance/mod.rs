@@ -4,8 +4,8 @@ use acacia_core::{CloneFn, ComponentInfo, DropFn};
 
 use super::*;
 
-fn entity(index: u32, gen: u32) -> Entity {
-    Entity::new(index, gen)
+fn entity(index: u32, r#gen: u32) -> Entity {
+    Entity::new(index, r#gen)
 }
 
 #[repr(transparent)]

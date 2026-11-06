@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, Component, IncludeInactive, Resource};
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
-use acacia_mesh::{generate_normals, generate_tangents, Mesh, SurfaceVertex};
+use acacia_mesh::{Mesh, SurfaceVertex, generate_normals, generate_tangents};
 use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore};
 use std::collections::{HashMap, HashSet};
 

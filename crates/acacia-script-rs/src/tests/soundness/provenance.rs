@@ -19,7 +19,7 @@ use acacia_scripting_core::ScriptTypeId;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::callbacks::Update;
 use crate::ctx::{ScriptCtx, ScriptSeams};
-use crate::invoke::{invoke_callback, FrameTiming};
+use crate::invoke::{FrameTiming, invoke_callback};
 use crate::mask::Callback;
 use crate::test_support::{cid_of, record, registry_of, script, world_with_columns};
 

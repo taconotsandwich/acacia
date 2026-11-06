@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 #[path = "../../benches/support/eviction_workload.rs"]
 mod workload;
-use workload::{Workload, POOL_SIZES, TIERS};
+use workload::{POOL_SIZES, TIERS, Workload};
 
 fn id(value: u128) -> AssetId {
     AssetId::from_uuid(Uuid::from_u128(value))

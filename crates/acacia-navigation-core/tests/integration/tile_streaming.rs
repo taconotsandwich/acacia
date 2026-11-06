@@ -23,8 +23,8 @@ use acacia_navigation_core::tiled::{
     NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
 };
 use acacia_navigation_core::{
-    write_tile, FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError,
-    TileStreamingPolicy,
+    FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy,
+    write_tile,
 };
 use glam::Vec3;
 use tempfile::TempDir;

@@ -366,7 +366,7 @@ fn require_synchronization2(
     };
     if synchronization2.synchronization2 == 0 {
         return Err(unsupported(
-            "physical device reports synchronization2=false; Vulkan Video readback requires synchronization2 for vkCmdPipelineBarrier2"
+            "physical device reports synchronization2=false; Vulkan Video readback requires synchronization2 for vkCmdPipelineBarrier2",
         ));
     }
     Ok(())

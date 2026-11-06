@@ -106,7 +106,9 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
             .id()
             .uuid()
             .as_bytes(),
-        &[0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255]
+        &[
+            0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255
+        ]
     );
     assert_eq!(
         unsafe { acacia_material_set_alpha_mode(lo, hi, 2, 0.0) },

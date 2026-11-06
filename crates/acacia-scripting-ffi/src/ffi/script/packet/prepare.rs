@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{
-    element_fixed_size, validate_dynamic_field_payload, FieldBlobEntry, FieldMapResource,
+    FieldBlobEntry, FieldMapResource, element_fixed_size, validate_dynamic_field_payload,
 };
 use acacia_scripting_core::reference_table::{
     DetachedReferenceNode, ReferenceId, ReferenceMutationPatch, ReferenceMutationSource,
@@ -13,10 +13,10 @@ use acacia_scripting_core::script_packet::limits::ensure_owner_payload_bytes;
 use acacia_scripting_core::script_packet::revision::{FieldStorage, ScriptStorageEpoch};
 use acacia_scripting_core::script_packet::transaction::PreparedReferenceTransaction;
 use acacia_scripting_core::script_packet::wire::{
-    AdoptionField, AdoptionNode, MutationPatch, OwnerKind, PacketStatus, PacketView,
-    PrepareReceipt, PrepareSourceRecord, WireRange, WireRecord, PATCH_FLAG_DETACHED_REFERENCE_IDS,
+    AdoptionField, AdoptionNode, MutationPatch, OwnerKind, PATCH_FLAG_DETACHED_REFERENCE_IDS,
     PREPARE_RECEIPT_FLAG_CREATED_TABLE, PREPARE_RECEIPT_FLAG_HAS_RETIREMENTS,
-    PREPARE_RECEIPT_FLAG_NO_TABLE,
+    PREPARE_RECEIPT_FLAG_NO_TABLE, PacketStatus, PacketView, PrepareReceipt, PrepareSourceRecord,
+    WireRange, WireRecord,
 };
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
@@ -24,14 +24,14 @@ use acacia_scripting_core::{
     ScriptReferenceTable,
 };
 
-use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
+use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::fetch::{copy_fixed, script_payload};
 use super::owner::{
-    entity_from_bits, validate_script_attachment, ScriptOwnerIdentity, ScriptPacketRevisionStore,
+    ScriptOwnerIdentity, ScriptPacketRevisionStore, entity_from_bits, validate_script_attachment,
 };
 use super::transaction::{
-    digest_to_wire, require_active_serial, staged_bytes, PreparedEntry, PreparedScriptSource,
-    PreparedSource, PreparedTransactionRegistry, TransactionLock,
+    PreparedEntry, PreparedScriptSource, PreparedSource, PreparedTransactionRegistry,
+    TransactionLock, digest_to_wire, require_active_serial, staged_bytes,
 };
 
 const _: () = assert!(PrepareReceipt::SIZE <= PrepareSourceRecord::SIZE);

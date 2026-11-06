@@ -187,25 +187,29 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
         &crate::BakeControl::default(),
     )
     .unwrap();
-    assert!(maps[0]
-        .data
-        .rgba16_float()
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .all(|texel| texel[..3] == [0, 0, 0]));
+    assert!(
+        maps[0]
+            .data
+            .rgba16_float()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|texel| texel[..3] == [0, 0, 0])
+    );
     app.world
         .set_component_enabled::<MeshRenderer3D>(entity, false);
-    assert!(bake(
-        &app.world,
-        &nodes,
-        Path::new("room.acacia"),
-        &scene,
-        &profile,
-        &crate::BakeControl::default()
-    )
-    .unwrap()
-    .is_empty());
+    assert!(
+        bake(
+            &app.world,
+            &nodes,
+            Path::new("room.acacia"),
+            &scene,
+            &profile,
+            &crate::BakeControl::default()
+        )
+        .unwrap()
+        .is_empty()
+    );
 }
 
 #[test]

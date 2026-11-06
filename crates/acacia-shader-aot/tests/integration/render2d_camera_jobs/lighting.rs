@@ -12,7 +12,7 @@ use acacia_shader_aot::CrateRegistry;
 use glam::{Vec2, Vec3};
 
 use super::super::render2d_frame::{
-    add_render2d_plugins, atlas, loaded, render2d_resources, spawn_tile, RENDER2D_REGISTRIES, SIZE,
+    RENDER2D_REGISTRIES, SIZE, add_render2d_plugins, atlas, loaded, render2d_resources, spawn_tile,
 };
 use super::post_chain::{linear_to_srgb, srgb_to_linear};
 use super::{assert_pixels, camera, camera_app_from, render, spawn_camera};
@@ -298,8 +298,10 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
         for (x, channel) in [(16, 0), (48, 2)] {
             let offset = ((32 * SIZE + x) * 4) as usize;
             let got = &pixels[offset..offset + 4];
-            assert!(got[channel] > 90 && got[2 - channel] < 2 && got[1] < 2 && got[3] == 255,
-                "priorities {priorities:?}, column {x}: got {got:?}, want the camera's own point light");
+            assert!(
+                got[channel] > 90 && got[2 - channel] < 2 && got[1] < 2 && got[3] == 255,
+                "priorities {priorities:?}, column {x}: got {got:?}, want the camera's own point light"
+            );
         }
     }
 }
@@ -354,8 +356,12 @@ fn a_lit_camera2d_keeps_its_clear_unlit_and_replaces_the_view_it_clears() {
                 for (x, want) in [(16, left), (48, clear)] {
                     let offset = ((32 * SIZE + x) * 4) as usize;
                     let got = &pixels[offset..offset + 4];
-                    assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-                        "{format:?}, alpha {alpha}, earlier camera {camera_before}, column {x}: got {got:?}, want the unlit camera clear {want:?}");
+                    assert!(
+                        got.iter()
+                            .zip(want)
+                            .all(|(got, want)| got.abs_diff(want) <= 1),
+                        "{format:?}, alpha {alpha}, earlier camera {camera_before}, column {x}: got {got:?}, want the unlit camera clear {want:?}"
+                    );
                 }
             }
         }
@@ -469,11 +475,19 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                     [channel, channel, channel, want[3]]
                 };
                 let got = &ldr_pixels[offset..offset + 4];
-                assert!(got.iter().zip(raw).all(|(got, want)| got.abs_diff(want) <= 1),
-                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want linear light in the LDR attachment {raw:?}");
+                assert!(
+                    got.iter()
+                        .zip(raw)
+                        .all(|(got, want)| got.abs_diff(want) <= 1),
+                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want linear light in the LDR attachment {raw:?}"
+                );
                 let got = &pixels[offset..offset + 4];
-                assert!(got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
-                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want sprites and their unlit clear encoded once {want:?}");
+                assert!(
+                    got.iter()
+                        .zip(want)
+                        .all(|(got, want)| got.abs_diff(want) <= 1),
+                    "{format:?} frame, {ldr_format:?} LDR, column {x}: got {got:?}, want sprites and their unlit clear encoded once {want:?}"
+                );
             }
         }
     }

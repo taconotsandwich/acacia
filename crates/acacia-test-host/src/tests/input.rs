@@ -1,5 +1,5 @@
 use super::*;
-use acacia_input::{injection::InputQueue, ControlId};
+use acacia_input::{ControlId, injection::InputQueue};
 
 #[test]
 fn invalid_commands_leave_queued_controls_unchanged() {

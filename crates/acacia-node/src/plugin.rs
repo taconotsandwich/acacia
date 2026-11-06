@@ -27,20 +27,21 @@ pub use readiness::SceneAssetReferences;
 
 #[cfg(feature = "console")]
 pub use console::register_node_console_commands;
-pub use initialize::{initialize_node, validate_node_initialization, NodeInitializationError};
+pub use initialize::{NodeInitializationError, initialize_node, validate_node_initialization};
 #[cfg(feature = "std")]
 pub use lifecycle::load_node_async;
 pub use lifecycle::{
-    collect_node_asset_references, collect_resolvable_node_asset_references, unload_node,
-    NodeAssetReference,
+    NodeAssetReference, collect_node_asset_references, collect_resolvable_node_asset_references,
+    unload_node,
 };
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 #[cfg(feature = "std")]
 pub(crate) use runtime::with_removed_node_component_registry;
 pub use runtime::{
-    create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root, mark_node_entities,
-    mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
-    remove_loaded_node_owner_subtree, validate_dimension_edge_kinds, InvalidDimensionEdgeKinds,
+    InvalidDimensionEdgeKinds, create_node, ensure_node_runtime, is_node_entity,
+    loaded_node_id_for_root, mark_node_entities, mark_node_entity, mark_node_subtree,
+    node_dimension, register_node_runtime_components, remove_loaded_node_owner_subtree,
+    validate_dimension_edge_kinds,
 };
 pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sources};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

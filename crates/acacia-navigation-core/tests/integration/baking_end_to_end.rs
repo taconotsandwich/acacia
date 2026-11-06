@@ -6,14 +6,14 @@
 
 use std::sync::Arc;
 
+use acacia_navigation_core::AgentType;
+use acacia_navigation_core::ObstacleShape3D;
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::bake::{
     BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation_core::AgentType;
-use acacia_navigation_core::ObstacleShape3D;
 use glam::{Quat, Vec3};
 
 /// Build a square XZ quad of `size` meters at world Y=0. Triangles wind so

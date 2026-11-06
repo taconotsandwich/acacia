@@ -537,13 +537,13 @@ fn resolve_graph_asset(
         return Some(graph);
     }
 
-    if let Some(handle) = server.get_handle::<AnimationGraph>(graph_id) {
+    match server.get_handle::<AnimationGraph>(graph_id) { Some(handle) => {
         animator.set_graph_handle(handle);
-    } else if animator.graph_instance.graph.state() == HandleState::NotLoaded
+    } _ => if animator.graph_instance.graph.state() == HandleState::NotLoaded
         && server.has_catalog_entry(graph_id)
     {
         animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));
-    }
+    }}
 
     let graph = animator.graph_instance.graph.get()?;
     animator.sync_to_graph(&graph);

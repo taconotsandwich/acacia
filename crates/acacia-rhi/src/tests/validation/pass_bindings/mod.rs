@@ -1,12 +1,12 @@
 use crate::{BindGroupLayoutHandle, BufferUsages, ComputeCommand, GraphicsFeatures, RenderCommand};
 
 use super::{
+    BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ShaderBindingRequirement,
     command_test_support::{
         assert_invalid, capabilities, compute_pipeline, render_fixture, render_pipeline,
         validate_compute, validate_render,
     },
     test_support::TestResolver,
-    BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ShaderBindingRequirement,
 };
 
 fn layout(index: u32) -> BindGroupLayoutHandle {

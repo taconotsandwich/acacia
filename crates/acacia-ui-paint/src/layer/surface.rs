@@ -1,6 +1,6 @@
+use crate::UiPixelGrid;
 use crate::batch::UiCanvasDrawEntry;
 use crate::layer::UiLayerPlan;
-use crate::UiPixelGrid;
 
 pub(super) struct LayerSurface {
     pub bounds: [f32; 4],

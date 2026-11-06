@@ -58,26 +58,32 @@ fn asset_selection_changes_clear_structure_identity_without_undoing_view_prefere
     session.presentation_mut().asset_structure.filter = "search".into();
     session.presentation_mut().asset_structure.toggle("parent");
     session.select_asset("b");
-    assert!(session
-        .presentation()
-        .structure_selection
-        .element_id
-        .is_empty());
+    assert!(
+        session
+            .presentation()
+            .structure_selection
+            .element_id
+            .is_empty()
+    );
     assert_eq!(session.presentation().structure_selection.asset_id, "b");
     session.undo();
     let snapshot = session.snapshot();
     assert_eq!(snapshot.selected_asset_id, "a");
-    assert!(snapshot
-        .presentation
-        .structure_selection
-        .element_id
-        .is_empty());
+    assert!(
+        snapshot
+            .presentation
+            .structure_selection
+            .element_id
+            .is_empty()
+    );
     assert_eq!(snapshot.presentation.asset_structure.filter, "search");
-    assert!(snapshot
-        .presentation
-        .asset_structure
-        .collapsed
-        .contains("parent"));
+    assert!(
+        snapshot
+            .presentation
+            .asset_structure
+            .collapsed
+            .contains("parent")
+    );
 }
 
 #[test]
@@ -93,7 +99,7 @@ fn preview_selection_cannot_reuse_another_assets_element() {
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui {
     use super::*;
-    use crate::presentation::preview::{asset_preview_context, UiDocumentPreviewMode};
+    use crate::presentation::preview::{UiDocumentPreviewMode, asset_preview_context};
 
     fn fixture() -> (tempfile::TempDir, EditorSession) {
         let temp = tempfile::tempdir().unwrap();
@@ -139,10 +145,12 @@ mod ui {
         assert_eq!(inspector.target.target_type, "ui-element");
         assert_eq!(inspector.ui_selection.element_id, "button");
         assert!(!inspector.target.can_rename);
-        assert!(inspector
-            .rows
-            .iter()
-            .any(|row| row.editor_kind == "ui-element" && row.field_key == "button"));
+        assert!(
+            inspector
+                .rows
+                .iter()
+                .any(|row| row.editor_kind == "ui-element" && row.field_key == "button")
+        );
         let (_, detail, message, has_preview) = asset_preview_context(&snapshot, &structure);
         assert!(detail.contains("Selected structure row:"));
         assert!(message.contains("Camera2D"));
@@ -173,9 +181,11 @@ mod ui {
         let inspector = InspectorPanel::from_snapshot(&snapshot, &structure);
         assert_eq!(inspector.target.target_type, "asset");
         assert_eq!(inspector.target.id, "ui");
-        assert!(AssetPreviewSelection::from_snapshot(&snapshot)
-            .element_id
-            .is_empty());
+        assert!(
+            AssetPreviewSelection::from_snapshot(&snapshot)
+                .element_id
+                .is_empty()
+        );
     }
 
     #[test]

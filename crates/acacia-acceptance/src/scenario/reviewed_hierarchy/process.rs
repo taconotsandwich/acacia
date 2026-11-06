@@ -3,8 +3,8 @@ use std::{fs::File, io::Write, path::Path, process::Stdio, time::Duration};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    contract::{CallbackDropZone, HierarchyCallbackObservation},
     HierarchyCallbackRequest,
+    contract::{CallbackDropZone, HierarchyCallbackObservation},
 };
 use crate::{bounded_file::read_bounded_nofollow_regular_file, scenario::ScenarioScope};
 

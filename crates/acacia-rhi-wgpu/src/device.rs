@@ -4,8 +4,6 @@ use std::{
 };
 
 use acacia_rhi::{
-    table::Table,
-    validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback, BufferVisit,
     ComputePipelineDescriptor, ComputePipelineHandle, Fact, ObjectHandle, ObjectKind,
@@ -15,6 +13,8 @@ use acacia_rhi::{
     SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameHandle,
     SurfaceHandle, TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor,
     TextureViewDimension, TextureViewHandle, VideoDecodeProfile,
+    table::Table,
+    validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
 };
 use parking_lot::Mutex;
 

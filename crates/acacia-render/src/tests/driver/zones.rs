@@ -4,8 +4,8 @@ use super::*;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{
-    register_zone_override, Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D,
-    ZoneShape3D, ZoneValue,
+    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue,
+    register_zone_override,
 };
 use glam::{Vec2, Vec3};
 

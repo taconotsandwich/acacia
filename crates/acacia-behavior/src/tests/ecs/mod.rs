@@ -116,10 +116,11 @@ fn entity_clones_do_not_inherit_live_behavior_instances() {
             .len(),
         1
     );
-    assert!(app
-        .world
-        .get_component::<BehaviorRuntimeSet>(cloned)
-        .is_none());
+    assert!(
+        app.world
+            .get_component::<BehaviorRuntimeSet>(cloned)
+            .is_none()
+    );
 }
 
 fn condition_graph() -> Vec<u8> {

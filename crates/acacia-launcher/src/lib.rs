@@ -5,9 +5,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_engine_packages::{
-    catalog, enabled_platform_build_targets, parse_editor_package_build_manifest_v1,
-    resolve_engine_packages, EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError,
-    EnginePackageDomain, EnginePackageKind, EDITOR_BUILD_MANIFEST_FILE,
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError,
+    EnginePackageDomain, EnginePackageKind, catalog, enabled_platform_build_targets,
+    parse_editor_package_build_manifest_v1, resolve_engine_packages,
 };
 use acacia_paths::AcaciaPaths;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -373,9 +373,9 @@ pub mod presentation;
 mod project;
 
 pub use launch::{
-    current_editor_package_manifest, launch_plan, launch_project,
-    load_editor_package_manifest_for_executable, resolve_editor_executable, EditorLaunch,
-    EditorStartup, EDITOR_STARTUP_TIMEOUT,
+    EDITOR_STARTUP_TIMEOUT, EditorLaunch, EditorStartup, current_editor_package_manifest,
+    launch_plan, launch_project, load_editor_package_manifest_for_executable,
+    resolve_editor_executable,
 };
 pub use lifecycle::{active_session_pid, delete_project, reveal_project, unregister_project};
 pub use project::{

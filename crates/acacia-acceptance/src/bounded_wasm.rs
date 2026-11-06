@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use wasmparser::ExternalKind;
 use wasmparser::{Encoding, Parser, Payload, Validator, WasmFeatures};
 
-use self::preflight::{preflight_core_module, REVIEWED_CORE_WASM_LIMITS};
+use self::preflight::{REVIEWED_CORE_WASM_LIMITS, preflight_core_module};
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct ValidatedCoreWasm {

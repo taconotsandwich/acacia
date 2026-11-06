@@ -1,0 +1,19 @@
+[package]
+name = "acacia-dev-catalog"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-module-files = { path = "../acacia-module-files" }
+cargo_metadata = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
+syn = { version = "=3.0.9", features = ["full", "visit"] }
+toml = { workspace = true, features = ["parse"] }
+
+[dev-dependencies]
+roxmltree = "=0.21.2"
+tempfile.workspace = true

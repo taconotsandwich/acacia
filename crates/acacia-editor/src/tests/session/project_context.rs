@@ -192,11 +192,13 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
 
     session.enter_play_mode().unwrap();
     assert_eq!(session.play_session_state(), PlaySessionState::Paused);
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "replacement backend error"));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "replacement backend error")
+    );
     session.exit_play_mode().unwrap();
 }
 
@@ -303,11 +305,13 @@ fn inactive_failed_play_state_does_not_block_project_replacement() {
     assert_eq!(session.project_path(), candidate_root.to_string_lossy());
     assert_eq!(session.play_session_state(), PlaySessionState::Failed);
     assert!(!session.play_status().backend_active);
-    assert!(session
-        .enter_play_mode()
-        .unwrap_err()
-        .to_string()
-        .contains("replacement enter failed"));
+    assert!(
+        session
+            .enter_play_mode()
+            .unwrap_err()
+            .to_string()
+            .contains("replacement enter failed")
+    );
 }
 
 #[test]

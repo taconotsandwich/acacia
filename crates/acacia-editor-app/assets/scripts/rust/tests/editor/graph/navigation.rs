@@ -93,21 +93,24 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
         .unwrap()
         .element_handle("graph-canvas")
         .unwrap();
-    assert!(app
-        .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
-        .documents()
-        .iter()
-        .any(|doc| doc.focused.get() == Some(canvas_id)));
-    assert!(thread
-        .handle()
-        .with_services(|services| {
-            services
-                .input_focus()
-                .borrow()
-                .graph_focused(&acacia_editor::dock::controller::DockWindow::Main)
-        })
-        .unwrap());
+    assert!(
+        app.world
+            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .documents()
+            .iter()
+            .any(|doc| doc.focused.get() == Some(canvas_id))
+    );
+    assert!(
+        thread
+            .handle()
+            .with_services(|services| {
+                services
+                    .input_focus()
+                    .borrow()
+                    .graph_focused(&acacia_editor::dock::controller::DockWindow::Main)
+            })
+            .unwrap()
+    );
     viewport::keys(
         &mut app,
         &[

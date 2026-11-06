@@ -14,7 +14,7 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection, PanicStrategy
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
-use super::{workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, workspace_root};
 
 pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
     let mut config = if ctx.profile == BuildProfile::Release {
@@ -118,9 +118,6 @@ const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 3] = [
     "-Cpanic=immediate-abort",
     "-Cforce-unwind-tables=no",
 ];
-/// The target rustflags an AudioWorklet build for the Web adds: atomics and
-/// one imported, shared memory that the page and the worklet both use.
-pub const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 /// Cargo build-std flags and Rust toolchain override requested by
 /// `[build.release]`. Immediate-abort panics are not among them: they travel
@@ -223,7 +220,7 @@ pub(super) fn apply_release_rustflags(
         if let Some(flags) = inherited_global.filter(|flags| !flags.is_empty()) {
             appended_flags.push(flags);
         }
-        appended_flags.push(WEB_WORKLET_RUSTFLAG.to_string());
+        appended_flags.push(acacia_audio::WEB_WORKLET_RUSTFLAG.to_string());
     }
     if encoded.is_some() && (target_value.is_some() || !appended_flags.is_empty()) {
         appended_flags.extend(IMMEDIATE_ABORT_RUSTFLAGS.map(|flag| flag.to_string()));

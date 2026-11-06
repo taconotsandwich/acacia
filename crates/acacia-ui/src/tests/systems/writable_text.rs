@@ -30,15 +30,33 @@ fn quads(world: &World) -> Vec<[f32; 4]> {
 fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
     for (tag, style, wrapper) in [
         ("div", "display:flex; font-size:20px;", false),
-        ("button", "display:flex; width:240px; height:64px; padding:8px; justify-content:center; align-items:center;", false),
-        ("div", "display:block; width:90px; text-align:center;", false),
-        ("div", "display:grid; width:180px; grid-template-columns:120px 60px; text-align:right;", false),
+        (
+            "button",
+            "display:flex; width:240px; height:64px; padding:8px; justify-content:center; align-items:center;",
+            false,
+        ),
+        (
+            "div",
+            "display:block; width:90px; text-align:center;",
+            false,
+        ),
+        (
+            "div",
+            "display:grid; width:180px; grid-template-columns:120px 60px; text-align:right;",
+            false,
+        ),
         ("span", "padding:2px; color:#ff0000;", true),
     ] {
         let document = |text: &str| {
             let content = format!("<{tag} id=\"label\" style=\"{style}\">{text}</{tag}>");
-            let content = if wrapper { format!("<div>Before {content} after</div>") } else { content };
-            format!("<style>html,body {{width:100%;height:100%;margin:0}} body {{display:flex;flex-direction:column;align-items:center}}</style>{content}")
+            let content = if wrapper {
+                format!("<div>Before {content} after</div>")
+            } else {
+                content
+            };
+            format!(
+                "<style>html,body {{width:100%;height:100%;margin:0}} body {{display:flex;flex-direction:column;align-items:center}}</style>{content}"
+            )
         };
         let (mut dynamic, entity) = input_canvas(&document(""), 640, 480);
         let topology = canvas(&dynamic, entity).dom().nodes.clone();
@@ -51,7 +69,10 @@ fn writable_text_slots_paint_like_authored_runs_without_changing_topology() {
             assert_eq!(actual.len(), expected.len(), "{tag} {style} {text:?}");
             for (a, b) in actual.iter().zip(expected.iter()) {
                 for (a, b) in a.iter().zip(b) {
-                    assert!((a-b).abs() < 1.1, "{tag} {style} {text:?}: {actual:?} != {expected:?}");
+                    assert!(
+                        (a - b).abs() < 1.1,
+                        "{tag} {style} {text:?}: {actual:?} != {expected:?}"
+                    );
                 }
             }
             let state = canvas(&dynamic, entity);
@@ -150,9 +171,11 @@ fn writable_text_slots_survive_font_and_dpi_invalidation() {
     ui_font_asset_sync_system(&mut world);
     let fonts = world.remove_resource::<FontSystem>().unwrap();
     placeholder_frame(&mut world);
-    assert!(canvas(&world, entity).nodes[label as usize]
-        .dirty
-        .contains(DirtyFlags::LAYOUT_DIRTY));
+    assert!(
+        canvas(&world, entity).nodes[label as usize]
+            .dirty
+            .contains(DirtyFlags::LAYOUT_DIRTY)
+    );
     world.insert_resource(fonts);
     placeholder_frame(&mut world);
     assert!(!quads(&world).is_empty());

@@ -16,63 +16,61 @@ pub(super) fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
 
 pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
     match package {
-        "acacia-behavior" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR",
-        ),
-        "acacia-animation3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D",
-        ),
-        "acacia-animation2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D",
-        ),
+        "acacia-behavior" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR")
+        }
+        "acacia-animation3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D")
+        }
+        "acacia-animation2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D")
+        }
         "acacia-audio" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO")
         }
         "acacia-cloth" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH")
         }
-        "acacia-environment3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D",
-        ),
-        "acacia-physics2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
-        ),
-        "acacia-physics3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
-        ),
-        "acacia-lighting2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D",
-        ),
-        "acacia-rendering2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D",
-        ),
-        "acacia-tilemap" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP",
-        ),
-        "acacia-tilemap3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D",
-        ),
-        "acacia-rendering3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
-        ),
-        "acacia-ui" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI")
+        "acacia-environment3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D")
         }
-        "acacia-navigation2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D",
-        ),
-        "acacia-navigation3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
-        ),
+        "acacia-physics2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D")
+        }
+        "acacia-physics3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D")
+        }
+        "acacia-lighting2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D")
+        }
+        "acacia-rendering2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D")
+        }
+        "acacia-tilemap" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP")
+        }
+        "acacia-tilemap3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D")
+        }
+        "acacia-rendering3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D")
+        }
+        "acacia-ui" => Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI"),
+        "acacia-navigation2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D")
+        }
+        "acacia-navigation3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D")
+        }
         "acacia-particles" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
         ),
-        "acacia-particles2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D",
-        ),
-        "acacia-particles3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
-        ),
+        "acacia-particles2d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D")
+        }
+        "acacia-particles3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D")
+        }
         "acacia-video" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
         }
@@ -122,9 +120,7 @@ pub(super) fn csharp_package_condition(package: &str) -> Option<&'static str> {
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
         ),
         "acacia-core" => None,
-        "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => {
-            None
-        }
+        "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => None,
         _ => None,
     }
 }

@@ -13,7 +13,7 @@ use super::str_from_raw;
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skeleton_bone_count(
     entity: FfiEntity,
     out: *mut u32,
@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_skeleton_bone_count(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
     entity: FfiEntity,
     name_ptr: *const u8,

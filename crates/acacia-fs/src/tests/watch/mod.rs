@@ -1,7 +1,7 @@
 use super::*;
 use notify::{
-    event::{CreateKind, ModifyKind, RenameMode},
     Event, EventKind,
+    event::{CreateKind, ModifyKind, RenameMode},
 };
 
 fn event(paths: &[&str], kind: EventKind, at: Instant) -> DebouncedEvent {
@@ -219,9 +219,11 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
                 start + Duration::from_millis(900),
             ))
             .unwrap();
-        assert!(pending
-            .drain(start + Duration::from_millis(1000))
-            .is_empty());
+        assert!(
+            pending
+                .drain(start + Duration::from_millis(1000))
+                .is_empty()
+        );
         sender
             .send(Message::Batch(Ok(vec![event(
                 &["b", "c"],
@@ -229,9 +231,11 @@ fn later_rename_destinations_gate_held_events_before_the_next_batch() {
                 start + Duration::from_millis(600),
             )])))
             .unwrap();
-        assert!(pending
-            .drain(start + Duration::from_millis(1299))
-            .is_empty());
+        assert!(
+            pending
+                .drain(start + Duration::from_millis(1299))
+                .is_empty()
+        );
         let batches = pending.drain(start + Duration::from_millis(1300));
         let events = batches[0].as_ref().unwrap();
         assert_eq!(events.len(), 2);

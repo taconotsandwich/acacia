@@ -1,15 +1,15 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component, read_world as with_world, write_world as with_world_mut,
 };
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
 
 const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
 
 /// Read every render membership bit; absent membership uses the default layer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
     let entity = entity.into();
     script_commands::overlay_get_value::<u32>(entity, RENDER_LAYERS_KEY).unwrap_or_else(|| {
@@ -17,7 +17,7 @@ pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) -> StatusCode {
     with_world_mut(|world| {
         let entity = entity.into();
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) 
 /// delayed destruction and will be despawned after the timer expires (using
 /// real/unscaled time).  A delay of zero or less falls back to an immediate
 /// deferred despawn via the command buffer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_destroy_deferred(
     entity: FfiEntity,
     delay_seconds: f32,

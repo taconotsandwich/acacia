@@ -17,7 +17,7 @@ pub(crate) mod controls;
 pub(crate) mod coordinates;
 pub(crate) mod inline_layout;
 mod input;
-pub(crate) use input::{collection_focus_step, SplitGrab};
+pub(crate) use input::{SplitGrab, collection_focus_step};
 pub(crate) mod layout;
 mod motion;
 pub(crate) mod mount;
@@ -77,7 +77,7 @@ use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
-use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 #[cfg(test)]
 use acacia_ui_paint::{
     BatchKind, ClipId, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiTextInstance,
@@ -88,29 +88,29 @@ use acacia_ui_style::{Display, MediaEnvironment, TextAlign, Viewport};
 #[cfg(test)]
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 #[cfg(test)]
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 pub use accessibility::ui_accessibility_publish_system;
 pub use animation::ui_animation_system;
 #[cfg(test)]
 use animation::{mount_for_node, tick_animations_for_canvas};
-use canvas_sync::mark_canvas_layout_dirty;
-pub(crate) use canvas_sync::resolve_css_href;
 #[cfg(test)]
 use canvas_sync::UiCanvasSyncScratch;
+use canvas_sync::mark_canvas_layout_dirty;
+pub(crate) use canvas_sync::resolve_css_href;
 pub use canvas_sync::{
-    build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
-    UICanvasBuildConfig,
+    UICanvasBuildConfig, build_canvas_state_from_doc, replace_canvas_state_document,
+    ui_canvas_sync_system,
 };
 #[cfg(test)]
 use input::canvas_pointer_position;
-pub use input::{
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
-    ui_accessibility_action_system, ui_input_system, UiFocusModality, UiFocusScopeFrame,
-    UiFocusScopeKind, UiPointerCapture,
-};
 pub(crate) use input::{
-    focus_step, focus_target, hand_focus, push_focus_change, push_scroll, seat_focus, DragState,
-    FocusHandoff, GestureState, TypedField,
+    DragState, FocusHandoff, GestureState, TypedField, focus_step, focus_target, hand_focus,
+    push_focus_change, push_scroll, seat_focus,
+};
+pub use input::{
+    UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiPointerCapture,
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+    ui_accessibility_action_system, ui_input_system,
 };
 pub use layout::ui_layout_system;
 use layout::{
@@ -129,14 +129,14 @@ pub use semantics::ui_semantics_system;
 #[cfg(test)]
 use style::resolve_styles_for_canvas;
 pub use style::{
-    ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, UiMediaPreferences,
+    UiMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system,
 };
 pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
+pub(crate) use transitions::UiTransitionScratch;
 #[cfg(test)]
 use transitions::tick_transitions_for_canvas;
 pub use transitions::ui_transition_system;
-pub(crate) use transitions::UiTransitionScratch;
 
 /// Open a new UI action frame. Runs at the start of EarlyUpdate, immediately
 /// before input routing, so the actions this frame's input produces carry this

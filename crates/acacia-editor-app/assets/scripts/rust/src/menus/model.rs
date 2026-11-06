@@ -1,5 +1,5 @@
 use acacia_editor::{presentation::play::play_chrome_state, state::EditorPanelSnapshot};
-use acacia_editor_host::managed_editor::{presentation::ManagedMenuEntry, ShortcutChord};
+use acacia_editor_host::managed_editor::{ShortcutChord, presentation::ManagedMenuEntry};
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem, WindowShortcut};
 
 use crate::{authoring::EditorAuthoring, dock::DockFrame, workflow::EditorWorkflow};

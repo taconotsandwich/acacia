@@ -13,9 +13,9 @@
 
 use std::ops::Range;
 
+use crate::UiPixelGrid;
 use crate::batch::{UiCanvasDrawEntry, UiDrawEntryId, UiDrawList};
 use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
-use crate::UiPixelGrid;
 
 /// The granularity a surface is allocated at.
 ///

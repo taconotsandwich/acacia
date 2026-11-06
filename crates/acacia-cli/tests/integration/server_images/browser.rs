@@ -1,6 +1,6 @@
-use super::{fs, Duration, Path};
-use acacia_browser_test_support::{chrome_for_testing, Browser as Chrome, Launch};
-use serde_json::{json, Value};
+use super::{Duration, Path, fs};
+use acacia_browser_test_support::{Browser as Chrome, Launch, chrome_for_testing};
+use serde_json::{Value, json};
 use std::path::PathBuf;
 
 pub(super) struct Browser {

@@ -3,9 +3,9 @@ use std::path::Path;
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, identify_fixture_directory_source, CapabilityPreflightOutcome,
-    CapabilityProbeFacts, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioExecutionId,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, FixtureWorkspace,
+    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
+    contract::runner_capability, identify_fixture_directory_source,
 };
 
 fn capability_decision() -> CapabilityExecutionDecision {

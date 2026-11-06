@@ -1,5 +1,5 @@
 use std::any::TypeId;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_ecs::query::access::Access;
 use acacia_ecs::system::function_system::System;

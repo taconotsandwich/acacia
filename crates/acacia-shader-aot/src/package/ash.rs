@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_ash::{
-    encode_ash_backend_abi, AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement,
-    VulkanEntryPointExtension, VulkanSizedBinding, VulkanTarget,
+    AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension,
+    VulkanSizedBinding, VulkanTarget, encode_ash_backend_abi,
 };
 
 use crate::emit::backends::emit_spirv;

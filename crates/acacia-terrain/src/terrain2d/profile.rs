@@ -8,9 +8,9 @@
 //! dependency, so they load before the profile is used.
 
 use acacia_core::{Asset, AssetId};
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use acacia_render2d::Sprite;
 use serde::{Deserialize, Serialize};
 

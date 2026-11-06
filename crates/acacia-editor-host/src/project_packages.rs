@@ -4,7 +4,7 @@ use std::{
 };
 
 use acacia_engine_packages::{
-    parse_editor_package_build_manifest_v1, EditorPackageBuildManifest, EDITOR_BUILD_MANIFEST_FILE,
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest_v1,
 };
 use acacia_paths::install::InstallLayout;
 use acacia_project::manifest::ProjectManifest;

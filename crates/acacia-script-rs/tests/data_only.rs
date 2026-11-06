@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use acacia_script_rs::{data, NativeDataRegistry, NativeScriptRegistry};
+use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, data};
 
 #[data]
 #[derive(Default)]

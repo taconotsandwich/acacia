@@ -1,4 +1,4 @@
-use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_ui_api::UiActionId;
 
 pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), String> {

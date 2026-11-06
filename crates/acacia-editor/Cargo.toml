@@ -1,7 +1,7 @@
 [package]
 name = "acacia-editor"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [lib]
@@ -223,7 +223,7 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 # The inspector previews whatever is in the project, including media no engine
 # backend plays. Editor-only, and no game reaches it.
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
-quick-xml = "=0.41.0"
+quick-xml = "=0.42.0"
 base64.workspace = true
 dirs.workspace = true
 glam.workspace = true

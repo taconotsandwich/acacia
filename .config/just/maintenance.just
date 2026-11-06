@@ -75,7 +75,7 @@ clippy-game:
     @cargo clippy --no-deps -p acacia-cli --all-targets
 
 clippy-dev:
-    @cargo clippy --no-deps -p acacia-dev --all-targets
+    @cargo clippy --no-deps -p acacia-dev-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table --all-targets
 
 clippy-editor:
     @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
@@ -108,6 +108,7 @@ warnings-runtime:
         -p acacia-core \
         -p acacia-derive \
         -p acacia-dev-bundle \
+        -p acacia-dev-support \
         -p acacia-dylib \
         -p acacia-ecs \
         -p acacia-fs \
@@ -313,7 +314,15 @@ warnings-runtime:
 warnings-editor:
     @cargo clippy \
         -p acacia-acceptance \
-        -p acacia-dev \
+        -p acacia-dev-bench \
+        -p acacia-dev-catalog \
+        -p acacia-dev-check \
+        -p acacia-dev-docs \
+        -p acacia-dev-fixtures \
+        -p acacia-dev-formal \
+        -p acacia-dev-inspect \
+        -p acacia-dev-policy \
+        -p acacia-dev-probe \
         -p acacia-editor \
         -p acacia-editor-build \
         -p acacia-editor-cdylib \
@@ -327,6 +336,7 @@ warnings-editor:
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
+        -p acacia-ltc-table \
         -p acacia-package-editor-fixture \
         -p acacia-play-child \
         -p acacia-terrain-editor \

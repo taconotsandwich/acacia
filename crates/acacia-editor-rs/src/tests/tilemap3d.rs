@@ -1,5 +1,5 @@
 use super::*;
-use crate::{native::HostRequest, EditorEvent};
+use crate::{EditorEvent, native::HostRequest};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,

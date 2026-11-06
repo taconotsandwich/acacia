@@ -8,9 +8,9 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, AcceptanceEnvironment, AcceptanceWorld,
-    CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
-    ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId, ScenarioCaseMetadata,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
+    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId,
+    ScenarioCaseMetadata, contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;

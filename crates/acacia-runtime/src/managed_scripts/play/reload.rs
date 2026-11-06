@@ -1,19 +1,19 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_app::App;
 
 use super::cleanup::{clear_serialized_reload_snapshot, finish_terminal_reload_stage};
 use super::detach::{
-    detach_managed_script_topologies, drain_managed_reference_handles,
-    preflight_live_managed_scripts, ManagedScriptTopology,
+    ManagedScriptTopology, detach_managed_script_topologies, drain_managed_reference_handles,
+    preflight_live_managed_scripts,
 };
 use super::session::{
     activate_managed_play_generation, begin_managed_play_shutdown, invoke_managed_play_exit,
     reset_native_play_administrative_state, stop_native_play_services,
 };
 use super::{
-    attach_pending_managed_scripts_report, teardown_managed_play, ManagedCoreClrRuntimeResource,
-    ManagedScriptRetrySnapshot,
+    ManagedCoreClrRuntimeResource, ManagedScriptRetrySnapshot,
+    attach_pending_managed_scripts_report, teardown_managed_play,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,7 +71,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             other => {
                 return Err(format!(
                     "managed reload mode returned invalid value {other}"
-                ))
+                ));
             }
         };
         let mode = match reload_mode {
@@ -230,7 +230,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 &callbacks,
                 &retry_snapshot,
                 error,
-            ))
+            ));
         }
         Err(payload) => {
             clear_serialized_reload_snapshot(&callbacks);

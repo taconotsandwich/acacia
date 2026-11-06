@@ -7,7 +7,7 @@ use acacia_asset::{
 use acacia_core::{AssetId, DependencyGraph};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
-use super::failure::{action_failure, project_failure, source_failure, FailingSource};
+use super::failure::{FailingSource, action_failure, project_failure, source_failure};
 use super::selection::expanded_source_paths;
 use super::{
     ImportBatchAction, ImportBatchProgress, ImportBatchProgressReporter, ImportPipeline,

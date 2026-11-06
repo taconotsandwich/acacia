@@ -1,7 +1,7 @@
 use crate::{ActiveDelayTimer, BehaviorSnapshot, BtNodeStatus, RegionBody};
 
-use super::arena::{RegionMachine, RuntimeArena, RuntimeId};
 use super::BehaviorVm;
+use super::arena::{RegionMachine, RuntimeArena, RuntimeId};
 
 impl BehaviorVm {
     pub fn capture_snapshot(&self) -> BehaviorSnapshot {

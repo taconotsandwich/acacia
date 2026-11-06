@@ -29,8 +29,8 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
-    TerrainTile, TileData, TileDataLoader, TileState,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData,
+    TileDataLoader, TileState, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 

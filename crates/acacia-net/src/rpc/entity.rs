@@ -7,7 +7,7 @@ use crate::replication::{NetworkEntityId, ReplicationBridgeRole};
 
 #[path = "entity_wire.rs"]
 mod wire;
-pub use wire::{ScriptRpcCall, ScriptRpcWireError, MAX_SCRIPT_RPC_PAYLOAD_BYTES};
+pub use wire::{MAX_SCRIPT_RPC_PAYLOAD_BYTES, ScriptRpcCall, ScriptRpcWireError};
 
 const MAX_PENDING_CALLS: usize = 1024;
 const MAX_PENDING_BYTES: usize = 4 * 1024 * 1024;

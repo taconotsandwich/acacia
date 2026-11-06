@@ -56,7 +56,9 @@ fn optional_platform_target_is_absent_exactly() {
     let metadata = metadata("runtime-evidence-001");
     let mut runtime_tags = tags(metadata.scenario_id.as_str());
     runtime_tags.push("target:windows".to_owned());
-    assert!(validate(&metadata, &runtime_tags)
-        .unwrap_err()
-        .contains("platform target"));
+    assert!(
+        validate(&metadata, &runtime_tags)
+            .unwrap_err()
+            .contains("platform target")
+    );
 }

@@ -1,11 +1,11 @@
 use std::{
     path::Path,
-    sync::{mpsc, Mutex},
+    sync::{Mutex, mpsc},
     time::{Duration, Instant},
 };
 
-use notify_debouncer_full::{new_debouncer_opt, Debouncer};
-pub use notify_debouncer_full::{notify, DebouncedEvent};
+pub use notify_debouncer_full::{DebouncedEvent, notify};
+use notify_debouncer_full::{Debouncer, new_debouncer_opt};
 
 mod identity;
 mod observed;

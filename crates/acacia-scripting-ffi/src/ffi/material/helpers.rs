@@ -16,18 +16,20 @@ pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
 }
 
 pub(super) unsafe fn asset_id_from_ptr(ptr: *const u8) -> Result<Option<AssetId>, StatusCode> {
-    if ptr.is_null() {
-        return Err(StatusCode::InvalidArgument);
-    }
+    unsafe {
+        if ptr.is_null() {
+            return Err(StatusCode::InvalidArgument);
+        }
 
-    let bytes = std::slice::from_raw_parts(ptr, 16);
-    if bytes.iter().all(|b| *b == 0) {
-        return Ok(None);
-    }
+        let bytes = std::slice::from_raw_parts(ptr, 16);
+        if bytes.iter().all(|b| *b == 0) {
+            return Ok(None);
+        }
 
-    Ok(Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
-        bytes.try_into().unwrap(),
-    ))))
+        Ok(Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
+            bytes.try_into().unwrap(),
+        ))))
+    }
 }
 
 pub(super) fn pipeline_kind_to_u8(kind: MaterialPipelineKind) -> u8 {

@@ -9,7 +9,7 @@ use acacia_import_support::sprite_settings::{
 };
 use acacia_import_support::terrain_settings::validate_terrain_image_settings;
 pub(crate) use acacia_import_support::terrain_settings::{
-    TerrainImageImportSettings as TerrainImageSettings, MAX_GRID_AXIS, MAX_RESOLUTION,
+    MAX_GRID_AXIS, MAX_RESOLUTION, TerrainImageImportSettings as TerrainImageSettings,
 };
 use serde::Deserialize;
 

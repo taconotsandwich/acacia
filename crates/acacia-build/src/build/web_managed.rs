@@ -16,7 +16,7 @@ use super::web_boot::{
     web_cache_token_for_files, write_dotnet_boot_config, write_web_managed_config,
 };
 use super::web_bridge::write_web_bridge_artifacts;
-use super::{workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, workspace_root};
 use crate::platform::BuildProfile;
 
 pub(super) fn build_web_csharp_project(

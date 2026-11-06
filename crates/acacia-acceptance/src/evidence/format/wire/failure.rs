@@ -12,7 +12,7 @@ use super::{
     control::WireMutationOutcome,
     fixture::{WireFixture, WireFixtureSourceKind},
     observation::WireValidatedObservation,
-    scalar::{usize_u64, WireAdapter, WireDuration, WireScalarError},
+    scalar::{WireAdapter, WireDuration, WireScalarError, usize_u64},
 };
 
 mod observation_problem;

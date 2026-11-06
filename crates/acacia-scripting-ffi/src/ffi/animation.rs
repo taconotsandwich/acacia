@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiRootMotionDelta, FfiRootMotionMode};
 
 // ---------------------------------------------------------------------------
@@ -24,7 +24,7 @@ pub(super) unsafe fn str_from_raw(ptr: *const u8, len: i32) -> Result<&'static s
 // ---------------------------------------------------------------------------
 
 macro_rules! with_animator {
-    ($entity:expr, |$animator:ident| $body:expr) => {
+    ($entity:expr_2021, |$animator:ident| $body:expr_2021) => {
         acacia_scripting_core::ffi::access::read_component_or_report::<
             acacia_animation3d::components::Animator3D,
             _,
@@ -38,7 +38,7 @@ macro_rules! with_animator {
 }
 
 macro_rules! with_animator_mut {
-    ($entity:expr, |$animator:ident| $body:expr) => {
+    ($entity:expr_2021, |$animator:ident| $body:expr_2021) => {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from($entity);
             if !world.is_alive(e) {
@@ -82,7 +82,7 @@ pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_speed(
     entity: FfiEntity,
     out: *mut f32,
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_speed(
 /// # Safety
 ///
 /// Caller must ensure a valid world pointer is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_root_motion_mode(
     entity: FfiEntity,
     out: *mut u8,
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_root_motion_mode(
 /// # Safety
 ///
 /// Caller must ensure a valid world pointer is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
     entity: FfiEntity,
     mode: u8,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
     out: *mut FfiRootMotionDelta,
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_root_motion_delta(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     entity: FfiEntity,
     name_ptr: *const u8,

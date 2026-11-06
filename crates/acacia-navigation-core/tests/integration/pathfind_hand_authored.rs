@@ -105,11 +105,7 @@ fn road_grass_navmesh() -> NavMesh3D {
         5,
         5,
         |col, _row| {
-            if col == 2 {
-                ROAD_AREA
-            } else {
-                GRASS_AREA
-            }
+            if col == 2 { ROAD_AREA } else { GRASS_AREA }
         },
     )
 }

@@ -6,8 +6,8 @@ use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
 use acacia_node::DescriptorField;
 use glam::Vec2;
 
-use crate::gpu_mesh::GpuMesh;
 use crate::GlobalIllumination;
+use crate::gpu_mesh::GpuMesh;
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

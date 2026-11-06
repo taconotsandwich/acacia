@@ -50,7 +50,7 @@ fn replace_before_dispatch_scope(
 
 unsafe extern "C" fn accept_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use acacia_scripting_core::script_packet::{
-        PacketHeader, PacketStatus, PacketView, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+        PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
     };
 
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };

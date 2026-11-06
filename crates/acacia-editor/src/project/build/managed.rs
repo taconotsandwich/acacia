@@ -5,7 +5,7 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::project::EditorProjectError;
 
-use super::process::{run_cancellable_command, BuildCancelHandle};
+use super::process::{BuildCancelHandle, run_cancellable_command};
 
 pub(in crate::project) struct EditorDotnetTools {
     pub(in crate::project) engine_paths: scaffold::EnginePaths,

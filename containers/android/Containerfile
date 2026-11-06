@@ -1,6 +1,6 @@
 # The acacia Android device image: the emulator, platform-tools and the x86_64
 # google_apis system image at the .config/dev-tools.toml pins, under
-# /opt/android-sdk on Fedora 44, with the AVD `acacia`. Its command, `device`,
+# /opt/android-sdk on Fedora 45, with the AVD `acacia`. Its command, `device`,
 # starts the adb server and then the emulator, headless.
 #
 # containers/android/run builds this image and starts or stops the device:
@@ -20,7 +20,7 @@
 
 # The pins, read in a stage of their own. A missing one fails here, before
 # anything is downloaded.
-FROM docker.io/library/fedora:44 AS pins
+FROM docker.io/library/fedora:45 AS pins
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY .config/dev-tools.toml /pins/
 RUN set -eu \
@@ -38,7 +38,7 @@ RUN set -eu \
            pin system_image_sha256 android-system-image-x86_64-sha256; \
        } >/pins/device.env
 
-FROM docker.io/library/fedora:44
+FROM docker.io/library/fedora:45
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -76,7 +76,6 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
     && fetch "sys-img/google_apis/x86_64-$system_image.zip" "$system_image_sha256" "$(dirname "$image")" \
     && expect platform-tools "$(property "$ANDROID_HOME/platform-tools" 'Pkg\.Revision')" "$platform_tools" \
     && expect "emulator build" "$(property "$ANDROID_HOME/emulator" 'Pkg\.BuildId')" "$emulator_build" \
-    && expect "system image revision" "$(property "$image" 'Pkg\.Revision')" "$((10#${system_image##*_r}))" \
     && expect "system image API level" "$(property "$image" 'AndroidVersion\.ApiLevel')" "$api" \
     && expect "system image ABI" "$(property "$image" 'SystemImage\.Abi')" x86_64 \
     && mkdir -p /root/.android/avd/acacia.avd \

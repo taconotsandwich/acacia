@@ -1,6 +1,6 @@
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Mutex,
+    atomic::{AtomicBool, Ordering},
 };
 
 use acacia_script_rs::editor::{on_code_initializing, on_code_loaded, on_exiting_edit_mode};
@@ -128,9 +128,11 @@ fn subscriptions_keep_order_allow_removal_and_release_handlers_on_unload() {
     assert_eq!(*calls.borrow(), [3]);
     assert!(events.clear().is_empty());
     assert_eq!(Rc::strong_count(&calls), 1);
-    assert!(events
-        .subscribe(EditorEventKind::UndoChanged, |_| {})
-        .is_err());
+    assert!(
+        events
+            .subscribe(EditorEventKind::UndoChanged, |_| {})
+            .is_err()
+    );
 }
 
 #[test]
@@ -195,9 +197,11 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
                 .unwrap(),
             "outer"
         );
-        assert!(std::thread::spawn(|| EditorContext::current().is_err())
-            .join()
-            .unwrap());
+        assert!(
+            std::thread::spawn(|| EditorContext::current().is_err())
+                .join()
+                .unwrap()
+        );
     });
     assert!(EditorContext::current().is_err());
     assert!(outer.invoke("test", serde_json::Value::Null).is_err());

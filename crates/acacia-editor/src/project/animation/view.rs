@@ -6,7 +6,7 @@ use crate::state::{
 };
 
 use super::super::paths::open_project_dir_from_state;
-use super::super::{read_data_document, ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE};
+use super::super::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, read_data_document};
 
 pub(in crate::project) fn animation_clip_inspector_fields(
     project_dir: &Path,
@@ -188,11 +188,7 @@ fn trim_float(value: f64) -> String {
     if text.ends_with('.') {
         text.pop();
     }
-    if text == "-0" {
-        "0".to_string()
-    } else {
-        text
-    }
+    if text == "-0" { "0".to_string() } else { text }
 }
 
 fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {

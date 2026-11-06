@@ -49,7 +49,7 @@ pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
-pub use text::{writable_text_slot, CompiledTextSlot};
+pub use text::{CompiledTextSlot, writable_text_slot};
 
 /// The version of the compiled document schema.
 ///

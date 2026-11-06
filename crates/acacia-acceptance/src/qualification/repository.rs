@@ -11,8 +11,8 @@ use acacia_validation::{
 use crate::{ExecutionTarget, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioMetadata};
 
 use super::{
-    catalog_from_metadata, invalid_input, require_nonempty, AcceptanceQualificationError,
-    INVENTORY_DOCUMENT,
+    AcceptanceQualificationError, INVENTORY_DOCUMENT, catalog_from_metadata, invalid_input,
+    require_nonempty,
 };
 
 pub(super) struct TrustedRepository<'corpus> {

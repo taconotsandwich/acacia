@@ -7,8 +7,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-    <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
-    <PackageReference Include="Tomlyn" Version="0.19.0" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.14" />
+    <!-- The target below hands this project's analyzers to the contract's
+         compile, and the Engine's own build runs no Tomlyn generator. -->
+    <PackageReference Include="Tomlyn" Version="2.10.2" ExcludeAssets="analyzers" />
     <ProjectReference Include="../SourceGenerator/Acacia.SourceGenerator.csproj" />
   </ItemGroup>
   <Target Name="CopyContractAnalyzers" AfterTargets="Build">

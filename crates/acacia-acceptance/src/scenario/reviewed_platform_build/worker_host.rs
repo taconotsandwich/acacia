@@ -4,10 +4,10 @@ use std::{fs, path::Path};
 use std::path::PathBuf;
 
 #[cfg(test)]
-use super::{wasm_bindgen_host::LOCKED_WASM_BINDGEN_VERSION, PlatformBuildCase, WORKER_ROOT_ENV};
+use super::{PlatformBuildCase, WORKER_ROOT_ENV, wasm_bindgen_host::LOCKED_WASM_BINDGEN_VERSION};
 #[cfg(test)]
 use crate::executable_artifact::{
-    executable_identity_token, ExecutableFileIdentity, ExecutableRole,
+    ExecutableFileIdentity, ExecutableRole, executable_identity_token,
 };
 use crate::executable_artifact::{HostedExecutableArtifact, RequiredExecutableArtifact};
 #[cfg(test)]

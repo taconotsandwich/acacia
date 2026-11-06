@@ -1,5 +1,5 @@
 use super::dotnet_command::build_project;
-use super::{workspace_root, CliError};
+use super::{CliError, workspace_root};
 
 /// Build the Acacia IL weaver host tool so the weave target injected into the
 /// game's `Directory.Build.props` has a binary to invoke.

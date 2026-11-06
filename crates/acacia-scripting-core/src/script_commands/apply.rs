@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use glam::Vec2;
 
 #[cfg(feature = "managed")]
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 #[cfg(feature = "managed")]
 use alloc::vec;
 

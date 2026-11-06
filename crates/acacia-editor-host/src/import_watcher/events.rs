@@ -7,9 +7,9 @@ use acacia_import::{
     ImportBatchCompletion, ImportBatchProgress, ImportFailure, ImportOutcome, ProjectImportService,
 };
 
+use super::pending::ImportDependencyIndex;
 #[cfg(test)]
 use super::pending::dependency_owners;
-use super::pending::ImportDependencyIndex;
 
 /// `acacia.toml` as the watcher last read it, with the stamp it was read
 /// under, so a tick tells an unchanged manifest from its metadata alone.

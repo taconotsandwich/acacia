@@ -11,7 +11,7 @@
 //! `CssProperty::id` match. Every group expands here, so the rows read the
 //! names this file imports and a group file imports nothing of its own.
 
-use super::{control, UiGrammar, UiPropertyDescriptor};
+use super::{UiGrammar, UiPropertyDescriptor, control};
 use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;

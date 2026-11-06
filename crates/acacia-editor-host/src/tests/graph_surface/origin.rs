@@ -8,7 +8,7 @@
 //! directly.
 
 use crate::graph_surface::{
-    project_graph_snapshot, reconcile_graph_origin_shift, GraphSurfaceState,
+    GraphSurfaceState, project_graph_snapshot, reconcile_graph_origin_shift,
 };
 use acacia_editor::session::EditorSession;
 

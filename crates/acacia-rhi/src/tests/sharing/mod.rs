@@ -108,7 +108,7 @@ fn a_cloned_send_right_holds_a_reference_of_its_own() {
     const MACH_PORT_RIGHT_SEND: u32 = 0;
     const MACH_PORT_RIGHT_RECEIVE: u32 = 1;
     const MACH_MSG_TYPE_MAKE_SEND: u32 = 20;
-    extern "C" {
+    unsafe extern "C" {
         static mach_task_self_: u32;
         fn mach_port_allocate(task: u32, right: u32, name: *mut u32) -> i32;
         fn mach_port_insert_right(task: u32, name: u32, right: u32, kind: u32) -> i32;

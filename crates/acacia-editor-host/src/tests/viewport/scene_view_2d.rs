@@ -411,7 +411,9 @@ fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {
     };
     let camera = renderer.active_runtime_camera2d().unwrap().0;
     let canvas = renderer.app.world.spawn();
-    let bytes = crate::test_ui_documents::compiled_bytes("<html><body style=\"margin:0;width:100%;height:100%;background-color:#ff0000;\"></body></html>");
+    let bytes = crate::test_ui_documents::compiled_bytes(
+        "<html><body style=\"margin:0;width:100%;height:100%;background-color:#ff0000;\"></body></html>",
+    );
     let document = renderer
         .app
         .world

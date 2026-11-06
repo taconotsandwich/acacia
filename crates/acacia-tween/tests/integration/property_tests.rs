@@ -8,7 +8,7 @@ use acacia_derive::Component;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_tween::pool::TweenValue;
-use acacia_tween::property::{write_interpolated_value, TweenProperty};
+use acacia_tween::property::{TweenProperty, write_interpolated_value};
 use acacia_tween::registry::TweenRegistry;
 use glam::{Quat, Vec3, Vec4};
 

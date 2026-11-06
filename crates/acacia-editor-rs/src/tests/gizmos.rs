@@ -1,4 +1,4 @@
-use crate::{draw_gizmo, json, EditorGizmos, EditorPluginSession, GizmoTarget, GizmoType};
+use crate::{EditorGizmos, EditorPluginSession, GizmoTarget, GizmoType, draw_gizmo, json};
 
 struct Turret;
 
@@ -62,10 +62,12 @@ fn drawers_read_authored_fields_and_discard_only_the_failed_invocation() {
     assert_eq!(shapes[2]["radius"], 1.5);
     assert_eq!(shapes[2]["color"], json!([1.0, 1.0, 1.0, 1.0]));
     assert_eq!(result["errors"].as_array().unwrap().len(), 1);
-    assert!(result["errors"][0]
-        .as_str()
-        .unwrap()
-        .contains("drawer failed"));
+    assert!(
+        result["errors"][0]
+            .as_str()
+            .unwrap()
+            .contains("drawer failed")
+    );
     assert!(EditorGizmos::draw_line([0.0; 3], [1.0; 3], None).is_err());
     assert!(
         std::thread::spawn(|| EditorGizmos::draw_wire_sphere([0.0; 3], 1.0, None).is_err())

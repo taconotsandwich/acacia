@@ -38,7 +38,9 @@ fn each_variant_declares_its_bindings() {
     assert_eq!(bindings(LightingVariant::Lights), [0, 1, 2, 3, 15, 20]);
     assert_eq!(
         bindings(LightingVariant::Unshadowed),
-        [0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 23, 15, 20, 22, 25]
+        [
+            0, 1, 2, 3, 10, 11, 12, 13, 14, 16, 17, 18, 19, 23, 15, 20, 22, 25
+        ]
     );
     assert_eq!(
         bindings(LightingVariant::Shadowed),
@@ -58,9 +60,11 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
         (LightingVariant::ShadowedReflections, 10),
     ] {
         let entries = layout_entries(variant);
-        assert!(entries
-            .iter()
-            .all(|entry| entry.visibility == acacia_gpu::api::ShaderStages::FRAGMENT));
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.visibility == acacia_gpu::api::ShaderStages::FRAGMENT)
+        );
         let images = entries
             .iter()
             .filter(|entry| matches!(entry.ty, acacia_gpu::api::BindingType::Texture { .. }))
@@ -117,7 +121,9 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
                     ..
                 }
             )));
-        println!("LI33 actual LightingLayouts {variant:?}: fragment images={images}, storage={storage}, uniform={uniform}");
+        println!(
+            "LI33 actual LightingLayouts {variant:?}: fragment images={images}, storage={storage}, uniform={uniform}"
+        );
     }
 }
 
@@ -224,13 +230,17 @@ fn lighting_variants_count_the_canonical_lookup_once() {
                 .count(),
             samplers
         );
-        assert!(entries
-            .iter()
-            .all(|entry| entry.visibility == ShaderStages::FRAGMENT));
-        if variant == LightingVariant::Lights {
-            assert!(entries
+        assert!(
+            entries
                 .iter()
-                .all(|entry| entry.binding != 13 && entry.binding != 14));
+                .all(|entry| entry.visibility == ShaderStages::FRAGMENT)
+        );
+        if variant == LightingVariant::Lights {
+            assert!(
+                entries
+                    .iter()
+                    .all(|entry| entry.binding != 13 && entry.binding != 14)
+            );
         }
         if variant.lit_by_environment() {
             assert!(matches!(

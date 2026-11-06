@@ -18,19 +18,19 @@ mod slider;
 pub mod value_edit;
 
 pub use format::{format_canonical, format_display, parse_value};
-pub use progress::{progress_display, ProgressDisplay};
+pub use progress::{ProgressDisplay, progress_display};
 pub use radio::{RadioMember, RadioPress};
 pub use range::normalize;
 pub use scrub::linear_value;
 pub use slider::{
-    fraction_from_pointer, fraction_of_value, step_value, value_at_fraction, value_from_pointer,
-    StepOp,
+    StepOp, fraction_from_pointer, fraction_of_value, step_value, value_at_fraction,
+    value_from_pointer,
 };
 
 mod ruler;
 mod tree;
 pub use ruler::ruler_ticks;
-pub use tree::{tree_drop_target, TreeDropTarget, TreeDropZone};
+pub use tree::{TreeDropTarget, TreeDropZone, tree_drop_target};
 
 mod time_span;
-pub use time_span::{drag_time_span, TimeSpan, TimeSpanDrag};
+pub use time_span::{TimeSpan, TimeSpanDrag, drag_time_span};

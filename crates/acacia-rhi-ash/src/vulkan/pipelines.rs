@@ -1,15 +1,15 @@
 use std::{ffi::CString, sync::Arc};
 
 use acacia_rhi::{
-    validation::{validate_compute_workgroup, validate_pipeline_layouts, ShaderBindingRequirement},
     BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle,
     RenderPipelineDescriptor, RhiError, RhiResult, ShaderStage, ShaderStages,
+    validation::{ShaderBindingRequirement, validate_compute_workgroup, validate_pipeline_layouts},
 };
 use ash::vk;
 
 use super::{
     bindings::shader_stages,
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::{resource_error, shader_error},
     pipeline_validation::{
         prepare_shader_stage, validate_immediate_size, validate_shader_bindings,

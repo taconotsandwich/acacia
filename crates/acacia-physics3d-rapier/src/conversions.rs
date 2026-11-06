@@ -1,7 +1,7 @@
 use glam::{Quat, Vec3};
 
 // rapier3d's math types (`Vector`, `Rotation`, `Pose`) are glam types re-exported
-// through glamx. As of rapier 0.34 that is a different glam major than the
+// through glamx. As of rapier 0.36 that is a different glam major than the
 // engine's workspace glam, so the two `Vec3`/`Quat` types are distinct even
 // though they are bit-for-bit identical. Every boundary crossing is therefore
 // rebuilt component-wise; the copies preserve exact f32 values.

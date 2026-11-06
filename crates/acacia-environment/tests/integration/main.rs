@@ -4,7 +4,7 @@
 //! validated before it reaches for the world, so the rejection cases run without one installed;
 //! the rest install a world, and one runs inside a deferred dispatch to hold
 //! that a script reads back what it queued. The last test holds the domain
-//! FFI contract: the export table names every `#[no_mangle]` item this crate
+//! FFI contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
@@ -12,9 +12,9 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::ffi::{
-    acacia_environment_atmosphere_get, acacia_environment_atmosphere_set,
-    acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set, FfiAtmosphere,
-    FfiSkyCubemap, DOMAIN_FFI_EXPORTS,
+    DOMAIN_FFI_EXPORTS, FfiAtmosphere, FfiSkyCubemap, acacia_environment_atmosphere_get,
+    acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get,
+    acacia_environment_sky_cubemap_set,
 };
 use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
@@ -304,7 +304,7 @@ fn a_deferred_sky_cubemap_write_reads_through_and_flushes() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

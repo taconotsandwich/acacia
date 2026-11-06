@@ -2,8 +2,8 @@ use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::Resource;
 
 use crate::{
-    WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon, WindowDescriptor, WindowId,
-    PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon,
+    WindowDescriptor, WindowId,
 };
 
 /// Commands the engine can issue to the window backend.

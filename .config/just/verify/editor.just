@@ -3,14 +3,14 @@
 [metadata("id=editor.play-child-fixture", "timeout=1200", "host=unix-desktop", "resource=acacia-dev-test-bin")]
 editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
-    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture play-child
+    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures -- fixture play-child
 
 # compiled Play child on a controlled clock
 [group("gpu"), group("gpu-runtime"), group("unix-desktop")]
 [metadata("id=editor.controlled-play-child-fixture", "timeout=1200", "host=unix-desktop")]
 editor-controlled-play-child-fixture:
     rm -f target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child
-    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev -- fixture controlled-play-child
+    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures -- fixture controlled-play-child
 
 # Project Rust script build, rebuild, and selection
 [group("fast"), group("unix-desktop")]

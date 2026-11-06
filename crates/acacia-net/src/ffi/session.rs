@@ -6,13 +6,13 @@ use super::common::{
     map_net_error, status_invalid, status_ok, with_net, write_out, write_out_slice,
 };
 use super::{
-    net_status, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState,
-    FfiSessionStatus,
+    FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+    net_status,
 };
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
 /// On success the same world session can be restarted immediately.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_stop() -> u32 {
     match with_net(|net| {
         net.stop_and_wait(std::time::Duration::from_secs(1))
@@ -32,7 +32,7 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 /// exclusively writable for one status record for this call. It is out-only:
 /// its prior contents are not read or dropped, so the storage may be
 /// uninitialized. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionStatus) -> u32 {
     if out_status.is_null() {
         return status_invalid("out_status is null");
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
 /// writable for one stats record for this call. It is out-only: its prior
 /// contents are not read or dropped, so the storage may be uninitialized. The
 /// pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_session_stats(out_stats: *mut FfiNetStats) -> u32 {
     if out_stats.is_null() {
         return status_invalid("out_stats is null");
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_net_session_stats(out_stats: *mut FfiNetStats) -
 /// and exclusively writable for one identity record for this call. It is
 /// out-only: its prior contents are not read or dropped, so the storage may be
 /// uninitialized. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
     conn: u64,
     out_identity: *mut FfiAuthenticatedIdentity,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
 }
 
 /// Close a connection. `NetEvent::Disconnected` follows.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
     match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
         Ok(()) => status_ok(),
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 /// out-only and may be uninitialized. A null buffer, or a non-null buffer whose
 /// capacity is smaller than the returned connection count, is not accessed.
 /// Neither pointer is retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_connections(
     buf: *mut u64,
     buf_capacity: i32,
@@ -224,7 +224,7 @@ pub unsafe extern "C" fn acacia_net_connections(
 /// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
 /// one `u64` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
     if out_conn.is_null() {
         return status_invalid("out_conn is null");

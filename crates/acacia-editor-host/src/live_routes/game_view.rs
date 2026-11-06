@@ -5,8 +5,8 @@ use crate::{
 };
 use acacia_editor::{presentation::play::play_session_state_label, session::EditorSession};
 use acacia_editor_protocol::{
-    routes::{ApplicationRoute, PlayAction},
     EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{ApplicationRoute, PlayAction},
 };
 
 pub fn game_view_play(

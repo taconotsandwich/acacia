@@ -16,10 +16,10 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
-use crate::zone::{in_view, BloomOverride};
+use crate::zone::{BloomOverride, in_view};
 use gpu::{
-    combine_bind_group, linear_sampler, texture_params_bind_group, BloomPipelines,
-    BloomShaderPackages,
+    BloomPipelines, BloomShaderPackages, combine_bind_group, linear_sampler,
+    texture_params_bind_group,
 };
 
 mod gpu;

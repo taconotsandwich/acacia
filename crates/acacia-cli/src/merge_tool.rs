@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_node::{three_way_merge, MergeResult};
+use acacia_node::{MergeResult, three_way_merge};
 
 use crate::error::CliError;
 

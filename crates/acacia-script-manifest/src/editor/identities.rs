@@ -1,8 +1,8 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
 use super::{
-    levels::LevelledDeclaration, ComponentEditorDeclaration, DeclarationError,
-    FieldDrawerDeclaration, ManagedEditorDeclarations, ShortcutChord, ShortcutDeclaration,
+    ComponentEditorDeclaration, DeclarationError, FieldDrawerDeclaration,
+    ManagedEditorDeclarations, ShortcutChord, ShortcutDeclaration, levels::LevelledDeclaration,
 };
 
 /// Reject a name two documents declare. With `levelled`, component editor and

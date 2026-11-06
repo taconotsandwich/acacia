@@ -36,9 +36,9 @@ impl DirectionalCone {
             || !(0.0..=1.0).contains(&cone.outer_gain)
         {
             return Err(crate::AudioError::InvalidParameter {
-            name: "cone",
-            reason: "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1",
-        });
+                name: "cone",
+                reason: "requires a finite nonzero forward, 0 <= inner <= outer <= 360 degrees and gain in 0..=1",
+            });
         }
         Ok(())
     }
@@ -68,9 +68,5 @@ impl DirectionalCone {
 }
 
 fn finite(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        fallback
-    }
+    if value.is_finite() { value } else { fallback }
 }

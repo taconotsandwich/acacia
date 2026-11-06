@@ -24,7 +24,7 @@ use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{ChangeReader, Component, Phase, World};
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 use crate::core::channel::ChannelKind;
 use crate::core::plugin::{NetPlugin, SenderHandle};

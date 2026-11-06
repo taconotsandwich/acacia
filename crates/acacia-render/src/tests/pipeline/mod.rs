@@ -201,8 +201,8 @@ fn insert_feature_at_position() {
 
 #[test]
 fn build_graph_calls_active_features() {
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     let counter = Arc::new(AtomicU32::new(0));
 
@@ -232,8 +232,8 @@ fn build_graph_calls_active_features() {
 
 #[test]
 fn build_graph_skips_disabled_features() {
-    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     let counter = Arc::new(AtomicU32::new(0));
 

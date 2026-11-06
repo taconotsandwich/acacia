@@ -64,12 +64,16 @@ fn editor_only_names_an_editor_directory_anywhere_on_the_path() {
         .with_subasset("mesh/Main")
         .unwrap();
     assert!(subasset.is_editor_only());
-    assert!(AssetKey::package("pixel-fx", "Editor/panel.html")
-        .unwrap()
-        .is_editor_only());
-    assert!(!AssetKey::package("editor", "effects/bloom.wgsl")
-        .unwrap()
-        .is_editor_only());
+    assert!(
+        AssetKey::package("pixel-fx", "Editor/panel.html")
+            .unwrap()
+            .is_editor_only()
+    );
+    assert!(
+        !AssetKey::package("editor", "effects/bloom.wgsl")
+            .unwrap()
+            .is_editor_only()
+    );
 }
 
 #[test]

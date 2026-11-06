@@ -208,10 +208,12 @@ fn capture_camera_frames(two_dimensional: bool) {
     assert!(observed_frame("red_frame") > 0);
     assert!(observed_frame("green_frame") > observed_frame("red_frame"));
     assert!(observed_frame("gameplay_updates") > 0);
-    assert!(result
-        .observations
-        .iter()
-        .any(|entry| { entry.name == "capture_teardown_completed" && entry.value == true }));
+    assert!(
+        result
+            .observations
+            .iter()
+            .any(|entry| { entry.name == "capture_teardown_completed" && entry.value == true })
+    );
 
     let mut captures = Vec::new();
     for (name, channel) in [("red.actual.png", 0), ("green.actual.png", 1)] {

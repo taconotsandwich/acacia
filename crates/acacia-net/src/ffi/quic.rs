@@ -10,7 +10,7 @@ use super::common::{
 use super::{FfiByteSlice, FfiJoinTicketValidator};
 
 macro_rules! socket_addr_from_ffi {
-    ($ptr:expr, $len:expr) => {{
+    ($ptr:expr_2021, $len:expr_2021) => {{
         let len = match socket_addr_arg_len($ptr, $len) {
             Ok(len) => len,
             Err(code) => return code,
@@ -27,7 +27,7 @@ macro_rules! socket_addr_from_ffi {
 }
 
 macro_rules! bounded_bytes_from_ffi {
-    ($ptr:expr, $len:expr, $max_len:expr, $label:expr) => {{
+    ($ptr:expr_2021, $len:expr_2021, $max_len:expr_2021, $label:expr_2021) => {{
         let len = match bounded_arg_len($ptr, $len, $max_len, $label) {
             Ok(len) => len,
             Err(code) => return code,
@@ -37,7 +37,7 @@ macro_rules! bounded_bytes_from_ffi {
 }
 
 macro_rules! certificate_chain_from_ffi {
-    ($certificates:expr, $certificate_count:expr) => {{
+    ($certificates:expr_2021, $certificate_count:expr_2021) => {{
         if $certificates.is_null() || $certificate_count <= 0 {
             return status_invalid("certificate chain pointer/count is invalid");
         }
@@ -61,16 +61,16 @@ macro_rules! certificate_chain_from_ffi {
 
 macro_rules! start_quic_authority_from_ffi {
     (
-        $host:expr,
-        $addr_ptr:expr,
-        $addr_len:expr,
-        $certificates:expr,
-        $certificate_count:expr,
-        $private_key_ptr:expr,
-        $private_key_len:expr,
-        $validator:expr,
-        $validator_context:expr,
-        $out_validator_lease:expr
+        $host:expr_2021,
+        $addr_ptr:expr_2021,
+        $addr_len:expr_2021,
+        $certificates:expr_2021,
+        $certificate_count:expr_2021,
+        $private_key_ptr:expr_2021,
+        $private_key_len:expr_2021,
+        $validator:expr_2021,
+        $validator_context:expr_2021,
+        $out_validator_lease:expr_2021
     ) => {{
         if $out_validator_lease.is_null() {
             return status_invalid("out_validator_lease is null");
@@ -137,7 +137,7 @@ pub use client::{
 /// remain live for every native invocation until the returned validator lease
 /// is revoked after network stop.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -204,7 +204,7 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
 /// remain live for every native invocation until the returned validator lease
 /// is revoked after network stop.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
     addr_ptr: *const u8,
     addr_len: i32,
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
 /// writable for its declared capacity for this call. The byte buffers are
 /// out-only and may be uninitialized. No output pointer is retained.
 #[cfg(feature = "quic")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     server_name_ptr: *const u8,
     server_name_len: i32,

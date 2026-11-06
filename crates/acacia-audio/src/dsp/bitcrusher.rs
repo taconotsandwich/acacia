@@ -1,5 +1,5 @@
 use super::{
-    clamp_param, defaults, input_samples, DspEffect, DspEffectKind, DspParam, MAX_CHANNELS,
+    DspEffect, DspEffectKind, DspParam, MAX_CHANNELS, clamp_param, defaults, input_samples,
 };
 
 pub struct Bitcrusher {

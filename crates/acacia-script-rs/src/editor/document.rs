@@ -1,17 +1,17 @@
 use super::{
-    EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor,
-    EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook,
-    EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut,
-    EditorTool, EditorWindow, EditorWindowInstances, EDITOR_DECLARATIONS,
+    EDITOR_DECLARATIONS, EditorAssetAction, EditorAssetPreviewProvider, EditorCommand,
+    EditorComponentEditor, EditorComponentType, EditorDeclaration, EditorDeclarationKind,
+    EditorGizmoDrawer, EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay,
+    EditorSettingsPage, EditorShortcut, EditorTool, EditorWindow, EditorWindowInstances,
 };
 
 use acacia_script_manifest::editor::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,
-    ComponentEditorDeclaration, ComponentTypeDeclaration, DeclarationLevel, EditorHookDeclaration,
-    EditorOverlayDeclaration, EditorSettingsPageDeclaration, EditorToolDeclaration,
-    EditorWindowDeclaration, GizmoDrawerDeclaration, ManagedEditorDeclarations,
-    ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
-    EDITOR_HOOK_KINDS,
+    ComponentEditorDeclaration, ComponentTypeDeclaration, DeclarationLevel, EDITOR_HOOK_KINDS,
+    EditorHookDeclaration, EditorOverlayDeclaration, EditorSettingsPageDeclaration,
+    EditorToolDeclaration, EditorWindowDeclaration, GizmoDrawerDeclaration,
+    ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
+    NodeCreationDeclaration, ShortcutDeclaration,
 };
 use alloc::borrow::Cow;
 

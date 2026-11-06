@@ -16,7 +16,7 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
-use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
+use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
 use acacia_render::{
     CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderPipeline, RenderTargetSettings,
     ScreenSize,
@@ -24,7 +24,7 @@ use acacia_render::{
 use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{build_shader_library, CrateRegistry, ShaderBackend};
+use acacia_shader_aot::{CrateRegistry, ShaderBackend, build_shader_library};
 use acacia_tilemap::TilemapRenderPlugin;
 use glam::{Quat, Vec2, Vec3};
 
@@ -140,10 +140,11 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin);
     // A temporal resolve would add a pass no case times.
-    assert!(app
-        .world
-        .resource_mut::<RenderPipeline>()
-        .remove_feature("acacia::temporal_aa"));
+    assert!(
+        app.world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa")
+    );
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
@@ -436,10 +437,11 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
 }
 
 pub(crate) fn set_subsurface(app: &mut App, enabled: bool) {
-    assert!(app
-        .world
-        .resource_mut::<RenderPipeline>()
-        .set_feature_enabled("acacia::subsurface", enabled));
+    assert!(
+        app.world
+            .resource_mut::<RenderPipeline>()
+            .set_feature_enabled("acacia::subsurface", enabled)
+    );
 }
 
 /// Time the app's GPU passes from its next frame on.

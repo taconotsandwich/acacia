@@ -8,10 +8,10 @@ use ash::vk;
 use super::{
     device_setup::select_queue_family,
     features::{
-        dynamic_rendering_available, graphics_features, has_extension,
-        separate_depth_stencil_layouts_available, FeatureFacts,
+        FeatureFacts, dynamic_rendering_available, graphics_features, has_extension,
+        separate_depth_stencil_layouts_available,
     },
-    formats::{probe_format_capabilities, required_compression_feature, FormatProbeOptions},
+    formats::{FormatProbeOptions, probe_format_capabilities, required_compression_feature},
     instance::{VulkanError, VulkanInstance},
     limits::{graphics_limits, timestamp_period_picoseconds},
 };

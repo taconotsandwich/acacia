@@ -3,7 +3,7 @@
 
 use glam::Vec2;
 
-use super::mesh::{mitre, outer_normal, FlatOutline, ShapeVertex};
+use super::mesh::{FlatOutline, ShapeVertex, mitre, outer_normal};
 
 /// Triangulates the closed outline inset by `offset` world units (negative
 /// grows it). The uv of a vertex is its position times `pixels_per_unit`.

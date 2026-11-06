@@ -1,6 +1,6 @@
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind, WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton,
+    WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
 };
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};

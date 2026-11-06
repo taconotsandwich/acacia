@@ -1,13 +1,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use super::*;
 use crate::clip::VideoMetadata;
+use crate::decode::FramePayload;
 use crate::decode::av1::Av1Backend;
 use crate::decode::limits;
 use crate::decode::registry::{BackendRegistry, DecodeOptions, DecodeRequest};
-use crate::decode::FramePayload;
 use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::{FileSource, VideoSource};
 use crate::test_allocation::largest_allocation_during;
@@ -181,7 +181,7 @@ fn decode_to_end(
             return DecodeOutcome::Failed {
                 frames: Vec::new(),
                 error,
-            }
+            };
         }
     };
     let mut frames = Vec::new();

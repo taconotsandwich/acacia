@@ -8,9 +8,9 @@ use acacia_scripting_core::ScriptMutationBatch;
 use crate::core::net::ConnectionId;
 
 use super::super::bridge::{
-    ReplicationBridgeRole, ReplicationBridgeSession, MAX_REPLICATION_BRIDGE_PEERS,
+    MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeRole, ReplicationBridgeSession,
 };
-use super::super::entity::{NetworkEntityRegistry, MAX_ACTIVE_NETWORK_ENTITIES};
+use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityRegistry};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
 #[cfg(feature = "native-script-replication")]
@@ -19,13 +19,13 @@ use super::current::{collect_current_scripts, collect_dirty_scripts};
 use super::emission::emit_peer;
 use super::errors::EcsIrServerError;
 use super::membership::{
-    desired_peer_membership, peer_interest_source, ServerEmitWork, ServerMembershipCache,
+    ServerEmitWork, ServerMembershipCache, desired_peer_membership, peer_interest_source,
 };
 use super::references::ServerReferenceIdentities;
 use super::report::{
+    EcsIrServerEmission, EcsIrServerPeerFailure, PeerEmission, PeerEmissionErrorDisposition,
     global_bridge_backpressure, peer_emission_error_disposition, projected_replacement_count,
-    rotate_ready_peers, EcsIrServerEmission, EcsIrServerPeerFailure, PeerEmission,
-    PeerEmissionErrorDisposition,
+    rotate_ready_peers,
 };
 use super::{
     MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS,

@@ -2,8 +2,8 @@ use super::*;
 use acacia_binary::Value;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::NodeComponent;
+use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_render::Renderer2DId;
 
 fn renderer_asset() -> AssetId {

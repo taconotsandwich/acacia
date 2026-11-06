@@ -1,4 +1,4 @@
-use super::common::{write_mesh_filter, FfiMeshFilter};
+use super::common::{FfiMeshFilter, write_mesh_filter};
 use acacia_render3d::MeshFilter3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiMeshFilter`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_filter_get(
     entity: FfiEntity,
     out: *mut FfiMeshFilter,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_mesh_filter_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiMeshFilter`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_filter_set(
     entity: FfiEntity,
     data: *const FfiMeshFilter,

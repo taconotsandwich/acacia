@@ -291,11 +291,7 @@ fn format_toml_value(value: &acacia_binary::Value) -> String {
         acacia_binary::Value::Integer(i) => i.to_string(),
         acacia_binary::Value::Float(f) => {
             let s = f.to_string();
-            if s.contains('.') {
-                s
-            } else {
-                format!("{s}.0")
-            }
+            if s.contains('.') { s } else { format!("{s}.0") }
         }
         acacia_binary::Value::Boolean(b) => b.to_string(),
         other => toml::to_string(other).unwrap_or_else(|_| format!("{:?}", other)),

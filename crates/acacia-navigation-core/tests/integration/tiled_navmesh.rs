@@ -10,7 +10,7 @@ use acacia_navigation_core::bvh::NavBvh;
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::tiled::{
-    read_tile, write_tile, NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
+    NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D, read_tile, write_tile,
 };
 use glam::Vec3;
 

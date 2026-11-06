@@ -166,9 +166,11 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     assert_eq!(resolved[0].role, ReferenceRole::Fixed);
     assert_eq!(resolved[1].field_id, 2);
     assert_eq!(resolved[1].role, ReferenceRole::DynamicValue);
-    assert!(resolved
-        .iter()
-        .all(|record| record.flags == RESOLVED_REFERENCE_FLAG_NULL));
+    assert!(
+        resolved
+            .iter()
+            .all(|record| record.flags == RESOLVED_REFERENCE_FLAG_NULL)
+    );
     assert_eq!(&script.bytes()[368..376], &[0; 8]);
     assert_eq!(&script.bytes()[376..384], &[0; 8]);
     assert_eq!(&script.bytes()[384..388], &(-1i32).to_le_bytes());
@@ -201,9 +203,11 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
             "metadata-only dynamic field",
         )
         .unwrap();
-    assert!(metadata_dynamic
-        .iter()
-        .all(|field| (field.data_offset, field.data_length) == (0, 0)));
+    assert!(
+        metadata_dynamic
+            .iter()
+            .all(|field| (field.data_offset, field.data_length) == (0, 0))
+    );
     assert_eq!(&metadata.bytes()[368..380], b"Packet.TestA");
 
     let unchanged = exchange(fetch_packet(

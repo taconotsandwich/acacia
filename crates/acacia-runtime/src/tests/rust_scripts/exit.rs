@@ -1,7 +1,7 @@
 use acacia_app::{AppExit, MinimalPlugins};
-use acacia_script_rs::{script, ScriptCtx, Update};
-use acacia_scripting_core::field_tlv::AuthoredValue;
+use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_scripting_core::PendingScriptFields;
+use acacia_scripting_core::field_tlv::AuthoredValue;
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 

@@ -1,6 +1,6 @@
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_lifecycle::{
-    ManagedLifecycleAccessMode, ManagedLifecycleRegistry, MANAGED_SCRIPT_STATE_DOMAIN,
+    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleAccessMode, ManagedLifecycleRegistry,
 };
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};

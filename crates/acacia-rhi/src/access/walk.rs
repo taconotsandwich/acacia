@@ -1,8 +1,8 @@
 use crate::{CommandPacket, FrameOperation, OrderedSubmission, RhiResult};
 
 use super::{
-    compute::collect_compute_accesses, render::collect_render_accesses,
-    transfer::collect_transfer_accesses, AccessPlan, SubmissionCatalog,
+    AccessPlan, SubmissionCatalog, compute::collect_compute_accesses,
+    render::collect_render_accesses, transfer::collect_transfer_accesses,
 };
 
 pub fn collect_access_plan(

@@ -213,15 +213,19 @@ fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
     };
 
     assert_eq!(status, StatusCode::InvalidHandle);
-    assert!(fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(target, ScriptTypeId(TYPE_A))
-        .is_none());
-    assert!(fixture
-        .world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .get(target, ScriptTypeId(TYPE_A))
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
     assert_eq!(
         fixture
             .world
@@ -270,15 +274,19 @@ fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
     };
 
     assert_eq!(status, StatusCode::InvalidHandle);
-    assert!(fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(target, ScriptTypeId(TYPE_A))
-        .is_none());
-    assert!(fixture
-        .world
-        .resource::<crate::systems::ScriptDispatchIndex>()
-        .is_empty());
+    assert!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .get(target, ScriptTypeId(TYPE_A))
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<crate::systems::ScriptDispatchIndex>()
+            .is_empty()
+    );
     let table = fixture
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)

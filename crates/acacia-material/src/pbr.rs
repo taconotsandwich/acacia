@@ -16,7 +16,7 @@ use acacia_render::RenderTargetSettings;
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material,
     MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings, MaterialTextureSources,
-    PbrTextureSources, TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
+    PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources, TextureSampler,
 };
 
 mod bind_group;
@@ -428,7 +428,9 @@ impl PbrMaterial {
             }
         }
         if collapsed {
-            tracing::warn!("PBR texture samplers differ within shared bindings; using the first bound slot in each group");
+            tracing::warn!(
+                "PBR texture samplers differ within shared bindings; using the first bound slot in each group"
+            );
         }
     }
 }

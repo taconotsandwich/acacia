@@ -151,11 +151,13 @@ fn section_layouts_become_the_guis_of_the_sections_in_order() {
     assert_eq!(parsed[0].default_fields.as_deref(), Some("before"));
     assert!(section_guis(&sections[..1], Vec::new()).is_err());
     assert!(section_guis(&sections[..1], vec![layout("other".into(), None, None)]).is_err());
-    assert!(section_guis(
-        &sections[..1],
-        vec![layout(sections[0].id(), None, Some("beside"))]
-    )
-    .is_err());
+    assert!(
+        section_guis(
+            &sections[..1],
+            vec![layout(sections[0].id(), None, Some("beside"))]
+        )
+        .is_err()
+    );
 }
 
 #[test]

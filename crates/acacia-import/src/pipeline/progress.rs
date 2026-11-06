@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_asset::{ImportProgressSink, ImportProgressUpdate, Sha256Digest};
 use acacia_core::AssetId;

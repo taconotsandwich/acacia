@@ -5,8 +5,8 @@ use acacia_validation::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    evidence::AutomatedScenarioEvidenceRecord, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, ScenarioOutcome,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl, ScenarioOutcome,
+    evidence::AutomatedScenarioEvidenceRecord,
 };
 
 use super::{
@@ -16,9 +16,9 @@ use super::{
     fixture::{WireArtifact, WireFixture},
     observation::{WireRawObservation, WireValidatedObservation},
     scalar::{
-        canonical_relative_path, usize_u64, WireAdapter, WireAutomationMode, WireCapability,
-        WireDeclaredClock, WireDeclaredRandomness, WireDuration, WireEnvironment,
-        WirePlatformTarget, WireReviewStatus, WireScalarError, WireTarget,
+        WireAdapter, WireAutomationMode, WireCapability, WireDeclaredClock, WireDeclaredRandomness,
+        WireDuration, WireEnvironment, WirePlatformTarget, WireReviewStatus, WireScalarError,
+        WireTarget, canonical_relative_path, usize_u64,
     },
 };
 

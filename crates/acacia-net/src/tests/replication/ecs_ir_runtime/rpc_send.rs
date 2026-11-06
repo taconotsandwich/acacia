@@ -1,11 +1,11 @@
 use super::rpc::{pair, target};
 use super::*;
 use crate::ffi::{net_status, send_script_rpc_test};
-use crate::rpc::{script_commands::ScriptRpcRequest, ScriptRpcError, ScriptRpcInbox};
+use crate::rpc::{ScriptRpcError, ScriptRpcInbox, script_commands::ScriptRpcRequest};
 use acacia_scripting_core::{
-    script_commands::{flush_core_commands, DeferredWorldScope},
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
     StatusCode,
+    script_commands::{DeferredWorldScope, flush_core_commands},
 };
 
 fn fixture() -> (App, acacia_core::Entity, u64) {

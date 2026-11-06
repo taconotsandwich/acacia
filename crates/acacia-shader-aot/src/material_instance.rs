@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use acacia_core::AssetId;
 use acacia_material::{
-    MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
-    MaterialPropertyValue, MaterialShader, MATERIAL_INSTANCE_SCHEMA,
+    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor,
+    MaterialInstanceTexture, MaterialProperty, MaterialPropertyValue, MaterialShader,
 };
 use sha2::{Digest, Sha256};
 
@@ -203,7 +203,7 @@ fn vector_value<const N: usize>(
             return Err(format!(
                 "material property '{name}' requires {N} vector elements, found {}",
                 values.len()
-            ))
+            ));
         }
         Some(_) => return Err(type_error(name, &format!("a {N}-element numeric vector"))),
     };

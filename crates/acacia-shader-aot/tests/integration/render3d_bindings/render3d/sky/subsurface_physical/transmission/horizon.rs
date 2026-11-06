@@ -3,7 +3,7 @@ use glam::{DVec3, Vec2, Vec3};
 
 use super::area_reference::Emitter;
 use super::case::{Case, Light, State};
-use super::{reference, render, Frame, Probe, RawProbe};
+use super::{Frame, Probe, RawProbe, reference, render};
 
 fn point(frame: &Frame, x: usize, y: usize, at: usize) -> DVec3 {
     DVec3::new(
@@ -72,8 +72,11 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 for x in 12..20 {
                     for r in (4..16).chain(20..34) {
                         for frame in [&unity, &off, &back] {
-                            assert_eq!(frame.record(x, y, r), unity_off.record(x, y, r),
-                            "Tint/IOR controls retain actual geometry, irradiance, camera and profile header");
+                            assert_eq!(
+                                frame.record(x, y, r),
+                                unity_off.record(x, y, r),
+                                "Tint/IOR controls retain actual geometry, irradiance, camera and profile header"
+                            );
                         }
                     }
                     let p = point(&back, x, y, 22);
@@ -110,15 +113,19 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                             + (unity.bound(x, y, c) + unity_off.bound(x, y, c)) * mean * exit
                             + numerical
                             + 4.0 * gamma * predicted.abs();
-                        assert!((measured - predicted).abs() <= uncertainty,
-                        "{light:?} offset{offset} pixel{x},{y} c{c}:measured{measured},expected{predicted},budget{uncertainty}");
+                        assert!(
+                            (measured - predicted).abs() <= uncertainty,
+                            "{light:?} offset{offset} pixel{x},{y} c{c}:measured{measured},expected{predicted},budget{uncertainty}"
+                        );
                         observed[c] += measured;
                         expected[c] += predicted;
                         budget[c] += uncertainty;
                     }
                 }
             }
-            eprintln!("thin finite {light:?} offset{offset}:4frames,64 witnesses,min_support{min_support},reference_change{reference_change},RGB{observed:?},expected{expected:?},budget{budget:?}");
+            eprintln!(
+                "thin finite {light:?} offset{offset}:4frames,64 witnesses,min_support{min_support},reference_change{reference_change},RGB{observed:?},expected{expected:?},budget{budget:?}"
+            );
             for c in 0..3 {
                 assert!(
                     expected[c] > 20.0 * budget[c],

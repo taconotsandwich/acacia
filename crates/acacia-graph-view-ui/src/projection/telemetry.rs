@@ -1,4 +1,4 @@
-use super::{style, ProjectedRecord};
+use super::{ProjectedRecord, style};
 use acacia_graph_view::{
     GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewState,
 };

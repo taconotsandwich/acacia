@@ -18,8 +18,8 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::ScriptTypeId;
+use acacia_scripting_core::time::TimeResource;
 
 use super::{run_native_fixed_update, run_native_late_update, run_native_update};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};

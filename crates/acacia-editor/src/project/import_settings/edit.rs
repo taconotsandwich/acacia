@@ -10,7 +10,7 @@ use super::super::paths::{
     source_path_from_registry_path,
 };
 use super::super::{
-    asset_entries_from_import_transaction, AssetFilesystemOperation, EditorProjectError,
+    AssetFilesystemOperation, EditorProjectError, asset_entries_from_import_transaction,
 };
 use super::binding::resolve_binding;
 use super::value::{parse_editor_value, parse_json_pointer, setting_type_at_pointer};

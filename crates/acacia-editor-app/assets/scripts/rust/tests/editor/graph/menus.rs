@@ -128,23 +128,26 @@ fn graph_edit_menu_retains_its_target_and_routes_duplicate_to_the_graph() {
             .len(),
         3
     );
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "undo", false));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "undo", false)
+    );
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
     let point = node_point(&app, entity);
     click_at(&mut app, point);
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "copy", false));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "copy", false)
+    );
     run_until_idle(&mut app);
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "paste", false));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "paste", false)
+    );
     run_until_idle(&mut app);
     assert_eq!(
         thread
@@ -170,10 +173,12 @@ fn graph_context_commands_use_the_captured_node_and_reject_a_changed_revision() 
     let point = node_point(&app, entity);
     open_context(&mut app, point);
     context_command(&mut app, entity, "copy");
-    assert!(thread
-        .handle()
-        .with_session(|session| session.has_graph_clipboard())
-        .unwrap());
+    assert!(
+        thread
+            .handle()
+            .with_session(|session| session.has_graph_clipboard())
+            .unwrap()
+    );
     assert_eq!(std::fs::read(&source).unwrap(), before);
     open_context(&mut app, point);
     context_command(&mut app, entity, "duplicate");

@@ -1,11 +1,11 @@
 use acacia_ecs::World;
 use acacia_gpu::{
+    BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
     api::{
         CommandBuffer, CommandEncoderDescriptor, ComputePassDescriptor, LoadOp, Operations,
         RenderPassColorAttachment, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
         TextureView, TextureViewDescriptor, TextureViewDimension,
     },
-    BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
 };
 use smallvec::SmallVec;
 
@@ -297,8 +297,11 @@ fn record_render_pass(
     let multiview_mask =
         multiview.and_then(|config| std::num::NonZeroU32::new((1_u32 << config.layer_count) - 1));
     debug_assert!(multiview_mask.is_none() || resources.gpu.supports_multiview());
-    debug_assert!(multiview
-        .is_none_or(|config| { config.layer_count <= resources.gpu.max_multiview_view_count() }));
+    debug_assert!(
+        multiview.is_none_or(|config| {
+            config.layer_count <= resources.gpu.max_multiview_view_count()
+        })
+    );
 
     let mut depth_views: SmallVec<[TextureView; 1]> = SmallVec::new();
     let depth_plan = pass_desc.depth_output.and_then(|resource_id| {

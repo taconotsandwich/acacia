@@ -11,9 +11,9 @@ use acacia_loader::AssetServer;
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBuilder3D};
 use glam::Affine3A;
 
-use super::collision::merge::{build_chunk, ChunkMesh};
+use super::collision::merge::{ChunkMesh, build_chunk};
 use super::tilemap::Tilemap3D;
-use super::tileset::{loaded_tileset, TileCollision3D, TileDef3D, TileNavigationSource};
+use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource, loaded_tileset};
 
 /// What a tile with `navigation = "mesh"` bakes: its render meshes, the way
 /// collision takes them for `TileCollision3D::Mesh(None)`.

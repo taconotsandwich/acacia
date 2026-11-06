@@ -1,5 +1,5 @@
 use super::EditorProjectError;
-use acacia_project::classification::{renamed_tag, tag_reference_changes, FileChange};
+use acacia_project::classification::{FileChange, renamed_tag, tag_reference_changes};
 use std::path::Path;
 
 pub(super) fn prepare_tag_edit(

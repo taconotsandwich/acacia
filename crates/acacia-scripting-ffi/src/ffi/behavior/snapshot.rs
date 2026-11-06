@@ -96,7 +96,7 @@ fn capture_snapshot(
 /// # Safety
 ///
 /// `out_len` must point to a writable `i32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_snapshot_len(
     entity: FfiEntity,
     script_type_id: u64,
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_len(
 ///
 /// `buffer` must point to at least `buffer_len` writable bytes. `out_written`
 /// must point to a writable `i32`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     entity: FfiEntity,
     script_type_id: u64,

@@ -6,7 +6,7 @@ use crate::core::net::{ConnectionId, NetEvent, SessionRole, SessionState};
 use crate::core::transport::{EndpointMode, TransportContext, TransportError, TransportEvent};
 
 use super::super::budgets::release_bytes;
-use super::super::{NetCommand, NetDriver, CANCELLED_CONNECT_TTL};
+use super::super::{CANCELLED_CONNECT_TTL, NetCommand, NetDriver};
 
 impl NetDriver {
     /// One pump tick. Returns `false` when the driver should exit.

@@ -1,7 +1,7 @@
 use super::*;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 struct ThreadBound {
     thread: std::thread::ThreadId,

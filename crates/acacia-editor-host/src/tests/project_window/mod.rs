@@ -4,7 +4,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use acacia_editor::recent::{LauncherProjectAction, LauncherService, RecentProjectEntry};
-use acacia_editor_protocol::{routes::api, EditorHostValue};
+use acacia_editor_protocol::{EditorHostValue, routes::api};
 
 use super::*;
 

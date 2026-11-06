@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use super::{assert_pixel, configured_world, gallery, render_prepared, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_render::feature::RenderFeature;
@@ -180,12 +180,14 @@ fn a_texture_source_paints_the_pixels_an_uploaded_frame_does() {
                 });
             },
         );
-        assert!(world
-            .resource::<Exchanged>()
-            .refusals
-            .lock()
-            .unwrap()
-            .is_empty());
+        assert!(
+            world
+                .resource::<Exchanged>()
+                .refusals
+                .lock()
+                .unwrap()
+                .is_empty()
+        );
         let sampled = draw(&gpu, &world, feature.as_ref());
         assert_eq!(sampled, uploaded, "a {format:?} texture source");
     }

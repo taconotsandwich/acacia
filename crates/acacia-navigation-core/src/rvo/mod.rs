@@ -18,7 +18,7 @@ use hashbrown::HashMap;
 
 use kdtree::KdTree2D;
 use linear_program::{solve_lp_2d, solve_lp_3d_fallback};
-use orca::{compute_agent_orca_plane, compute_obstacle_orca_plane, AgentKinematics, OrcaPlane};
+use orca::{AgentKinematics, OrcaPlane, compute_agent_orca_plane, compute_obstacle_orca_plane};
 
 pub use registry::RvoAgentRegistry;
 
@@ -433,11 +433,7 @@ fn priority_share(priority_self: u8, priority_other: u8) -> f32 {
     let s = priority_self as f32;
     let o = priority_other as f32;
     let total = s + o;
-    if total <= 0.0 {
-        0.5
-    } else {
-        o / total
-    }
+    if total <= 0.0 { 0.5 } else { o / total }
 }
 
 #[cfg(test)]

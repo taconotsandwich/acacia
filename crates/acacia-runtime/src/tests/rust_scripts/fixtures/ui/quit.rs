@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_app::AppExit;
-use acacia_script_rs::{script, OnApplicationQuit, ScriptCtx, Update};
+use acacia_script_rs::{OnApplicationQuit, ScriptCtx, Update, script};
 
 static QUIT_COUNT: AtomicUsize = AtomicUsize::new(0);
 

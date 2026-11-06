@@ -27,7 +27,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_shader::{preprocess, InMemorySourceProvider, ShaderVariantSet};
+use acacia_shader::{InMemorySourceProvider, ShaderVariantSet, preprocess};
 
 /// Embedded (minified) source text for one canonical shader path.
 macro_rules! embedded {

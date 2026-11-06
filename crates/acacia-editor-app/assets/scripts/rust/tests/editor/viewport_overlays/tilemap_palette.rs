@@ -8,9 +8,9 @@ use acacia_editor_host::{
     render_coordinator::VisibleRenderers,
     viewport_contract::ViewportRenderer,
 };
-use acacia_editor_protocol::{routes::api, EditorHostRequest};
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use serde_json::{json, Value};
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
 
 const PALETTE: &str = "acacia.tilemap3d.palette";
@@ -71,9 +71,11 @@ fn palette_editor() -> (
     );
     assert!(response.is_success(), "{response:?}");
     session.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
-    assert!(session
-        .new_world(Some("assets/palette.acacia".into()))
-        .is_success());
+    assert!(
+        session
+            .new_world(Some("assets/palette.acacia".into()))
+            .is_success()
+    );
     let (result, node) =
         session.create_node_with_preset("Tiles", &["Tilemap3D"], NodeDimension::D3);
     assert!(result.is_success(), "{result:?}");
@@ -134,11 +136,13 @@ fn palette_editor() -> (
         })
         .unwrap()
         .unwrap();
-    assert!(thread
-        .handle()
-        .command(|session| session.activate_tool(TOOL))
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.activate_tool(TOOL))
+            .unwrap()
+            .is_success()
+    );
     thread
         .handle()
         .with_services(|services| {
@@ -161,10 +165,12 @@ fn palette_editor() -> (
     window_focus(&mut app, true);
     pointer_frame(&mut app, [0.0, 0.0], false);
     carry_declarations(&mut app, &thread);
-    assert!(thread
-        .handle()
-        .dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR))
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .dispatch(EditorHostRequest::new(api::UNDO_EDITOR_UNDO_CLEAR))
+            .is_success()
+    );
     ([project, build], app, thread, entity)
 }
 

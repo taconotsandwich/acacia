@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 
 use acacia_ecs::World;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
     BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, ComputePass,
     DepthBiasState, DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline,
     RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState, VertexState,
 };
-use acacia_gpu::GpuDevice;
 use acacia_material::PipelineTarget;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
@@ -21,8 +21,8 @@ use acacia_render::{
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::scene::{SCENE_COLOR, SCENE_COLOR_FORMAT, SCENE_DEPTH, SCENE_DEPTH_FORMAT};
 use super::WaterGpuFields;
+use super::scene::{SCENE_COLOR, SCENE_COLOR_FORMAT, SCENE_DEPTH, SCENE_DEPTH_FORMAT};
 
 pub(crate) const WATER_FEATURE_ID: &str = "acacia::water";
 const COLOR_TARGET: &str = "hdr";

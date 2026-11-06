@@ -8,7 +8,7 @@ use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, Lighti
 use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderingPath, RenderingPaths};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use crate::render::{draw_terrain_passes, TerrainPassKind};
+use crate::render::{TerrainPassKind, draw_terrain_passes};
 use crate::render_resources::TerrainRenderResources;
 
 pub(crate) struct TerrainForwardFeature;

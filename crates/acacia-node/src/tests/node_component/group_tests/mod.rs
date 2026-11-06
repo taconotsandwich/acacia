@@ -15,7 +15,7 @@ use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
 
 use super::equivalence::{assert_registrations_equivalent, descriptor_report, value_report};
-use super::{group_key, DescriptorField, DescriptorFieldGroup, NodeComponent};
+use super::{DescriptorField, DescriptorFieldGroup, NodeComponent, group_key};
 use crate::error::NodeError;
 use crate::registry::NodeComponentDescriptor;
 
@@ -167,7 +167,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
                         "GroupProbe",
                         "FalloffType",
                         format!("has invalid value '{other}'"),
-                    ))
+                    ));
                 }
             },
             None => Falloff::Linear,
@@ -310,7 +310,9 @@ fn a_group_field_occupies_every_key_it_declares_in_declaration_order() {
         .collect();
     assert_eq!(
         displays,
-        ["Tint R", "Tint G", "Tint B", "Falloff", "Exponent", "Enabled"]
+        [
+            "Tint R", "Tint G", "Tint B", "Falloff", "Exponent", "Enabled"
+        ]
     );
 
     let key = desc::DescriptorKey::new(KEY).unwrap();

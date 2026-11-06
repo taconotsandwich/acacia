@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_physics3d::systems::character::{
-    resolve_motion, shape_to_query, MAX_DEPENETRATION_PER_FRAME,
+    MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query,
 };
 use acacia_physics3d::{CharacterController3D, CharacterShape3D, CollisionFlags3D, PhysicsWorld3D};
 use glam::{Quat, Vec3};

@@ -10,8 +10,8 @@ use acacia_ui_paint::UiImageSource;
 const VIDEO_TAG: &str = "video";
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
-use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
 use acacia_ui::RenderMode;
+use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
@@ -222,12 +222,14 @@ fn creates_streaming_playback_and_marks_node() {
         );
         (id, session.clip().clone())
     };
-    assert!(world
-        .resource::<VideoState>()
-        .sessions
-        .get(&id)
-        .and_then(|session| session.presented())
-        .is_some());
+    assert!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .get(&id)
+            .and_then(|session| session.presented())
+            .is_some()
+    );
 
     let store = world.resource::<UiDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
@@ -244,22 +246,26 @@ fn creates_streaming_playback_and_marks_node() {
             .and_then(|session| session.stream())
             .is_some_and(|stream| stream.matches_clip(&replacement) && stream.current().is_some())
     });
-    assert!(world
-        .resource::<VideoState>()
-        .sessions
-        .get(&id)
-        .and_then(|session| session.stream())
-        .expect("replacement stream")
-        .matches_clip(&replacement));
+    assert!(
+        world
+            .resource::<VideoState>()
+            .sessions
+            .get(&id)
+            .and_then(|session| session.stream())
+            .expect("replacement stream")
+            .matches_clip(&replacement)
+    );
 
     drop(replacement);
     drop(handle);
     set_video_src(&mut world, entity, "");
     acacia_ui::ui_extension_system(&mut world);
-    assert!(world
-        .resource::<AssetServer>()
-        .get_handle::<VideoClip>(asset_id)
-        .is_some());
+    assert!(
+        world
+            .resource::<AssetServer>()
+            .get_handle::<VideoClip>(asset_id)
+            .is_some()
+    );
 }
 
 #[test]
@@ -397,7 +403,10 @@ fn missing_source_reports_error() {
 #[test]
 fn disappearing_or_empty_node_releases_stream() {
     let video = write_temp_video("cleanup");
-    let markup = format!("<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(poster.png)\"/></Panel>", video.to_string_lossy());
+    let markup = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(poster.png)\"/></Panel>",
+        video.to_string_lossy()
+    );
     let (mut world, entity) = world_with_video(&markup);
     acacia_ui::ui_extension_system(&mut world);
     assert_eq!(streaming_count(&world), 1);
@@ -409,17 +418,22 @@ fn disappearing_or_empty_node_releases_stream() {
         .expect("session")
         .clip()
         .id();
-    let replacement = format!("<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(replacement.png)\"/></Panel>", video.to_string_lossy());
+    let replacement = format!(
+        "<Panel><Video id=\"clip\" src=\"{}\" style=\"background-image: url(replacement.png)\"/></Panel>",
+        video.to_string_lossy()
+    );
     reload_document(&mut world, entity, &replacement);
     acacia_ui::ui_extension_system(&mut world);
     set_video_src(&mut world, entity, "");
     acacia_ui::ui_extension_system(&mut world);
     assert!(world.resource::<VideoState>().sessions.is_empty());
     assert_eq!(streaming_count(&world), 0);
-    assert!(world
-        .resource::<AssetServer>()
-        .get_handle::<VideoClip>(asset_id)
-        .is_none());
+    assert!(
+        world
+            .resource::<AssetServer>()
+            .get_handle::<VideoClip>(asset_id)
+            .is_none()
+    );
     let store = world.resource::<UiDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
     assert!(canvas.view().image_source(video_index(canvas)).is_none());

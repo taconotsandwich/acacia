@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
-use acacia_gpu::{api, GpuDevice};
+use acacia_gpu::{GpuDevice, api};
 use acacia_light3d::{
     ReflectionProbe, ReflectionProbeData, ReflectionProbeInfluence, ReflectionProbeMode,
 };
@@ -19,8 +19,8 @@ pub use bake::{
 mod copy;
 mod prepare;
 pub(crate) mod realtime;
-pub(crate) use prepare::prepare;
 use prepare::ProbeImage;
+pub(crate) use prepare::prepare;
 mod feature;
 pub use feature::ReflectionProbesFeature;
 

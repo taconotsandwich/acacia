@@ -4,21 +4,21 @@ use std::{
     io::{Cursor, Read as _},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
 };
 
 use acacia_test::{
     SourceLocation, TestDescriptor, TestHost, TestLanguage, TestOptions, TestPresentation,
     TestResult,
 };
-use acacia_test_runner::{run_image_case, TestImage, TestTarget};
+use acacia_test_runner::{TestImage, TestTarget, run_image_case};
 use acacia_validation::{
-    target_runtime::{
-        TargetRuntimeFileIdentity, TargetRuntimeRequest, TargetRuntimeResult,
-        TargetRuntimeWorldProjection, CONTROLLED_FRAME_COUNT, PROBE_BUNDLE_ID, PROBE_TEST_ID,
-        PROTOCOL_VERSION, RESULT_SCHEMA,
-    },
     EvidenceDigest,
+    target_runtime::{
+        CONTROLLED_FRAME_COUNT, PROBE_BUNDLE_ID, PROBE_TEST_ID, PROTOCOL_VERSION, RESULT_SCHEMA,
+        TargetRuntimeFileIdentity, TargetRuntimeRequest, TargetRuntimeResult,
+        TargetRuntimeWorldProjection,
+    },
 };
 
 const WORLD_OBSERVATION: &str = "target-runtime-world";

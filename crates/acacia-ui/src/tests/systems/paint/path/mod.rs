@@ -7,12 +7,16 @@ fn cubic_stroke_keeps_endpoints_color_width_and_round_caps() {
     assert!(vertices.len() > 12);
     assert_eq!(vertices.len() % 3, 0);
     assert!(vertices.iter().all(|v| v.color == color && v.radius == 1.5));
-    assert!(vertices
-        .iter()
-        .any(|v| v.center == [10.0, 20.0] && v.position[0] < 10.0));
-    assert!(vertices
-        .iter()
-        .any(|v| v.center == [110.0, 100.0] && v.position[0] > 110.0));
+    assert!(
+        vertices
+            .iter()
+            .any(|v| v.center == [10.0, 20.0] && v.position[0] < 10.0)
+    );
+    assert!(
+        vertices
+            .iter()
+            .any(|v| v.center == [110.0, 100.0] && v.position[0] > 110.0)
+    );
 }
 
 #[test]
@@ -26,9 +30,11 @@ fn relative_arcs_and_separate_subpaths_are_stroked() {
     .unwrap();
     assert!(vertices.iter().any(|v| v.center[1] < 19.0));
     assert!(vertices.iter().any(|v| v.center[0] >= 80.0));
-    assert!(vertices
-        .iter()
-        .all(|v| v.center[0] <= 40.1 || v.center[0] >= 79.9));
+    assert!(
+        vertices
+            .iter()
+            .all(|v| v.center[0] <= 40.1 || v.center[0] >= 79.9)
+    );
 }
 
 /// The shader covers a fragment by the length of its offset from the
@@ -89,7 +95,9 @@ fn invalid_or_invisible_paths_cannot_reach_gpu() {
     assert!(stroke_path("M 0 0 L 1e99 0", 1.0, [0.0; 2], [1.0; 4]).is_err());
     assert!(stroke_path("M 0 0 C ?", 1.0, [0.0; 2], [1.0; 4]).is_err());
     assert!(stroke_path("M 0 0 L 1 1", f32::NAN, [0.0; 2], [1.0; 4]).is_err());
-    assert!(stroke_path("M 0 0 L 1 1", 0.0, [0.0; 2], [1.0; 4])
-        .unwrap()
-        .is_empty());
+    assert!(
+        stroke_path("M 0 0 L 1 1", 0.0, [0.0; 2], [1.0; 4])
+            .unwrap()
+            .is_empty()
+    );
 }

@@ -6,8 +6,8 @@ use std::{
 };
 
 use acacia_test::{
-    EvidenceRequest, EvidenceResponse, TestResult, EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES,
-    EVIDENCE_MAX_TRANSFER_BYTES,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceRequest,
+    EvidenceResponse, TestResult,
 };
 
 pub(crate) fn upload_baselines(

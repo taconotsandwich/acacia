@@ -1,12 +1,12 @@
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use acacia_scripting_core::script_packet::{
-    PacketHeader, PacketStatus, PacketView, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
 };
 use acacia_scripting_core::{
-    managed_dispatch::ManagedDispatchState, CallbackMask, ManagedScriptStore, ScriptDispatcher,
-    ScriptTypeId, ScriptTypeMap,
+    CallbackMask, ManagedScriptStore, ScriptDispatcher, ScriptTypeId, ScriptTypeMap,
+    managed_dispatch::ManagedDispatchState,
 };
 
 use super::super::response::MANAGED_PLAY_RESPONSE_RECORD_SIZE;
@@ -223,8 +223,10 @@ fn registered_script_omission_is_fatal_to_boot_policy() {
         (1, 0, 1)
     );
     assert_eq!(report.missing_scripts, 0);
-    assert!(report.failed_details[0]
-        .contains("registered managed script omitted its play-enter response record"));
+    assert!(
+        report.failed_details[0]
+            .contains("registered managed script omitted its play-enter response record")
+    );
     assert_eq!(pending_names(&world, entity), vec![TYPE_A]);
 
     let routing = crate::route_pending_scripts(&mut world);
@@ -257,9 +259,11 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
         (2, 1, 1)
     );
     assert_eq!(report.missing_scripts, 1);
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
+    );
     assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING]);
     assert!(FREED_HANDLES.lock().unwrap().is_empty());
 }
@@ -291,9 +295,11 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
     );
     assert_eq!(report.missing_scripts, 1);
     assert!(report.failed_details[0].contains("no registered managed script factory"));
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
+    );
     assert_eq!(pending_names(&world, entity), vec![TYPE_QUARANTINED]);
 
     assert!(
@@ -318,13 +324,17 @@ fn registered_partial_response_rolls_back_then_pending_fields_retry() {
 
     assert_eq!((first.attempted, first.attached, first.failed), (2, 0, 2));
     assert_eq!(first.missing_scripts, 0);
-    assert!(first
-        .failed_details
-        .iter()
-        .any(|detail| detail.contains("registered managed script omitted")));
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(
+        first
+            .failed_details
+            .iter()
+            .any(|detail| detail.contains("registered managed script omitted"))
+    );
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
+    );
     assert_eq!(pending_names(&world, entity), vec![TYPE_A, TYPE_B]);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000]);
 
@@ -333,9 +343,11 @@ fn registered_partial_response_rolls_back_then_pending_fields_retry() {
     let retry = attach_pending_managed_scripts_report(&mut world);
 
     assert_eq!((retry.attempted, retry.attached, retry.failed), (2, 2, 0));
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_none()
+    );
     assert!(FREED_HANDLES.lock().unwrap().is_empty());
 }
 
@@ -354,17 +366,23 @@ fn mixed_missing_and_registered_omission_rejects_the_whole_batch() {
         (3, 0, 3)
     );
     assert_eq!(report.missing_scripts, 1);
-    assert!(report
-        .failed_details
-        .iter()
-        .any(|detail| detail.contains("no registered managed script factory")));
-    assert!(report
-        .failed_details
-        .iter()
-        .any(|detail| detail.contains("registered managed script omitted")));
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(
+        report
+            .failed_details
+            .iter()
+            .any(|detail| detail.contains("no registered managed script factory"))
+    );
+    assert!(
+        report
+            .failed_details
+            .iter()
+            .any(|detail| detail.contains("registered managed script omitted"))
+    );
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
+    );
     assert_eq!(
         pending_names(&world, entity),
         vec![TYPE_MISSING, TYPE_A, TYPE_B]

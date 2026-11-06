@@ -104,17 +104,17 @@ use acacia_ecs::{
     Access, Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, System, World,
     WorldAccess,
 };
-use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
+use acacia_scripting_core::script_commands::{CoreCommand, apply_core_commands};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
+use crate::invoke::{DeferredScope, FrameTiming, invoke_callback_declared};
 use crate::lifecycle::{
-    apply_state_writes, DeclaredToggleScope, DeferredStateWrite, NativeScriptStates, StateWriteKind,
+    DeclaredToggleScope, DeferredStateWrite, NativeScriptStates, StateWriteKind, apply_state_writes,
 };
 use crate::mask::Callback;
-use crate::registry::records::CallbackThunk;
 use crate::registry::NativeScriptRegistry;
+use crate::registry::records::CallbackThunk;
 
 pub(crate) use install::build_declared_node_access;
 pub use install::install_declared_script_nodes;

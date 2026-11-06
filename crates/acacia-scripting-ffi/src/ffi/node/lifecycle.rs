@@ -43,7 +43,7 @@ fn destroy_runtime_node(world: &mut acacia_ecs::World, entity: acacia_core::Enti
 }
 
 /// Destroy a runtime node and its descendants.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
     CommandStatusScope::capture(|| {
         match with_world_mut(|world| {
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
 /// If `count` is non-zero, `entities` must point to `count` readable
 /// [`FfiEntity`] values. `statuses`, when non-null, must point to `count`
 /// writable [`StatusCode`] values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_destroy_batch(
     entities: *const FfiEntity,
     statuses: *mut StatusCode,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
 ///
 /// Inside a deferred scope the subtree is collected when the queued command
 /// applies at the flush, not at this call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy_deferred(
     entity: FfiEntity,
     delay_seconds: f32,

@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use acacia_asset::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterSettings, hash_bytes,
 };
 use acacia_core::AssetId;
 use acacia_import::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase};
@@ -11,7 +11,7 @@ use acacia_import::{ImportFailure, ImportFailureContext, ImportFailureKind, Impo
 use super::*;
 use crate::project::EditorProjectError;
 use crate::state::{
-    console_entries_with_diagnostics, AssetEntry, EditorDiagnosticCode, EditorState,
+    AssetEntry, EditorDiagnosticCode, EditorState, console_entries_with_diagnostics,
 };
 
 fn test_asset(asset_id: AssetId, path: &str) -> AssetEntry {
@@ -144,10 +144,12 @@ fn structured_import_failures_resolve_assets_by_identity_then_canonical_path() {
     let snapshot = session.snapshot();
     assert!(snapshot.console_entries.is_empty());
     assert_eq!(snapshot.diagnostics.len(), 4);
-    assert!(snapshot
-        .diagnostics
-        .iter()
-        .all(|diagnostic| diagnostic.code == EditorDiagnosticCode::AssetImportFailed));
+    assert!(
+        snapshot
+            .diagnostics
+            .iter()
+            .all(|diagnostic| diagnostic.code == EditorDiagnosticCode::AssetImportFailed)
+    );
     assert_eq!(
         snapshot
             .diagnostics
@@ -226,9 +228,11 @@ fn unscoped_import_failures_append_one_console_entry_without_asset_diagnostics()
         assert!(snapshot.diagnostics.is_empty());
         assert_eq!(snapshot.console_entries.len(), 1);
         assert_eq!(console_entries_with_diagnostics(&snapshot).len(), 1);
-        assert!(snapshot.console_entries[0]
-            .message
-            .contains(failure.message()));
+        assert!(
+            snapshot.console_entries[0]
+                .message
+                .contains(failure.message())
+        );
     }
 }
 
@@ -290,13 +294,15 @@ fn asset_import_diagnostics_replace_prune_and_reset_with_asset_lifecycle() {
 
     let before_prune = state.snapshot();
     assert_eq!(before_prune.diagnostics.len(), 2);
-    assert!(before_prune
-        .diagnostics
-        .iter()
-        .find(|diagnostic| diagnostic.asset_id() == Some(first.id.as_str()))
-        .unwrap()
-        .message
-        .contains("replacement failure"));
+    assert!(
+        before_prune
+            .diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.asset_id() == Some(first.id.as_str()))
+            .unwrap()
+            .message
+            .contains("replacement failure")
+    );
 
     state.set_assets_preserving_history(vec![second.clone()]);
     let after_prune = state.snapshot();

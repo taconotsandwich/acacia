@@ -58,14 +58,14 @@
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore};
-use acacia_mesh::{VertexFormat, SURFACE_VERTEX_STRIDE};
+use acacia_mesh::{SURFACE_VERTEX_STRIDE, VertexFormat};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
+use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore,
     MultiBatchArgs,
@@ -85,10 +85,10 @@ use crate::unlit::UnlitMaterial;
 mod builder;
 mod live;
 
-pub(crate) use builder::build_batch_resources;
 use builder::DedupIndex;
-pub use builder::{build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches};
-pub(crate) use live::{build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key};
+pub(crate) use builder::build_batch_resources;
+pub use builder::{GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, build_unlit_batches};
 pub use live::{
-    build_gpu_driven_unlit_batches, BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState,
+    BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches,
 };
+pub(crate) use live::{build_eligible_entity_indices, cached_lod_gpu_mesh, stable_key};

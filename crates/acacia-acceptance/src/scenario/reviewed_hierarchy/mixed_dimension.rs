@@ -1,8 +1,8 @@
 use super::{
     contract::{
-        finish, qualify_callback_identity, require_equal, CallbackCommandProjection,
-        CallbackDropZone, CallbackErrorKind, CallbackRefreshHint, CallbackStatus,
-        HierarchyCallbackObservation, HierarchyUiOracleError, UiDiagnosticProjection,
+        CallbackCommandProjection, CallbackDropZone, CallbackErrorKind, CallbackRefreshHint,
+        CallbackStatus, HierarchyCallbackObservation, HierarchyUiOracleError,
+        UiDiagnosticProjection, finish, qualify_callback_identity, require_equal,
     },
     expected::{initial_rows, selected_sprite_state},
     fixture::{SPRITE_ID, WORLD_ROOT_ID},

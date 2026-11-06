@@ -207,8 +207,9 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
             .tiles(),
         vec![TileCell::new(0)],
     );
-    assert!(app.world.collect_descendants(entity).iter().any(|child| app
-        .world
-        .get_component::<TilemapColliderChild>(*child)
-        .is_some()));
+    assert!(app.world.collect_descendants(entity).iter().any(|child| {
+        app.world
+            .get_component::<TilemapColliderChild>(*child)
+            .is_some()
+    }));
 }

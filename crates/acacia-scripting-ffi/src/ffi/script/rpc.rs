@@ -1,11 +1,11 @@
 use acacia_scripting_core::{
+    FfiScriptTypeId, ScriptTypeMap, StatusCode,
     error_buffer::set_last_error,
     ffi::access::write_resource_optional,
     script_rpc::{ScriptRpcDirection, ScriptRpcMethod},
-    FfiScriptTypeId, ScriptTypeMap, StatusCode,
 };
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_register_network_contract(
     script_type: FfiScriptTypeId,
     network_type: u64,
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_script_register_network_contract(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_register_rpc(
     script_type: FfiScriptTypeId,
     method: u64,

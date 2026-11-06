@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use acacia_script_rs::editor::{menu_item, shortcut};
 
-use crate::{json, EditorContext, EditorPluginSession};
+use crate::{EditorContext, EditorPluginSession, json};
 
 #[test]
 fn section_enable_wrapper_preserves_all_component_keys_and_scripts() {
@@ -76,10 +76,12 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
         state["disabled"],
         json!(["menu:Tools/Conditional Rust", "menu:Tools/Panicking Rust"])
     );
-    assert!(state["failures"][0]
-        .as_str()
-        .unwrap()
-        .contains("validator failed"));
+    assert!(
+        state["failures"][0]
+            .as_str()
+            .unwrap()
+            .contains("validator failed")
+    );
     enabled.set(true);
     let state = session.call("disabledCommands", &json!(null)).unwrap();
     assert_eq!(state["disabled"], json!(["menu:Tools/Panicking Rust"]));
@@ -103,10 +105,12 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
         session.call("hasCommand", &json!("unregistered")).unwrap(),
         false
     );
-    assert!(session
-        .call("command", &json!("unregistered"))
-        .unwrap_err()
-        .contains("No executable"));
+    assert!(
+        session
+            .call("command", &json!("unregistered"))
+            .unwrap_err()
+            .contains("No executable")
+    );
 }
 
 #[shortcut("fixture.next", "Ctrl+Alt+N")]
@@ -143,11 +147,13 @@ fn relay_command() {
             json!({}),
         )
         .unwrap();
-    assert!(commands
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|entry| entry["id"] == "fixture.next"));
+    assert!(
+        commands
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["id"] == "fixture.next")
+    );
     let found = editor
         .invoke(
             "Acacia.Editor.Windows.EditorCommands.Search",
@@ -161,22 +167,26 @@ fn relay_command() {
             json!({}),
         )
         .unwrap();
-    assert!(menus
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|entry| entry["path"] == "Tools/Run Rust"));
+    assert!(
+        menus
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["path"] == "Tools/Run Rust")
+    );
     let shortcuts = editor
         .invoke(
             "Acacia.Editor.Windows.EditorCommands.GetRegisteredShortcuts",
             json!({}),
         )
         .unwrap();
-    assert!(shortcuts
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|entry| entry["commandId"] == "fixture.next"));
+    assert!(
+        shortcuts
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["commandId"] == "fixture.next")
+    );
     editor
         .invoke(
             "Acacia.Editor.Windows.EditorCommands.Execute",

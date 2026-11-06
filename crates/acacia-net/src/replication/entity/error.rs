@@ -18,7 +18,9 @@ pub enum NetworkEntityError {
     IdentitySpaceExhausted,
     #[error("network entity registry instance space is exhausted")]
     RegistryInstanceSpaceExhausted,
-    #[error("network entity registry changed from instance {previous} to {current} while authoritative mappings were active")]
+    #[error(
+        "network entity registry changed from instance {previous} to {current} while authoritative mappings were active"
+    )]
     RegistryInstanceChanged { previous: u64, current: u64 },
     #[error("active network entity limit reached ({MAX_ACTIVE_NETWORK_ENTITIES})")]
     ActiveEntityLimit,

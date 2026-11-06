@@ -9,10 +9,10 @@ use acacia_scripting_core::schedule_sets::{
 
 use crate::NativeScriptRegistry;
 
+use super::BehaviorPhase;
 use super::batch;
 use super::pump::run_exclusive;
-use super::system::{declared_entries, log_failures, BehaviorSystem};
-use super::BehaviorPhase;
+use super::system::{BehaviorSystem, declared_entries, log_failures};
 
 const NAMESPACE: u64 = u64::from_be_bytes(*b"ACRSCRTN");
 const BEHAVIORS: &str = "acacia_native_behaviors";

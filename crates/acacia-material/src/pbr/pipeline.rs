@@ -429,7 +429,12 @@ impl PbrPipelineRes {
         ];
         let less = acacia_gpu::api::CompareFunction::Less;
 
-        let [gbuffer, gbuffer_fade, gbuffer_two_sided, gbuffer_fade_two_sided] = family(
+        let [
+            gbuffer,
+            gbuffer_fade,
+            gbuffer_two_sided,
+            gbuffer_fade_two_sided,
+        ] = family(
             "pbr_gbuffer_opaque",
             &pipeline_layout,
             [&plain[0], &plain[1]],
@@ -446,7 +451,12 @@ impl PbrPipelineRes {
             (false, less),
         )?;
         // Equal passes, for the geometry the depth-normal prepass drew first.
-        let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
+        let [
+            forward,
+            forward_fade,
+            forward_two_sided,
+            forward_fade_two_sided,
+        ] = family(
             "pbr_forward_opaque",
             &forward_pipeline_layout,
             opaque_modules,

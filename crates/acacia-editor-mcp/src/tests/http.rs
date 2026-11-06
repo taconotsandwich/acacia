@@ -103,10 +103,12 @@ fn an_off_loopback_listener_gets_a_fresh_private_token_file() {
         0o600
     );
     assert_eq!(first.as_str().len(), 64);
-    assert!(first
-        .as_str()
-        .chars()
-        .all(|digit| digit.is_ascii_hexdigit()));
+    assert!(
+        first
+            .as_str()
+            .chars()
+            .all(|digit| digit.is_ascii_hexdigit())
+    );
 
     let second = token_for(wildcard, None, dir.path()).unwrap().unwrap();
     assert_ne!(first, second, "every start gets a token of its own");

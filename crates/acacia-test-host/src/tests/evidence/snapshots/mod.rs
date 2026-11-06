@@ -77,14 +77,16 @@ fn invalid_names_cannot_write_outside_snapshot_directories() {
     )
     .unwrap();
     for name in ["", "../escape", "/absolute"] {
-        assert!(store
-            .compare(
-                name,
-                &Value::Null,
-                SnapshotTolerance::default(),
-                &mut Vec::new()
-            )
-            .is_err());
+        assert!(
+            store
+                .compare(
+                    name,
+                    &Value::Null,
+                    SnapshotTolerance::default(),
+                    &mut Vec::new()
+                )
+                .is_err()
+        );
     }
     assert!(!project.path().join("artifacts").exists());
     assert!(!project.path().join("tests").exists());

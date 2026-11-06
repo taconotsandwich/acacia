@@ -45,11 +45,7 @@ pub const FFI_TRUE: u8 = 1;
 pub const FFI_ERROR: u8 = 255;
 
 fn ffi_bool(value: bool) -> u8 {
-    if value {
-        FFI_TRUE
-    } else {
-        FFI_FALSE
-    }
+    if value { FFI_TRUE } else { FFI_FALSE }
 }
 
 mod handle;

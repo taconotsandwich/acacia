@@ -193,17 +193,21 @@ fn gpu_upload_keeps_inactive_cloth_buffers_resident_without_uploading() {
         Some(handle)
     );
     assert!(world.resource::<BufferStore>().get(handle).is_ok());
-    assert!(world
-        .get_component::<ClothMeshOutput>(entity)
-        .unwrap()
-        .is_dirty());
+    assert!(
+        world
+            .get_component::<ClothMeshOutput>(entity)
+            .unwrap()
+            .is_dirty()
+    );
 
     world.set_active(entity, true);
     run_upload_system(&mut world);
-    assert!(!world
-        .get_component::<ClothMeshOutput>(entity)
-        .unwrap()
-        .is_dirty());
+    assert!(
+        !world
+            .get_component::<ClothMeshOutput>(entity)
+            .unwrap()
+            .is_dirty()
+    );
     assert_eq!(
         world.resource::<ClothMeshGpuStore>().get(entity),
         Some(handle)
@@ -248,10 +252,12 @@ fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
     );
     run_sync_system(&mut world);
     run_upload_system(&mut world);
-    assert!(world
-        .resource::<MeshVertexOverrideStore>()
-        .get(entity)
-        .is_some());
+    assert!(
+        world
+            .resource::<MeshVertexOverrideStore>()
+            .get(entity)
+            .is_some()
+    );
 
     assert!(world.set_component_enabled::<ClothData>(entity, false));
     run_sync_system(&mut world);
@@ -267,10 +273,12 @@ fn gpu_upload_drops_the_mesh_override_of_a_disabled_cloth() {
     assert!(world.set_component_enabled::<ClothData>(entity, true));
     run_sync_system(&mut world);
     run_upload_system(&mut world);
-    assert!(world
-        .resource::<MeshVertexOverrideStore>()
-        .get(entity)
-        .is_some());
+    assert!(
+        world
+            .resource::<MeshVertexOverrideStore>()
+            .get(entity)
+            .is_some()
+    );
 }
 
 #[test]

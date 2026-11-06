@@ -1,5 +1,5 @@
 use super::*;
-use crate::tileset_settings::{merge_with_defaults, SimpleCollision};
+use crate::tileset_settings::{SimpleCollision, merge_with_defaults};
 
 // Helper: parse + merge for a given platform.
 fn merge(raw: &str, platform: &str) -> crate::tileset_settings::TilesetImportSettings {

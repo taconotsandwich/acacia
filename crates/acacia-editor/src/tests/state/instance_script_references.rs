@@ -45,9 +45,11 @@ fn instance_script_reference_picker_and_collection_mutations_support_members() {
         .unwrap() as u64;
     assert_eq!(node.refs.get(rid).unwrap().type_id(), friendly);
     assert!(state.nodes[0].scripts.is_empty());
-    assert!(state.nodes[0].overrides.as_ref().unwrap()["nodes"]
-        [Uuid::from_u128(0x703).to_string().as_str()]["scripts"][script]["holder"]
-        .is_table());
+    assert!(
+        state.nodes[0].overrides.as_ref().unwrap()["nodes"]
+            [Uuid::from_u128(0x703).to_string().as_str()]["scripts"][script]["holder"]
+            .is_table()
+    );
     state.undo();
     assert!(state.nodes[0].overrides.is_none());
     state.redo();

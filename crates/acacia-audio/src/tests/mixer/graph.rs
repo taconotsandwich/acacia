@@ -2,8 +2,8 @@ use crate::config::{
     AudioConfig, BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
 };
 use crate::dsp::DspEffectConfig;
-use crate::mixer::{graph::BusGraph, MixerEngine, RenderLimits};
-use crate::test_allocation::{measure_memory_operations, MemoryOperations};
+use crate::mixer::{MixerEngine, RenderLimits, graph::BusGraph};
+use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, BusId, Fade, VoiceId, VoiceSource, VoiceStart};
 use std::sync::Arc;
 
@@ -155,14 +155,18 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
 #[test]
 fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
     let mut graph = graph(&config(vec![bus("A"), bus("B")]));
-    assert!(graph
-        .layout
-        .set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader));
+    assert!(
+        graph
+            .layout
+            .set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader)
+    );
     let order = graph.layout.order;
     let sends = graph.layout.sends.clone();
-    assert!(!graph
-        .layout
-        .set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader));
+    assert!(
+        !graph
+            .layout
+            .set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader)
+    );
     assert_eq!(graph.layout.order, order);
     assert_eq!(graph.layout.sends, sends);
     let duck = super::super::super::mixer::topology::SidechainDuck {
@@ -262,9 +266,11 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let mut mixer = AudioMixer::new(&state, &config).unwrap();
     mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
     assert!(mixer.set_bus_volume(BusId(1), 0.25, Fade::NONE).is_err());
-    assert!(mixer
-        .set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader)
-        .is_err());
+    assert!(
+        mixer
+            .set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader)
+            .is_err()
+    );
     assert_eq!(mixer.bus(BusId(1)).unwrap().volume, 0.5);
     assert_eq!(mixer.sends().count(), 0);
     rx.try_recv().unwrap();

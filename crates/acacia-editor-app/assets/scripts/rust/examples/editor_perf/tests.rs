@@ -28,7 +28,7 @@ use acacia_ui_layout::DirtyFlags;
 use crate::gate::Baseline;
 use crate::measure::{Phases, Stats};
 use crate::report::{Report, ScenarioReport};
-use crate::rig::{Rig, HEIGHT, WIDTH};
+use crate::rig::{HEIGHT, Rig, WIDTH};
 use crate::scenarios::Scenario;
 
 /// Enough frames for every scenario's script, few enough for a debug build.

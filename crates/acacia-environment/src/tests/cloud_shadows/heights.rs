@@ -156,8 +156,8 @@ fn distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noi
 }
 
 #[test]
-fn portable_distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity(
-) {
+fn portable_distinct_resolved_heights_share_one_producer_and_keep_capture_queries_and_noise_identity()
+ {
     let Some(gpu) = crate::gpu_tests::portable_gpu() else {
         return;
     };

@@ -3,7 +3,7 @@ use acacia_rhi::{
     TextureViewDimension,
 };
 
-use crate::{formats::texture_format, WgpuBackendAbi};
+use crate::{WgpuBackendAbi, formats::texture_format};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ShaderBindingKey {

@@ -1,0 +1,23 @@
+[package]
+name = "acacia-dev-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-project = { path = "../acacia-project" }
+acacia-rhi = { path = "../acacia-rhi" }
+acacia-shader = { path = "../acacia-shader", default-features = false }
+clap = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
+syn = { version = "=3.0.9", features = ["full", "visit"] }
+toml = { workspace = true, features = ["parse"] }
+
+[dev-dependencies]
+acacia-gpu = { path = "../acacia-gpu" }
+# Tests bake their own ACSL container with `ShaderLibrary::encode`, which the
+# runtime dependency above keeps gated behind `authoring`.
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
+tempfile.workspace = true

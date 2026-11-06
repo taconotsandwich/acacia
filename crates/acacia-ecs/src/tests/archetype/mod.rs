@@ -43,11 +43,13 @@ fn push_and_read_row() {
     let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
     let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
-    assert!(table
-        .get_column(u32_tid)
-        .expect("u32 column must exist")
-        .as_any()
-        .is::<TypedColumn<u32>>());
+    assert!(
+        table
+            .get_column(u32_tid)
+            .expect("u32 column must exist")
+            .as_any()
+            .is::<TypedColumn<u32>>()
+    );
 
     let entity = Entity::new(0, 1);
     let u32_val: u32 = 42;

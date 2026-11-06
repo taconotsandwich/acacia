@@ -4,10 +4,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::reference_table::{script_packet_layout_fingerprint, ReferenceSchema};
+use crate::reference_table::{ReferenceSchema, script_packet_layout_fingerprint};
 use crate::script_packet::revision::DeterministicFieldIds;
 use crate::script_quarantine::QuarantinedScript;
 

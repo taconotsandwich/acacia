@@ -58,11 +58,13 @@ fn scenario_plan_rejects_a_case_identity_for_ordinary_metadata() {
 #[test]
 fn scenario_plan_accepts_only_reviewed_outline_cases() {
     let mut metadata = metadata();
-    metadata.cases = vec![crate::ScenarioCaseMetadata::reviewed(
-        crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
-        1,
-    )
-    .unwrap()];
+    metadata.cases = vec![
+        crate::ScenarioCaseMetadata::reviewed(
+            crate::ScenarioCaseId::parse("reviewed-case").unwrap(),
+            1,
+        )
+        .unwrap(),
+    ];
     let reviewed = ScenarioExecutionId::outline(
         metadata.scenario_id.clone(),
         crate::ScenarioCaseId::parse("reviewed-case").unwrap(),

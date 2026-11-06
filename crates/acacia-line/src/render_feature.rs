@@ -5,7 +5,7 @@ use acacia_render::{
     PipelineSlot, RenderFeature, RenderGraph, RenderPipeline, RenderTargetSettings,
 };
 
-use crate::gpu::{line_color_format, LineGpuResources, LineRenderTarget};
+use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
 pub const LINE_RENDER_FEATURE_ID: &str = "acacia::line_ribbon";
 const LINE_COLOR_TARGET: &str = "hdr";

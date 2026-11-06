@@ -13,11 +13,11 @@ use acacia_scripting_core::native_script_fields::{
     NativeScriptFieldReader, NativeScriptFieldReaders,
 };
 
-use crate::mask::Callback;
-use crate::registry::records::{CallbackThunk, RegisterColumnFn};
-use crate::registry::NativeScriptRegistry;
-use crate::transitions::ColumnTransitions;
 use crate::ScriptTypeId;
+use crate::mask::Callback;
+use crate::registry::NativeScriptRegistry;
+use crate::registry::records::{CallbackThunk, RegisterColumnFn};
+use crate::transitions::ColumnTransitions;
 
 /// Why [`register_script_components`] could not register a script's column.
 #[derive(Debug, Clone, PartialEq, Eq)]

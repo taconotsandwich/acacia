@@ -5,7 +5,7 @@ use super::node_model::resolve_node_data_dimension;
 use super::node_placement::DimensionEdgeFraming;
 use super::node_validation::{truncate_utf8, validate_node_graph, validate_node_name};
 use super::{
-    dimension_label, EditorState, EditorStateError, Node, NodeDimension, MAX_NODE_NAME_LEN,
+    EditorState, EditorStateError, MAX_NODE_NAME_LEN, Node, NodeDimension, dimension_label,
 };
 
 impl EditorState {

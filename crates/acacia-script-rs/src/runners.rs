@@ -72,8 +72,8 @@ use alloc::vec::Vec;
 use acacia_ecs::{Active, ActivityPolicyKind, ComponentTypeId, Entity, IncludeInactive, World};
 use acacia_scripting_core::script_commands;
 
-use crate::invoke::{invoke_callback, FrameTiming};
-use crate::lifecycle::{states_mut, NativeScriptStates};
+use crate::invoke::{FrameTiming, invoke_callback};
+use crate::lifecycle::{NativeScriptStates, states_mut};
 use crate::mask::Callback;
 use crate::registry::records::CallbackThunk;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};

@@ -5,13 +5,13 @@ use std::{
     rc::Rc,
 };
 
-use acacia_input::{config::InputConfig, InputResource};
+use acacia_input::{InputResource, config::InputConfig};
 
 use super::{
-    fixed_timestep_seconds, InstalledAdapterReport, InstalledClockControl,
-    InstalledRandomnessControl, ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources, fixed_timestep_seconds,
 };
-use crate::{scenario::ScenarioScope, ClockControl, RandomnessControl, ScenarioAdapter};
+use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "input-frame";
 

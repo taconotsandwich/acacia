@@ -11,10 +11,10 @@ use acacia_ui_api::{UiCommandError, UiElementId};
 use acacia_ui_layout::DirtyFlags;
 
 use super::element_of;
-use crate::systems::controls::{
-    control_kind, control_value, progress, set_checked, set_control_value, ControlKind,
-};
 use crate::MountedUiInstance;
+use crate::systems::controls::{
+    ControlKind, control_kind, control_value, progress, set_checked, set_control_value,
+};
 
 /// Resolve an element that offers a numeric value.
 fn numeric_of(

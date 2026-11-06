@@ -13,7 +13,7 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
 use glam::{Affine3A, IVec3, Vec3};
 
-use crate::tilemap3d::cells::{chunk_cell, Chunk3D};
+use crate::tilemap3d::cells::{Chunk3D, chunk_cell};
 use crate::tilemap3d::meshes::{mesh_handle, transformed_box};
 use crate::tilemap3d::tilemap::Tilemap3D;
 use crate::tilemap3d::tileset::{TileCollision3D, TileDef3D, Tileset3D};

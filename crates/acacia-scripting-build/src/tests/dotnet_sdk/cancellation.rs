@@ -1,15 +1,15 @@
 use std::{
     fs::OpenOptions,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
 
 use acacia_file_lock::FileLock;
 
-use super::{fixture_resolved, install, seed_complete_install, DotnetSdkError};
+use super::{DotnetSdkError, fixture_resolved, install, seed_complete_install};
 use crate::DotnetSdkControl;
 
 #[test]

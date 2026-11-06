@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, path::Path};
 use acacia_editor::{host::EditorHost, protocol::dispatch_session_line, session::EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_editor_test_support::{
-    run_world_authoring, ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation,
+    ObservedNode, WorldAuthoringDriver, WorldAuthoringObservation, run_world_authoring,
 };
 
 trait RequestDispatcher {

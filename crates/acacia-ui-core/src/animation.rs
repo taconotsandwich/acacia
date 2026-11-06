@@ -9,10 +9,10 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_style::animation::timeline::Timeline;
 use acacia_ui_style::animation::AnimatableValue;
-use acacia_ui_style::property::registry;
+use acacia_ui_style::animation::timeline::Timeline;
 use acacia_ui_style::property::PlayState;
+use acacia_ui_style::property::registry;
 use acacia_ui_style::{ComputedStyle, UiPropertyId};
 
 /// One animation running on one node.

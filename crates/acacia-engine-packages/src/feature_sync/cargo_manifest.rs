@@ -143,7 +143,7 @@ fn merge_cargo_dependencies(
                 return Err(format!(
                     "dependency {name} in {} has unsupported TOML value {other:?}",
                     manifest_path.display()
-                ))
+                ));
             }
         };
         if let Some(existing) = dependencies.get_mut(name) {

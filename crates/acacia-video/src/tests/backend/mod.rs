@@ -159,11 +159,13 @@ fn an_interrupt_handle_aborts_a_decoder_from_another_thread() {
         .expect("this backend can interrupt");
     let mut decoder: Box<dyn VideoDecoder> = Box::new(decoder);
 
-    let worker = std::thread::spawn(move || loop {
-        match decoder.next_frame() {
-            Ok(Some(_)) => continue,
-            Ok(None) => return Ok(()),
-            Err(error) => return Err(error),
+    let worker = std::thread::spawn(move || {
+        loop {
+            match decoder.next_frame() {
+                Ok(Some(_)) => continue,
+                Ok(None) => return Ok(()),
+                Err(error) => return Err(error),
+            }
         }
     });
     handle.interrupt();

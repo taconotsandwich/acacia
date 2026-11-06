@@ -1,10 +1,10 @@
 use super::{
-    toolchain::{
-        absolute_observed_path, canonical_directory, canonical_file, configured_or_path_tool,
-        observed_executable_identity, required_stdout_line, required_stdout_text, run_required,
-        HostProbeSystem, ProbeIssue, ProbeSystem,
-    },
     BareToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
+    toolchain::{
+        HostProbeSystem, ProbeIssue, ProbeSystem, absolute_observed_path, canonical_directory,
+        canonical_file, configured_or_path_tool, observed_executable_identity,
+        required_stdout_line, required_stdout_text, run_required,
+    },
 };
 
 pub(super) const BARE_RUST_TARGET: &str = "aarch64-unknown-none";

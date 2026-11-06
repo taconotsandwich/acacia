@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use acacia_script_rs::{script, ScriptCtx, Update};
-use acacia_ui::script::{arena_str, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_script_rs::{ScriptCtx, Update, script};
+use acacia_ui::script::{UiPresentationCommands, UiPresentationSnapshot, arena_str};
 use acacia_ui_api::{
     UiBindingId, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiCollectionKey,
     UiCommandError, UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,

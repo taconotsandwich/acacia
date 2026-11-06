@@ -8,9 +8,9 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
 mod replay;
 
 pub use replay::{
-    record_session_line, replay_session_log, SessionReplayEntry, SessionReplayLog,
-    SessionReplayMismatch, SessionReplayOptions, SessionReplayReport,
     DEFAULT_REPLAY_MAX_PAYLOAD_BYTES, DEFAULT_REPLAY_MAX_STEPS, SESSION_LOG_FORMAT_VERSION,
+    SessionReplayEntry, SessionReplayLog, SessionReplayMismatch, SessionReplayOptions,
+    SessionReplayReport, record_session_line, replay_session_log,
 };
 
 pub fn session_error_json(message: &str) -> String {

@@ -14,8 +14,8 @@ use acacia_profiler::{
 };
 use acacia_ui::UiElementId;
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent, WindowWheel,
-    WindowWheelPhase, WindowWheelUnit, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
+    WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 use crate::measure::Frame;

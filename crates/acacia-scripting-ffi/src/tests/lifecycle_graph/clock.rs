@@ -3,7 +3,7 @@ use acacia_scripting_core::ffi::time::{
     acacia_time_get_fixed_elapsed, acacia_time_get_fixed_tick_count,
 };
 use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_FIXED_UPDATE_SET;
-use acacia_scripting_core::time::{install_script_time, TimeResource};
+use acacia_scripting_core::time::{TimeResource, install_script_time};
 
 #[derive(Clone)]
 struct Sample {

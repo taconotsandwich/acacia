@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
-use acacia_render3d::{current_render_view_from_camera3d, Camera3D};
+use acacia_render3d::{Camera3D, current_render_view_from_camera3d};
 use glam::{Quat, Vec2};
 
 fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {

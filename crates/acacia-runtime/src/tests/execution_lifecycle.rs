@@ -4,8 +4,8 @@ use super::*;
 #[test]
 fn startup_failure_preflight_shuts_down_once_and_returns_the_failure() {
     use std::sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     };
 
     let shutdowns = Arc::new(AtomicUsize::new(0));
@@ -54,8 +54,8 @@ fn startup_failure_preflight_combines_shutdown_failure() {
 #[test]
 fn successful_preflight_transfers_shutdown_ownership_without_running_it() {
     use std::sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     };
 
     let shutdowns = Arc::new(AtomicUsize::new(0));
@@ -79,8 +79,8 @@ fn successful_preflight_transfers_shutdown_ownership_without_running_it() {
 #[test]
 fn headless_execution_unwind_runs_shutdown_once() {
     use std::sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     };
 
     let shutdowns = Arc::new(AtomicUsize::new(0));
@@ -103,8 +103,8 @@ fn headless_execution_unwind_runs_shutdown_once() {
 #[test]
 fn headless_exit_code_is_returned_after_shutdown() {
     use std::sync::{
-        atomic::{AtomicUsize, Ordering},
         Arc,
+        atomic::{AtomicUsize, Ordering},
     };
 
     let shutdowns = Arc::new(AtomicUsize::new(0));

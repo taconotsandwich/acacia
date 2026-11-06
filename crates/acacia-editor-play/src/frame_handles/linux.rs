@@ -19,7 +19,7 @@ use rustix::net::{
     SendAncillaryBuffer, SendAncillaryMessage, SendFlags, SocketFlags, SocketType,
 };
 
-use super::{decode, invalid, FRAME_HANDLES_ENV, MAX_MEMORIES, MAX_PAYLOAD};
+use super::{FRAME_HANDLES_ENV, MAX_MEMORIES, MAX_PAYLOAD, decode, invalid};
 
 #[derive(Debug)]
 pub(super) struct Sender {
@@ -96,7 +96,7 @@ impl Sender {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
                         "the play child takes no frame slots",
-                    ))
+                    ));
                 }
                 result => break result?,
             }

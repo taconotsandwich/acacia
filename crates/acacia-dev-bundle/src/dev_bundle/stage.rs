@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use acacia_engine_identity::{capture, EngineBuildIdentity, ENGINE_IDENTITY_FILE};
+use acacia_engine_identity::{ENGINE_IDENTITY_FILE, EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
-use acacia_paths::install::{Bundle, Tool, MACOS_EDITOR_HELPER_APP};
+use acacia_paths::install::{Bundle, MACOS_EDITOR_HELPER_APP, Tool};
 
 use super::{
     dotnet::copy_dotnet_bundle,

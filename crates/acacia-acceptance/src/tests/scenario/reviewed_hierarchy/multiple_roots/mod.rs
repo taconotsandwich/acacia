@@ -22,10 +22,12 @@ fn wrong_root_order_is_rejected() {
     let error =
         qualify_multiple_root_drag(&observation).expect_err("a wrong root order must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("post-drag world projection")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("post-drag world projection"))
+    );
 }
 
 #[test]
@@ -43,10 +45,12 @@ fn damaged_world_subtree_is_rejected() {
     let error = qualify_multiple_root_drag(&observation)
         .expect_err("a damaged World subtree must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("World child projection")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("World child projection"))
+    );
 }
 
 #[test]
@@ -58,10 +62,12 @@ fn missing_camera_selection_is_rejected() {
     let error = qualify_multiple_root_drag(&observation)
         .expect_err("missing Camera selection must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("post-drag selection projection")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("post-drag selection projection"))
+    );
 }
 
 #[test]
@@ -79,10 +85,12 @@ fn successful_drop_with_appended_error_is_rejected() {
     let error = qualify_multiple_root_drag(&observation)
         .expect_err("an unexpected success-path diagnostic must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("failure diagnostic")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("failure diagnostic"))
+    );
 }
 
 fn exact_observation() -> HierarchyCallbackObservation {

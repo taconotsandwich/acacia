@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_fs::copy_dir_if_exists;
 use acacia_project::bundle_staging::{
-    declared_source_metadata, declared_source_path, reserve_destination, reserve_tree,
-    stage_native_libraries, stage_resources, StagedDestinations,
+    StagedDestinations, declared_source_metadata, declared_source_path, reserve_destination,
+    reserve_tree, stage_native_libraries, stage_resources,
 };
 use acacia_project::manifest::{BundleSection, ProjectManifest};
 
@@ -228,7 +228,9 @@ pub fn bundle_linux(
         stage_resources(project_dir, bundle, platform, bundle_dir, &mut destinations)?;
 
         let executable_name = app_name.replace('\'', "'\\''");
-        let script = format!("#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n");
+        let script = format!(
+            "#!/bin/sh\ncd -- \"$(dirname -- \"$0\")\" || exit\nexec './{executable_name}' \"$@\"\n"
+        );
         std::fs::write(&script_path, script)?;
 
         #[cfg(unix)]

@@ -178,7 +178,7 @@ impl WorkerSupervisor {
         let (process, catalog, _) = match started {
             Ok(started) => started,
             Err(WorkerStartupError::Process(error)) => {
-                return Err(CheckoutError::Process(self.finish_failure(error)))
+                return Err(CheckoutError::Process(self.finish_failure(error)));
             }
             Err(error) => return Err(CheckoutError::Startup(error)),
         };

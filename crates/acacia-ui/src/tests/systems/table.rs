@@ -1,4 +1,4 @@
-use super::{input_canvas, ui_layout_system, ui_style_resolution_system, UiDocumentStore};
+use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::{
     MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey, UiSemanticRole,
 };
@@ -241,7 +241,9 @@ pub(super) fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records()
         Ok(source)
     );
     let stream = world.resource::<crate::UiActionStream>();
-    assert!(stream
-        .iter_with_arena()
-        .any(|(record, _)| record.event.kind == acacia_ui_api::UiActionKind::ValueChanged));
+    assert!(
+        stream
+            .iter_with_arena()
+            .any(|(record, _)| record.event.kind == acacia_ui_api::UiActionKind::ValueChanged)
+    );
 }

@@ -4,8 +4,8 @@ use crate::components::BodyType2D;
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    remove_entity_from_other_worlds, resolve_owning_body, PhysicsSyncQueries, PhysicsSyncScratch2D,
-    Rigidbody2D, WorldId2D,
+    PhysicsSyncQueries, PhysicsSyncScratch2D, Rigidbody2D, WorldId2D,
+    remove_entity_from_other_worlds, resolve_owning_body,
 };
 
 pub fn physics_sync_2d(

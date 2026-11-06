@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
-use std::sync::{atomic::AtomicBool, Weak};
+use std::sync::{Weak, atomic::AtomicBool};
 use std::thread::JoinHandle;
 
 use acacia_editor::project;
@@ -36,8 +36,8 @@ mod flight;
 use flight::ImportFlight;
 mod progress;
 use progress::{
-    flush_pending_progress, import_progress_update, job_progress_percent, job_status,
-    PendingJobProgress,
+    PendingJobProgress, flush_pending_progress, import_progress_update, job_progress_percent,
+    job_status,
 };
 mod queue;
 use queue::{apply_direct_import_event, note_importable_target, retain_importable_queued_paths};
@@ -50,8 +50,8 @@ mod script_refresh;
 pub(crate) use script_refresh::ScriptRefresh;
 mod terminal;
 use terminal::{
-    apply_background_import_failure, apply_background_import_terminal, BackgroundImportResult,
-    BackgroundWorkerFailure,
+    BackgroundImportResult, BackgroundWorkerFailure, apply_background_import_failure,
+    apply_background_import_terminal,
 };
 mod workers;
 use workers::{
@@ -342,7 +342,9 @@ impl ImportWatcher {
                                     }
                                 }
                                 Err(error) => {
-                                    record_console(session, &mut self.refresh_hints,
+                                    record_console(
+                                        session,
+                                        &mut self.refresh_hints,
                                         ConsoleEntry::warn(
                                             format!(
                                                 "Auto-import dependency tracking refresh failed: {error}"

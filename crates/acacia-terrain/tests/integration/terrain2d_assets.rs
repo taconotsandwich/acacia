@@ -8,8 +8,8 @@ use acacia_render2d::{
     StoredSprite, StoredTextureAtlas, TextureAtlas,
 };
 use acacia_terrain::terrain2d::{
-    rebuild_terrain2d_mesh_system, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange,
-    StoredShapeFill, StoredShapeProfile, Terrain2D, TerrainPlugin2D, SHAPE_PROFILE_TYPE_NAME,
+    SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange,
+    StoredShapeFill, StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
 };
 use glam::Vec2;
 use serde::Serialize;
@@ -243,16 +243,17 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     assert_eq!(cache.mesh.fill_indices.len(), 6);
     assert!(!cache.mesh.is_empty());
     assert!(!cache.mesh.edge_batches.is_empty());
-    assert!(cache
-        .mesh
-        .edge_batches
-        .iter()
-        .all(|batch| { batch.atlas == atlas_id && batch.order == 4 && !batch.indices.is_empty() }));
-    assert!(app
-        .world
-        .get_component::<Terrain2D>(entity)
-        .unwrap()
-        .profile
-        .get()
-        .is_some());
+    assert!(
+        cache.mesh.edge_batches.iter().all(|batch| {
+            batch.atlas == atlas_id && batch.order == 4 && !batch.indices.is_empty()
+        })
+    );
+    assert!(
+        app.world
+            .get_component::<Terrain2D>(entity)
+            .unwrap()
+            .profile
+            .get()
+            .is_some()
+    );
 }

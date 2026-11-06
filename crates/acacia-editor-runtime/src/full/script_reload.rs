@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
-    component_fields_without_metadata, component_table_enabled, save_world_node, NodeFile,
+    NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node,
 };
 use acacia_scripting_core::{ManagedScriptStore, PendingScriptFields};
 

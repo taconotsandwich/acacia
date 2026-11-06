@@ -1,11 +1,11 @@
 use acacia_app::FrameExecution;
-use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_line::LineRendererData;
 use glam::Vec3;
 
 use super::{counting_device, frame_writes};
-use crate::mixed_camera_jobs::{bare_mixed_app_with, pixel, render, Pixel};
+use crate::mixed_camera_jobs::{Pixel, bare_mixed_app_with, pixel, render};
 
 const FRAMES: usize = 8;
 /// Frames before this one may still make the copies they write into: a

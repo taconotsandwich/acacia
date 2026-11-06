@@ -5,7 +5,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_ui_paint::{ClipId, ClipShape, UiDrawList, UiFilterOp, UiLayerEffect};
 
-use super::{configured_world, modes, render, scene, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, configured_world, modes, render, scene};
 
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const FRAMES: usize = 12;

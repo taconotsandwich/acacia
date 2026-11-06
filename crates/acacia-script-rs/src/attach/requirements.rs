@@ -11,7 +11,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_ecs::{Entity, World};
-use acacia_scripting_core::{field_tlv, ScriptTypeId};
+use acacia_scripting_core::{ScriptTypeId, field_tlv};
 
 use super::{NativeAttachError, NativeAttachFailure, Staged};
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};

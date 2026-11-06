@@ -46,7 +46,7 @@ fn compile_macho(dir: &Path, name: &str) -> PathBuf {
 /// binaries as symlinks.
 #[cfg(target_os = "macos")]
 fn stage_signable_app(root: &Path) -> PathBuf {
-    use super::super::stage::{stage_macos_acacia_bundle, AcaciaBundleStage};
+    use super::super::stage::{AcaciaBundleStage, stage_macos_acacia_bundle};
 
     let bin_dir = root.join("target/release");
     std::fs::create_dir_all(&bin_dir).unwrap();
@@ -271,10 +271,12 @@ fn tarball_has_versioned_dir_real_exec_files_and_no_symlinks() {
     )
     .unwrap();
     // The staged CLI is a symlink, the invariant the packaging step resolves.
-    assert!(std::fs::symlink_metadata(bundle_dir.join("bin/acacia"))
-        .unwrap()
-        .file_type()
-        .is_symlink());
+    assert!(
+        std::fs::symlink_metadata(bundle_dir.join("bin/acacia"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 
     let tarball = package_tarball(root, &bundle_dir, TargetPlatform::Fedora).unwrap();
     assert_eq!(

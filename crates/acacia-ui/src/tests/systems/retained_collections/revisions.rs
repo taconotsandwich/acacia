@@ -87,17 +87,21 @@ fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
     let (mut world, entity) = fixture_with(&markup, 0);
     let hierarchy = node_index(&world, entity, "#hierarchy");
     let inspector = node_index(&world, entity, "#inspector");
-    assert!(canvas(&world, entity)
-        .inline_layout
-        .contexts
-        .contains_key(&hierarchy));
+    assert!(
+        canvas(&world, entity)
+            .inline_layout
+            .contexts
+            .contains_key(&hierarchy)
+    );
     state_mut(&mut world, entity).write_class_at(hierarchy, "flex", true);
     settle(&mut world);
     let work = take();
-    assert!(!canvas(&world, entity)
-        .inline_layout
-        .contexts
-        .contains_key(&hierarchy));
+    assert!(
+        !canvas(&world, entity)
+            .inline_layout
+            .contexts
+            .contains_key(&hierarchy)
+    );
     assert_eq!(reconciled(&work), vec![Work::Structure(hierarchy)]);
     assert!(!work.contains(&Work::InlineKey(inspector)));
 }

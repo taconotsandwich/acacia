@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{replace_script_reference_fields, FieldMapResource};
+use acacia_scripting_core::field_map::{FieldMapResource, replace_script_reference_fields};
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
     ManagedLifecycleRegistry, ManagedScriptStore, PendingScriptFields,
@@ -141,7 +141,7 @@ pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
 /// # Safety
 ///
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i32) -> StatusCode {
     if path_ptr.is_null() || path_len < 0 {
         abort_registration_set();

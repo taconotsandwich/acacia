@@ -26,18 +26,18 @@ use acacia_gpu::{
     ShaderStages, StreamedBuffer, TextureDimension, TextureFormat, TextureUsages,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
+use acacia_render::ResourceSizing;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
-use acacia_render::ResourceSizing;
 use acacia_render3d::render_camera3d;
 use glam::{Mat4, UVec3, Vec2};
 
 mod uniforms;
 use uniforms::*;
 
-use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::VolumetricConfig;
+use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 
 /// Froxel-based volumetric fog and god rays.
 ///

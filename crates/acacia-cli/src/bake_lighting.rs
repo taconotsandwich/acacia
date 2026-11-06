@@ -26,7 +26,9 @@ pub fn cmd_bake_lighting(
         eprintln!("warning: {warning}");
     }
     if bake.volumes.is_empty() && bake.lightmaps.is_empty() {
-        eprintln!("warning: the scene has no enabled probe volumes or lightmap targets; nothing was baked");
+        eprintln!(
+            "warning: the scene has no enabled probe volumes or lightmap targets; nothing was baked"
+        );
     }
     control
         .checkpoint()

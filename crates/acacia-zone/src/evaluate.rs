@@ -5,7 +5,7 @@ use acacia_ecs::{Active, Entity, World};
 
 use crate::profile::ZoneProfile;
 use crate::registry::{ZoneOverride, ZoneOverrideRegistry};
-use crate::zone::{blend_factor, Zone};
+use crate::zone::{Zone, blend_factor};
 
 /// Zone evaluation.
 pub struct Zones;

@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::helpers::{collider_props_from_ffi, COLLIDER_PROPS_KEY};
+use super::helpers::{COLLIDER_PROPS_KEY, collider_props_from_ffi};
 use super::types::FfiColliderProps;
 
 /// Copy the entity's `ColliderProps3D` into `out`.
@@ -12,7 +12,7 @@ use super::types::FfiColliderProps;
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiColliderProps`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_props_get(
     entity: FfiEntity,
     out: *mut FfiColliderProps,
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_collider_props_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiColliderProps`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collider_props_set(
     entity: FfiEntity,
     data: *const FfiColliderProps,

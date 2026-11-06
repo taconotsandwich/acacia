@@ -1,5 +1,5 @@
 use acacia_core::__private::collections::HashMap;
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use alloc::vec::Vec;
 
 use acacia_core::{ComponentTypeId, Entity};

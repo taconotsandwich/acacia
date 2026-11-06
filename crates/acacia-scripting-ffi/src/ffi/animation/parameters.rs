@@ -13,7 +13,7 @@ use super::str_from_raw;
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_float(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_bool(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_int(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `value` must be a
 /// valid pointer to a `FfiVec3`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -219,7 +219,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_float(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -252,7 +252,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_bool(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -285,7 +285,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_int(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -318,7 +318,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,

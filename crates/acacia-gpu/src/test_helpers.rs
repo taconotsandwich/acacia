@@ -5,8 +5,8 @@ mod exit_teardown;
 pub use exit_teardown::{register_exit_teardown, track_gpu_test_thread};
 
 use crate::{
-    adapter::{self, GpuAdapterPolicyParseError},
     GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome, SoftwareAdapterPolicy,
+    adapter::{self, GpuAdapterPolicyParseError},
 };
 
 pub const REQUIRE_GPU_ENV: &str = "ACACIA_REQUIRE_GPU";

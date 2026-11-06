@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_editor_host::viewport_contract::AuthoringOverlay;
 use acacia_editor_ui::surfaces::SurfaceKind;
 
-use super::{straight_alpha, SurfaceFrames};
+use super::{SurfaceFrames, straight_alpha};
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 mod texture_publication;
@@ -18,7 +18,9 @@ fn overlays_reach_the_image_source_with_straight_alpha() {
 
     assert_eq!(
         straight,
-        [36, 132, 117, 168, 37, 131, 118, 255, 9, 9, 9, 0, 255, 0, 0, 100]
+        [
+            36, 132, 117, 168, 37, 131, 118, 255, 9, 9, 9, 0, 255, 0, 0, 100
+        ]
     );
 }
 

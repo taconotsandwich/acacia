@@ -20,8 +20,12 @@ pub(super) fn source_name(target: TargetPlatform) -> &'static str {
 
 pub(super) fn cargo_target(target: TargetPlatform) -> &'static str {
     match target {
-        TargetPlatform::Android | TargetPlatform::Web => "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"cdylib\"]\n",
-        TargetPlatform::Ios | TargetPlatform::IosSimulator => "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n",
+        TargetPlatform::Android | TargetPlatform::Web => {
+            "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"cdylib\"]\n"
+        }
+        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+            "[lib]\nname = \"acacia_runtime\"\npath = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n"
+        }
         _ => "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n",
     }
 }
@@ -47,7 +51,7 @@ fn main() {
 "#;
 
 const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn android_main(android_app: acacia_runtime::android::AndroidApp) {
     acacia_runtime::init_logging();
     acacia_runtime::android::prepare_temp_dir(&android_app);
@@ -65,7 +69,7 @@ fn android_main(android_app: acacia_runtime::android::AndroidApp) {
 "#;
 
 const IOS_TEST_ENTRY: &str = r#"extern crate acacia_test;
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     let result = std::panic::catch_unwind(|| {
         acacia_runtime::init_logging();

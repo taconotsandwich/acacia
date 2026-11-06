@@ -180,19 +180,25 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(plan.artifacts.contains(&BundleArtifact::ManagedEditor));
     assert!(plan.artifacts.contains(&BundleArtifact::EditorApp));
     assert!(plan.artifacts.contains(&BundleArtifact::Launcher));
-    assert!(plan
-        .cargo_features
-        .contains(&"editor-package-acacia-editor".to_string()));
+    assert!(
+        plan.cargo_features
+            .contains(&"editor-package-acacia-editor".to_string())
+    );
     // The editor shell draws through Acacia UI, never a content renderer.
-    assert!(plan
-        .cargo_features
-        .contains(&"editor-package-acacia-ui".to_string()));
-    assert!(!plan
-        .cargo_features
-        .contains(&"editor-package-acacia-rendering2d".to_string()));
-    assert!(!plan
-        .cargo_features
-        .contains(&"editor-package-acacia-rendering3d".to_string()));
+    assert!(
+        plan.cargo_features
+            .contains(&"editor-package-acacia-ui".to_string())
+    );
+    assert!(
+        !plan
+            .cargo_features
+            .contains(&"editor-package-acacia-rendering2d".to_string())
+    );
+    assert!(
+        !plan
+            .cargo_features
+            .contains(&"editor-package-acacia-rendering3d".to_string())
+    );
     assert_eq!(
         plan.import_features,
         vec![
@@ -370,9 +376,11 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
 
     // The manifest and samples land under Contents/Resources, where the
     // launcher and editor resolve them relative to current_exe.
-    assert!(app_dir
-        .join("Contents/Resources/editor-package-build.json")
-        .is_file());
+    assert!(
+        app_dir
+            .join("Contents/Resources/editor-package-build.json")
+            .is_file()
+    );
     assert!(app_dir.join("Contents/Resources/samples").is_dir());
 
     // CFBundleExecutable must name that entry.

@@ -112,17 +112,20 @@ public sealed class Palette : EditorWindow {
             "the extra id must be known while the saved dock layout is loaded"
         );
     } else {
-        assert!(ids
-            .iter()
-            .all(|id| second.dock().borrow().is_panel_mounted(id)));
+        assert!(
+            ids.iter()
+                .all(|id| second.dock().borrow().is_panel_mounted(id))
+        );
     }
-    assert!(!second
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Rejected dock layout")));
+    assert!(
+        !second
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Rejected dock layout"))
+    );
     second.shutdown_with_host();
 }
 

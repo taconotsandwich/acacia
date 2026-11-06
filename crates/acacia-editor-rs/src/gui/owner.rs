@@ -1,4 +1,4 @@
-use crate::{native::GuiTarget, EditorContext, WindowHandle};
+use crate::{EditorContext, WindowHandle, native::GuiTarget};
 use std::{cell::Cell, rc::Rc};
 
 #[derive(Clone)]

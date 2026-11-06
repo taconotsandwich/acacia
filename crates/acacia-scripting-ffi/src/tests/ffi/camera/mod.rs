@@ -5,9 +5,9 @@ mod cases {
     use acacia_ecs::world::World;
 
     use super::*;
+    use acacia_scripting_core::FfiVec3;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-    use acacia_scripting_core::FfiVec3;
 
     fn setup_world() -> World {
         let mut world = World::new();

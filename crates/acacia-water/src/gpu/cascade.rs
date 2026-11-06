@@ -4,7 +4,7 @@ use glam::Vec2;
 
 use super::pipelines::WavePipelines;
 use crate::field::draw_cascade;
-use crate::{deep_water_frequency, WaveCascade, WaveSpectrum};
+use crate::{WaveCascade, WaveSpectrum, deep_water_frequency};
 
 pub(crate) struct GpuCascade {
     pub(crate) resolution: u32,

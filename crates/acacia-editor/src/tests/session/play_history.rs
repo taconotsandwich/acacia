@@ -1,9 +1,9 @@
-use acacia_editor_protocol::{routes::route_spec, EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::route_spec};
 
 use crate::host::EditorHost;
 
-use super::play::{lamp_session, LifecycleBackend, LiveEdits};
 use super::EditorSession;
+use super::play::{LifecycleBackend, LiveEdits, lamp_session};
 
 fn playing(paused: bool) -> EditorSession {
     let mut session = lamp_session();

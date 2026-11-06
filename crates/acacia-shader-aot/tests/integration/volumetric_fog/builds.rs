@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 
 use acacia_post::pipeline_cache::BUILD_COUNT;
 
-use super::{assert_sunlit, fog_app, run_frame, shader_library, SUNLIT_SCENE};
+use super::{SUNLIT_SCENE, assert_sunlit, fog_app, run_frame, shader_library};
 
 /// The pipelines the fog draws an unclustered frame with: scatter,
 /// integrate and apply.

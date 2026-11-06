@@ -1,4 +1,4 @@
-use acacia_gpu::{api::*, GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore, api::*};
 
 pub(super) struct Volume {
     pub texture: Texture,

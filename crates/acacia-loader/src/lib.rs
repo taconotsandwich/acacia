@@ -37,10 +37,10 @@ mod registry;
 #[cfg(feature = "std")]
 pub mod server;
 
-#[cfg(all(feature = "std", any(feature = "authoring", test)))]
-pub use binary_catalog::generate_catalog;
 #[cfg(feature = "std")]
 pub use binary_catalog::BinaryCatalog;
+#[cfg(all(feature = "std", any(feature = "authoring", test)))]
+pub use binary_catalog::generate_catalog;
 pub use binary_manifest::{
     BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
     SoftwareAdapterPolicy,
@@ -54,7 +54,7 @@ pub use catalog::{
 #[cfg(feature = "std")]
 pub use compress::decompress;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
-pub use compress::{compress, compress_with_level, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
+pub use compress::{DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL, compress, compress_with_level};
 #[cfg(any(feature = "authoring", test))]
 pub use content_image::ContentImageBuilder;
 pub use content_image::{ContentImage, ContentImageError, ImageEntry};
@@ -66,7 +66,7 @@ pub use eviction::{AssetMemoryConfig, LruPool, MemoryPressureEvent, PriorityTier
 pub use group_handle::GroupHandle;
 pub use handle::{Handle, HandleState, UntypedHandle};
 #[cfg(feature = "hot-reload")]
-pub use hot_reload::{hot_reload_system, HotReloadRequest};
+pub use hot_reload::{HotReloadRequest, hot_reload_system};
 pub use loader::{AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};
 #[cfg(feature = "std")]
 pub use plugin::AssetLoaderPlugin;

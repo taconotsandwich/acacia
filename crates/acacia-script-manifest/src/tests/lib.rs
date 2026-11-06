@@ -3,7 +3,7 @@
 //! two-way.
 
 use super::{
-    DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson, SCRIPT_MANIFEST_JSON_SCHEMA,
+    DataJson, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
 };
 
 /// The canonical text is what two builds compare, so its object keys are sorted

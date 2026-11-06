@@ -13,11 +13,11 @@ pub use node_descriptors::{
 };
 pub use path::NavPath2D;
 pub use plugin::{
-    register_navigation2d_components, register_navigation2d_node_descriptors, NavigationPlugin2D,
-    NavigationPluginError,
+    NavigationPlugin2D, NavigationPluginError, register_navigation2d_components,
+    register_navigation2d_node_descriptors,
 };
 pub use systems::{
+    AgentQuery2D, NavigationQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,
     collect_nav_mesh_obstacles_2d, integrate_rvo_agents_2d, nav_mesh_agent_system,
-    nav_mesh_obstacle_system, rvo_system, update_nav_mesh_agents_2d, AgentQuery2D,
-    NavigationQuery2D, ObservedObstacle2D, ObstacleQuery2D, RvoAgentQuery2D,
+    nav_mesh_obstacle_system, rvo_system, update_nav_mesh_agents_2d,
 };

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_play_backend::{session, Backend};
+use crate::test_play_backend::{Backend, session};
 
 /// Editor code that writes down what it hears: each hook with the play
 /// mode it ran in, and each event as the JSON the managed code receives. Its
@@ -144,13 +144,9 @@ fn hierarchy_notifications_track_structure_and_names_without_transform_edits() {
         .borrow_mut()
         .set_node_transform(&node, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
     events.deliver(&session);
-    assert!(!code
-        .take()
-        .iter()
-        .any(
-            |event| serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"]
-                == "hierarchyChanged"
-        ));
+    assert!(!code.take().iter().any(|event| {
+        serde_json::from_str::<serde_json::Value>(event).unwrap()["kind"] == "hierarchyChanged"
+    }));
     events.deliver(&session);
     assert!(code.take().is_empty());
 }

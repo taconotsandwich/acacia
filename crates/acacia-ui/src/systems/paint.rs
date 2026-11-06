@@ -55,7 +55,7 @@ mod selection;
 mod system;
 
 use background::emit_background_image;
-use boxes::{background_paint_box, sides_px, PaintedBox};
+use boxes::{PaintedBox, background_paint_box, sides_px};
 use builder::DrawListBuilder;
 use cache::paint_node_cached;
 pub(crate) use clip_path::clip_path_shape;
@@ -63,8 +63,8 @@ use generated_text::paint_generated_box;
 #[cfg(test)]
 pub(super) use geometry::line_text_offset_x;
 use geometry::{
-    constrain_corner_radii, emit_node_geometry_with_opacity, replay_geometry_with_opacity,
-    replay_outline_with_opacity, ReplacedImage, SelectedRun, TextPositioning,
+    ReplacedImage, SelectedRun, TextPositioning, constrain_corner_radii,
+    emit_node_geometry_with_opacity, replay_geometry_with_opacity, replay_outline_with_opacity,
 };
 #[cfg(test)]
 use geometry::{constrained_corner_radii, emit_borders_to_geo};

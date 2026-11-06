@@ -3,8 +3,8 @@ use std::{ffi::OsString, fs};
 use super::test_support::*;
 use super::*;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeLease,
-    ScenarioCapability,
+    CapabilityPreflightOutcome, CapabilityProbeLease, ScenarioCapability,
+    contract::runner_capability,
 };
 #[test]
 fn actions_own_exact_cargo_arguments() {
@@ -104,10 +104,12 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
     let close = resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);
     assert!(resources.all_closed());
-    assert!(adapter
-        .prepare(CargoProcessAction::Metadata)
-        .unwrap_err()
-        .contains("closed"));
+    assert!(
+        adapter
+            .prepare(CargoProcessAction::Metadata)
+            .unwrap_err()
+            .contains("closed")
+    );
 }
 
 #[test]

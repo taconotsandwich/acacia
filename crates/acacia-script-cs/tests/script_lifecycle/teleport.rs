@@ -75,10 +75,12 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
             .x,
         0.0
     );
-    assert!(world
-        .resource::<TransformMotionResets>()
-        .get(entity)
-        .is_none());
+    assert!(
+        world
+            .resource::<TransformMotionResets>()
+            .get(entity)
+            .is_none()
+    );
 
     world.end_transform_motion_frame();
     script_update(&mut world, 0.016);

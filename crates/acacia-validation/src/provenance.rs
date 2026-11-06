@@ -4,10 +4,10 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{
-    evidence_digest::canonical_digest,
-    evidence_error::{finish_validation, EvidenceIssue, EvidenceValidationError},
-    evidence_validation::validate_digest,
     EvidenceDigest,
+    evidence_digest::canonical_digest,
+    evidence_error::{EvidenceIssue, EvidenceValidationError, finish_validation},
+    evidence_validation::validate_digest,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]

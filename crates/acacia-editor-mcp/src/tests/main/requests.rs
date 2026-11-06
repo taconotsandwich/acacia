@@ -104,10 +104,12 @@ async fn timed_out_edits_release_the_connection_without_replay() {
     let reply = client.receive().await;
     assert_eq!(reply["id"], 100);
     assert_eq!(reply["result"]["isError"], true, "{reply}");
-    assert!(reply["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("timed out"));
+    assert!(
+        reply["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("timed out")
+    );
     assert_eq!(next_seen(&mut events).await, Seen::Closed(create));
     assert_recovered(&mut client).await;
     assert!(events.try_recv().is_err(), "the edit must not be replayed");

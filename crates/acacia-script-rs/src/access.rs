@@ -90,9 +90,9 @@ mod events;
 mod resources;
 
 pub use components::read_component;
-pub use events::{event_name, read_event_stream, EventAccessRegistry, EventAccessor};
+pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream};
 pub use resources::{
-    read_resource, resource_name, write_resource, ResourceAccessRegistry, ResourceAccessor,
+    ResourceAccessRegistry, ResourceAccessor, read_resource, resource_name, write_resource,
 };
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its

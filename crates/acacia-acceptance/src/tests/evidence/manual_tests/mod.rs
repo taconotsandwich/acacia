@@ -11,13 +11,14 @@ use acacia_validation::{
 };
 
 use super::{
-    test_run_provenance, ManualEvidenceSubmission, ManualJudgment, ManualReviewerIdentityBasis,
-    ManualScenarioJudgment,
+    ManualEvidenceSubmission, ManualJudgment, ManualReviewerIdentityBasis, ManualScenarioJudgment,
+    test_run_provenance,
 };
 use crate::{
-    contract::TestAuthorityScenario, fixture::fixture_content_digest, AcceptanceEnvironment,
-    AutomationMode, ExecutionTarget, FeatureCorpusSnapshot, FixtureFileIdentity, FixtureIdentity,
-    FixtureSourceKind, ReviewedFeatureCorpus, ScenarioCatalog, ScenarioReviewStatus,
+    AcceptanceEnvironment, AutomationMode, ExecutionTarget, FeatureCorpusSnapshot,
+    FixtureFileIdentity, FixtureIdentity, FixtureSourceKind, ReviewedFeatureCorpus,
+    ScenarioCatalog, ScenarioReviewStatus, contract::TestAuthorityScenario,
+    fixture::fixture_content_digest,
 };
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -211,10 +212,12 @@ fn canonical_manual_submission_round_trips_exact_bytes() {
     assert_eq!(submission.as_bytes(), encoded);
     assert!(encoded.ends_with(b"\n"));
     assert!(!encoded.ends_with(b"\n\n"));
-    assert!(std::str::from_utf8(&encoded)
-        .unwrap()
-        .lines()
-        .all(|line| { serde_json::from_str::<serde_json::Value>(line).is_ok() }));
+    assert!(
+        std::str::from_utf8(&encoded)
+            .unwrap()
+            .lines()
+            .all(|line| { serde_json::from_str::<serde_json::Value>(line).is_ok() })
+    );
 }
 
 #[test]
@@ -296,9 +299,11 @@ fn reviewer_identity_is_asserted_provenance_not_authentication() {
         submission.reviewer_identity_basis(),
         ManualReviewerIdentityBasis::AssertedProvenance
     );
-    assert!(!submission
-        .reviewer_identity_basis()
-        .is_cryptographically_authenticated());
+    assert!(
+        !submission
+            .reviewer_identity_basis()
+            .is_cryptographically_authenticated()
+    );
     assert_eq!(submission.reviewer_identity(), "reviewer:alice");
 }
 

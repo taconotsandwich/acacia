@@ -506,7 +506,9 @@ pub enum DeclarationError {
     UnsupportedGizmoDrawer { type_name: String, method: String },
     #[error("editor settings page '{path}' has unsupported scope '{scope}'")]
     UnsupportedSettingsScope { path: String, scope: String },
-    #[error("duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'")]
+    #[error(
+        "duplicate editor {kind} identity '{id}' declared by '{first_producer}' and '{second_producer}'"
+    )]
     DuplicateIdentity {
         kind: &'static str,
         id: String,

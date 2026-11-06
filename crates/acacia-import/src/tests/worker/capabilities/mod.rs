@@ -1,8 +1,8 @@
-use acacia_engine_packages::{cargo_features_for_package, catalog, CargoFeatureContext};
+use acacia_engine_packages::{CargoFeatureContext, cargo_features_for_package, catalog};
 
 use super::{
-    compiled_import_feature, validate_engine_package_capabilities_with,
-    WorkerEnginePackageCapabilityError,
+    WorkerEnginePackageCapabilityError, compiled_import_feature,
+    validate_engine_package_capabilities_with,
 };
 
 #[test]

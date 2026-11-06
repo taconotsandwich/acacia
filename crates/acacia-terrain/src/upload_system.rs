@@ -32,8 +32,8 @@ use glam::UVec2;
 use crate::components::{Terrain3D, TerrainTile, TexelRect, TileState};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
-    upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_normal_map,
-    upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
+    SPLATMAP_CHUNKS_PER_TILE, upload_tile_heightmap_mip, upload_tile_heightmap_rect,
+    upload_tile_normal_map, upload_tile_splatmap_chunk, upload_tile_splatmap_chunk_rect,
 };
 
 /// ECS system that brings tile texture-array slots in sync with

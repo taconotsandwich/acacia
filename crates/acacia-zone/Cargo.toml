@@ -1,12 +1,12 @@
 [package]
 name = "acacia-zone"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 # Zones are regions whose profiles hold typed overrides owned by other engine
 # systems. The core knows no renderer, no audio backend and no physics: the
-# dependency contract in acacia-dev fails the build if one reaches this graph.
+# dependency contract in acacia-dev-policy fails the build if one reaches this graph.
 
 [features]
 default = ["dimension-2d", "dimension-3d"]

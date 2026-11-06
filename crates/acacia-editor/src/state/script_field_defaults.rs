@@ -2,7 +2,7 @@ use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::{Table, Value};
 
 use super::component_tables::script_descriptor_value_to_toml;
-use super::field_path::{default_value_for_type, FieldPathSeg};
+use super::field_path::{FieldPathSeg, default_value_for_type};
 
 pub(super) fn script_field_default(field: &FieldDescriptor) -> Value {
     field

@@ -1,4 +1,4 @@
-use super::frame::{read_pointer_frames, KeyboardFrame, PointerFrames};
+use super::frame::{KeyboardFrame, PointerFrames, read_pointer_frames};
 use super::system::WindowAnswer;
 use super::*;
 

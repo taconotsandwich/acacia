@@ -12,8 +12,8 @@ use acacia_ui_core::compiled::{
     CompiledCollectionView, CompiledItemTemplate, CompiledNodeId, CompiledNodeKind, KEY_REFERENCE,
 };
 
-use crate::compile::component::{identity, NAME_ATTRIBUTE};
-use crate::compile::{is_authoring_identity, DocumentBuilder};
+use crate::compile::component::{NAME_ATTRIBUTE, identity};
+use crate::compile::{DocumentBuilder, is_authoring_identity};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 

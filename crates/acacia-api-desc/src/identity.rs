@@ -57,9 +57,7 @@ pub enum DescriptorError {
         reason: &'static str,
     },
 
-    #[error(
-        "descriptor '{descriptor}' has help URL '{url}', which is not an absolute http(s) URL"
-    )]
+    #[error("descriptor '{descriptor}' has help URL '{url}', which is not an absolute http(s) URL")]
     InvalidHelpUrl {
         descriptor: DescriptorKey,
         url: String,

@@ -1,12 +1,12 @@
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::shadow::{ShadowConfig, ShadowFilter, ShadowQuality};
 use acacia_render::config::{
-    authored_rendering_path, carry_over_features, is_2d_renderer_config, shape_for_rendering_path,
-    validate_authored_pipeline_order, validate_renderer_asset_type, RendererContext,
+    RendererContext, authored_rendering_path, carry_over_features, is_2d_renderer_config,
+    shape_for_rendering_path, validate_authored_pipeline_order, validate_renderer_asset_type,
 };
 use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawConfig};
+use acacia_render3d::{IndirectDrawConfig, indirect_draw_config_from_settings};
 
 // The full-replace builder configures shadows and indirect draw through these
 // helpers; both subjects are 3D-only concrete features, so the helpers are
@@ -94,7 +94,7 @@ fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<Shadow
             value => {
                 return Err(format!(
                     "setting \"filter\" must be 0 (Hard), 1 (Pcf), or 2 (Pcss), got {value}"
-                ))
+                ));
             }
         },
         cascade_split_lambda: setting_f32_in_range(

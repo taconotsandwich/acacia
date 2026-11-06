@@ -121,23 +121,29 @@ fn fitting_rejects_invalid_extents_and_density() {
         Vec2::splat(f32::NAN),
         Vec2::splat(f32::INFINITY),
     ] {
-        assert!(camera
-            .fit_zoom(size, &screen, &PixelsPerUnit(100.0))
-            .is_none());
+        assert!(
+            camera
+                .fit_zoom(size, &screen, &PixelsPerUnit(100.0))
+                .is_none()
+        );
     }
     for ppu in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-        assert!(camera
-            .fit_zoom(Vec2::ONE, &screen, &PixelsPerUnit(ppu))
-            .is_none());
+        assert!(
+            camera
+                .fit_zoom(Vec2::ONE, &screen, &PixelsPerUnit(ppu))
+                .is_none()
+        );
     }
-    assert!(camera
-        .fit_zoom(
-            Vec2::ONE,
-            &ScreenSize {
-                width: 0,
-                height: 600
-            },
-            &PixelsPerUnit(100.0)
-        )
-        .is_none());
+    assert!(
+        camera
+            .fit_zoom(
+                Vec2::ONE,
+                &ScreenSize {
+                    width: 0,
+                    height: 600
+                },
+                &PixelsPerUnit(100.0)
+            )
+            .is_none()
+    );
 }

@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use acacia_gpu::{
-    api::{Buffer, BufferDescriptor, CommandEncoderDescriptor},
     BufferUsages, GpuDevice, GraphicsFeatures,
+    api::{Buffer, BufferDescriptor, CommandEncoderDescriptor},
 };
 use acacia_profiler::GpuFrameTimings;
 
@@ -104,10 +104,12 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     assert!(!profiler.disabled);
     #[cfg(feature = "profiler-tracy-gpu")]
     if gpu.backend().id == acacia_gpu::BackendId::VULKAN {
-        assert!(profiler
-            .tracy
-            .as_ref()
-            .is_some_and(|context| context.is_active()));
+        assert!(
+            profiler
+                .tracy
+                .as_ref()
+                .is_some_and(|context| context.is_active())
+        );
     }
 }
 

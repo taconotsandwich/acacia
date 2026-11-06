@@ -11,12 +11,12 @@ use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_post::{CompositeFeature, TonemapFeature};
-use acacia_render::config::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
+use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
+    FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings,
 };
 use acacia_ui_paint::{
     BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,

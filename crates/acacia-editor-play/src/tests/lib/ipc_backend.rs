@@ -17,7 +17,7 @@ use std::process::Command;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crate::backend_contract::{minimal_node, minimal_world, WORLD_NAME};
+use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
@@ -311,10 +311,12 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
         WORLD_NAME,
         "the snapshot world must be the one the child sent"
     );
-    assert!(backend
-        .ui_canvas_snapshots()
-        .expect("forwarded ui snapshots must answer")
-        .is_empty());
+    assert!(
+        backend
+            .ui_canvas_snapshots()
+            .expect("forwarded ui snapshots must answer")
+            .is_empty()
+    );
     let diff = backend
         .snapshot_since(PlayWorldQuery {
             since: 4,

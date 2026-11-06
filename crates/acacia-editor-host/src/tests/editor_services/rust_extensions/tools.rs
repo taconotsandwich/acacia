@@ -26,23 +26,27 @@ fn source(fixture: &Fixture, revision: &str) {
 }
 
 fn pointer(services: &std::rc::Rc<EditorServices>, phase: WorldPointerPhase) {
-    assert!(services
-        .world_pointer(WorldPointer {
-            phase,
-            button: "left",
-            modifiers: ToolModifiers::default(),
-            position: [2.0, 3.0],
-            buffer_position: [2.0, 3.0],
-        })
-        .is_none());
+    assert!(
+        services
+            .world_pointer(WorldPointer {
+                phase,
+                button: "left",
+                modifiers: ToolModifiers::default(),
+                position: [2.0, 3.0],
+                buffer_position: [2.0, 3.0],
+            })
+            .is_none()
+    );
 }
 
 fn activate(services: &std::rc::Rc<EditorServices>, id: &str) {
-    assert!(services
-        .session()
-        .borrow_mut()
-        .activate_tool(id)
-        .is_success());
+    assert!(
+        services
+            .session()
+            .borrow_mut()
+            .activate_tool(id)
+            .is_success()
+    );
     assert!(services.sync_active_tool());
 }
 
@@ -57,10 +61,12 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
         .borrow_mut()
         .set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
     fixture.install(&services);
-    assert!(fixture
-        .calls()
-        .iter()
-        .any(|call| call == "first:tool:enabled"));
+    assert!(
+        fixture
+            .calls()
+            .iter()
+            .any(|call| call == "first:tool:enabled")
+    );
     services
         .execute_extension_command("menu:Fixture/Activate Paint")
         .unwrap();
@@ -127,13 +133,15 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
         services.session().borrow().active_tool(),
         &ToolId::from(BuiltinTool::Select)
     );
-    assert!(services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Rust tool key failure")));
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Rust tool key failure"))
+    );
     assert!(services.sync_active_tool());
 
     let (result, plain) =
@@ -143,37 +151,45 @@ fn rust_tools_run_in_the_viewport_and_retire_before_reload() {
             .create_node_with_preset("Plain", &[], NodeDimension::D3);
     assert!(result.is_success());
     let plain = plain.unwrap();
-    assert!(!services
-        .session()
-        .borrow_mut()
-        .activate_tool("fixture.camera")
-        .is_success());
+    assert!(
+        !services
+            .session()
+            .borrow_mut()
+            .activate_tool("fixture.camera")
+            .is_success()
+    );
     let (result, camera) = services.session().borrow_mut().create_node_with_preset(
         "Camera",
         &["Camera3D"],
         NodeDimension::D3,
     );
     assert!(result.is_success(), "{}", result.message);
-    assert!(services
-        .session()
-        .borrow_mut()
-        .select_node(&camera.unwrap())
-        .is_success());
+    assert!(
+        services
+            .session()
+            .borrow_mut()
+            .select_node(&camera.unwrap())
+            .is_success()
+    );
     activate(&services, "fixture.camera");
-    assert!(services
-        .session()
-        .borrow_mut()
-        .select_node(&plain)
-        .is_success());
+    assert!(
+        services
+            .session()
+            .borrow_mut()
+            .select_node(&plain)
+            .is_success()
+    );
     assert!(services.sync_active_tool());
     assert_eq!(
         services.session().borrow().active_tool(),
         &ToolId::from(BuiltinTool::Select)
     );
-    assert!(fixture
-        .calls()
-        .iter()
-        .any(|call| call == "first:camera:deactivated"));
+    assert!(
+        fixture
+            .calls()
+            .iter()
+            .any(|call| call == "first:camera:deactivated")
+    );
 
     activate(&services, "fixture.paint");
     source(&fixture, "second");

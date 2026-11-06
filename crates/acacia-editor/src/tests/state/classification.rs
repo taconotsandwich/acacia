@@ -94,9 +94,11 @@ fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
         .unwrap();
     assert_eq!(row.editor_kind, "enum");
     assert!(row.enum_variants.contains(&"Quest".to_string()));
-    assert!(state
-        .set_node_component_field("node", "Tags", "names[0]", "Unknown")
-        .is_err());
+    assert!(
+        state
+            .set_node_component_field("node", "Tags", "names[0]", "Unknown")
+            .is_err()
+    );
     state
         .mutate_node_component_array(
             "node",
@@ -105,9 +107,11 @@ fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
             crate::state::field_path::ComponentArrayOp::Insert,
         )
         .unwrap();
-    assert!(state
-        .set_node_component_field("node", "Tags", "names[1]", "Enemy.Boss")
-        .is_err());
+    assert!(
+        state
+            .set_node_component_field("node", "Tags", "names[1]", "Enemy.Boss")
+            .is_err()
+    );
     state
         .set_node_component_field("node", "Tags", "names[1]", "Quest.Target")
         .unwrap();
@@ -156,13 +160,16 @@ fn preset_copies_filter_and_physics_names_are_independent_of_render_names() {
         state.nodes[0].components["ColliderProps2D"]["filter"]["mask"].as_integer(),
         Some(2147483648)
     );
-    assert!(state
-        .set_node_component_field("node", "ColliderProps2D", "filter.mask", "-1")
-        .is_err());
-    assert!(temp
-        .path()
-        .join("settings/project/collision.acaciadata")
-        .exists());
+    assert!(
+        state
+            .set_node_component_field("node", "ColliderProps2D", "filter.mask", "-1")
+            .is_err()
+    );
+    assert!(
+        temp.path()
+            .join("settings/project/collision.acaciadata")
+            .exists()
+    );
 }
 
 #[test]
@@ -179,9 +186,11 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
     state.node_asset_sources.insert("cached".into(), cached);
     let op = crate::project::set_project_setting_journaled(&mut state, "tags/tags[0]", "Opponent")
         .unwrap();
-    assert!(std::fs::read_to_string(&path)
-        .unwrap()
-        .contains("Opponent.Boss"));
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("Opponent.Boss")
+    );
     assert_eq!(
         state.nodes[0].components["Tags"]["names"][0].as_str(),
         Some("Opponent.Boss")
@@ -194,24 +203,28 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
         state.node_asset_sources["cached"].nodes[0].components["Tags"]["names"][0].as_str(),
         Some("Opponent.Boss")
     );
-    assert!(toml::to_string(
-        state.node_asset_sources["cached"].nodes[0]
-            .overrides
-            .as_ref()
-            .unwrap()
-    )
-    .unwrap()
-    .contains("Opponent.Boss"));
+    assert!(
+        toml::to_string(
+            state.node_asset_sources["cached"].nodes[0]
+                .overrides
+                .as_ref()
+                .unwrap()
+        )
+        .unwrap()
+        .contains("Opponent.Boss")
+    );
     op.undo().unwrap();
     state.undo();
-    assert!(toml::to_string(
-        state.node_asset_sources["cached"].nodes[0]
-            .overrides
-            .as_ref()
-            .unwrap()
-    )
-    .unwrap()
-    .contains("Enemy.Boss"));
+    assert!(
+        toml::to_string(
+            state.node_asset_sources["cached"].nodes[0]
+                .overrides
+                .as_ref()
+                .unwrap()
+        )
+        .unwrap()
+        .contains("Enemy.Boss")
+    );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
     assert_eq!(
         state.nodes[0].components["Tags"]["names"][0].as_str(),

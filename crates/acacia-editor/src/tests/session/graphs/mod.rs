@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use acacia_graph::{
-    descriptor, EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId,
-    GraphNode, GraphPort, GraphSourceDocument, NodeId, PortCapacity, PortDirection, PortId,
+    EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort,
+    GraphSourceDocument, NodeId, PortCapacity, PortDirection, PortId, descriptor,
 };
 
 use super::*;

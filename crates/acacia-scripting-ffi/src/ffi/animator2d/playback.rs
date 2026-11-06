@@ -80,7 +80,7 @@ fn defer_player_command(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator2d_play(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_animator2d_play(
 /// Pause playback on an entity's `Animator2D`. Playhead time is
 /// preserved. Returns [`StatusCode::ComponentNotFound`] when the entity has
 /// no player.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
@@ -167,7 +167,7 @@ pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
 /// Resume playback on an entity's `Animator2D` from the current
 /// playhead time. Returns [`StatusCode::ComponentNotFound`] when the entity
 /// has no player.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
@@ -202,7 +202,7 @@ pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
 /// Set playback speed on an entity's `Animator2D`. `1.0` = forward
 /// normal, `< 0` = reverse, `0.0` = freeze on current frame. Returns
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(

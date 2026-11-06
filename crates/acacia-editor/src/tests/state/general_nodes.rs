@@ -139,7 +139,7 @@ fn dimensional_transform_section_titles_use_concrete_type_names() {
 
 #[test]
 fn component_attaches_to_enforces_general_accepts_only_any() {
-    use NodeDimension::{General, D2, D3};
+    use NodeDimension::{D2, D3, General};
     assert!(component_attaches_to(ComponentDimension::Any, General));
     assert!(component_attaches_to(ComponentDimension::Any, D2));
     assert!(component_attaches_to(ComponentDimension::Any, D3));
@@ -159,7 +159,7 @@ fn component_attaches_to_enforces_general_accepts_only_any() {
 
 #[test]
 fn script_attaches_to_covers_every_rule_direction() {
-    use NodeDimension::{General, D2, D3};
+    use NodeDimension::{D2, D3, General};
     // general script: anywhere.
     assert!(script_attaches_to(ScriptAttachRule::Anywhere, General));
     assert!(script_attaches_to(ScriptAttachRule::Anywhere, D2));

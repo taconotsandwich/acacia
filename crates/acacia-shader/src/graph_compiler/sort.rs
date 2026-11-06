@@ -6,8 +6,8 @@
 
 use std::collections::HashMap;
 
-use crate::graph_compiler::ir::{GraphIR, NodeId};
 use crate::graph_compiler::CompileError;
+use crate::graph_compiler::ir::{GraphIR, NodeId};
 
 /// Produce a linear evaluation order where every node appears after all of its
 /// inputs. Returns `CycleDetected` if the graph is not acyclic, or
@@ -37,7 +37,7 @@ pub fn topological_sort(graph: &GraphIR) -> Result<Vec<NodeId>, CompileError> {
 
     let mut queue: Vec<NodeId> = in_degree
         .iter()
-        .filter(|(_, &deg)| deg == 0)
+        .filter(|&(_, &deg)| deg == 0)
         .map(|(&id, _)| id)
         .collect();
     queue.sort_unstable();

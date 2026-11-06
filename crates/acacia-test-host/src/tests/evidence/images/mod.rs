@@ -25,9 +25,11 @@ fn png_comparison_retains_review_evidence_and_updates_only_explicitly() {
     };
     let expected = RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]));
     let tolerance = Some(ImageTolerance::default());
-    assert!(make("missing", false)
-        .capture_image("camera", &expected, tolerance)
-        .is_err());
+    assert!(
+        make("missing", false)
+            .capture_image("camera", &expected, tolerance)
+            .is_err()
+    );
     assert!(!project.path().join("tests").exists());
     make("update", true)
         .capture_image("camera", &expected, tolerance)
@@ -43,9 +45,11 @@ fn png_comparison_retains_review_evidence_and_updates_only_explicitly() {
             .root
             .join("images")
             .join(format!("camera.{suffix}.png"));
-        assert!(failed
-            .artifacts
-            .contains(&path.to_string_lossy().into_owned()));
+        assert!(
+            failed
+                .artifacts
+                .contains(&path.to_string_lossy().into_owned())
+        );
         assert_eq!(image::open(path).unwrap().into_rgba8().dimensions(), (2, 2));
     }
     make("unchanged", false)

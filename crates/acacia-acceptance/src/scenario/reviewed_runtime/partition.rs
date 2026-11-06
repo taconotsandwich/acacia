@@ -1,12 +1,12 @@
-use acacia_node::{parse_node_file, read_node_file, NodeFile};
+use acacia_node::{NodeFile, parse_node_file, read_node_file};
 
 use crate::{
-    project_complete_node_file, project_named_3d_node, AcceptanceWorld, ClockControl,
-    FixtureIdentity, FixtureWorkspace, RandomnessControl, RuntimeNode3dProjection,
-    RuntimeNodeFileProjection, RuntimePlayAdapter,
+    AcceptanceWorld, ClockControl, FixtureIdentity, FixtureWorkspace, RandomnessControl,
+    RuntimeNode3dProjection, RuntimeNodeFileProjection, RuntimePlayAdapter,
+    project_complete_node_file, project_named_3d_node,
 };
 
-use super::{require_frame, FALLING_BODY, WORLD_PATH};
+use super::{FALLING_BODY, WORLD_PATH, require_frame};
 
 #[derive(Clone, Debug)]
 pub(super) struct PartitionResult {

@@ -1,5 +1,5 @@
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec2;
 
 use super::super::{ShapePoint, ShapeTangentMode};

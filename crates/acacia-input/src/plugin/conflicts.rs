@@ -1,7 +1,7 @@
 use super::InputResource;
+use crate::InputUser;
 use crate::rebind::parts;
 use crate::rebind::{BindingError, InputBindingSlot, InputConflictPolicy};
-use crate::InputUser;
 
 impl InputResource {
     pub fn try_find_binding_conflict(

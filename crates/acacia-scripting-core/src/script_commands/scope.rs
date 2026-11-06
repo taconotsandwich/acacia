@@ -5,8 +5,8 @@ use core::marker::PhantomData;
 use acacia_core::Entity;
 
 use super::{
-    enter_deferred_for, enter_deferred_inner, exit_deferred, with_core_commands, CoreCommand,
-    CoreCommandBuffer,
+    CoreCommand, CoreCommandBuffer, enter_deferred_for, enter_deferred_inner, exit_deferred,
+    with_core_commands,
 };
 
 // Checkpoint validation lives beside the checkpoint it reads.

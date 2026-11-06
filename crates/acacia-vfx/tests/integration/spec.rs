@@ -1,6 +1,6 @@
 use acacia_vfx::{
-    validate_effect_for, CollisionMode, ParticleBackend, ParticleDimension, ParticleEffect,
-    ValidationTarget, CAPABILITIES,
+    CAPABILITIES, CollisionMode, ParticleBackend, ParticleDimension, ParticleEffect,
+    ValidationTarget, validate_effect_for,
 };
 
 #[test]

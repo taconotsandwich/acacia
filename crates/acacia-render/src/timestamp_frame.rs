@@ -1,6 +1,6 @@
 use acacia_gpu::{
-    api::{CommandBuffer, CommandEncoderDescriptor},
     GpuDevice, TimestampQueryPool,
+    api::{CommandBuffer, CommandEncoderDescriptor},
 };
 
 /// Timestamp storage and optional live instrumentation for a single frame.

@@ -6,8 +6,8 @@ use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{NativeScriptClaims, PendingScriptFields};
 
 use crate::{
-    native_data_registry, native_script_registry, route_pending_scripts, wire_scripts,
-    AttachFailures,
+    AttachFailures, native_data_registry, native_script_registry, route_pending_scripts,
+    wire_scripts,
 };
 
 use super::fixtures::SCRIPT_NAME;

@@ -5,7 +5,7 @@ use acacia_rhi::{
 use objc2_metal::MTLCopyAllDevices;
 use objc2_metal::MTLFunctionConstantValues;
 
-use crate::{macos::capabilities::adapter_info, MetalBindingMap, MetalSizedBinding};
+use crate::{MetalBindingMap, MetalSizedBinding, macos::capabilities::adapter_info};
 
 use super::*;
 

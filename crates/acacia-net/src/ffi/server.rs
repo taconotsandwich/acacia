@@ -1,7 +1,7 @@
-use crate::core::transport::listeners::{ServerListener, ServerListeners, MAX_SERVER_LISTENERS};
+use crate::TransportConfig;
+use crate::core::transport::listeners::{MAX_SERVER_LISTENERS, ServerListener, ServerListeners};
 #[cfg(feature = "websocket")]
 use crate::core::transport::websocket::WebSocketServerConfig;
-use crate::TransportConfig;
 
 use super::authority::start_authority;
 use super::common::{reject_managed_play_service_start, slice_arg, status_invalid, write_out};
@@ -31,7 +31,7 @@ pub struct FfiServerListener {
 /// retained. `out_validator_lease` points to one aligned, exclusively writable
 /// u64. The callback and nonzero context remain live until the returned lease
 /// is revoked after stopping the session.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_server_start(
     listeners: *const FfiServerListener,
     listener_count: i32,

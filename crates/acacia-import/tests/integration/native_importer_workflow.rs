@@ -69,11 +69,13 @@ fn project_native_importer_runs_through_the_project_service() {
         record.action.source_inputs()[0].source_key(),
         &AssetKey::project("sample.nwf.meta").unwrap()
     );
-    assert!(record
-        .action
-        .source_inputs()
-        .iter()
-        .all(|input| input.content_sha256().is_some()));
+    assert!(
+        record
+            .action
+            .source_inputs()
+            .iter()
+            .all(|input| input.content_sha256().is_some())
+    );
 
     let second = service.import_file(&source).unwrap();
     assert!(second.is_skipped());
@@ -101,12 +103,14 @@ fn native_importer_abort_terminates_the_worker_without_a_retry() {
     let failure = service.import_file(&source).unwrap_err();
     assert_eq!(failure.phase(), ImportFailurePhase::Execution);
     assert_eq!(failure.kind(), ImportFailureKind::ImporterUnavailable);
-    assert!(service
-        .begin()
-        .unwrap()
-        .manifest()
-        .get(&AssetKey::project("abort.nwf").unwrap())
-        .is_none());
+    assert!(
+        service
+            .begin()
+            .unwrap()
+            .manifest()
+            .get(&AssetKey::project("abort.nwf").unwrap())
+            .is_none()
+    );
 
     let replacement = service.import_file(&healthy).unwrap();
     assert!(replacement.executed);

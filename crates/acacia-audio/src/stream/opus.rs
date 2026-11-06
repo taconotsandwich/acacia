@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+use crate::AudioCodec;
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
-use crate::stream::probe::{parse_opus_head, OpusHead, OPUS_SAMPLE_RATE};
+use crate::stream::probe::{OPUS_SAMPLE_RATE, OpusHead, parse_opus_head};
 use crate::stream::source::{StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
-use crate::AudioCodec;
 
 /// Opus always decodes at this rate, regardless of its recorded input rate.
 pub const OUTPUT_SAMPLE_RATE: u32 = OPUS_SAMPLE_RATE;
@@ -53,7 +53,7 @@ fn opus_channels(head: &OpusHead) -> Result<ropus::Channels, AudioError> {
         other => {
             return Err(AudioError::UnsupportedFormat(format!(
                 "Opus with {other} channels needs the multistream decoder"
-            )))
+            )));
         }
     };
     if head.mapping_family != 0 {

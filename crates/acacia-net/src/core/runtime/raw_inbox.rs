@@ -8,9 +8,9 @@ use crate::core::channel::ChannelKind;
 use crate::core::net::ConnectionId;
 
 use super::budgets::{
-    release_bytes, try_reserve_bytes, INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY,
-    RAW_INBOX_BYTE_CAPACITY_PER_PEER, RAW_INBOX_GLOBAL_BYTE_CAPACITY,
-    RAW_INBOX_QUEUE_CAPACITY_PER_PEER,
+    INBOX_QUEUE_CAPACITY, RAW_INBOX_BYTE_CAPACITY, RAW_INBOX_BYTE_CAPACITY_PER_PEER,
+    RAW_INBOX_GLOBAL_BYTE_CAPACITY, RAW_INBOX_QUEUE_CAPACITY_PER_PEER, release_bytes,
+    try_reserve_bytes,
 };
 use super::{RawInboxEntry, RawInboxPush};
 

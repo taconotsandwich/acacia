@@ -44,7 +44,7 @@
 //! the tile's data, runs the tool, and reloads. The upload system
 //! reads the swapped-in value via the same handle on the next tick.
 //!
-//! This crate owns the terrain domain's `#[no_mangle] extern "C"` exports.
+//! This crate owns the terrain domain's `#[unsafe(no_mangle)] extern "C"` exports.
 //! The descriptors they are generated from live beside them in
 //! `api/terrain.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`. The table below is the domain's side of the

@@ -1,7 +1,7 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use acacia_app::{decode_settings_table, SettingsScope};
+use acacia_app::{SettingsScope, decode_settings_table};
 use acacia_binary::Table;
 use acacia_loader::{ContentImage, RuntimeManifest};
 

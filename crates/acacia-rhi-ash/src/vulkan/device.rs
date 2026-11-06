@@ -1,13 +1,13 @@
 use std::{
-    ffi::{c_char, CStr},
+    ffi::{CStr, c_char},
     sync::{
-        atomic::{AtomicU32, Ordering},
         Arc, Mutex, MutexGuard,
+        atomic::{AtomicU32, Ordering},
     },
 };
 
 use acacia_rhi::{
-    table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters,
+    AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult, TransferCounters, table::Table,
 };
 use ash::vk;
 
@@ -15,7 +15,7 @@ use super::{
     adapter::project_adapter_info,
     barriers::BarrierStateStore,
     bindings::{NativeBindGroup, NativeBindGroupLayout},
-    device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
+    device_setup::{EnabledFeatures, device_extensions, enabled_features, select_queue_family},
     features::{dynamic_rendering_available, separate_depth_stencil_layouts_available},
     instance::{VulkanError, VulkanInstance},
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
@@ -25,7 +25,7 @@ use super::{
     staging::StagingPool,
     submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
-    video_decode_queue::{video_decode_setup, VideoDecodeQueue},
+    video_decode_queue::{VideoDecodeQueue, video_decode_setup},
 };
 
 pub(crate) struct VulkanDevice {
@@ -176,9 +176,11 @@ impl VulkanDevice {
         );
 
         let queue_priorities = [1.0_f32];
-        let mut queue_create_infos = vec![vk::DeviceQueueCreateInfo::default()
-            .queue_family_index(queue_family_index)
-            .queue_priorities(&queue_priorities)];
+        let mut queue_create_infos = vec![
+            vk::DeviceQueueCreateInfo::default()
+                .queue_family_index(queue_family_index)
+                .queue_priorities(&queue_priorities),
+        ];
         // Queue create infos must name distinct families; a decode family shared with
         // rendering reuses the rendering queue under the same submission gate.
         if let Some(setup) = video_decode

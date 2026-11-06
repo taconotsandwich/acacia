@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use crate::catalog;
 use crate::resolution::{
-    resolve_engine_packages_for_context, EnginePackageError, PackageResolutionContext,
-    ResolvedEnginePackages,
+    EnginePackageError, PackageResolutionContext, ResolvedEnginePackages,
+    resolve_engine_packages_for_context,
 };
 use crate::{EnginePackageDomain, EnginePackageKind};
 
@@ -143,8 +143,8 @@ pub fn load_bundled_editor_build_profile(
     Ok(profile)
 }
 
-pub fn list_bundled_editor_build_profiles(
-) -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
+pub fn list_bundled_editor_build_profiles()
+-> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
     let mut profiles = BUNDLED_EDITOR_BUILD_PROFILES
         .iter()
         .map(|(id, text)| {

@@ -85,9 +85,11 @@ sprite = "{CORNER}"
             .map(Handle::id),
         Some(id(CORNER))
     );
-    assert!(profile
-        .corner_sprite(ShapeCornerKind::InnerTopLeft)
-        .is_none());
+    assert!(
+        profile
+            .corner_sprite(ShapeCornerKind::InnerTopLeft)
+            .is_none()
+    );
     assert_eq!(
         dependencies,
         vec![

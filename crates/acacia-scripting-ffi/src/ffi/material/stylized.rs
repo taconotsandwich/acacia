@@ -5,7 +5,7 @@ use super::*;
 /// # Safety
 ///
 /// `out_asset_id` must point to 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_stylized_texture(
     id_lo: u64,
     id_hi: u64,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_texture(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 bytes. All-zero clears the texture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_stylized_texture(
     id_lo: u64,
     id_hi: u64,
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_material_set_stylized_texture(
 /// # Safety
 ///
 /// All output pointers must be valid and writable. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_stylized_color(
     id_lo: u64,
     id_hi: u64,
@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_color(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_color(
     id_lo: u64,
     id_hi: u64,
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_material_set_stylized_color(
 /// # Safety
 ///
 /// `out_value` must be a valid writable pointer. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_stylized_scalar(
     id_lo: u64,
     id_hi: u64,
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_scalar(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_scalar(
     id_lo: u64,
     id_hi: u64,
@@ -249,7 +249,7 @@ pub extern "C" fn acacia_material_set_stylized_scalar(
 /// # Safety
 ///
 /// `out_value` must be a valid writable pointer. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_stylized_double_sided(
     id_lo: u64,
     id_hi: u64,
@@ -283,7 +283,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_double_sided(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_double_sided(
     id_lo: u64,
     id_hi: u64,

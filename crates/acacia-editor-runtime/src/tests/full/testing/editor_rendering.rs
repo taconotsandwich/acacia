@@ -3,10 +3,9 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_editor_protocol::routes::api;
 use acacia_script_rs::ScriptCtx;
 use acacia_test::{
-    acacia_test,
-    native::{ScriptTest, TestContext, TestStep},
     ProjectTestWorker, TestFailure, TestHost, TestOptions, TestPresentation, TestSessionRequest,
-    TestSessionResponse,
+    TestSessionResponse, acacia_test,
+    native::{ScriptTest, TestContext, TestStep},
 };
 use serde_json::json;
 

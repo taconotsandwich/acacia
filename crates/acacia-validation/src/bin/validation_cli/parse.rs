@@ -1,7 +1,7 @@
 use std::{ffi::OsString, path::PathBuf};
 
 use acacia_validation::EvidenceMergeMode;
-use clap::{builder::TypedValueParser, Args, Parser, Subcommand, ValueEnum};
+use clap::{Args, Parser, Subcommand, ValueEnum, builder::TypedValueParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ValidationCommand {

@@ -282,7 +282,7 @@ where
 ///
 /// `out_data` must be null or valid for a write of one
 /// [`FfiWaterSurface`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_surface_get(
     entity: FfiEntity,
     out_data: *mut FfiWaterSurface,
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn acacia_water_surface_get(
 /// # Safety
 ///
 /// `data` must be null or valid for a read of one [`FfiWaterSurface`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_surface_set(
     entity: FfiEntity,
     data: *const FfiWaterSurface,
@@ -311,7 +311,7 @@ pub unsafe extern "C" fn acacia_water_surface_set(
 /// # Safety
 ///
 /// `out_data` must be null or valid for a write of one [`FfiBuoyancy`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_buoyancy_get(
     entity: FfiEntity,
     out_data: *mut FfiBuoyancy,
@@ -326,7 +326,7 @@ pub unsafe extern "C" fn acacia_water_buoyancy_get(
 /// # Safety
 ///
 /// `data` must be null or valid for a read of one [`FfiBuoyancy`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_buoyancy_set(
     entity: FfiEntity,
     data: *const FfiBuoyancy,
@@ -345,7 +345,7 @@ pub unsafe extern "C" fn acacia_water_buoyancy_set(
 /// For a non-zero `count`, `positions` must be valid for `count` reads and
 /// `out_samples` and `out_found` for `count` writes. The buffers must not
 /// overlap one another.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_sample(
     positions: *const FfiVec3,
     out_samples: *mut FfiWaterSample,

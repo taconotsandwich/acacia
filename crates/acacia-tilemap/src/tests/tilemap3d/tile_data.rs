@@ -2,7 +2,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec3;
 
 use crate::bounds_int::BoundsInt;
-use crate::tilemap3d::tile_data::{encode_raw, RawChunkCells3D};
+use crate::tilemap3d::tile_data::{RawChunkCells3D, encode_raw};
 use crate::tilemap3d::{CellOrientation, TileCell3D, TileData3D, TileData3DLoader};
 
 fn painted() -> TileData3D {
@@ -130,17 +130,23 @@ fn tile_data3d_authored_source_and_baked_payload_have_one_cell_contract() {
         assert_eq!(decoded.to_source().unwrap(), source);
         assert_eq!(decoded.to_bytes(), data.to_bytes());
         assert!(TileData3D::from_bytes(source.as_bytes()).is_err());
-        assert!(std::str::from_utf8(&data.to_bytes())
-            .ok()
-            .is_none_or(|text| TileData3D::from_source(text).is_err()));
-        assert!(TileData3D::from_source(
-            &source.replace("acacia.tilemap.tiledata3d", "acacia.tilemap.tileset3d")
-        )
-        .is_err());
+        assert!(
+            std::str::from_utf8(&data.to_bytes())
+                .ok()
+                .is_none_or(|text| TileData3D::from_source(text).is_err())
+        );
+        assert!(
+            TileData3D::from_source(
+                &source.replace("acacia.tilemap.tiledata3d", "acacia.tilemap.tileset3d")
+            )
+            .is_err()
+        );
     }
     let invalid = "type = \"acacia.tilemap.tiledata3d\"\nbounds_min = [0, 0, 0]\nbounds_size = [1, 1, 1]\n[[chunks]]\nkey = [0, 0, 0]\ncells = [[0, 7, 24]]\n";
-    assert!(TileData3D::from_source(invalid)
-        .unwrap_err()
-        .to_string()
-        .contains("orientation 24"));
+    assert!(
+        TileData3D::from_source(invalid)
+            .unwrap_err()
+            .to_string()
+            .contains("orientation 24")
+    );
 }

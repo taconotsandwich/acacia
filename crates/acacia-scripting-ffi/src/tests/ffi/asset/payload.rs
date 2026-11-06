@@ -124,8 +124,8 @@ fn diffusion_profile_values_copy_every_field_in_order() {
     use acacia_core::AssetId;
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_material::DiffusionProfile;
-    use acacia_scripting_core::assets::alloc_asset_handle;
     use acacia_scripting_core::StatusCode;
+    use acacia_scripting_core::assets::alloc_asset_handle;
     use glam::{Vec2, Vec3};
 
     let typed = Handle::<DiffusionProfile>::new(AssetId::new());
@@ -179,8 +179,8 @@ fn diffusion_profile_values_refuse_pending_and_released_profiles() {
     use acacia_core::AssetId;
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_material::DiffusionProfile;
-    use acacia_scripting_core::assets::alloc_asset_handle;
     use acacia_scripting_core::StatusCode;
+    use acacia_scripting_core::assets::alloc_asset_handle;
 
     let typed = Handle::<DiffusionProfile>::new(AssetId::new());
     typed.set_loading();

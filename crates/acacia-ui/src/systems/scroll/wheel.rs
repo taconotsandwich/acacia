@@ -42,7 +42,7 @@ use acacia_window::WindowWheelPhase;
 
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
-use super::{area, behavior, scroll_to, ScrollArea, AXES};
+use super::{AXES, ScrollArea, area, behavior, scroll_to};
 
 /// How long one notch of a wheel glides for, in seconds.
 const GLIDE: f64 = 0.18;

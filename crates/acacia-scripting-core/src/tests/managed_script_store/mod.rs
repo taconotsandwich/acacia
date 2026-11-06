@@ -194,9 +194,11 @@ fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placehold
     );
 
     let replacement = ScriptSlot::new(GCHandle(2), 0, CallbackMask::ALL);
-    assert!(store
-        .adopt_neutralized(source, script_type_id, replacement, 2)
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(source, script_type_id, replacement, 2)
+            .unwrap()
+    );
     assert_eq!(
         store
             .get(source, script_type_id)
@@ -217,9 +219,11 @@ fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placehold
     assert_eq!(cloned_entry.attachment_identity(), 0);
 
     let cloned_slot = ScriptSlot::new(GCHandle(3), 0, CallbackMask::ALL);
-    assert!(store
-        .adopt_neutralized(cloned, script_type_id, cloned_slot, 2)
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(cloned, script_type_id, cloned_slot, 2)
+            .unwrap()
+    );
     let cloned_identity = store
         .get(cloned, script_type_id)
         .unwrap()
@@ -286,14 +290,16 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
         revisions_before.dispatch_state()
     );
 
-    assert!(store
-        .adopt_neutralized(
-            entity,
-            script_type_id,
-            ScriptSlot::new(GCHandle(33), 0, CallbackMask::ALL),
-            1,
-        )
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(
+                entity,
+                script_type_id,
+                ScriptSlot::new(GCHandle(33), 0, CallbackMask::ALL),
+                1,
+            )
+            .unwrap()
+    );
     assert_ne!(
         store
             .get(entity, script_type_id)
@@ -346,14 +352,16 @@ fn reload_reconciliation_restores_missing_and_replaced_originals() {
         assert_eq!(original.fixed_fields(), &[fixed]);
         assert_eq!(dynamic_value(&store, entity, script_type_id), dynamic);
     }
-    assert!(store
-        .adopt_neutralized(
-            replaced_entity,
-            script_type_id,
-            ScriptSlot::new(GCHandle(100), 0, CallbackMask::ALL),
-            1,
-        )
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(
+                replaced_entity,
+                script_type_id,
+                ScriptSlot::new(GCHandle(100), 0, CallbackMask::ALL),
+                1,
+            )
+            .unwrap()
+    );
     assert_ne!(
         store
             .get(replaced_entity, script_type_id)
@@ -415,9 +423,11 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     assert_bounded(&store, entity);
 
     for index in (0..ENTRY_COUNT).step_by(2) {
-        assert!(store
-            .remove(entity, ScriptTypeId(index as u64 + 1))
-            .is_some());
+        assert!(
+            store
+                .remove(entity, ScriptTypeId(index as u64 + 1))
+                .is_some()
+        );
         assert_bounded(&store, entity);
     }
 
@@ -527,9 +537,11 @@ fn attachment_replacement_advances_topology_without_aliasing_identity() {
     store.neutralize(entity, script_type_id).unwrap();
     let neutral_revision = store.topology_revision();
     assert_ne!(neutral_revision, inserted_revision);
-    assert!(store
-        .adopt_neutralized(entity, script_type_id, *entry(entity, 200, &[]).slot(), 0,)
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(entity, script_type_id, *entry(entity, 200, &[]).slot(), 0,)
+            .unwrap()
+    );
 
     let replacement = store.get(entity, script_type_id).unwrap();
     assert_eq!(replacement.slot().gc_handle, 200);

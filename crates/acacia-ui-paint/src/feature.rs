@@ -15,16 +15,16 @@ use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
     UiWorldSpaceDrawList,
 };
-use crate::gpu_buffers::{orthographic_2d, screen_rect_orthographic_2d, UiGpuBuffers};
+use crate::gpu_buffers::{UiGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
 use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{
-    ui_canvas_steps, ui_layer_plan, ui_layer_steps, UiFilterPass, UiLayerId, UiLayerPlan,
-    UiLayerStep,
+    UiFilterPass, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan,
+    ui_layer_steps,
 };
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 use crate::upload::ui_frame_layer_plans;
 mod stencil;
-use stencil::{batch_pipeline, UiStencilCut};
+use stencil::{UiStencilCut, batch_pipeline};
 
 /// Editor authoring mode for screen-space UI.
 ///
@@ -101,12 +101,11 @@ mod layer;
 pub(crate) mod render;
 mod scissor;
 
-use layer::{add_ui_layer_passes, composite_ui_layer, CompositeTarget, UiLayerCompositeInput};
+use layer::{CompositeTarget, UiLayerCompositeInput, add_ui_layer_passes, composite_ui_layer};
 use render::{
-    current_render_window, entry_targets_render_window, projected_canvas_is_stable,
-    record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
-    screen_camera_entry_targets_current_camera, world_canvas_matrix, UiBatchRenderInput,
-    UiEntryRenderInput,
+    UiBatchRenderInput, UiEntryRenderInput, current_render_window, entry_targets_render_window,
+    projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches,
+    render_ui_entries, screen_camera_entry_targets_current_camera, world_canvas_matrix,
 };
 
 /// Screen-space UI, drawn once per frame, in the output its render system

@@ -6,9 +6,10 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
+    AssetKey, ImportActionIdentity, ImportAssetDependency, ImportExecuteRequest,
     ImportPrimaryInput, ImportTarget, ImporterActionIdentity, ImporterBinding,
     ImporterImplementation, ImporterSettingField, ImporterSettingType, ImporterSettings,
+    hash_bytes,
 };
 
 mod source_scope;
@@ -379,22 +380,24 @@ fn tolerant_registry_validation_rejects_invalid_importer_settings() {
         .unwrap(),
     )])
     .unwrap();
-    let catalog = ImporterCatalog::new(vec![ImporterCatalogEntry::new(
-        ImporterDeclaration::new(
-            ImporterMetadata::new(
-                "image",
-                "1",
-                "acacia-rendering",
-                ["png"],
-                ImportStage::Source,
-            ),
-            schema,
+    let catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(
+            ImporterDeclaration::new(
+                ImporterMetadata::new(
+                    "image",
+                    "1",
+                    "acacia-rendering",
+                    ["png"],
+                    ImportStage::Source,
+                ),
+                schema,
+            )
+            .unwrap(),
+            ImporterImplementation::BuiltIn,
+            "test-engine",
         )
         .unwrap(),
-        ImporterImplementation::BuiltIn,
-        "test-engine",
-    )
-    .unwrap()])
+    ])
     .unwrap();
     let registry =
         registry_with_importer_binding("assets/hero.png", "image", ImporterSettings::empty());

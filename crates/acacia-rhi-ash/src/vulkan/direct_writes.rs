@@ -1,12 +1,12 @@
 use std::sync::atomic::Ordering;
 
 use acacia_rhi::{
-    take_direct_writes, AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult,
-    SubmissionId,
+    AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+    take_direct_writes,
 };
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     submission::submission_completed,
 };
 

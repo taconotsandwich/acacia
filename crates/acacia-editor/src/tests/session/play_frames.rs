@@ -12,7 +12,7 @@ use acacia_editor_protocol::EditorHostRequest;
 use acacia_node::NodeFile;
 
 use crate::host::EditorHost;
-use crate::play::frame_ring::{ring_directory, FrameRing, FrameStorage};
+use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
     FrameDescriptor, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget,
     RenderedFrame, ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,

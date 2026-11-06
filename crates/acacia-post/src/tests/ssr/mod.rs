@@ -1,5 +1,5 @@
 use super::*;
-use crate::ssr_temporal::{prepare_ssr_output, SsrProducer};
+use crate::ssr_temporal::{SsrProducer, prepare_ssr_output};
 use acacia_gpu::{TextureHandle, TexturePool};
 use acacia_render::debug::{compiled_pass_names, compiled_to_dot};
 use acacia_render::feature::PipelineSlot;

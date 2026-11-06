@@ -196,15 +196,18 @@ impl SceneAssets {
                     Ok(handle) => {
                         self.handles.insert(handle.id(), handle);
                     }
-                    Err(error) => {
-                        if let Some(handle) = id.and_then(|id| server.get_untyped_handle(id)) {
+                    Err(error) => match id.and_then(|id| server.get_untyped_handle(id)) {
+                        Some(handle) => {
                             self.handles.insert(handle.id(), handle);
-                        } else if let Some(id) = id {
-                            server.report_failure_once(id, Some(&error));
-                        } else {
-                            errors.push((reference, error.to_string()));
                         }
-                    }
+                        _ => {
+                            if let Some(id) = id {
+                                server.report_failure_once(id, Some(&error));
+                            } else {
+                                errors.push((reference, error.to_string()));
+                            }
+                        }
+                    },
                 }
             }
             for (&id, handle) in &self.handles {

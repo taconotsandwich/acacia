@@ -1,7 +1,7 @@
 [package]
 name = "acacia-script-rs-derive"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [lib]
@@ -9,6 +9,6 @@ proc-macro = true
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
-syn = { version = "=2.0.118", features = ["derive", "parsing", "full"] }
+syn = { version = "=3.0.9", features = ["derive", "parsing", "full"] }
 quote = "=1.0.47"
 proc-macro2 = "=1.0.107"

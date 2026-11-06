@@ -8,9 +8,9 @@ use acacia_scripting_core::{ScriptFieldSnapshot, ScriptTypeId};
 
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
+use super::EcsIrClientApplyError;
 use super::plan::ScriptStorageValue;
 use super::schema::ScriptMetadata;
-use super::EcsIrClientApplyError;
 
 #[cfg(feature = "native-script-replication")]
 pub(super) fn capture(

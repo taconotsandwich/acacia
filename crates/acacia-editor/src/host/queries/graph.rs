@@ -1,7 +1,7 @@
 //! The Graph authoring snapshot query, answered from a published snapshot.
 
-use acacia_editor_protocol::routes::GraphRoute;
 use acacia_editor_protocol::EditorHostResponse;
+use acacia_editor_protocol::routes::GraphRoute;
 
 use crate::state::EditorPanelSnapshot;
 

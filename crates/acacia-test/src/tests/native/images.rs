@@ -9,15 +9,17 @@ fn capture_requests_preserve_order_and_validate_before_enqueuing() {
         changed_pixel_ratio: 0.1,
     };
     context.capture_frame("after", Some(tolerance)).unwrap();
-    assert!(context
-        .capture_frame(
-            "invalid",
-            Some(crate::ImageTolerance {
-                changed_pixel_ratio: f64::NAN,
-                ..Default::default()
-            })
-        )
-        .is_err());
+    assert!(
+        context
+            .capture_frame(
+                "invalid",
+                Some(crate::ImageTolerance {
+                    changed_pixel_ratio: f64::NAN,
+                    ..Default::default()
+                })
+            )
+            .is_err()
+    );
     let commands = context.drain_commands();
     assert_eq!(commands.len(), 2);
     let crate::TestCommand::CaptureFrame {

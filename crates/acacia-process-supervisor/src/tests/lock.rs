@@ -3,15 +3,15 @@ use std::{
     path::Path,
     process::Command,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };
 
 use acacia_file_lock::FileLock;
 
-use super::{check_cancellation, lock_file, run_captured, ProcessRunErrorKind};
+use super::{ProcessRunErrorKind, check_cancellation, lock_file, run_captured};
 
 fn open(path: &Path) -> File {
     OpenOptions::new()

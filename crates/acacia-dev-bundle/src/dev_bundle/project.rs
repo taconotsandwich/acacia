@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_build::{
-    build::{build_project, BuildOptions, ImportRole},
+    build::{BuildOptions, ImportRole, build_project},
     platform::{BuildProfile, TargetPlatform},
 };
 pub(super) struct BuiltApplication {

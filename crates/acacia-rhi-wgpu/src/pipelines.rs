@@ -1,10 +1,10 @@
 use std::{num::NonZeroU32, sync::Arc};
 
 use acacia_rhi::{
-    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
     BlendFactor, BlendOperation, ComputePipelineDescriptor, ComputePipelineHandle, Face, FrontFace,
     IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, RhiError,
     RhiResult, ShaderStage, StencilOperation, VertexFormat, VertexStepMode,
+    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
 };
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     },
     formats::texture_format,
     pipeline_bindings::validate_shader_bindings,
-    pipeline_shader::{prepare_shader_stage, validate_immediate_size, PreparedShaderStage},
+    pipeline_shader::{PreparedShaderStage, prepare_shader_stage, validate_immediate_size},
 };
 
 impl WgpuDevice {
@@ -150,10 +150,12 @@ impl WgpuDevice {
             .buffers
             .iter()
             .zip(&vertex_attributes)
-            .map(|(buffer, attributes)| wgpu::VertexBufferLayout {
-                array_stride: buffer.array_stride,
-                step_mode: vertex_step_mode(buffer.step_mode),
-                attributes,
+            .map(|(buffer, attributes)| {
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: buffer.array_stride,
+                    step_mode: vertex_step_mode(buffer.step_mode),
+                    attributes,
+                })
             })
             .collect();
         let vertex_constants = vertex_stage.constants();

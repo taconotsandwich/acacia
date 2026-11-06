@@ -84,11 +84,12 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
         "sprite-only 2D runtime should not register a tilemap render feature; features: {features:?}"
     );
     #[cfg(feature = "acacia-tilemap")]
-    assert!(app
-        .world
-        .component_registry()
-        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
-        .is_none());
+    assert!(
+        app.world
+            .component_registry()
+            .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
+            .is_none()
+    );
 }
 
 #[cfg(all(
@@ -116,11 +117,12 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
         1
     );
     assert!(!features.contains(&"acacia::tilemap"));
-    assert!(app
-        .world
-        .component_registry()
-        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
-        .is_some());
+    assert!(
+        app.world
+            .component_registry()
+            .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
+            .is_some()
+    );
 }
 
 #[cfg(all(
@@ -282,10 +284,12 @@ fn runtime_2d_render_pipeline_draws_every_camera2d() {
         [Some(cameras[1]), Some(cameras[0])],
         "the runtime renders each camera once in priority order"
     );
-    assert!(prepared
-        .0
-        .iter()
-        .all(|camera| camera.kind == Some(CameraSourceKind::Camera2D)));
+    assert!(
+        prepared
+            .0
+            .iter()
+            .all(|camera| camera.kind == Some(CameraSourceKind::Camera2D))
+    );
 }
 
 #[cfg(all(

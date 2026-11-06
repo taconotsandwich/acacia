@@ -3,7 +3,7 @@
 //! Each test installs the thread-local World pointer, exercises the
 //! `extern "C"` entry points exposed by `acacia_terrain::ffi`, and clears the
 //! pointer on the way out so other tests start clean. One further test holds
-//! the domain FFI contract: the export table names every `#[no_mangle]` item
+//! the domain FFI contract: the export table names every `#[unsafe(no_mangle)]` item
 //! this crate declares.
 //!
 //! The target requires `authoring` as well as `ffi` because the completeness
@@ -22,8 +22,8 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
-    write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
-    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, MAX_LAYERS,
+    HeightmapFormat, HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData,
+    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, write_heights_region,
 };
 use glam::UVec2;
 
@@ -251,7 +251,7 @@ include!("ffi/tiles.rs");
 include!("ffi/settings.rs");
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

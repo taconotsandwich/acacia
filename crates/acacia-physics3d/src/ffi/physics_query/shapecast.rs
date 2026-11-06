@@ -1,12 +1,12 @@
-use crate::queries::QueryShape3D;
 use crate::PhysicsWorld3D;
+use crate::queries::QueryShape3D;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3};
 use glam::Quat;
 
 use super::{
-    capsule_pose, nonzero_vec3_from_ffi_checked, physics_query_filter, quat_from_ffi_checked,
-    require_non_negative, require_positive, require_positive_vec3, validate_query,
-    vec3_from_ffi_checked, write_hit, FfiPhysicsQuery, FfiRaycastHit,
+    FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked,
+    physics_query_filter, quat_from_ffi_checked, require_non_negative, require_positive,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked, write_hit,
 };
 
 /// Cast a sphere along a direction and return the closest hit.
@@ -17,7 +17,7 @@ use super::{
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_spherecast(
     origin: FfiVec3,
     radius: f32,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_boxcast(
     center: FfiVec3,
     half_extents: FfiVec3,
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_capsulecast(
     point_a: FfiVec3,
     point_b: FfiVec3,

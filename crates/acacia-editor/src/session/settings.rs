@@ -1,4 +1,4 @@
-use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorRefreshHint, EditorSession, project};
 use crate::settings_fields::SettingsPage;
 
 impl EditorSession {

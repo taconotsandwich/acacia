@@ -16,11 +16,11 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Resource};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use crate::cloth_data::ClothData;
-use crate::generate::{clear_generated_geometry, ClothGeometry};
+use crate::generate::{ClothGeometry, clear_generated_geometry};
 
 /// Resolve `mesh_id` through the server and build the cloth geometry for it.
 ///

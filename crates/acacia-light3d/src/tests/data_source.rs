@@ -28,27 +28,33 @@ fn typed_lighting_sources_preserve_half_bits_and_validate_dimensions() {
             Some(expected_type)
         );
     }
-    assert!(ReflectionProbeData::from_source(
-        &cube
-            .to_source()
-            .unwrap()
-            .replace("face_size = 1", "face_size = 3")
-    )
-    .is_err());
-    assert!(ProbeVolumeData::from_source(
-        &probes
-            .to_source()
-            .unwrap()
-            .replace("counts = [2, 2, 2]", "counts = [1, 2, 2]")
-    )
-    .is_err());
-    assert!(LightmapData::from_source(
-        &lightmap
-            .to_source()
-            .unwrap()
-            .replace("size = [1, 1]", "size = [0, 1]")
-    )
-    .is_err());
+    assert!(
+        ReflectionProbeData::from_source(
+            &cube
+                .to_source()
+                .unwrap()
+                .replace("face_size = 1", "face_size = 3")
+        )
+        .is_err()
+    );
+    assert!(
+        ProbeVolumeData::from_source(
+            &probes
+                .to_source()
+                .unwrap()
+                .replace("counts = [2, 2, 2]", "counts = [1, 2, 2]")
+        )
+        .is_err()
+    );
+    assert!(
+        LightmapData::from_source(
+            &lightmap
+                .to_source()
+                .unwrap()
+                .replace("size = [1, 1]", "size = [0, 1]")
+        )
+        .is_err()
+    );
     assert!(LightmapData::from_source(&(lightmap.to_source().unwrap() + "unknown = 1\n")).is_err());
     assert!(ReflectionProbeData::from_source(&probes.to_source().unwrap()).is_err());
 }

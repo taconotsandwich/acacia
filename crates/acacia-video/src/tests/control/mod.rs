@@ -25,9 +25,11 @@ fn a_token_for_no_live_surface_resolves_to_nothing() {
     let (mut state, id) = state_with_surface();
 
     assert!(state.surface(id.token()).is_some());
-    assert!(state
-        .surface(VideoSurfaceId::authored(Entity::new(1, 0), "outro").token())
-        .is_none());
+    assert!(
+        state
+            .surface(VideoSurfaceId::authored(Entity::new(1, 0), "outro").token())
+            .is_none()
+    );
     assert!(state.surface(VideoSurfaceToken::NONE).is_none());
 }
 
@@ -49,9 +51,11 @@ fn an_element_id_names_the_same_surface_the_markup_does() {
 fn a_surface_on_another_canvas_is_another_surface() {
     let (mut state, _) = state_with_surface();
 
-    assert!(state
-        .surface_by_element(Entity::new(2, 0), "intro")
-        .is_none());
+    assert!(
+        state
+            .surface_by_element(Entity::new(2, 0), "intro")
+            .is_none()
+    );
 }
 
 #[test]

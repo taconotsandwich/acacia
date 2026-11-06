@@ -1,10 +1,10 @@
 use goblin::elf::{
+    Elf, ProgramHeader,
     dynamic::DF_1_PIE,
     header::{ELFCLASS64, ELFDATA2LSB, EM_AARCH64, ET_DYN},
     program_header::{PF_X, PT_DYNAMIC, PT_INTERP, PT_LOAD},
     section_header::SHN_UNDEF,
     sym::{STB_GLOBAL, STB_WEAK, STT_FUNC, STV_DEFAULT, STV_PROTECTED},
-    Elf, ProgramHeader,
 };
 
 use super::elf_preflight::preflight_aarch64_elf;

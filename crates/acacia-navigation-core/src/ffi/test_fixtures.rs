@@ -30,13 +30,13 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 /// # Safety
 ///
 /// `out_len` must be a valid writable `*mut u32` (caller-allocated).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     x: i32,
     z: i32,
     out_len: *mut u32,
 ) -> *mut u8 {
-    use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
+    use crate::tiled::{NavMeshTile3D, TileCoord, write_tile};
 
     if !out_len.is_null() {
         unsafe { *out_len = 0 };
@@ -125,7 +125,7 @@ fn build_test_grid_navmesh() -> crate::navmesh::NavMesh3D {
 ///
 /// `ptr` must be the exact pointer returned by the bake helper and `len` the
 /// exact length reported. Passing anything else is undefined behavior.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32) {
     if ptr.is_null() || len == 0 {
         return;
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
 /// Intended only for cross-process test fixtures (the C# host-process
 /// integration suite). Production callers route through
 /// [`acacia_scripting_core::ffi::world_ptr::enter_world_ptr`] instead.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::world_ptr::set_world_ptr;
@@ -169,7 +169,7 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
 ///
 /// `handle` must be the value returned by [`acacia_test_world_install`] on
 /// the same thread, or zero (in which case the call is a no-op).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;

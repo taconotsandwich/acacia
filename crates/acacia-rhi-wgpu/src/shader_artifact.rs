@@ -5,9 +5,8 @@ use acacia_rhi::{
 };
 
 use crate::{
-    decode_wgpu_backend_abi,
-    shader_reflection::{reflect_entry_interfaces, ShaderEntryInterface},
-    WgpuBackendAbi,
+    WgpuBackendAbi, decode_wgpu_backend_abi,
+    shader_reflection::{ShaderEntryInterface, reflect_entry_interfaces},
 };
 
 #[derive(Clone)]

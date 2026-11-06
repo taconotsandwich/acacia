@@ -1,9 +1,9 @@
 use super::*;
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
-use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
+use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::{Asset, AssetId, Resource};
 
-use crate::binary_catalog::{generate_catalog, BinaryCatalog};
+use crate::binary_catalog::{BinaryCatalog, generate_catalog};
 use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
 use crate::handle::HandleState;

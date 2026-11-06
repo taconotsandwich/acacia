@@ -4,8 +4,8 @@ use acacia_pkg::lockfile::{Lockfile, LockfileEntry};
 use semver::Version;
 
 use super::{
-    package_oracle::{render_reviewed_lock, ReviewedLockEntry},
     ResolvedProjection,
+    package_oracle::{ReviewedLockEntry, render_reviewed_lock},
 };
 use crate::scenario::process_observation::{path_entry_exists, read_bounded_regular_file};
 

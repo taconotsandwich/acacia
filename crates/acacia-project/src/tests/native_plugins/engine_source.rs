@@ -81,24 +81,32 @@ fn source_identity_allows_matching_clean_trees_and_rejects_divergent_or_dirty_tr
         .require_editor(&editor.root, &editor.identity)
         .unwrap();
     let incompatible = engine(&temp.path().join("incompatible"), 'b', false);
-    assert!(incompatible
-        .require_editor(&editor.root, &editor.identity)
-        .unwrap_err()
-        .contains("pinned engine"));
+    assert!(
+        incompatible
+            .require_editor(&editor.root, &editor.identity)
+            .unwrap_err()
+            .contains("pinned engine")
+    );
     let dirty = engine(&temp.path().join("dirty"), 'a', true);
-    assert!(dirty
-        .require_editor(&editor.root, &editor.identity)
-        .is_err());
+    assert!(
+        dirty
+            .require_editor(&editor.root, &editor.identity)
+            .is_err()
+    );
     dirty.require_editor(&dirty.root, &dirty.identity).unwrap();
-    assert!(matching
-        .require_editor(&editor.root, &incompatible.identity)
-        .unwrap_err()
-        .contains("rebuild the editor"));
+    assert!(
+        matching
+            .require_editor(&editor.root, &incompatible.identity)
+            .unwrap_err()
+            .contains("rebuild the editor")
+    );
     engine(&matching.root, 'b', false);
-    assert!(matching
-        .require_editor(&editor.root, &editor.identity)
-        .unwrap_err()
-        .contains("identity changed"));
+    assert!(
+        matching
+            .require_editor(&editor.root, &editor.identity)
+            .unwrap_err()
+            .contains("identity changed")
+    );
 }
 
 #[test]
@@ -107,8 +115,10 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
     let source = engine(&temp.path().join("engine"), 'a', false);
     let editor = engine(&temp.path().join("editor"), 'a', false);
     let workspace = temp.path().join("project");
-    let game = plugin(&workspace.join("game"),
-        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\nacacia-tests = [\"dep:script-api\"]\n");
+    let game = plugin(
+        &workspace.join("game"),
+        "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nserver = [\"dep:script-api\"]\nacacia-tests = [\"dep:script-api\"]\n",
+    );
     package(
         &workspace.join("unrelated"),
         "unrelated",
@@ -138,10 +148,13 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
             .to_path_buf()
         );
     }
-    let target_game = plugin(&temp.path().join("target-game"), &format!(
-        "[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
-        toml::Value::String(api.display().to_string())
-    ));
+    let target_game = plugin(
+        &temp.path().join("target-game"),
+        &format!(
+            "[target.'cfg(target_os = \"macos\")'.dependencies]\nscript-api = {{ package = \"acacia-script-rs\", path = {} }}\n",
+            toml::Value::String(api.display().to_string())
+        ),
+    );
     for (target, expected) in [
         ("aarch64-apple-darwin", &source.root),
         ("x86_64-unknown-linux-gnu", &editor.root),
@@ -163,15 +176,20 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
     let temp = tempfile::tempdir().unwrap();
     let first = engine(&temp.path().join("first"), 'a', false);
     let second = engine(&temp.path().join("second"), 'a', false);
-    let game =
-        plugin(
-            &temp.path().join("game"),
-            &format!(
-        "[dependencies]\nacacia-script-rs = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
-        toml::Value::String(first.root.join("crates/acacia-script-rs").display().to_string()),
-        toml::Value::String(second.root.join("crates/acacia-ecs").display().to_string()),
-    ),
-        );
+    let game = plugin(
+        &temp.path().join("game"),
+        &format!(
+            "[dependencies]\nacacia-script-rs = {{ path = {} }}\nacacia-ecs = {{ path = {} }}\n",
+            toml::Value::String(
+                first
+                    .root
+                    .join("crates/acacia-script-rs")
+                    .display()
+                    .to_string()
+            ),
+            toml::Value::String(second.root.join("crates/acacia-ecs").display().to_string()),
+        ),
+    );
     let metadata = graph(
         &temp.path().join("probe"),
         &first,

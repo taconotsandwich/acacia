@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use crate::depth_resolve::{plan_depth_resolves, DepthResolve};
+use crate::depth_resolve::{DepthResolve, plan_depth_resolves};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::pass::PassId;

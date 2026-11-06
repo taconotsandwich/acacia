@@ -63,12 +63,14 @@ fn marking_started_skips_same_key_replacement_attachment() {
     mark_started(&mut world, &started);
     assert!(ensure_dispatch_index(&mut world));
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .get(entity, script_type_id)
-        .unwrap()
-        .slot()
-        .is_started());
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .get(entity, script_type_id)
+            .unwrap()
+            .slot()
+            .is_started()
+    );
     assert_eq!(
         world
             .resource::<ScriptDispatchIndex>()

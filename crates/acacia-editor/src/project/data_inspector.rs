@@ -1,11 +1,11 @@
 use std::path::Path;
 
 use crate::data_fields::{
-    builtin_engine_data_schema, DataAssetManifest, DataFieldDescriptor, DataTypeSchema,
+    DataAssetManifest, DataFieldDescriptor, DataTypeSchema, builtin_engine_data_schema,
 };
 use crate::material_fields::is_material_type;
 use crate::state::{
-    asset_type_for_field, editor_kind_for_field, format_component_value, FieldHints, InspectorField,
+    FieldHints, InspectorField, asset_type_for_field, editor_kind_for_field, format_component_value,
 };
 
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};

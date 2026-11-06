@@ -5,7 +5,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 /// Set the skin width of the character controller.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_skin_width(
     entity: FfiEntity,
     value: f32,
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_character_controller3d_set_skin_width(
 }
 
 /// Set the slope limit of the character controller (radians).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_slope_limit(
     entity: FfiEntity,
     value: f32,
@@ -119,7 +119,7 @@ pub extern "C" fn acacia_character_controller3d_set_slope_limit(
 }
 
 /// Set the step height of the character controller.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_set_step_height(
     entity: FfiEntity,
     value: f32,

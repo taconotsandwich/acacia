@@ -320,7 +320,7 @@ fn spawn_options(
 
 #[test]
 fn node_asset_ffi_reserves_until_flush_and_keeps_data_after_unload() {
-    use acacia_scripting_core::script_commands::{flush_core_commands, DeferredWorldScope};
+    use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
     clear_world_ptr();
     let mut world = World::new();
     acacia_node::ensure_node_runtime(&mut world);

@@ -403,9 +403,11 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
             }),
         )],
     );
-    assert!(results(&written)
-        .iter()
-        .all(|result| result.error.get().is_none()));
+    assert!(
+        results(&written)
+            .iter()
+            .all(|result| result.error.get().is_none())
+    );
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
     let commands = writer
         .push_list(&[UiPresentationCommand::new(

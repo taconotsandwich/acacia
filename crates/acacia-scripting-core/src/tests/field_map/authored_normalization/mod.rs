@@ -1,6 +1,6 @@
 use super::*;
 use crate::field_map::dynamic_field::dictionary_row;
-use crate::field_map::{DynamicFieldDefault, FieldEntry, DYNAMIC_TAG_I32, FIELD_TAG_NODE_REF};
+use crate::field_map::{DYNAMIC_TAG_I32, DynamicFieldDefault, FIELD_TAG_NODE_REF, FieldEntry};
 
 fn entry() -> FieldBlobEntry {
     crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
@@ -70,9 +70,11 @@ fn rejects_equal_duplicate_occurrences_within_one_layer() {
             acacia_binary::Value::Integer(3),
         )])),
     );
-    assert!(canonicalize_authored_script_table(&table, &entry())
-        .unwrap_err()
-        .contains("literal and dotted-table"));
+    assert!(
+        canonicalize_authored_script_table(&table, &entry())
+            .unwrap_err()
+            .contains("literal and dotted-table")
+    );
 }
 
 #[test]

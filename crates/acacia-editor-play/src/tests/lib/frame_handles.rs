@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use acacia_rhi::SharedTextureMemory;
 
-use crate::frame_handles::{
-    FrameHandleReceiver, FrameHandleSender, SharedFrameSlots, FRAME_HANDLES_ENV,
-};
 use crate::FrameDescriptor;
+use crate::frame_handles::{
+    FRAME_HANDLES_ENV, FrameHandleReceiver, FrameHandleSender, SharedFrameSlots,
+};
 
 /// Marks this test binary, started again by a test here, as the child.
 const CHILD_ENV: &str = "ACACIA_FRAME_HANDLES_TEST_CHILD";
@@ -117,9 +117,11 @@ fn slot_memories_reach_the_child_that_was_spawned_for_them() {
 #[test]
 fn a_process_started_without_a_channel_has_none() {
     assert!(std::env::var_os(FRAME_HANDLES_ENV).is_none());
-    assert!(FrameHandleReceiver::from_env()
-        .expect("no channel is no error")
-        .is_none());
+    assert!(
+        FrameHandleReceiver::from_env()
+            .expect("no channel is no error")
+            .is_none()
+    );
 }
 
 #[test]
@@ -245,11 +247,11 @@ mod platform {
     use mach2::kern_return::KERN_SUCCESS;
     use mach2::mach_port::{mach_port_allocate, mach_port_insert_right, mach_port_mod_refs};
     use mach2::message::{
-        mach_msg, mach_msg_header_t, mach_msg_trailer_t, MACH_MSGH_BITS, MACH_MSG_SUCCESS,
-        MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND, MACH_RCV_MSG, MACH_RCV_TIMEOUT,
-        MACH_SEND_MSG, MACH_SEND_TIMEOUT,
+        MACH_MSG_SUCCESS, MACH_MSG_TYPE_COPY_SEND, MACH_MSG_TYPE_MAKE_SEND, MACH_MSGH_BITS,
+        MACH_RCV_MSG, MACH_RCV_TIMEOUT, MACH_SEND_MSG, MACH_SEND_TIMEOUT, mach_msg,
+        mach_msg_header_t, mach_msg_trailer_t,
     };
-    use mach2::port::{mach_port_t, MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE};
+    use mach2::port::{MACH_PORT_NULL, MACH_PORT_RIGHT_RECEIVE, mach_port_t};
     use mach2::traps::mach_task_self;
 
     /// A message with no body as it is received, with room to spare.

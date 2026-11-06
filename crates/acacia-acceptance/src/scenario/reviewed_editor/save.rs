@@ -1,13 +1,13 @@
 use acacia_asset::hash_bytes;
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 
-use crate::{scenario::read_bounded_regular_file, ScenarioScope};
+use crate::{ScenarioScope, scenario::read_bounded_regular_file};
 
 use super::{
     fixture::{CAMERA_ID, EXPECTED_SAVED_WORLD, WORLD_PATH},
     projection::{
-        capture_session, initial_projection, qualify_plain_success, qualify_project_root,
-        renamed_projection, reopened_saved_projection, saved_projection, SessionProjection,
+        SessionProjection, capture_session, initial_projection, qualify_plain_success,
+        qualify_project_root, renamed_projection, reopened_saved_projection, saved_projection,
     },
 };
 

@@ -6,7 +6,7 @@
 use acacia_ecs::World;
 
 use super::layout::{canvas_size, layout_size_changed};
-use super::style::{media_for_canvas, UiMediaPreferences};
+use super::style::{UiMediaPreferences, media_for_canvas};
 use super::{
     ui_frame_context, ui_layout_system, ui_popup_placement_system, ui_style_resolution_system,
     ui_text_shaping_system,

@@ -12,13 +12,13 @@ pub(crate) fn parse_object_group_objects(
     let mut objects = Vec::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Start(ref e)) if e.name().as_ref() == b"object" => {
+            Ok(Event::Start(ref e)) if e.name().as_ref() == "object" => {
                 objects.push(parse_object(reader, e)?);
             }
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"object" => {
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == "object" => {
                 objects.push(parse_object_empty(e)?);
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"objectgroup" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "objectgroup" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}
@@ -47,22 +47,22 @@ pub(crate) fn parse_object_empty(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => id = Some(parse_u32("object.id", &val)?),
-            b"name" => name = val.into_owned(),
-            b"class" => class = val.into_owned(),
-            b"type" => {
+            "id" => id = Some(parse_u32("object.id", &val)?),
+            "name" => name = val.into_owned(),
+            "class" => class = val.into_owned(),
+            "type" => {
                 return Err(TiledParseError::InvalidValue {
                     field: "object.type".to_string(),
                     value: val.to_string(),
-                })
+                });
             }
-            b"x" => x = parse_f64("object.x", &val)?,
-            b"y" => y = parse_f64("object.y", &val)?,
-            b"width" => width = parse_f64("object.width", &val)?,
-            b"height" => height = parse_f64("object.height", &val)?,
-            b"rotation" => rotation = parse_f64("object.rotation", &val)?,
-            b"visible" => visible = parse_xml_bool("object.visible", &val)?,
-            b"gid" => gid = Some(parse_u32("object.gid", &val)?),
+            "x" => x = parse_f64("object.x", &val)?,
+            "y" => y = parse_f64("object.y", &val)?,
+            "width" => width = parse_f64("object.width", &val)?,
+            "height" => height = parse_f64("object.height", &val)?,
+            "rotation" => rotation = parse_f64("object.rotation", &val)?,
+            "visible" => visible = parse_xml_bool("object.visible", &val)?,
+            "gid" => gid = Some(parse_u32("object.gid", &val)?),
             _ => {}
         }
     }
@@ -110,22 +110,22 @@ pub(crate) fn parse_object(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"id" => id = Some(parse_u32("object.id", &val)?),
-            b"name" => name = val.into_owned(),
-            b"class" => class = val.into_owned(),
-            b"type" => {
+            "id" => id = Some(parse_u32("object.id", &val)?),
+            "name" => name = val.into_owned(),
+            "class" => class = val.into_owned(),
+            "type" => {
                 return Err(TiledParseError::InvalidValue {
                     field: "object.type".to_string(),
                     value: val.to_string(),
-                })
+                });
             }
-            b"x" => x = parse_f64("object.x", &val)?,
-            b"y" => y = parse_f64("object.y", &val)?,
-            b"width" => width = parse_f64("object.width", &val)?,
-            b"height" => height = parse_f64("object.height", &val)?,
-            b"rotation" => rotation = parse_f64("object.rotation", &val)?,
-            b"visible" => visible = parse_xml_bool("object.visible", &val)?,
-            b"gid" => gid = Some(parse_u32("object.gid", &val)?),
+            "x" => x = parse_f64("object.x", &val)?,
+            "y" => y = parse_f64("object.y", &val)?,
+            "width" => width = parse_f64("object.width", &val)?,
+            "height" => height = parse_f64("object.height", &val)?,
+            "rotation" => rotation = parse_f64("object.rotation", &val)?,
+            "visible" => visible = parse_xml_bool("object.visible", &val)?,
+            "gid" => gid = Some(parse_u32("object.gid", &val)?),
             _ => {}
         }
     }
@@ -138,61 +138,61 @@ pub(crate) fn parse_object(
     loop {
         match reader.read_event() {
             Ok(Event::Empty(ref e)) => match e.name().as_ref() {
-                b"ellipse" => {
+                "ellipse" => {
                     if shape_override.is_none() {
                         shape_override = Some(ObjectShape::Ellipse);
                     }
                 }
-                b"point" => {
+                "point" => {
                     if shape_override.is_none() {
                         shape_override = Some(ObjectShape::Point);
                     }
                 }
-                b"polygon" => {
+                "polygon" => {
                     if shape_override.is_none() {
                         let pts = parse_point_attr(e)?;
                         shape_override = Some(ObjectShape::Polygon { points: pts });
                     }
                 }
-                b"polyline" if shape_override.is_none() => {
+                "polyline" if shape_override.is_none() => {
                     let pts = parse_point_attr(e)?;
                     shape_override = Some(ObjectShape::Polyline { points: pts });
                 }
                 _ => {}
             },
             Ok(Event::Start(ref e)) => match e.name().as_ref() {
-                b"ellipse" => {
+                "ellipse" => {
                     if shape_override.is_none() {
                         shape_override = Some(ObjectShape::Ellipse);
                     }
                     skip_element(reader)?;
                 }
-                b"point" => {
+                "point" => {
                     if shape_override.is_none() {
                         shape_override = Some(ObjectShape::Point);
                     }
                     skip_element(reader)?;
                 }
-                b"polygon" => {
+                "polygon" => {
                     if shape_override.is_none() {
                         let pts = parse_point_attr(e)?;
                         shape_override = Some(ObjectShape::Polygon { points: pts });
                     }
                     skip_element(reader)?;
                 }
-                b"polyline" => {
+                "polyline" => {
                     if shape_override.is_none() {
                         let pts = parse_point_attr(e)?;
                         shape_override = Some(ObjectShape::Polyline { points: pts });
                     }
                     skip_element(reader)?;
                 }
-                b"properties" => {
+                "properties" => {
                     properties = parse_properties(reader)?;
                 }
                 _ => skip_element(reader)?,
             },
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"object" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "object" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}
@@ -222,7 +222,7 @@ fn parse_point_attr(
 ) -> Result<Vec<[f64; 2]>, TiledParseError> {
     for attr in e.attributes() {
         let attr = attr?;
-        if attr.key.as_ref() == b"points" {
+        if attr.key.as_ref() == "points" {
             let val = attr
                 .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|e| TiledParseError::Xml(e.to_string()))?;
@@ -263,22 +263,22 @@ pub(crate) fn parse_properties(
     let mut map = BTreeMap::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == b"property" => {
+            Ok(Event::Empty(ref e)) if e.name().as_ref() == "property" => {
                 let (k, v) = parse_property_attrs(e)?;
                 map.insert(k, v);
             }
-            Ok(Event::Start(ref e)) if e.name().as_ref() == b"property" => {
+            Ok(Event::Start(ref e)) if e.name().as_ref() == "property" => {
                 // Multiline string value
                 let (k, mut v) = parse_property_attrs(e)?;
                 if let PropertyValue::String(_) = &v {
-                    let content = read_text_content(reader, b"property")?;
+                    let content = read_text_content(reader, "property")?;
                     v = PropertyValue::String(content.trim().to_string());
                 } else {
                     skip_element(reader)?;
                 }
                 map.insert(k, v);
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"properties" => break,
+            Ok(Event::End(ref e)) if e.name().as_ref() == "properties" => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),
             _ => {}
@@ -300,9 +300,9 @@ fn parse_property_attrs(
             .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
-            b"name" => name = Some(val.into_owned()),
-            b"type" => ptype = val.into_owned(),
-            b"value" => value_str = val.into_owned(),
+            "name" => name = Some(val.into_owned()),
+            "type" => ptype = val.into_owned(),
+            "value" => value_str = val.into_owned(),
             _ => {}
         }
     }
@@ -335,7 +335,7 @@ fn parse_property_attrs(
                 return Err(TiledParseError::InvalidValue {
                     field: "property.type".to_string(),
                     value: other.to_string(),
-                })
+                });
             }
         };
 
@@ -372,23 +372,13 @@ fn parse_xml_bool(field: &str, value: &str) -> Result<bool, TiledParseError> {
 /// elements (not expected in data/text nodes).
 pub(crate) fn read_text_content(
     reader: &mut Reader<&[u8]>,
-    end_tag: &[u8],
+    end_tag: &str,
 ) -> Result<String, TiledParseError> {
     let mut buf = String::new();
     loop {
         match reader.read_event() {
-            Ok(Event::Text(e)) => {
-                let text = e
-                    .decode()
-                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
-                buf.push_str(&text);
-            }
-            Ok(Event::CData(e)) => {
-                let text = e
-                    .decode()
-                    .map_err(|e| TiledParseError::Xml(e.to_string()))?;
-                buf.push_str(&text);
-            }
+            Ok(Event::Text(e)) => buf.push_str(&e),
+            Ok(Event::CData(e)) => buf.push_str(&e),
             Ok(Event::End(ref e)) if e.name().as_ref() == end_tag => break,
             Ok(Event::Eof) => break,
             Err(err) => return Err(TiledParseError::Xml(err.to_string())),

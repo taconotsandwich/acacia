@@ -1,7 +1,7 @@
 use std::ffi::CStr;
 
 use acacia_rhi::{BackendId, RhiError};
-use ash::{vk, Entry};
+use ash::{Entry, vk};
 
 use super::features::has_extension;
 
@@ -205,11 +205,7 @@ fn negotiate_instance_api_version(loader_api_version: Option<u32>) -> Result<u32
 }
 
 const fn minimum_api_version(left: u32, right: u32) -> u32 {
-    if left < right {
-        left
-    } else {
-        right
-    }
+    if left < right { left } else { right }
 }
 
 impl Drop for VulkanInstance {

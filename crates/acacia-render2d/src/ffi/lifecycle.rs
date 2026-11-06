@@ -13,7 +13,7 @@ use crate::SpriteRenderer;
 ///
 /// # Safety
 /// `asset_id_ptr` must point to 16 readable UUID bytes in RFC 4122 order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_add(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer_add(
 }
 
 /// Remove only the sprite renderer. Deferred removal is immediately visible to this script.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_remove(entity: FfiEntity) -> StatusCode {
     if let Err(status) = read_sprite_renderer(entity) {
         return status;

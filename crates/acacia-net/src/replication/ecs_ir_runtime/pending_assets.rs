@@ -2,9 +2,8 @@ use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use super::super::bridge::{
-    ReplicationBridgeBatch, MAX_REPLICATION_BRIDGE_BATCHES,
-    MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
-    MAX_REPLICATION_BRIDGE_BYTES_PER_PEER,
+    MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
+    MAX_REPLICATION_BRIDGE_BYTES, MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeBatch,
 };
 use crate::core::{clock::Instant, net::ConnectionId};
 

@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
-    routes::api, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api,
 };
 
 use crate::{
-    host::{command_response, object_field, object_string_field, string_arg, EditorHost},
+    host::{EditorHost, command_response, object_field, object_string_field, string_arg},
     session::EditorSession,
 };
 
@@ -146,7 +146,7 @@ pub(super) fn edit_request(
         _ => {
             return Err(invalid(format!(
                 "Editor operation '{kind}' has no complete undo command implementation."
-            )))
+            )));
         }
     };
     let mut request = EditorHostRequest::new(api);

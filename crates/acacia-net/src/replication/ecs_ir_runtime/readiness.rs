@@ -8,7 +8,7 @@ use crate::core::net::ConnectionId;
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityMappings};
 
 use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeRole};
-use super::super::ecs_ir_wire::{encode_ecs_ir_message, EcsIrMessage};
+use super::super::ecs_ir_wire::{EcsIrMessage, encode_ecs_ir_message};
 use super::disconnect::terminal_disconnect;
 use super::state::RuntimeResources;
 

@@ -3,11 +3,11 @@
 //! a publisher thread marks the slot Ready once the GPU has run that copy, so
 //! the game never waits on its frames reaching the editor.
 
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
-use acacia_editor_play::frame_handles::{SharedFrameSlots, FRAME_SLOT_USAGE};
-use acacia_editor_play::frame_ring::{FrameRing, FRAME_RING_SLOTS};
+use acacia_editor_play::frame_handles::{FRAME_SLOT_USAGE, SharedFrameSlots};
+use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
 use acacia_editor_play::{FrameDescriptor, PlayError};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture, TextureDescriptor};
 use acacia_gpu::{Extent3d, GpuDevice, Origin3d, SubmissionId, TextureAspect, TextureDimension};

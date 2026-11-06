@@ -7,8 +7,8 @@ use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
 use glam::{Affine3A, Vec3};
 use uuid::Uuid;
 
-use super::{gather, lightmap_raster, probe_sample, BakedLightmap, SceneBakeError};
-use crate::{bake_probes, BakeControl, BakeScene, BakeSettings, CpuBackend};
+use super::{BakedLightmap, SceneBakeError, gather, lightmap_raster, probe_sample};
+use crate::{BakeControl, BakeScene, BakeSettings, CpuBackend, bake_probes};
 
 pub(super) fn bake(
     world: &World,

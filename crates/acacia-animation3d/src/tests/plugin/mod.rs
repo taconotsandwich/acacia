@@ -52,10 +52,11 @@ fn socket_attachment_requires_global_transform() {
         },
     );
 
-    assert!(app
-        .world
-        .get_component::<GlobalTransform3D>(socket_entity)
-        .is_some());
+    assert!(
+        app.world
+            .get_component::<GlobalTransform3D>(socket_entity)
+            .is_some()
+    );
 }
 
 #[test]

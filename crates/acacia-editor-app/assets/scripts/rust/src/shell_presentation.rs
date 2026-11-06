@@ -199,7 +199,7 @@ impl EditorShell {
             &mut commands,
             document,
             &snapshot.snapshot,
-            viewport_view.0 .0,
+            viewport_view.0.0,
             &mut self.collections,
             &self.elements,
         );

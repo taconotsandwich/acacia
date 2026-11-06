@@ -28,10 +28,12 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
     assert!(bridge.disconnect_peer(PEER));
     net_interest_update(&mut world);
     assert!(!world.resource::<InterestTracker>().has_client(PEER));
-    assert!(world
-        .resource::<InterestTracker>()
-        .pending_spawns()
-        .is_empty());
+    assert!(
+        world
+            .resource::<InterestTracker>()
+            .pending_spawns()
+            .is_empty()
+    );
     bridge.connect_peer(PEER).unwrap();
     net_interest_update(&mut world);
     assert_eq!(
@@ -198,16 +200,20 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
             .set_subscription(PEER, private, true)
             .unwrap();
         net_interest_update(&mut source.world);
-        assert!(!source
-            .world
-            .resource::<InterestTracker>()
-            .client_set(PEER)
-            .any(|entity| entity == private));
-        assert!(source
-            .world
-            .resource::<InterestTracker>()
-            .client_set(late)
-            .any(|entity| entity == private));
+        assert!(
+            !source
+                .world
+                .resource::<InterestTracker>()
+                .client_set(PEER)
+                .any(|entity| entity == private)
+        );
+        assert!(
+            source
+                .world
+                .resource::<InterestTracker>()
+                .client_set(late)
+                .any(|entity| entity == private)
+        );
         emit(&mut server, &mut source, &bridge);
         assert_eq!(take_batch(&bridge).despawns(), [private_id]);
 

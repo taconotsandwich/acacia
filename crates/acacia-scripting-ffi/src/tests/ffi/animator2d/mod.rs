@@ -3,10 +3,10 @@ use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting_core::StatusCode;
 
 fn setup_world() -> World {
     let mut world = World::new();

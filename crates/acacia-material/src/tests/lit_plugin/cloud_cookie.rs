@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_entity() {
-    use acacia_light3d::{CloudShadowSun, CLOUD_SHADOW_COOKIE_SLOT};
+    use acacia_light3d::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun};
     let Some(mut world) = light_upload_world() else {
         return;
     };

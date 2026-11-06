@@ -67,9 +67,11 @@ fn edge_geometry_is_addressable_by_stable_edge_id() {
     let projection = GraphProjector::default()
         .project(&graph, &HashSet::new())
         .unwrap();
-    assert!(projection
-        .element_rects
-        .contains_key(&GraphElementId::Edge(edge)));
+    assert!(
+        projection
+            .element_rects
+            .contains_key(&GraphElementId::Edge(edge))
+    );
 }
 
 #[test]

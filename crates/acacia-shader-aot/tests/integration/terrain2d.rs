@@ -3,27 +3,27 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform2D;
-use acacia_gpu::{api::*, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
 use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
-    feature::RenderFeature, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
-    RenderTargetSettings, ScreenSize, FRAME_TARGET_GRAPH_OUTPUT,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
+    RenderTargetSettings, ScreenSize, feature::RenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite, SpritePlugin, SpritesFeature,
-    TextureAtlas, SPRITE_NORMAL_TARGET,
+    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
+    SpritesFeature, TextureAtlas,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_terrain::terrain2d::{
-    ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
-    TerrainRenderPlugin2D, SHAPE_SHADER_VARIANTS,
+    SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePoint, ShapeProfile, Terrain2D,
+    TerrainPlugin2D, TerrainRenderPlugin2D,
 };
 use glam::Vec2;
 
-use super::render2d_frame::{loaded, shader_backend, texture, SIZE};
+use super::render2d_frame::{SIZE, loaded, shader_backend, texture};
 
 fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
     let id = AssetId::new();
@@ -32,10 +32,12 @@ fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&rgba);
-    assert!(server
-        .load_from_bytes::<Texture>(id, &bytes)
-        .get()
-        .is_some());
+    assert!(
+        server
+            .load_from_bytes::<Texture>(id, &bytes)
+            .get()
+            .is_some()
+    );
     id
 }
 

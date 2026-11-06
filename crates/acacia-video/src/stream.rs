@@ -96,7 +96,7 @@
 
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -388,7 +388,7 @@ impl StreamState {
                 }
                 Err(mpsc::TryRecvError::Empty) => return Ok(()),
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    return Err(VideoError::Decode("decoder worker stopped".into()))
+                    return Err(VideoError::Decode("decoder worker stopped".into()));
                 }
             }
         }

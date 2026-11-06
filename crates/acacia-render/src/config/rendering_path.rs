@@ -3,8 +3,8 @@
 
 use crate::{RenderPipeline, RenderingPath};
 
-use super::validation::is_2d_renderer_config;
 use super::PipelineConfig;
+use super::validation::is_2d_renderer_config;
 
 /// The feature that lists the lights reaching each cluster of the view.
 const LIGHT_CLUSTERS: &str = "acacia::light_clusters";

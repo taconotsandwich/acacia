@@ -1,7 +1,7 @@
 use crate::{
-    representative_catalog, EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping,
-    EvidenceSubject, MutationEvidence, MutationOutcome, MutationSource, RunIdentity,
-    SourceAuthority, TargetCardinality, ValidationCatalog, ValidationOutcome,
+    EvidenceArtifact, EvidenceBundle, EvidenceDigest, EvidenceMapping, EvidenceSubject,
+    MutationEvidence, MutationOutcome, MutationSource, RunIdentity, SourceAuthority,
+    TargetCardinality, ValidationCatalog, ValidationOutcome, representative_catalog,
 };
 
 #[test]

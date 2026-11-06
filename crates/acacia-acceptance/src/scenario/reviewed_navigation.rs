@@ -3,7 +3,7 @@ pub(in crate::scenario) mod oracle;
 use std::collections::BTreeSet;
 
 use oracle::{
-    observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh, NavigationObservation,
+    NavigationObservation, observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh,
 };
 
 use crate::{

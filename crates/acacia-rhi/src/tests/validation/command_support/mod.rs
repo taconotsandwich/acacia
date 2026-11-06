@@ -10,7 +10,7 @@ use crate::{
     TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites, VertexState,
 };
 
-use super::{test_support::TestResolver, ResolvedTextureView, TextureSubresourceRange};
+use super::{ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver};
 
 pub(crate) fn capabilities() -> GraphicsCapabilities {
     GraphicsCapabilities {

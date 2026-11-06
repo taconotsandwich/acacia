@@ -5,7 +5,7 @@ use acacia_material::PbrMaterial;
 use acacia_node::NodeInstanceSource;
 use glam::Vec3;
 
-use crate::lighting::direct::scene::{configs, shader_library, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library};
 
 fn check_volume(gpu: &GpuDevice, role: &str) {
     let shaders = shader_library(gpu);
@@ -90,7 +90,9 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
                 instance_root: entity,
             },
         );
-        println!("li33 {role} {config}: canonical typed probe-volume asset loaded, path-by-id={source_by_id}");
+        println!(
+            "li33 {role} {config}: canonical typed probe-volume asset loaded, path-by-id={source_by_id}"
+        );
         let lit = scene.render();
         // The wall faces +Z: L0 + L1z is already irradiance divided by pi.
         let expected = Vec3::new(0.4, 0.6, 2.0) * 0.96 * lit.pre_exposure;

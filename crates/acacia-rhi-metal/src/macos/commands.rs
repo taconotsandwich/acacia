@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    collect_access_plan, FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError,
-    RhiResult, SubmissionCatalog, SubmissionId, SurfaceFrameHandle,
+    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
+    SubmissionCatalog, SubmissionId, SurfaceFrameHandle, collect_access_plan,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};

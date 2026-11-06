@@ -41,7 +41,10 @@ impl super::Evidence {
         }
         self.snapshots.validate_baseline(&baseline)?;
         if !self.store.exists(&baseline) {
-            return Err(TestFailure::assertion(format!("image baseline is missing: {}; review the actual image, then run --update-baselines", baseline.display())));
+            return Err(TestFailure::assertion(format!(
+                "image baseline is missing: {}; review the actual image, then run --update-baselines",
+                baseline.display()
+            )));
         }
         let expected =
             image::load_from_memory(&self.store.read(&baseline).map_err(infrastructure)?)

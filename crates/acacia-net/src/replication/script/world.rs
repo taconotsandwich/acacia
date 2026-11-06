@@ -1,11 +1,11 @@
 use acacia_ecs::World;
-use acacia_scripting_core::{field_map::FieldMapResource, ScriptTypeMap};
+use acacia_scripting_core::{ScriptTypeMap, field_map::FieldMapResource};
 
 #[cfg(feature = "native-script-replication")]
 use super::NativeScriptReplication;
 use super::{
-    discover_script_replication_catalog, ScriptReplicationCatalog, ScriptReplicationError,
-    ScriptReplicationType, ScriptReplicationTypes,
+    ScriptReplicationCatalog, ScriptReplicationError, ScriptReplicationType,
+    ScriptReplicationTypes, discover_script_replication_catalog,
 };
 
 pub(crate) fn script_registration_revision(world: &World) -> Option<u64> {

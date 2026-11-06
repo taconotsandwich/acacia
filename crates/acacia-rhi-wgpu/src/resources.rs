@@ -5,17 +5,17 @@ use std::{
 };
 
 use acacia_rhi::{
-    validation::{
-        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
-        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
-        validate_texture_descriptor, validate_texture_view, BoundBufferSizes,
-    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
     BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor, QuerySetHandle, QueryType,
     RhiError, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
     TextureDescriptor, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewHandle,
+    validation::{
+        BoundBufferSizes, ensure_unique_bindings, validate_bind_group_layout,
+        validate_bind_group_shape, validate_buffer_binding, validate_buffer_descriptor,
+        validate_query_set_descriptor, validate_sampler_binding, validate_sampler_descriptor,
+        validate_texture_binding, validate_texture_descriptor, validate_texture_view,
+    },
 };
 
 use crate::{
@@ -34,7 +34,7 @@ use crate::{
 
 mod prepared;
 
-use prepared::{invalid, PreparedBuffer, PreparedResource};
+use prepared::{PreparedBuffer, PreparedResource, invalid};
 
 impl WgpuDevice {
     pub(crate) fn create_buffer_impl(
@@ -95,7 +95,7 @@ impl WgpuDevice {
             usage |= wgpu::TextureUsages::STORAGE_ATOMIC;
         }
         if descriptor.memory == MemoryIntent::TransientAttachment {
-            usage |= wgpu::TextureUsages::TRANSIENT;
+            usage |= wgpu::TextureUsages::TRANSIENT_ATTACHMENT;
         }
         let view_formats: Vec<_> = descriptor
             .view_formats

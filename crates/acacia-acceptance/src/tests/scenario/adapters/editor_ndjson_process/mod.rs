@@ -8,9 +8,9 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, identify_fixture_directory_source, CapabilityPreflightOutcome,
-    CapabilityProbeFacts, FixtureSourceKind, GherkinScenarioId, ProcessContainmentGuarantee,
-    ScenarioExecutionId,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, GherkinScenarioId,
+    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability,
+    identify_fixture_directory_source,
 };
 
 const SNAPSHOT_API: &str = "Acacia.Editor.Headless.Snapshot";
@@ -40,9 +40,11 @@ fn response_reader_rejects_noncanonical_boundaries() {
     let mut oversized = vec![b'x'; MAX_RESPONSE_BYTES as usize + 1];
     oversized.push(b'\n');
     let mut reader = BufReader::new(Cursor::new(oversized));
-    assert!(read_response_line(&mut reader)
-        .unwrap_err()
-        .contains("exceeds"));
+    assert!(
+        read_response_line(&mut reader)
+            .unwrap_err()
+            .contains("exceeds")
+    );
 }
 
 fn capability_decision() -> CapabilityExecutionDecision {
@@ -119,9 +121,11 @@ fn adapter_owns_one_independent_long_lived_editor_process() {
     assert_eq!(response.message, "");
     assert!(response.refresh_hints.is_empty());
     assert!(matches!(response.value, Some(EditorHostValue::Object(_))));
-    assert!(!processes
-        .root_has_exited(adapter.state.borrow().process)
-        .unwrap());
+    assert!(
+        !processes
+            .root_has_exited(adapter.state.borrow().process)
+            .unwrap()
+    );
 
     adapter.finish(&mut processes).unwrap();
     let terminate = processes.terminate_all();

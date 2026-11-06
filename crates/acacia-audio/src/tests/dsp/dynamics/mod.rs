@@ -98,14 +98,18 @@ fn gate_opens_holds_and_closes_on_schedule() {
     let frames = buffer.len();
     gate.process(&mut buffer, frames, 1, SAMPLE_RATE);
 
-    assert!(buffer[..QUIET_FRAMES]
-        .iter()
-        .all(|sample| sample.abs() < 1e-4));
+    assert!(
+        buffer[..QUIET_FRAMES]
+            .iter()
+            .all(|sample| sample.abs() < 1e-4)
+    );
     assert!(buffer[QUIET_FRAMES + ATTACK_FRAMES - 1] > 0.99);
     let closing = QUIET_FRAMES + ATTACK_FRAMES;
-    assert!(buffer[closing..closing + HOLD_FRAMES]
-        .iter()
-        .all(|sample| *sample > 0.009));
+    assert!(
+        buffer[closing..closing + HOLD_FRAMES]
+            .iter()
+            .all(|sample| *sample > 0.009)
+    );
     assert!(buffer[closing + HOLD_FRAMES] < 0.009);
     assert!(buffer[frames - 1].abs() < 1e-4);
 }

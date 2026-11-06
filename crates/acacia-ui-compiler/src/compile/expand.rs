@@ -4,7 +4,7 @@ use acacia_ui_core::compiled::{
     CompiledComponentInstance, CompiledInstanceId, CompiledNodeId, CompiledStringId,
 };
 
-use crate::compile::component::{is_use_attribute, used_component, ComponentDefinition};
+use crate::compile::component::{ComponentDefinition, is_use_attribute, used_component};
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};

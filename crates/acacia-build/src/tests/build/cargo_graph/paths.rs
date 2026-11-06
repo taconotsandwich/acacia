@@ -10,9 +10,11 @@ fn cargo_manifest_arguments_preserve_unicode_spaces_and_spelling() {
     )
     .unwrap();
     let args = command.get_args().collect::<Vec<_>>();
-    assert!(args
-        .windows(2)
-        .any(|pair| { pair[0] == "--manifest-path" && pair[1] == path.as_std_path().as_os_str() }));
+    assert!(
+        args.windows(2).any(|pair| {
+            pair[0] == "--manifest-path" && pair[1] == path.as_std_path().as_os_str()
+        })
+    );
 }
 
 #[test]
@@ -77,8 +79,10 @@ fn cargo_paths_reject_non_utf8_before_command_construction() {
     use std::os::unix::ffi::OsStrExt;
 
     let path = Path::new(std::ffi::OsStr::from_bytes(b"workspace-\xff/Cargo.toml"));
-    assert!(cargo_path(path)
-        .unwrap_err()
-        .to_string()
-        .contains("not UTF-8"));
+    assert!(
+        cargo_path(path)
+            .unwrap_err()
+            .to_string()
+            .contains("not UTF-8")
+    );
 }

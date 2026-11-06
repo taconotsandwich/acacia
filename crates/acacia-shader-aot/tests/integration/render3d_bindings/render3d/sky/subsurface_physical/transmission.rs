@@ -8,8 +8,8 @@ mod outputs;
 mod reference;
 
 use super::super::subsurface_mixed::probe::{Probe as RawProbe, RECORDS as RAW_RECORDS};
-use super::probe::{Probe, SIZE};
 use super::Frame;
+use super::probe::{Probe, SIZE};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{DiffusionProfileTable, MaterialPipelineKind};
@@ -119,7 +119,9 @@ pub fn backside(gpu: &GpuDevice) {
             }
         }
     }
-    eprintln!("thin native4x frames3 witnesses64: front_delta={positive:?},back_delta={observed:?},storage_arithmetic={budget:?},normal_incidence_model={predicted:?}");
+    eprintln!(
+        "thin native4x frames3 witnesses64: front_delta={positive:?},back_delta={observed:?},storage_arithmetic={budget:?},normal_incidence_model={predicted:?}"
+    );
     for c in 0..3 {
         assert!(
             positive[c] > 1.0,
@@ -130,8 +132,10 @@ pub fn backside(gpu: &GpuDevice) {
             "resolved controls predict measurable thin signal"
         );
     }
-    assert!((0..3).all(|c| observed[c] > 4.0 * budget[c]),
-        "missing per-light backside transmission: {observed:?}; uncertainty={budget:?}; expected positive={predicted:?}");
+    assert!(
+        (0..3).all(|c| observed[c] > 4.0 * budget[c]),
+        "missing per-light backside transmission: {observed:?}; uncertainty={budget:?}; expected positive={predicted:?}"
+    );
 }
 
 pub fn profiles(gpu: &GpuDevice) {

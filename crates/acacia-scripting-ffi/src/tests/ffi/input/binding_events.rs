@@ -67,9 +67,10 @@ path="Keyboard/Space"
     );
     drop(events);
     app.update();
-    assert!(app
-        .world
-        .read_events::<acacia_input::InputRebindFinished>()
-        .unwrap()
-        .is_empty());
+    assert!(
+        app.world
+            .read_events::<acacia_input::InputRebindFinished>()
+            .unwrap()
+            .is_empty()
+    );
 }

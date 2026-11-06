@@ -23,7 +23,7 @@ mod web;
 use android::run_android;
 use ios::run_ios_simulator;
 #[cfg(test)]
-use ios::{parse_simctl_devices, SimctlDevice};
+use ios::{SimctlDevice, parse_simctl_devices};
 
 pub fn cmd_run(
     project_dir: &Path,

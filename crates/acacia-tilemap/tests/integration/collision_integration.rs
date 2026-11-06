@@ -21,8 +21,8 @@ use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, RectInt, TileCell, TileCollision, TileData, TileDef,
-    Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
+    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
+    TilemapColliderState, TilemapPlugin, Tileset, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 

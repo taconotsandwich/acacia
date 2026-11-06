@@ -1,5 +1,5 @@
 use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{routes::TimelineScrubAction, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostResponse, routes::TimelineScrubAction};
 
 use super::RenderCoordinator;
 use crate::live_response::live_error_response;

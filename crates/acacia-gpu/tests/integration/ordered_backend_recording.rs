@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{test_helpers::try_init_gpu, BufferUsages, GpuDevice};
+use acacia_gpu::{BufferUsages, GpuDevice, test_helpers::try_init_gpu};
 
 #[test]
 fn linked_backend_preserves_concurrently_recorded_packet_order() {
@@ -80,12 +80,16 @@ fn shared_device_keeps_parallel_submission_dependencies_monotonic() {
     let progress = gpu
         .poll_wait()
         .expect("wait for latest parallel submission");
-    assert!(progress
-        .latest_submitted
-        .is_some_and(|latest| latest >= expected));
-    assert!(progress
-        .latest_completed
-        .is_some_and(|latest| latest >= expected));
+    assert!(
+        progress
+            .latest_submitted
+            .is_some_and(|latest| latest >= expected)
+    );
+    assert!(
+        progress
+            .latest_completed
+            .is_some_and(|latest| latest >= expected)
+    );
 }
 
 fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {

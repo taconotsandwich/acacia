@@ -3,23 +3,23 @@
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
 //! entry points exposed by `acacia_render2d::ffi`, and clears the pointer on the
 //! way out so other tests start clean. One further test holds the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_render2d::SpriteRenderer;
 use acacia_render2d::ffi::{
-    acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
-    acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_sprite,
-    acacia_render2d_sprite_renderer_get_visible, acacia_render2d_sprite_renderer_set_flip_x,
-    acacia_render2d_sprite_renderer_set_flip_y, acacia_render2d_sprite_renderer_set_sorting_order,
-    acacia_render2d_sprite_renderer_set_sprite, acacia_render2d_sprite_renderer_set_visible,
-    DOMAIN_FFI_EXPORTS,
+    DOMAIN_FFI_EXPORTS, acacia_render2d_sprite_renderer_get_flip_x,
+    acacia_render2d_sprite_renderer_get_flip_y, acacia_render2d_sprite_renderer_get_sorting_order,
+    acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_get_visible,
+    acacia_render2d_sprite_renderer_set_flip_x, acacia_render2d_sprite_renderer_set_flip_y,
+    acacia_render2d_sprite_renderer_set_sorting_order, acacia_render2d_sprite_renderer_set_sprite,
+    acacia_render2d_sprite_renderer_set_visible,
 };
 use acacia_render2d::sprite_asset::Sprite;
-use acacia_render2d::SpriteRenderer;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -41,7 +41,7 @@ const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 const FFI_ERROR_I32: i32 = i32::MIN;
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

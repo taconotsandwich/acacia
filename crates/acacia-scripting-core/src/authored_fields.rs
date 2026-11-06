@@ -52,14 +52,14 @@ use core::fmt;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::field_tlv::{decode_fields, AuthoredValue};
+use crate::field_tlv::{AuthoredValue, decode_fields};
 
 mod values;
 
 pub use values::AuthoredElement;
 use values::{
-    bool_value, bounded_int_value, char_value, f32_value, finite_float_value, kind_of, mismatch,
-    number_array_value, string_value, u64_value, Slot,
+    Slot, bool_value, bounded_int_value, char_value, f32_value, finite_float_value, kind_of,
+    mismatch, number_array_value, string_value, u64_value,
 };
 
 /// Why reading an authored script field failed.
@@ -177,7 +177,7 @@ impl AuthoredScriptFields {
                         T::ELEMENT_TYPE,
                         kind_of(other)
                     ),
-                ))
+                ));
             }
         };
         let mut out = Vec::with_capacity(items.len());

@@ -6,11 +6,12 @@ use std::thread;
 use acacia_core::AssetId;
 
 use super::layout::StoreLayout;
-use super::process_gate::{wait_for_waiter, WaiterKind};
+use super::process_gate::{WaiterKind, wait_for_waiter};
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
+    hash_bytes,
 };
 
 fn target(platform: &str) -> ImportTarget {
@@ -316,10 +317,12 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
         std::fs::read(&outside_file).expect("outside bytes remain"),
         b"outside"
     );
-    assert!(std::fs::symlink_metadata(prefix_link)
-        .expect("prefix symlink remains")
-        .file_type()
-        .is_symlink());
+    assert!(
+        std::fs::symlink_metadata(prefix_link)
+            .expect("prefix symlink remains")
+            .file_type()
+            .is_symlink()
+    );
 }
 
 #[test]
@@ -364,9 +367,11 @@ fn collector_rejects_a_writer_after_object_publication_starts() {
     let error = write
         .collect_unreferenced_objects()
         .expect_err("publication phase must exclude collection");
-    assert!(error
-        .to_string()
-        .contains("after object publication has started"));
+    assert!(
+        error
+            .to_string()
+            .contains("after object publication has started")
+    );
     assert_eq!(
         std::fs::read(path).expect("uncommitted object survives"),
         b"uncommitted"

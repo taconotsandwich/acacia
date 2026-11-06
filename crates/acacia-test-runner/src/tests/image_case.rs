@@ -1,12 +1,12 @@
 use std::{
     path::Path,
     process::Command,
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
 use super::*;
-use crate::{run_image_case, TestImage, TestTarget};
+use crate::{TestImage, TestTarget, run_image_case};
 
 #[test]
 fn an_image_case_requires_a_device_target() {

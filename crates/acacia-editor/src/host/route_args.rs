@@ -70,7 +70,7 @@ pub(crate) fn asset_refresh_options_arg(
                     "Route '{}' received unknown asset refresh mode '{mode}'.",
                     request.api
                 ),
-            ))
+            ));
         }
     };
     Ok(crate::project::ProjectAssetRefreshOptions { mode })

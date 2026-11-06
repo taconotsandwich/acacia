@@ -52,11 +52,7 @@ pub(super) fn polygon_centroid_y(poly: &NavMeshPolygon, vertices: &[Vec3]) -> f3
         sum += vertex.y;
         count += 1;
     }
-    if count == 0 {
-        0.0
-    } else {
-        sum / count as f32
-    }
+    if count == 0 { 0.0 } else { sum / count as f32 }
 }
 
 pub(super) fn bounds_from_vertices(vertices: &[Vec3]) -> (Vec3, Vec3) {

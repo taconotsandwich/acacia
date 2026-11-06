@@ -7,7 +7,7 @@ use super::wire::encode_state;
 /// # Safety
 ///
 /// `out_state` must point to a writable `FfiBehaviorState`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_get_state(
     entity: FfiEntity,
     script_type_id: u64,

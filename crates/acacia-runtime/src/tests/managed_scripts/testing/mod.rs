@@ -48,16 +48,16 @@ fn native_dispatch_rejects_oversized_or_changed_responses() {
         MAX_RESPONSE_BYTES as i32 + 1
     }
     unsafe extern "C" fn changed(request: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
-        if request.is_null() {
-            4
-        } else {
-            3
-        }
+        if request.is_null() { 4 } else { 3 }
     }
-    assert!(dispatch_native(oversized, "request")
-        .unwrap_err()
-        .contains("invalid response length"));
-    assert!(dispatch_native(changed, "request")
-        .unwrap_err()
-        .contains("changed size"));
+    assert!(
+        dispatch_native(oversized, "request")
+            .unwrap_err()
+            .contains("invalid response length")
+    );
+    assert!(
+        dispatch_native(changed, "request")
+            .unwrap_err()
+            .contains("changed size")
+    );
 }

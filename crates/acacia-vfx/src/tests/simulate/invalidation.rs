@@ -2,7 +2,7 @@ use super::*;
 use crate::parameters::{ParameterDecl, ParameterValue};
 
 macro_rules! unresolved_transition {
-    ($test:ident, $cpu:ty, $gpu:ty, $vec:ty, $simulate:ident, $world:expr) => {
+    ($test:ident, $cpu:ty, $gpu:ty, $vec:ty, $simulate:ident, $world:expr_2021) => {
         #[test]
         fn $test() {
             let id = AssetId::new();
@@ -32,10 +32,12 @@ macro_rules! unresolved_transition {
             let particles = [crate::Particle::new(<$vec>::ZERO, <$vec>::ZERO, 10.0); 6];
             for unavailable in [AssetId::NIL, AssetId::new()] {
                 update(&mut world);
-                assert!(world
-                    .get_component::<$gpu>(gpu)
-                    .unwrap()
-                    .has_parameter("scale"));
+                assert!(
+                    world
+                        .get_component::<$gpu>(gpu)
+                        .unwrap()
+                        .has_parameter("scale")
+                );
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert_eq!(emitter.write_particles(&particles), 4);
@@ -100,14 +102,18 @@ macro_rules! unresolved_transition {
             );
             world.remove_resource::<AssetServer>();
             update(&mut world);
-            assert!(!world
-                .get_component::<$cpu>(cpu)
-                .unwrap()
-                .has_parameter("next"));
-            assert!(!world
-                .get_component::<$gpu>(gpu)
-                .unwrap()
-                .has_parameter("next"));
+            assert!(
+                !world
+                    .get_component::<$cpu>(cpu)
+                    .unwrap()
+                    .has_parameter("next")
+            );
+            assert!(
+                !world
+                    .get_component::<$gpu>(gpu)
+                    .unwrap()
+                    .has_parameter("next")
+            );
         }
     };
 }

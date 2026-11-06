@@ -158,7 +158,8 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
     };
-    std::env::set_var("ACACIA_ENGINE_DIR", &engine);
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::set_var("ACACIA_ENGINE_DIR", &engine) };
 
     let project = std::env::temp_dir().join(format!("acacia-input-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);

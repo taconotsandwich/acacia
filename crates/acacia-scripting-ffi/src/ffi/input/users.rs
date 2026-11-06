@@ -17,20 +17,20 @@ fn user_error(error: InputUserError) -> StatusCode {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_count() -> i32 {
     read_resource::<InputResource, _>(|input| i32::try_from(input.users().count()).unwrap_or(0))
         .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_is_valid(user_index: i32) -> FfiBool {
     FfiBool::from(read_user(user_index, |_, _| ()).is_ok())
 }
 
 /// # Safety
 /// `out_ptr` points to writable indices of `out_capacity`, or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capacity: i32) -> i32 {
     if out_capacity < 0 {
         return 0;
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_add_user() -> i32 {
     write_resource::<InputResource, _>(|input| {
         input.add_user().map_or_else(
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_input_add_user() -> i32 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     write_user(user_index, |input, user| {
         input
@@ -80,7 +80,7 @@ pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     .unwrap_or_else(|status| status)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
         input
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> S
     .unwrap_or_else(|status| status)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
         input
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
 
 /// # Safety
 /// `out_ptr` points to writable device handles of `out_capacity`, or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_paired_devices(
     user_index: i32,
     out_ptr: *mut u32,

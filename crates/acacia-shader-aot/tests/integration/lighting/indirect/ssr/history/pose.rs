@@ -6,9 +6,9 @@ use acacia_render::{
     InterleavedCameraJobs, PlannedOutput, RenderFeature, RenderGraph, RenderOutputDescriptor,
     RenderPipeline, RenderPipelineFrame, ViewKey,
 };
-use acacia_render3d::{render_camera3d, Camera3D};
+use acacia_render3d::{Camera3D, render_camera3d};
 use glam::Mat4;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::Mutex;
 
 #[derive(Clone, Copy)]
@@ -129,11 +129,13 @@ fn observed(fixture: &mut HitScene) -> Observed {
 }
 
 pub(super) fn check(fixture: &mut HitScene) {
-    assert!(fixture
-        .scene
-        .world_mut()
-        .get_resource::<InterleavedCameraJobs>()
-        .is_none());
+    assert!(
+        fixture
+            .scene
+            .world_mut()
+            .get_resource::<InterleavedCameraJobs>()
+            .is_none()
+    );
     fixture
         .scene
         .world_mut()
@@ -253,7 +255,9 @@ pub(super) fn check(fixture: &mut HitScene) {
             mismatched.canonical,
             Some(mismatched.view.unjittered_view_projection)
         );
-        println!("same actual entityless view/key/shape rejected the different canonical camera pose: {value:?}");
+        println!(
+            "same actual entityless view/key/shape rejected the different canonical camera pose: {value:?}"
+        );
 
         fixture
             .scene

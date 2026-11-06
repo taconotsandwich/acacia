@@ -11,9 +11,9 @@ use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::super::entity::{NetworkEntityId, NetworkEntityRegistry, NetworkEntityRegistryDomain};
 #[cfg(feature = "native-script-replication")]
 use super::super::script::NativeScriptReplication;
-use super::super::script::{script_registration_revision, ScriptReplicationCatalog};
-use super::errors::EcsIrServerError;
+use super::super::script::{ScriptReplicationCatalog, script_registration_revision};
 use super::MAX_ECS_IR_SERVER_SCRIPTS;
+use super::errors::EcsIrServerError;
 
 #[derive(Clone, Copy)]
 pub(super) struct RuntimeScriptStorage {

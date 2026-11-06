@@ -1,16 +1,16 @@
 use acacia_scripting_core::{
+    FfiEntity, ManagedScriptStore, ScriptTypeId, StatusCode,
     error_buffer::set_last_error,
     ffi::access::{read_world, write_world},
     script_commands::is_deferred,
-    FfiEntity, ManagedScriptStore, ScriptTypeId, StatusCode,
 };
 
 use crate::{
     core::net::ConnectionId,
     replication::NetworkScriptCommands,
     rpc::{
-        script_commands::ScriptRpcRequest, RpcTarget, ScriptRpcError, ScriptRpcInbox,
-        MAX_SCRIPT_RPC_PAYLOAD_BYTES,
+        MAX_SCRIPT_RPC_PAYLOAD_BYTES, RpcTarget, ScriptRpcError, ScriptRpcInbox,
+        script_commands::ScriptRpcRequest,
     },
 };
 
@@ -30,7 +30,7 @@ pub struct FfiScriptRpcRequest {
 /// # Safety
 /// The request must be readable for one record. The payload must be readable
 /// for length bytes, or null when the length is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_script_rpc_send(
     request: *const FfiScriptRpcRequest,
     payload: *const u8,

@@ -16,7 +16,7 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use crate::play_presentation::PlayPresentation;
 use crate::project_window::ProjectWindowCoordinator;
 use crate::render_coordinator::{
-    RenderCoordinator, VisibleRenderers, VIEWPORT_SETTLE_FRAME_REQUESTS,
+    RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS, VisibleRenderers,
 };
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;

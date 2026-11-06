@@ -9,11 +9,11 @@ use serde_json::Value;
 use crate::author::{AbsentAuthorFixture, GeneratedAuthorFixture, GeneratedAuthorMedia};
 use crate::generate::{AbsentFixture, GeneratedFixture, GeneratedFixtures};
 use crate::sha256;
-use crate::spec::{large_specs, AuthorMediaKind, FixtureSpec};
+use crate::spec::{AuthorMediaKind, FixtureSpec, large_specs};
 
 mod preserve;
 
-use preserve::{write_entry as write_preserved_entry, PreservedEntries};
+use preserve::{PreservedEntries, write_entry as write_preserved_entry};
 
 /// Name shared by checked-in and on-demand manifest files.
 pub(super) const MANIFEST_FILE: &str = "manifest.json";

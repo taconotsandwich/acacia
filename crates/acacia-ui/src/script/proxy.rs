@@ -48,7 +48,7 @@ pub use forward::{UiPresentationForward, UiPresentationForwarder};
 use super::action::UiActionEvent;
 use super::arena::UiMessageArena;
 use super::value::arena_text;
-use crate::action_stream::read::{action_batch, UiActionWindow};
+use crate::action_stream::read::{UiActionWindow, action_batch};
 
 /// The presentation surface of canvases whose world runs on another thread.
 ///

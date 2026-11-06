@@ -273,12 +273,14 @@ fn a_hierarchy_drag_reparents_while_play_runs() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .play_session_state
-        .is_active());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .play_session_state
+            .is_active()
+    );
     // Slint's hierarchy has no Play gate: the row drops as it does in edit.
     let start = point(&app, entity, "hierarchy", &first, "hierarchy-row");
     let end = point(&app, entity, "hierarchy", &second, "hierarchy-row");

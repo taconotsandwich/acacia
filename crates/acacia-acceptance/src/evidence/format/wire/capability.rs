@@ -14,7 +14,7 @@ use crate::{
 };
 
 use super::scalar::{
-    usize_u64, utf8_path_text, WireCapability, WirePlatformTarget, WireScalarError,
+    WireCapability, WirePlatformTarget, WireScalarError, usize_u64, utf8_path_text,
 };
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
 
 /// # Safety
 /// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_down(
     button_ptr: *const u8,
     button_len: i32,
@@ -30,7 +30,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
 
 /// # Safety
 /// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_held(
     button_ptr: *const u8,
     button_len: i32,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
 
 /// # Safety
 /// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_up(
     button_ptr: *const u8,
     button_len: i32,
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
 
 /// # Safety
 /// `out` must point to a valid writable `FfiVec2`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_position(out: *mut FfiVec2) -> StatusCode {
     if out.is_null() {
         return StatusCode::InvalidArgument;
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_input_mouse_position(out: *mut FfiVec2) -> Statu
 
 /// # Safety
 /// `out` must point to a valid writable `FfiVec2`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_delta(out: *mut FfiVec2) -> StatusCode {
     if out.is_null() {
         return StatusCode::InvalidArgument;
@@ -114,7 +114,7 @@ pub unsafe extern "C" fn acacia_input_mouse_delta(out: *mut FfiVec2) -> StatusCo
 
 /// # Safety
 /// `out` must point to a valid writable `FfiVec2`, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_scroll_delta(out: *mut FfiVec2) -> StatusCode {
     if out.is_null() {
         return StatusCode::InvalidArgument;
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_input_mouse_scroll_delta(out: *mut FfiVec2) -> S
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -142,7 +142,7 @@ pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_visible() -> FfiBool {
     with_world(|world| {
         let input = world.resource::<InputResource>();

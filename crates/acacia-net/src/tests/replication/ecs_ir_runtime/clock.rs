@@ -1,5 +1,5 @@
 use super::*;
-use crate::replication::{network_time, NetworkClock};
+use crate::replication::{NetworkClock, network_time};
 use acacia_scripting_core::time::TimeResource;
 
 #[test]
@@ -42,11 +42,13 @@ fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
     bridge.disconnect_peer(ConnectionId(7));
     assert!(network_time(&client.world, ConnectionId(7)).is_none());
     ecs_ir_apply(&mut client.world);
-    assert!(client
-        .world
-        .resource::<NetworkClock>()
-        .read(1, ConnectionId(7), crate::core::clock::Instant::now())
-        .is_none());
+    assert!(
+        client
+            .world
+            .resource::<NetworkClock>()
+            .read(1, ConnectionId(7), crate::core::clock::Instant::now())
+            .is_none()
+    );
 }
 
 #[test]

@@ -24,8 +24,8 @@ use crate::ui_document::{
     UiElementTemplateRegistry, UiSlotControl,
 };
 
-use crate::presentation::inspector::blank_inspector_row;
 use crate::presentation::inspector::InspectorRow;
+use crate::presentation::inspector::blank_inspector_row;
 
 /// The component, slot and declaration rows for the selected element.
 ///

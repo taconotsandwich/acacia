@@ -2,7 +2,7 @@ use acacia_app::{App, PlayerConfig};
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuPlugin;
 use acacia_window::{WindowCommands, WindowDescriptor, Windows};
-use acacia_winit::{run_winit, WinitPlugin};
+use acacia_winit::{WinitPlugin, run_winit};
 
 #[derive(Default)]
 struct MultiWindowDemoState {

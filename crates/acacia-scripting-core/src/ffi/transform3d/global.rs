@@ -3,7 +3,7 @@
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiTransform3D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_transform_3d(
     entity: FfiEntity,
     out: *mut FfiTransform3D,
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d(
 /// `FfiEntity` values and `out` must point to `count` writable
 /// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
     entities: *const FfiEntity,
     out: *mut FfiTransform3D,
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiVec3`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_position_3d(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_3d(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiQuat`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d(
     entity: FfiEntity,
     out: *mut FfiQuat,
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec3,
@@ -257,7 +257,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiQuat`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d_batch(
     entities: *const FfiEntity,
     out: *mut FfiQuat,

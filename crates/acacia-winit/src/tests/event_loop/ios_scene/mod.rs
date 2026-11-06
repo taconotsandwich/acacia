@@ -126,7 +126,7 @@ fn coalesced_background_resume_still_rebuilds_the_surface() {
 
 #[test]
 fn activation_restores_focus_without_a_key_window_change() {
-    use acacia_window::{WindowEventKind, WindowInputFrame, PRIMARY_WINDOW_ID};
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowEventKind, WindowInputFrame};
 
     let mut state = connected(1, true);
     let mut input = WindowInputFrame::new(PRIMARY_WINDOW_ID);

@@ -182,11 +182,12 @@ fn scheme_events_reach_both_consumers_once() {
     assert!(events.iter().all(|event| event.user == primary));
     drop(events);
     app.update();
-    assert!(app
-        .world
-        .read_events::<acacia_input::plugin::SchemeChangedEvent>()
-        .unwrap()
-        .is_empty());
+    assert!(
+        app.world
+            .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+            .unwrap()
+            .is_empty()
+    );
     app.world
         .resource_mut::<InputResource>()
         .set_scheme(primary, "first")
@@ -201,9 +202,10 @@ fn scheme_events_reach_both_consumers_once() {
     );
     // Rust publication must advance even when no managed consumer drains its batch.
     app.update();
-    assert!(app
-        .world
-        .read_events::<acacia_input::plugin::SchemeChangedEvent>()
-        .unwrap()
-        .is_empty());
+    assert!(
+        app.world
+            .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+            .unwrap()
+            .is_empty()
+    );
 }

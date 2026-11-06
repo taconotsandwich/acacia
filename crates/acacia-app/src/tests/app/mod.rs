@@ -1,4 +1,4 @@
-use acacia_ecs::{system::param::ResMut, Event, Phase, Resource};
+use acacia_ecs::{Event, Phase, Resource, system::param::ResMut};
 
 use super::*;
 use crate::plugin::{Plugin, PluginGroup};
@@ -215,21 +215,28 @@ mod plugin_notifier {
         path_ptr: *const u8,
         path_len: i32,
     ) {
-        let name = core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
-            .unwrap()
-            .to_string();
-        let path = core::str::from_utf8(core::slice::from_raw_parts(path_ptr, path_len as usize))
-            .unwrap()
-            .to_string();
-        REGISTER_LOG.lock().unwrap().push((name, path));
+        unsafe {
+            let name =
+                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
+                    .unwrap()
+                    .to_string();
+            let path =
+                core::str::from_utf8(core::slice::from_raw_parts(path_ptr, path_len as usize))
+                    .unwrap()
+                    .to_string();
+            REGISTER_LOG.lock().unwrap().push((name, path));
+        }
     }
 
     // SAFETY: see `mock_register`.
     unsafe extern "C" fn mock_unregister(name_ptr: *const u8, name_len: i32) {
-        let name = core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
-            .unwrap()
-            .to_string();
-        UNREGISTER_LOG.lock().unwrap().push(name);
+        unsafe {
+            let name =
+                core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
+                    .unwrap()
+                    .to_string();
+            UNREGISTER_LOG.lock().unwrap().push(name);
+        }
     }
 
     #[test]

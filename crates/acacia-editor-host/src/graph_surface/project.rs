@@ -1,5 +1,5 @@
 use super::GraphSurfaceState;
-use crate::graph_projection::{graph_bounds, GraphProjection, GraphProjector, GraphRect};
+use crate::graph_projection::{GraphProjection, GraphProjector, GraphRect, graph_bounds};
 use acacia_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;

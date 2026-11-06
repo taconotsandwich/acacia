@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use glam::Mat4;
 
-use crate::camera3d::Frustum;
 use crate::camera_selection3d::render_camera3d;
+use crate::camera3d::Frustum;
 
 pub(super) fn active_camera_frustum(world: &World) -> (Frustum, Mat4) {
     render_camera3d(world)

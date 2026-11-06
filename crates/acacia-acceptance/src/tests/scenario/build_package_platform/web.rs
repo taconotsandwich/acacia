@@ -9,8 +9,8 @@ use super::{
     inventory::{file, paths, read_file},
     javascript::require_exported_function_calls_wasm_member,
     process::{build_and_publish, run_platform_build_scenario},
-    wasm::{require_function_export, WEB_ENTRY_EXPORT},
-    web_asset_manifest::{validate_web_asset_manifest, WEB_ASSET_MANIFEST_BUNDLE},
+    wasm::{WEB_ENTRY_EXPORT, require_function_export},
+    web_asset_manifest::{WEB_ASSET_MANIFEST_BUNDLE, validate_web_asset_manifest},
     web_expected,
 };
 

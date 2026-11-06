@@ -24,10 +24,11 @@ fn wait_for_exit_returns_and_retains_exact_nonzero_status() {
     let (termination, reap) = cleanup(&mut registry);
     assert!(termination.failures.is_empty(), "{termination:?}");
     assert!(reap.failures.is_empty(), "{reap:?}");
-    assert!(reap
-        .observations
-        .iter()
-        .any(|observation| observation.detail.contains(&status.to_string())));
+    assert!(
+        reap.observations
+            .iter()
+            .any(|observation| observation.detail.contains(&status.to_string()))
+    );
     assert!(registry.all_reaped());
 }
 

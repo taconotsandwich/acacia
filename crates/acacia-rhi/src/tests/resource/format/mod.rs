@@ -372,22 +372,30 @@ fn depth_buffer_copies_are_direction_dependent() {
     assert!(
         TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::DepthOnly, Source)
     );
-    assert!(!TextureFormat::Depth32FloatStencil8
-        .supports_buffer_copy(TextureAspect::DepthOnly, Destination));
+    assert!(
+        !TextureFormat::Depth32FloatStencil8
+            .supports_buffer_copy(TextureAspect::DepthOnly, Destination)
+    );
 
     // The stencil plane travels in both directions, and so do ordinary colour
     // and depth16 formats.
     for side in [Source, Destination] {
-        assert!(TextureFormat::Depth32FloatStencil8
-            .supports_buffer_copy(TextureAspect::StencilOnly, side));
+        assert!(
+            TextureFormat::Depth32FloatStencil8
+                .supports_buffer_copy(TextureAspect::StencilOnly, side)
+        );
         assert!(TextureFormat::Depth16Unorm.supports_buffer_copy(TextureAspect::All, side));
         assert!(TextureFormat::Rgba8Unorm.supports_buffer_copy(TextureAspect::All, side));
         // An implementation-defined depth layout has no portable footprint at
         // all, so neither direction is copyable.
         assert!(!TextureFormat::Depth24Plus.supports_buffer_copy(TextureAspect::All, side));
-        assert!(!TextureFormat::Depth24PlusStencil8
-            .supports_buffer_copy(TextureAspect::DepthOnly, side));
-        assert!(TextureFormat::Depth24PlusStencil8
-            .supports_buffer_copy(TextureAspect::StencilOnly, side));
+        assert!(
+            !TextureFormat::Depth24PlusStencil8
+                .supports_buffer_copy(TextureAspect::DepthOnly, side)
+        );
+        assert!(
+            TextureFormat::Depth24PlusStencil8
+                .supports_buffer_copy(TextureAspect::StencilOnly, side)
+        );
     }
 }

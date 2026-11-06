@@ -63,8 +63,16 @@ pub fn write_junit(report: &TestRunReport, path: &Path) -> Result<(), std::io::E
         .contract_coverage
         .as_ref()
         .and_then(|coverage| coverage.require_coverage().err());
-    let mut xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Acacia\" tests=\"{}\" failures=\"{}\">\n",
-        report.results.len() + usize::from(report.contract_coverage.is_some()), report.results.iter().filter(|result| !result.passed()).count() + usize::from(coverage_failure.is_some()));
+    let mut xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"Acacia\" tests=\"{}\" failures=\"{}\">\n",
+        report.results.len() + usize::from(report.contract_coverage.is_some()),
+        report
+            .results
+            .iter()
+            .filter(|result| !result.passed())
+            .count()
+            + usize::from(coverage_failure.is_some())
+    );
     for result in &report.results {
         xml.push_str(&format!(
             "  <testcase name=\"{}\" classname=\"{}\" time=\"{}\">\n",

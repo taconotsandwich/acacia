@@ -1,6 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc;
 
 use acacia_asset::{ImportProgressSink, ImportProgressUpdate};
@@ -132,110 +132,112 @@ impl ImportPipeline {
         let mut failures = Vec::<(usize, ImportFailure)>::new();
         let mut cancelled = false;
 
-        std::thread::scope(|scope| loop {
-            if failures.is_empty() && reporter.is_cancelled() {
-                cancelled = true;
-            }
-            while failures.is_empty() && !cancelled && active < capacity {
-                let Some(Reverse(node)) = state.ready.pop() else {
-                    break;
-                };
-                let planned = actions[node]
-                    .take()
-                    .expect("each ready import action is admitted once");
-                let action = planned.progress_action(node);
-                reporter.emit(ImportBatchProgress::ActionStarted {
-                    action: action.clone(),
-                });
-                if reporter.is_cancelled() {
+        std::thread::scope(|scope| {
+            loop {
+                if failures.is_empty() && reporter.is_cancelled() {
                     cancelled = true;
-                    continue;
                 }
-                match self.prepare_planned_import(planned, options.clone()) {
-                    Ok(PlannedImportReadiness::Complete(outcome)) => {
-                        if reporter.is_cancelled() {
-                            cancelled = true;
-                            continue;
-                        }
-                        state.mark_completed(node, action, outcome, reporter);
+                while failures.is_empty() && !cancelled && active < capacity {
+                    let Some(Reverse(node)) = state.ready.pop() else {
+                        break;
+                    };
+                    let planned = actions[node]
+                        .take()
+                        .expect("each ready import action is admitted once");
+                    let action = planned.progress_action(node);
+                    reporter.emit(ImportBatchProgress::ActionStarted {
+                        action: action.clone(),
+                    });
+                    if reporter.is_cancelled() {
+                        cancelled = true;
+                        continue;
                     }
-                    Ok(PlannedImportReadiness::Execute(pending)) => {
-                        if reporter.is_cancelled() {
-                            cancelled = true;
-                            continue;
+                    match self.prepare_planned_import(planned, options.clone()) {
+                        Ok(PlannedImportReadiness::Complete(outcome)) => {
+                            if reporter.is_cancelled() {
+                                cancelled = true;
+                                continue;
+                            }
+                            state.mark_completed(node, action, outcome, reporter);
                         }
-                        let importer_registry = self.importer_registry.clone();
-                        let sender = sender.clone();
-                        let cancellation = reporter.cancellation();
-                        let panic_failure = pending.task_panic_failure();
-                        scope.spawn(move || {
-                            let mut progress = ExecutionProgressSink {
-                                action: action.clone(),
-                                sender,
-                                cancellation,
-                            };
-                            let result = catch_unwind(AssertUnwindSafe(|| {
-                                pending.run(&importer_registry, &mut progress)
-                            }))
-                            .unwrap_or(Err(panic_failure));
-                            let _ = progress.sender.send(ExecutionEvent::Finished(Box::new(
-                                ExecutionCompletion {
-                                    node,
-                                    action,
-                                    result,
-                                },
-                            )));
-                        });
-                        active += 1;
-                    }
-                    Err(error) => {
-                        failures.push((node, error));
+                        Ok(PlannedImportReadiness::Execute(pending)) => {
+                            if reporter.is_cancelled() {
+                                cancelled = true;
+                                continue;
+                            }
+                            let importer_registry = self.importer_registry.clone();
+                            let sender = sender.clone();
+                            let cancellation = reporter.cancellation();
+                            let panic_failure = pending.task_panic_failure();
+                            scope.spawn(move || {
+                                let mut progress = ExecutionProgressSink {
+                                    action: action.clone(),
+                                    sender,
+                                    cancellation,
+                                };
+                                let result = catch_unwind(AssertUnwindSafe(|| {
+                                    pending.run(&importer_registry, &mut progress)
+                                }))
+                                .unwrap_or(Err(panic_failure));
+                                let _ = progress.sender.send(ExecutionEvent::Finished(Box::new(
+                                    ExecutionCompletion {
+                                        node,
+                                        action,
+                                        result,
+                                    },
+                                )));
+                            });
+                            active += 1;
+                        }
+                        Err(error) => {
+                            failures.push((node, error));
+                        }
                     }
                 }
-            }
 
-            if state.is_finished() || ((!failures.is_empty() || cancelled) && active == 0) {
-                break;
-            }
-            assert!(
-                active != 0,
-                "validated import batch graph must expose a ready action"
-            );
-
-            let event = receiver
-                .recv()
-                .expect("every active import execution task reports events until completion");
-            let completion = match event {
-                ExecutionEvent::Advanced { action, update } => {
-                    if failures.is_empty() && !cancelled {
-                        reporter.action_sink(&action).report(update);
-                    }
-                    continue;
+                if state.is_finished() || ((!failures.is_empty() || cancelled) && active == 0) {
+                    break;
                 }
-                ExecutionEvent::Finished(completion) => *completion,
-            };
-            active -= 1;
-            if failures.is_empty() && !cancelled && reporter.is_cancelled() {
-                cancelled = true;
-            }
-            if failures.is_empty() && !cancelled {
-                match completion.result {
-                    Ok(resolved) => match self.publish_resolved_import(resolved) {
-                        Ok(outcome) => {
-                            state.mark_completed(
-                                completion.node,
-                                completion.action,
-                                outcome,
-                                reporter,
-                            );
+                assert!(
+                    active != 0,
+                    "validated import batch graph must expose a ready action"
+                );
+
+                let event = receiver
+                    .recv()
+                    .expect("every active import execution task reports events until completion");
+                let completion = match event {
+                    ExecutionEvent::Advanced { action, update } => {
+                        if failures.is_empty() && !cancelled {
+                            reporter.action_sink(&action).report(update);
                         }
+                        continue;
+                    }
+                    ExecutionEvent::Finished(completion) => *completion,
+                };
+                active -= 1;
+                if failures.is_empty() && !cancelled && reporter.is_cancelled() {
+                    cancelled = true;
+                }
+                if failures.is_empty() && !cancelled {
+                    match completion.result {
+                        Ok(resolved) => match self.publish_resolved_import(resolved) {
+                            Ok(outcome) => {
+                                state.mark_completed(
+                                    completion.node,
+                                    completion.action,
+                                    outcome,
+                                    reporter,
+                                );
+                            }
+                            Err(error) => failures.push((completion.node, error)),
+                        },
                         Err(error) => failures.push((completion.node, error)),
-                    },
-                    Err(error) => failures.push((completion.node, error)),
-                }
-            } else if !cancelled {
-                if let Err(error) = completion.result {
-                    failures.push((completion.node, error));
+                    }
+                } else if !cancelled {
+                    if let Err(error) = completion.result {
+                        failures.push((completion.node, error));
+                    }
                 }
             }
         });

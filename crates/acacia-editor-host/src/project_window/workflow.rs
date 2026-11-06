@@ -53,7 +53,13 @@ impl ProjectWindowCoordinator {
                 ));
             }
             return ProjectUpdate {
-                notice: Some(ProjectNotice { title: "Open Recent Project", message: format!("This project is no longer available:\n{}\n\nIt has been removed from Recent Projects.", path.display()) }),
+                notice: Some(ProjectNotice {
+                    title: "Open Recent Project",
+                    message: format!(
+                        "This project is no longer available:\n{}\n\nIt has been removed from Recent Projects.",
+                        path.display()
+                    ),
+                }),
                 refresh_recents: true,
                 ..Default::default()
             };
@@ -121,7 +127,7 @@ impl ProjectWindowCoordinator {
                 return ProjectUpdate {
                     inline_error: Some(error),
                     ..Default::default()
-                }
+                };
             }
         };
         let entry = match self.create(session, &validated.project_dir, Some(template.to_owned())) {
@@ -139,7 +145,7 @@ impl ProjectWindowCoordinator {
                 return ProjectUpdate {
                     inline_error: Some(format!("Could not create the project:\n{error}")),
                     ..Default::default()
-                }
+                };
             }
             Err(ProjectWindowError::Spawn { source, .. }) => ConsoleEntry::error(
                 format!("Failed to open the new project in a new editor window: {source}"),

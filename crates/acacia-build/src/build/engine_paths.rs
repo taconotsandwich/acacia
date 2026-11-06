@@ -80,7 +80,9 @@ pub(super) fn resolve_engine_paths(
     }
 
     if source_generator_dll.is_none() {
-        eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
+        eprintln!(
+            "warning: Acacia.SourceGenerator.dll not found; source generator will not be available."
+        );
     }
 
     let mut weaver_dll: Option<PathBuf> = None;

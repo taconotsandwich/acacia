@@ -5,15 +5,15 @@ use acacia_app::App;
 use acacia_ecs::Entity;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::ShadowState;
-use acacia_material::light_buffer::LightBuffer3D;
 use acacia_material::DiffusionProfileTable;
+use acacia_material::light_buffer::LightBuffer3D;
 use acacia_render::{FrameTarget, GpuProfiler};
 
 mod coverage;
 #[path = "../../benches/render_pass_scenes.rs"]
 mod scenes;
 
-use scenes::{frame_passes, pass_time, HEIGHT, SCATTER_DISTANCE, WIDTH};
+use scenes::{HEIGHT, SCATTER_DISTANCE, WIDTH, frame_passes, pass_time};
 
 const COVERED: usize = (WIDTH * HEIGHT * 3 / 10) as usize;
 /// Frames per state: the first frame after a toggle and some that follow it.
@@ -138,12 +138,13 @@ fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() 
         SCATTER_DISTANCE * 0.4,
         SCATTER_DISTANCE * 0.15,
     ];
-    assert!(app
-        .world
-        .resource::<DiffusionProfileTable>()
-        .gpu_profiles()
-        .iter()
-        .any(|profile| profile.scatter[..3] == expected));
+    assert!(
+        app.world
+            .resource::<DiffusionProfileTable>()
+            .gpu_profiles()
+            .iter()
+            .any(|profile| profile.scatter[..3] == expected)
+    );
     scenes::start_timing(&mut app, &gpu);
     for enabled in [false, true, false] {
         scenes::set_subsurface(&mut app, enabled);

@@ -8,7 +8,7 @@ use std::task::{Context, Poll, Waker};
 use acacia_gpu::api::{Buffer, BufferDescriptor, CommandEncoder};
 use acacia_gpu::{BufferUsages, GpuDevice, GpuError, SubmissionId};
 
-use super::{LuminanceHistogram, HISTOGRAM_BYTES};
+use super::{HISTOGRAM_BYTES, LuminanceHistogram};
 
 /// How many frames of a view's luminance can be on their way to the CPU at
 /// once. A frame that finds every buffer still in use measures nothing.

@@ -1,7 +1,7 @@
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
 
-use super::{assert_pixel, gallery, pixel, render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render_configured};
 
 fn shadow(gpu: &GpuDevice, declaration: &str, radius: u32, effect: &str) -> Vec<u8> {
     let css = format!(

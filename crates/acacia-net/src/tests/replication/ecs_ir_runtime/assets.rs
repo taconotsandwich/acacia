@@ -1,7 +1,7 @@
 use super::super::pending_assets::{PendingAssets, WaitingBatch};
 use super::*;
 use crate::core::clock::Instant;
-use crate::replication::bridge::{ReplicationBridgeBatch, MAX_REPLICATION_BRIDGE_BYTES_PER_PEER};
+use crate::replication::bridge::{MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeBatch};
 use crate::replication::ecs_ir_wire::{EcsIrNode, EcsIrNodeSource, EcsIrSnapshotBatch};
 use crate::replication::{EcsIrClientReplication, NetworkEntityId};
 use acacia_loader::{AssetServer, HandleState};
@@ -112,25 +112,31 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
             .last_applied(peer),
         Some(second)
     );
-    assert!(client
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(peer));
-    assert!(!client
-        .world
-        .resource::<EcsIrRuntimeState>()
-        .pending_assets
-        .contains(peer));
+    assert!(
+        client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(peer)
+    );
+    assert!(
+        !client
+            .world
+            .resource::<EcsIrRuntimeState>()
+            .pending_assets
+            .contains(peer)
+    );
     client
         .world
         .resource::<ReplicationBridgeSession>()
         .disconnect_peer(peer);
     ecs_ir_apply(&mut client.world);
     assert_eq!(client.world.alive_count(), 0);
-    assert!(client
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(other));
+    assert!(
+        client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(other)
+    );
 }
 
 fn waiting(peer: u64, payload: Vec<u8>) -> WaitingBatch {

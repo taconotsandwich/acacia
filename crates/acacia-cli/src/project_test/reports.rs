@@ -1,4 +1,4 @@
-use super::{output, OutputFormat};
+use super::{OutputFormat, output};
 use crate::error::CliError;
 use acacia_test::TestFailure;
 use acacia_test_runner::TestRunReport;

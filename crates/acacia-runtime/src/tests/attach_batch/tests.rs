@@ -18,23 +18,29 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
         acacia_scripting_core::StatusCode::Ok as u32
     );
     assert_eq!(ATTACH_BATCH_EARLY_COUNT.load(Ordering::SeqCst), 0);
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_none()
+    );
 
     {
         let table = world
             .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
             .unwrap();
         for id in [1, 2] {
-            assert!(table
-                .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
-                .is_some());
+            assert!(
+                table
+                    .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
+                    .is_some()
+            );
         }
         for id in [3, 4] {
-            assert!(table
-                .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
-                .is_none());
+            assert!(
+                table
+                    .get(acacia_scripting_core::ReferenceId::new(id).unwrap())
+                    .is_none()
+            );
         }
     }
     assert_eq!(ATTACH_BATCH_COLLECTED.lock().unwrap().as_slice(), [3, 4]);
@@ -68,17 +74,21 @@ fn attach_batch_collection_callback_failure_is_not_retried() {
         attach_pending_managed_scripts_report(&mut world)
     }));
     assert!(result.is_err());
-    assert!(world
-        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+            .is_none()
+    );
     {
         let table = world
             .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
             .unwrap();
         assert_eq!(table.len(), 2);
-        assert!(table
-            .get(acacia_scripting_core::ReferenceId::new(3).unwrap())
-            .is_none());
+        assert!(
+            table
+                .get(acacia_scripting_core::ReferenceId::new(3).unwrap())
+                .is_none()
+        );
     }
     assert_eq!(ATTACH_BATCH_ENTER_CALLS.load(Ordering::SeqCst), 1);
     assert_eq!(ATTACH_BATCH_DISPATCH_CALLS.load(Ordering::SeqCst), 4);

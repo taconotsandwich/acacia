@@ -216,22 +216,25 @@ fn sync_animation_assets(
             continue;
         };
         let was_seeded = seeded_clips.ids.contains(&id);
-        let handle = if let Some(existing) = server.get_handle::<AnimationClip3D>(id) {
-            if was_seeded {
-                server.release(id);
-                seeded_clips.ids.insert(id);
-                server.load_from_bytes::<AnimationClip3D>(id, &bytes)
-            } else if existing.state() == HandleState::Loaded {
-                if server.perform_reload(id, &bytes).is_err() {
+        let handle = match server.get_handle::<AnimationClip3D>(id) {
+            Some(existing) => {
+                if was_seeded {
+                    server.release(id);
+                    seeded_clips.ids.insert(id);
+                    server.load_from_bytes::<AnimationClip3D>(id, &bytes)
+                } else if existing.state() == HandleState::Loaded {
+                    if server.perform_reload(id, &bytes).is_err() {
+                        continue;
+                    }
+                    existing
+                } else {
                     continue;
                 }
-                existing
-            } else {
-                continue;
             }
-        } else {
-            seeded_clips.ids.insert(id);
-            server.load_from_bytes::<AnimationClip3D>(id, &bytes)
+            _ => {
+                seeded_clips.ids.insert(id);
+                server.load_from_bytes::<AnimationClip3D>(id, &bytes)
+            }
         };
         if handle.state() == HandleState::Loaded {
             loaded += 1;

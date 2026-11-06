@@ -12,7 +12,7 @@ use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, RawHoleMask, TileData, TileDataLoader, MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, MAX_RESOLUTION, RawHoleMask, TileData, TileDataLoader,
 };
 use glam::UVec2;
 

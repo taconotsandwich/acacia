@@ -9,7 +9,7 @@
 //! rather than hidden behind an iteration cap.
 
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{container_flip_readers, ContainerBox, MediaEnvironment, QueryContainers};
+use acacia_ui_style::{ContainerBox, MediaEnvironment, QueryContainers, container_flip_readers};
 
 use crate::dom::DomTree;
 use crate::mounted::{MountedNode, MountedUiInstance};

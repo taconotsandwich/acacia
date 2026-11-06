@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::ResolvedEnginePackages;
 
-use super::{xml_escape, ProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS};
+use super::{PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS, ProjectError, xml_escape};
 
 pub(super) fn additional_files(
     project: &Path,

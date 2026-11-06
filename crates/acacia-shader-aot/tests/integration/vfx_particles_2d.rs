@@ -19,7 +19,7 @@ use acacia_vfx::{
 };
 use glam::{Vec2, Vec3, Vec4};
 
-use super::vfx_particles::{close, library, step, FRAMES, SEED};
+use super::vfx_particles::{FRAMES, SEED, close, library, step};
 
 /// A looping 2D spray from `shape`: rate emission, random initial values,
 /// gravity, drag, in-plane noise and color over lifetime.

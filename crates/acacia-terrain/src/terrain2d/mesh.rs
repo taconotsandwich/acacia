@@ -17,7 +17,7 @@ use super::corners::place_corners;
 use super::edges::build_edges;
 use super::fill::build_fill;
 use super::outline::{bezier, clamp_detail, is_straight, normalize_winding, segment_ends};
-use super::points::{segment_count, ShapePoint};
+use super::points::{ShapePoint, segment_count};
 use super::profile::ShapeProfile;
 
 /// The default samples per curved segment.
@@ -343,11 +343,7 @@ pub(super) fn travel_direction(normal: Vec2, closed: bool) -> Vec2 {
 /// positive, in `(-180, 180]`.
 pub(super) fn outer_normal_angle(normal: Vec2) -> f32 {
     let degrees = (-normal.x).atan2(normal.y).to_degrees();
-    if degrees <= -180.0 {
-        180.0
-    } else {
-        degrees
-    }
+    if degrees <= -180.0 { 180.0 } else { degrees }
 }
 
 /// The joint normal between two unit normals: along their bisector, long

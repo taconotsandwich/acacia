@@ -9,9 +9,9 @@
 
 use cssparser::{ParseError, Parser, Token};
 
-use super::container::{is_reserved_container_name, ContainerCondition};
+use super::container::{ContainerCondition, is_reserved_container_name};
 use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerKind};
-use crate::units::{Side, INITIAL_FONT_SIZE};
+use crate::units::{INITIAL_FONT_SIZE, Side};
 
 /// Physical pixels per inch that one layout pixel is worth, which is what a
 /// resolution written in `dpi` is read against.
@@ -22,7 +22,7 @@ const CENTIMETRES_PER_INCH: f32 = 2.54;
 
 /// Read a media query list: the queries a prelude names, any one of which is
 /// enough for the rules under it to apply.
-pub(crate) fn media_condition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<MediaCondition, ()> {
+pub(crate) fn media_condition<'i>(input: &mut Parser<'i>) -> Result<MediaCondition, ()> {
     let mut queries = vec![query(input)?];
     while input.try_parse(|i| i.expect_comma()).is_ok() {
         queries.push(query(input)?);
@@ -33,7 +33,7 @@ pub(crate) fn media_condition<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Medi
 }
 
 /// One query: a media type with an optional condition on it, or a condition.
-fn query<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
+fn query<'i>(input: &mut Parser<'i>) -> Result<Node, ()> {
     if let Ok(node) = input.try_parse(typed_query) {
         return Ok(node);
     }
@@ -42,7 +42,7 @@ fn query<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
 
 /// A query that names the media type it asks about: `screen`, `not print`,
 /// `only screen and (min-width: 600px)`.
-fn typed_query<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Node, ()> {
+fn typed_query<'i>(input: &mut Parser<'i>) -> Result<Node, ()> {
     let negated = input.try_parse(|i| {
         let ident = i.expect_ident().map_err(|_| ())?;
         if ident.eq_ignore_ascii_case("not") {
@@ -82,9 +82,7 @@ fn media_type_matches(name: &str) -> Option<bool> {
 
 /// Read a `@container` prelude: the container it names, and what it asks of
 /// that container's box.
-pub(crate) fn container_condition<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<ContainerCondition, ()> {
+pub(crate) fn container_condition<'i>(input: &mut Parser<'i>) -> Result<ContainerCondition, ()> {
     let name = input.try_parse(container_name).ok();
     let root = condition(input, Nesting::Container)?;
     root.validate(true).map_err(|_| ())?;
@@ -96,7 +94,7 @@ pub(crate) fn container_condition<'i, 't>(
 /// A name is kept as the author wrote it, because a container is called by the
 /// name it was given rather than by a lowercased one, and none of the words a
 /// query itself is written with can be a name.
-fn container_name<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+fn container_name<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     if is_reserved_container_name(ident) {
         return Err(());
@@ -131,7 +129,7 @@ impl Nesting {
 
 /// Read a condition: `not (…)`, or parenthesized questions joined by `and` or
 /// by `or`.
-fn condition<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
+fn condition<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
     if input.try_parse(|i| i.expect_ident_matching("not")).is_ok() {
         return Ok(Node::not(in_parens(input, nesting)?));
     }
@@ -165,26 +163,25 @@ fn condition<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Nod
 }
 
 /// Read one parenthesized question: a feature, or a condition of its own.
-fn in_parens<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
+fn in_parens<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
     input.expect_parenthesis_block().map_err(|_| ())?;
     input
-        .parse_nested_block(|input| -> Result<Node, ParseError<'i, ()>> {
-            let location = input.current_source_location();
-            let node = enclosed(input, nesting).map_err(|()| location.new_custom_error(()))?;
+        .parse_nested_block(|input| -> Result<Node, ParseError<()>> {
+            let node = enclosed(input, nesting).map_err(|()| ParseError::custom(()))?;
             // Everything inside the parentheses is part of the question: a
             // trailing token means the reader stopped short of what was
             // written.
             if input.is_exhausted() {
                 Ok(node)
             } else {
-                Err(location.new_custom_error(()))
+                Err(ParseError::custom(()))
             }
         })
         .map_err(|_| ())
 }
 
 /// What stands inside a pair of parentheses: a feature, or a nested condition.
-fn enclosed<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Node, ()> {
+fn enclosed<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Node, ()> {
     if let Ok(feature) = input.try_parse(|input| feature(input, nesting)) {
         return Ok(Node::Feature(feature));
     }
@@ -223,7 +220,7 @@ fn comparison(name: &str) -> (Comparison, &str) {
 }
 
 /// Read one feature: a name, and what it asks of the fact it names.
-fn feature<'i, 't>(input: &mut Parser<'i, 't>, nesting: Nesting) -> Result<Feature, ()> {
+fn feature<'i>(input: &mut Parser<'i>, nesting: Nesting) -> Result<Feature, ()> {
     let name = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
     if input.try_parse(|i| i.expect_colon()).is_err() {
         return boolean_feature(&name, nesting);
@@ -293,10 +290,7 @@ fn boolean_feature(name: &str, nesting: Nesting) -> Result<Feature, ()> {
 }
 
 /// Read a keyword value with `read`.
-fn keyword<'i, 't, T>(
-    input: &mut Parser<'i, 't>,
-    read: impl Fn(&str) -> Option<T>,
-) -> Result<T, ()> {
+fn keyword<'i, T>(input: &mut Parser<'i>, read: impl Fn(&str) -> Option<T>) -> Result<T, ()> {
     let written = input.expect_ident().map_err(|_| ())?.to_ascii_lowercase();
     read(&written).ok_or(())
 }
@@ -339,7 +333,7 @@ fn reduced_motion(written: &str) -> Option<bool> {
 /// A font-relative length here is a multiple of the initial font size: the
 /// document's own font size is decided by the rules a media query selects, so
 /// it cannot be what decides them.
-fn length<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+fn length<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {
@@ -360,7 +354,7 @@ fn length<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
 
 /// Read a ratio: `<number>` or `<number> / <number>`, as the number it works
 /// out to.
-fn ratio<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+fn ratio<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let width = input.expect_number().map_err(|_| ())?;
     let height = if input.try_parse(|i| i.expect_delim('/')).is_ok() {
         input.expect_number().map_err(|_| ())?
@@ -374,7 +368,7 @@ fn ratio<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
 }
 
 /// Read a resolution, in physical pixels per layout pixel.
-fn resolution<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+fn resolution<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let token = input.next().map_err(|_| ())?;
     match *token {
         Token::Dimension {

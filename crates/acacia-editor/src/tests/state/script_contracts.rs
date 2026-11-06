@@ -24,9 +24,11 @@ fn attach_script_uses_full_manifest_name_and_serializes_world_key() {
     let node_file = state.to_node_file().unwrap();
 
     assert_eq!(node_file.nodes[0].scripts.len(), 1);
-    assert!(node_file.nodes[0]
-        .scripts
-        .contains_key("SampleProject.Scripts.PlayerController"));
+    assert!(
+        node_file.nodes[0]
+            .scripts
+            .contains_key("SampleProject.Scripts.PlayerController")
+    );
 }
 
 #[test]
@@ -198,9 +200,11 @@ fn native_behavior_refresh_resolves_scripts_while_managed_discovery_is_unavailab
     state
         .attach_script_to_node(&node_id, "my_game::Spinner")
         .unwrap();
-    assert!(state.to_node_file().unwrap().nodes[0]
-        .scripts
-        .contains_key("my_game::Spinner"));
+    assert!(
+        state.to_node_file().unwrap().nodes[0]
+            .scripts
+            .contains_key("my_game::Spinner")
+    );
     assert!(state.snapshot().diagnostics.is_empty());
     assert!(matches!(
         state.attach_script_to_node(&node_id, "Game.Mover"),
@@ -208,11 +212,11 @@ fn native_behavior_refresh_resolves_scripts_while_managed_discovery_is_unavailab
     ));
 
     state.set_native_script_behaviors(Vec::new());
-    assert!(state
-        .snapshot()
-        .diagnostics
-        .iter()
-        .any(|diagnostic| { diagnostic.code == EditorDiagnosticCode::ScriptManifestUnavailable }));
+    assert!(
+        state.snapshot().diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == EditorDiagnosticCode::ScriptManifestUnavailable
+        })
+    );
 }
 
 #[test]
@@ -244,17 +248,21 @@ fn attach_script_to_node_writes_and_detach_removes() {
         .attach_script_to_node(&node_id, "Game.SampleBehaviour")
         .unwrap();
     let node_file = state.to_node_file().unwrap();
-    assert!(node_file.nodes[0]
-        .scripts
-        .contains_key("Game.SampleBehaviour"));
+    assert!(
+        node_file.nodes[0]
+            .scripts
+            .contains_key("Game.SampleBehaviour")
+    );
 
     state
         .detach_script_from_node(&node_id, "Game.SampleBehaviour")
         .unwrap();
     let node_file = state.to_node_file().unwrap();
-    assert!(!node_file.nodes[0]
-        .scripts
-        .contains_key("Game.SampleBehaviour"));
+    assert!(
+        !node_file.nodes[0]
+            .scripts
+            .contains_key("Game.SampleBehaviour")
+    );
 }
 
 /// A world whose `Game.Health` script requires the `Game.Motor` script and the

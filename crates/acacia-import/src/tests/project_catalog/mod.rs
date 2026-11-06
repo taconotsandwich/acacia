@@ -102,7 +102,7 @@ fn project_registry_rejects_native_host_role_target_mismatch() {
 #[test]
 fn project_preparation_retains_cancellation_before_loading_the_manifest() {
     use std::{
-        sync::{atomic::AtomicBool, Arc},
+        sync::{Arc, atomic::AtomicBool},
         time::Instant,
     };
     let project = tempfile::tempdir().unwrap();

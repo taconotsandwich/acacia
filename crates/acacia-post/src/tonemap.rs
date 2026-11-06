@@ -7,7 +7,7 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;
-use crate::zone::{in_view, TonemapOverride};
+use crate::zone::{TonemapOverride, in_view};
 
 /// Settings for fullscreen tone mapping. Exposure is not one of them: the
 /// camera that renders the image applies it before light reaches `hdr`, and

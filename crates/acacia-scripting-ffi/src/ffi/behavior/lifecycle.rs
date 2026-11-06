@@ -10,7 +10,7 @@ use super::input::graph_from_raw;
 ///
 /// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
 /// `out_handle` must point to a writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_create(
     entity: FfiEntity,
     script_type_id: u64,
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_destroy(
     entity: FfiEntity,
     script_type_id: u64,

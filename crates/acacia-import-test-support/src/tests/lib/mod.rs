@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportResult, ImportStage, ImportTarget, Importer,
-    ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
+    ImportResult, ImportStage, ImportTarget, Importer, ImporterImplementation, ImporterMetadata,
+    ImporterSettings, ImporterSettingsSchema, hash_file,
 };
 use acacia_core::AssetId;
 use tempfile::TempDir;

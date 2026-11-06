@@ -13,10 +13,10 @@ use acacia_ui_style::Transform;
 use crate::canvas::UICanvasMount;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
+use super::UiFrameContext;
 use super::coordinates::{absolute_node_coordinates, content_rect};
 use super::layout::{canvas_layout_size, canvas_size, canvas_window_placement};
-use super::style::{media_for_canvas, resolve_styles_for_canvas, UiMediaPreferences};
-use super::UiFrameContext;
+use super::style::{UiMediaPreferences, media_for_canvas, resolve_styles_for_canvas};
 
 /// What a mounted canvas knows of its mount.
 #[derive(Clone, Copy, Debug, PartialEq)]

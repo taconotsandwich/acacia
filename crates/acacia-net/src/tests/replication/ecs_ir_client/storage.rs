@@ -193,20 +193,24 @@ fn malformed_snapshot_is_atomic_and_peer_cleanup_despawns_replica() {
         vec![b"bad".to_vec()],
     )
     .unwrap();
-    assert!(fixture
-        .client
-        .apply_snapshot(
-            &mut fixture.world,
-            fixture.peer,
-            &fixture.catalog,
-            &malformed,
-        )
-        .is_err());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .client
+            .apply_snapshot(
+                &mut fixture.world,
+                fixture.peer,
+                &fixture.catalog,
+                &malformed,
+            )
+            .is_err()
+    );
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
 
     let valid = fixture.snapshot_batch(1);
@@ -257,15 +261,19 @@ fn script_removal_clears_native_storage_and_pending_attach_intent() {
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &removal)
         .unwrap();
     assert!(!has_managed_script(&fixture.world, entity, SCRIPT_TYPE_ID));
-    assert!(fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .dynamic_fields(entity)
-        .is_none());
-    assert!(fixture
-        .world
-        .get_component::<PendingScriptFields>(entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<ManagedScriptStore>()
+            .dynamic_fields(entity)
+            .is_none()
+    );
+    assert!(
+        fixture
+            .world
+            .get_component::<PendingScriptFields>(entity)
+            .is_none()
+    );
     assert!(matches!(
         fixture
             .client

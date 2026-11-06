@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_editor::state::EditorPanelSnapshot;
 
-use super::{state::SessionState, SessionHandle};
+use super::{SessionHandle, state::SessionState};
 
 /// Asset thumbnails by project path and asset id.
 pub type AssetThumbnails = BTreeMap<(String, String), Arc<image::RgbaImage>>;

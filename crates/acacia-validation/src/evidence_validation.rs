@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
 
 use crate::{
+    MutationSource,
     evidence::{
         EvidenceMapping, EvidenceObservation, NegativeControlEvidence, ObservationVerdict,
         RunIdentity,
     },
     evidence_bundle::EvidenceBundle,
-    evidence_digest::{is_well_formed as digest_is_well_formed_local, EvidenceDigest},
-    evidence_error::{finish_validation, EvidenceIssue, EvidenceValidationError, ObservationKind},
-    MutationSource,
+    evidence_digest::{EvidenceDigest, is_well_formed as digest_is_well_formed_local},
+    evidence_error::{EvidenceIssue, EvidenceValidationError, ObservationKind, finish_validation},
 };
 
 pub(crate) fn validate_bundle(bundle: &EvidenceBundle) -> Result<(), EvidenceValidationError> {

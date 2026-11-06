@@ -25,7 +25,7 @@
 
 use crate::mounted::MountedUiInstance;
 
-use super::{area, rect_within, ScrollArea, AXES};
+use super::{AXES, ScrollArea, area, rect_within};
 
 /// One box's hold on the content it is showing.
 #[derive(Clone, Debug)]

@@ -5,7 +5,7 @@ use super::*;
 
 /// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: Ff
 }
 
 /// Cancel the active path on the entity's NavMeshAgent3D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
@@ -29,7 +29,7 @@ pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
 /// `NavMeshAgent3D` destination or cached path. Used by gameplay code that
 /// wants to nudge the agent (e.g. knockback, dodge) while preserving the
 /// pathfinding state. Updates `LocalTransform3D.position` in place.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
     let off = vec3_from_ffi(offset);
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
 }
 
 /// Teleport the entity's NavMeshAgent3D and invalidate its cached path.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) ->
 
 /// Mark the active off-mesh link traversal complete on the entity's
 /// NavMeshAgent3D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
@@ -89,7 +89,7 @@ pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> 
 /// # Safety
 ///
 /// `out` may be null (in which case `false` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *mut FfiVec3) -> u8 {
     if out.is_null() {
         set_last_error("out must not be null");
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
 /// # Safety
 ///
 /// `out` may be null (in which case `false` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
 }
 
 /// Whether the entity's NavMeshAgent3D currently has a computed path.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -179,7 +179,7 @@ pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
 
 /// Whether the entity's NavMeshAgent3D has an active destination but no path
 /// computed yet.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -200,7 +200,7 @@ pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
 }
 
 /// Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -229,7 +229,7 @@ pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 
 ///
 /// `out_data` may be null (returns `false`) or point to a writable
 /// [`FfiOffMeshLinkData`] value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     entity: FfiEntity,
     out_data: *mut FfiOffMeshLinkData,
@@ -296,7 +296,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
 ///
 /// `out_tag` may be null when `out_capacity == 0`; otherwise it must be
 /// writable for at least `out_capacity` `u8` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     entity: FfiEntity,
     out_tag: *mut u8,
@@ -341,7 +341,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
 }
 
 /// Whether the entity's NavMeshAgent3D has reached its destination.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -367,7 +367,7 @@ pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
 /// # Safety
 ///
 /// `out` may be null (in which case `false` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_destination(
     entity: FfiEntity,
     out: *mut FfiVec3,
@@ -406,7 +406,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_destination(
 
 /// Distance from the next waypoint through the remaining path on the entity's
 /// NavMeshAgent3D. Returns 0.0 for an idle agent and NaN on invalid runtime state.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -433,7 +433,7 @@ pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 
 ///
 /// Out-pointers may be null (skipped) or valid. `out_waypoints` must be
 /// valid for at least `out_capacity` `FfiVec3` elements when non-null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_path(
     entity: FfiEntity,
     out_waypoints: *mut FfiVec3,

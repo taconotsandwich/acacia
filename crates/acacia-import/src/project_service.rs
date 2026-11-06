@@ -25,7 +25,7 @@ mod progress;
 use progress::ProjectImportBatch;
 mod action_cache;
 mod factory;
-use factory::{canonical_project_root, ImporterRegistryFactory};
+use factory::{ImporterRegistryFactory, canonical_project_root};
 mod transaction;
 pub use transaction::ProjectImportTransaction;
 

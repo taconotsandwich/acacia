@@ -1,6 +1,6 @@
 use super::*;
 use acacia_binary::Table;
-use acacia_render::config::{authored_feature_catalog, RendererContext};
+use acacia_render::config::{RendererContext, authored_feature_catalog};
 
 #[test]
 fn registers_exactly_the_render3d_catalog_features() {
@@ -101,9 +101,11 @@ fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
     let mut registry = RenderFeatureConstructorRegistry::new();
     register_authored_feature_constructors(&mut registry);
     let settings = Table::from([("depth_slices".into(), acacia_binary::Value::Integer(40))]);
-    assert!(registry
-        .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
-        .is_ok());
+    assert!(
+        registry
+            .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+            .is_ok()
+    );
     for (field, value) in [
         ("density", 1),
         ("anisotropy", 0),
@@ -111,8 +113,10 @@ fn volumetric_constructor_accepts_quality_and_rejects_scene_content() {
         ("grid_width", 257),
     ] {
         let settings = Table::from([(field.into(), acacia_binary::Value::Integer(value))]);
-        assert!(registry
-            .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
-            .is_err());
+        assert!(
+            registry
+                .construct("acacia::volumetric", &settings, RendererContext::Renderer3D)
+                .is_err()
+        );
     }
 }

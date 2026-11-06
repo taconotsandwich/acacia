@@ -8,19 +8,19 @@ use std::{
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
-use wasm_bindgen::{closure::Closure, JsCast};
+use wasm_bindgen::{JsCast, closure::Closure};
 use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
+use super::AcaciaEvent;
 use super::frame_timing::{
     canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale,
 };
 use super::input::{
-    allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
-    pointer_button_name, queue_input, SharedInputQueue, TouchKind,
+    SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name,
+    emit_touch_control_events, pointer_button_name, queue_input,
 };
-use super::AcaciaEvent;
 
 #[cfg(target_arch = "wasm32")]
 pub(super) struct WebFramePump {

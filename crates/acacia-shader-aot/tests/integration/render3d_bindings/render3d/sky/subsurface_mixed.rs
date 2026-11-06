@@ -234,7 +234,14 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
             };
             evidence.metadata_errors += usize::from(bad);
             if (bad || frame.rgb[index][..3] != frames[0].rgb[index][..3]) && first.is_none() {
-                first = Some(format!("pixel{index} state{state} samples={:?} resolved={:#06x} legacy={:#06x} RGB={:?}/control{:?}", pixel.samples, pixel.t, pixel.legacy_t(row.ordinary), frame.rgb[index], frames[0].rgb[index]));
+                first = Some(format!(
+                    "pixel{index} state{state} samples={:?} resolved={:#06x} legacy={:#06x} RGB={:?}/control{:?}",
+                    pixel.samples,
+                    pixel.t,
+                    pixel.legacy_t(row.ordinary),
+                    frame.rgb[index],
+                    frames[0].rgb[index]
+                ));
             }
         }
         if !row.clear {
@@ -278,8 +285,10 @@ fn inspect(row: Row, frames: &[Frame; 3]) -> Evidence {
         );
     }
     if row.linked_near {
-        assert!(evidence.ordinary_linked > 0,
-            "explicit ordinary foreground patch needs ordinary-nearest/linked-covered samples row{row:?}");
+        assert!(
+            evidence.ordinary_linked > 0,
+            "explicit ordinary foreground patch needs ordinary-nearest/linked-covered samples row{row:?}"
+        );
         assert!(
             evidence.linked > 0,
             "linked-nearest packed witness setup row{row:?}"
@@ -324,5 +333,8 @@ pub fn qualify(gpu: &GpuDevice) {
     }
     eprintln!("mixed-T reached{reached}/15 rows,45 actual4x scene frames; failures={failures:?}");
     assert_eq!(reached, 15);
-    assert!(failures.is_empty(), "SSS output must preserve ordinary legacy average/RGB and exact linked-nearest payload: {failures:?}");
+    assert!(
+        failures.is_empty(),
+        "SSS output must preserve ordinary legacy average/RGB and exact linked-nearest payload: {failures:?}"
+    );
 }

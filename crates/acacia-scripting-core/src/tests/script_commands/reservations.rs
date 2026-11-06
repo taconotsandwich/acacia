@@ -3,11 +3,11 @@ use std::panic::catch_unwind;
 
 use acacia_ecs::{Entity, World};
 
-use crate::script_commands::{
-    abort_core_commands, clear_commands, exit_deferred, flush_core_commands, is_deferred,
-    push_reserved_world_command, take_commands, take_leaked_reserved_roots, DeferredWorldScope,
-};
 use crate::StatusCode;
+use crate::script_commands::{
+    DeferredWorldScope, abort_core_commands, clear_commands, exit_deferred, flush_core_commands,
+    is_deferred, push_reserved_world_command, take_commands, take_leaked_reserved_roots,
+};
 
 fn setup() -> World {
     while is_deferred() {

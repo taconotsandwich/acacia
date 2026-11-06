@@ -9,7 +9,7 @@ use crate::core::net::ConnectionId;
 
 #[cfg(any(feature = "native-script-replication", feature = "ffi"))]
 use super::{
-    disconnect_network_peer, set_network_owner, NetworkIdentityError, ReplicationBridgeSession,
+    NetworkIdentityError, ReplicationBridgeSession, disconnect_network_peer, set_network_owner,
 };
 
 /// Host entrypoints into the existing script command queue, shared by both scripting languages.

@@ -8,7 +8,7 @@ use ui_pixels::{assert_pixel, render, scene};
 #[test]
 fn production_elliptical_corners_match_hit_testing_on_every_canvas() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
-    use ui_pixels::{render_in, CanvasMode};
+    use ui_pixels::{CanvasMode, render_in};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -59,7 +59,7 @@ fn production_elliptical_corners_match_hit_testing_on_every_canvas() {
 #[test]
 fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
-    use ui_pixels::{render_in, CanvasMode};
+    use ui_pixels::{CanvasMode, render_in};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -92,7 +92,7 @@ fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
 
 #[test]
 fn production_ui_layers_follow_viewports_and_world_projection_with_scene_depth() {
-    use ui_pixels::{render_in, CanvasMode};
+    use ui_pixels::{CanvasMode, render_in};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -299,7 +299,7 @@ fn production_ui_filters_clamp_each_operation_and_preserve_blur_order() {
 #[test]
 fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
-    use ui_pixels::{render_in, CanvasMode};
+    use ui_pixels::{CanvasMode, render_in};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -340,7 +340,7 @@ fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it(
 #[test]
 fn production_ui_oversized_bounds_keep_effects_and_shaped_clips() {
     use acacia_ui_paint::clip::{ClipId, ClipShape};
-    use ui_pixels::{render_in, CanvasMode};
+    use ui_pixels::{CanvasMode, render_in};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };

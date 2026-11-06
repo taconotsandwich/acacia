@@ -1,8 +1,8 @@
 use super::query_tiles::collect_active_tile_data;
-use crate::{raycast_terrain, Terrain3D, TileSampleData};
+use crate::{Terrain3D, TileSampleData, raycast_terrain};
+use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::FfiEntity;
 
 type TerrainRaycastHit = (glam::Vec3, glam::Vec3, f32);
 type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
@@ -22,7 +22,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 ///
 /// All `out_*` pointers must each point to one writable `f32` when
 /// non-null. Pass null for outputs you don't need.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_raycast(
     entity: FfiEntity,

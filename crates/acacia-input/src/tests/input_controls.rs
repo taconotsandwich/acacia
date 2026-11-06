@@ -1,4 +1,4 @@
-use crate::{injection::PendingInput, InputResource};
+use crate::{InputResource, injection::PendingInput};
 
 use super::validate_pointer;
 

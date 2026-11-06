@@ -1,6 +1,6 @@
 use super::*;
 
-use super::support::{make_ctx, make_temp_dir, write_solid_png, TMJ_TWO_TILE_LAYERS};
+use super::support::{TMJ_TWO_TILE_LAYERS, make_ctx, make_temp_dir, write_solid_png};
 
 // -----------------------------------------------------------------------
 // Test 3: Tile layer data round-trips through TileDataLoader

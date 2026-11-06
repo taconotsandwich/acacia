@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use acacia_gpu::GpuDevice;
 
-use super::probe::Probe;
 use super::Frame;
+use super::probe::Probe;
 use reference::Kernel;
 
 const SIZE: u32 = 120;
@@ -147,7 +147,9 @@ fn signals(off: &Frame, on: &Frame, channel: usize, scale: f64, texel: f64) -> S
         (5.0..8.0).contains(&hwhm),
         "measured finite-field bandwidth hwhm/d_scene={hwhm}"
     );
-    eprintln!("SSS finite input c{channel}: peak={peak}, hwhm/d_scene={hwhm}, input_zero_band={input_band}, output_zero_band={output_band}, R_m={radius}, texel_m={texel}");
+    eprintln!(
+        "SSS finite input c{channel}: peak={peak}, hwhm/d_scene={hwhm}, input_zero_band={input_band}, output_zero_band={output_band}, R_m={radius}, texel_m={texel}"
+    );
     result
 }
 
@@ -273,11 +275,22 @@ fn check(signals: Signals, channel: usize, texel: f64, require_moment: bool) -> 
     let centered_ratio =
         ((observed_added - expected_added).abs() + centered_moment_error + reference_moment_error)
             / expected_added;
-    eprintln!("SSS moment diagnostic c{channel}: input_M2={input_second}, observed_M2={observed_second}, reference_M2={ref_second}, FP16_energy_error={storage_sum}, F32_energy_error={arithmetic_sum}, f64_reduction={reduction}, FP16_weighted_error={storage_weighted}, F32_weighted_error={arithmetic_weighted}, FP16_normalized_moment_error={}, F32_normalized_moment_error={}, f64_normalized_moment_error={}, reference_normalized_moment_error={}, raw_normalized_M2_error={}, current_ratio={moment_ratio}, provisional_centered_weighted_error={centered_weighted}, provisional_centered_ratio={centered_ratio}",storage_moment_error/expected_added,arithmetic_moment_error/expected_added,reduction_moment_error/expected_added,reference_moment_error/expected_added,(observed_added-expected_added).abs()/expected_added);
+    eprintln!(
+        "SSS moment diagnostic c{channel}: input_M2={input_second}, observed_M2={observed_second}, reference_M2={ref_second}, FP16_energy_error={storage_sum}, F32_energy_error={arithmetic_sum}, f64_reduction={reduction}, FP16_weighted_error={storage_weighted}, F32_weighted_error={arithmetic_weighted}, FP16_normalized_moment_error={}, F32_normalized_moment_error={}, f64_normalized_moment_error={}, reference_normalized_moment_error={}, raw_normalized_M2_error={}, current_ratio={moment_ratio}, provisional_centered_weighted_error={centered_weighted}, provisional_centered_ratio={centered_ratio}",
+        storage_moment_error / expected_added,
+        arithmetic_moment_error / expected_added,
+        reduction_moment_error / expected_added,
+        reference_moment_error / expected_added,
+        (observed_added - expected_added).abs() / expected_added
+    );
     let good = residual <= energy_bound
         && spatial_ratio <= 0.02
         && (!require_moment || moment_ratio <= 0.05);
-    eprintln!("SSS finite c{channel}: incident={incident}, outgoing={outgoing}, energy_residual={residual}, energy_bound={energy_bound}, reference_L1={refinement}, normalized_spatial_L1_with_error={spatial_ratio}, added_moment_m2={observed_added}, reference_added_m2={expected_added}, normalized_moment_error_with_bound={moment_ratio}, moment_enforced={require_moment}, oracle_cpu_ms={}, signal_storage_bytes={}, accepted={good}", started.elapsed().as_millis(), (signals.input.len()*5 + reference.len() + coarse.len())*std::mem::size_of::<f64>());
+    eprintln!(
+        "SSS finite c{channel}: incident={incident}, outgoing={outgoing}, energy_residual={residual}, energy_bound={energy_bound}, reference_L1={refinement}, normalized_spatial_L1_with_error={spatial_ratio}, added_moment_m2={observed_added}, reference_added_m2={expected_added}, normalized_moment_error_with_bound={moment_ratio}, moment_enforced={require_moment}, oracle_cpu_ms={}, signal_storage_bytes={}, accepted={good}",
+        started.elapsed().as_millis(),
+        (signals.input.len() * 5 + reference.len() + coarse.len()) * std::mem::size_of::<f64>()
+    );
     good
 }
 
@@ -293,7 +306,13 @@ pub fn qualify(gpu: &GpuDevice) {
             let scale = f64::from(scene.scale);
             let texel = geometry(&off, &on, scale);
             let channels: Vec<_> = color.map_or_else(|| vec![0, 1, 2], |c| vec![c]);
-            eprintln!("SSS finite reached2 real{samples}x frames, color={color:?}, source={}x{}, diagnostic={}x{}",SIZE,SIZE,SIZE*34,SIZE);
+            eprintln!(
+                "SSS finite reached2 real{samples}x frames, color={color:?}, source={}x{}, diagnostic={}x{}",
+                SIZE,
+                SIZE,
+                SIZE * 34,
+                SIZE
+            );
             for channel in channels {
                 let signal = signals(&off, &on, channel, scale, texel);
                 if !check(signal, channel, texel, color.is_some()) {

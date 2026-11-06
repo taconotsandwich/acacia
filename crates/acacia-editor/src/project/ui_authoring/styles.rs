@@ -11,9 +11,9 @@ use super::super::paths::{
     source_path_from_registry_path, write_project_file_atomically,
 };
 use super::super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file,
 };
 
 /// Edit one selector or declaration value in a stylesheet linked from a
@@ -318,7 +318,7 @@ fn resolve_ui_stylesheet_source_file(
     asset_id: &str,
     href: &str,
 ) -> Result<PathBuf, EditorProjectError> {
-    use crate::authoring_source::{resolve_linked_stylesheet_file, LinkedStylesheetError};
+    use crate::authoring_source::{LinkedStylesheetError, resolve_linked_stylesheet_file};
     resolve_linked_stylesheet_file(project_dir, ui_document_file, href).map_err(|error| match error
     {
         LinkedStylesheetError::InvalidHref | LinkedStylesheetError::OutsideProject => {

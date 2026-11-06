@@ -1,5 +1,5 @@
-use serde::{de::DeserializeOwned, Serialize};
-use serde_json::{json, Value};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
 
 type Fix = Box<dyn FnOnce(&mut InspectorTarget) -> Result<(), String>>;
 pub enum ValidationResult {

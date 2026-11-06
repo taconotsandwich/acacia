@@ -1,6 +1,6 @@
 use super::*;
 use crate::shaped_text::ShapedGlyph;
-use cosmic_text::{fontdb, CacheKeyFlags};
+use cosmic_text::{CacheKeyFlags, fontdb};
 
 /// A glyph whose cluster stands for `start..end` of the source text.
 fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> ShapedGlyph {
@@ -194,9 +194,11 @@ fn a_caret_outside_every_shaped_line_falls_back_to_the_nearest() {
         .caret_rect("ab", 9, TextAffinity::Downstream)
         .expect("a shape with lines always answers");
     assert_eq!(rect.top, 0.0);
-    assert!(shaped
-        .caret_rect("ab", 0, TextAffinity::Downstream)
-        .is_some());
+    assert!(
+        shaped
+            .caret_rect("ab", 0, TextAffinity::Downstream)
+            .is_some()
+    );
     assert_eq!(
         shape(Vec::new()).caret_rect("", 0, TextAffinity::Downstream),
         None

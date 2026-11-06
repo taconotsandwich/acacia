@@ -6,12 +6,12 @@ use std::{
 };
 
 use crate::{
+    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
     identify_fixture_source,
     scenario::reviewed_managed::{
-        read_strict_result, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-        MANAGED_CLOCK_ENV, RESULT_FILE,
+        MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
+        RESULT_FILE, read_strict_result,
     },
-    FixtureIdentity, FixtureSourceKind, FixtureWorkspace, ScenarioProcessRegistry,
 };
 
 const FIXTURE_NAME: &str = "managed_runtime";

@@ -12,7 +12,7 @@ use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 
-use crate::lighting::direct::scene::{configs, shader_library, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library};
 use crate::render2d_frame::loaded;
 
 const EDGE: usize = 256;
@@ -228,7 +228,9 @@ fn check(gpu: &GpuDevice, role: &str) {
                     "{role} {samples}x: fractional mask must not apply albedo/mask twice"
                 );
             }
-            println!("li41-sss {role} {samples}x mask{mask}: visibleB/visibleE, E-sharp and E+B decomposition reached");
+            println!(
+                "li41-sss {role} {samples}x mask{mask}: visibleB/visibleE, E-sharp and E+B decomposition reached"
+            );
         }
         let (black_baked, _) = render(&mut scene, Vec3::ZERO, 1.0, &wide, &emission, true, false);
         assert!(black_baked.iter().all(|value| value.max_element() < 0.0001));

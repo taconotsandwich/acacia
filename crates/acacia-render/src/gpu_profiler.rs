@@ -172,7 +172,9 @@ impl GpuProfiler {
                 self.frames[pending.slot].tracy.as_mut(),
             ) {
                 if !context.report(frame, &raw.values, raw.valid_bits) {
-                    tracing::warn!("GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled");
+                    tracing::warn!(
+                        "GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled"
+                    );
                     self.tracy = None;
                 }
             }

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{hash_bytes, AssetRegistryError, ImportTarget, Sha256Digest};
+use crate::{AssetRegistryError, ImportTarget, Sha256Digest, hash_bytes};
 
 pub(super) const STORE_SCHEMA: u32 = 1;
 

@@ -15,7 +15,7 @@ use super::common::{
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_add_capsule_collider(
     entity: FfiEntity,
     collider: FfiEntity,
@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_cloth_add_capsule_collider(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_add_sphere_collider(
     entity: FfiEntity,
     collider: FfiEntity,
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn acacia_cloth_add_sphere_collider(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_remove_collider(
     entity: FfiEntity,
     collider: FfiEntity,
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_cloth_remove_collider(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
     with_cloth_mut(entity, |cloth| {
         cloth.capsule_colliders.clear();

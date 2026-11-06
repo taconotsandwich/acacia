@@ -29,7 +29,7 @@ fn resolve_montage_asset(
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_play_montage(
     entity: FfiEntity,
     montage_handle: u64,
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_montage(
 /// # Safety
 ///
 /// Caller must ensure a valid world pointer is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_stop_montage(
     entity: FfiEntity,
     handle: FfiMontageHandle,
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_animator3d_stop_montage(
 ///
 /// `slot_ptr` must point to `slot_len` valid UTF-8 bytes. `out` must be a
 /// valid writable pointer. Writes 0 or 1.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     entity: FfiEntity,
     slot_ptr: *const u8,
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
 /// # Safety
 ///
 /// `section_ptr` must point to `section_len` valid UTF-8 bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     entity: FfiEntity,
     handle: FfiMontageHandle,

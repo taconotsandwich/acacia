@@ -126,9 +126,11 @@ fn rejected_drop_keeps_document_and_selection() {
         assert_eq!(session.snapshot().nodes, before.nodes);
         assert_eq!(session.snapshot().selected_node_id, before.selected_node_id);
     }
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Build Scripts")));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Build Scripts"))
+    );
 }

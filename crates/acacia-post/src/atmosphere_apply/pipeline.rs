@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::api::*;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::api::*;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::{ApplyTarget, Media};

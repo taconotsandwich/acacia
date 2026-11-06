@@ -1,14 +1,14 @@
 use std::cell::{Cell, RefCell};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use acacia_ecs::World;
 
 use super::super::*;
-use super::support::{mock_dispatch, phase_entry, world, CAPTURE, FATAL_RESPONSE};
+use super::support::{CAPTURE, FATAL_RESPONSE, mock_dispatch, phase_entry, world};
 use crate::dispatch::ScriptDispatcher;
 use crate::script_packet::{
-    DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketView, ScriptDispatchControl,
-    ScriptDispatchPhase, MAX_PHASE_ENTRIES,
+    DispatchControlRecord, DispatchLifecycleEntry, MAX_PHASE_ENTRIES, Opcode, PacketView,
+    ScriptDispatchControl, ScriptDispatchPhase,
 };
 
 thread_local! {
@@ -163,9 +163,11 @@ fn alternating_nested_controls_hit_budget_clear_queue_and_poison() {
 
     let statuses = NESTED_STATUSES.with(|statuses| statuses.borrow().clone());
     assert_eq!(statuses.len(), MAX_DEFERRED_CONTROL_CALLS + 1);
-    assert!(statuses[..MAX_DEFERRED_CONTROL_CALLS]
-        .iter()
-        .all(|accepted| *accepted));
+    assert!(
+        statuses[..MAX_DEFERRED_CONTROL_CALLS]
+            .iter()
+            .all(|accepted| *accepted)
+    );
     assert!(!statuses[MAX_DEFERRED_CONTROL_CALLS]);
     let queue = world
         .get_resource::<DeferredManagedControlCalls>()

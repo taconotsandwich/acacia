@@ -21,10 +21,10 @@ mod effect;
 mod plan;
 mod surface;
 
-pub use effect::{UiColorTransform, UiFilterPass, UiLayerComposite, COLOR_IDENTITY};
+pub use effect::{COLOR_IDENTITY, UiColorTransform, UiFilterPass, UiLayerComposite};
 pub use plan::{
-    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
-    ui_layer_view_end, UiLayerPlan,
+    UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans,
+    ui_layer_steps, ui_layer_view_end,
 };
 
 /// Names one node of a frame's layer graph.

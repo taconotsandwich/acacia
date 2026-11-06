@@ -34,30 +34,42 @@ fn scalar_encoding_is_little_endian_and_preserves_float_bits() {
 fn short_scalar_reads_preserve_the_cursor_and_error_context() {
     let bytes = [0xaa];
     let mut pos = 1;
-    assert!(read_u16(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("u16"));
-    assert!(read_u32(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("u32"));
-    assert!(read_u64(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("u64"));
-    assert!(read_i64(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("i64"));
-    assert!(read_f32(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("f32"));
-    assert!(read_f64(&bytes, &mut pos)
-        .unwrap_err()
-        .to_string()
-        .contains("f64"));
+    assert!(
+        read_u16(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("u16")
+    );
+    assert!(
+        read_u32(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("u32")
+    );
+    assert!(
+        read_u64(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("u64")
+    );
+    assert!(
+        read_i64(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("i64")
+    );
+    assert!(
+        read_f32(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("f32")
+    );
+    assert!(
+        read_f64(&bytes, &mut pos)
+            .unwrap_err()
+            .to_string()
+            .contains("f64")
+    );
     assert_eq!(pos, 1);
 }
 

@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
 use proptest::prelude::*;
 
-use crate::{tileset::Tileset, RectInt, TileCell};
+use crate::{RectInt, TileCell, tileset::Tileset};
 use acacia_physics2d::Rigidbody2D;
 
 // ---- 10x10 all-solid → exactly one box ---------------------------------

@@ -1,7 +1,7 @@
-use crate::editor::{named_argument, Args};
+use crate::editor::{Args, named_argument};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{parse::Parser, Expr, ImplItem};
+use syn::{Expr, ImplItem, parse::Parser};
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     match registration(attr, &item) {
@@ -15,7 +15,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
 
 fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let mut input: syn::ItemImpl = syn::parse2(item.clone())?;
-    if !input.trait_.as_ref().is_some_and(|(_, path, _)| {
+    if !input.trait_.as_ref().is_some_and(|(path, _)| {
         path.segments
             .last()
             .is_some_and(|part| part.ident == "EditorWindow")

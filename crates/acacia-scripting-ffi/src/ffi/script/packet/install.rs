@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_ecs::World;
+use acacia_scripting_core::ScriptReferenceTable;
 use acacia_scripting_core::reference_table::ReferenceId;
 use acacia_scripting_core::script_host::GCHandle;
-use acacia_scripting_core::script_packet::wire::{
-    InstallHandleRecord, InstallHandleResult, OwnerKey, PacketStatus, PacketView, WireRecord,
-    INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE,
-};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
-use acacia_scripting_core::ScriptReferenceTable;
+use acacia_scripting_core::script_packet::wire::{
+    INSTALL_HANDLE_RESULT_FLAG_EXISTING_WINNER, INSTALL_HANDLE_RESULT_FLAG_INSTALLED_CANDIDATE,
+    InstallHandleRecord, InstallHandleResult, OwnerKey, PacketStatus, PacketView, WireRecord,
+};
 
 use super::super::handles::collect_live_gc_handles;
-use super::decode::{validate_top_level, PacketFailure, PacketResult, ResponseEncoder};
+use super::decode::{PacketFailure, PacketResult, ResponseEncoder, validate_top_level};
 use super::owner::entity_from_bits;
 
 const _: () = assert!(InstallHandleResult::SIZE <= InstallHandleRecord::SIZE);

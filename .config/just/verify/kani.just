@@ -3,4 +3,4 @@
 [metadata("id=kani.classification", "timeout=14400")]
 kani-classification:
     rm -f target/verification/kani/classification.json
-    cargo run -p acacia-dev -- kani
+    cargo run -p acacia-dev-formal -- kani

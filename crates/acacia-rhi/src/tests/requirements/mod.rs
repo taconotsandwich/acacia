@@ -56,13 +56,17 @@ fn union_uses_requirement_semantics() {
     let union = left.union(&right);
     assert_eq!(union.limits.max_bind_groups, 3);
     assert_eq!(union.limits.min_uniform_buffer_offset_alignment, Some(128));
-    assert!(union
-        .features
-        .contains(GraphicsFeatures::SHADER_F16 | GraphicsFeatures::IMMEDIATE_DATA));
+    assert!(
+        union
+            .features
+            .contains(GraphicsFeatures::SHADER_F16 | GraphicsFeatures::IMMEDIATE_DATA)
+    );
     assert_eq!(union.formats.len(), 1);
-    assert!(union.formats[0]
-        .required_usages
-        .contains(TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT));
+    assert!(
+        union.formats[0]
+            .required_usages
+            .contains(TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT)
+    );
 }
 
 #[test]

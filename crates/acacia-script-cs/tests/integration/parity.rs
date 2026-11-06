@@ -74,9 +74,9 @@ fn mock_dispatcher_parity() {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use acacia_scripting_core::script_packet::{
-        DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PacketHeader, PacketStatus, PacketView,
-        ScriptDispatchPhase, ScriptStorageEpoch, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
-        PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
+        DispatchPhaseEntry, DispatchPhaseRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+        PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START, PacketHeader, PacketStatus, PacketView,
+        ScriptDispatchPhase, ScriptStorageEpoch,
     };
 
     static START: AtomicU32 = AtomicU32::new(0);

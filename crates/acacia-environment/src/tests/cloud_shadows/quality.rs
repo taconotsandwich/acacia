@@ -3,7 +3,7 @@ use crate::cloud_noise_upload::CloudNoiseState;
 use crate::cloud_render::inputs::CloudInputs;
 use acacia_gpu::api::*;
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use std::{collections::BTreeSet, sync::LazyLock};
 
 static REFERENCE: LazyLock<[ShaderVariantSet; 1]> = LazyLock::new(|| {

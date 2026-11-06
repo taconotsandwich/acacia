@@ -43,9 +43,9 @@ impl Plugin for EnvironmentPlugin {
             use acacia_render3d::{AuthoredSkyCubemap, EnvironmentPasses};
 
             use crate::atmosphere_luts::{
-                prepare_atmosphere_luts, prepare_sky_view, AtmosphereLuts, AtmospherePasses,
+                AtmosphereLuts, AtmospherePasses, prepare_atmosphere_luts, prepare_sky_view,
             };
-            use crate::environment_capture::{prepare_environment_capture, EnvironmentCapture};
+            use crate::environment_capture::{EnvironmentCapture, prepare_environment_capture};
 
             app.add_resource(AtmosphereLuts::default());
             app.add_resource(acacia_render3d::VolumetricMedium::default());

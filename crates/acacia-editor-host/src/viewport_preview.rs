@@ -247,11 +247,7 @@ pub struct ThumbnailCameraFraming {
 
 fn sanitize_vec3(value: [f32; 3], fallback: Vec3) -> Vec3 {
     let value = Vec3::from_array(value);
-    if value.is_finite() {
-        value
-    } else {
-        fallback
-    }
+    if value.is_finite() { value } else { fallback }
 }
 
 /// Compute a finite, degenerate-safe camera transform + depth range that frames

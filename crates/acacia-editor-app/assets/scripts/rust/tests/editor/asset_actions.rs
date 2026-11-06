@@ -154,13 +154,15 @@ fn background_context_reuses_creation_commands_and_density_state() {
         "submenu:asset-context-view",
     );
     command(&mut app, entity, "asset-context-view", "asset-list");
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .assets
-        .is_list());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .assets
+            .is_list()
+    );
     context(&mut app, entity, None);
     command(
         &mut app,
@@ -336,9 +338,11 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
     thread
         .handle()
         .with_session(|session| {
-            assert!(session
-                .create_and_select_asset(acacia_editor::session::AssetCreation::UiDocument)
-                .is_success());
+            assert!(
+                session
+                    .create_and_select_asset(acacia_editor::session::AssetCreation::UiDocument)
+                    .is_success()
+            );
         })
         .unwrap();
     let other = thread.handle().read().snapshot.selected_asset_id.clone();
@@ -359,13 +363,15 @@ fn asset_file_requests_capture_the_source_and_a_stale_menu_cannot_delete_another
         .unwrap();
     command(&mut app, entity, "asset-context", "asset-delete");
     assert!(destination.exists());
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .assets
-        .iter()
-        .any(|entry| entry.id == asset.id));
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .assets
+            .iter()
+            .any(|entry| entry.id == asset.id)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -395,9 +401,11 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let data = document.element_handle("asset-context-data").unwrap();
-        assert!(document
-            .view()
-            .is_open_popup(document.resolve(data).unwrap()));
+        assert!(
+            document
+                .view()
+                .is_open_popup(document.resolve(data).unwrap())
+        );
     }
     command(&mut app, entity, "asset-context-create", "asset:material");
     handle.with_session(|_| ()).unwrap();

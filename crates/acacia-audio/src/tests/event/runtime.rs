@@ -127,9 +127,11 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
         marker: 1,
         dsp_sample: 240
     }));
-    assert!(!notices
-        .iter()
-        .any(|notice| matches!(notice, AudioNotice::Marker { marker: 2, .. })));
+    assert!(
+        !notices
+            .iter()
+            .any(|notice| matches!(notice, AudioNotice::Marker { marker: 2, .. }))
+    );
     assert_eq!(
         notices
             .iter()
@@ -322,13 +324,14 @@ fn missing_clip_reports_failure_and_does_not_leave_an_active_event() {
     h.tick();
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
-    assert!(h
-        .events
-        .instance(id)
-        .unwrap()
-        .error()
-        .unwrap()
-        .contains("missing"));
+    assert!(
+        h.events
+            .instance(id)
+            .unwrap()
+            .error()
+            .unwrap()
+            .contains("missing")
+    );
 }
 
 #[test]
@@ -481,11 +484,13 @@ fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip(
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     let output = h.render(4);
-    assert!(output
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .all(|frame| frame[0].abs() < 1e-6 && frame[1] > 0.49));
+    assert!(
+        output
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .all(|frame| frame[0].abs() < 1e-6 && frame[1] > 0.49)
+    );
     h.tick();
     assert_eq!(h.events.state(id), EventState::Stopped);
 }

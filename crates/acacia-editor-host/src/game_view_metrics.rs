@@ -1,8 +1,8 @@
 use acacia_editor::{
     play::PlayViewport,
     presentation::{
-        game_view::{GameViewScale, GameViewTransform},
         GameViewSize,
+        game_view::{GameViewScale, GameViewTransform},
     },
 };
 

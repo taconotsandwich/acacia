@@ -75,9 +75,9 @@ fn canonical_transaction_bytes_and_xxh3_digests_are_frozen() {
 
     let plan_bytes = encode_plan_bytes(table_owner, &adoptions, &retirements, &payload).unwrap();
     assert_eq!(
-            hex(&plan_bytes),
-            "6163616369612d7363726970742d706c616e2d763100080706050403020103000000aabbcc0200000005000000616c706861020000000102010000007a01000000ff02000000010000000807060504030201181716151413121128272625242322213837363534333231020000000807060504030201484746454443424158575655545352516867666564636261010000000807060504030201787776757473727188878685848382819897969594939291a8a7a6a5a4a3a2a103000000"
-        );
+        hex(&plan_bytes),
+        "6163616369612d7363726970742d706c616e2d763100080706050403020103000000aabbcc0200000005000000616c706861020000000102010000007a01000000ff02000000010000000807060504030201181716151413121128272625242322213837363534333231020000000807060504030201484746454443424158575655545352516867666564636261010000000807060504030201787776757473727188878685848382819897969594939291a8a7a6a5a4a3a2a103000000"
+    );
     let plan_digest = hash128(&plan_bytes);
     assert_eq!(
         plan_digest,
@@ -86,9 +86,9 @@ fn canonical_transaction_bytes_and_xxh3_digests_are_frozen() {
 
     let retirement_bytes = encode_retirement_ack_bytes(plan_digest, &retirements).unwrap();
     assert_eq!(
-            hex(&retirement_bytes),
-            "6163616369612d7363726970742d7265746972656d656e742d61636b2d7631007cb945bc6b2cc7cdd8c738d758f3bd6f010000000807060504030201787776757473727188878685848382819897969594939291a8a7a6a5a4a3a2a103000000"
-        );
+        hex(&retirement_bytes),
+        "6163616369612d7363726970742d7265746972656d656e742d61636b2d7631007cb945bc6b2cc7cdd8c738d758f3bd6f010000000807060504030201787776757473727188878685848382819897969594939291a8a7a6a5a4a3a2a103000000"
+    );
     assert_eq!(
         hash128(&retirement_bytes),
         PlanDigest::new(0x0a57_d056_4664_0b96, 0xc91c_2466_cd70_d3b1)
@@ -245,9 +245,11 @@ fn validated_commit_leaves_the_retryable_transaction_fetched() {
 
     assert_eq!(transaction.state(), PreparedTransactionState::Fetched);
     assert_eq!(validated.state(), PreparedTransactionState::Ready);
-    assert!(transaction
-        .validated_commit(digest, retirement_digest, 0, &[])
-        .is_ok());
+    assert!(
+        transaction
+            .validated_commit(digest, retirement_digest, 0, &[])
+            .is_ok()
+    );
 }
 
 #[test]

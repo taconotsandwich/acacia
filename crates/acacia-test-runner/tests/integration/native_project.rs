@@ -94,11 +94,12 @@ fn authored_native_project_discovers_and_executes_in_the_production_worker() {
 
     let both = result(&report.results, "BodyAndTeardownFault");
     assert_eq!(both.status, TestStatus::Failed);
-    assert!(both
-        .failures
-        .iter()
-        .any(|failure| failure.kind == FailureKind::Assertion
-            && failure.message == "primary failure"));
+    assert!(
+        both.failures
+            .iter()
+            .any(|failure| failure.kind == FailureKind::Assertion
+                && failure.message == "primary failure")
+    );
     assert!(both.failures.iter().any(
         |failure| failure.kind == FailureKind::Teardown && failure.message == "cleanup failure"
     ));
@@ -162,7 +163,9 @@ game = { path = "scripts", importers = false }
 "#,
     )
     .unwrap();
-    let mut manifest = String::from("[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n");
+    let mut manifest = String::from(
+        "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
+    );
     for name in [
         "acacia-script-rs",
         "acacia-ecs",

@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-use crate::coreclr_host::{claim_coreclr_play_session, shared_coreclr_host, CoreClrPlayLease};
+use crate::coreclr_host::{CoreClrPlayLease, claim_coreclr_play_session, shared_coreclr_host};
 
 pub(super) struct ManagedCoreClrRuntimeResource {
     pub(super) host: &'static acacia_script_cs::hosting::bridge::CoreClrHost,
@@ -129,7 +129,8 @@ fn managed_bootstrap_detail(
         .filter(|detail| !detail.is_empty());
     match detail {
         Some(detail) => {
-            std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
             detail
         }
         None => fallback.to_string(),

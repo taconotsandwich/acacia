@@ -1,6 +1,6 @@
-use acacia_node::file::COMPONENT_FIELDS_FIELD;
-use acacia_node::node_instance::{OverrideDelta, OVERRIDE_SCHEMA};
 use acacia_node::TransformData2D;
+use acacia_node::file::COMPONENT_FIELDS_FIELD;
+use acacia_node::node_instance::{OVERRIDE_SCHEMA, OverrideDelta};
 
 use super::EditorStateError;
 

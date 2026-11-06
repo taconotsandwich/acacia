@@ -5,11 +5,11 @@ use ash::vk;
 use vk_mem::Alloc;
 
 use super::{
-    device::{lock, DeviceOwner},
+    device::{DeviceOwner, lock},
     error::resource_error,
     memory::{
-        required_memory_properties, select_lazy_memory_type, select_memory_type,
-        select_non_lazy_memory_type, Resource,
+        Resource, required_memory_properties, select_lazy_memory_type, select_memory_type,
+        select_non_lazy_memory_type,
     },
 };
 

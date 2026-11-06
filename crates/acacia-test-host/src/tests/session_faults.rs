@@ -1,8 +1,8 @@
 use super::*;
 use acacia_ecs::{Entity, World};
 use acacia_script_rs::{
-    attach_pending_native_scripts, register_script_components, run_native_despawn_teardown,
-    run_native_update, script, NativeScriptRegistry, OnDestroy, ScriptCtx, Update,
+    NativeScriptRegistry, OnDestroy, ScriptCtx, Update, attach_pending_native_scripts,
+    register_script_components, run_native_despawn_teardown, run_native_update, script,
 };
 use acacia_scripting_core::PendingScriptFields;
 use acacia_test::{SourceLocation, TestOptions};
@@ -142,11 +142,13 @@ fn gameplay_faults_fail_managed_cases_even_when_the_case_body_passes() {
     assert_eq!(result.status, TestStatus::Failed);
     assert_eq!(result.failures.len(), 2);
     for callback in ["Update", "OnDestroy"] {
-        assert!(result
-            .failures
-            .iter()
-            .any(|failure| failure.kind == FailureKind::Script
-                && failure.actual.as_ref().unwrap()["callback"] == callback));
+        assert!(
+            result
+                .failures
+                .iter()
+                .any(|failure| failure.kind == FailureKind::Script
+                    && failure.actual.as_ref().unwrap()["callback"] == callback)
+        );
     }
     assert!(!host.active);
     assert!(native::drain_gameplay_faults().is_empty());

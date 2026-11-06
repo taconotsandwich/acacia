@@ -13,7 +13,7 @@ use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::{
     AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas,
 };
-use acacia_render2d::{collect_sprites, Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer};
+use acacia_render2d::{Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
 use glam::Vec2;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {

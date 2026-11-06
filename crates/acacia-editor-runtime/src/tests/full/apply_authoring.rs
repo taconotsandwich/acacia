@@ -53,9 +53,11 @@ fn apply_node_keeps_the_runtime_pose_when_another_component_is_edited() {
     assert!(fallen < 4.0, "the body falls during play, y = {fallen}");
 
     let edit = live_collider_edit(&backend, &world.nodes[0], |collider| {
-        assert!(collider
-            .insert("radius".to_string(), acacia_binary::Value::Float(0.75))
-            .is_some());
+        assert!(
+            collider
+                .insert("radius".to_string(), acacia_binary::Value::Float(0.75))
+                .is_some()
+        );
     });
     backend
         .apply_node(
@@ -254,10 +256,12 @@ fn authoring_world_drops_unknown_components_with_warnings() {
     let mut backend = RuntimePlayBackend::new();
     let result = backend.enter(&world, Path::new(".")).unwrap();
 
-    assert!(result
-        .logs
-        .iter()
-        .any(|log| log.message.contains("MadeUpComponent")));
+    assert!(
+        result
+            .logs
+            .iter()
+            .any(|log| log.message.contains("MadeUpComponent"))
+    );
 
     // Despite the dropped component, the node still loads and reads back.
     let snapshot = backend.snapshot().unwrap();
@@ -275,9 +279,11 @@ fn enter_errors_after_app_construction_shutdown_once() {
     let error = backend
         .enter(&world, malformed_project.path())
         .expect_err("invalid project config should fail after App construction");
-    assert!(error
-        .to_string()
-        .contains("failed to load project manifest"));
+    assert!(
+        error
+            .to_string()
+            .contains("failed to load project manifest")
+    );
     assert_eq!(OwnedApp::shutdown_count_for_tests(), 1);
     assert!(!backend.is_active());
 

@@ -7,7 +7,7 @@
 
 use glam::{Vec2, Vec3};
 
-use crate::cascade::{WaveCascade, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
+use crate::cascade::{OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveCascade};
 use crate::field::{WaveField, WaveFrame};
 use crate::spectrum::WaveSpectrum;
 

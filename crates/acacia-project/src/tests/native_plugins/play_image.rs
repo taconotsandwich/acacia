@@ -98,7 +98,10 @@ fn server_metadata_does_not_replace_the_client_play_image() {
     );
     let client = build.publish(None, &|| false).unwrap();
     build.server = true;
-    emitter(&build, "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"\nexit 0");
+    emitter(
+        &build,
+        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[]}' > \"$2\"\nexit 0",
+    );
     let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
     assert_eq!(
@@ -373,23 +376,29 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     let publication = std::fs::read(build.root.join("current.json")).unwrap();
     let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
     capture::write(&stamp, &second).unwrap();
-    assert!(build
-        .command()
-        .unwrap_err()
-        .to_string()
-        .contains("identity changed"));
-    assert!(build
-        .publish(None, &|| false)
-        .unwrap_err()
-        .to_string()
-        .contains("identity changed"));
+    assert!(
+        build
+            .command()
+            .unwrap_err()
+            .to_string()
+            .contains("identity changed")
+    );
+    assert!(
+        build
+            .publish(None, &|| false)
+            .unwrap_err()
+            .to_string()
+            .contains("identity changed")
+    );
     assert_eq!(
         std::fs::read(build.root.join("current.json")).unwrap(),
         publication
     );
-    assert!(ProjectPlayImage::load(project.path())
-        .unwrap_err()
-        .contains("identity changed"));
+    assert!(
+        ProjectPlayImage::load(project.path())
+            .unwrap_err()
+            .contains("identity changed")
+    );
     assert!(image.executable.is_file());
 }
 
@@ -432,9 +441,11 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     );
     let command = build.command().unwrap();
     let arguments = command.get_args().collect::<Vec<_>>();
-    assert!(arguments
-        .windows(2)
-        .any(|pair| pair[0] == "--bin" && pair[1] == IMPORT_WORKER_NAME));
+    assert!(
+        arguments
+            .windows(2)
+            .any(|pair| pair[0] == "--bin" && pair[1] == IMPORT_WORKER_NAME)
+    );
 
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
     emitter(
@@ -512,10 +523,12 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
                     tests && mode == ScriptImageMode::Play
                 );
                 if mode == ScriptImageMode::Inspection {
-                    assert!(manifest["dependencies"]["acacia-play-child"]["features"]
-                        .as_array()
-                        .unwrap()
-                        .is_empty());
+                    assert!(
+                        manifest["dependencies"]["acacia-play-child"]["features"]
+                            .as_array()
+                            .unwrap()
+                            .is_empty()
+                    );
                     assert!(manifest.get("bin").is_none());
                 }
             }
@@ -531,9 +544,11 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
     )
     .unwrap();
     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
-    assert!(manifest["dependencies"]["project_script_0"]
-        .get("features")
-        .is_none());
+    assert!(
+        manifest["dependencies"]["project_script_0"]
+            .get("features")
+            .is_none()
+    );
 }
 
 #[test]

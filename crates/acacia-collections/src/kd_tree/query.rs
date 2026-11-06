@@ -5,7 +5,7 @@ use glam::Vec3;
 use smallvec::SmallVec;
 
 use super::build::component;
-use super::{KdTree, NearestResult, Node, NIL};
+use super::{KdTree, NIL, NearestResult, Node};
 
 pub(super) fn nearest<'a, T>(tree: &'a KdTree<T>, query: Vec3) -> Option<NearestResult<'a, T>> {
     if tree.root == NIL {

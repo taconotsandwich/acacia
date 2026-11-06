@@ -17,8 +17,8 @@ pub use entry::{
 };
 pub use fragment::UiAuthoringFragment;
 pub use manifest::{
-    merge_authoring_fragments, UiAuthoringDigest, UiAuthoringManifest, UiAuthoringMergeError,
-    UiAuthoringPackage,
+    UiAuthoringDigest, UiAuthoringManifest, UiAuthoringMergeError, UiAuthoringPackage,
+    merge_authoring_fragments,
 };
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 [package]
 name = "acacia-aseprite"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [dependencies]
@@ -16,7 +16,7 @@ acacia-render2d = { path = "../acacia-render2d", default-features = false, featu
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["authoring"] }
 flate2 = "=1.1.10"
 glam = { workspace = true }
-moxcms = "=0.9.0"
+moxcms = "=0.9.1"
 serde = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }

@@ -1,9 +1,9 @@
 use acacia_ecs::world::World;
+use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::{
     DispatchLifecycleEntry, DispatchPhaseEntry, PHASE_ENTRY_FLAG_INVOKE, PHASE_ENTRY_FLAG_START,
 };
-use acacia_scripting_core::ManagedScriptStore;
 
 use super::index::{DispatchAttachmentKey, ScriptDispatchIndex};
 

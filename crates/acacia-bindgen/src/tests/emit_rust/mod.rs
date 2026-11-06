@@ -229,8 +229,11 @@ fn generated_ffi_retention_is_package_gated() {
     assert!(output.contains(
         "#[cfg(feature = \"acacia-rendering\")]\n        fn acacia_texture_asset_width();"
     ));
-    assert!(output
-        .contains("#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"));
+    assert!(
+        output.contains(
+            "#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"
+        )
+    );
     assert!(output.contains(
         "#[cfg(feature = \"internal-particles\")]\n        fn acacia_particle_system_get();"
     ));
@@ -271,8 +274,11 @@ fn behavior_exports_infer_behavior_package() {
     .unwrap();
     let output = emit_rust_ffi_retain(&model);
 
-    assert!(output
-        .contains("#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"));
+    assert!(
+        output.contains(
+            "#[cfg(feature = \"acacia-behavior\")]\n        fn acacia_behavior_cancel();"
+        )
+    );
     assert_eq!(
         inferred_ffi_package("acacia_behavior_cancel"),
         Some("acacia-behavior")

@@ -19,7 +19,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 /// Allocate a new `SpatialMap<u64>` with the given root bounds and
 /// subdivision configuration. Returns an opaque handle; dispose with
 /// [`acacia_collections_spatial_map_dispose`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_new(
     bounds: FfiAabb3D,
     max_leaf_elements: u32,
@@ -49,13 +49,15 @@ pub extern "C" fn acacia_collections_spatial_map_new(
 ///
 /// `map` must either be null or have been returned by a prior call to
 /// [`acacia_collections_spatial_map_new`] and not yet disposed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void) {
-    if map.is_null() {
-        return;
+    unsafe {
+        if map.is_null() {
+            return;
+        }
+        // Safety: contract above ensures `map` is a unique owned pointer.
+        drop(Box::from_raw(map.cast::<SpatialMap<u64>>()));
     }
-    // Safety: contract above ensures `map` is a unique owned pointer.
-    drop(Box::from_raw(map.cast::<SpatialMap<u64>>()));
 }
 
 /// Insert `value` with bounding box `aabb` into the map. Writes the resulting
@@ -66,25 +68,27 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_handle` must point to a
 /// writable `FfiSpatialHandle`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
     map: *mut c_void,
     aabb: FfiAabb3D,
     value: u64,
     out_handle: *mut FfiSpatialHandle,
 ) -> bool {
-    if map.is_null() || out_handle.is_null() {
-        return false;
+    unsafe {
+        if map.is_null() || out_handle.is_null() {
+            return false;
+        }
+        if !validate_aabb(aabb) {
+            return false;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &mut *map.cast::<SpatialMap<u64>>();
+        let handle = map.insert(aabb_from_ffi(aabb), value);
+        // Safety: caller guarantees `out_handle` is writable.
+        *out_handle = spatial_handle_to_ffi(handle);
+        true
     }
-    if !validate_aabb(aabb) {
-        return false;
-    }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &mut *map.cast::<SpatialMap<u64>>();
-    let handle = map.insert(aabb_from_ffi(aabb), value);
-    // Safety: caller guarantees `out_handle` is writable.
-    *out_handle = spatial_handle_to_ffi(handle);
-    true
 }
 
 /// Remove the element identified by `handle`. Returns `true` if an element was
@@ -95,24 +99,26 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_value` must point to a
 /// writable `u64`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
     map: *mut c_void,
     handle: FfiSpatialHandle,
     out_value: *mut u64,
 ) -> bool {
-    if map.is_null() || out_value.is_null() {
-        return false;
-    }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &mut *map.cast::<SpatialMap<u64>>();
-    match map.remove(spatial_handle_from_ffi(handle)) {
-        Some(value) => {
-            // Safety: caller guarantees `out_value` is writable.
-            *out_value = value;
-            true
+    unsafe {
+        if map.is_null() || out_value.is_null() {
+            return false;
         }
-        None => false,
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &mut *map.cast::<SpatialMap<u64>>();
+        match map.remove(spatial_handle_from_ffi(handle)) {
+            Some(value) => {
+                // Safety: caller guarantees `out_value` is writable.
+                *out_value = value;
+                true
+            }
+            None => false,
+        }
     }
 }
 
@@ -122,21 +128,23 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_update(
     map: *mut c_void,
     handle: FfiSpatialHandle,
     new_aabb: FfiAabb3D,
 ) {
-    if map.is_null() {
-        return;
+    unsafe {
+        if map.is_null() {
+            return;
+        }
+        if !validate_aabb(new_aabb) {
+            return;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &mut *map.cast::<SpatialMap<u64>>();
+        map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
     }
-    if !validate_aabb(new_aabb) {
-        return;
-    }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &mut *map.cast::<SpatialMap<u64>>();
-    map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
 }
 
 /// Remove all elements from the map. No-op when `map` is null.
@@ -144,14 +152,16 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_update(
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_clear(map: *mut c_void) {
-    if map.is_null() {
-        return;
+    unsafe {
+        if map.is_null() {
+            return;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &mut *map.cast::<SpatialMap<u64>>();
+        map.clear();
     }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &mut *map.cast::<SpatialMap<u64>>();
-    map.clear();
 }
 
 /// Rebuild the map from its current live element set. Invalidates all
@@ -160,14 +170,16 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_clear(map: *mut c_void) 
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_rebuild(map: *mut c_void) {
-    if map.is_null() {
-        return;
+    unsafe {
+        if map.is_null() {
+            return;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &mut *map.cast::<SpatialMap<u64>>();
+        map.rebuild();
     }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &mut *map.cast::<SpatialMap<u64>>();
-    map.rebuild();
 }
 
 /// Number of elements currently stored in the map. Returns `0` when `map` is
@@ -176,14 +188,16 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_rebuild(map: *mut c_void
 /// # Safety
 ///
 /// `map` must point to a live `SpatialMap<u64>`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) -> i32 {
-    if map.is_null() {
-        return 0;
+    unsafe {
+        if map.is_null() {
+            return 0;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &*map.cast::<SpatialMap<u64>>();
+        map.len().min(i32::MAX as usize) as i32
     }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &*map.cast::<SpatialMap<u64>>();
-    map.len().min(i32::MAX as usize) as i32
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
@@ -194,33 +208,35 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) 
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     map: *const c_void,
     query: FfiAabb3D,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    if map.is_null() || out_buf.is_null() || buf_len <= 0 {
-        return 0;
-    }
-    if !validate_aabb(query) {
-        return 0;
-    }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &*map.cast::<SpatialMap<u64>>();
-    // Safety: caller guarantees `out_buf` has at least `buf_len` writable
-    // `u64` elements.
-    let slice = std::slice::from_raw_parts_mut(out_buf, buf_len as usize);
-    let mut count = 0usize;
-    for v in map.query_aabb(aabb_from_ffi(query)) {
-        if count >= slice.len() {
-            break;
+    unsafe {
+        if map.is_null() || out_buf.is_null() || buf_len <= 0 {
+            return 0;
         }
-        slice[count] = *v;
-        count += 1;
+        if !validate_aabb(query) {
+            return 0;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &*map.cast::<SpatialMap<u64>>();
+        // Safety: caller guarantees `out_buf` has at least `buf_len` writable
+        // `u64` elements.
+        let slice = std::slice::from_raw_parts_mut(out_buf, buf_len as usize);
+        let mut count = 0usize;
+        for v in map.query_aabb(aabb_from_ffi(query)) {
+            if count >= slice.len() {
+                break;
+            }
+            slice[count] = *v;
+            count += 1;
+        }
+        count as i32
     }
-    count as i32
 }
 
 /// Find all elements whose AABBs overlap a sphere. Writes up to `buf_len`
@@ -231,7 +247,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
 ///
 /// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
 /// writable array of at least `buf_len` `u64` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     map: *const c_void,
     center: Vec3,
@@ -239,28 +255,30 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    if map.is_null() || out_buf.is_null() || buf_len <= 0 {
-        return 0;
-    }
-    if !vec3_is_finite(center) {
-        set_last_error("sphere center must contain only finite values");
-        return 0;
-    }
-    if !validate_non_negative_radius(radius) {
-        return 0;
-    }
-    // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
-    let map = &*map.cast::<SpatialMap<u64>>();
-    // Safety: caller guarantees `out_buf` has at least `buf_len` writable
-    // `u64` elements.
-    let slice = std::slice::from_raw_parts_mut(out_buf, buf_len as usize);
-    let mut count = 0usize;
-    for v in map.query_sphere(center, radius) {
-        if count >= slice.len() {
-            break;
+    unsafe {
+        if map.is_null() || out_buf.is_null() || buf_len <= 0 {
+            return 0;
         }
-        slice[count] = *v;
-        count += 1;
+        if !vec3_is_finite(center) {
+            set_last_error("sphere center must contain only finite values");
+            return 0;
+        }
+        if !validate_non_negative_radius(radius) {
+            return 0;
+        }
+        // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
+        let map = &*map.cast::<SpatialMap<u64>>();
+        // Safety: caller guarantees `out_buf` has at least `buf_len` writable
+        // `u64` elements.
+        let slice = std::slice::from_raw_parts_mut(out_buf, buf_len as usize);
+        let mut count = 0usize;
+        for v in map.query_sphere(center, radius) {
+            if count >= slice.len() {
+                break;
+            }
+            slice[count] = *v;
+            count += 1;
+        }
+        count as i32
     }
-    count as i32
 }

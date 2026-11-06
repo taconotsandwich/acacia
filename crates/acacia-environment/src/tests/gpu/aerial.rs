@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{api::Extent3d, GpuDevice, TexturePool};
+use acacia_gpu::{GpuDevice, TexturePool, api::Extent3d};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::CameraUniforms;
 use acacia_render::{EnvironmentEffects, RenderGraph};
@@ -13,8 +13,8 @@ use glam::{DMat3, DMat4, Mat4, Vec3};
 
 use super::sky_view::{set_output, spawn_light, sun, towards};
 use super::{execute, read_table, reference, render};
-use crate::atmosphere_luts::{prepare_sky_view, AtmosphereLuts, MULTISCATTERING_SIZE};
 use crate::Atmosphere;
+use crate::atmosphere_luts::{AtmosphereLuts, MULTISCATTERING_SIZE, prepare_sky_view};
 
 const LUMINANCE: &str = "atmosphere_aerial_luminance";
 const TRANSMISSION: &str = "atmosphere_aerial_transmittance";
@@ -177,7 +177,9 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     }
                 }
             }
-            eprintln!("aerial altitude={altitude} ortho={ortho} slices={slices}: luminance error={worst_l}, transmission error={worst_t}");
+            eprintln!(
+                "aerial altitude={altitude} ortho={ortho} slices={slices}: luminance error={worst_l}, transmission error={worst_t}"
+            );
             assert!(worst_l <= 0.004);
             assert!(worst_t <= 0.001);
         }

@@ -1,8 +1,8 @@
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::{native::HostRequest, plugins::PluginScope, EditorPluginSession, LinkedEditors};
+use crate::{EditorPluginSession, LinkedEditors, native::HostRequest, plugins::PluginScope};
 
 /// Runs the editor extensions linked into the editor itself, such as package
 /// editor crates, inside the editor's process. It keeps the lifecycle a loaded

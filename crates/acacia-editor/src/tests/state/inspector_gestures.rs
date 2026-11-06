@@ -20,23 +20,29 @@ fn inspector_array_gestures_use_typed_rows_and_preserve_undo() {
     let mut session = EditorSession::from_state(typed_array_state(&id));
     let field = |session: &EditorSession, key: &str| row(session, "TypedSample", key);
     let header = field(&session, "samples");
-    assert!(session
-        .edit_inspector_field(
-            &header.stamp,
-            InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-        )
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(
+                &header.stamp,
+                InspectorFieldEdit::Array(ComponentArrayOp::Insert)
+            )
+            .is_success()
+    );
     assert_eq!(field(&session, "samples").value, "4");
-    assert!(!session
-        .edit_inspector_field(
-            &header.stamp,
-            InspectorFieldEdit::Array(ComponentArrayOp::Insert)
-        )
-        .is_success());
+    assert!(
+        !session
+            .edit_inspector_field(
+                &header.stamp,
+                InspectorFieldEdit::Array(ComponentArrayOp::Insert)
+            )
+            .is_success()
+    );
     let first = field(&session, "samples[0]");
-    assert!(session
-        .edit_inspector_field(&first.stamp, InspectorFieldEdit::Value("7.5"))
-        .is_success());
+    assert!(
+        session
+            .edit_inspector_field(&first.stamp, InspectorFieldEdit::Value("7.5"))
+            .is_success()
+    );
     assert_eq!(field(&session, "samples[0]").value, "7.500");
     session.undo();
     assert_eq!(field(&session, "samples[0]").value, "0.500");
@@ -77,12 +83,16 @@ fn inspector_reference_type_commits_preserve_component_and_script_ownership() {
         let rid = fields["target"].as_integer().unwrap() as u64;
         assert_eq!(node.refs.get(rid).unwrap().type_id(), friendly);
         let field = row(&session, owner, "target");
-        assert!(!session
-            .edit_inspector_field(&field.stamp, InspectorFieldEdit::Value("-1"))
-            .is_success());
-        assert!(session
-            .edit_inspector_field(&field.stamp, InspectorFieldEdit::Value("0"))
-            .is_success());
+        assert!(
+            !session
+                .edit_inspector_field(&field.stamp, InspectorFieldEdit::Value("-1"))
+                .is_success()
+        );
+        assert!(
+            session
+                .edit_inspector_field(&field.stamp, InspectorFieldEdit::Value("0"))
+                .is_success()
+        );
         let node = &session.snapshot().nodes[0];
         let fields = if scripted {
             &node.scripts[owner]

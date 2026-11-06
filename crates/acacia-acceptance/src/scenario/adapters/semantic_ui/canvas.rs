@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ui::systems::{
-    build_canvas_state_from_doc, hit_test_canvas_at, ui_input_system, ui_layout_system,
-    ui_style_resolution_system, UICanvasBuildConfig,
+    UICanvasBuildConfig, build_canvas_state_from_doc, hit_test_canvas_at, ui_input_system,
+    ui_layout_system, ui_style_resolution_system,
 };
 use acacia_ui::{
     CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, MountedUiInstance, RenderMode,
@@ -9,8 +9,8 @@ use acacia_ui::{
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowState, WindowTextEvent,
-    PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowState,
+    WindowTextEvent,
 };
 
 /// Compile a scenario's authored markup the way an import does, then project

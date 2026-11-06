@@ -6,8 +6,9 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
+    hash_bytes,
 };
 
 fn target(platform: &str) -> ImportTarget {
@@ -469,8 +470,10 @@ fn symlink_collision_fails_without_touching_its_target() {
         std::fs::read(outside.path()).expect("outside remains"),
         b"outside"
     );
-    assert!(std::fs::symlink_metadata(destination)
-        .expect("symlink remains")
-        .file_type()
-        .is_symlink());
+    assert!(
+        std::fs::symlink_metadata(destination)
+            .expect("symlink remains")
+            .file_type()
+            .is_symlink()
+    );
 }

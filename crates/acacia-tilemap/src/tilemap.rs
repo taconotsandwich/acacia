@@ -33,7 +33,7 @@ use collision_dirty::TilemapCollisionDirty;
 #[cfg(feature = "physics-2d")]
 pub(crate) use collision_dirty::TilemapCollisionInvalidation;
 #[cfg(feature = "physics-2d")]
-pub use collision_dirty::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
+pub use collision_dirty::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 
 /// World-space projection mode for a tilemap layer.
 ///

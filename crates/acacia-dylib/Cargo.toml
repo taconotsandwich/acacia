@@ -1,7 +1,7 @@
 [package]
 name = "acacia-dylib"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [features]
@@ -33,7 +33,7 @@ acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
 acacia-fs = { path = "../acacia-fs", optional = true, features = ["watch"] }
 libloading = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-spin = { version = "=0.9.9", default-features = false, features = ["mutex", "spin_mutex"] }
+spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 

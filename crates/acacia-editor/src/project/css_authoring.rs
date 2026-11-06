@@ -7,9 +7,9 @@ use super::paths::{
     source_path_from_registry_path, write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file,
 };
 
 /// Edit one selector or declaration value in a standalone CSS asset and journal

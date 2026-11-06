@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{api::*, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api::*};
 use acacia_light3d::GpuCloudShadow;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use crate::cloud_render::{inputs::CloudInputs, CloudField};
+use crate::cloud_render::{CloudField, inputs::CloudInputs};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]

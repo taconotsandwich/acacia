@@ -15,7 +15,7 @@ use serde::Serialize;
 use crate::camera::ExposureMode;
 use crate::camera_source::CameraSourceKind;
 use crate::config::{
-    render_target_settings_from_config, renderer_integer, renderer_number, RenderTargetConfig,
+    RenderTargetConfig, render_target_settings_from_config, renderer_integer, renderer_number,
 };
 use crate::target_settings::RenderTargetSettings;
 

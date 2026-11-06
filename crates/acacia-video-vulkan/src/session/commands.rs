@@ -1,7 +1,7 @@
 use ash::vk;
 use ash::vk::native::{StdVideoDecodeAV1PictureInfo, StdVideoDecodeAV1ReferenceInfo};
 
-use super::error::{vk_error, SessionError};
+use super::error::{SessionError, vk_error};
 use super::readback::PlaneCopyLayout;
 use crate::barrier::PipelineBarrier2;
 

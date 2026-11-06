@@ -8,7 +8,7 @@ use std::{
 };
 
 use cucumber::{
-    cli,
+    Event, World, cli,
     event::{
         Cucumber as CucumberEvent, Feature as FeatureEvent, Hook, HookType, Rule as RuleEvent,
         Scenario as ScenarioEvent, Step as StepEvent, StepError,
@@ -16,18 +16,17 @@ use cucumber::{
     gherkin::{Step, StepType},
     parser,
     writer::Writer,
-    Event, World,
 };
 
 use super::{
-    accumulator::{EvidenceAccumulator, EvidenceSeed},
     AutomatedEvidenceReport, ScenarioFailure, ScenarioHookErrorKind, ScenarioHookPhase,
     ScenarioStepErrorKind, ScenarioStepKind, ScenarioStepPhase,
+    accumulator::{EvidenceAccumulator, EvidenceSeed},
 };
 use crate::{
-    runtime_scenario_execution_id, CapabilityExecutionPlan, ExecutionPartition, FixtureIdentity,
-    ReviewedFeatureCorpus, ScenarioCompletionSink, ScenarioExecutionId, ScenarioPlan,
-    ScenarioReviewStatus,
+    CapabilityExecutionPlan, ExecutionPartition, FixtureIdentity, ReviewedFeatureCorpus,
+    ScenarioCompletionSink, ScenarioExecutionId, ScenarioPlan, ScenarioReviewStatus,
+    runtime_scenario_execution_id,
 };
 
 #[derive(Clone, Debug)]

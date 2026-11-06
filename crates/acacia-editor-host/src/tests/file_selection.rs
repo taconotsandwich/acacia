@@ -21,10 +21,12 @@ fn save_selection_rejects_a_replacement_world_without_writing_it() {
     let selection = FileSelection::save_world(&session).unwrap();
     session.new_world(Some("assets/worlds/replacement.acacia".into()));
     let destination = root.join("assets/worlds/wrong.acacia");
-    assert!(selection
-        .finish(&mut session, &destination)
-        .error_kind
-        .is_some());
+    assert!(
+        selection
+            .finish(&mut session, &destination)
+            .error_kind
+            .is_some()
+    );
     assert!(!destination.exists());
     assert_eq!(
         session.world_document_path(),

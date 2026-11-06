@@ -75,11 +75,7 @@ fn offset_px(offset: UiLengthPercentage, anchor_extent: f32) -> f32 {
         UiLengthPercentageUnit::Percent => offset.value / 100.0 * anchor_extent,
         _ => 0.0,
     };
-    if value.is_finite() {
-        value
-    } else {
-        0.0
-    }
+    if value.is_finite() { value } else { 0.0 }
 }
 
 /// The popup's leading edge along the axis `side` opens on.

@@ -1,0 +1,16 @@
+[package]
+name = "acacia-dev-formal"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-catalog = { path = "../acacia-dev-catalog" }
+acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-validation = { path = "../acacia-validation" }
+clap = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true

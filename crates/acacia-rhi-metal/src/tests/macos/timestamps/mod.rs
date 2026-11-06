@@ -1,6 +1,6 @@
 use acacia_rhi::{QuerySetHandle, SubmissionId, TimestampReadback};
 
-use super::{decode_results, select_mode, validate_sample_submissions, SamplingMode};
+use super::{SamplingMode, decode_results, select_mode, validate_sample_submissions};
 
 mod native;
 

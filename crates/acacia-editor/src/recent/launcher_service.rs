@@ -3,18 +3,18 @@ use std::path::{Path, PathBuf};
 use acacia_project::manifest::ProjectManifest;
 
 use crate::{
-    file_stamp::{read_if_changed, FileStamp},
+    file_stamp::{FileStamp, read_if_changed},
     project::{self, EditorProjectError},
     state::EditorState,
 };
 
 use super::{
+    RecentProjectEntry,
     storage::{
         load_recent_projects_from_path, prune_unavailable_recent_projects_at_path,
         record_recent_project_at_path, remove_recent_project_at_path,
         validate_recent_project_at_path, write_recent_projects_to_path,
     },
-    RecentProjectEntry,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

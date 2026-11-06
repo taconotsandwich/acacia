@@ -12,13 +12,13 @@ use windows_sys::Win32::{
     System::{
         JobObjects::IsProcessInJob,
         Threading::{
-            OpenProcess, SuspendThread, TerminateProcess, WaitForSingleObject,
-            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+            SuspendThread, TerminateProcess, WaitForSingleObject,
         },
     },
 };
 
-use super::{child_has_exited, prepare, resume_prepared, validate_thread_entry_size, Job};
+use super::{Job, child_has_exited, prepare, resume_prepared, validate_thread_entry_size};
 use crate::{ProcessContainment, ProcessContainmentGuarantee, ProcessSpawnStage};
 
 const HELPER_TEST: &str = "windows::tests::process_helper";

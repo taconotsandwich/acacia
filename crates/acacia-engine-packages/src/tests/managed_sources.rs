@@ -57,9 +57,11 @@ fn invalid_ownership_cannot_be_generated() {
     let mut catalog = fixture();
     catalog.projects[0].groups[1].files = vec!["Navigation/Common.cs".into()];
     let text = encode(&catalog);
-    assert!(ManagedSourceCatalog::parse(&text)
-        .unwrap_err()
-        .contains("conflicting source ownership"));
+    assert!(
+        ManagedSourceCatalog::parse(&text)
+            .unwrap_err()
+            .contains("conflicting source ownership")
+    );
     catalog.projects[0].groups[1].files = vec!["../Outside.cs".into()];
     assert!(ManagedSourceCatalog::parse(&encode(&catalog)).is_err());
 }
@@ -96,12 +98,16 @@ fn new_files_and_removed_files_break_the_inventory_contract() {
     std::fs::remove_dir_all(root).unwrap();
     let failures = result.unwrap();
     assert_eq!(failures.len(), 4);
-    assert!(failures
-        .iter()
-        .any(|failure| failure.contains("unclassified source Unclassified.cs")));
-    assert!(failures
-        .iter()
-        .any(|failure| failure.contains("missing owned source Navigation/Builder.cs")));
+    assert!(
+        failures
+            .iter()
+            .any(|failure| failure.contains("unclassified source Unclassified.cs"))
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|failure| failure.contains("missing owned source Navigation/Builder.cs"))
+    );
 }
 
 #[test]

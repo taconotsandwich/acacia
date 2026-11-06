@@ -1,4 +1,4 @@
-use super::{project, EditorCommandResult, EditorRefreshHint, EditorSession};
+use super::{EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
     pub fn set_build_target(&mut self, token: &str) -> EditorCommandResult {

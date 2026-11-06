@@ -8,8 +8,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId,
+    ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -86,7 +86,8 @@ impl EnvironmentGuard {
             .map(|(role, path)| {
                 let name = role.environment_variable();
                 let previous = std::env::var_os(name);
-                std::env::set_var(name, path);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::set_var(name, path) };
                 (name, previous)
             })
             .collect();
@@ -98,9 +99,11 @@ impl Drop for EnvironmentGuard {
     fn drop(&mut self) {
         for (name, previous) in self.entries.iter().rev() {
             if let Some(previous) = previous {
-                std::env::set_var(name, previous);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::set_var(name, previous) };
             } else {
-                std::env::remove_var(name);
+                // FIXME: Audit that the environment access only happens in single-threaded code.
+                unsafe { std::env::remove_var(name) };
             }
         }
     }

@@ -122,7 +122,7 @@ impl MachSendRight {
 const MACH_PORT_RIGHT_SEND: u32 = 0;
 
 #[cfg(target_os = "macos")]
-extern "C" {
+unsafe extern "C" {
     static mach_task_self_: u32;
     fn mach_port_deallocate(task: u32, name: u32) -> i32;
     fn mach_port_mod_refs(task: u32, name: u32, right: u32, delta: i32) -> i32;

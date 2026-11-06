@@ -44,11 +44,13 @@ fn delete_and_backspace_delete_the_world_selection_anywhere_in_the_window() {
     key(&mut app, "Delete");
     assert_eq!(node_count(&thread), before - 1, "no row needs focus");
     thread.handle().command(|session| session.undo()).unwrap();
-    assert!(thread
-        .handle()
-        .with_session(move |session| session.select_node(&node))
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .with_session(move |session| session.select_node(&node))
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     viewport::keys(
         &mut app,

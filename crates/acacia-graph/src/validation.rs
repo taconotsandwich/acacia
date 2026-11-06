@@ -6,8 +6,8 @@ use uuid::Uuid;
 use crate::descriptor::validate_descriptor_ref;
 use crate::value::opaque_value_is_finite;
 use crate::{
-    DiagnosticSeverity, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphValue, PortCapacity, PortDirection, PortId, GRAPH_FORMAT_VERSION,
+    DiagnosticSeverity, GRAPH_FORMAT_VERSION, GraphDiagnostic, GraphDiagnostics, GraphDocument,
+    GraphElementId, GraphValue, PortCapacity, PortDirection, PortId,
 };
 
 #[derive(Debug, thiserror::Error)]

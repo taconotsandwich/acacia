@@ -6,8 +6,8 @@ use std::{
 use rustix::{
     io::Errno,
     process::{
-        getpgid, kill_process_group, test_kill_process_group, waitid, Pid, RawPid, Signal, WaitId,
-        WaitIdOptions,
+        Pid, RawPid, Signal, WaitId, WaitIdOptions, getpgid, kill_process_group,
+        test_kill_process_group, waitid,
     },
 };
 

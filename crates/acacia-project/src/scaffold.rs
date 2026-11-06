@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_engine_packages::{resolve_engine_packages, ResolvedEnginePackages};
+use acacia_engine_packages::{ResolvedEnginePackages, resolve_engine_packages};
 
 mod dotnet_project;
 mod rust_project;
@@ -11,13 +11,13 @@ mod sample_templates;
 mod templates;
 
 pub use dotnet_project::{
-    collect_csprojs, csproj_assembly_name, ensure_csproj, ensure_sln,
-    generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
-    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS,
+    EntryProjectError, PROJECT_AUDIO_MIXER_CONFIG, PROJECT_INPUT_SETTINGS, collect_csprojs,
+    csproj_assembly_name, ensure_csproj, ensure_sln, generate_directory_build_props,
+    resolve_entry_csproj, write_dotnet_global_json,
 };
 pub use sample_templates::{
-    bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
-    TemplatePreset,
+    TemplatePreset, bundled_template_presets, default_template_id, sample_project_path,
+    template_project_packages,
 };
 use templates::*;
 

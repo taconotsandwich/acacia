@@ -4,7 +4,7 @@ use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResourc
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     read_resource::<InputResource, _>(|input| {
         u8::from(
@@ -18,7 +18,7 @@ pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
     read_resource::<InputResource, _>(|input| {
         input
@@ -34,7 +34,7 @@ pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
     .unwrap_or(-1)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
     write_resource::<InputResource, _>(|input| {
         let layout = input
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u32 {
     if index < 0 {
         return 0;
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
 
 /// # Safety
 /// `out_ptr` is null or points to `out_capacity` writable ids.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_usages(
     device: u32,
     control: u32,
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, started: u8) -> u8 {
     let Some(control) = control.checked_sub(1).map(ControlId) else {
         return 0;
@@ -136,7 +136,7 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
 
 /// # Safety
 /// `out_value` points to a writable control value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_device_control(
     device: u32,
     control: u32,

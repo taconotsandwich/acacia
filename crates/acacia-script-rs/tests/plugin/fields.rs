@@ -4,9 +4,9 @@
 
 use acacia_script_rs::FieldKind;
 use acacia_scripting_core::glam::Vec3;
-use acacia_scripting_core::{encode_fields, AuthoredValue};
+use acacia_scripting_core::{AuthoredValue, encode_fields};
 
-use super::{derived, id_of, load, Collector, Holder, Mover};
+use super::{Collector, Holder, Mover, derived, id_of, load};
 
 #[test]
 fn deserialize_thunk_applies_authored_fields() {

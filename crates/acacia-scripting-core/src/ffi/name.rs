@@ -12,7 +12,7 @@ use crate::types::FfiEntity;
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_name(
     entity: FfiEntity,
     out_buf: *mut u8,
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn acacia_entity_get_name(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` bytes of valid UTF-8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_name(
     entity: FfiEntity,
     name_ptr: *const u8,

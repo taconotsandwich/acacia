@@ -1,8 +1,8 @@
 use std::path::Path;
 
+use super::CoreClrHost;
 use super::callback::{require_managed_abi, resolve_callback};
 use super::managed_types;
-use super::CoreClrHost;
 use crate::hosting::runtime::ScriptingError;
 
 type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;

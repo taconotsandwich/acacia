@@ -7,7 +7,7 @@ use crate::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D};
 
 #[cfg(feature = "authoring")]
 macro_rules! field_with_range {
-    ($name:expr, $display_name:expr, $ty:expr, $min:expr, $max:expr $(,)?) => {{
+    ($name:expr_2021, $display_name:expr_2021, $ty:expr_2021, $min:expr_2021, $max:expr_2021 $(,)?) => {{
         let mut descriptor = desc::field_descriptor!($name, $display_name, $ty);
         descriptor.attributes.push(desc::FieldAttribute {
             name: "Range".to_string(),

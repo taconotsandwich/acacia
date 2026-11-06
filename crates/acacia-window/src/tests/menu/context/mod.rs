@@ -24,9 +24,11 @@ fn menu() -> WindowMenu {
 #[test]
 fn context_selection_belongs_to_its_request_and_window() {
     let mut menus = WindowMenus::default();
-    assert!(menus
-        .open_context(WindowId(2), [5.0, 9.0], menu(), false)
-        .is_none());
+    assert!(
+        menus
+            .open_context(WindowId(2), [5.0, 9.0], menu(), false)
+            .is_none()
+    );
     menus.set_native(true);
     let first = menus
         .open_context(WindowId(2), [5.0, 9.0], menu(), false)

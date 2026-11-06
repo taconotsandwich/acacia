@@ -52,9 +52,11 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
     let document = compile(root).unwrap();
     assert_eq!(document.instances().len(), 2);
     let nested = document.instances()[1].source;
-    assert!(document
-        .string(nested.document)
-        .ends_with("controls/card.html"));
+    assert!(
+        document
+            .string(nested.document)
+            .ends_with("controls/card.html")
+    );
     assert_eq!(nested.line, 3);
     for (tag, file, line) in [
         ("span", "controls/badge.html", 2),
@@ -90,7 +92,11 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
 fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_file() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    write(root, "main.html", "<link rel=ui-component href=controls/card.html><style>.card { width: 20px; }</style><ui-use component=card></ui-use>");
+    write(
+        root,
+        "main.html",
+        "<link rel=ui-component href=controls/card.html><style>.card { width: 20px; }</style><ui-use component=card></ui-use>",
+    );
     write(
         root,
         "controls/card.html",
@@ -108,10 +114,12 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
     assert_eq!(document.rules().len(), 2);
     assert_eq!(document.rules()[0].declarations[0].value.css(), "10px");
     assert_eq!(document.rules()[1].declarations[0].value.css(), "20px");
-    assert!(document.rules()[0].declarations[1]
-        .value
-        .css()
-        .contains("art/panel.png"));
+    assert!(
+        document.rules()[0].declarations[1]
+            .value
+            .css()
+            .contains("art/panel.png")
+    );
     let image = document
         .nodes()
         .iter()
@@ -136,7 +144,11 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
 fn errors_at_matching_lines_in_different_files_are_not_deduplicated() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    write(root, "main.html", "<link rel=ui-component href=a.html><link rel=ui-component href=b.html><ui-use component=a></ui-use><ui-use component=b></ui-use>");
+    write(
+        root,
+        "main.html",
+        "<link rel=ui-component href=a.html><link rel=ui-component href=b.html><ui-use component=a></ui-use><ui-use component=b></ui-use>",
+    );
     for name in ["a", "b"] {
         write(
             root,
@@ -183,10 +195,12 @@ fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
         "<link rel=ui-component href=card.html>",
     );
     write(dir.path(), "card.html", "<div>unmounted content</div>");
-    assert!(compile(dir.path())
-        .unwrap_err()
-        .to_string()
-        .contains("component files may contain"));
+    assert!(
+        compile(dir.path())
+            .unwrap_err()
+            .to_string()
+            .contains("component files may contain")
+    );
     let errors = compile_ui_document(
         "main.html",
         "<link rel=ui-component href=card.html>",

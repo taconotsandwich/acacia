@@ -1,11 +1,11 @@
 extern crate acacia_launcher_ui;
 
 use acacia_app::{App, FrameDemand};
-use acacia_launcher::{presentation::LauncherController, LauncherStore};
+use acacia_launcher::{LauncherStore, presentation::LauncherController};
 use acacia_launcher_ui::state::LauncherState;
 use acacia_runtime::{
-    application::{ApplicationPlugin, APPLICATION_PLUGINS},
     AppBootInfo, NativeScriptHost,
+    application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
 
 mod native_dialogs;

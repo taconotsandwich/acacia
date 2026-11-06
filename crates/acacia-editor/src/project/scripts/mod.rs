@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use acacia_node::{node_instance::OverrideDelta, normalize_node_file_script_fields, NodeFile};
-use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
+use acacia_node::{NodeFile, node_instance::OverrideDelta, normalize_node_file_script_fields};
+use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 
 use crate::state::SerializedReferenceEditorMetadata;
 
@@ -13,17 +13,17 @@ mod field_descriptors;
 
 #[cfg(test)]
 pub(super) use authoring::project_script_namespace;
-pub use authoring::{create_project_script_asset, project_builds_scripts, NO_SCRIPT_BUILD_MESSAGE};
+pub use authoring::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
 pub(super) use authoring::{normalize_script_class_name, require_csharp_scripting_package};
 pub(crate) use behavior_manifest::load_native_script_behaviors;
 #[cfg(test)]
 pub(super) use behavior_manifest::parse_native_script_behaviors;
 pub(super) use behavior_manifest::{load_script_behavior_manifest, script_manifest_console_level};
-pub(super) use field_descriptors::{descriptor_status_console, report_descriptor_manifest_status};
 #[cfg(test)]
 pub(super) use field_descriptors::{
-    load_script_descriptors, parse_script_descriptors, DescriptorManifestStatus,
+    DescriptorManifestStatus, load_script_descriptors, parse_script_descriptors,
 };
+pub(super) use field_descriptors::{descriptor_status_console, report_descriptor_manifest_status};
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";

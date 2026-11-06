@@ -161,15 +161,17 @@ fn invalid_manifest_and_chunks_cannot_escape_or_claim_missing_artifacts() {
         assert!(failure.is_err());
         assert!(!artifacts.path().join("state.json").exists());
     }
-    assert!(retain_evidence(
-        project.path(),
-        artifacts.path(),
-        false,
-        &mut result(),
-        &mut |_| { Ok(EvidenceResponse::Files { files: vec![] }) }
-    )
-    .unwrap_err()
-    .contains("omitted a declared artifact"));
+    assert!(
+        retain_evidence(
+            project.path(),
+            artifacts.path(),
+            false,
+            &mut result(),
+            &mut |_| { Ok(EvidenceResponse::Files { files: vec![] }) }
+        )
+        .unwrap_err()
+        .contains("omitted a declared artifact")
+    );
 }
 
 #[cfg(unix)]
@@ -179,10 +181,12 @@ fn symbolic_link_parents_cannot_redirect_uploads_or_downloads() {
     let outside = tempfile::tempdir().unwrap();
     fs::create_dir_all(outside.path().join("baselines")).unwrap();
     std::os::unix::fs::symlink(outside.path(), project.path().join("tests")).unwrap();
-    assert!(upload_baselines(project.path(), &mut |_| panic!(
-        "outside baseline transmitted"
-    ))
-    .is_err());
+    assert!(
+        upload_baselines(project.path(), &mut |_| panic!(
+            "outside baseline transmitted"
+        ))
+        .is_err()
+    );
     let artifacts = tempfile::tempdir().unwrap();
     std::os::unix::fs::symlink(outside.path(), artifacts.path().join("redirect")).unwrap();
     assert!(destination(artifacts.path(), Path::new("redirect/state.json")).is_err());

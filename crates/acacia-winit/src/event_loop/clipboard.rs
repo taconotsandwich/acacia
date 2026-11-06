@@ -46,7 +46,7 @@ pub(super) use desktop::DesktopClipboard;
 mod desktop {
     use super::*;
     use copypasta::ClipboardProvider;
-    use std::sync::{mpsc, Arc};
+    use std::sync::{Arc, mpsc};
     use std::thread::{self, JoinHandle};
     use winit::window::Window;
 

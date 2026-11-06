@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_environment::SkyCubemap;
-use acacia_image::{ImageFormat, Texture, ATEX_MAGIC, ATEX_V1};
+use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat, Texture};
 use acacia_loader::AssetServer;
 use acacia_render3d::{ExposureSettings, Skybox};
 

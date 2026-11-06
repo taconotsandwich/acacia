@@ -2,8 +2,8 @@ use acacia_validation::{OracleClass, OracleIndependence};
 
 use super::ScenarioCatalogEntry;
 use crate::{
-    evidence::{ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationExpectation},
     AutomationMode, ScenarioMetadata,
+    evidence::{ExpectedValueAuthority, ExpectedValueAuthorityKind, ObservationExpectation},
 };
 
 pub(super) fn validate_oracle_authority(entry: &ScenarioCatalogEntry) -> Result<(), String> {

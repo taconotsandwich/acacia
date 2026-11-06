@@ -6,8 +6,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::CurrentRenderCamera;
+use acacia_render::camera::CurrentRenderCameraOutput;
 use glam::Vec3;
 
 use crate::Atmosphere;

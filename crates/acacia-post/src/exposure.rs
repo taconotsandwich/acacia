@@ -29,14 +29,14 @@ use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, Expo
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
 use acacia_render3d::{
-    adapt_automatic_exposure, camera3d_exposure_mode, Camera3D, ExposureMetering,
+    Camera3D, ExposureMetering, adapt_automatic_exposure, camera3d_exposure_mode,
 };
 use glam::{UVec2, Vec2};
 
 use crate::uniforms::ExposureHistogramParamsGpu;
 
-pub use gpu::{install_exposure_meter, ExposureMeterPipeline};
-pub use meter::{LuminanceMeter, LUMINANCE_READBACK_FRAMES};
+pub use gpu::{ExposureMeterPipeline, install_exposure_meter};
+pub use meter::{LUMINANCE_READBACK_FRAMES, LuminanceMeter};
 
 /// How many bins a [`LuminanceHistogram`] has.
 pub const LUMINANCE_HISTOGRAM_BINS: usize = 256;

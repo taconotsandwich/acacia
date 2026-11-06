@@ -1,9 +1,9 @@
 use super::*;
+use crate::PlaybackState;
 use crate::command::{AudioCommand, VoiceStart};
 use crate::mixer::reclaim::Reclaim;
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 use crate::voice::fade::FadeState;
-use crate::PlaybackState;
 
 const MIN_PITCH: f32 = 1.0 / 16.0;
 

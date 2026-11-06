@@ -1,11 +1,11 @@
 #[cfg(feature = "acacia-input")]
 mod input;
 
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 #[cfg(feature = "acacia-input")]
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
@@ -16,7 +16,7 @@ const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 ///
 /// Each pointer must be valid for reads of its paired length. `asset_id` must be
 /// valid UTF-8; `payload_ptr` must contain one binary `AVAL` value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_load(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -28,10 +28,10 @@ pub unsafe extern "C" fn acacia_data_load(
         return StatusCode::InvalidArgument;
     }
 
-    let asset_id = match std::str::from_utf8(std::slice::from_raw_parts(
-        asset_id_ptr,
-        asset_id_len as usize,
-    )) {
+    // SAFETY: the caller guarantees `asset_id_ptr` is readable for
+    // `asset_id_len` bytes; null and negative lengths returned above.
+    let asset_id_bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, asset_id_len as usize) };
+    let asset_id = match std::str::from_utf8(asset_id_bytes) {
         Ok(s) => s.to_owned(),
         Err(_) => {
             set_last_error("asset_id is not valid UTF-8");
@@ -39,7 +39,9 @@ pub unsafe extern "C" fn acacia_data_load(
         }
     };
 
-    let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize);
+    // SAFETY: the caller guarantees `payload_ptr` is readable for
+    // `payload_len` bytes; null and negative lengths returned above.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) };
     let type_name = match super::extract_type_name(payload) {
         Ok(name) => name,
         Err(error) => {
@@ -110,7 +112,7 @@ pub unsafe extern "C" fn acacia_data_load(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> StatusCode {
     if asset_id_ptr.is_null() {
         set_last_error("null data asset id pointer");
@@ -153,7 +155,7 @@ pub unsafe extern "C" fn acacia_data_load_ref(asset_id_ptr: *const u8) -> Status
 /// # Safety
 ///
 /// `asset_id_ptr` must point to valid UTF-8 bytes of length `asset_id_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_evict(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -163,10 +165,10 @@ pub unsafe extern "C" fn acacia_data_evict(
         return StatusCode::InvalidArgument;
     }
 
-    let asset_id = match std::str::from_utf8(std::slice::from_raw_parts(
-        asset_id_ptr,
-        asset_id_len as usize,
-    )) {
+    // SAFETY: the caller guarantees `asset_id_ptr` is readable for
+    // `asset_id_len` bytes; null and negative lengths returned above.
+    let asset_id_bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, asset_id_len as usize) };
+    let asset_id = match std::str::from_utf8(asset_id_bytes) {
         Ok(s) => s.to_owned(),
         Err(_) => {
             set_last_error("asset_id is not valid UTF-8");
@@ -214,7 +216,7 @@ pub unsafe extern "C" fn acacia_data_evict(
 ///
 /// `asset_id_ptr` must be valid UTF-8 and `payload_ptr` must contain one binary
 /// `AVAL` value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_reload(
     asset_id_ptr: *const u8,
     asset_id_len: i32,
@@ -226,10 +228,10 @@ pub unsafe extern "C" fn acacia_data_reload(
         return StatusCode::InvalidArgument;
     }
 
-    let asset_id = match std::str::from_utf8(std::slice::from_raw_parts(
-        asset_id_ptr,
-        asset_id_len as usize,
-    )) {
+    // SAFETY: the caller guarantees `asset_id_ptr` is readable for
+    // `asset_id_len` bytes; null and negative lengths returned above.
+    let asset_id_bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, asset_id_len as usize) };
+    let asset_id = match std::str::from_utf8(asset_id_bytes) {
         Ok(s) => s.to_owned(),
         Err(_) => {
             set_last_error("asset_id is not valid UTF-8");
@@ -237,7 +239,9 @@ pub unsafe extern "C" fn acacia_data_reload(
         }
     };
 
-    let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize);
+    // SAFETY: the caller guarantees `payload_ptr` is readable for
+    // `payload_len` bytes; null and negative lengths returned above.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) };
     let type_name = match super::extract_type_name(payload) {
         Ok(name) => name,
         Err(error) => {

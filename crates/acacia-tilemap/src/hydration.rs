@@ -11,8 +11,8 @@
 //! references, the system is a no-op for it until the handle changes.
 
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_ecs::world::World;
 use acacia_ecs::Component;
+use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;

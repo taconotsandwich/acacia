@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
+use crate::Fade;
+use crate::VoiceId;
 use crate::clock::{BeatClock, DspClock};
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::command::AudioCommand;
@@ -16,7 +18,7 @@ use crate::config::AudioConfig;
 use crate::event::{AudioEventLoader, AudioSnapshotLoader};
 use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::reclaim::drain_reclaims;
-use crate::mixer::reclaim::{reclaim_channel, ReclaimReceiver};
+use crate::mixer::reclaim::{ReclaimReceiver, reclaim_channel};
 use crate::mixer::{AudioMixer, MixerEngine};
 #[cfg(feature = "dimension-2d")]
 use crate::node_descriptors::{
@@ -40,9 +42,7 @@ use crate::stream::symphonia::SymphoniaLoader;
 use crate::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
 use crate::stream::wav::WavLoader;
-use crate::transport::{runtime_channel, RuntimeReceiver, RuntimeSender};
-use crate::Fade;
-use crate::VoiceId;
+use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod source_start;
@@ -50,8 +50,8 @@ mod source_start;
 mod spatial_systems;
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use spatial_systems::{
-    audio_source_cleanup, audio_source_spatial_update, send_listener_state, update_source_spatial,
-    AudioCleanupScratch,
+    AudioCleanupScratch, audio_source_cleanup, audio_source_spatial_update, send_listener_state,
+    update_source_spatial,
 };
 
 mod process;

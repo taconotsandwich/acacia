@@ -230,8 +230,8 @@ fn cache_matches_eight_sample_transport_at_inside_partial_horizontal_and_downwar
 }
 
 #[test]
-fn portable_cache_matches_eight_sample_transport_at_inside_partial_horizontal_and_downward_receivers(
-) {
+fn portable_cache_matches_eight_sample_transport_at_inside_partial_horizontal_and_downward_receivers()
+ {
     let Some(gpu) = crate::gpu_tests::portable_gpu() else {
         return;
     };
@@ -346,8 +346,8 @@ fn procedural_cache_matches_independent_direct_integral_at_representative_fracti
 }
 
 #[test]
-fn portable_procedural_cache_matches_independent_direct_integral_at_representative_fractional_points(
-) {
+fn portable_procedural_cache_matches_independent_direct_integral_at_representative_fractional_points()
+ {
     let Some(gpu) = crate::gpu_tests::portable_gpu() else {
         return;
     };

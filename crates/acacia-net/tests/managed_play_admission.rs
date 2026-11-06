@@ -168,6 +168,8 @@ fn managed_play_blocks_direct_quic_authority_ffi_before_parsing_credentials() {
     let host_status = call_blocked_authority(BlockedAuthority::Host, &mut validator_lease);
     assert_eq!(host_status, net_status::Conflict);
     assert_eq!(validator_lease, 0);
-    assert!(acacia_scripting_core::error_buffer::peek_last_error()
-        .contains("network service starts are blocked"));
+    assert!(
+        acacia_scripting_core::error_buffer::peek_last_error()
+            .contains("network service starts are blocked")
+    );
 }

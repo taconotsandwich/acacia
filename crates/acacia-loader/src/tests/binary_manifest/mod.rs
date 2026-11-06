@@ -107,17 +107,21 @@ fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
     let mut invalid_commit = original.clone();
     let last_commit_byte = invalid_commit.len() - 6;
     invalid_commit[last_commit_byte] = b'!';
-    assert!(from_bytes(&invalid_commit)
-        .unwrap_err()
-        .to_string()
-        .contains("engine commit"));
+    assert!(
+        from_bytes(&invalid_commit)
+            .unwrap_err()
+            .to_string()
+            .contains("engine commit")
+    );
     let mut invalid_dirty = original.clone();
     let dirty_byte = invalid_dirty.len() - 5;
     invalid_dirty[dirty_byte] = 2;
-    assert!(from_bytes(&invalid_dirty)
-        .unwrap_err()
-        .to_string()
-        .contains("engine dirty tag"));
+    assert!(
+        from_bytes(&invalid_dirty)
+            .unwrap_err()
+            .to_string()
+            .contains("engine dirty tag")
+    );
 }
 
 #[test]

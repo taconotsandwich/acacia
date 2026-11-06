@@ -122,7 +122,7 @@ unsafe fn drain<E: acacia_ecs::Event, F>(
 ///
 /// `out_events` must point to `out_capacity` writable records when the
 /// capacity is greater than zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_death_events_read(
     out_events: *mut FfiParticleDeathEvent,
     out_capacity: i32,
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_particle_death_events_read(
 ///
 /// `out_events` must point to `out_capacity` writable records when the
 /// capacity is greater than zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_collision_events_read(
     out_events: *mut FfiParticleCollisionEvent,
     out_capacity: i32,
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_particle_collision_events_read(
 ///
 /// `out_events` must point to `out_capacity` writable records when the
 /// capacity is greater than zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_finished_events_read(
     out_events: *mut FfiParticleSystemFinishedEvent,
     out_capacity: i32,

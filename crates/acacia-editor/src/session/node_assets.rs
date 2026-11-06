@@ -1,5 +1,5 @@
 use super::{
-    project, EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
 };
 
 impl EditorSession {

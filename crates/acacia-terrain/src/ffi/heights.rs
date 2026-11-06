@@ -1,5 +1,5 @@
 use super::common::{find_resident_tile, resolve_resident_tile_terrain};
-use crate::{sample_height_nearest, write_heights_region, TerrainTile, TexelRect, TileData};
+use crate::{TerrainTile, TexelRect, TileData, sample_height_nearest, write_heights_region};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -23,7 +23,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// # Safety
 ///
 /// `heights_ptr` must point to `region_w * region_h` readable `f32`s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_write_heights(
     entity: FfiEntity,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 ///
 /// `out_heights_ptr` must point to `region_w * region_h` writable
 /// `f32`s.
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_read_heights(
     entity: FfiEntity,

@@ -2,8 +2,8 @@ use crate::PhysicsWorld3D;
 use acacia_scripting_core::{FfiBool, FfiVec3};
 
 use super::{
-    copy_hits_to_buf, nonzero_vec3_from_ffi_checked, physics_query_filter, require_non_negative,
-    validate_query, vec3_from_ffi_checked, write_hit, FfiPhysicsQuery, FfiRaycastHit,
+    FfiPhysicsQuery, FfiRaycastHit, copy_hits_to_buf, nonzero_vec3_from_ffi_checked,
+    physics_query_filter, require_non_negative, validate_query, vec3_from_ffi_checked, write_hit,
 };
 
 /// Cast a ray and return the closest hit.
@@ -14,7 +14,7 @@ use super::{
 ///
 /// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
 /// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast(
     origin: FfiVec3,
     direction: FfiVec3,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_physics_raycast(
 ///
 /// `out_buf` must point to a writable array of at least `buf_len`
 /// `FfiRaycastHit` elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast_all(
     origin: FfiVec3,
     direction: FfiVec3,

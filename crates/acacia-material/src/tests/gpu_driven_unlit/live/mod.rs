@@ -53,7 +53,7 @@ fn runtime_texture_is_not_bindless_compatible() {
 fn unlit_draw_world(gpu: &acacia_gpu::GpuDevice) -> (World, Entity) {
     use acacia_core::AssetId;
     use acacia_loader::Handle;
-    use acacia_mesh::{primitives::plane_mesh, Mesh};
+    use acacia_mesh::{Mesh, primitives::plane_mesh};
 
     let mesh_handle = Handle::<Mesh>::new(AssetId::new());
     mesh_handle.set_loading();

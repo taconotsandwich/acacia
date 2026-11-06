@@ -1,7 +1,7 @@
 //! glam ↔ rapier2d conversions.
 //!
 //! rapier2d's math types are glam types (`rapier2d::math::Vector` is `glam::Vec2`,
-//! `rapier2d::math::Pose` is `glamx::Pose2`). As of rapier 0.34 that glam is a
+//! `rapier2d::math::Pose` is `glamx::Pose2`). As of rapier 0.36 that glam is a
 //! different major than the engine's workspace glam, so the two `Vec2` types are
 //! distinct even though they are bit-for-bit identical. Every boundary crossing
 //! is therefore rebuilt component-wise; the copies preserve exact f32 values.

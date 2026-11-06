@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
 
 #[test]
 fn an_installed_editor_reads_the_manifest_its_bundle_ships() {

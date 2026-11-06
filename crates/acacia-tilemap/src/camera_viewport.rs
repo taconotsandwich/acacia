@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_render2d::{camera2d_target_size, viewport_rect, PixelsPerUnit, Rect2, RenderCamera2D};
+use acacia_render2d::{PixelsPerUnit, Rect2, RenderCamera2D, camera2d_target_size, viewport_rect};
 
 /// The world rect `camera` sees.
 pub(crate) fn camera_viewport(world: &World, camera: &RenderCamera2D) -> Rect2 {

@@ -1,8 +1,8 @@
 use acacia_test::TestCommand;
 
 use acacia_input::{
-    injection::{controls, PendingInput},
     InputResource,
+    injection::{PendingInput, controls},
 };
 
 #[cfg(feature = "window")]

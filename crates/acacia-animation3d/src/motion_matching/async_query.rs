@@ -6,7 +6,7 @@ use acacia_core::{AssetId, Entity};
 
 use crate::graph::node::MotionMatchConfig;
 use crate::motion_matching::database::{MotionDatabase, PoseFeature, TagMask, TrajectoryFeature};
-use crate::motion_matching::query::{query_database, MotionMatchResult};
+use crate::motion_matching::query::{MotionMatchResult, query_database};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MotionMatchQueryKey {

@@ -43,7 +43,7 @@
 use ::linkme::distributed_slice;
 pub use acacia_script_rs_derive::editor_serializable;
 mod gizmo;
-pub use gizmo::{EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType, EDITOR_GIZMO_CALLBACKS};
+pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType};
 
 #[cfg(feature = "std")]
 pub mod document;

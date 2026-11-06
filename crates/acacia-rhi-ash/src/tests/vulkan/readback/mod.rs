@@ -9,7 +9,7 @@ use acacia_rhi::{
     SubmissionId, TransferCommand, TransferPacket,
 };
 
-use super::{readback_span, validate_submitted_after, ReadbackSpan};
+use super::{ReadbackSpan, readback_span, validate_submitted_after};
 use crate::vulkan::live_device::live_adapter;
 
 #[test]

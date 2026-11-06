@@ -1,11 +1,11 @@
 use acacia_ecs::world::World;
+use acacia_line::TrailRendererData;
 use acacia_line::ffi::{
     acacia_trail_renderer3d_set_autodestruct, acacia_trail_renderer3d_set_emitting,
     acacia_trail_renderer3d_set_end_color, acacia_trail_renderer3d_set_end_width,
     acacia_trail_renderer3d_set_min_vertex_distance, acacia_trail_renderer3d_set_start_color,
     acacia_trail_renderer3d_set_start_width, acacia_trail_renderer3d_set_time,
 };
-use acacia_line::TrailRendererData;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{

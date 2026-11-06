@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::DataAssetStore;
-use acacia_scripting_core::StatusCode;
 
 use super::*;
 
@@ -114,15 +114,17 @@ unsafe extern "C" fn test_load_fn(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> i32 {
-    let id = std::str::from_utf8(std::slice::from_raw_parts(
-        asset_id_ptr,
-        asset_id_len as usize,
-    ))
-    .unwrap()
-    .to_owned();
-    let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec();
-    LOAD_CALLS.lock().unwrap().push((id, payload));
-    0
+    unsafe {
+        let id = std::str::from_utf8(std::slice::from_raw_parts(
+            asset_id_ptr,
+            asset_id_len as usize,
+        ))
+        .unwrap()
+        .to_owned();
+        let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec();
+        LOAD_CALLS.lock().unwrap().push((id, payload));
+        0
+    }
 }
 
 unsafe extern "C" fn failing_load_fn(

@@ -7,11 +7,11 @@ use acacia_validation::{
 
 use super::*;
 use crate::{
-    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
     ArtifactLogicalPath, ArtifactMediaType, ExpectedValueAuthority, ObservationContract,
     ObservationExpectation, ObservationId, ObservationRequirement, ObservationSetContract,
     ObservationUnit, ObservationValue, ObservationVerdict, ObservedObservation, ScenarioArtifact,
     ScenarioArtifactId, ScenarioArtifactSet, ScenarioReviewStatus,
+    contract::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 const OBSERVATION_ID: &str = "reference.position-y";
@@ -38,16 +38,18 @@ fn control_policy(
         EvidenceDefinitionId::parse(format!("acceptance.{scenario_id}")).unwrap(),
         oracle_id.clone(),
         vec![observation_id.clone()],
-        ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id.clone(),
-            ObservationRequirement::Required,
-            ObservationUnit::WorldUnits,
-            ObservationExpectation::Exact(ObservationValue::I64(EXPECTED_VALUE)),
-            ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
-                scenario_id.as_bytes(),
-            )),
-        )
-        .unwrap()])
+        ObservationSetContract::new(vec![
+            ObservationContract::new(
+                observation_id.clone(),
+                ObservationRequirement::Required,
+                ObservationUnit::WorldUnits,
+                ObservationExpectation::Exact(ObservationValue::I64(EXPECTED_VALUE)),
+                ExpectedValueAuthority::reviewed_literal(EvidenceDigest::from_bytes(
+                    scenario_id.as_bytes(),
+                )),
+            )
+            .unwrap(),
+        ])
         .unwrap(),
         vec![ScenarioNegativeControlBinding::new(
             NegativeControl {
@@ -159,11 +161,13 @@ fn caught_control_derives_catalog_identity_source_and_mismatch() {
         panic!("catalog-bound controls must derive a control stimulus");
     };
     assert_eq!(stimulus.control_id(), &control_id);
-    assert!(evidence
-        .attempt()
-        .artifacts()
-        .get(&ScenarioArtifactId::parse("control.reference").unwrap())
-        .is_some());
+    assert!(
+        evidence
+            .attempt()
+            .artifacts()
+            .get(&ScenarioArtifactId::parse("control.reference").unwrap())
+            .is_some()
+    );
 }
 
 #[test]

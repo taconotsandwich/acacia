@@ -1,12 +1,12 @@
 #[cfg(test)]
 use acacia_asset::{
-    registry::AssetRegistry, ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry,
-    ImporterDeclaration, ImporterImplementation, ImporterMetadata, ImporterSettingsSchema,
+    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration,
+    ImporterImplementation, ImporterMetadata, ImporterSettingsSchema, registry::AssetRegistry,
 };
 #[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
-use acacia_node::{write_node_file, NodeFile};
+use acacia_node::{NodeFile, write_node_file};
 #[cfg(test)]
 use acacia_project::{manifest::ProjectManifest, scaffold};
 #[cfg(test)]
@@ -136,33 +136,33 @@ pub use asset_create::{create_data_asset, create_material_asset, create_primitiv
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;
 pub use asset_import::{
-    apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
-    reimport_project_asset, reimport_stale_project_assets, ProjectImportOptions,
+    ProjectImportOptions, apply_background_import_outcome, import_project_asset,
+    import_project_asset_with_options, reimport_project_asset, reimport_stale_project_assets,
 };
 #[cfg(test)]
 pub(super) use asset_lifecycle::project_import_service_for_project_target;
 pub(super) use asset_lifecycle::{
-    asset_entries_from_import_transaction, asset_entries_from_store,
+    AssetLifecycleScan, AssetRegistryRefreshFailure, EditorTargetHeal,
+    PreparedAssetRegistryRefresh, asset_entries_from_import_transaction, asset_entries_from_store,
     asset_entry_from_registry_entry, begin_journaled_asset_write, commit_project_asset_write,
     committed_generation, import_project_file, load_asset_registry, load_asset_registry_with_scan,
     load_data_asset_manifest, prepare_asset_registry_refresh_with_write, prepare_editor_target,
     project_import_service_for_project, refresh_data_asset_type_names,
     register_project_source_asset, stale_source_paths_from_assets,
-    validate_asset_registry_for_project, AssetLifecycleScan, AssetRegistryRefreshFailure,
-    EditorTargetHeal, PreparedAssetRegistryRefresh,
+    validate_asset_registry_for_project,
 };
 pub use asset_lifecycle::{project_import_dependency_index, project_importable_extensions};
 pub use build::{
-    build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
-    prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
     BuildCancelHandle, BuildOutcome, BuildScriptsParams, PlatformBuildError, PlatformBuildParams,
-    PlatformBuildSummary, PlayerBuildOptions,
+    PlatformBuildSummary, PlayerBuildOptions, build_project_player, build_project_scripts,
+    player_build_args, prepare_build_scripts_params, prepare_platform_build_params,
+    run_build_scripts_blocking, run_platform_build_blocking,
 };
 #[cfg(test)]
 use build::{
-    ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg,
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
-    run_cancellable_command, run_streaming_command, workspace_root, EditorDotnetToolSource,
+    EditorDotnetToolSource, ensure_source_generator_dll, managed_packages_for_manifest,
+    msbuild_property_arg, resolve_editor_dotnet_tools_from_candidates,
+    resolve_editor_dotnet_tools_in, run_cancellable_command, run_streaming_command, workspace_root,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -173,14 +173,14 @@ pub use css_authoring::edit_css_stylesheet_field_journaled;
 ))]
 use data_inspector::read_data_document;
 #[cfg(test)]
-use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
-use data_types::{is_animation_clip_data_type, is_timeline_type};
+use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
 #[cfg(any(
     test,
     feature = "editor-package-acacia-animation3d",
     feature = "editor-package-acacia-timeline"
 ))]
 use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
+use data_types::{is_animation_clip_data_type, is_timeline_type};
 pub use error::EditorProjectError;
 #[cfg(all(
     feature = "editor-package-acacia-graph",
@@ -189,21 +189,21 @@ pub use error::EditorProjectError;
 pub use graph::create_shader_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use graph::{commit_graph_edit_journaled, open_graph_asset_source};
-pub use input_assets::{rename_input_journaled, InputRenameTarget};
+pub use input_assets::{InputRenameTarget, rename_input_journaled};
 pub(crate) use input_settings::declared_control_schemes;
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use lifecycle::{
-    create_project_into_state, load_project_world_file, open_project_into_state,
-    save_project_world_from_state, LoadedProjectInfo,
+    LoadedProjectInfo, create_project_into_state, load_project_world_file, open_project_into_state,
+    save_project_world_from_state,
 };
-pub use native_plugin_freshness::{native_plugin_build_state, NativePluginBuildState};
+pub use native_plugin_freshness::{NativePluginBuildState, native_plugin_build_state};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
 pub(crate) use package_manifest_refresh::{
-    recover_interrupted_package_refresh, PackageManifestRefresh, PackageRefreshRecoveryOutcome,
-    PendingPackageRefreshRecovery,
+    PackageManifestRefresh, PackageRefreshRecoveryOutcome, PendingPackageRefreshRecovery,
+    recover_interrupted_package_refresh,
 };
 #[cfg(test)]
 use paths::apply_asset_file_moves;
@@ -214,26 +214,26 @@ use paths::apply_asset_file_moves;
 use paths::resolve_asset_source_file;
 pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
-pub use script_freshness::{built_script_assembly, script_build_state, ScriptBuildState};
+pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
+pub use scripts::DATA_MANIFEST_FILE;
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;
-pub use scripts::DATA_MANIFEST_FILE;
-use scripts::{
-    canonicalize_node_file_script_fields, descriptor_status_console,
-    load_reference_editor_metadata, load_script_behavior_manifest,
-    report_descriptor_manifest_status, script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
-};
-pub use scripts::{create_project_script_asset, project_builds_scripts, NO_SCRIPT_BUILD_MESSAGE};
 #[cfg(test)]
 use scripts::{
-    load_script_descriptors, parse_native_script_behaviors, parse_script_descriptors,
-    reference_editor_metadata_from_field_map, DescriptorManifestStatus, BEHAVIOR_MANIFEST_FILE,
-    DESCRIPTOR_MANIFEST_FILE, NATIVE_BEHAVIOR_MANIFEST_FILE,
+    BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE, DescriptorManifestStatus,
+    NATIVE_BEHAVIOR_MANIFEST_FILE, load_script_descriptors, parse_native_script_behaviors,
+    parse_script_descriptors, reference_editor_metadata_from_field_map,
 };
 pub(crate) use scripts::{
     DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
 };
+use scripts::{
+    EDITOR_SCRIPT_OUTPUT_DIR, canonicalize_node_file_script_fields, descriptor_status_console,
+    load_reference_editor_metadata, load_script_behavior_manifest,
+    report_descriptor_manifest_status, script_manifest_console_level,
+};
+pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
 pub use settings::set_project_setting_journaled;
 pub(crate) use settings::{player_settings_file, player_window_size};
 #[cfg(test)]
@@ -265,12 +265,12 @@ pub use ui_authoring::{
 use video_inspector::video_inspector_fields;
 
 pub use asset_registry::{
+    ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome,
     delete_project_asset, delete_project_asset_journaled, get_project_asset_by_path,
     move_project_asset, move_project_asset_journaled, refresh_project_assets,
     refresh_project_assets_after_script_build, refresh_project_assets_with_options,
     register_project_asset, rename_project_asset, rename_project_asset_journaled,
-    set_project_asset_labels, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
-    ProjectAssetRefreshOutcome,
+    set_project_asset_labels,
 };
 
 #[cfg(test)]

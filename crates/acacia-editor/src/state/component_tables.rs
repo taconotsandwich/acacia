@@ -1,6 +1,6 @@
 use acacia_api_desc::{ComponentDescriptor, FieldType};
 
-use super::{ScriptBehaviorEntry, DISABLED_COMPONENT_KEY};
+use super::{DISABLED_COMPONENT_KEY, ScriptBehaviorEntry};
 
 pub(super) fn ensure_component_table<'a>(
     components: &'a mut acacia_binary::Table,

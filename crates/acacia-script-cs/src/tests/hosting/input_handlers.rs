@@ -9,11 +9,7 @@ fn rejects_failed_oversized_and_changed_snapshots() {
         MAX_RESPONSE_BYTES + 1
     }
     unsafe extern "C" fn changed(output: *mut u8, _: i32) -> i32 {
-        if output.is_null() {
-            2
-        } else {
-            3
-        }
+        if output.is_null() { 2 } else { 3 }
     }
     for read in [failed as ReadInputHandlers, oversized, changed] {
         assert!(read_snapshot(read).is_err());

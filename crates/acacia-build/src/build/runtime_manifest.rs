@@ -2,7 +2,7 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_app::{SettingsProvider, SettingsScope};
 use acacia_audio::AudioConfig;
-use acacia_engine_packages::{package_spec, EnginePackageDomain};
+use acacia_engine_packages::{EnginePackageDomain, package_spec};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_navigation_core::NavigationConfig;
 use acacia_physics2d::PhysicsConfig2D;

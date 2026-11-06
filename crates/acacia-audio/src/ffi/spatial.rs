@@ -13,7 +13,7 @@ pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
 
 /// # Safety
 /// `value` must be null (to clear the cone) or point to a readable cone value.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_set_cone(
     voice: u32,
     value: *const FfiAudioCone,
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn acacia_audio_voice_set_cone(
     with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_occlusion(
     voice: u32,
     occlusion: f32,

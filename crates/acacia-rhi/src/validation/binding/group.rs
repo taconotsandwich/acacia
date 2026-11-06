@@ -1,10 +1,9 @@
 use crate::{
     BindGroupDescriptor, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource,
-    BindingType, BufferBindingType, BufferDescriptor, BufferUsages, FilterMode,
-    GraphicsCapabilities, MipmapFilterMode, RhiError, RhiResult, SamplerBindingType,
+    BindingType, BufferBindingType, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT,
+    FilterMode, GraphicsCapabilities, MipmapFilterMode, RhiError, RhiResult, SamplerBindingType,
     SamplerDescriptor, TextureAspect, TextureDescriptor, TextureFormat, TextureFormatFeatures,
     TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension,
-    COPY_BUFFER_ALIGNMENT,
 };
 
 use super::{super::common::invalid_descriptor, super::common::limit, layout::storage_feature};

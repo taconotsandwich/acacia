@@ -28,7 +28,7 @@ use acacia_loader::Handle;
 use std::collections::HashMap;
 
 use crate::effective_sprite::{
-    resolve_effective_sprite, select_for_table, snapshot_into, EffectiveSpriteContributor,
+    EffectiveSpriteContributor, resolve_effective_sprite, select_for_table, snapshot_into,
 };
 use crate::frame_prep::SpriteNormalMapBindings;
 use crate::renderer::SpriteRenderer;

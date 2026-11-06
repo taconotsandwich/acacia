@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use acacia_ecs::LocalTransform2D;
@@ -28,8 +28,8 @@ use crate::play_presentation::PlayPresentation;
 use crate::render_coordinator::play_snapshot_tests::{position, world_2d};
 use crate::render_coordinator::tick::{EditorFrameUpdate, EditorSurfaceMetrics};
 use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
-use crate::test_play_backend::{session, Backend};
-use crate::viewport::{gpu_ready_or_skip, ViewportRenderer};
+use crate::test_play_backend::{Backend, session};
+use crate::viewport::{ViewportRenderer, gpu_ready_or_skip};
 use crate::viewport_input::ViewportInput;
 
 #[path = "presented_game_view/shared_frames.rs"]

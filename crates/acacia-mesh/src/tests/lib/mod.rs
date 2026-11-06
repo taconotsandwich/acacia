@@ -311,7 +311,9 @@ fn interleaved_data_position_normal_uv() {
     // First vertex: position, normal, UV0, color, and tangent.
     assert_eq!(
         &floats[0..16],
-        &[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,]
+        &[
+            0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0,
+        ]
     );
 }
 

@@ -6,8 +6,8 @@ use ash::vk::native::StdVideoAV1SequenceHeader;
 
 use super::error;
 use super::profile::{av1_profile, video_profile};
-use super::resources::{allocate_memory, ImageResource};
-use super::{Session, SessionError, DPB_SLOT_COUNT};
+use super::resources::{ImageResource, allocate_memory};
+use super::{DPB_SLOT_COUNT, Session, SessionError};
 use crate::probe::{DpbLayout, ImageFormat, OutputMode};
 
 impl Session {

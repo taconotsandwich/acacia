@@ -18,6 +18,7 @@ use acacia_render3d::Camera3D;
 ))]
 use glam::Vec2;
 
+use super::ViewportRenderer;
 use super::display::sanitize_scale_factor;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::drawing::scale_screen_rect;
@@ -26,7 +27,6 @@ use super::drawing::scale_screen_rect;
     feature = "editor-package-acacia-ui"
 ))]
 use super::drawing::screen_rect_from_world_rect;
-use super::ViewportRenderer;
 
 /// Target size used when mapping runtime camera previews into viewport pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_asset::{
     ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate,
@@ -11,17 +11,17 @@ use acacia_asset::{
 };
 use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
-    read_coordinator_frame, write_worker_frame, write_worker_hello, CoordinatorFrame, FrameError,
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, ImporterCompletion,
-    ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime, NativeImporterArtifact,
-    SessionToken, SessionTokenError, WorkerFatal, WorkerFrame, WorkerHello, WorkerInitialization,
-    WorkerReady,
+    CoordinatorFrame, FrameError, ImportFailure, ImportFailureContext, ImportFailureKind,
+    ImportFailurePhase, ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome,
+    ManagedImporterRuntime, NativeImporterArtifact, SessionToken, SessionTokenError, WorkerFatal,
+    WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_coordinator_frame,
+    write_worker_frame, write_worker_hello,
 };
 
 use super::builtins::{self, BuiltinImporterRegistry};
 use super::capabilities::validate_engine_package_capabilities;
 use super::executable::WORKER_SESSION_TOKEN_ENV;
-use crate::managed_importer::{load_managed_importers, LoadedManagedImporter};
+use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
 
 mod builtin_catalog;
 mod coordinator_input;
@@ -68,7 +68,7 @@ fn serve(
             return reject(
                 writer,
                 format!("worker could not read initialization frame: {error}"),
-            )
+            );
         }
     };
     let runtime = match WorkerRuntime::initialize(&initialization) {
@@ -77,7 +77,7 @@ fn serve(
             return reject(
                 writer,
                 format!("worker initialization was rejected: {error}"),
-            )
+            );
         }
     };
     let ready = match WorkerReady::new(runtime.catalog().clone(), worker_build_identity) {
@@ -86,7 +86,7 @@ fn serve(
             return reject(
                 writer,
                 format!("worker could not construct its ready frame: {error}"),
-            )
+            );
         }
     };
     if let Err(error) = ready.validate_catalog_provenance(&initialization) {
@@ -107,12 +107,12 @@ fn serve(
                 return reject(
                     writer,
                     format!("worker coordinator input thread stopped: {error}"),
-                )
+                );
             }
         };
         match event {
             CoordinatorInputEvent::Initialize => {
-                return reject(writer, "worker received more than one initialization frame")
+                return reject(writer, "worker received more than one initialization frame");
             }
             CoordinatorInputEvent::Shutdown => return Ok(()),
             CoordinatorInputEvent::ProtocolViolation(message) => {
@@ -123,7 +123,7 @@ fn serve(
                 return reject(
                     writer,
                     format!("worker could not read coordinator frame: {error}"),
-                )
+                );
             }
             CoordinatorInputEvent::Invoke {
                 invocation,
@@ -203,7 +203,8 @@ impl Read for StdinReader {
 fn take_session_token() -> Result<SessionToken, WorkerProcessError> {
     let encoded = std::env::var_os(WORKER_SESSION_TOKEN_ENV)
         .ok_or(WorkerProcessError::MissingSessionToken)?;
-    std::env::remove_var(WORKER_SESSION_TOKEN_ENV);
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var(WORKER_SESSION_TOKEN_ENV) };
     let encoded = encoded
         .into_string()
         .map_err(|_| WorkerProcessError::NonUtf8SessionToken)?;

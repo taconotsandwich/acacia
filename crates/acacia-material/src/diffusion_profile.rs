@@ -19,7 +19,7 @@ mod table;
 pub(crate) use sync::sync_diffusion_profiles;
 
 pub use table::{
-    DiffusionProfileTable, GpuDiffusionProfile, DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS,
+    DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfileTable, GpuDiffusionProfile,
 };
 
 /// How light scatters under a surface, authored as an `.acaciadata` file

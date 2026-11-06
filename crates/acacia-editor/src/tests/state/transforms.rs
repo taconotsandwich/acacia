@@ -78,12 +78,10 @@ fn transform_preview_commits_2d_node_as_transform2d() {
     let mut state = EditorState::default();
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
-    state.set_nodes(vec![Node::new_with_dimension(
-        node_id.clone(),
-        "Player",
-        NodeDimension::D2,
-    )
-    .with_transform_2d(TransformData2D::default())]);
+    state.set_nodes(vec![
+        Node::new_with_dimension(node_id.clone(), "Player", NodeDimension::D2)
+            .with_transform_2d(TransformData2D::default()),
+    ]);
     state.select_node(&node_id);
     let pre_drag_undo_label = state.snapshot().undo_label;
 
@@ -186,9 +184,11 @@ fn attach_script_to_selected_node_is_undoable_and_persistent() {
         .unwrap();
     let node_file = state.to_node_file().unwrap();
 
-    assert!(node_file.nodes[0]
-        .scripts
-        .contains_key("SampleProject.Scripts.PlayerController"));
+    assert!(
+        node_file.nodes[0]
+            .scripts
+            .contains_key("SampleProject.Scripts.PlayerController")
+    );
     // An attached script with no serialized fields still renders one
     // read-only row grouped under the script name.
     assert!(state.snapshot().inspector_fields.iter().any(|field| {
@@ -201,7 +201,9 @@ fn attach_script_to_selected_node_is_undoable_and_persistent() {
 
     state.undo();
 
-    assert!(!state.to_node_file().unwrap().nodes[0]
-        .scripts
-        .contains_key("SampleProject.Scripts.PlayerController"));
+    assert!(
+        !state.to_node_file().unwrap().nodes[0]
+            .scripts
+            .contains_key("SampleProject.Scripts.PlayerController")
+    );
 }

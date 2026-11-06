@@ -49,21 +49,21 @@ pub use plugin::{Plugin, PluginGroup};
 pub use profiler_plugin::PendingGpuPassTimings;
 #[cfg(feature = "profiler")]
 pub use profiler_plugin::{
-    profiler_frame_number, ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes,
+    ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes, profiler_frame_number,
 };
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
-    decode_authored_settings_table, AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType,
-    SettingsRange, SettingsSchema, SettingsSection,
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
+    SettingsSection, decode_authored_settings_table,
 };
 pub use settings::{
-    decode_settings_table, load_scoped_settings_tables, settings_asset_id, PreparedSettingsApply,
-    SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry, SettingsScope,
+    PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry,
+    SettingsScope, decode_settings_table, load_scoped_settings_tables, settings_asset_id,
 };
+#[cfg(feature = "std")]
+pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use settings::{load_all_authored_settings, scan_authored_settings_dir};
-#[cfg(feature = "std")]
-pub use settings::{load_all_settings, scan_settings_dir, SettingsScanError};
 pub use time::Time;
 
 fn update_time_system(mut time: ResMut<Time>) {

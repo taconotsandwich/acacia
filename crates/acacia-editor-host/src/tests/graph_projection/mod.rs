@@ -1,5 +1,5 @@
 use super::*;
-use acacia_graph::{GraphSourceDocument, GRAPH_SCHEMA};
+use acacia_graph::{GRAPH_SCHEMA, GraphSourceDocument};
 
 const RICH: &[u8] = include_bytes!("../../../../acacia-graph/tests/fixtures/rich.acaciadata");
 

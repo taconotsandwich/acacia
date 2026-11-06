@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiControlValue, StatusCode};
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`, or be null.
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
 /// `out_required` must point to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control_custom(
     path_ptr: *const u8,
     path_len: i32,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
 /// # Safety
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`, and
 /// `out_value` must point to writable storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control(
     path_ptr: *const u8,
     path_len: i32,

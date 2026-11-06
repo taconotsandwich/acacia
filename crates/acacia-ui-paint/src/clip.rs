@@ -1,6 +1,6 @@
 mod mask;
 
-pub use mask::{is_maskable, UiClipMaskUniform};
+pub use mask::{UiClipMaskUniform, is_maskable};
 
 /// Names one node of a [`ClipTree`].
 ///

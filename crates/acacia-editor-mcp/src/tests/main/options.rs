@@ -6,7 +6,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
 use crate::proxy::EditorTarget;
-use crate::{parse_options, DEFAULT_HTTP_ADDR};
+use crate::{DEFAULT_HTTP_ADDR, parse_options};
 
 fn arguments(list: &[&str]) -> Vec<String> {
     list.iter().map(|argument| argument.to_string()).collect()
@@ -127,13 +127,15 @@ fn a_project_and_a_socket_from_one_source_are_refused() {
     let path = project.path().to_str().unwrap();
 
     assert!(parse(&["--project", path, "--socket=/one.sock"], None).is_err());
-    assert!(parse_options(
-        arguments(&[]),
-        Some(OsString::from(path)),
-        Some(OsString::from("/env.sock")),
-        None,
-    )
-    .is_err());
+    assert!(
+        parse_options(
+            arguments(&[]),
+            Some(OsString::from(path)),
+            Some(OsString::from("/env.sock")),
+            None,
+        )
+        .is_err()
+    );
     let flag_over_environment = parse_options(
         arguments(&["--socket=/flag.sock"]),
         Some(OsString::from(path)),

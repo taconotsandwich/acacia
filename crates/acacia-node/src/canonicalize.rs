@@ -8,7 +8,7 @@
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 
-use crate::file::{component_storage_key, encode_component_payload, NodeFile};
+use crate::file::{NodeFile, component_storage_key, encode_component_payload};
 use crate::registry::NodeComponentRegistry;
 
 /// Rewrite every name-keyed component on every node to its descriptor-id

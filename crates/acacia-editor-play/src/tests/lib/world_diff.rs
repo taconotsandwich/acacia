@@ -2,7 +2,7 @@
 //! change, and what the editor's mirror makes of it.
 
 use acacia_binary::{Table, Value};
-use acacia_node::{NodeData, COMPONENT_METADATA_TABLE};
+use acacia_node::{COMPONENT_METADATA_TABLE, NodeData};
 use uuid::Uuid;
 
 use crate::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};

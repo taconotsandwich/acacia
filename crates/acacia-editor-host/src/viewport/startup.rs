@@ -13,11 +13,11 @@ use crate::viewport_world::build_editor_viewport_app_with_gpu;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::camera::spawn_editor_camera_2d;
 use super::camera::{
-    perspective_projection, EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR,
+    EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, perspective_projection,
 };
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
-use super::{gizmo, grid, ViewportGpuState, ViewportRenderer};
+use super::{ViewportGpuState, ViewportRenderer, gizmo, grid};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {

@@ -3,8 +3,8 @@ use acacia_ecs::{Active, IncludeInactive, Query, SystemParam, WorldAccess};
 use criterion::Criterion;
 
 use super::helpers::{
-    world_with_64_tables, world_with_hierarchy_activity, world_with_positions_and_velocities,
-    Position, Velocity,
+    Position, Velocity, world_with_64_tables, world_with_hierarchy_activity,
+    world_with_positions_and_velocities,
 };
 
 fn bench_query_param(c: &mut Criterion, sample_bias: u32) {

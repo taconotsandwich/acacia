@@ -1,5 +1,5 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{routes::JobsRoute, EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::JobsRoute};
 
 use crate::{
     host::{

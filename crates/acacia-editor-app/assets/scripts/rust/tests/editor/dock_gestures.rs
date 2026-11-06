@@ -27,12 +27,13 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
         pointer_frame(&mut app, point, true);
         let moved = [point[0] + 20.0, point[1]];
         pointer_frame(&mut app, moved, true);
-        assert!(app
-            .world
-            .resource::<EditorDock>()
-            .requests
-            .iter()
-            .any(|request| matches!(request.action, DockAction::BeginPanelDrag { .. })));
+        assert!(
+            app.world
+                .resource::<EditorDock>()
+                .requests
+                .iter()
+                .any(|request| matches!(request.action, DockAction::BeginPanelDrag { .. }))
+        );
         app.world.resource_mut::<EditorDock>().requests.clear();
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
         match interruption {

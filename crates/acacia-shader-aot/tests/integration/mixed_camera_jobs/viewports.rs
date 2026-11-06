@@ -4,7 +4,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_render::{CameraClearMode, CameraViewport};
 use acacia_render3d::Camera3D;
 
-use super::{bare_mixed_app, pixel, render, Pixel};
+use super::{Pixel, bare_mixed_app, pixel, render};
 
 #[test]
 fn a_camera3d_clears_its_viewport_after_a_camera_that_drew_the_rest() {

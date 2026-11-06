@@ -9,7 +9,7 @@ use acacia_ui_api::{
 };
 use acacia_window::WindowMenu;
 
-use super::{model, rows, Level, Menus};
+use super::{Level, Menus, model, rows};
 use crate::elements::Elements;
 
 /// Each context menu, then the submenus it opens.

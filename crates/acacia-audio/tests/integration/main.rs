@@ -1,7 +1,7 @@
 //! FFI-surface tests for the audio domain.
 //!
 //! Each module here names the source module it covers. One further test holds
-//! the domain FFI contract: the export table names every `#[no_mangle]` item
+//! the domain FFI contract: the export table names every `#[unsafe(no_mangle)]` item
 //! this crate declares. The scan is cfg-blind, so this target requires both
 //! dimensions -- with either one off, half the listener and source entry points
 //! would not compile and the table rows guarding them would look unregistered.
@@ -11,6 +11,7 @@ use std::path::Path;
 use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
+mod audio_web_output;
 mod clock;
 mod discovery;
 mod effects;

@@ -20,37 +20,37 @@ pub(crate) use catalog::ScenarioNegativeControlBinding;
 #[cfg(test)]
 pub(crate) use catalog::TestAuthorityScenario;
 pub use catalog::{
-    checked_in_scenario_catalog, FixtureLayout, ReviewedFeatureCorpus, ReviewedFeatureExecution,
-    ScenarioCatalog, ScenarioCatalogEntry, ScenarioInputAuthority, ScenarioReviewStatus,
+    FixtureLayout, ReviewedFeatureCorpus, ReviewedFeatureExecution, ScenarioCatalog,
+    ScenarioCatalogEntry, ScenarioInputAuthority, ScenarioReviewStatus,
+    checked_in_scenario_catalog,
 };
 pub(crate) use catalog::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy};
 pub(crate) use execution::runner_capability;
 pub use execution::{
-    collect_host_capability_probes, plan_runner_capability_environment,
-    preflight_runner_capability_environment, required_runner_capabilities,
-    validate_runner_capability_declaration_environment, validate_runner_capability_environment,
+    ANDROID_DEVICE_ID_ENV, ANDROID_TOOLCHAIN_CAPABILITY_ENV, BARE_TOOLCHAIN_CAPABILITY_ENV,
+    COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
     CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightError,
     CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
     CapabilityPreflightSummary, CapabilityProbeFacts, CapabilityProbeLease,
-    CapabilityProbeRegistry, CompleteDescendantContainmentFacts, ExecutionPartition,
-    ExecutionTarget, HostCapabilityProbeCollectionError, ProcessContainmentBackend,
-    RunnerCapability, ANDROID_DEVICE_ID_ENV, ANDROID_TOOLCHAIN_CAPABILITY_ENV,
-    BARE_TOOLCHAIN_CAPABILITY_ENV, COMPLETE_DESCENDANT_CONTAINMENT_CAPABILITY_ENV,
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, DOTNET_CAPABILITY_ENV, GPU_CAPABILITY_ENV,
-    IOS_DEVICE_ID_ENV, NATIVEAOT_CAPABILITY_ENV, NATIVE_FFI_CAPABILITY_ENV,
-    TARGET_DEVICE_CAPABILITY_ENV, TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV,
-    WEB_TOOLCHAIN_CAPABILITY_ENV, WINDOWS_DEVICE_ID_ENV,
+    CapabilityProbeRegistry, CompleteDescendantContainmentFacts, DOTNET_CAPABILITY_ENV,
+    ExecutionPartition, ExecutionTarget, GPU_CAPABILITY_ENV, HostCapabilityProbeCollectionError,
+    IOS_DEVICE_ID_ENV, NATIVE_FFI_CAPABILITY_ENV, NATIVEAOT_CAPABILITY_ENV,
+    ProcessContainmentBackend, RunnerCapability, TARGET_DEVICE_CAPABILITY_ENV,
+    TARGET_DEVICE_RUNNER_PATH_ENV, UNIX_EDITOR_HOST_CAPABILITY_ENV, WEB_TOOLCHAIN_CAPABILITY_ENV,
+    WINDOWS_DEVICE_ID_ENV, collect_host_capability_probes, plan_runner_capability_environment,
+    preflight_runner_capability_environment, required_runner_capabilities,
+    validate_runner_capability_declaration_environment, validate_runner_capability_environment,
 };
 #[cfg(test)]
 pub(crate) use execution::{AndroidToolchainOwner, TargetDeviceOwner, WebToolchainOwner};
 pub use execution_identity::{
-    runtime_scenario_execution_id, ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId,
+    ScenarioCaseId, ScenarioCaseMetadata, ScenarioExecutionId, runtime_scenario_execution_id,
 };
-pub(crate) use metadata::{criticality_tag, independence_tag, platform_binding_violations};
 pub use metadata::{
     AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
     RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioMetadata,
 };
+pub(crate) use metadata::{criticality_tag, independence_tag, platform_binding_violations};
 
 /// All violations found in one feature-suite preflight.
 #[derive(Clone, Debug, Eq, PartialEq)]

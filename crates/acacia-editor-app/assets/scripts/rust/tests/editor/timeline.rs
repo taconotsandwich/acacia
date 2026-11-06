@@ -93,15 +93,17 @@ fn add_clip(app: &mut App, entity: acacia_core::Entity) {
 #[test]
 fn timeline_toolbar_and_clip_gestures_use_source_history() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_panel
-        .as_ref()
-        .unwrap()
-        .clips
-        .is_empty());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .timeline_panel
+            .as_ref()
+            .unwrap()
+            .clips
+            .is_empty()
+    );
     add_clip(&mut app, entity);
     let snapshot = thread.handle().read().snapshot;
     let view = snapshot.timeline_panel.as_ref().unwrap();
@@ -133,13 +135,15 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
     run_until_idle(&mut app);
     let moved = std::fs::read(&source).unwrap();
     assert_ne!(moved, before);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_selection
-        .drag
-        .is_none());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .timeline_selection
+            .drag
+            .is_none()
+    );
     thread.handle().command(|session| session.undo()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);
@@ -169,15 +173,17 @@ fn timeline_toolbar_and_clip_gestures_use_source_history() {
     let trimmed = std::fs::read(&source).unwrap();
     let remove = menus::point(&app, entity, "timeline-remove-clip", None);
     click_at(&mut app, remove);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .timeline_panel
-        .as_ref()
-        .unwrap()
-        .clips
-        .is_empty());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .timeline_panel
+            .as_ref()
+            .unwrap()
+            .clips
+            .is_empty()
+    );
     thread.handle().command(|session| session.undo()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), trimmed);
@@ -200,13 +206,15 @@ fn cancelling_or_hiding_a_timeline_drag_leaves_source_untouched() {
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
         run_until_idle(&mut app);
-        assert!(thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .drag
-            .is_some());
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_some()
+        );
         if hide {
             asset_preview::show(&mut app, "timeline", "assets");
         } else {
@@ -214,13 +222,15 @@ fn cancelling_or_hiding_a_timeline_drag_leaves_source_untouched() {
         }
         pointer_frame(&mut app, end, false);
         run_until_idle(&mut app);
-        assert!(thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .drag
-            .is_none());
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_none()
+        );
         assert_eq!(std::fs::read(&source).unwrap(), before);
     }
     app.shutdown().unwrap();
@@ -261,13 +271,15 @@ fn timeline_drags_outlive_their_window_focus() {
         );
         pointer_frame(&mut app, end, false);
         run_until_idle(&mut app);
-        assert!(thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .drag
-            .is_none());
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_none()
+        );
         assert_ne!(
             std::fs::read(&source).unwrap(),
             before,
@@ -294,13 +306,15 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
         run_until_idle(&mut app);
-        assert!(thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .drag
-            .is_some());
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_some()
+        );
         match reason {
             "selection" => {
                 thread
@@ -324,13 +338,15 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
         run_until_idle(&mut app);
         pointer_frame(&mut app, end, false);
         run_until_idle(&mut app);
-        assert!(thread
-            .handle()
-            .read()
-            .snapshot
-            .timeline_selection
-            .drag
-            .is_none());
+        assert!(
+            thread
+                .handle()
+                .read()
+                .snapshot
+                .timeline_selection
+                .drag
+                .is_none()
+        );
         assert_eq!(std::fs::read(&source).unwrap(), before, "{reason}");
         let asset = asset.clone();
         thread

@@ -28,13 +28,17 @@ fn input_handler_inspection_follows_the_owned_session_across_reload_and_exit() {
     assert!(first[0].enabled);
     assert_eq!(first[0].user_index, 0);
     assert!(first[0].method.ends_with(".OnJumpStarted"));
-    assert!(crate::managed_input_handlers(&acacia_ecs::World::new())
-        .unwrap()
-        .is_empty());
+    assert!(
+        crate::managed_input_handlers(&acacia_ecs::World::new())
+            .unwrap()
+            .is_empty()
+    );
     crate::reload_managed_play(&mut app).unwrap();
     assert_eq!(crate::managed_input_handlers(&app.world).unwrap(), first);
     crate::teardown_managed_play(&mut app.world).unwrap();
-    assert!(crate::managed_input_handlers(&app.world)
-        .unwrap()
-        .is_empty());
+    assert!(
+        crate::managed_input_handlers(&app.world)
+            .unwrap()
+            .is_empty()
+    );
 }

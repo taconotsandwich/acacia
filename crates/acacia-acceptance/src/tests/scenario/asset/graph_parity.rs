@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::support::{
-    compare_graphs, exact_loaded_graph, observe_graph, wait_for_graph, AssetGraphMismatch,
-    DependencyGraphFixture, LEAF_NAME,
+    AssetGraphMismatch, DependencyGraphFixture, LEAF_NAME, compare_graphs, exact_loaded_graph,
+    observe_graph, wait_for_graph,
 };
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 

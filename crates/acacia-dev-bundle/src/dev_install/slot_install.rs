@@ -8,17 +8,17 @@ use acacia_paths::install::{Bundle, Tool};
 use crate::install_copy::copy_path_following_file_links;
 
 use super::{
-    activation::{apply_transition, preflight_transition, CommandTransition},
+    InstallPlatform,
+    activation::{CommandTransition, apply_transition, preflight_transition},
     layout::{BundleLayout, NamedBundleLock, SlotLocations},
     metadata::{
-        read_active, read_optional_receipt, write_receipt_atomic, BundleReceipt, BundleShape,
-        COMMANDS,
+        BundleReceipt, BundleShape, COMMANDS, read_active, read_optional_receipt,
+        write_receipt_atomic,
     },
     ownership::{
         path_entry_exists, remove_owned_directory, sibling_transaction_path, transaction_token,
         validate_owned_payload, write_owner,
     },
-    InstallPlatform,
 };
 
 pub(super) fn install_bundle_slot(

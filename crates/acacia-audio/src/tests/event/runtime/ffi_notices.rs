@@ -1,9 +1,9 @@
-use super::{definition, Harness};
+use super::{Harness, definition};
 use crate::ffi::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
 use crate::{AudioEventId, AudioEvents, AudioNotice, Instrument, Marker, Quantization};
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::FfiAudioNotice;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::Arc;
 
 fn finished_world(release: bool) -> (World, AudioEventId) {
@@ -89,9 +89,11 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
         .drain_notices()
         .collect();
     assert_eq!(all.len(), rust.len());
-    assert!(all
-        .iter()
-        .any(|notice| notice.kind == 0 && notice.position == 0.5 && notice.dsp_sample == 24_000));
+    assert!(
+        all.iter().any(|notice| notice.kind == 0
+            && notice.position == 0.5
+            && notice.dsp_sample == 24_000)
+    );
     assert!(all.iter().any(|notice| notice.kind == 1));
     assert!(all.iter().any(|notice| notice.kind == 2));
     for (native, rust) in all.iter().zip(rust) {
@@ -142,10 +144,12 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
             }
         }
     }
-    assert!(world
-        .resource_mut::<AudioEvents>()
-        .poll_managed_notice()
-        .is_none());
+    assert!(
+        world
+            .resource_mut::<AudioEvents>()
+            .poll_managed_notice()
+            .is_none()
+    );
 }
 
 #[test]
@@ -155,15 +159,19 @@ fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_not
     let mut output = [empty(); 32];
     let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
     clear_world_ptr();
-    assert!(world
-        .resource_mut::<AudioEvents>()
-        .drain_notices()
-        .any(|notice| matches!(notice, AudioNotice::Marker { .. })));
+    assert!(
+        world
+            .resource_mut::<AudioEvents>()
+            .drain_notices()
+            .any(|notice| matches!(notice, AudioNotice::Marker { .. }))
+    );
     let notices = &output[..count as usize];
     assert!(notices.iter().all(|notice| notice.kind != 0));
-    assert!(notices
-        .iter()
-        .any(|notice| notice.kind == 4 && notice.instance == id.0 && notice.index == 1));
+    assert!(
+        notices
+            .iter()
+            .any(|notice| notice.kind == 4 && notice.instance == id.0 && notice.index == 1)
+    );
     assert_eq!(
         unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) },
         0

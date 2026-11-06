@@ -101,14 +101,18 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         let surfaces = app
             .world
             .resource::<acacia_editor_ui::surfaces::EditorSurfaces>();
-        assert!(surfaces
-            .targets
-            .iter()
-            .any(|target| target.element == surface));
-        assert!(!surfaces
-            .targets
-            .iter()
-            .any(|target| target.element == old_surface));
+        assert!(
+            surfaces
+                .targets
+                .iter()
+                .any(|target| target.element == surface)
+        );
+        assert!(
+            !surfaces
+                .targets
+                .iter()
+                .any(|target| target.element == old_surface)
+        );
         let context = document.element_handle("status-context").unwrap();
         assert_eq!(
             acacia_ui::presentation_text(document, context).unwrap(),

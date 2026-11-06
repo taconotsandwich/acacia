@@ -11,6 +11,7 @@ use super::{
     ScenarioNegativeControlBinding, ScenarioReviewStatus,
 };
 use crate::{
+    FixtureSourceKind,
     contract::{
         AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
         RandomnessControl, ScenarioAdapter, ScenarioCapability,
@@ -19,7 +20,6 @@ use crate::{
         ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationId,
         ObservationRequirement, ObservationSetContract, ObservationUnit, ObservationValue,
     },
-    FixtureSourceKind,
 };
 
 mod build_platform;

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
-    routes::{api, job_start_value, route_spec, validate_live_arguments, LiveArguments, RouteKind},
     EditorHostValue,
+    routes::{LiveArguments, RouteKind, api, job_start_value, route_spec, validate_live_arguments},
 };
 
 #[test]
@@ -10,22 +10,28 @@ fn live_render_dimensions_are_an_all_or_none_pair() {
     for api in [api::VIEWPORT_RENDER_FRAME, api::GAME_VIEW_RENDER_FRAME] {
         let spec = route_spec(api).unwrap();
         let width_only = BTreeMap::from([("width".to_string(), EditorHostValue::I64(640))]);
-        assert!(validate_live_arguments(spec, &width_only)
-            .unwrap_err()
-            .contains("'width' and 'height' together"));
+        assert!(
+            validate_live_arguments(spec, &width_only)
+                .unwrap_err()
+                .contains("'width' and 'height' together")
+        );
         let height_only = BTreeMap::from([("height".to_string(), EditorHostValue::I64(360))]);
-        assert!(validate_live_arguments(spec, &height_only)
-            .unwrap_err()
-            .contains("'width' and 'height' together"));
+        assert!(
+            validate_live_arguments(spec, &height_only)
+                .unwrap_err()
+                .contains("'width' and 'height' together")
+        );
 
         for invalid in [0, 4097] {
             let dimensions = BTreeMap::from([
                 ("width".to_string(), EditorHostValue::I64(invalid)),
                 ("height".to_string(), EditorHostValue::I64(360)),
             ]);
-            assert!(validate_live_arguments(spec, &dimensions)
-                .unwrap_err()
-                .contains("1..=4096"));
+            assert!(
+                validate_live_arguments(spec, &dimensions)
+                    .unwrap_err()
+                    .contains("1..=4096")
+            );
         }
 
         let size = BTreeMap::from([

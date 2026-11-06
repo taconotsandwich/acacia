@@ -6,12 +6,12 @@ use crate::viewport_contract::{Presentation, PublishedSurface, ViewportRenderer}
 
 use super::gizmos::ExtensionGizmos;
 use super::{
-    consume_frame_request, editor_surface_should_render, request_frames,
-    viewport_needs_startup_render, RenderCoordinator, RenderState,
+    RenderCoordinator, RenderState, consume_frame_request, editor_surface_should_render,
+    request_frames, viewport_needs_startup_render,
 };
 use super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
 use crate::game_view_metrics::{
-    viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics,
+    RenderBufferMetrics, ViewportSurfaceMetrics, viewport_render_metrics,
 };
 use crate::viewport_preview::{
     asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,

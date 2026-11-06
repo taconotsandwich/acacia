@@ -28,8 +28,10 @@ fn vectorized_filter_matches_portable_channels_and_clip_edges() {
                     let actual = accelerated.frame(position);
                     let expected = portable.frame(position);
                     for channel in 0..channels {
-                        assert!((actual[channel] - expected[channel]).abs() < 3e-6,
-                            "SIMD mismatch: channels={channels} frames={frames} ratio={ratio} position={position}");
+                        assert!(
+                            (actual[channel] - expected[channel]).abs() < 3e-6,
+                            "SIMD mismatch: channels={channels} frames={frames} ratio={ratio} position={position}"
+                        );
                     }
                 }
             }

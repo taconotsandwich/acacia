@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
-use acacia_storage::{decode_fields, encode_fields, PersistenceError, SaveDocument, SaveSlotInfo};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo, decode_fields, encode_fields};
 
 use super::{async_manager, map_error, map_error_ref, read_data, read_metadata};
 
@@ -67,7 +67,7 @@ fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) 
 /// `data` must point to `data_len` readable bytes, or be null when `data_len`
 /// is zero. `metadata_keys` and `metadata_values` must each point to
 /// `metadata_count` NUL-terminated UTF-8 string pointers, or be null when zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_write_async(
     slot_index: u32,
     data: *const u8,
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_save_write_async(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Read(manager.read_save(slot_index)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
@@ -137,7 +137,7 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     start_save_async_op(move || SaveAsyncResult::List(manager.list_save_slots()))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Delete(manager.delete_save(slot_index)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
         Some(manager) => manager,
@@ -167,7 +167,7 @@ pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Exists(manager.save_exists(slot_index)))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
     if handle == 0 {
         return 0;
@@ -182,7 +182,7 @@ pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
         .into()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
     if save_async_ops()
         .lock()
@@ -202,7 +202,7 @@ pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
 /// `out_written`, `out_schema_version`, and `out_bool` must each point to a
 /// writable value of their type. When non-null, `out_buf` must point to at
 /// least `buf_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_async_take(
     handle: u64,
     out_buf: *mut u8,

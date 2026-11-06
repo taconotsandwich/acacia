@@ -8,9 +8,9 @@ use acacia_api_desc::{ComponentDescriptor, DescriptorKey};
 
 use super::component_tables::{component_default_table, seed_script_table};
 use super::console::ConsoleEntry;
-use super::script_model::{script_attaches_to, ScriptBehaviorEntry};
+use super::script_model::{ScriptBehaviorEntry, script_attaches_to};
 use super::{
-    component_attaches_to, dimension_label, EditorState, EditorStateError, Node, NodeDimension,
+    EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, dimension_label,
 };
 
 /// What one requirement names: a script, a native component, or a group that

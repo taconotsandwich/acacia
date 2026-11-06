@@ -10,10 +10,12 @@ fn subsurface_keeps_its_profile_asset_dependency() {
         .load(&bake(source.as_bytes()), &mut ctx)
         .unwrap();
     assert_eq!(ctx.dependencies, vec![PROFILE.parse::<AssetId>().unwrap()]);
-    assert!(material
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        material
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 }
 
 #[test]
@@ -50,10 +52,12 @@ subsurface_thickness = 0.25
             .load(&bake(source.as_bytes()), &mut ctx)
             .unwrap();
         assert!(!material.has_transmission());
-        assert!(material
-            .pass_info()
-            .passes
-            .contains(MaterialPassMask::GBUFFER));
+        assert!(
+            material
+                .pass_info()
+                .passes
+                .contains(MaterialPassMask::GBUFFER)
+        );
         assert_eq!(material.subsurface_mask, 0.5);
         assert_eq!(material.subsurface_thickness, 0.25);
         assert_eq!(ctx.dependencies.len(), 2);
@@ -81,9 +85,11 @@ fn subsurface_controls_reject_invalid_ranges_and_keep_exact_endpoints() {
         for value in [-0.1, 1.1] {
             let source = format!("{field} = {value}");
             let mut ctx = LoadContext::new(AssetId::new());
-            assert!(PbrMaterialLoader
-                .load(&bake(source.as_bytes()), &mut ctx)
-                .is_err());
+            assert!(
+                PbrMaterialLoader
+                    .load(&bake(source.as_bytes()), &mut ctx)
+                    .is_err()
+            );
         }
         for value in [0.0, 1.0] {
             let source = format!("{field} = {value}");

@@ -1,6 +1,6 @@
 use super::{
-    project, EditorCommandErrorKind, EditorCommandResult, EditorJobKind, EditorJobStatus,
-    EditorProjectError, EditorRefreshHint, EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorJobKind, EditorJobStatus,
+    EditorProjectError, EditorRefreshHint, EditorSession, project,
 };
 use crate::state::ConsoleLevel;
 

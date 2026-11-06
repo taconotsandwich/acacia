@@ -1,14 +1,14 @@
 use crate::completion::{CompletionQueueFfi, CompletionTable};
 use crate::pool::{TweenId, TweenPool};
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use super::TweenCompletedFfi;
 
 /// Register a completion callback by opaque id. The id is stored in the
 /// `CompletionTable` and surfaced on the [`CompletionQueueFfi`] when the tween
 /// finishes naturally or via [`acacia_tween_complete`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_on_complete(
     index: u32,
     generation: u32,
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_tween_set_on_complete(
 ///
 /// `out_count` must be null or point to writable `u32` storage. `out_buffer`
 /// must be null or point to at least `buffer_capacity` writable entries.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_drain_completions(
     out_buffer: *mut TweenCompletedFfi,
     buffer_capacity: u32,

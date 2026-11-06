@@ -9,8 +9,8 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    input, live_world, logs, navmesh, node_hierarchy, offscreen_render, script_command,
-    script_reload, ui_bridge, world_node, RuntimePlayBackend,
+    RuntimePlayBackend, input, live_world, logs, navmesh, node_hierarchy, offscreen_render,
+    script_command, script_reload, ui_bridge, world_node,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {

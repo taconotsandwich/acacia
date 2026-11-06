@@ -8,13 +8,13 @@ use crate::core::net::{ConnectionId, NetworkSession};
 use super::common::{
     map_net_error, slice_arg, status_invalid, status_ok, with_net, write_out, write_out_slice,
 };
-use super::{net_status, FfiChannelKind, FfiRawIncoming};
+use super::{FfiChannelKind, FfiRawIncoming, net_status};
 
 /// Declare that the local app sends messages with the given
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call
 /// repeatedly. Returns `net_status::Conflict` if the same id was
 /// already registered with a different channel kind.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
         return status_invalid("invalid channel kind");
@@ -32,7 +32,7 @@ pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call
 /// repeatedly. The receive path is materialised lazily — frames received
 /// before this call are dropped with a warning.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
         return status_invalid("invalid channel kind");
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 /// must be non-null, aligned for `u8`, and address that many initialized bytes
 /// available for shared read access without mutation for this call. When it is
 /// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_send_bytes(
     conn: u64,
     type_id: u64,
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
 /// # Safety
 ///
 /// Same as [`acacia_net_send_bytes`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     type_id: u64,
     channel: u8,
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
 /// `out_count` and `out_payload_used` must each be non-null, aligned for `i32`,
 /// and exclusively writable for one `i32` for this call. They are out-only and
 /// may be uninitialized. No pointer is retained after the call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_inbox_drain(
     type_id: u64,
     out_records: *mut FfiRawIncoming,
@@ -271,7 +271,7 @@ fn payph_capacity_invalid(payload_buf: *mut u8, payload_capacity: i32) -> bool {
 /// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
 /// one `i32` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
         return status_invalid("out_len is null");
@@ -309,7 +309,7 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
 /// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
 /// one `i32` for this call. It is out-only: its prior contents are not read or
 /// dropped, so the storage may be uninitialized. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
         return status_invalid("out_len is null");
@@ -374,7 +374,7 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
 /// must be non-null, aligned for `u8`, and address that many initialized bytes
 /// available for shared read access without mutation for this call. When it is
 /// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_rpc_send(
     type_id: u64,
     target_kind: u8,

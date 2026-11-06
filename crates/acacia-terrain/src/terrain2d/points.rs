@@ -131,11 +131,7 @@ impl ShapePoint {
 /// The fewest points a shape needs to draw anything: three for a closed
 /// shape, two for an open one.
 pub fn minimum_point_count(open_ended: bool) -> usize {
-    if open_ended {
-        2
-    } else {
-        3
-    }
+    if open_ended { 2 } else { 3 }
 }
 
 /// The number of segments the points form; zero when there are too few

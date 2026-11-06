@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use acacia_asset::{hash_file, AssetKey, ImportTarget, ImporterImplementation, Sha256Digest};
+use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation, Sha256Digest, hash_file};
 use acacia_core::AssetId;
 use acacia_import_protocol::{
     ManagedImporterAssembly, ManagedImporterRuntime, WorkerInitialization,

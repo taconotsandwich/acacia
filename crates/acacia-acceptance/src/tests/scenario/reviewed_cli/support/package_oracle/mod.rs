@@ -29,9 +29,9 @@ fn reviewed_lock_renderer_uses_literal_v1_shape_and_escaping() {
     }])
     .expect("reviewed lock must render");
     assert_eq!(
-            rendered,
-            "version = 1\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
-        );
+        rendered,
+        "version = 1\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
+    );
 }
 
 #[test]

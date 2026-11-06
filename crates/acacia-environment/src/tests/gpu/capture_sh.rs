@@ -6,18 +6,18 @@
 use std::f64::consts::PI;
 
 use acacia_app::App;
-use acacia_gpu::api::Texture;
 use acacia_gpu::GpuDevice;
+use acacia_gpu::api::Texture;
 use acacia_light3d::{
-    AtmosphereLight, EnvironmentLighting, IblPrefilteredEnv, ENVIRONMENT_SH_COEFFICIENTS,
+    AtmosphereLight, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting, IblPrefilteredEnv,
 };
-use acacia_render3d::skybox::Skybox;
 use acacia_render3d::SkyEnvironmentUpdate;
+use acacia_render3d::skybox::Skybox;
 use glam::{DVec3, Vec3};
 
-use super::capture::{cube_direction, cube_size, cubemap, read_capture, FACES, SIZE, SKY};
+use super::capture::{FACES, SIZE, SKY, cube_direction, cube_size, cubemap, read_capture};
 use super::sky_view::{spawn_light, sun, towards};
-use super::{read_texture, render, render_with, BUILD, CAPTURE};
+use super::{BUILD, CAPTURE, read_texture, render, render_with};
 use crate::Atmosphere;
 
 /// The GPU's coefficients against the CPU's, relative to the largest

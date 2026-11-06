@@ -98,10 +98,12 @@ impl Fixture {
 
     pub fn assert_no_blocking_calls(&self) {
         let state = self.raw.state();
-        assert!(state
-            .polls
-            .iter()
-            .all(|mode| matches!(mode, PollMode::Poll)));
+        assert!(
+            state
+                .polls
+                .iter()
+                .all(|mode| matches!(mode, PollMode::Poll))
+        );
         assert_eq!(
             state.buffer_reads, 0,
             "timestamp collection must not read general GPU buffers"

@@ -1,5 +1,5 @@
 use crate::state::{EditorPanelSnapshot, TimelineClipView, TimelinePanelView};
-use acacia_ui_controls::{drag_time_span, TimeSpan, TimeSpanDrag};
+use acacia_ui_controls::{TimeSpan, TimeSpanDrag, drag_time_span};
 use std::cell::RefCell;
 
 #[derive(Debug, Default)]

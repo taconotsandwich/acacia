@@ -5,9 +5,9 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::ops::{Index, IndexMut};
 
-use serde::de::DeserializeOwned;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 mod de;
 #[cfg(any(feature = "authoring", test))]

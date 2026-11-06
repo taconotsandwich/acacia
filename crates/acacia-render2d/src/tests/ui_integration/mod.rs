@@ -53,14 +53,16 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     server.process_dependencies();
     assert!(atlas.get().is_some(), "{:?}", atlas.error());
     assert!(sprite.atlas.get().is_none());
-    assert!(atlas
-        .get()
-        .unwrap()
-        .texture
-        .as_ref()
-        .unwrap()
-        .get()
-        .is_none());
+    assert!(
+        atlas
+            .get()
+            .unwrap()
+            .texture
+            .as_ref()
+            .unwrap()
+            .get()
+            .is_none()
+    );
 
     let (resolved_atlas, resolved_texture) = resolve_sprite_dependencies(&server, &sprite).unwrap();
     assert_eq!(resolved_texture.data, [255, 0, 0, 255, 0, 255, 0, 255]);

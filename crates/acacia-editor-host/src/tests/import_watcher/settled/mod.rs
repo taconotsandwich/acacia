@@ -197,10 +197,12 @@ fn unsupported_utf8_paths_are_reported_without_colliding_with_valid_keys() {
     );
     assert!(changes.rescan);
     assert_eq!(changes.errors.len(), 2);
-    assert!(changes
-        .errors
-        .iter()
-        .all(|error| error.contains("Unsupported non-UTF-8 asset path")));
+    assert!(
+        changes
+            .errors
+            .iter()
+            .all(|error| error.contains("Unsupported non-UTF-8 asset path"))
+    );
 }
 
 #[cfg(unix)]

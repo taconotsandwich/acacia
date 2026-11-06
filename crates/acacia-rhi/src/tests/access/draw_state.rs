@@ -1,16 +1,16 @@
 use crate::{
-    access::{
-        collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
-        CommandSite,
-    },
     BufferHandle, BufferSlice, BufferUsages, CommandPacket, ComputeCommand, IndexFormat,
     OrderedSubmission, RenderCommand, VertexAttribute, VertexBufferLayout, VertexFormat,
     VertexStepMode,
+    access::{
+        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
+        collect_access_plan,
+    },
 };
 
 use super::support::{
-    compute, compute_pipeline, render, render_pass_descriptor, render_pipeline, submission,
-    FakeCatalog,
+    FakeCatalog, compute, compute_pipeline, render, render_pass_descriptor, render_pipeline,
+    submission,
 };
 
 fn position(operation: usize, command: usize) -> CommandPosition {

@@ -1,6 +1,6 @@
 use super::PendingInput;
-use crate::raw::KEY_NAMES;
 use crate::InputResource;
+use crate::raw::KEY_NAMES;
 
 // Numeric command values follow the existing managed GamepadButton/GamepadAxis enums.
 pub const GAMEPAD_BUTTONS: &[&str] = &[
@@ -123,7 +123,9 @@ pub fn validate_pointer(
 pub fn validate_mouse_button(button: &str) -> Result<(), String> {
     match button {
         "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
-        other => Err(format!("unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5")),
+        other => Err(format!(
+            "unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5"
+        )),
     }
 }
 

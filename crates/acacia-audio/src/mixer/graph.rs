@@ -1,7 +1,7 @@
 use super::bus::Bus;
 use super::limits::RenderLimits;
 use super::topology::GraphLayout;
-use crate::config::{db_to_linear, AudioConfig, SendTap};
+use crate::config::{AudioConfig, SendTap, db_to_linear};
 use crate::dsp::chain::EffectChain;
 use crate::voice::fade::FadeState;
 use crate::{AudioError, BusId};

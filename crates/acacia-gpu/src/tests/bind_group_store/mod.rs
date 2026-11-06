@@ -1,8 +1,8 @@
 use super::*;
+use crate::BufferUsages;
 use crate::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
 use crate::buffer_store::{BufferDescriptor, BufferStore};
 use crate::test_helpers::try_init_gpu;
-use crate::BufferUsages;
 
 fn layout_descriptor() -> BindGroupLayoutDescriptor<'static> {
     const ENTRIES: [BindGroupLayoutEntry; 1] = [BindGroupLayoutEntry {
@@ -37,19 +37,21 @@ fn create_bind_group_with_buffer() {
         },
     );
     let layout = store.create_layout(&gpu, &layout_descriptor());
-    assert!(store
-        .create_group(
-            &gpu,
-            layout,
-            &[BindGroupEntry::Buffer {
-                binding: 0,
-                handle: buffer,
-            }],
-            &buffers,
-            &textures,
-            &samplers,
-        )
-        .is_ok());
+    assert!(
+        store
+            .create_group(
+                &gpu,
+                layout,
+                &[BindGroupEntry::Buffer {
+                    binding: 0,
+                    handle: buffer,
+                }],
+                &buffers,
+                &textures,
+                &samplers,
+            )
+            .is_ok()
+    );
 }
 
 #[test]
@@ -69,17 +71,19 @@ fn invalid_buffer_handle_returns_error() {
     );
     buffers.destroy(buffer).unwrap();
     let layout = store.create_layout(&gpu, &layout_descriptor());
-    assert!(store
-        .create_group(
-            &gpu,
-            layout,
-            &[BindGroupEntry::Buffer {
-                binding: 0,
-                handle: buffer,
-            }],
-            &buffers,
-            &textures,
-            &samplers,
-        )
-        .is_err());
+    assert!(
+        store
+            .create_group(
+                &gpu,
+                layout,
+                &[BindGroupEntry::Buffer {
+                    binding: 0,
+                    handle: buffer,
+                }],
+                &buffers,
+                &textures,
+                &samplers,
+            )
+            .is_err()
+    );
 }

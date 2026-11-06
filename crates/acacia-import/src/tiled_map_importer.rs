@@ -34,10 +34,10 @@ use acacia_asset::{
     ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 use acacia_core::AssetId;
-use acacia_node::file::{
-    NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, COMPONENT_FIELDS_FIELD,
-};
 use acacia_node::NodeDimension;
+use acacia_node::file::{
+    COMPONENT_FIELDS_FIELD, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D,
+};
 use acacia_tilemap::tilemap::Projection;
 use uuid::Uuid;
 
@@ -271,11 +271,7 @@ impl Importer for TiledMapImporter {
                     ObjectShape::Ellipse => {
                         return Err(AssetRegistryError::Import(format!(
                             "object '{}' (id={}) in layer '{}' has a non-circular ellipse ({}, {}), which Collider2D cannot represent",
-                            obj.name,
-                            obj.id,
-                            obj_layer.name,
-                            obj.width,
-                            obj.height
+                            obj.name, obj.id, obj_layer.name, obj.width, obj.height
                         )));
                     }
                     ObjectShape::Point | ObjectShape::Tile { .. } | ObjectShape::Rectangle => None,

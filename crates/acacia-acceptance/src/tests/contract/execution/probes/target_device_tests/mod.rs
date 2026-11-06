@@ -3,11 +3,11 @@ use std::{collections::BTreeSet, ffi::OsString};
 use super::toolchain::test_support::TestProbeSystem;
 use super::*;
 use crate::contract::{
-    execution::{
-        preflight_runner_capability_values, runner_capability, CapabilityPreflightOutcome,
-        CapabilityPreflightReason, CapabilityPreflightStatus, RunnerCapability,
-    },
     AcceptanceEnvironment, AutomationMode, PlatformTarget,
+    execution::{
+        CapabilityPreflightOutcome, CapabilityPreflightReason, CapabilityPreflightStatus,
+        RunnerCapability, preflight_runner_capability_values, runner_capability,
+    },
 };
 
 #[test]
@@ -93,10 +93,12 @@ fn tier_two_runtime_targets_have_distinct_unavailable_launch_outcomes() {
 
         assert_eq!(summary.status(), CapabilityPreflightStatus::Unavailable);
         assert!(!summary.qualifies_execution());
-        let [CapabilityPreflightOutcome::Unavailable {
-            requirement: observed_requirement,
-            reason: CapabilityPreflightReason::ProbeUnavailable { probe_id, reason },
-        }] = summary.outcomes()
+        let [
+            CapabilityPreflightOutcome::Unavailable {
+                requirement: observed_requirement,
+                reason: CapabilityPreflightReason::ProbeUnavailable { probe_id, reason },
+            },
+        ] = summary.outcomes()
         else {
             panic!("{expected_target_name} launch must have one typed unavailable outcome");
         };

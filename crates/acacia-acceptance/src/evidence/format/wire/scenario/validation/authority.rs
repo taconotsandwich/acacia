@@ -1,8 +1,8 @@
 use acacia_validation::{EvidenceDigest, OracleIndependence, RequirementCriticality};
 
 use super::{
-    platform::adapter_to_domain, WireDeclaredClock, WireDeclaredControls, WireDeclaredRandomness,
-    WireReviewStatus, WireScenarioAuthority, WireScenarioBody, WireScenarioMetadata,
+    WireDeclaredClock, WireDeclaredControls, WireDeclaredRandomness, WireReviewStatus,
+    WireScenarioAuthority, WireScenarioBody, WireScenarioMetadata, platform::adapter_to_domain,
 };
 
 pub(super) fn validate(value: &WireScenarioBody) -> Result<(), String> {

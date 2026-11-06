@@ -1,9 +1,9 @@
 use std::{fs, path::Path};
 
-use super::{artifact::PlatformFileArtifact, inventory::capture_tree, run_cli, CliOutput};
+use super::{CliOutput, artifact::PlatformFileArtifact, inventory::capture_tree, run_cli};
 use crate::{
-    scenario::process_observation::path_entry_exists, ObservationUnit, ObservationValue,
-    ScenarioScope,
+    ObservationUnit, ObservationValue, ScenarioScope,
+    scenario::process_observation::path_entry_exists,
 };
 
 const REVIEWED_PROFILES: &[&str] = &["dev", "release"];
@@ -340,7 +340,7 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
         _ => {
             return Err(format!(
                 "unreviewed host invalid-build row: flags=`{flags}`, manifest_tweak=`{manifest_tweak}`"
-            ))
+            ));
         }
     };
     Ok(IndependentRejection {

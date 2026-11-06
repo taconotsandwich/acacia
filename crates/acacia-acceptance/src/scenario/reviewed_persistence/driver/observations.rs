@@ -2,13 +2,13 @@ use acacia_validation::{MutationOutcome, NegativeControlId};
 
 use super::{PersistenceResult, PersistenceScenario, ReviewedPersistenceAssertion, SaveOutcome};
 use crate::{
-    scenario::reviewed_persistence::{
-        expected_inspection, qualify_rollback, reviewed_metadata, LivePersistenceState,
-        RecordedLiveProjection, RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome,
-        RollbackViolation, REVIEWED_FORMAT, REVIEWED_SCHEMA,
-    },
     AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
     ScenarioArtifactSet,
+    scenario::reviewed_persistence::{
+        LivePersistenceState, REVIEWED_FORMAT, REVIEWED_SCHEMA, RecordedLiveProjection,
+        RecordedSlotProjection, RollbackExpectation, RollbackLoadOutcome, RollbackViolation,
+        expected_inspection, qualify_rollback, reviewed_metadata,
+    },
 };
 
 const REVIEWED_STATE: &str =

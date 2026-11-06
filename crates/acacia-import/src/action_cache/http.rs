@@ -18,10 +18,9 @@ use ureq::unversioned::resolver::DefaultResolver;
 use ureq::unversioned::transport::{Connector, DefaultConnector};
 
 use super::schema::{
-    canonical_descriptor_bytes, local_objects, require_output_directory,
+    ActionDescriptor, DESCRIPTOR_SCHEMA, LocalObject, MAX_DESCRIPTOR_BYTES, MAX_OBJECT_BYTES,
+    ObjectDescriptor, canonical_descriptor_bytes, local_objects, require_output_directory,
     validate_fetched_descriptor, validate_object_limit, validate_record_intrinsic,
-    ActionDescriptor, LocalObject, ObjectDescriptor, DESCRIPTOR_SCHEMA, MAX_DESCRIPTOR_BYTES,
-    MAX_OBJECT_BYTES,
 };
 use super::{ActionCacheError, ActionCacheTransport, CachedImport};
 

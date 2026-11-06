@@ -63,15 +63,19 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
         let default = renderer_row(&session);
         assert_eq!(default.value, "Default (project: Project Renderer)");
         assert_eq!(default.raw_value, "");
-        assert!(session
-            .edit_inspector_field(&default.stamp, InspectorFieldEdit::Value(&camera_id))
-            .is_success());
+        assert!(
+            session
+                .edit_inspector_field(&default.stamp, InspectorFieldEdit::Value(&camera_id))
+                .is_success()
+        );
         let picked = renderer_row(&session);
         assert!(picked.value.contains("Camera Renderer"));
         assert_eq!(picked.raw_value, camera_id);
-        assert!(session
-            .edit_inspector_field(&picked.stamp, InspectorFieldEdit::Value(""))
-            .is_success());
+        assert!(
+            session
+                .edit_inspector_field(&picked.stamp, InspectorFieldEdit::Value(""))
+                .is_success()
+        );
         assert_eq!(
             renderer_row(&session).value,
             "Default (project: Project Renderer)"

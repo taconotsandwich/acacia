@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, workspace_root};
 
 pub(super) fn write_web_bridge_artifacts(
     ctx: &BuildContext,

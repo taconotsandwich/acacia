@@ -1,8 +1,8 @@
 use std::fmt;
 
 use crate::{
-    contract::ScenarioEvidenceAuthority, CapabilityExecutionDecision, FixtureIdentity,
-    GherkinScenarioId, ScenarioExecutionId, ScenarioMetadata,
+    CapabilityExecutionDecision, FixtureIdentity, GherkinScenarioId, ScenarioExecutionId,
+    ScenarioMetadata, contract::ScenarioEvidenceAuthority,
 };
 
 use super::{ScenarioCompletionDraft, ScenarioTeardownReport};
@@ -123,11 +123,11 @@ pub struct ScenarioCompletionSink {
 impl ScenarioCompletionSink {
     pub(crate) fn from_recorder(
         recorder: impl FnOnce(
-                &ScenarioExecutionId,
-                ScenarioCompletionDraft,
-                ScenarioTeardownReport,
-            ) -> Result<(), String>
-            + 'static,
+            &ScenarioExecutionId,
+            ScenarioCompletionDraft,
+            ScenarioTeardownReport,
+        ) -> Result<(), String>
+        + 'static,
     ) -> Self {
         Self {
             recorder: Box::new(recorder),

@@ -23,8 +23,7 @@ fn perlin_noise(p: vec2<f32>) -> f32 {\n\
 }\n";
 
 /// Rotate a UV coordinate around a center by `angle` radians.
-const ROTATE_UV: &str =
-    "fn sg_rotate_uv(uv: vec2<f32>, center: vec2<f32>, angle: f32) -> vec2<f32> {\n\
+const ROTATE_UV: &str = "fn sg_rotate_uv(uv: vec2<f32>, center: vec2<f32>, angle: f32) -> vec2<f32> {\n\
     \x20   let s = sin(angle);\n\
     \x20   let c = cos(angle);\n\
     \x20   let p = uv - center;\n\

@@ -4,7 +4,7 @@ use xxhash_rust::xxh3::xxh3_64;
 
 use crate::loader::ApiModel;
 use crate::schema::TypeKind;
-use crate::type_size::{field_alignment, field_size, FieldSize};
+use crate::type_size::{FieldSize, field_alignment, field_size};
 
 /// Compute an xxh3_64 layout hash for a component based on its field names,
 /// types, and byte offsets. The hash captures the full memory layout so that

@@ -15,14 +15,14 @@
 //! * Empty / zero-volume dirty AABB -- returns the existing mesh unchanged.
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
-use acacia_navigation_core::bake::{
-    rebake_region, Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-};
-use acacia_navigation_core::query::NavMeshQuery3D;
-use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation_core::AgentType;
 use acacia_navigation_core::NavMeshPolygon;
 use acacia_navigation_core::ObstacleShape3D;
+use acacia_navigation_core::bake::{
+    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D, rebake_region,
+};
+use acacia_navigation_core::query::NavMeshQuery3D;
+use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
 use glam::{Quat, Vec3};
 use std::sync::Arc;
 

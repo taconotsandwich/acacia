@@ -6,8 +6,8 @@
 use std::path::Path;
 
 use acacia_vfx::{
-    decode_effect, validate_effect_for, ParticleBackend, ParticleDimension, ValidationTarget,
-    CURRENT_SCHEMA,
+    CURRENT_SCHEMA, ParticleBackend, ParticleDimension, ValidationTarget, decode_effect,
+    validate_effect_for,
 };
 
 fn target(name: &str) -> ValidationTarget {

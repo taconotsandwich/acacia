@@ -1,7 +1,7 @@
 use super::{
+    ListenerState,
     hrtf::{self, HrtfSpatializer, Spatializer},
     occlusion::OcclusionFilter,
-    ListenerState,
 };
 use crate::{SpatialParams, VoiceId};
 use glam::Vec3;

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_scripting_core::{ffi::world_ptr::enter_world_ptr, CallbackMask, ScriptTypeId};
+use acacia_scripting_core::{CallbackMask, ScriptTypeId, ffi::world_ptr::enter_world_ptr};
 
 #[test]
 fn rpc_registration_rejects_invalid_flags_without_entering_the_world() {

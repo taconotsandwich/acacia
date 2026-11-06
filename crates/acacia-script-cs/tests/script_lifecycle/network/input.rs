@@ -9,7 +9,7 @@ use acacia_net::replication::{
 };
 use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
-use acacia_script_rs::{script, NativeScriptRegistry, ScriptCtx};
+use acacia_script_rs::{NativeScriptRegistry, ScriptCtx, script};
 use std::sync::Arc;
 use std::time::Duration;
 

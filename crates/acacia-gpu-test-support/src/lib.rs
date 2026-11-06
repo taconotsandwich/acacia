@@ -3,10 +3,11 @@ use std::sync::{Mutex, Once, OnceLock};
 use acacia_gpu::{GpuDevice, GpuError};
 
 pub use acacia_gpu::test_helpers::{
-    classify_probe, gpu_requirement, gpu_test_adapter_policy, gpu_test_graphics_config,
-    parse_gpu_requirement, parse_gpu_test_adapter, validate_gpu_test_adapter, GpuFacts,
-    GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass, GpuRequirement,
-    GpuRequirementParseError, GpuTestAdapterParseError, GPU_TEST_ADAPTER_ENV, REQUIRE_GPU_ENV,
+    GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure,
+    GpuProbeFailureClass, GpuRequirement, GpuRequirementParseError, GpuTestAdapterParseError,
+    REQUIRE_GPU_ENV, classify_probe, gpu_requirement, gpu_test_adapter_policy,
+    gpu_test_graphics_config, parse_gpu_requirement, parse_gpu_test_adapter,
+    validate_gpu_test_adapter,
 };
 
 struct AvailableGpu {

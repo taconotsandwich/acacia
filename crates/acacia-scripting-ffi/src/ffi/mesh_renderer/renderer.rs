@@ -1,5 +1,5 @@
 use super::common::{
-    ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer, FfiMeshRenderer,
+    FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer,
 };
 use acacia_render3d::MeshRenderer3D;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiMeshRenderer`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_renderer_get(
     entity: FfiEntity,
     out: *mut FfiMeshRenderer,
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiMeshRenderer`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_renderer_set(
     entity: FfiEntity,
     data: *const FfiMeshRenderer,
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
 /// This mutates the shared material asset immediately rather than the renderer
 /// component. Scripts that need per-entity color should assign a distinct
 /// material before changing color.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_renderer_set_color(
     entity: FfiEntity,
     r: f32,

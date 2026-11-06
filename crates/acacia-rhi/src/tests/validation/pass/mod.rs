@@ -11,8 +11,8 @@ use crate::{
 };
 
 use super::{
-    test_support::TestResolver, validate_render_pass_attachments, ResolvedTextureView,
-    TextureSubresourceRange,
+    ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver,
+    validate_render_pass_attachments,
 };
 
 fn capabilities() -> GraphicsCapabilities {
@@ -202,9 +202,11 @@ fn dispatch_requires_a_pipeline() {
             commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
         })],
     };
-    assert!(frame
-        .validate(&capabilities(), &TestResolver::new())
-        .is_err());
+    assert!(
+        frame
+            .validate(&capabilities(), &TestResolver::new())
+            .is_err()
+    );
 }
 
 #[test]

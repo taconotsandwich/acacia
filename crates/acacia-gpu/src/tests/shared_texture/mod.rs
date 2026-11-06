@@ -6,7 +6,7 @@ use crate::api::{
     TextureUsages, TextureViewDescriptor,
 };
 use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
-use crate::{read_texture_rgba8, GpuDevice, GpuError};
+use crate::{GpuDevice, GpuError, read_texture_rgba8};
 
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 32;

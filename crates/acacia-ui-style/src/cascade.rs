@@ -2,14 +2,14 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 mod structure;
-pub use structure::{structural_matches, StructuralMatches};
+pub use structure::{StructuralMatches, structural_matches};
 
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomDependencies, CustomProperties};
-use crate::media::container::QueryContainers;
 use crate::media::MediaEnvironment;
+use crate::media::container::QueryContainers;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;

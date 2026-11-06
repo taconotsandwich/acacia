@@ -17,12 +17,14 @@ fn unsupported_backend_defaults_never_reach_native_setters() {
 
 #[test]
 fn explicit_unsupported_requests_fail_before_native_calls() {
-    assert!(apply(
-        PointerCapabilities::default(),
-        PointerOperation::Grab(CursorLockMode::Locked),
-        || panic!("unsupported setter called")
-    )
-    .is_err());
+    assert!(
+        apply(
+            PointerCapabilities::default(),
+            PointerOperation::Grab(CursorLockMode::Locked),
+            || panic!("unsupported setter called")
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -37,12 +39,14 @@ fn supported_native_failures_are_not_treated_as_success() {
         || Err(winit::error::ExternalError::Ignored),
     );
     assert!(result.is_err());
-    assert!(apply(
-        capabilities,
-        PointerOperation::Grab(CursorLockMode::Locked),
-        || Ok(())
-    )
-    .is_ok());
+    assert!(
+        apply(
+            capabilities,
+            PointerOperation::Grab(CursorLockMode::Locked),
+            || Ok(())
+        )
+        .is_ok()
+    );
 }
 
 #[test]

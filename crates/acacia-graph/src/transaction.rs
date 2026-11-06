@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::apply_command;
 use crate::{
-    validate_core_result, GraphChangeSet, GraphCommand, GraphCommandError, GraphCommandOutcome,
-    GraphDocument, GraphValidationError, TransactionId,
+    GraphChangeSet, GraphCommand, GraphCommandError, GraphCommandOutcome, GraphDocument,
+    GraphValidationError, TransactionId, validate_core_result,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

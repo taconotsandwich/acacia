@@ -200,9 +200,11 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     )
     .unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
-    assert!(error
-        .to_string()
-        .contains("does not match its authoritative layout"));
+    assert!(
+        error
+            .to_string()
+            .contains("does not match its authoritative layout")
+    );
 }
 
 #[cfg(feature = "scripting")]
@@ -258,9 +260,11 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     )
     .unwrap_err();
     assert!(matches!(error, NodeError::ScriptStorage { .. }));
-    assert!(error
-        .to_string()
-        .contains("fixed field \"Target\" could not be encoded"));
+    assert!(
+        error
+            .to_string()
+            .contains("fixed field \"Target\" could not be encoded")
+    );
 }
 
 #[cfg(feature = "scripting")]

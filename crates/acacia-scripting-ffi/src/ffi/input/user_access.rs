@@ -1,7 +1,7 @@
-use acacia_input::{users::UserState, InputResource, InputUser};
+use acacia_input::{InputResource, InputUser, users::UserState};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::StatusCode;
 
 fn user_handle(input: &InputResource, index: i32) -> Result<InputUser, StatusCode> {
     u32::try_from(index)

@@ -16,7 +16,7 @@ use acacia_gpu::{
 };
 use acacia_shader::{ShaderLibrary, VariantKey};
 use glam::{Mat4, Vec3, Vec4};
-use scene::{Samples, CASES};
+use scene::{CASES, Samples};
 use std::collections::BTreeSet;
 
 struct Kernel {
@@ -371,10 +371,14 @@ fn check(gpu: &GpuDevice) {
             println!("SSR actual kernel completed: {case:?}, HiZ={hierarchical}, rgba={actual:?}");
             assert!(actual.is_finite());
             if let Some(expected) = samples.expected {
-                assert!((actual.truncate() - expected).abs().max_element() < 0.02,
-                    "{case:?}, HiZ={hierarchical}: actual incoming source radiance must match independently visible first surface");
-                assert!(actual.w > 0.2 && actual.w < 0.95,
-                    "a real resolved hit must carry fractional confidence: {case:?}, HiZ={hierarchical}");
+                assert!(
+                    (actual.truncate() - expected).abs().max_element() < 0.02,
+                    "{case:?}, HiZ={hierarchical}: actual incoming source radiance must match independently visible first surface"
+                );
+                assert!(
+                    actual.w > 0.2 && actual.w < 0.95,
+                    "a real resolved hit must carry fractional confidence: {case:?}, HiZ={hierarchical}"
+                );
             } else {
                 assert_eq!(
                     actual,

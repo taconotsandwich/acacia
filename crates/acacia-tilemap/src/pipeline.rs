@@ -25,7 +25,7 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render2d::{RenderPassTarget2D, SpriteTargetSpace, SPRITE_NORMAL_FORMAT};
+use acacia_render2d::{RenderPassTarget2D, SPRITE_NORMAL_FORMAT, SpriteTargetSpace};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 /// Compile the tilemap WGSL shader for the pass `target`.

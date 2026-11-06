@@ -11,9 +11,9 @@
 use super::helpers::write_str_to_buffer;
 use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::StatusCode;
 
 /// One open text session.
 struct TextSession {
@@ -111,7 +111,7 @@ fn settle(world: &mut World) {
 /// handle, or zero with the last error set. `has_area` is 1 when `x`, `y`,
 /// `width` and `height` give where it composes, in the primary window's
 /// physical pixels, and 0 to let the platform place its candidates.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_begin(
     generation: u64,
     x: f32,
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_input_text_session_begin(
 
 /// Moves where the text session `handle` composes; `has_area` as for
 /// [`acacia_input_text_session_begin`].
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_set_candidate_area(
     handle: u64,
     x: f32,
@@ -182,7 +182,7 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
 }
 
 /// Ends the text session `handle`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
     with_sessions(|sessions| {
         let before = sessions.open.len();
@@ -197,7 +197,7 @@ pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
 }
 
 /// Ends every text session the script session `generation` opened.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
     with_sessions(|sessions| {
         sessions
@@ -216,7 +216,7 @@ pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode 
 /// # Safety
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be
 /// null; `out_selection` must point to two writable `i32`s, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_text_composition(
     out_ptr: *mut u8,
     out_capacity: i32,

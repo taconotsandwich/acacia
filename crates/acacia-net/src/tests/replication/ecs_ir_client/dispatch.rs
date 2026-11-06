@@ -8,10 +8,12 @@ fn dispatch_scope_brackets_the_entire_world_commit() {
     fn scope(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
         let peer = ConnectionId(7);
         let network_id = NetworkEntityId::new(9).unwrap();
-        assert!(world
-            .resource::<NetworkEntityMappings>()
-            .resolve(peer, network_id)
-            .is_none());
+        assert!(
+            world
+                .resource::<NetworkEntityMappings>()
+                .resolve(peer, network_id)
+                .is_none()
+        );
         SCOPE_ENTERED.with(|entered| {
             assert!(!entered.replace(true));
         });
@@ -68,11 +70,13 @@ fn client_state_is_published_before_dispatch_scope_flushes() {
     assert!(fixture.client.known_peers.contains(&fixture.peer));
     assert_eq!(fixture.client.owned_script_count, 1);
     assert_eq!(fixture.client.script_ownership[&fixture.peer].len(), 1);
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some()
+    );
 }
 
 #[test]
@@ -106,11 +110,13 @@ fn dispatch_scope_cannot_downgrade_a_transaction_panic_to_recoverable_error() {
         fixture.client.last_applied(fixture.peer),
         Some(NonZeroU64::MIN)
     );
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some()
+    );
 }
 
 #[test]
@@ -130,11 +136,13 @@ fn active_managed_dispatch_rejects_client_mutations_before_state_changes() {
     ));
     assert!(fixture.client.schema.is_none());
     assert!(fixture.client.last_applied.is_empty());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
 
     fixture
         .world
@@ -254,11 +262,13 @@ fn managed_dispatch_without_scope_rejects_before_state_changes() {
     assert!(fixture.client.reference_mappings.is_empty());
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
 }
 
 #[test]
@@ -277,11 +287,13 @@ fn callback_free_dispatcher_without_scope_keeps_headless_apply_enabled() {
         fixture.client.last_applied(fixture.peer),
         Some(NonZeroU64::MIN)
     );
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some()
+    );
 }
 
 #[test]
@@ -413,11 +425,13 @@ fn rejected_dispatch_scope_leaves_world_and_client_state_unchanged() {
             .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch,),
         Err(EcsIrClientApplyError::DispatchScopeRejected)
     ));
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_none()
+    );
     assert_eq!(fixture.client.last_applied(fixture.peer), None);
     assert!(fixture.client.reference_mappings.is_empty());
     assert!(fixture.client.schema.is_none());

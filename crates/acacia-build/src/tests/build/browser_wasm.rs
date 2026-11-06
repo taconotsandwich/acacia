@@ -98,7 +98,8 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
         error.to_string(),
         format!(
             "browser-wasm publish did not produce exactly one relinked dotnet.native.wasm for Debug; found 2:\n  {}\n  {}",
-            candidates[0].display(), candidates[1].display(),
+            candidates[0].display(),
+            candidates[1].display(),
         )
     );
     assert!(std::fs::read_dir(output).unwrap().next().is_none());

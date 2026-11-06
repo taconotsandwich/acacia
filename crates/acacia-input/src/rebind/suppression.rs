@@ -1,5 +1,5 @@
-use crate::hash::{HashMap, HashSet};
 use crate::DeviceId;
+use crate::hash::{HashMap, HashSet};
 
 #[derive(Default)]
 pub(crate) struct RebindSuppression {

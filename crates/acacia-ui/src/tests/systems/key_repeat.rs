@@ -2,7 +2,7 @@
 //! again with no release between, and each repeat acts as one more press of
 //! it, whether it lands in the frame the key went down in or a later one.
 
-use super::key_order::{one_frame, typing, Report};
+use super::key_order::{Report, one_frame, typing};
 use super::*;
 
 /// `key` going down `times` times with no release between: a press, then a

@@ -7,9 +7,9 @@
 //!   has its own unit test for the formula. Here we only test the
 //!   ECS-side propagation/associativity properties.)
 
+use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-use acacia_ecs::World;
 use glam::{Affine2, Vec2};
 use proptest::prelude::*;
 use smallvec::SmallVec;

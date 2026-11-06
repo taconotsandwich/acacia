@@ -85,7 +85,7 @@ fn change_tags(world: &mut World, entity: acacia_core::Entity, changes: Tags, op
 /// Replace, add, or remove registered tags. Names are separated by newlines.
 /// # Safety
 /// The UTF-8 input must be readable for `len` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_change(
     entity: FfiEntity,
     ptr: *const u8,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
 /// Read canonical tag names separated by newlines. i32::MIN indicates an error.
 /// # Safety
 /// `out` must be writable for `capacity` bytes, or null for a sizing request.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_get(
     entity: FfiEntity,
     out: *mut u8,
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn acacia_node_tags_get(
 /// Evaluate an explicit exact/descendant Any/All/None query; -1 indicates an error.
 /// # Safety
 /// The UTF-8 input must be readable for `len` bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_match(
     entity: FfiEntity,
     ptr: *const u8,
@@ -251,7 +251,7 @@ fn scan(
 /// Search nodes with an explicit tag query and activity policy; -1 indicates an error.
 /// # Safety
 /// Input and output pointers must cover their lengths; null output counts matches only.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags(
     ptr: *const u8,
     len: i32,
@@ -296,7 +296,7 @@ pub unsafe extern "C" fn acacia_node_find_tags(
 /// Evaluate several tag queries in one node scan, using fixed-stride output slots.
 /// # Safety
 /// Input spans must be readable, counts writable for `count`, and output writable for `count * stride`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags_batch(
     bytes: *const u8,
     len: i32,

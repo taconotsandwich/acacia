@@ -5,11 +5,11 @@ use acacia_animation2d::{PlaybackDirection, StoredAnimationClip2D};
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::compression::{
-    bake_atex_texture, target_texture_format, AtexBakeOptions, InputColorSpace,
+    AtexBakeOptions, InputColorSpace, bake_atex_texture, target_texture_format,
 };
 use acacia_import_support::sprite_emit::{
-    emit_sprite_outputs, encode_stored, map_color_space, map_filter, map_wrap, sprite_fragment,
-    StoredSpriteCommon,
+    StoredSpriteCommon, emit_sprite_outputs, encode_stored, map_color_space, map_filter, map_wrap,
+    sprite_fragment,
 };
 use acacia_import_support::sprite_settings::TextureColorSpace;
 use acacia_import_support::sprite_slicing::SpriteEmission;
@@ -18,14 +18,14 @@ use glam::Vec2;
 
 use super::derived_asset_id;
 use crate::composite::CompositedFrame;
-use crate::emit::packing::{render_page, PackedPage, SpriteItem};
+use crate::emit::packing::{PackedPage, SpriteItem, render_page};
 use crate::{AsepriteDocument, AsepriteError, AsepriteImportSettings, TagDirection};
 
 mod tilemaps;
 
 use tilemaps::{
-    emit_tilemap_animations, emit_tilemaps, emit_tilesets, plan_native_tilesets,
-    EmittedTilemapFrame,
+    EmittedTilemapFrame, emit_tilemap_animations, emit_tilemaps, emit_tilesets,
+    plan_native_tilesets,
 };
 
 pub(super) struct EmittedAssets {

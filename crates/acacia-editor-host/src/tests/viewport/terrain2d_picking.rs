@@ -1,7 +1,7 @@
 use acacia_render2d::{Rect2, Sprite};
 use acacia_terrain::terrain2d::{
-    rebuild_terrain2d_mesh_system, ShapeAngleRange, ShapeFill, ShapeMeshCache, ShapePoint,
-    ShapeProfile, Terrain2D,
+    ShapeAngleRange, ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D,
+    rebuild_terrain2d_mesh_system,
 };
 
 use super::*;

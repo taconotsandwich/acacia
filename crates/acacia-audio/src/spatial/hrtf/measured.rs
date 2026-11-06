@@ -1,6 +1,6 @@
 use super::{
-    dataset::{direction, HrtfDataset},
     HrtfSpatializer,
+    dataset::{HrtfDataset, direction},
 };
 use glam::Vec3;
 use std::sync::Arc;

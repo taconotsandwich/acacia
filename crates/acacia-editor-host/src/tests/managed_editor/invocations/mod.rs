@@ -109,16 +109,20 @@ fn runtime_window_ownership_preserves_other_providers_and_rejects_conflicts_atom
     assert_eq!(routes.window("managed"), Ok(ExtensionProvider::CoreClr));
     assert_eq!(routes.window("rust"), Ok(ExtensionProvider::Rust));
     let before = routes.clone();
-    assert!(routes
-        .register_windows(&[window("new"), window("rust")], ExtensionProvider::CoreClr)
-        .is_err());
+    assert!(
+        routes
+            .register_windows(&[window("new"), window("rust")], ExtensionProvider::CoreClr)
+            .is_err()
+    );
     assert_eq!(routes, before);
-    assert!(routes
-        .register_windows(
-            &[window("another"), window("managed")],
-            ExtensionProvider::Rust
-        )
-        .is_err());
+    assert!(
+        routes
+            .register_windows(
+                &[window("another"), window("managed")],
+                ExtensionProvider::Rust
+            )
+            .is_err()
+    );
     assert_eq!(routes, before);
 }
 
@@ -192,13 +196,15 @@ fn duplicate_settings_paths_keep_the_first_in_one_provider_and_reject_cross_prov
         let mut duplicated = document();
         duplicated.settings_pages.push(page());
         let mut loaded = LoadedEditorDeclarations::from_provider(duplicated, first);
-        assert!(loaded
-            .append(
-                LoadedEditorDeclarations::from_provider(document(), second),
-                "first",
-                "second"
-            )
-            .is_err());
+        assert!(
+            loaded
+                .append(
+                    LoadedEditorDeclarations::from_provider(document(), second),
+                    "first",
+                    "second"
+                )
+                .is_err()
+        );
         assert_eq!(
             loaded.invocations.settings_page("Project/Shared"),
             Ok(first)

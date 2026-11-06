@@ -145,8 +145,10 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         let before = tilemap.revision();
         change(&mut tilemap);
         assert!(tilemap.revision() > before);
-        assert!(chunk_revisions(&tilemap)
-            .iter()
-            .all(|&r| r == tilemap.revision()));
+        assert!(
+            chunk_revisions(&tilemap)
+                .iter()
+                .all(|&r| r == tilemap.revision())
+        );
     }
 }

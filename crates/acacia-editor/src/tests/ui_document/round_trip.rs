@@ -10,10 +10,10 @@
 //! the editor does and take it again.
 
 use acacia_ui_api::UiAuthoringEntryKind;
-use acacia_ui_compiler::{compile_ui_document, CompiledBindingKind, CompiledUiDocument};
+use acacia_ui_compiler::{CompiledBindingKind, CompiledUiDocument, compile_ui_document};
 
 use crate::ui_document::authoring_manifest;
-use crate::ui_document::html_spans::{delete_element, insert_element, set_text, InsertPosition};
+use crate::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
 
 /// What the import calls this document: a project path, because an import
 /// names the file it read.

@@ -1,6 +1,6 @@
 use super::*;
 use crate::managed_editor::{
-    read_rust_window_state, write_rust_window_state, EditorWindowStateLocation,
+    EditorWindowStateLocation, read_rust_window_state, write_rust_window_state,
 };
 
 #[derive(Default)]

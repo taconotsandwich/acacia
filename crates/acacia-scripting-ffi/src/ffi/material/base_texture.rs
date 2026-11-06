@@ -3,7 +3,7 @@ use super::*;
 /// # Safety
 ///
 /// `out_x` and `out_y` must be valid writable pointers. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_tiling(
     id_lo: u64,
     id_hi: u64,
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_material_get_tiling(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_tiling(
     id_lo: u64,
     id_hi: u64,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_material_set_tiling(
 /// # Safety
 ///
 /// `out_x` and `out_y` must be valid writable pointers. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_offset(
     id_lo: u64,
     id_hi: u64,
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_material_get_offset(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_offset(
     id_lo: u64,
     id_hi: u64,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_material_set_offset(
 /// # Safety
 ///
 /// `out_handle` must be a valid writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_get_base_runtime_texture(
     id_lo: u64,
     id_hi: u64,
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_material_get_base_runtime_texture(
 /// # Safety
 ///
 /// World pointer must be set. Passing zero clears the runtime texture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_set_base_runtime_texture(
     id_lo: u64,
     id_hi: u64,

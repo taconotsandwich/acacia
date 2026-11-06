@@ -32,7 +32,7 @@ use acacia_gpu::{
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
-use crate::allocator::{is_multisampled_motion, sample_resolve, SampleResolve};
+use crate::allocator::{SampleResolve, is_multisampled_motion, sample_resolve};
 use crate::graph::RenderGraph;
 use crate::motion::MOTION;
 use crate::pass::PassId;

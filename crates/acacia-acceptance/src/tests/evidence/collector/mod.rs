@@ -5,9 +5,9 @@ use cucumber::{
 
 use super::handle_scenario;
 use crate::{
-    evidence::tests::{accumulator, completion, metadata, tags_for},
     AcceptanceWorld, CapabilityExecutionDecision, ScenarioFailureView, ScenarioStepErrorKind,
     ScenarioStepPhase, ScenarioTeardownReport,
+    evidence::tests::{accumulator, completion, metadata, tags_for},
 };
 
 #[test]

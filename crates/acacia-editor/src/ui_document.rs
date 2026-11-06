@@ -8,7 +8,7 @@
 //! still compiles against the assembled authoring manifest, so an edit can
 //! never leave a document the project cannot import.
 
-pub use acacia_ui_compiler::{UiSourceDocument, LOCAL_ID_ATTRIBUTE};
+pub use acacia_ui_compiler::{LOCAL_ID_ATTRIBUTE, UiSourceDocument};
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,20 +40,20 @@ mod templates;
 pub use authoring::{authoring_manifest, check, describe, ui_source};
 pub use authoring_ids::add_missing_authoring_ids;
 pub use controls::{
-    ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
     UiAuthoringControl, UiControlSubject, UiElementControl, UiPackageElementControl, UiSlotControl,
+    ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
 };
 pub use outline::outline_rows;
 pub use style::{
-    css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
-    insert_embedded_style_block, resolve_element_style_properties, set_inline_style_property,
-    set_stylesheet_property, stylesheet_rules, ui_style_facts, UiEmbeddedStyleBlock,
-    UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
-    UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
+    UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition,
+    UiStyleConditionKind, UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration,
+    UiStylesheetRule, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field,
+    embedded_style_blocks, insert_embedded_style_block, resolve_element_style_properties,
+    set_inline_style_property, set_stylesheet_property, stylesheet_rules, ui_style_facts,
 };
 pub use templates::{
-    insert_ui_element_template, insert_ui_element_template_with_registry,
-    UiElementTemplateDescriptor, UiElementTemplateRegistry,
+    UiElementTemplateDescriptor, UiElementTemplateRegistry, insert_ui_element_template,
+    insert_ui_element_template_with_registry,
 };
 
 #[derive(Debug, thiserror::Error)]

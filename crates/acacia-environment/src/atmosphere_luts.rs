@@ -10,8 +10,8 @@ mod gpu;
 mod sky;
 mod sky_view;
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Resource, World};
@@ -25,14 +25,14 @@ use acacia_render3d::{
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::{Atmosphere, AtmosphereMedium};
-pub(crate) use gpu::LutGpu;
 use gpu::LUT_FORMAT;
+pub(crate) use gpu::LutGpu;
 pub(crate) use gpu::SKY_VIEW_SIZE;
 #[cfg(test)]
 pub(crate) use gpu::{MULTISCATTERING_SIZE, TRANSMITTANCE_SIZE};
 use sky::SkyGpu;
 pub(crate) use sky_view::GpuSkyView;
-pub(crate) use sky_view::{atmosphere_light_slots, atmosphere_lights, GpuSkyLight};
+pub(crate) use sky_view::{GpuSkyLight, atmosphere_light_slots, atmosphere_lights};
 
 /// The frame graph's names for the tables.
 pub(crate) const TRANSMITTANCE_LUT: &str = "atmosphere_transmittance_lut";

@@ -9,8 +9,8 @@ use std::{
 use super::*;
 use crate::executable_artifact::lock_test_environment;
 use crate::{
-    contract::runner_capability, CapabilityPreflightOutcome, GherkinScenarioId,
-    ProcessContainmentGuarantee, ScenarioCapability, ScenarioExecutionId,
+    CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee, ScenarioCapability,
+    ScenarioExecutionId, contract::runner_capability,
 };
 
 static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
@@ -79,8 +79,10 @@ impl EnvironmentGuard {
         let import_worker_name = ExecutableRole::ImportWorker.environment_variable();
         let previous_cli = std::env::var_os(cli_name);
         let previous_import_worker = std::env::var_os(import_worker_name);
-        std::env::set_var(cli_name, executable);
-        std::env::set_var(import_worker_name, import_worker);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(cli_name, executable) };
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var(import_worker_name, import_worker) };
         Self {
             previous_cli,
             previous_import_worker,
@@ -92,15 +94,19 @@ impl Drop for EnvironmentGuard {
     fn drop(&mut self) {
         let cli_name = ExecutableRole::AcaciaCli.environment_variable();
         if let Some(previous) = &self.previous_cli {
-            std::env::set_var(cli_name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(cli_name, previous) };
         } else {
-            std::env::remove_var(cli_name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(cli_name) };
         }
         let import_worker_name = ExecutableRole::ImportWorker.environment_variable();
         if let Some(previous) = &self.previous_import_worker {
-            std::env::set_var(import_worker_name, previous);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var(import_worker_name, previous) };
         } else {
-            std::env::remove_var(import_worker_name);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::remove_var(import_worker_name) };
         }
     }
 }
@@ -208,10 +214,12 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
     .unwrap();
     contained.validate_executable().unwrap();
     observed.set(None);
-    assert!(contained
-        .validate_executable()
-        .unwrap_err()
-        .contains("guarantee drifted"));
+    assert!(
+        contained
+            .validate_executable()
+            .unwrap_err()
+            .contains("guarantee drifted")
+    );
     observed.set(Some(ProcessContainmentGuarantee::CompleteDescendantTree));
     let close = contained_resources.close_all();
     assert!(close.failures.is_empty(), "{:?}", close.failures);

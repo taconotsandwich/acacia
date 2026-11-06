@@ -1,7 +1,7 @@
-use super::{validate_mask, vec4_literal, wgsl_f32, EmitCtx, EmittedExpr};
+use super::{EmitCtx, EmittedExpr, validate_mask, vec4_literal, wgsl_f32};
+use crate::graph_compiler::CompileError;
 use crate::graph_compiler::ir::{NodeIR, NodeKind, PortType};
 use crate::graph_compiler::types::unify;
-use crate::graph_compiler::CompileError;
 
 use PortType::*;
 
@@ -392,7 +392,7 @@ impl<'g> EmitCtx<'g> {
                         return Err(CompileError::Unsupported {
                             id,
                             kind: "ColorSpaceConversion",
-                        })
+                        });
                     }
                 };
                 self.helpers.insert(func);

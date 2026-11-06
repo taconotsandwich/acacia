@@ -87,7 +87,9 @@ fn authored_material_loaders_reject_unbuilt_payloads() {
         samplers: Vec::new(),
         passes: Vec::new(),
     };
-    assert!(MaterialShaderLoader
-        .load(&bake_asset(shader), &mut ctx)
-        .is_err());
+    assert!(
+        MaterialShaderLoader
+            .load(&bake_asset(shader), &mut ctx)
+            .is_err()
+    );
 }

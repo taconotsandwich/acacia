@@ -5,11 +5,10 @@ use acacia_gpu::api::{
     RenderPassColorAttachment, RenderPassDescriptor,
 };
 use acacia_gpu::{
-    read_texture_rgba8,
-    test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
     BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice, GpuError, LoadOp,
     MemoryIntent, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
-    TexturePool, TextureStore, TextureUsages,
+    TexturePool, TextureStore, TextureUsages, read_texture_rgba8,
+    test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
 };
 
 fn texture_descriptor(
@@ -274,11 +273,13 @@ fn offscreen_clear_roundtrips_through_acacia_commands() {
         WIDTH,
         HEIGHT,
     ));
-    assert!(pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .all(|pixel| *pixel == [255, 0, 0, 255]));
+    assert!(
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| *pixel == [255, 0, 0, 255])
+    );
 }
 
 #[test]

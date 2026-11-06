@@ -23,7 +23,7 @@ use acacia_editor_host::route_samples::{comparable_line, host_bound_specs, reque
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_protocol::routes::ROUTE_GROUPS;
 
-use crate::editor::{component_manifest_for_project, session_with_manifest, SessionDriver};
+use crate::editor::{SessionDriver, component_manifest_for_project, session_with_manifest};
 
 /// The floor the table has to clear for this differential to mean anything.
 /// A change that empties the sample table has to fail here rather than pass

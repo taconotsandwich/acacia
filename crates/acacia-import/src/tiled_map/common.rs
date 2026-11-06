@@ -13,7 +13,7 @@ pub(super) fn required_v1_json_version(value: &Value) -> Result<String, TiledPar
             return Err(TiledParseError::InvalidValue {
                 field: "map.version".to_string(),
                 value: other.to_string(),
-            })
+            });
         }
         None => return Err(TiledParseError::MissingField("map.version".to_string())),
     };
@@ -115,7 +115,7 @@ pub(super) fn decode_base64_tile_data(
         other => {
             return Err(TiledParseError::Unsupported(format!(
                 "compression: {other}"
-            )))
+            )));
         }
     };
 

@@ -7,21 +7,21 @@ use std::{
 };
 
 use super::{
-    prepare_command_environment, set_controlled_command_path, InstalledAdapterReport,
-    InstalledClockControl, InstalledRandomnessControl, ScenarioAdapterResources,
+    InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
+    ScenarioAdapterResources, prepare_command_environment, set_controlled_command_path,
 };
 use crate::{
+    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, GPU_CAPABILITY_ENV,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability,
     bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
-        reviewed_gpu::{
-            read_strict_result, GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase,
-            GPU_CAPABILITY_ENV_VALUE, RESULT_FILE, WORKER_CASE_ENV, WORKER_RESULT_ENV,
-        },
         ScenarioScope,
+        reviewed_gpu::{
+            GPU_CAPABILITY_ENV_VALUE, GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase,
+            RESULT_FILE, WORKER_CASE_ENV, WORKER_RESULT_ENV, read_strict_result,
+        },
     },
-    CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
-    ScenarioAdapter, ScenarioCapability, GPU_CAPABILITY_ENV,
 };
 
 const RESOURCE_NAME: &str = "gpu-readback";

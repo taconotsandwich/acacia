@@ -2,16 +2,16 @@ use super::*;
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_ui::{
-    presentation_collection, presentation_element_rect, presentation_text, CanvasScaleMode,
-    CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, RenderMode, UICanvas,
-    UiCollectionId, UiDocumentStore, UiPlugin, UiSelectionKey,
+    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader,
+    RenderMode, UICanvas, UiCollectionId, UiDocumentStore, UiPlugin, UiSelectionKey,
+    presentation_collection, presentation_element_rect, presentation_text,
 };
 use acacia_window::{
-    WindowCommands, WindowId, WindowInputFrames, WindowState, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows,
 };
 
 const SECONDARY: WindowId = WindowId(27);
@@ -221,11 +221,12 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         assert!(app.world.despawn(canvas));
     }
     app.update();
-    assert!(app
-        .world
-        .resource::<acacia_ui::script::UiPresentationSnapshot>()
-        .documents()
-        .is_empty());
+    assert!(
+        app.world
+            .resource::<acacia_ui::script::UiPresentationSnapshot>()
+            .documents()
+            .is_empty()
+    );
 }
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
@@ -259,8 +260,8 @@ fn click(app: &mut App, canvas: Entity, element: acacia_ui::UiElementId) {
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui::script::{
-        apply_presentation_messages, UiPresentationForward, UiPresentationForwarder,
-        UiPresentationProxy,
+        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy,
+        apply_presentation_messages,
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();

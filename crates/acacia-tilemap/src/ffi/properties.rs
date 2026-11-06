@@ -59,7 +59,7 @@ fn tile_property(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; `out_value` and
 /// `out_found` must be valid, writable `u8` pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
     entity: FfiEntity,
     tile_id: i32,
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; `out_value` must be a
 /// valid, writable `i64` pointer and `out_found` a writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
     entity: FfiEntity,
     tile_id: i32,
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; `out_value` must be a
 /// valid, writable `f64` pointer and `out_found` a writable `u8` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
     entity: FfiEntity,
     tile_id: i32,
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
 /// `key_ptr` must point to `key_len` readable bytes; `out_buf` must point to
 /// at least `buf_len` writable bytes (it may be null only when `buf_len` is
 /// 0); `out_len` and `out_found` must be valid, writable pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
     entity: FfiEntity,
     tile_id: i32,

@@ -14,10 +14,10 @@ use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupCloseReason};
 
 use super::element_of;
+use crate::MountedUiInstance;
 use crate::action_stream::UiActionStream;
 use crate::popup::UiPopupAnchor;
-use crate::systems::popup::{close, open_as, PopupOpening};
-use crate::MountedUiInstance;
+use crate::systems::popup::{PopupOpening, close, open_as};
 
 /// Open the popup `element` names, against `anchor` where one is given.
 ///

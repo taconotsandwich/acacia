@@ -20,12 +20,14 @@ fn a_suspended_producer_cannot_block_the_consumer() {
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
-    assert!(sender
-        .try_send(RuntimeAudioCommand {
-            generation: 1,
-            command: AudioCommand::SetMasterVolume { volume: 0.5 }
-        })
-        .is_err());
+    assert!(
+        sender
+            .try_send(RuntimeAudioCommand {
+                generation: 1,
+                command: AudioCommand::SetMasterVolume { volume: 0.5 }
+            })
+            .is_err()
+    );
     drop(producer);
     sender
         .try_send(RuntimeAudioCommand {

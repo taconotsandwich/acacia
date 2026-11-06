@@ -28,7 +28,7 @@ fn nested_deferred_scopes_exit_independently() {
 
 #[test]
 fn world_bound_scopes_reject_a_different_world() {
-    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
 
     let mut first = setup();
     let mut second = setup();
@@ -46,8 +46,8 @@ fn world_bound_scopes_reject_a_different_world() {
 
 #[test]
 fn rollback_releases_reserved_clone_roots_without_despawn_observers() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     let mut world = setup();
     let source = world.spawn();
@@ -73,7 +73,7 @@ fn rollback_releases_reserved_clone_roots_without_despawn_observers() {
 
 #[test]
 fn apply_unwind_releases_unprocessed_reserved_clone_roots() {
-    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
 
     let mut world = setup();
     let doomed = world.spawn();
@@ -270,8 +270,8 @@ fn flush_skips_dead_entities() {
 
 #[test]
 fn flush_preserves_command_order() {
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use acacia_core::ComponentTypeId;
     use acacia_ecs::world::ComponentHook;

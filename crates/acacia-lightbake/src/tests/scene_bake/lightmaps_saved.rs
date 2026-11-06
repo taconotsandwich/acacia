@@ -1,8 +1,8 @@
 use super::*;
 use acacia_asset::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore,
+    ProjectImportStore, hash_bytes,
 };
 use acacia_core::Asset;
 
@@ -133,13 +133,15 @@ LightmapScale = 2.0
         ),
     )
     .unwrap();
-    assert!(crate::bake_scene_lighting(
-        folder.path(),
-        &path,
-        &profile,
-        &crate::BakeControl::default()
-    )
-    .unwrap()
-    .lightmaps
-    .is_empty());
+    assert!(
+        crate::bake_scene_lighting(
+            folder.path(),
+            &path,
+            &profile,
+            &crate::BakeControl::default()
+        )
+        .unwrap()
+        .lightmaps
+        .is_empty()
+    );
 }

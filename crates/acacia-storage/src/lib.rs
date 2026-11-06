@@ -23,10 +23,10 @@ pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
 };
 pub use field_codec::{
-    decode_fields, encode_fields, FieldType, PersistenceFields, PersistenceValue,
+    FieldType, PersistenceFields, PersistenceValue, decode_fields, encode_fields,
 };
 pub use options::{OptionsDocument, OptionsEntry};
-pub use saves::{SaveDocument, SaveSlotInfo, SAVE_SCHEMA};
+pub use saves::{SAVE_SCHEMA, SaveDocument, SaveSlotInfo};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PersistenceError {

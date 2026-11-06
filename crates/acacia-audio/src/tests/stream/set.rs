@@ -4,7 +4,7 @@ use super::*;
 mod loops;
 use crate::test_allocation::measure_memory_operations;
 use crate::voice::stream::{
-    streaming_voice_with_latency, StreamingReadStatus, StreamingVoiceConsumer,
+    StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,
 };
 
 fn source(frames: usize, rate: u32) -> StreamSource {
@@ -89,9 +89,11 @@ fn refill_preserves_fractional_phase_and_exact_duration_across_chunks() {
             );
         }
         let maximum_step = 4.0 * source_rate as f32 / output_rate as f32 / 4096.0;
-        assert!(output
-            .windows(2)
-            .all(|pair| (pair[1] - pair[0]).abs() < maximum_step));
+        assert!(
+            output
+                .windows(2)
+                .all(|pair| (pair[1] - pair[0]).abs() < maximum_step)
+        );
         drop(source);
         set.pump(0);
         assert!(set.is_empty());

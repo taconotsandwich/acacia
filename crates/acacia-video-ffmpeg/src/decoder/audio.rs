@@ -47,7 +47,7 @@ pub(super) fn validate_audio(
                     "audio",
                     input_index,
                     VideoError::Decode(format!("demux read: {error}")),
-                ))
+                ));
             }
         }
     }

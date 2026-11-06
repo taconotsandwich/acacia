@@ -4,8 +4,8 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 #[cfg(feature = "acacia-rendering")]
 use acacia_image::Texture;
-use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_loader::Text;
+use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::sync::{Mutex, MutexGuard};
 

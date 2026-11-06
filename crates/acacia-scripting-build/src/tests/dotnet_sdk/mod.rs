@@ -6,12 +6,12 @@ use std::io::Write;
 #[cfg(unix)]
 use std::path::{Path, PathBuf};
 
+use super::DotnetSdkError;
 #[cfg(unix)]
 use super::install;
 #[cfg(unix)]
 use super::manifest::ResolvedManifest;
 use super::manifest::{self, Host};
-use super::DotnetSdkError;
 
 const ZERO_SHA512: &str = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
 
@@ -34,9 +34,11 @@ fn embedded_manifest_covers_every_supported_host_with_official_urls() {
         let resolved = manifest::load_embedded(host).unwrap();
         assert_eq!(resolved.host.as_str(), expected);
         assert_eq!(resolved.version, "10.0.403");
-        assert!(resolved
-            .url
-            .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/"));
+        assert!(
+            resolved
+                .url
+                .starts_with("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/")
+        );
         assert_eq!(resolved.sha512.len(), 128);
         assert!(!resolved.allow_loopback_http);
     }

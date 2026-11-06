@@ -1,15 +1,15 @@
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_gpu::handle::Handle;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 /// Set a scalar float parameter by name.
 ///
 /// # Safety
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_float(
     handle: u64,
     name_ptr: *const u8,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 /// # Safety
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_int(
     handle: u64,
     name_ptr: *const u8,
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
 /// # Safety
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_vector(
     handle: u64,
     name_ptr: *const u8,
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 /// # Safety
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
     handle: u64,
     name_ptr: *const u8,
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
 /// # Safety
 ///
 /// `name_ptr` must point to at least `name_len` readable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_texture(
     handle: u64,
     name_ptr: *const u8,

@@ -59,9 +59,11 @@ fn save_then_load_round_trips_the_default_tree() {
 #[test]
 fn load_missing_file_returns_none() {
     let project = TempProject::new("missing");
-    assert!(load(&project.paths(), project.path(), &all_panels(), &[])
-        .unwrap()
-        .is_none());
+    assert!(
+        load(&project.paths(), project.path(), &all_panels(), &[])
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -135,9 +137,9 @@ fn load_rejects_panels_disabled_by_current_packages() {
     let availability = PanelAvailability::for_packages(&packages);
 
     assert!(
-            load(&paths, project.path(), &availability, &[]).is_err(),
-            "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
-        );
+        load(&paths, project.path(), &availability, &[]).is_err(),
+        "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
+    );
 }
 
 #[test]
@@ -197,10 +199,10 @@ fn load_rejects_duplicate_docked_panels() {
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
     write_v1_layout(
-            &path,
-            "floating = [\"world-hierarchy\", \"asset-structure\", \"asset-preview\", \"game-view\", \"inspector\", \"assets\", \"log\", \"debugger\", \"profiler\", \"timeline\", \"animation\", \"tasks\"]\n\
+        &path,
+        "floating = [\"world-hierarchy\", \"asset-structure\", \"asset-preview\", \"game-view\", \"inspector\", \"assets\", \"log\", \"debugger\", \"profiler\", \"timeline\", \"animation\", \"tasks\"]\n\
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
-        );
+    );
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }
 

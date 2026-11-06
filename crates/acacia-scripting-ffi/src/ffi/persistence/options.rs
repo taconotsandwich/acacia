@@ -1,6 +1,6 @@
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_data, write_output};
@@ -9,7 +9,7 @@ use super::{ensure_manager, map_error, read_data, write_output};
 ///
 /// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
 /// point to at least `buf_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_load(
     type_id: u32,
     out_buf: *mut u8,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_options_load(
 ///
 /// `data` must point to `data_len` readable bytes, or be null when `data_len`
 /// is zero.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_save(
     type_id: u32,
     data: *const u8,
@@ -79,7 +79,7 @@ pub unsafe extern "C" fn acacia_options_save(
 /// # Safety
 ///
 /// The world pointer must be set before calling this function.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {

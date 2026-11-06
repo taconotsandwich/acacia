@@ -1,8 +1,8 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_material::bindless::{BindlessTextures, MaterialParams};
-use acacia_render::{feature::RenderFeature, RenderGraph};
-use acacia_render3d::{gpu_cull::GpuCullFeature, InstanceBuffer};
+use acacia_render::{RenderGraph, feature::RenderFeature};
+use acacia_render3d::{InstanceBuffer, gpu_cull::GpuCullFeature};
 use acacia_shader::ShaderVariantCache;
 
 pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {

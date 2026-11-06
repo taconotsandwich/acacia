@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_shader::{
-    content_key, preprocess, validate_composed_wgsl, ComposedVariant, InMemorySourceProvider,
-    ShaderError,
+    ComposedVariant, InMemorySourceProvider, ShaderError, content_key, preprocess,
+    validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
 

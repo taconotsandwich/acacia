@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    no_mangle_exports_in_source, unregistered_domain_ffi_exports, DomainFfiExports, DomainFfiSymbol,
+    DomainFfiExports, DomainFfiSymbol, no_mangle_exports_in_source, unregistered_domain_ffi_exports,
 };
 
-// Stand-ins for a domain crate's exports. Deliberately not `#[no_mangle]`:
+// Stand-ins for a domain crate's exports. Deliberately not `#[unsafe(no_mangle)]`:
 // the table records addresses, and this crate must not grow FFI symbols that
 // no API descriptor covers.
 extern "C" fn sample_domain_first() -> u32 {
@@ -23,20 +23,20 @@ crate::domain_ffi_exports! {
 const FIXTURE_SOURCE: &str = r#"
 //! A domain crate source file.
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fixture_export_first() -> u32 {
     1
 }
 
 /// Doc comment between the attribute and the item.
-#[no_mangle]
+#[unsafe(no_mangle)]
 // A line comment too.
 #[cfg(feature = "acacia-tweening")]
 pub unsafe extern "C" fn fixture_export_second(value: *mut u32) -> u32 {
     0
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static FIXTURE_EXPORT_TABLE: u32 = 7;
 
 pub extern "C" fn fixture_not_exported() -> u32 {
@@ -149,9 +149,11 @@ fn a_crate_scan_reports_nothing_when_the_table_registers_every_export() {
         .map(|name| DomainFfiSymbol::new(String::leak(name.clone()), || 0))
         .collect::<Vec<_>>();
     let complete = DomainFfiExports::new("complete", Vec::leak(symbols));
-    assert!(unregistered_domain_ffi_exports(&sources, &complete)
-        .expect("scripting-core sources are readable")
-        .is_empty());
+    assert!(
+        unregistered_domain_ffi_exports(&sources, &complete)
+            .expect("scripting-core sources are readable")
+            .is_empty()
+    );
 }
 
 #[test]

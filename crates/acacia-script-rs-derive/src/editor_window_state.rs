@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{parse_quote, ImplItem, Member};
+use syn::{ImplItem, Member, parse_quote};
 
 pub(crate) fn window_fields(input: &mut syn::ItemImpl, fields: Vec<syn::Ident>) -> syn::Result<()> {
     if input.items.iter().any(|item| matches!(item, ImplItem::Fn(method) if method.sig.ident == "capture_fields" || method.sig.ident == "restore_fields")) {
@@ -101,7 +101,7 @@ pub(crate) fn serializable(attr: TokenStream, item: TokenStream) -> TokenStream 
                 return Err(syn::Error::new_spanned(
                     &input,
                     "Unions cannot be editor window state",
-                ))
+                ));
             }
         };
         if matches!(input.data, syn::Data::Struct(_)) {

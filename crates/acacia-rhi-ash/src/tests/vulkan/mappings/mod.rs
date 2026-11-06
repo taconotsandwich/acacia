@@ -43,12 +43,14 @@ fn texture_usages_choose_the_attachment_class() {
             | vk::ImageUsageFlags::STORAGE
             | vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT
     );
-    assert!(image_usage(
-        TextureUsages::RENDER_ATTACHMENT,
-        TextureFormat::Rgba8Unorm,
-        true
-    )
-    .contains(vk::ImageUsageFlags::TRANSIENT_ATTACHMENT));
+    assert!(
+        image_usage(
+            TextureUsages::RENDER_ATTACHMENT,
+            TextureFormat::Rgba8Unorm,
+            true
+        )
+        .contains(vk::ImageUsageFlags::TRANSIENT_ATTACHMENT)
+    );
 }
 
 #[test]
@@ -61,12 +63,14 @@ fn view_usage_is_view_capable_and_intersects_parent_with_format_support() {
         image_view_usage(parent, allowed, TextureFormat::Rgba8Unorm),
         vk::ImageUsageFlags::SAMPLED
     );
-    assert!(image_view_usage(
-        TextureUsages::COPY_SRC,
-        TextureUsages::COPY_SRC,
-        TextureFormat::Rgba8Unorm
-    )
-    .is_empty());
+    assert!(
+        image_view_usage(
+            TextureUsages::COPY_SRC,
+            TextureUsages::COPY_SRC,
+            TextureFormat::Rgba8Unorm
+        )
+        .is_empty()
+    );
 }
 
 #[test]

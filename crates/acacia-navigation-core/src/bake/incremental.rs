@@ -56,7 +56,7 @@ use super::mesh::{build_adjacency, build_polygon_mesh, retriangulate_polygons};
 use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
 use super::{
-    contour, detail, region, BakeError, BakeProgress, NavMeshBakeSettings, NavMeshBuilder3D,
+    BakeError, BakeProgress, NavMeshBakeSettings, NavMeshBuilder3D, contour, detail, region,
 };
 use crate::bvh::NavBvh;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};

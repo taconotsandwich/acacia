@@ -87,14 +87,16 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
 
     let outcome = project::BuildOutcome {
         output_dir: std::path::PathBuf::from("/tmp/out"),
-        behaviors: vec![crate::state::ScriptBehaviorEntry::managed(
-            "Game.Player".to_string(),
-            "Player".to_string(),
-            7,
-            0,
-            crate::state::ScriptDimension::General,
-        )
-        .unwrap()],
+        behaviors: vec![
+            crate::state::ScriptBehaviorEntry::managed(
+                "Game.Player".to_string(),
+                "Player".to_string(),
+                7,
+                0,
+                crate::state::ScriptDimension::General,
+            )
+            .unwrap(),
+        ],
         reference_metadata: crate::state::SerializedReferenceEditorMetadata::from_field_map(
             &acacia_scripting_core::field_map::FieldMapResource::new(),
         ),

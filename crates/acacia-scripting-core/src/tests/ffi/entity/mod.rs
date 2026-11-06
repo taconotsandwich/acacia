@@ -36,9 +36,11 @@ fn create_entity_batch_with_world() {
     let status = unsafe { acacia_entity_create_batch(entities.as_mut_ptr(), entities.len()) };
     assert_eq!(status, StatusCode::Ok);
     assert!(entities.iter().all(|&entity| entity != FfiEntity(0)));
-    assert!(entities
-        .iter()
-        .all(|&entity| acacia_entity_is_alive(entity) == FfiBool::TRUE));
+    assert!(
+        entities
+            .iter()
+            .all(|&entity| acacia_entity_is_alive(entity) == FfiBool::TRUE)
+    );
 
     clear_world_ptr();
 }

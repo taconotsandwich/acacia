@@ -30,7 +30,7 @@ internal static class CompilerContext
         string runtime = RuntimeEnvironment.GetRuntimeDirectory();
         IEnumerable<string> framework = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator).Where(path => path.StartsWith(runtime, StringComparison.Ordinal));
-        string[] dependencies = [typeof(Tomlyn.Toml).Assembly.Location, typeof(System.IO.Hashing.XxHash3).Assembly.Location];
+        string[] dependencies = [typeof(Tomlyn.TomlSerializer).Assembly.Location, typeof(System.IO.Hashing.XxHash3).Assembly.Location];
         CSharpCompilation compilation = CSharpCompilation.Create("Acacia.Engine", trees.Append(implicitUsings),
             framework.Concat(dependencies).Distinct().Select(path => MetadataReference.CreateFromFile(path)),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true,

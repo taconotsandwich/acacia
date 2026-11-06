@@ -1,22 +1,23 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{merge_authoring_fragments, UiAuthoringDigest, UiBindingId};
+use acacia_ui_api::{UiAuthoringDigest, UiBindingId, merge_authoring_fragments};
 use acacia_ui_style::{
-    parse_container_condition, parse_inline_style, parse_media_condition, parse_stylesheet,
-    CssProperty, MediaEnvironment, Viewport,
+    CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
+    parse_media_condition, parse_stylesheet,
 };
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use tracing::field::Field;
-use tracing::subscriber::{set_default, DefaultGuard};
+use tracing::subscriber::{DefaultGuard, set_default};
 use tracing::{Event, Subscriber};
-use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
+use tracing_subscriber::layer::{Context, SubscriberExt};
 
+use crate::MountedUiInstance;
 use crate::dom::DomTree;
 use crate::mounted::compiled::{UiBinding, UiBindingSlot, UiTextSlot};
-use crate::MountedUiInstance;
+use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
@@ -25,7 +26,6 @@ use acacia_ui_core::compiled::{
     CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
     CompiledUiDocumentParts,
 };
-use acacia_ui_core::CompiledUiDocumentLoader;
 
 /// The one rule the fixture document carries, as its author wrote it.
 const RULE: &str = ".a { width: 8px; }";
@@ -594,16 +594,12 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     assert_eq!(before.rules(), after.rules());
     crate::systems::replace_canvas_state_document(&mut mounted, &after);
     assert!(mounted.resolve(handle).is_err());
-    assert!(crate::set_presentation_binding(
-        &mut mounted,
-        old,
-        crate::UiBindingValue::Boolean(true)
-    )
-    .is_err());
-    assert!(crate::set_presentation_binding(
-        &mut mounted,
-        new,
-        crate::UiBindingValue::Boolean(false)
-    )
-    .unwrap());
+    assert!(
+        crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(true))
+            .is_err()
+    );
+    assert!(
+        crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::Boolean(false))
+            .unwrap()
+    );
 }

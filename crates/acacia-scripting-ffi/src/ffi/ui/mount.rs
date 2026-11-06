@@ -15,7 +15,7 @@ const UNMOUNTED: FfiUiCanvasMount = FfiUiCanvasMount {
 ///
 /// `out_data` must point to a valid, writable `FfiUiCanvasMount`. Must not be
 /// null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
     entity: FfiEntity,
     out_data: *mut FfiUiCanvasMount,
@@ -60,7 +60,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
 ///
 /// `data` must point to a valid, readable `FfiUiCanvasMount`. Must not be
 /// null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_mount_set(
     entity: FfiEntity,
     data: *const FfiUiCanvasMount,

@@ -12,9 +12,10 @@ use glam::Vec2;
 use crate::components::Collider2D;
 
 use super::types::{
-    decode_vec2_list, defer_collider_2d_kind, encode_vec2_list, pending_collider_2d_kind,
-    FfiCapsuleCollider2D, COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,
+    COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY,
     COLLIDER_2D_TYPE_CAPSULE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON,
+    FfiCapsuleCollider2D, decode_vec2_list, defer_collider_2d_kind, encode_vec2_list,
+    pending_collider_2d_kind,
 };
 
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
@@ -23,7 +24,7 @@ use super::types::{
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiCapsuleCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
     entity: FfiEntity,
     out: *mut FfiCapsuleCollider2D,
@@ -84,7 +85,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiCapsuleCollider2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
     entity: FfiEntity,
     data: *const FfiCapsuleCollider2D,
@@ -155,7 +156,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
 ///
 /// `vertices_ptr` must point to `vertex_count * 2` readable `f32` values.
 /// Must not be null when `vertex_count > 0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
     entity: FfiEntity,
     vertices_ptr: *const f32,
@@ -227,7 +228,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
 /// # Safety
 ///
 /// `out_count` must point to a valid, writable `i32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
     entity: FfiEntity,
     out_count: *mut i32,
@@ -287,7 +288,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
 ///
 /// `out_buf` must point to a writable array of at least `max_vertex_count * 2`
 /// `f32` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
     entity: FfiEntity,
     out_buf: *mut f32,
@@ -345,7 +346,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
 ///
 /// `points_ptr` must point to `point_count * 2` readable `f32` values.
 /// Must not be null when `point_count > 0`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
     entity: FfiEntity,
     points_ptr: *const f32,
@@ -421,7 +422,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
 /// # Safety
 ///
 /// `out_count` must point to a valid, writable `i32`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_get_point_count(
     entity: FfiEntity,
     out_count: *mut i32,
@@ -481,7 +482,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get_point_count(
 ///
 /// `out_buf` must point to a writable array of at least `max_point_count * 2`
 /// `f32` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
     entity: FfiEntity,
     out_buf: *mut f32,

@@ -9,11 +9,11 @@ use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 
-use super::markup::{authored_surface, surface_id};
-use super::presentation::{show, Showing};
-use super::resolve::{load_clip, FailedSource};
-use super::session_lifecycle::remove_session;
 use super::VideoUiScratch;
+use super::markup::{authored_surface, surface_id};
+use super::presentation::{Showing, show};
+use super::resolve::{FailedSource, load_clip};
+use super::session_lifecycle::remove_session;
 
 pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
     let world = &mut *frame.world;

@@ -1,5 +1,5 @@
-use crate::mixer::state::ActiveVoice;
 use crate::VoiceId;
+use crate::mixer::state::ActiveVoice;
 
 pub(crate) const MAX_PHYSICAL_VOICES: usize = 256;
 

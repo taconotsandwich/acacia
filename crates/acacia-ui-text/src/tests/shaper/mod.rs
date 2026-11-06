@@ -1,7 +1,7 @@
 use super::*;
 use crate::font_system::FontSystem;
 #[cfg(feature = "embedded-font")]
-use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
+use crate::preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 
 #[cfg(feature = "embedded-font")]
 mod bold;
@@ -95,10 +95,12 @@ fn shaping_preserves_utf8_clusters_and_bidirectional_levels() {
     assert!(rtl.lines[0].rtl);
     assert_eq!(rtl.lines[0].source_line, 0);
     assert!(rtl.lines[0].glyphs.iter().all(ShapedGlyph::is_rtl));
-    assert!(rtl.lines[0]
-        .glyphs
-        .iter()
-        .all(|glyph| glyph.source_start < glyph.source_end));
+    assert!(
+        rtl.lines[0]
+            .glyphs
+            .iter()
+            .all(|glyph| glyph.source_start < glyph.source_end)
+    );
 }
 
 #[cfg(feature = "embedded-font")]
@@ -166,11 +168,13 @@ fn shaping_reports_exhausted_font_fallback_once_per_cluster() {
     assert_eq!(fs.reported_missing_glyph_count(), 0);
     assert!(fs.set_pending_fonts(false));
     let first = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);
-    assert!(first
-        .lines
-        .iter()
-        .flat_map(|line| &line.glyphs)
-        .any(|glyph| glyph.glyph_id == 0));
+    assert!(
+        first
+            .lines
+            .iter()
+            .flat_map(|line| &line.glyphs)
+            .any(|glyph| glyph.glyph_id == 0)
+    );
     assert_eq!(fs.reported_missing_glyph_count(), 1);
 
     let _ = shaper.shape(&mut fs, &verbatim(text), TextAttributes::default(), 500.0);

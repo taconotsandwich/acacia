@@ -7,22 +7,22 @@ use std::{
 };
 
 use super::{
-    fixed_timestep_seconds, prepare_command_environment, set_controlled_command_path,
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    ScenarioAdapterResources,
+    ScenarioAdapterResources, fixed_timestep_seconds, prepare_command_environment,
+    set_controlled_command_path,
 };
 use crate::{
+    CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability,
     bounded_file::read_bounded_nofollow_regular_file,
     executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     scenario::{
-        reviewed_managed::{
-            read_strict_result, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-            MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV,
-        },
         ScenarioScope,
+        reviewed_managed::{
+            MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
+            RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
+        },
     },
-    CapabilityExecutionDecision, CapabilityProbeFacts, CapabilityProbeLease, ClockControl,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability,
 };
 
 const RESOURCE_NAME: &str = "managed-coreclr";

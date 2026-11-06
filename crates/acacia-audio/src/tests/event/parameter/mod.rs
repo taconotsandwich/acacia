@@ -1,5 +1,5 @@
 use super::*;
-use acacia_binary::{to_value, Value};
+use acacia_binary::{Value, to_value};
 
 fn continuous(min: f32, max: f32, default: f32) -> ParameterDefinition {
     ParameterDefinition {

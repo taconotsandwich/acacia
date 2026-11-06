@@ -27,8 +27,9 @@ check *args:
     #!/bin/sh
     set -eu
     case "${1-}" in
-    actions | complexity | toolchain)
-        exec cargo run --quiet -p acacia-dev -- check "$@" ;;
+    actions) exec cargo run --quiet -p acacia-dev-formal -- "$@" ;;
+    complexity | toolchain)
+        exec cargo run --quiet -p acacia-dev-check -- check "$@" ;;
     bindgen) shift; exec cargo run --quiet -p acacia-bindgen -- --check "$@" ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
@@ -50,28 +51,28 @@ plan *args:
 
 # Inspect all canonical samples; optionally select one sample.
 inspect *args:
-    @cargo run --quiet -p acacia-dev -- inspect "$@"
+    @cargo run --quiet -p acacia-dev-inspect -- "$@"
 
 external-texture:
-    @cargo run --quiet -p acacia-dev -- external-texture
+    @cargo run --quiet -p acacia-dev-check -- external-texture
 
 # Fit the LTC table the PBR shaders shade rect and disc lights with.
 ltc-table:
-    @cargo run --quiet -p acacia-dev -- ltc-table
+    @cargo run --quiet -p acacia-ltc-table
 
 # Build the engine API site in docs/_site, one page per public C# type and Rust item.
 docs:
-    @cargo run --quiet -p acacia-dev -- docs
+    @cargo run --quiet -p acacia-dev-docs
 
 # Build the engine API site and serve it locally.
 docs-serve: docs
     mdbook serve docs
 
 kani *args:
-    @cargo run --quiet -p acacia-dev -- kani "$@"
+    @cargo run --quiet -p acacia-dev-formal -- kani "$@"
 
 miri:
-    @cargo run --quiet -p acacia-dev -- miri
+    @cargo run --quiet -p acacia-dev-formal -- miri
 
 # Check that no player root reaches a copyleft licence or a copyleft native library.
 copyleft:
@@ -84,7 +85,7 @@ copyleft:
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
-    @cargo run --quiet -p acacia-dev -- bench "$@"
+    @cargo run --quiet -p acacia-dev-bench -- "$@"
 
 # Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
 perf *args:
@@ -92,7 +93,7 @@ perf *args:
 
 # Time the editor's orbit-to-Profiler session headless, window by window; `project` opens one read-only, `report` gets JSON lines.
 ui-spikes project="" report="":
-    cargo run --quiet -p acacia-dev -- fixture import-worker
+    cargo run --quiet -p acacia-dev-fixtures -- fixture import-worker
     ACACIA_IMPORT_FIXTURE_WORKER_PATH={{ quote(justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker") }} \
     ACACIA_UI_SPIKES_PROJECT={{ if project == "" { "''" } else { quote(join(invocation_directory(), project)) } }} \
     ACACIA_UI_SPIKES_REPORT={{ if report == "" { "''" } else { quote(join(invocation_directory(), report)) } }} \
@@ -109,8 +110,8 @@ bundle *args:
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 packages *args:
-    @cargo run --quiet -p acacia-dev -- packages "$@"
+    @cargo run --quiet -p acacia-dev-check -- packages "$@"
 
 # Mutation-test changes against main; `render` tests its score floor, `sweep` tests everything.
 mutants *args:
-    @cargo run --quiet -p acacia-dev -- mutants "$@"
+    @cargo run --quiet -p acacia-dev-check -- mutants "$@"

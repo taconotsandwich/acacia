@@ -1,6 +1,6 @@
-use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::World;
-use acacia_render2d::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::{IVec2, Vec2};
@@ -53,7 +53,7 @@ fn map_frame(
 /// # Safety
 ///
 /// `out_x` and `out_y` must be valid, writable `i32` pointers.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_world_to_tile(
     entity: FfiEntity,
     world_position: FfiVec2,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_tilemap_world_to_tile(
 /// # Safety
 ///
 /// `out_world_position` must be a valid, writable `FfiVec2` pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_to_world(
     entity: FfiEntity,
     cell_x: i32,

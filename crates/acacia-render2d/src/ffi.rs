@@ -11,7 +11,7 @@
 //! recording the pending value in the sprite-renderer overlay so a script reads
 //! back its own writes before they land.
 //!
-//! This crate owns the sprite renderer domain's `#[no_mangle] extern "C"`
+//! This crate owns the sprite renderer domain's `#[unsafe(no_mangle)] extern "C"`
 //! exports. The handle, color, fill and lifecycle descriptors live beside them
 //! in `api/sprite_renderer.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the eight flag entry points are declared in the central
@@ -25,8 +25,8 @@ use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, StatusCode};
 
-use crate::sprite_asset::Sprite;
 use crate::SpriteRenderer;
+use crate::sprite_asset::Sprite;
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;

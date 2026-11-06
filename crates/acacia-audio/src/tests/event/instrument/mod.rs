@@ -1,5 +1,5 @@
 use super::*;
-use acacia_binary::{to_value, Value};
+use acacia_binary::{Value, to_value};
 
 fn invalid_event_text(error: AudioError) -> String {
     assert!(matches!(error, AudioError::InvalidEvent(_)), "{error:?}");

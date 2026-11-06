@@ -105,9 +105,11 @@ fn a_root_is_recorded_once_however_it_is_spelled() {
 #[test]
 fn the_refusal_says_which_of_the_two_reasons_it_was() {
     let dir = root("refusal");
-    assert!(FilesystemSources::deny_all()
-        .refusal("clip.webm")
-        .contains("no root is approved"));
+    assert!(
+        FilesystemSources::deny_all()
+            .refusal("clip.webm")
+            .contains("no root is approved")
+    );
     let message = FilesystemSources::deny_all()
         .allow_root(&dir)
         .refusal("/elsewhere/clip.webm");
@@ -200,10 +202,12 @@ fn a_setting_that_names_no_root_approves_none() {
             .resolve(&clip.to_string_lossy()),
         None
     );
-    assert!(VideoFilesystemSettings::from_value_table(&Table::new())
-        .expect("an absent list is the same policy")
-        .roots()
-        .is_empty());
+    assert!(
+        VideoFilesystemSettings::from_value_table(&Table::new())
+            .expect("an absent list is the same policy")
+            .roots()
+            .is_empty()
+    );
 }
 
 /// The empty path resolves to the working directory, so approving it would

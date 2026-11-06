@@ -113,7 +113,7 @@ fn decode_point(component: &str, field: &str, value: &Value) -> Result<ShapePoin
                 component,
                 field,
                 "has an invalid tangent mode",
-            ))
+            ));
         }
     };
     let point = ShapePoint {

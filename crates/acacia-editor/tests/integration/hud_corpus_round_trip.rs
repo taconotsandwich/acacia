@@ -31,11 +31,11 @@
 use std::collections::HashSet;
 
 use acacia_editor::ui_document::html_spans::{
-    delete_element, duplicate_element, insert_element, move_element, remove_attribute,
-    set_attribute, set_text, HtmlSpanError, InsertPosition,
+    HtmlSpanError, InsertPosition, delete_element, duplicate_element, insert_element, move_element,
+    remove_attribute, set_attribute, set_text,
 };
 use acacia_editor::ui_document::{
-    add_missing_authoring_ids, check, outline_rows, ui_source, UiDocumentOutlineRow,
+    UiDocumentOutlineRow, add_missing_authoring_ids, check, outline_rows, ui_source,
 };
 
 /// A tiny deterministic PRNG (SplitMix64) so the op sequence is reproducible

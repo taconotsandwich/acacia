@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use acacia_light3d::shader_registry::VARIANT_SETS;
-use acacia_shader::{validate_variant_set, ComposedVariant};
+use acacia_shader::{ComposedVariant, validate_variant_set};
 
 fn compose_all() -> Vec<ComposedVariant> {
     let mut variants = Vec::new();

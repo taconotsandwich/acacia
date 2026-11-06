@@ -2,8 +2,8 @@ use crate::{OverlapHit3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
 
 use super::{
-    capsule_pose, physics_query_filter, quat_from_ffi_checked, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked, FfiPhysicsQuery,
+    FfiPhysicsQuery, capsule_pose, physics_query_filter, quat_from_ffi_checked, require_positive,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked,
 };
 
 fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
@@ -25,7 +25,7 @@ fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_le
 ///
 /// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
 /// elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     center: FfiVec3,
     radius: f32,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
 ///
 /// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
 /// elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_box(
     center: FfiVec3,
     half_extents: FfiVec3,
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
 ///
 /// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
 /// elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     point_a: FfiVec3,
     point_b: FfiVec3,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
 ///
 /// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
 /// elements.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_point_inside(
     point: FfiVec3,
     query: FfiPhysicsQuery,

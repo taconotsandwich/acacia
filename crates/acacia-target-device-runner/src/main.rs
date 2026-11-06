@@ -13,7 +13,7 @@ use std::{
     process::ExitCode,
 };
 
-use acacia_validation::target_runtime::{TargetRuntimeRequest, REQUEST_LIMIT};
+use acacia_validation::target_runtime::{REQUEST_LIMIT, TargetRuntimeRequest};
 
 mod launch;
 

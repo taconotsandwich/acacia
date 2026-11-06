@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render::config::{authored_feature_catalog, RendererContext};
+use acacia_render::config::{RendererContext, authored_feature_catalog};
 
 #[test]
 fn registers_exactly_the_post_catalog_features() {

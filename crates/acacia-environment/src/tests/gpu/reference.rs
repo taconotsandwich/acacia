@@ -7,9 +7,9 @@ use std::f32::consts::{PI, TAU};
 
 use glam::{Vec2, Vec3};
 
+use crate::AtmosphereMedium;
 use crate::atmosphere::{mie_phase, rayleigh_phase};
 use crate::atmosphere_luts::GpuSkyView;
-use crate::AtmosphereMedium;
 
 const DIRECTIONS_PER_AXIS: u32 = 8;
 const STEPS: u32 = 20;

@@ -5,7 +5,7 @@ use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorJobKind, EditorJobStatus};
 use acacia_editor::state::{
-    console_entries_with_diagnostics, AssetEntry, EditorDiagnosticScope, EditorState,
+    AssetEntry, EditorDiagnosticScope, EditorState, console_entries_with_diagnostics,
 };
 use acacia_import::{
     ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportFailureContext,
@@ -269,7 +269,7 @@ fn cancelled_terminal_preserves_import_diagnostics_without_adding_console_histor
 
 #[test]
 fn import_batch_runs_on_postprocess_all_assets_then_raises_changed() {
-    use crate::editor_events::{tests::Recorder, EditorEvents};
+    use crate::editor_events::{EditorEvents, tests::Recorder};
 
     let session = std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new()));
     let events = EditorEvents::default();

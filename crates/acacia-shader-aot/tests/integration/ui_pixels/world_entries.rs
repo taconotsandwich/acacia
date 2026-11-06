@@ -1,4 +1,4 @@
-use super::{render_configured, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::{GpuDevice, TextureFormat};
@@ -6,7 +6,7 @@ use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui::systems::*;
 use acacia_ui::{TextRenderer, UiDocumentStore, UiPlugin};
 use acacia_ui_paint::{UiDrawList, UiWorldSpaceDrawList};
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bool) -> Vec<u8> {
     render_configured(
@@ -129,21 +129,27 @@ fn text_and_filtered_world_canvas_on_one_entity_draw_once_each() {
     };
     let separate = draw(&gpu, false, false, false);
     let shared = draw(&gpu, true, false, false);
-    assert!(separate
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .any(|pixel| pixel[0] > 50));
-    assert!(separate
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .any(|pixel| pixel[1] > 100));
-    assert!(separate
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .all(|pixel| pixel[0] <= 65 && pixel[1] <= 129));
+    assert!(
+        separate
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[0] > 50)
+    );
+    assert!(
+        separate
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[1] > 100)
+    );
+    assert!(
+        separate
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[0] <= 65 && pixel[1] <= 129)
+    );
     assert_eq!(
         shared, separate,
         "sharing a node must preserve layer order and alpha"
@@ -158,11 +164,13 @@ fn empty_world_canvas_layers_stay_with_their_entry_in_both_sort_orders() {
     for text_first in [false, true] {
         let separate = draw(&gpu, false, true, text_first);
         let shared = draw(&gpu, true, true, text_first);
-        assert!(separate
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|pixel| pixel[1] > 100));
+        assert!(
+            separate
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[1] > 100)
+        );
         assert_eq!(
             shared, separate,
             "empty same-node layers changed pixels at text_first={text_first}"

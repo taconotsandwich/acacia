@@ -1,11 +1,11 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls_then, ActiveManagedDispatchSerial, DispatchControlBatch,
+    ActiveManagedDispatchSerial, DispatchControlBatch, dispatch_controls_then,
 };
 use acacia_scripting_core::script_commands::{self, CommandStatusScope};
 use acacia_scripting_core::script_fatal::{EngineAccessFatal, EngineAccessViolation};
@@ -37,7 +37,7 @@ enum DetachAccess {
     Administrative,
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
     CommandStatusScope::capture(|| {
         tracing::trace!(

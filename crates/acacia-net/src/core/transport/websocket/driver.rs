@@ -2,12 +2,12 @@ use futures::{SinkExt, StreamExt};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
-use tokio_tungstenite::tungstenite::{
-    handshake::server::{ErrorResponse, Request, Response},
-    protocol::{frame::coding::CloseCode, CloseFrame, WebSocketConfig},
-    Message,
-};
 use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::{
+    Message,
+    handshake::server::{ErrorResponse, Request, Response},
+    protocol::{CloseFrame, WebSocketConfig, frame::coding::CloseCode},
+};
 
 use super::super::auth::AuthVerifierPool;
 use super::*;

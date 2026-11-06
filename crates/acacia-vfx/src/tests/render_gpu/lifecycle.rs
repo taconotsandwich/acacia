@@ -56,13 +56,15 @@ fn replacement_rejects_an_old_readback_and_has_a_different_pool_key() {
             emitter.record_sample(sample);
         }
     }
-    assert!(world
-        .get_component::<Emitter>(entity)
-        .unwrap()
-        .core()
-        .gpu
-        .sample
-        .is_none());
+    assert!(
+        world
+            .get_component::<Emitter>(entity)
+            .unwrap()
+            .core()
+            .gpu
+            .sample
+            .is_none()
+    );
     let replacement = world.get_component_mut::<Emitter>(entity).unwrap();
     replacement.simulate_compiled(&effect, 0.1, inputs());
     assert_eq!(

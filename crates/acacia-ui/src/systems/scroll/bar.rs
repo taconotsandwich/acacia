@@ -29,8 +29,8 @@ mod button;
 mod hold;
 mod motion;
 
-pub(crate) use hold::{drag, press, release, ScrollbarGrab};
-pub(crate) use motion::{step, BarMotions};
+pub(crate) use hold::{ScrollbarGrab, drag, press, release};
+pub(crate) use motion::{BarMotions, step};
 
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiPathVertex, UiRectInstance};
@@ -39,9 +39,9 @@ use acacia_ui_style::{
 };
 
 use crate::mounted::MountedUiInstance;
-use crate::systems::coordinates::{absolute_node_coordinates, node_coordinates, ChildSpace};
+use crate::systems::coordinates::{ChildSpace, absolute_node_coordinates, node_coordinates};
 
-use super::{area, ScrollArea, ScrollView, AXES};
+use super::{AXES, ScrollArea, ScrollView, area};
 use button::Buttons;
 use motion::{Icon, Pose};
 

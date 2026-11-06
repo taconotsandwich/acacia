@@ -16,13 +16,13 @@ pub mod systems;
 
 pub use agent_type::AgentType;
 pub use area::{
-    NavMeshArea, AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE,
-    COST_WALKABLE, MAX_AREAS,
+    AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE, COST_WALKABLE,
+    MAX_AREAS, NavMeshArea,
 };
 pub use bake::{
-    rebake_region, Aabb3D, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
+    Aabb3D, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
     BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-    TiledBakeOutput3D,
+    TiledBakeOutput3D, rebake_region,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{
@@ -44,19 +44,19 @@ pub use obstacle::{ObstacleShape3D, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
 pub use plugin::{
-    register_navigation3d_components, register_navigation3d_node_descriptors, NavigationPlugin3D,
-    NavigationPluginError,
+    NavigationPlugin3D, NavigationPluginError, register_navigation3d_components,
+    register_navigation3d_node_descriptors,
 };
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
-pub use resources::{bake_all_from_world, NavigationWorld, PathHandle};
+pub use resources::{NavigationWorld, PathHandle, bake_all_from_world};
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{
-    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
+    MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh,
 };
 pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 pub use tiled::{
-    read_tile, write_tile, NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal,
-    TiledNavMesh3D, TiledNavMeshQuery3D, TiledPoly,
+    NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh3D,
+    TiledNavMeshQuery3D, TiledPoly, read_tile, write_tile,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

@@ -2,8 +2,9 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::{
-    hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
+    AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, Sha256Digest,
+    hash_bytes,
 };
 
 fn target() -> ImportTarget {
@@ -117,9 +118,11 @@ fn store_rejects_os_metadata_directory_in_objects() {
     let error = ProjectImportStore::open(project.path())
         .err()
         .expect("reject metadata directory");
-    assert!(error
-        .to_string()
-        .contains("unknown project import object algorithm entry"));
+    assert!(
+        error
+            .to_string()
+            .contains("unknown project import object algorithm entry")
+    );
 }
 
 #[test]
@@ -261,7 +264,9 @@ fn garbage_collection_rejects_os_metadata_directory_in_generations() {
         .expect("begin garbage collection")
         .collect_unreferenced_objects()
         .expect_err("reject metadata directory");
-    assert!(error
-        .to_string()
-        .contains("project import generation entry"));
+    assert!(
+        error
+            .to_string()
+            .contains("project import generation entry")
+    );
 }

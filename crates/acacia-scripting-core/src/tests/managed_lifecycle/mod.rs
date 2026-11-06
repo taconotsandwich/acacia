@@ -25,21 +25,29 @@ fn registration_set_commits_atomically() {
         )
         .unwrap();
 
-    assert!(registry
-        .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-        .is_some());
-    assert!(registry
-        .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
-        .is_none());
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
+            .is_some()
+    );
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
+            .is_none()
+    );
     assert_eq!(registry.revision(), original_revision);
 
     registry.commit_registration_set();
-    assert!(registry
-        .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-        .is_none());
-    assert!(registry
-        .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
-        .is_some());
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
+            .is_none()
+    );
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(2), CallbackMask::CB_START)
+            .is_some()
+    );
     assert_ne!(registry.revision(), original_revision);
 }
 
@@ -65,12 +73,16 @@ fn aborted_registration_preserves_active_descriptors() {
         .unwrap();
     registry.abort_registration_set();
 
-    assert!(registry
-        .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
-        .is_some());
-    assert!(registry
-        .descriptor(ScriptTypeId(2), CallbackMask::CB_UPDATE)
-        .is_none());
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(1), CallbackMask::CB_UPDATE)
+            .is_some()
+    );
+    assert!(
+        registry
+            .descriptor(ScriptTypeId(2), CallbackMask::CB_UPDATE)
+            .is_none()
+    );
     assert_eq!(registry.revision(), original_revision);
 }
 

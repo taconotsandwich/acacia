@@ -1,4 +1,4 @@
-use super::{clip_key, Timeline, GUTTER};
+use super::{GUTTER, Timeline, clip_key};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_ui::script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use acacia_ui_api::{

@@ -177,11 +177,12 @@ fn graph_enum_values_open_in_a_window_popover_with_native_menus() {
     let field = rect(&app, entity, field);
     let canvas = focus_canvas(&mut app, entity);
     click_at(&mut app, center(field));
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .take_context_requests()
-        .is_empty());
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .take_context_requests()
+            .is_empty()
+    );
     assert!(is_open(&app, entity, "graph-enum-popup"));
     let popup = rect(&app, entity, element(&app, entity, "graph-enum-popup"));
     for (actual, expected) in popup

@@ -5,8 +5,8 @@
 //! permissively licensed AV1 decoder. This trait is what they have in common,
 //! and what keeps the choice out of the public asset and playback types.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{VideoAudioMetadata, VideoError, VideoFrame};
 use crate::format::{VideoCodec, VideoContainer};

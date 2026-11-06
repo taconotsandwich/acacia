@@ -107,7 +107,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     use acacia_core::{AssetId, AssetRef};
     use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_node::{
-        load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+        NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
     };
     use uuid::Uuid;
 

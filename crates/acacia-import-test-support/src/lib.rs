@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use acacia_asset::{
-    hash_file, AssetKey, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportAssetDependency, ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, Importer,
-    ImporterActionIdentity, ImporterImplementation,
+    AssetKey, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
+    ImportExecuteRequest, ImportPrimaryInput, ImportSourceInput, Importer, ImporterActionIdentity,
+    ImporterImplementation, hash_file,
 };
 
 pub fn test_execute_request(

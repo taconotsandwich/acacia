@@ -9,11 +9,11 @@ mod system;
 use acacia_gpu::api::CommandEncoder;
 use acacia_gpu::{GpuDevice, GpuError};
 
-use crate::{WaveSpectrum, CPU_RESOLUTION, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT};
+use crate::{CPU_RESOLUTION, OCEAN_CASCADES, PHYSICAL_CASCADE_COUNT, WaveSpectrum};
 use cascade::GpuCascade;
 use pipelines::WavePipelines;
 
-pub(crate) use system::{update_gpu_water, WaterGpuFields};
+pub(crate) use system::{WaterGpuFields, update_gpu_water};
 
 pub(crate) struct GpuWaveField {
     pub(crate) cascades: Vec<GpuCascade>,

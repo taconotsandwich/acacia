@@ -17,7 +17,7 @@ mod state;
 mod validation;
 
 pub use component::GraphViewer;
-pub use decode::{decode_graph_view_asset, GraphViewDecodeError};
+pub use decode::{GraphViewDecodeError, decode_graph_view_asset};
 pub use ids::{
     GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
     GraphViewNoteId, GraphViewPortId, GraphViewVariableId,

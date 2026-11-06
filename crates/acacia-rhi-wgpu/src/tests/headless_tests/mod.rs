@@ -17,7 +17,7 @@ use acacia_rhi::{
     ShaderEntryPointId, ShaderStage, ShaderStages, TransferCommand, TransferPacket,
 };
 
-use crate::{encode_wgpu_backend_abi, graphics_api, WgpuBackendAbi, WgpuBackendFactory};
+use crate::{WgpuBackendAbi, WgpuBackendFactory, encode_wgpu_backend_abi, graphics_api};
 
 pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, ()>> {
     // Concurrent fresh Metal devices can exhaust native resources and leave

@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_compiler::source::resolve_ui_source;
 use acacia_ui_compiler::{
-    compile_ui_source, describe_ui_source, parse_ui_source, UiDocumentDescription, UiSourceDocument,
+    UiDocumentDescription, UiSourceDocument, compile_ui_source, describe_ui_source, parse_ui_source,
 };
 
 use super::UiDocumentError;

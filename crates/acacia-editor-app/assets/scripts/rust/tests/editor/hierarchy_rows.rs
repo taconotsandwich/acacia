@@ -219,7 +219,9 @@ fn a_row_click_selects_on_release_with_the_modifiers_held_at_release() {
     for id in [a, b, c] {
         assert_fill(&app, entity, item(&app, entity, id, "hierarchy-row"), 0x2b);
     }
-    assert!(text(&app, entity, named(&app, entity, "status-context")).ends_with("3 selected nodes"));
+    assert!(
+        text(&app, entity, named(&app, entity, "status-context")).ends_with("3 selected nodes")
+    );
 
     let point = middle(row(&app, entity, b));
     click_with(&mut app, point, None);
@@ -471,13 +473,15 @@ fn releasing_a_drag_on_its_own_row_changes_nothing() {
     assert!(after.selected_node_ids.is_empty());
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(document
-        .collection_item_handle(
-            document.element_handle("notifications").unwrap(),
-            &acacia_ui::UiSelectionKey::Text("0".into()),
-            "notification",
-        )
-        .is_none());
+    assert!(
+        document
+            .collection_item_handle(
+                document.element_handle("notifications").unwrap(),
+                &acacia_ui::UiSelectionKey::Text("0".into()),
+                "notification",
+            )
+            .is_none()
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -513,13 +517,15 @@ fn dropping_a_node_onto_its_own_child_changes_nothing() {
     assert_eq!(parent(&thread, &outer), None);
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    assert!(document
-        .collection_item_handle(
-            document.element_handle("notifications").unwrap(),
-            &acacia_ui::UiSelectionKey::Text("0".into()),
-            "notification",
-        )
-        .is_none());
+    assert!(
+        document
+            .collection_item_handle(
+                document.element_handle("notifications").unwrap(),
+                &acacia_ui::UiSelectionKey::Text("0".into()),
+                "notification",
+            )
+            .is_none()
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui::{presentation_checked, UiDocumentStore};
+use acacia_ui::{UiDocumentStore, presentation_checked};
 
 #[test]
 fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing() {
@@ -90,12 +90,14 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         acacia_test::UiTestAction::ExpectChecked { value: true },
     )
     .unwrap();
-    assert!(acacia_test_host::Host::execute_ui(
-        &mut backend,
-        &aliases,
-        &acacia_test::UiTestTarget::fixture("TestRoot", "missing"),
-        acacia_test::UiTestAction::Click
-    )
-    .is_err());
+    assert!(
+        acacia_test_host::Host::execute_ui(
+            &mut backend,
+            &aliases,
+            &acacia_test::UiTestTarget::fixture("TestRoot", "missing"),
+            acacia_test::UiTestAction::Click
+        )
+        .is_err()
+    );
     finish(&mut backend);
 }

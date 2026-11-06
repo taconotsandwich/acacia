@@ -14,9 +14,9 @@ use alloc::vec::Vec;
 use crate::binary_io::{read_str32, read_u16};
 #[cfg(any(feature = "typed-payload-encoding", test))]
 use crate::binary_io::{write_str32, write_u16};
-use serde::de::DeserializeOwned;
 #[cfg(any(feature = "typed-payload-encoding", test))]
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 const MAGIC: [u8; 4] = *b"ATYP";
 const FORMAT_VERSION: u16 = 1;

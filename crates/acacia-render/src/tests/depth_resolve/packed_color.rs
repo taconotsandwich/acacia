@@ -43,9 +43,11 @@ fn packed_normal_resolve_retains_decal_vectors_and_repeats_when_they_change() {
         2,
         "editing a raw float companion invalidates the packed resolve"
     );
-    assert!(resolves
-        .iter()
-        .all(|resolve| resolve.alpha_model == Some(vectors)));
+    assert!(
+        resolves
+            .iter()
+            .all(|resolve| resolve.alpha_model == Some(vectors))
+    );
     assert!(graph.passes[2].sampled_multisampled.contains(&vectors));
     assert!(graph.passes[4].sampled_multisampled.contains(&vectors));
     assert!(graph.color_samples_needed_after(crate::pass::PassId(1), vectors));

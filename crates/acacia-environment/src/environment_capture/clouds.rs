@@ -4,7 +4,7 @@ use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use crate::cloud_render::{inputs::CloudInputs, CloudField};
+use crate::cloud_render::{CloudField, inputs::CloudInputs};
 
 pub(super) struct CloudCapture {
     inputs: CloudInputs,

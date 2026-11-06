@@ -1,7 +1,7 @@
 mod bank;
 #[cfg(target_arch = "x86_64")]
 mod x86;
-pub(crate) use bank::{prepare, Scratch, HALF};
+pub(crate) use bank::{HALF, Scratch, prepare};
 use bank::{PHASES, TAPS};
 const EDGE_FRAMES: usize = 3 * HALF;
 

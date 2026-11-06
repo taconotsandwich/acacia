@@ -5,7 +5,7 @@ use crate::control_path::ActionId;
 use crate::interaction::InteractionDescriptor;
 use crate::processor::Processor;
 use crate::types::{
-    custom_value_type_id, ActionPhase, ActionType, ActionValue, ActionValueType, CustomValueSchema,
+    ActionPhase, ActionType, ActionValue, ActionValueType, CustomValueSchema, custom_value_type_id,
 };
 
 #[derive(Debug, Clone)]
@@ -292,7 +292,7 @@ pub use resolve::resolve_bindings;
 pub(crate) use resolve::resolve_bindings_for_maps;
 
 mod blocking;
-pub(crate) use blocking::{context_maps, MapResolution};
+pub(crate) use blocking::{MapResolution, context_maps};
 pub(crate) mod source;
 
 mod control;

@@ -52,20 +52,21 @@ pub(crate) mod worker;
 
 #[cfg(feature = "authoring")]
 pub use authoring::{
-    video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION,
-    VIDEO_RUNTIME_EXTENSION,
+    VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION, VIDEO_RUNTIME_EXTENSION,
+    video_authoring_fragment,
 };
 #[cfg(test)]
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
 pub use artifact::{
+    CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1,
     canonical_video_artifact_header_v1, encode_canonical_video_artifact_v1,
-    parse_canonical_video_artifact, CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1,
+    parse_canonical_video_artifact,
 };
 pub use audio_settings::VideoAudioSettings;
 pub use clip::{
-    VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
+    IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS, VideoClip, VideoClipLoader, VideoMetadata,
 };
 pub use control::VideoSurface;
 pub use decode::registry::{
@@ -74,23 +75,23 @@ pub use decode::registry::{
     VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
 };
 pub use decode::{
-    default_registry, install_backends, AudioTrack, ColorMatrix, ColorPrimaries, ColorRange,
-    CropRect, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline,
-    InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding, TransferFunction,
-    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
+    AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt, Demuxer,
+    DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, Packet, Placed,
+    PlaneError, Rotation, SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder,
+    VideoError, VideoFrame, VideoTrack, Yuv420Planes, default_registry, install_backends,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{
-    VideoEvent, VideoEventKind, VideoEventQueue, VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1,
+    VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue,
 };
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};
 pub use plugin::VideoPlugin;
 pub use presentation::{VideoFit, VideoPresentation};
-pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
+pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
 pub use session::{
     AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate,
 };
@@ -123,7 +124,7 @@ const _: () = {
 };
 
 #[cfg(feature = "ui")]
-pub use ui::{video_ui_bind_pump, VideoUiExtension};
+pub use ui::{VideoUiExtension, video_ui_bind_pump};
 
 #[cfg(all(
     test,

@@ -1,4 +1,4 @@
-use crate::{generate_tangents, BoundingBox, Mesh, VertexFormat};
+use crate::{BoundingBox, Mesh, VertexFormat, generate_tangents};
 
 /// Generate a unit cube mesh (side length 1, centered at origin).
 /// 24 vertices (4 per face with unique normals), 36 indices.

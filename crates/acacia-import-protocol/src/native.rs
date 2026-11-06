@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_asset::{ImportRole, ImportTarget};
 use serde::{Deserialize, Serialize};
 
-use crate::{is_canonical_token, Sha256Digest, WorkerInitializationError};
+use crate::{Sha256Digest, WorkerInitializationError, is_canonical_token};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -161,13 +161,13 @@ pub(crate) fn validate_sorted_artifacts(
             std::cmp::Ordering::Equal => {
                 return Err(WorkerInitializationError::DuplicateArtifact {
                     artifact_key: pair[0].artifact_key().to_string(),
-                })
+                });
             }
             std::cmp::Ordering::Greater => {
                 return Err(WorkerInitializationError::UnsortedArtifacts {
                     previous: pair[0].artifact_key().to_string(),
                     current: pair[1].artifact_key().to_string(),
-                })
+                });
             }
         }
     }

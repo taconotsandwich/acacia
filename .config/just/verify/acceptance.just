@@ -1,29 +1,29 @@
 # acceptance Acacia CLI fixture
 [group("acceptance"), group("unix-desktop")]
-[metadata("id=acceptance.fixture-acacia-cli", "timeout=1800", "host=unix-desktop", "resource=acacia-dev-test-bin")]
+[metadata("id=acceptance.fixture-acacia-cli", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-acacia-cli:
     rm -f target/acacia-dev/acceptance-cli/debug/acacia
-    cargo run -p acacia-dev -- fixture acacia-cli
+    cargo run -p acacia-dev-fixtures -- fixture acacia-cli
 
 # acceptance editor UI driver fixture
 [group("acceptance"), group("unix-desktop")]
 [metadata("id=acceptance.fixture-editor-ui-driver", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-editor-ui-driver:
     rm -f target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver
-    cargo run -p acacia-dev -- fixture editor-ui-driver
+    cargo run -p acacia-dev-fixtures -- fixture editor-ui-driver
 
 # acceptance libtest worker fixture
 [group("acceptance"), group("unix-desktop")]
 [metadata("id=acceptance.fixture-test-worker", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-test-worker:
     rm -f target/acacia-dev/acceptance-test-worker/acacia-acceptance-test
-    cargo run -p acacia-dev -- fixture test-worker
+    cargo run -p acacia-dev-fixtures -- fixture test-worker
 
 # acceptance locked wasm-bindgen fixture
 [group("acceptance"), group("unix-desktop")]
 [metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=unix-desktop")]
 acceptance-fixture-wasm-bindgen:
-    cargo run -p acacia-dev -- acceptance-wasm-bindgen
+    cargo run -p acacia-dev-fixtures -- acceptance-wasm-bindgen
 
 # acceptance feature contract tests
 [group("acceptance"), group("unix-desktop")]
@@ -144,21 +144,21 @@ acceptance-automated-platform-web-wasm32-scenarios: import-fixture-worker accept
 [metadata("id=acceptance.fixture-target-device-runner", "timeout=1800", "host=unix-desktop")]
 acceptance-fixture-target-device-runner:
     rm -f target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner
-    cargo run -p acacia-dev -- fixture target-device-runner
+    cargo run -p acacia-dev-fixtures -- fixture target-device-runner
 
 # acceptance iOS target-runtime probe fixture
 [group("acceptance"), group("mac")]
 [metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=macos-aarch64")]
 acceptance-fixture-target-runtime-ios: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe
-    cargo run -p acacia-dev -- acceptance-target-runtime-probe ios target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
+    cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe ios target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # acceptance Android target-runtime probe fixture
 [group("acceptance"), group("unix-desktop")]
 [metadata("id=acceptance.fixture-target-runtime-android", "timeout=3600", "host=unix-desktop")]
 acceptance-fixture-target-runtime-android: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/android/app-debug.apk target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so
-    cargo run -p acacia-dev -- acceptance-target-runtime-probe android target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
+    cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe android target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # automated Windows runtime acceptance scenarios
 [group("acceptance")]

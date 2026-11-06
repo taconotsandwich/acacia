@@ -14,11 +14,13 @@ fn player_host_accepts_a_bare_version_handshake() {
 
 #[test]
 fn editor_host_accepts_the_editor_capability() {
-    assert!(validate_managed_abi(
-        MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY,
-        ManagedHostKind::Editor
-    )
-    .is_ok());
+    assert!(
+        validate_managed_abi(
+            MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY,
+            ManagedHostKind::Editor
+        )
+        .is_ok()
+    );
 }
 
 #[test]

@@ -4,17 +4,17 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::{enter_world_ptr, with_world};
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, flush_core_commands, DeferredCommandScope,
+    DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
 };
 use acacia_scripting_core::{FfiColor, FfiEntity, StatusCode};
 use acacia_terrain::terrain2d::ffi::{
-    acacia_terrain2d_get_color, acacia_terrain2d_get_point_count, acacia_terrain2d_get_points,
-    acacia_terrain2d_set_color, acacia_terrain2d_set_point, acacia_terrain2d_set_points,
-    FfiShapePoint,
+    FfiShapePoint, acacia_terrain2d_get_color, acacia_terrain2d_get_point_count,
+    acacia_terrain2d_get_points, acacia_terrain2d_set_color, acacia_terrain2d_set_point,
+    acacia_terrain2d_set_points,
 };
 use acacia_terrain::terrain2d::{
-    rebuild_terrain2d_mesh_system, ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D,
-    TerrainPlugin2D,
+    ShapeFill, ShapeMeshCache, ShapePoint, ShapeProfile, Terrain2D, TerrainPlugin2D,
+    rebuild_terrain2d_mesh_system,
 };
 use glam::Vec2;
 

@@ -1,7 +1,7 @@
 use acacia_gizmos::GizmoTool;
 
-use super::drawing::{world_point_to_screen_2d, OverlayMarks};
 use super::ViewportRenderer;
+use super::drawing::{OverlayMarks, world_point_to_screen_2d};
 
 pub(super) const EDITOR_GIZMO_2D_X: [u8; 4] = [245, 74, 70, 255];
 pub(super) const EDITOR_GIZMO_2D_Y: [u8; 4] = [70, 225, 96, 255];

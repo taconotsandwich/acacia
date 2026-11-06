@@ -1,9 +1,9 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use acacia_fs::{walk_files, WalkOptions};
+use acacia_fs::{WalkOptions, walk_files};
 
-use super::{managed_msbuild::script_build_cache_dir, BuildContext, CliError};
+use super::{BuildContext, CliError, managed_msbuild::script_build_cache_dir};
 
 const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.js",

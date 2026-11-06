@@ -1,8 +1,8 @@
 //! Codec, layout, and validation behaviour of the ABI spine.
 
 use crate::abi::{
-    abi_align_up, abi_is_zeroed, abi_max, abi_max_align, AbiEnum, AbiError, AbiRecord, AbiType,
-    AbiUnion, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
+    AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8, UiExtent, UiReserved32,
+    UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiCommandId, UiElementId};

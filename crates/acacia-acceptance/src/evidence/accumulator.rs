@@ -3,15 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::EvidenceDigest;
 
 use crate::{
-    contract::ScenarioEvidenceAuthority, fixture::fixture_step_selection,
     CapabilityExecutionDecision, CapabilityExecutionPlan, CapabilityPreflightStatus,
     ExecutionTarget, FixtureIdentity, ScenarioExecutionId, ScenarioReviewStatus,
-    ScenarioTeardownReport,
+    ScenarioTeardownReport, contract::ScenarioEvidenceAuthority, fixture::fixture_step_selection,
 };
 
 use super::{
-    outcome::CompletedScenarioEvidence, runtime_metadata, AutomatedRunFailure,
-    AutomatedScenarioEvidenceRecord, ScenarioFailure, ScenarioOutcomeEvidence,
+    AutomatedRunFailure, AutomatedScenarioEvidenceRecord, ScenarioFailure, ScenarioOutcomeEvidence,
+    outcome::CompletedScenarioEvidence, runtime_metadata,
 };
 use crate::scenario::ScenarioCompletionDraft;
 

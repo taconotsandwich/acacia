@@ -10,7 +10,7 @@ use acacia_asset::{
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_import_test_support::test_execute_request;
-use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
+use acacia_node::file::{COMPONENT_FIELDS_FIELD, NodeData};
 use acacia_render2d::sprite_asset::{
     AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredSprite, StoredTextureAtlas,
 };
@@ -46,14 +46,18 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
             .count(),
         1
     );
-    assert!(result
-        .outputs
-        .iter()
-        .all(|output| output.type_name != "acacia.loader.bytes"));
-    assert!(result
-        .outputs
-        .iter()
-        .all(|output| Path::new(&output.output_path).starts_with(context.output_dir())));
+    assert!(
+        result
+            .outputs
+            .iter()
+            .all(|output| output.type_name != "acacia.loader.bytes")
+    );
+    assert!(
+        result
+            .outputs
+            .iter()
+            .all(|output| Path::new(&output.output_path).starts_with(context.output_dir()))
+    );
 
     let fragments = result
         .outputs
@@ -266,9 +270,11 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     assert_eq!(animation.frames[0].duration, 0.1);
     assert_eq!(animation.repeat_count, 0);
     assert_eq!(animation.direction, PlaybackDirection::Forward);
-    assert!(result.outputs[0]
-        .dependencies
-        .contains(&animation_output.asset_id));
+    assert!(
+        result.outputs[0]
+            .dependencies
+            .contains(&animation_output.asset_id)
+    );
 
     let tileset_output = result
         .outputs

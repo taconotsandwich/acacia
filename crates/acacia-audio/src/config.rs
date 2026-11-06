@@ -7,9 +7,9 @@ use acacia_app::{
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
-use serde::de::Error as _;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 
 /// Convert decibels to linear gain. 0 dB = 1.0, -inf dB = 0.0.

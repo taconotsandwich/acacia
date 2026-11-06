@@ -15,14 +15,14 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, NODE_FILE_FORMAT};
+use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayModeBackend, PlayStepResult,
     PlayViewport, PlayWorldDiff, PlayWorldQuery,
 };
 
-pub use transcript::{difference, Recording, Step, Steps, Transcript};
+pub use transcript::{Recording, Step, Steps, Transcript, difference};
 
 mod transcript;
 

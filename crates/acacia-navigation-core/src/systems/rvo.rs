@@ -1,8 +1,8 @@
 //! Shared RVO simulation step.
 
 use acacia_app::Time;
-use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::FixedTimestep;
+use acacia_ecs::system::param::{Res, ResMut};
 
 use crate::rvo::RvoSimulation;
 

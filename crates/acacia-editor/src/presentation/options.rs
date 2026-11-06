@@ -26,7 +26,7 @@ pub struct ReferenceOptionRow {
 use std::collections::HashSet;
 
 use crate::asset_tree;
-use crate::state::{component_attaches_to, AssetEntry, EditorPanelSnapshot, Node};
+use crate::state::{AssetEntry, EditorPanelSnapshot, Node, component_attaches_to};
 use acacia_api_desc::{ComponentCategory, ComponentDescriptor, EditorIcons};
 
 use super::assets::{asset_folder_tree_rows, reference_asset_matches, search_asset_leaf_row};

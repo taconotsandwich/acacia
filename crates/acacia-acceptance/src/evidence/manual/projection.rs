@@ -12,7 +12,7 @@ use crate::{
 };
 
 use super::{
-    wire::ManualWireDocument, ManualJudgment, ManualJudgmentArtifact, ManualReviewerIdentityBasis,
+    ManualJudgment, ManualJudgmentArtifact, ManualReviewerIdentityBasis, wire::ManualWireDocument,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

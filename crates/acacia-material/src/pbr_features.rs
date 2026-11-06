@@ -3,14 +3,14 @@ use acacia_gpu::api::{RenderPass, RenderPipeline};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderResources, RenderTargetSettings};
-use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDispatcher};
+use acacia_render3d::{IndirectDrawBuffer, RenderPassDispatcher, dispatch_indirect_draws};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawCommand, DrawLists};
 use crate::lighting_group::LightingInputs;
 use crate::material::MaterialPassMask;
 use crate::pbr::{DeferredLightingPipelineRes, PbrPipelineRes};
-use crate::scene_color::{SceneColorTarget, SCENE_COLOR_READY};
+use crate::scene_color::{SCENE_COLOR_READY, SceneColorTarget};
 
 mod deferred;
 mod depth_normal;

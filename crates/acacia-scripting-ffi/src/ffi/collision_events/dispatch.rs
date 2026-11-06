@@ -1,8 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::world::World;
+use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::managed_dispatch::{
-    dispatch_controls, DispatchCollisionBatchEntry, DispatchControlBatch,
+    DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls,
 };
 #[cfg(feature = "acacia-physics2d")]
 use acacia_scripting_core::script_packet::DispatchContactPoint2D;
@@ -11,18 +12,17 @@ use acacia_scripting_core::script_packet::DispatchContactPoint3D;
 #[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
 use acacia_scripting_core::script_packet::DispatchTriggerEntry;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::ManagedScriptStore;
 
 #[cfg(feature = "acacia-physics2d")]
 use acacia_physics2d::{
     CollisionEvent2D, CollisionEventKind2D, PhysicsWorlds2D, TriggerEvent2D, TriggerEventKind2D,
 };
 #[cfg(feature = "acacia-physics3d")]
+use acacia_physics3d::PhysicsWorld3D;
+#[cfg(feature = "acacia-physics3d")]
 use acacia_physics3d::events::{
     CollisionEvent3D, CollisionEventKind3D, TriggerEvent3D, TriggerEventKind3D,
 };
-#[cfg(feature = "acacia-physics3d")]
-use acacia_physics3d::PhysicsWorld3D;
 
 #[cfg(feature = "acacia-physics3d")]
 pub(super) fn collision_event_kind_3d_to_u8(kind: CollisionEventKind3D) -> u8 {

@@ -81,10 +81,12 @@ fn rejected_commit_is_abortable_and_preserves_world_handles_revisions_and_epoch(
         PreparedTransactionState::Fetched
     );
     assert_eq!(fixture.fixed_a(), initial_fixed);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
     assert_eq!(
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         initial_epoch
@@ -125,10 +127,12 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
         .unwrap()[0];
     assert_eq!(fixture.fixed_a(), vec![0; 8]);
     assert_eq!(fixture.dynamic_a(), None);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
 
     let fetched = exchange(transaction_header(
         Opcode::FetchPrepared,
@@ -176,10 +180,12 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
     let expected = adoption.final_reference_id.to_le_bytes().to_vec();
     assert_eq!(fixture.fixed_a(), expected);
     assert_eq!(fixture.dynamic_a(), Some(expected));
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .unwrap()
-        .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .unwrap()
+            .get(acacia_scripting_core::ReferenceId::new(adoption.final_reference_id).unwrap())
+            .is_some()
+    );
 }

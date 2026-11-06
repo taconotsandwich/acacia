@@ -1,22 +1,22 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use acacia_ecs::{LogicalAccessKey, Resource, World};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, ManagedDispatchState};
 use acacia_scripting_core::managed_lifecycle::{
-    ManagedLifecycleDescriptor, ManagedLifecycleRegistry, MANAGED_SCRIPT_STATE_DOMAIN,
+    MANAGED_SCRIPT_STATE_DOMAIN, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketHeader,
-    PacketStatus, PacketView, ScriptDispatchControl, ScriptStorageEpoch, PACKET_FLAG_RESPONSE,
-    PACKET_HEADER_BYTES,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode,
+    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
+    ScriptDispatchControl, ScriptStorageEpoch,
 };
-use acacia_scripting_core::{script_commands, ScriptDispatcher, ScriptTypeMap};
+use acacia_scripting_core::{ScriptDispatcher, ScriptTypeMap, script_commands};
 
-use super::{dispatch_lifecycle_transition, ManagedLifecycleEvent};
+use super::{ManagedLifecycleEvent, dispatch_lifecycle_transition};
 
 pub(super) static TEST_LOCK: Mutex<()> = Mutex::new(());
 static CALLS: Mutex<Vec<ObservedCall>> = Mutex::new(Vec::new());

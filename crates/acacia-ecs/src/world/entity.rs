@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 impl World {
     // ------------------------------------------------------------------

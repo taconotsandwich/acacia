@@ -7,9 +7,9 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use super::ImportPipeline;
 use super::failure::action_failure;
 use super::resolution::{LocalCurrentImport, PendingImportExecution};
-use super::ImportPipeline;
 
 pub(super) struct ImportExecution {
     pub(super) asset_id: AssetId,

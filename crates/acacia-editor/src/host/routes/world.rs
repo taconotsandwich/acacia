@@ -1,6 +1,6 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::WorldRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::WorldRoute,
 };
 
 #[path = "world/inspector.rs"]

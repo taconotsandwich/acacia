@@ -11,11 +11,11 @@ use acacia_rhi::{
 };
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     live_device::live_adapter,
-    recording::{barrier_recording_position, PositionStream, StreamEvent},
+    recording::{PositionStream, StreamEvent, barrier_recording_position},
     shaders::test_storage_compute_shader_descriptor,
-    submission::{submission_completed, validate_supported, SubmissionIdCounter},
+    submission::{SubmissionIdCounter, submission_completed, validate_supported},
 };
 
 fn command_position(operation: usize, command: usize) -> CommandPosition {

@@ -1,5 +1,5 @@
 #[cfg(not(target_arch = "wasm32"))]
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::App;
@@ -13,15 +13,15 @@ mod session;
 mod shutdown;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use reload::{reload_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
+pub use reload::{ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, reload_managed_play};
 pub use shutdown::teardown_managed_play;
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "project-tests"))]
 pub(super) use session::validate_managed_play_owner;
 pub(crate) use session::{
-    activate_managed_play_generation, begin_managed_play_session,
-    cancel_managed_play_session_start, register_packaged_managed_play_shutdown,
-    ManagedPlaySessionOwner, ManagedWebRuntimeResource,
+    ManagedPlaySessionOwner, ManagedWebRuntimeResource, activate_managed_play_generation,
+    begin_managed_play_session, cancel_managed_play_session_start,
+    register_packaged_managed_play_shutdown,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -35,7 +35,7 @@ use cleanup::finish_initialized_managed_setup;
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::coreclr::{
-    coreclr_runtime_config, coreclr_runtime_config_stem, ManagedCoreClrRuntimeResource,
+    ManagedCoreClrRuntimeResource, coreclr_runtime_config, coreclr_runtime_config_stem,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use super::retry::ManagedScriptRetrySnapshot;

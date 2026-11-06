@@ -8,7 +8,7 @@ use crate::mixer::diagnostics::AudioDiagnostics;
 use crate::mixer::graph::BusGraph;
 use crate::mixer::limits::RenderLimits;
 use crate::mixer::reclaim::{
-    drain_reclaims, reclaim_channel, Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer,
+    Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer, drain_reclaims, reclaim_channel,
 };
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 use crate::spatial::ListenerState;

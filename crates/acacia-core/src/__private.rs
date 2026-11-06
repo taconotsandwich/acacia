@@ -1,17 +1,18 @@
+#[cfg(not(feature = "std"))]
+mod raw_lock;
+
 pub mod collections {
     #[cfg(not(feature = "std"))]
-    pub use hashbrown::{hash_map, hash_set, HashMap, HashSet};
+    pub use hashbrown::{HashMap, HashSet, hash_map, hash_set};
     #[cfg(feature = "std")]
-    pub use std::collections::{hash_map, hash_set, HashMap, HashSet};
+    pub use std::collections::{HashMap, HashSet, hash_map, hash_set};
 }
 
 pub mod sync {
+    #[cfg(not(feature = "std"))]
+    pub use super::raw_lock::{RawMutex, RawRwLock};
     #[cfg(feature = "std")]
     pub use parking_lot::{RawMutex, RawRwLock};
-    #[cfg(not(feature = "std"))]
-    pub type RawMutex = spin::Mutex<()>;
-    #[cfg(not(feature = "std"))]
-    pub type RawRwLock = spin::RwLock<()>;
 
     pub type Mutex<T> = lock_api::Mutex<RawMutex, T>;
     pub type MutexGuard<'a, T> = lock_api::MutexGuard<'a, RawMutex, T>;

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_light3d::{IblPrefilteredEnv, BRDF_LUT_SIZE};
+use acacia_light3d::{BRDF_LUT_SIZE, IblPrefilteredEnv};
 use acacia_material::{Environment, ShadowMaps};
 use geometry::Target;
 

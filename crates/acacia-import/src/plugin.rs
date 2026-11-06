@@ -1,10 +1,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_loader::{hot_reload_system, AssetServer};
+use acacia_loader::{AssetServer, hot_reload_system};
 
+use crate::ProjectImportService;
 use crate::systems::poll_watcher_system;
 use crate::watcher::AssetWatcher;
-use crate::ProjectImportService;
 
 /// Schedules filesystem-driven asset hot reload.
 ///

@@ -88,10 +88,10 @@ pub mod video_limits;
 pub mod watcher;
 mod worker;
 
-#[cfg(feature = "import-worker")]
-pub use worker::{run_stdio as run_import_worker_stdio, WorkerProcessError};
 #[cfg(feature = "import-worker-fixtures")]
 pub use worker::{WorkerPoolConfig, WorkerPoolConfigError};
+#[cfg(feature = "import-worker")]
+pub use worker::{WorkerProcessError, run_stdio as run_import_worker_stdio};
 
 #[cfg(feature = "import-worker-fixtures")]
 pub fn start_project_import_service_fixture(
@@ -132,20 +132,20 @@ pub use project_service::{
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-tilemap")]
 pub use tiled_map::{
-    from_str as tiled_from_str, from_tmj_str, from_tmx_str, EmbeddedTileset, Layer, ObjectLayer,
-    ObjectShape, Orientation, PropertyValue, RenderOrder, TileDef, TileLayer, TiledMap,
-    TiledObject, TiledParseError, TilesetImage, TilesetRef,
+    EmbeddedTileset, Layer, ObjectLayer, ObjectShape, Orientation, PropertyValue, RenderOrder,
+    TileDef, TileLayer, TiledMap, TiledObject, TiledParseError, TilesetImage, TilesetRef,
+    from_str as tiled_from_str, from_tmj_str, from_tmx_str,
 };
 #[cfg(feature = "acacia-tilemap")]
 pub use tiled_tileset::{
-    from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str, TiledTileset,
+    TiledTileset, from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str,
 };
 #[cfg(feature = "acacia-tilemap")]
 pub use tileset_settings::{
-    merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,
-    TileOverride, TilesetColorSpace, TilesetFilter, TilesetImportSettings, TilesetSettingsError,
-    TilesetSliceSettings, TilesetTextureSettings, TilesetWrap,
+    GridParams, SimpleCollision, SlicingMode, TileCollisionSettings, TileOverride,
+    TilesetColorSpace, TilesetFilter, TilesetImportSettings, TilesetSettingsError,
+    TilesetSliceSettings, TilesetTextureSettings, TilesetWrap, merge_with_defaults,
 };
 #[cfg(feature = "acacia-tilemap")]
-pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
-pub use watcher::{watch_notify, AssetWatcher, WatchBatch};
+pub use tileset_slicing::{SlicedTile, slice_grid, to_stored_tileset};
+pub use watcher::{AssetWatcher, WatchBatch, watch_notify};

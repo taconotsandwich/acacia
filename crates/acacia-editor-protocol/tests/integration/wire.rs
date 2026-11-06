@@ -1,8 +1,8 @@
 use acacia_editor_protocol::{
-    decode_request, decode_response, encode_request, encode_response, EditorHostErrorKind,
-    EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, decode_request,
+    decode_response, encode_request, encode_response,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[test]
 fn request_uses_the_sole_unversioned_plain_json_shape() {

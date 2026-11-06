@@ -26,11 +26,13 @@ fn failed_window_creation_restores_and_persists_the_panel() {
     );
     assert!(!dock.is_floating(INSPECTOR));
     assert!(dock.is_panel_mounted(INSPECTOR));
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "window unavailable" && entry.source == "dock"));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "window unavailable" && entry.source == "dock")
+    );
     let mut restored = DockState::with_paths(paths);
     restored.bind_project(project).unwrap();
     assert!(restored.is_panel_mounted(INSPECTOR));

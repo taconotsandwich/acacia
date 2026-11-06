@@ -2,7 +2,7 @@ use super::{common::status_invalid, net_status};
 use crate::core::net::ConnectionId;
 use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
 use acacia_scripting_core::{
-    error_buffer::set_last_error, ffi::access::write_world, FfiEntity, StatusCode,
+    FfiEntity, StatusCode, error_buffer::set_last_error, ffi::access::write_world,
 };
 
 fn modify(
@@ -36,7 +36,7 @@ fn modify(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_view(
     peer: u64,
     spatial: u8,
@@ -56,7 +56,7 @@ pub extern "C" fn acacia_net_interest_view(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_track(
     entity: FfiEntity,
     x: f32,
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_net_interest_track(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
     modify(None, |tracker| {
         tracker.untrack_entity(entity.into());
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_subscribe(
     peer: u64,
     entity: FfiEntity,

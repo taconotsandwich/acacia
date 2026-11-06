@@ -41,8 +41,10 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let load = acacia_node::load::load_node_file(&mut app.world, &registry, &file)
         .expect("load managed reference lifecycle node");
     let source = load.root_entities[0];
-    assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
-        .expect("initialize managed play runtime"));
+    assert!(
+        crate::setup_managed_play(&mut app, scripts_dir.path())
+            .expect("initialize managed play runtime")
+    );
 
     let source_state = managed_reference_script_state(&app.world, source, &script_layout);
     assert_eq!(source_state.root, 1);
@@ -79,9 +81,11 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     assert_eq!(clone_state.awake_count, 2);
     assert_eq!(clone_state.generation, source_state.generation);
     assert_ne!(clone_state.gc_handle, 0);
-    assert!(managed_reference_handles(&app.world, clone)
-        .iter()
-        .all(|handle| *handle != 0));
+    assert!(
+        managed_reference_handles(&app.world, clone)
+            .iter()
+            .all(|handle| *handle != 0)
+    );
     assert_eq!(
         managed_reference_handles(&app.world, source),
         source_handles
@@ -173,9 +177,11 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let tables_before_reload =
         entities.map(|entity| managed_reference_table_snapshot(&app.world, entity));
     for entity in entities {
-        assert!(managed_reference_handles(&app.world, entity)
-            .iter()
-            .all(|handle| *handle != 0));
+        assert!(
+            managed_reference_handles(&app.world, entity)
+                .iter()
+                .all(|handle| *handle != 0)
+        );
     }
     install_managed_reference_collection_probe(&mut app.world, MANAGED_REFERENCE_PROBE_RELOAD);
     let reload = crate::reload_managed_play(&mut app).expect("full managed play reload");
@@ -207,9 +213,11 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
             managed_reference_table_snapshot(&app.world, entities[index]),
             tables_before_reload[index]
         );
-        assert!(managed_reference_handles(&app.world, entities[index])
-            .iter()
-            .all(|handle| *handle != 0));
+        assert!(
+            managed_reference_handles(&app.world, entities[index])
+                .iter()
+                .all(|handle| *handle != 0)
+        );
     }
 
     install_managed_reference_collection_probe(&mut app.world, MANAGED_REFERENCE_PROBE_TEARDOWN);

@@ -1,18 +1,18 @@
 use crate::{
-    access::{
-        collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
-        CommandSite, TextureAccess, TextureSubresourceRange, TextureUse,
-    },
-    validation::DynamicBinding,
     BindGroupEntry, BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding,
     BufferBindingType, BufferHandle, BufferUsages, ComputeCommand, Extent3d, RenderCommand,
     SamplerBindingType, SamplerHandle, StorageTextureAccess, TextureAspect, TextureDimension,
     TextureFormat, TextureHandle, TextureViewDimension, TextureViewHandle,
+    access::{
+        AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition, CommandSite,
+        TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan,
+    },
+    validation::DynamicBinding,
 };
 
 use super::support::{
-    compute, compute_pipeline, layout_entry, render, render_pass_descriptor, render_pipeline,
-    submission, texture_descriptor, texture_view, FakeCatalog,
+    FakeCatalog, compute, compute_pipeline, layout_entry, render, render_pass_descriptor,
+    render_pipeline, submission, texture_descriptor, texture_view,
 };
 
 fn buffer_declaration(

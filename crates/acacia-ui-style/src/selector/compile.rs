@@ -1,14 +1,12 @@
 use cssparser::Parser;
+use selectors::SelectorList;
 use selectors::attr::{AttrSelectorOperator, ParsedAttrSelectorOperation, ParsedCaseSensitivity};
 use selectors::parser::{Combinator, Component, NthType, ParseRelative, Selector};
-use selectors::SelectorList;
 
 use super::canonical::*;
 use super::{AcaciaSelector, SelectorParser};
 
-pub(crate) fn parse_selectors<'i, 't>(
-    input: &mut Parser<'i, 't>,
-) -> Result<Vec<CanonicalSelector>, ()> {
+pub(crate) fn parse_selectors<'i>(input: &mut Parser<'i>) -> Result<Vec<CanonicalSelector>, ()> {
     let parsed = SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|_| ())?;
     parsed.slice().iter().map(compile_selector).collect()
 }

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
-use acacia_gpu::{api::*, GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore, api::*};
 use acacia_image::Texture;
 use acacia_render2d::RenderPassTarget2D;
 use acacia_shader::ShaderLibrary;

@@ -1,7 +1,7 @@
-use super::{selected_node_asset_row, AssetStructureKind, AssetStructurePanel};
+use super::{AssetStructureKind, AssetStructurePanel, selected_node_asset_row};
 use crate::authoring_source::read_node_asset_nodes;
 use crate::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use crate::state::{editor_diagnostics_for_nodes, AssetEntry, EditorPanelSnapshot};
+use crate::state::{AssetEntry, EditorPanelSnapshot, editor_diagnostics_for_nodes};
 
 pub(super) fn node_asset(
     snapshot: &EditorPanelSnapshot,

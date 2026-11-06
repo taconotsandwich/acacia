@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use acacia_app::{PlayerConfig, SettingsProvider, SettingsScope};
 
 use crate::settings_fields::{
-    indexed_csv_len, normalize_scalar_value, parse_indexed_field_key, parse_qualified_field_key,
-    NormalizedValue,
+    NormalizedValue, indexed_csv_len, normalize_scalar_value, parse_indexed_field_key,
+    parse_qualified_field_key,
 };
 use crate::state::EditorState;
 

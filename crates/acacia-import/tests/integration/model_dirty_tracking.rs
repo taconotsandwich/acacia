@@ -197,13 +197,15 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
 
     let static_service = service_with_packages(&project_root, &["acacia-import-gltf"]);
     static_service.import_file(&source).expect("static import");
-    assert!(static_service
-        .begin()
-        .unwrap()
-        .registry()
-        .all_entries()
-        .iter()
-        .all(|entry| !animation_types.contains(&entry.type_name())));
+    assert!(
+        static_service
+            .begin()
+            .unwrap()
+            .registry()
+            .all_entries()
+            .iter()
+            .all(|entry| !animation_types.contains(&entry.type_name()))
+    );
 
     let animated_service =
         service_with_packages(&project_root, &["acacia-animation3d", "acacia-import-gltf"]);
@@ -211,26 +213,30 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
         .import_file_with_options(&source, ImportOptions::default())
         .expect("animated import");
     assert!(!animated.is_skipped());
-    assert!(animated_service
-        .begin()
-        .unwrap()
-        .registry()
-        .all_entries()
-        .iter()
-        .all(|entry| !animation_types.contains(&entry.type_name())));
+    assert!(
+        animated_service
+            .begin()
+            .unwrap()
+            .registry()
+            .all_entries()
+            .iter()
+            .all(|entry| !animation_types.contains(&entry.type_name()))
+    );
 
     let static_again = service_with_packages(&project_root, &["acacia-import-gltf"]);
     let static_outcome = static_again
         .import_file_with_options(&source, ImportOptions::default())
         .expect("static reimport");
     assert!(!static_outcome.is_skipped());
-    assert!(static_again
-        .begin()
-        .unwrap()
-        .registry()
-        .all_entries()
-        .iter()
-        .all(|entry| { !animation_types.contains(&entry.type_name()) }));
+    assert!(
+        static_again
+            .begin()
+            .unwrap()
+            .registry()
+            .all_entries()
+            .iter()
+            .all(|entry| { !animation_types.contains(&entry.type_name()) })
+    );
 
     drop(static_again);
     fs::remove_dir_all(&project_root).ok();

@@ -78,19 +78,19 @@ impl AssetServer {
                             normalize_asset_ids(&mut dependencies);
 
                             if dependencies.is_empty() {
-                                if let Ok(asset) = boxed.downcast::<T>() {
+                                match boxed.downcast::<T>() { Ok(asset) => {
                                     handle_clone.set_loaded(*asset);
                                     tx.send(AssetEvent::Loaded {
                                         id,
                                         type_id: AssetTypeId::of::<T>(),
                                     });
-                                } else {
+                                } _ => {
                                     let err = Arc::new(AssetError::Deserialize(
                                         "type mismatch after loading".to_string(),
                                     ));
                                     handle_clone.set_failed(Arc::clone(&err));
                                     tx.send(AssetEvent::Failed { id, error: err });
-                                }
+                                }}
                             } else {
                                 let untyped = UntypedHandle::from_typed(&handle_clone);
                                 ptx.send(PendingLoad {
@@ -169,19 +169,19 @@ impl AssetServer {
                 normalize_asset_ids(&mut dependencies);
 
                 if dependencies.is_empty() {
-                    if let Ok(asset) = boxed.downcast::<T>() {
+                    match boxed.downcast::<T>() { Ok(asset) => {
                         handle.set_loaded(*asset);
                         self.push_event_sync(AssetEvent::Loaded {
                             id,
                             type_id: AssetTypeId::of::<T>(),
                         });
-                    } else {
+                    } _ => {
                         let err = Arc::new(AssetError::Deserialize(
                             "type mismatch after loading".to_string(),
                         ));
                         handle.set_failed(Arc::clone(&err));
                         self.push_event_sync(AssetEvent::Failed { id, error: err });
-                    }
+                    }}
                 } else {
                     let untyped = UntypedHandle::from_typed(handle);
                     self.begin_pending_load(PendingLoad {

@@ -3,11 +3,10 @@ use acacia_ui::{
     UiPointerType,
 };
 use acacia_window::{
-    WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
+    PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
     WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind,
     WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowTextEvent,
-    PRIMARY_WINDOW_ID,
 };
 
 use super::fixture::{Fixture, SECONDARY};
@@ -43,12 +42,14 @@ pub fn platform_geometry(fixture: &mut Fixture) {
         [0.0, 0.0, 320.0 * fixture.scale, 240.0 * fixture.scale]
     );
     fixture.frame(&[]);
-    assert!(fixture
-        .app
-        .world
-        .resource_mut::<WindowAccessibility>()
-        .take_update(SECONDARY)
-        .is_none());
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowAccessibility>()
+            .take_update(SECONDARY)
+            .is_none()
+    );
 }
 
 pub fn text_and_clipboard(fixture: &mut Fixture) {
@@ -79,10 +80,12 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
     ]);
     assert_eq!(fixture.text(), "");
     assert_eq!(fixture.state().composition().unwrap().preedit, "候");
-    assert!(!fixture
-        .actions()
-        .iter()
-        .any(|record| record.event.kind == UiActionKind::TextChanged));
+    assert!(
+        !fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.kind == UiActionKind::TextChanged)
+    );
     fixture.frame(&[]);
     assert_eq!(fixture.state().composition().unwrap().preedit, "候");
     fixture.frame(&[
@@ -135,13 +138,15 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         WindowClipboardOutcome::Text("wrong window".into()),
     );
     assert_eq!(fixture.text(), "候選");
-    assert!(fixture
-        .app
-        .world
-        .resource::<WindowInputFrames>()
-        .get(SECONDARY)
-        .unwrap()
-        .is_clipboard_pending(request));
+    assert!(
+        fixture
+            .app
+            .world
+            .resource::<WindowInputFrames>()
+            .get(SECONDARY)
+            .unwrap()
+            .is_clipboard_pending(request)
+    );
     reply(
         fixture,
         SECONDARY,
@@ -240,16 +245,20 @@ pub fn pointers(fixture: &mut Fixture) {
         );
         fixture.key("MetaLeft", false);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);
-        assert!(fixture
-            .actions()
-            .iter()
-            .any(|record| record.event.kind == UiActionKind::PointerUp
-                && record.event.source == handle));
-        assert!(fixture
-            .actions()
-            .iter()
-            .any(|record| record.event.kind == UiActionKind::Command
-                && record.event.source == handle));
+        assert!(
+            fixture
+                .actions()
+                .iter()
+                .any(|record| record.event.kind == UiActionKind::PointerUp
+                    && record.event.source == handle)
+        );
+        assert!(
+            fixture
+                .actions()
+                .iter()
+                .any(|record| record.event.kind == UiActionKind::Command
+                    && record.event.source == handle)
+        );
         fixture.assert_primary_untouched();
     }
 }
@@ -286,11 +295,13 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     assert_eq!(platform.focus, Some(WindowAccessibilityNodeId(second.slot)));
 
     fixture.ask("toggle", WindowAccessibilityRequest::Invoke);
-    assert!(fixture
-        .actions()
-        .iter()
-        .any(|record| record.event.kind == UiActionKind::ValueChanged
-            && record.event.source == fixture.handle("toggle")));
+    assert!(
+        fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.kind == UiActionKind::ValueChanged
+                && record.event.source == fixture.handle("toggle"))
+    );
     let toggle = fixture.handle("toggle");
     assert_eq!(
         fixture
@@ -308,11 +319,13 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     );
     assert_eq!(fixture.text(), "accessible");
     fixture.ask("first", WindowAccessibilityRequest::Invoke);
-    assert!(fixture
-        .actions()
-        .iter()
-        .any(|record| record.event.kind == UiActionKind::Command
-            && record.event.source == fixture.handle("first")));
+    assert!(
+        fixture
+            .actions()
+            .iter()
+            .any(|record| record.event.kind == UiActionKind::Command
+                && record.event.source == fixture.handle("first"))
+    );
     fixture.assert_primary_untouched();
 }
 
@@ -325,26 +338,34 @@ pub fn disposal(fixture: &mut Fixture) {
         .filter(|node| node.role != WindowAccessibilityRole::Window)
         .map(|node| node.id)
         .collect();
-    assert!(fixture
-        .app
-        .world
-        .remove_component::<UICanvas>(fixture.secondary));
+    assert!(
+        fixture
+            .app
+            .world
+            .remove_component::<UICanvas>(fixture.secondary)
+    );
     fixture.frame(&[]);
-    assert!(!fixture
-        .app
-        .world
-        .resource::<UiDocumentStore>()
-        .contains(fixture.secondary));
-    assert!(fixture
-        .app
-        .world
-        .resource::<UiDocumentStore>()
-        .contains(fixture.primary));
-    assert!(fixture
-        .actions()
-        .iter()
-        .any(|record| record.canvas == fixture.secondary
-            && record.event.kind == UiActionKind::Unmounted));
+    assert!(
+        !fixture
+            .app
+            .world
+            .resource::<UiDocumentStore>()
+            .contains(fixture.secondary)
+    );
+    assert!(
+        fixture
+            .app
+            .world
+            .resource::<UiDocumentStore>()
+            .contains(fixture.primary)
+    );
+    assert!(
+        fixture
+            .actions()
+            .iter()
+            .any(|record| record.canvas == fixture.secondary
+                && record.event.kind == UiActionKind::Unmounted)
+    );
     let update = fixture
         .app
         .world
@@ -376,23 +397,27 @@ pub fn focus_loss(fixture: &mut Fixture) {
             (SECONDARY, moved(pointer, kind, at)),
             (SECONDARY, button(pointer, kind, true)),
         ]);
-        assert!(fixture
-            .app
-            .world
-            .resource::<acacia_ui::UiPointerCapture>()
-            .bound_on(SECONDARY)
-            .any(|(id, canvas, _)| {
-                id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary
-            }));
+        assert!(
+            fixture
+                .app
+                .world
+                .resource::<acacia_ui::UiPointerCapture>()
+                .bound_on(SECONDARY)
+                .any(|(id, canvas, _)| {
+                    id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary
+                })
+        );
         fixture.frame(&[(SECONDARY, WindowEventKind::Focused(false))]);
         assert_no_activation(fixture);
-        assert!(fixture
-            .app
-            .world
-            .resource::<acacia_ui::UiPointerCapture>()
-            .bound_on(SECONDARY)
-            .next()
-            .is_none());
+        assert!(
+            fixture
+                .app
+                .world
+                .resource::<acacia_ui::UiPointerCapture>()
+                .bound_on(SECONDARY)
+                .next()
+                .is_none()
+        );
         fixture.frame(&[(SECONDARY, WindowEventKind::Focused(true))]);
         assert_no_activation(fixture);
         fixture.frame(&[(SECONDARY, button(pointer, kind, false))]);

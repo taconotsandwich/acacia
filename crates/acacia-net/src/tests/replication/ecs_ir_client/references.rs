@@ -80,12 +80,14 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &initial)
         .unwrap();
     assert_eq!(fixture.local_rid(entity, REFERENCE_SCRIPT_A), local_id);
-    assert!(fixture
-        .client
-        .reference_mappings
-        .get(&fixture.peer)
-        .and_then(|entities| entities.get(&fixture.network_id))
-        .is_some());
+    assert!(
+        fixture
+            .client
+            .reference_mappings
+            .get(&fixture.peer)
+            .and_then(|entities| entities.get(&fixture.network_id))
+            .is_some()
+    );
 
     fixture
         .client
@@ -98,12 +100,14 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
         entity,
         REFERENCE_SCRIPT_B
     ));
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(entity)
-        .unwrap()
-        .get(local_id)
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(entity)
+            .unwrap()
+            .get(local_id)
+            .is_some()
+    );
     assert_eq!(fixture.client.reference_mapping_count, 0);
     assert!(fixture.client.reference_mappings.is_empty());
     assert_eq!(fixture.client.owned_script_count, 0);
@@ -312,9 +316,11 @@ fn clear_peer_missing_retirement_dispatcher_is_explicit_and_atomic() {
     ));
     assert!(fixture.world.is_alive(entity));
     assert_eq!(fixture.client.reference_mapping_count, 1);
-    assert!(fixture
-        .world
-        .resource::<NetworkEntityMappings>()
-        .resolve(fixture.peer, fixture.network_id)
-        .is_some());
+    assert!(
+        fixture
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(fixture.peer, fixture.network_id)
+            .is_some()
+    );
 }

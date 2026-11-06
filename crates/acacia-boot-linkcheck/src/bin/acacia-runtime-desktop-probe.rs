@@ -7,7 +7,7 @@ extern crate acacia_boot_linkcheck;
 
 use core::ffi::{c_char, c_int};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 extern "C" fn main(argc: c_int, argv: *const *const c_char) -> c_int {
     acacia_boot::shell_libc::run(argc, argv)
 }

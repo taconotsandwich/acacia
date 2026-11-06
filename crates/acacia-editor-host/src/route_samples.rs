@@ -9,7 +9,7 @@
 //! this module is on a production path; it is compiled for this crate's own
 //! tests and behind `route-samples` for the CLI's.
 
-use acacia_editor_protocol::routes::{api, RouteSpec, ROUTE_GROUPS};
+use acacia_editor_protocol::routes::{ROUTE_GROUPS, RouteSpec, api};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 /// Every route in the registry that the editor host answers itself.

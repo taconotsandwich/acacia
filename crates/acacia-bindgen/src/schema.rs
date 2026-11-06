@@ -156,11 +156,7 @@ pub struct ManagedComponentDesc {
 pub fn parse_asset_ref(ty: &str) -> Option<&str> {
     let inner = ty.strip_prefix("AssetRef<")?;
     let inner = inner.strip_suffix('>')?;
-    if inner.is_empty() {
-        None
-    } else {
-        Some(inner)
-    }
+    if inner.is_empty() { None } else { Some(inner) }
 }
 
 #[cfg(test)]

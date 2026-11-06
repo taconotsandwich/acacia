@@ -1,6 +1,6 @@
 use crate::{
-    validation::add_color_attachment_bytes, ColorTargetState, ColorWrites, GraphicsCapabilities,
-    RenderPipelineDescriptor, TextureFormat,
+    ColorTargetState, ColorWrites, GraphicsCapabilities, RenderPipelineDescriptor, TextureFormat,
+    validation::add_color_attachment_bytes,
 };
 
 use super::{
@@ -55,7 +55,7 @@ fn color_attachment_byte_cost_overflow_is_rejected() {
 
 #[test]
 fn deferred_gbuffer_targets_cost_26_bytes() {
-    use TextureFormat::{Rg8Unorm, Rgba16Float, Rgba8Unorm};
+    use TextureFormat::{Rg8Unorm, Rgba8Unorm, Rgba16Float};
 
     // The G-buffer pass's targets in order: albedo, normal, metallic-roughness
     // and emissive. Rgba8Unorm costs 8 bytes as a target, not the 4 its texel
@@ -93,7 +93,7 @@ fn targets_over_32_bytes_under_the_webgpu_count_are_rejected() {
 
 #[test]
 fn alignment_padding_follows_target_order() {
-    use TextureFormat::{R32Float, R8Unorm, Rg16Float, Rgba8Unorm};
+    use TextureFormat::{R8Unorm, R32Float, Rg16Float, Rgba8Unorm};
 
     // A 1-byte target ahead of a 4-byte-aligned one pads the total to 4
     // before the second is added; the other way round nothing is padded.

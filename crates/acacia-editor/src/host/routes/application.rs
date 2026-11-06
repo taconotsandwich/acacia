@@ -1,6 +1,6 @@
 use crate::session::EditorSession;
 use acacia_editor_protocol::{
-    routes::ApplicationRoute, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostRequest, EditorHostResponse, EditorHostValue, routes::ApplicationRoute,
 };
 
 #[path = "application/play.rs"]

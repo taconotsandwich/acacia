@@ -151,7 +151,10 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                     });
                     assert_eq!(operations.allocations, 0);
                     assert_eq!(operations.deallocations, 0);
-                    assert_eq!(actual, expected, "rate={source_rate}/{output_rate} pitch={pitch} region={region:?} start={start} callback={callback}");
+                    assert_eq!(
+                        actual, expected,
+                        "rate={source_rate}/{output_rate} pitch={pitch} region={region:?} start={start} callback={callback}"
+                    );
                     set.pump(1_024);
                     stream.drain_reclaims();
                     buffer.drain_reclaims();

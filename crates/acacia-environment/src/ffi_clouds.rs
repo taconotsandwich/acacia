@@ -61,7 +61,7 @@ impl From<FfiVolumetricClouds> for VolumetricClouds {
 ///
 /// # Safety
 /// `out_data` must be null or valid for a write of one cloud struct.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_clouds_get(
     entity: FfiEntity,
     out_data: *mut FfiVolumetricClouds,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_environment_clouds_get(
 ///
 /// # Safety
 /// `data` must be null or valid for a read of one cloud struct.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_clouds_set(
     entity: FfiEntity,
     data: *const FfiVolumetricClouds,

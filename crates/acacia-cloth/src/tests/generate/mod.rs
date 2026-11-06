@@ -79,11 +79,13 @@ fn degenerate_topology_yields_no_geometry() {
     assert!(ClothGeometry::from_topology(&[[0.0, 0.0, 0.0]], &[]).is_none());
     // An index past the end of the vertex list would panic inside the
     // constraint generators.
-    assert!(ClothGeometry::from_topology(
-        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        &[0, 1, 7],
-    )
-    .is_none());
+    assert!(
+        ClothGeometry::from_topology(
+            &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            &[0, 1, 7],
+        )
+        .is_none()
+    );
 }
 
 #[test]

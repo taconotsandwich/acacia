@@ -1,8 +1,10 @@
-use acacia_ui_api::manifest::{types, AbiShape};
+use acacia_ui_api::manifest::{AbiShape, types};
 use std::fmt::Write;
 
 pub fn emit() -> String {
-    let mut text = String::from("// Auto-generated from the canonical acacia-ui-api ABI manifest.\nnamespace Acacia.Engine.UI;\ninternal static class UiAbi\n{\n");
+    let mut text = String::from(
+        "// Auto-generated from the canonical acacia-ui-api ABI manifest.\nnamespace Acacia.Engine.UI;\ninternal static class UiAbi\n{\n",
+    );
     writeln!(
         text,
         "    internal const uint Schema = {};",

@@ -35,9 +35,11 @@ fn unsigned_inspector_fields_filter_drafts_without_restricting_signed_fields() {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&node, "Counters")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&node, "Counters")
+                .is_success()
+        );
         session
     })
     .unwrap();
@@ -247,11 +249,13 @@ fn color_channels_preserve_swatch_values_across_edits_undo_and_virtual_scrolling
     assert_swatch(&app, entity, &tail);
     scroll(&mut app, entity, 0.0);
     assert_swatch(&app, entity, &edited);
-    assert!(thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.undo())
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     assert_swatch(&app, entity, &row);
     app.shutdown().unwrap();
@@ -299,15 +303,17 @@ fn vector_axes_and_invalid_border_follow_the_edited_row() {
     }
     type_field(&mut app, entity, &source, "2");
     submit_field(&mut app, entity, source);
-    assert!(thread
-        .handle()
-        .read()
-        .snapshot
-        .presentation
-        .inspector
-        .field_feedback
-        .message
-        .is_empty());
+    assert!(
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .presentation
+            .inspector
+            .field_feedback
+            .message
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -382,9 +388,11 @@ fn css_color_fields_keep_the_swatch_in_sync_with_source_edits_and_undo() {
                 .iter()
                 .find(|row| !row.id.is_empty())
                 .unwrap();
-            assert!(session
-                .select_asset_structure_row(&selected.id)
-                .is_success());
+            assert!(
+                session
+                    .select_asset_structure_row(&selected.id)
+                    .is_success()
+            );
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -457,9 +465,11 @@ fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let tinted = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&tinted, "Tint")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&tinted, "Tint")
+                .is_success()
+        );
         sent.send(tinted).unwrap();
         assert!(session.create_node().is_success());
         session
@@ -471,10 +481,12 @@ fn a_newly_selected_colour_field_draws_its_swatch_without_further_input() {
     demand.set_update_mode(acacia_app::FrameUpdateMode::OnDemand);
     demand.set_render_mode(acacia_app::FrameRenderMode::OnDemand);
     demand.take_work();
-    assert!(thread
-        .handle()
-        .command(move |session| session.select_node(&tinted))
-        .is_some_and(|result| result.is_success()));
+    assert!(
+        thread
+            .handle()
+            .command(move |session| session.select_node(&tinted))
+            .is_some_and(|result| result.is_success())
+    );
     let row = panel(&thread)
         .rows
         .into_iter()

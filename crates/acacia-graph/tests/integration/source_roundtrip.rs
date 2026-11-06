@@ -1,5 +1,5 @@
 use acacia_graph::{
-    GraphId, GraphSourceDocument, GraphSourceError, GRAPH_FORMAT_VERSION, GRAPH_SCHEMA,
+    GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GraphId, GraphSourceDocument, GraphSourceError,
 };
 
 const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");
@@ -24,11 +24,13 @@ fn rich_source_builds_stable_element_index() {
     assert_eq!(source.index().variables.len(), 1);
     assert_eq!(source.index().groups.len(), 1);
     assert_eq!(source.index().notes.len(), 1);
-    assert!(source
-        .index()
-        .nodes
-        .values()
-        .all(|span| span.0.start < span.0.end));
+    assert!(
+        source
+            .index()
+            .nodes
+            .values()
+            .all(|span| span.0.start < span.0.end)
+    );
     let primary_port = "33333333-3333-4333-8333-333333333333"
         .parse::<acacia_graph::PortId>()
         .unwrap();
@@ -54,9 +56,11 @@ fn unknown_payload_is_typed_and_raw_source_is_exact() {
         "vendor.missing.node"
     );
     assert!(source.graph().extensions.contains_key("future_header"));
-    assert!(source.graph().nodes[0]
-        .extensions
-        .contains_key("vendor_blob"));
+    assert!(
+        source.graph().nodes[0]
+            .extensions
+            .contains_key("vendor_blob")
+    );
     assert_eq!(source.source_bytes(), UNKNOWN);
 
     let canonical = source.canonical_bytes().unwrap();

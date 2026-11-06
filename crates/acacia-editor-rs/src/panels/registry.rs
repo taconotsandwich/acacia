@@ -1,7 +1,7 @@
 use super::*;
 use crate::native::GuiTarget;
 use acacia_script_rs::editor::{
-    document::ordered_declarations, EditorDeclarationKind, EDITOR_DECLARATIONS,
+    EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations,
 };
 use std::{cell::Cell, collections::BTreeMap};
 

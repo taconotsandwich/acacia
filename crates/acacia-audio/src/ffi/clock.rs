@@ -1,6 +1,6 @@
 use crate::{BeatClock, Quantization};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::{error_buffer::set_last_error, StatusCode};
+use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 pub(super) fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> {
     match kind {
@@ -25,12 +25,12 @@ fn read<T>(operation: impl FnOnce(&BeatClock) -> T) -> Result<T, StatusCode> {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bpm() -> f64 {
     read(BeatClock::bpm).unwrap_or(f64::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
     if !bpm.is_finite() || bpm <= 0.0 {
         return super::value::invalid("BPM must be positive and finite");
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
     read(|clock| {
         let (numerator, denominator) = clock.signature();
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u8) -> StatusCode {
     if numerator == 0 || denominator == 0 {
         return super::value::invalid("time signature components must be nonzero");
@@ -73,19 +73,19 @@ pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_beat() -> f64 {
     read(BeatClock::beat).unwrap_or(f64::NAN)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bar() -> u32 {
     read(BeatClock::bar).unwrap_or(0)
 }
 
 /// # Safety
 /// Both output pointers must be null or point to writable values of their types.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_clock_quantize(
     kind: u8,
     multiple: u8,

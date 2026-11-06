@@ -16,7 +16,7 @@ pub use camera::{DepthOfFieldOverride, MotionBlurOverride};
 
 use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
-use acacia_zone::{register_zone_override, ZoneOverride, ZoneParameters, ZoneValue};
+use acacia_zone::{ZoneOverride, ZoneParameters, ZoneValue, register_zone_override};
 
 use crate::bloom::BloomConfig;
 use crate::color_grading::{ColorGradingConfig, ColorGradingMode};

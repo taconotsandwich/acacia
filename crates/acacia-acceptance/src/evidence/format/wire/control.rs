@@ -7,7 +7,7 @@ use crate::NegativeControlEvidence;
 
 use super::{
     fixture::WireArtifact,
-    observation::{validate_typed_observation_set, WireValidatedObservation},
+    observation::{WireValidatedObservation, validate_typed_observation_set},
     scenario::WireExecutionIdentity,
 };
 

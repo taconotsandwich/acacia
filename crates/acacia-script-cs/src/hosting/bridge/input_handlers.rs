@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::{callback::resolve_callback, managed_types, CoreClrHost};
+use super::{CoreClrHost, callback::resolve_callback, managed_types};
 
 /// Detached metadata for one managed action subscription, in event call order.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]

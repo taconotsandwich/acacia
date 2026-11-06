@@ -237,14 +237,16 @@ fn every_closed_expectation_computes_match_and_mismatch_internally() {
     ];
 
     for (expectation, matching, mismatching) in cases {
-        let contract = ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id("value"),
-            ObservationRequirement::Required,
-            ObservationUnit::Count,
-            expectation,
-            reviewed_authority(),
-        )
-        .unwrap()])
+        let contract = ObservationSetContract::new(vec![
+            ObservationContract::new(
+                observation_id("value"),
+                ObservationRequirement::Required,
+                ObservationUnit::Count,
+                expectation,
+                reviewed_authority(),
+            )
+            .unwrap(),
+        ])
         .unwrap();
         assert_eq!(
             contract
@@ -407,14 +409,19 @@ fn absolute_tolerance_must_be_finite_positive_and_kind_exact() {
 fn artifact_authority_must_resolve_to_the_exact_captured_digest() {
     let authority_id = artifact_id("reviewed-projection");
     let expected_digest = EvidenceDigest::from_bytes(b"expected");
-    let contract = ObservationSetContract::new(vec![ObservationContract::new(
-        observation_id("projection"),
-        ObservationRequirement::Required,
-        ObservationUnit::Unitless,
-        ObservationExpectation::Exact(ObservationValue::Bool(true)),
-        ExpectedValueAuthority::independent_artifact(authority_id.clone(), expected_digest.clone()),
-    )
-    .unwrap()])
+    let contract = ObservationSetContract::new(vec![
+        ObservationContract::new(
+            observation_id("projection"),
+            ObservationRequirement::Required,
+            ObservationUnit::Unitless,
+            ObservationExpectation::Exact(ObservationValue::Bool(true)),
+            ExpectedValueAuthority::independent_artifact(
+                authority_id.clone(),
+                expected_digest.clone(),
+            ),
+        )
+        .unwrap(),
+    ])
     .unwrap();
     let actual = vec![observed(
         "projection",

@@ -8,11 +8,11 @@ use acacia_ui_api::{
     UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionKind, UiActionPayloadData,
     UiMessage, UiOptionValue,
 };
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
+use crate::CompiledUiDocument;
 use crate::action_stream::UiActionStream;
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
-use crate::CompiledUiDocument;
 
 mod commands;
 mod render_only;

@@ -13,7 +13,7 @@ mod render;
 #[path = "import_settings/value.rs"]
 mod value;
 
-pub(in crate::project) use binding::{resolve_validated_binding, ResolvedImporterBinding};
+pub(in crate::project) use binding::{ResolvedImporterBinding, resolve_validated_binding};
 pub(super) use edit::set_project_importer_setting_journaled;
 
 pub(super) fn inspector_fields(

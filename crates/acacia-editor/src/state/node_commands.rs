@@ -14,7 +14,7 @@ use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{
     transform_2d_from_transform_3d, validate_node_name, validate_node_transform,
 };
-use super::{EditorState, EditorStateError, Node, NodeDimension, DISABLED_COMPONENT_KEY};
+use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
     pub fn create_node(&mut self) {

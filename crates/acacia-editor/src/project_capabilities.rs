@@ -1,7 +1,7 @@
 use crate::panels::PanelAvailability;
 use acacia_engine_packages::{
-    enabled_platform_build_targets, PlatformBuildTargetSpec, ResolvedEnginePackages,
-    PLATFORM_BUILD_PACKAGE,
+    PLATFORM_BUILD_PACKAGE, PlatformBuildTargetSpec, ResolvedEnginePackages,
+    enabled_platform_build_targets,
 };
 use acacia_project::manifest::ProjectManifest;
 use std::path::Path;

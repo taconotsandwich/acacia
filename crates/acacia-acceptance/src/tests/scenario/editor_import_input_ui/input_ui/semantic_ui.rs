@@ -1,15 +1,14 @@
 use super::contained::{require_contained_helper_passes, require_helper_marker};
 use crate::scenario::{
-    reviewed_semantic_ui::{
-        activation_recipient, focus_recipient, node, physical_recipient, rect, CLIPPING_DOCUMENT,
-        DISABLED_DOCUMENT, FOCUS_DOCUMENT, Z_ORDER_DOCUMENT,
-    },
     HeadlessCanvas,
+    reviewed_semantic_ui::{
+        CLIPPING_DOCUMENT, DISABLED_DOCUMENT, FOCUS_DOCUMENT, Z_ORDER_DOCUMENT,
+        activation_recipient, focus_recipient, node, physical_recipient, rect,
+    },
 };
 
 const CLIPPING_HELPER_ENV: &str = "ACACIA_ACCEPTANCE_UI_CLIPPING_HELPER";
-const CLIPPING_HELPER_TEST: &str =
-    "scenario::tests::editor_import_input_ui::input_ui::semantic_ui::\
+const CLIPPING_HELPER_TEST: &str = "scenario::tests::editor_import_input_ui::input_ui::semantic_ui::\
                                     ancestor_clipping_subprocess_helper";
 
 #[test]

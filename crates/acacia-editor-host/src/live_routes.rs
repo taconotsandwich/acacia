@@ -1,7 +1,7 @@
-use acacia_editor_protocol::routes::{
-    route_spec, validate_live_arguments, LiveArguments, RouteBinding, RouteSpec,
-};
 use acacia_editor_protocol::EditorHostRequest;
+use acacia_editor_protocol::routes::{
+    LiveArguments, RouteBinding, RouteSpec, route_spec, validate_live_arguments,
+};
 
 pub enum ControlRoute {
     Live(LiveArguments),
@@ -23,10 +23,10 @@ pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute
 
 mod capture;
 mod dispatch;
-pub use dispatch::{dispatch_line, dispatch_request, LiveOutcome, RequestOutcome};
+pub use dispatch::{LiveOutcome, RequestOutcome, dispatch_line, dispatch_request};
 mod editor;
 mod game_view;
-pub use capture::{render_frame, LiveSurface};
+pub use capture::{LiveSurface, render_frame};
 pub use editor::{build_scripts, reload_scripts, scrub_timeline, select_asset, select_dock_panel};
 pub use game_view::{
     dispatch_play_application_route, game_view_input_state, game_view_play, game_view_send_input,

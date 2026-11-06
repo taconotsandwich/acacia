@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{MinimalPlugins, PluginGroup, ServerPlugins};
 use acacia_ecs::{
-    system::param::{Res, ResMut},
     Phase, Resource,
+    system::param::{Res, ResMut},
 };
 
 use super::*;

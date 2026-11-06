@@ -1,4 +1,4 @@
-use crate::{editor_serializable, editor_window, EditorWindow, WindowStateValue};
+use crate::{EditorWindow, WindowStateValue, editor_serializable, editor_window};
 use std::collections::{BTreeMap, HashSet};
 
 #[editor_serializable]

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -13,9 +13,9 @@ use acacia_import_protocol::{SessionToken, WorkerInitialization};
 use uuid::Uuid;
 
 use super::containment::{
-    child_has_exited, wait_error_means_reaped, ProcessContainment, ProcessSpawnStage,
+    ProcessContainment, ProcessSpawnStage, child_has_exited, wait_error_means_reaped,
 };
-use super::executable::{validate_worker_executable, WORKER_SESSION_TOKEN_ENV};
+use super::executable::{WORKER_SESSION_TOKEN_ENV, validate_worker_executable};
 use super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
 use super::process_retirement::ProcessRetirement;
 
@@ -28,7 +28,7 @@ mod protocol;
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 use protocol::invoke_protocol;
-use protocol::{cancel_protocol, run_driver, DriverCommand, InvocationEvent};
+use protocol::{DriverCommand, InvocationEvent, cancel_protocol, run_driver};
 
 type SharedProcess = Arc<Mutex<ProcessState>>;
 type SharedStdin = Arc<Mutex<ChildStdin>>;
@@ -176,7 +176,7 @@ impl WorkerProcess {
                 Err(mpsc::RecvTimeoutError::Timeout)
                     if Instant::now() < deadline || control.check().is_err() =>
                 {
-                    continue
+                    continue;
                 }
                 result => break result,
             }

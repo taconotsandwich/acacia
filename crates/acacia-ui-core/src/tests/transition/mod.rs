@@ -1,5 +1,5 @@
 use acacia_ui_style::property::TimingFunction;
-use acacia_ui_style::{units, Color, CustomProperties, LengthPercentageAuto, Sides, UiPropertyId};
+use acacia_ui_style::{Color, CustomProperties, LengthPercentageAuto, Sides, UiPropertyId, units};
 
 use super::*;
 

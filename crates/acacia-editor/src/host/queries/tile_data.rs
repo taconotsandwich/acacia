@@ -1,9 +1,9 @@
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
 use acacia_tilemap::BoundsInt;
-use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Deserialize)]
 struct Request {
@@ -110,10 +110,11 @@ fn execute(text: &str) -> Result<Value, String> {
                 .map_err(|error| error.to_string())?;
             None
         }
-        Operation::Cells => Some(json!(data
-            .used_cells()
-            .map(|(cell, _)| cell.to_array())
-            .collect::<Vec<_>>())),
+        Operation::Cells => Some(json!(
+            data.used_cells()
+                .map(|(cell, _)| cell.to_array())
+                .collect::<Vec<_>>()
+        )),
         Operation::Resize { position, size } => {
             data.resize_bounds(bounds(position, size)?);
             None

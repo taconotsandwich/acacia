@@ -1,0 +1,21 @@
+[package]
+name = "acacia-dev-docs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["authoring"] }
+cargo_metadata = { workspace = true }
+serde.workspace = true
+serde-saphyr = { version = "=2.1.1", default-features = false, features = ["deserialize"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+tempfile.workspace = true

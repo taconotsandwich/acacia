@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    normalize_importer_extension, AssetRegistry, AssetRegistryError, ImportActionIdentity,
-    ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportProgressSink,
-    ImportResult, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterRequest,
-    ImporterResponse, ImporterSettings, RegistryEntry,
+    AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportResult, ImportTarget,
+    ImporterCatalog, ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings,
+    RegistryEntry, normalize_importer_extension,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{

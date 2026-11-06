@@ -170,16 +170,20 @@ fn a_press_on_an_asset_tile_leaves_focus_where_it_was() {
 #[test]
 fn a_press_or_drag_on_a_channel_axis_label_leaves_focus_where_it_was() {
     let (mut app, thread, entity) = fixture();
-    assert!(thread
-        .handle()
-        .command(|session| session.new_world(None))
-        .unwrap()
-        .is_success());
-    assert!(thread
-        .handle()
-        .command(|session| session.create_node())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.new_world(None))
+            .unwrap()
+            .is_success()
+    );
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.create_node())
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     let filter = focus_the_filter(&mut app, entity);
     let row = fields::panel(&thread)

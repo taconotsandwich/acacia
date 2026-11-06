@@ -33,8 +33,8 @@ use acacia_gpu::api::{
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
 use acacia_light3d::{
-    AtmosphereTransmittance, CloudShadowView, GpuCloudShadow, LightingLookup,
-    ENVIRONMENT_SH_COEFFICIENTS,
+    AtmosphereTransmittance, CloudShadowView, ENVIRONMENT_SH_COEFFICIENTS, GpuCloudShadow,
+    LightingLookup,
 };
 use acacia_shader::{ShaderError, ShaderLibrary};
 

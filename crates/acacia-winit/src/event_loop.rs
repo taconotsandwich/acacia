@@ -30,11 +30,11 @@ use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    CurrentRenderWindow, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
-    WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
-    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowPointerId, WindowPointerKind, WindowPreparation, WindowState,
-    WindowTextEvent, Windows, PRIMARY_WINDOW_ID,
+    CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowAccessibility, WindowCandidateArea,
+    WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon,
+    WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents,
+    WindowId as AcaciaWindowId, WindowInputFrames, WindowPointerId, WindowPointerKind,
+    WindowPreparation, WindowState, WindowTextEvent, Windows,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -48,7 +48,7 @@ use winit::event::{ElementState, Ime, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::PhysicalKey;
 #[cfg(target_os = "android")]
-use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
+use winit::platform::android::{EventLoopBuilderExtAndroid, activity::AndroidApp};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
 use winit::window::{
@@ -126,15 +126,15 @@ use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use frame_timing::{native_frame_due, native_frame_interval};
 pub use input::WinitInputProvider;
-#[cfg(any(not(target_arch = "wasm32"), test))]
-use input::{allocate_touch_slot, emit_touch_control_events, touch_window_events, TouchKind};
 use input::{
-    is_command_chord, is_text_input, keycode_to_control_name, SharedInputQueue, WinitInputQueue,
-    ALTGR_REPORTS_CTRL_ALT,
+    ALTGR_REPORTS_CTRL_ALT, SharedInputQueue, WinitInputQueue, is_command_chord, is_text_input,
+    keycode_to_control_name,
 };
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use input::{TouchKind, allocate_touch_slot, emit_touch_control_events, touch_window_events};
 use input::{pointer_left_window_event, wheel_window_event};
 #[cfg(target_arch = "wasm32")]
-use web::{set_web_runtime_error, sync_canvas_backing_metrics, WebFramePump, WebInputBridge};
+use web::{WebFramePump, WebInputBridge, set_web_runtime_error, sync_canvas_backing_metrics};
 
 fn drain_window_commands_into_scratch(
     commands: &mut WindowCommands,

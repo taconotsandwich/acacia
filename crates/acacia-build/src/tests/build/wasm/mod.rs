@@ -64,14 +64,18 @@ fn wasm_export_parser_does_not_accept_a_similar_or_non_function_export() {
     let similar = wasm_with_exports(&[("acacia_runtime_run_web_extra", 0)]);
     let wrong_kind = wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 1)]);
 
-    assert!(!wasm_function_exports(&similar)
-        .unwrap()
-        .iter()
-        .any(|name| name == REQUIRED_WEB_ENTRY_EXPORT));
-    assert!(!wasm_function_exports(&wrong_kind)
-        .unwrap()
-        .iter()
-        .any(|name| name == REQUIRED_WEB_ENTRY_EXPORT));
+    assert!(
+        !wasm_function_exports(&similar)
+            .unwrap()
+            .iter()
+            .any(|name| name == REQUIRED_WEB_ENTRY_EXPORT)
+    );
+    assert!(
+        !wasm_function_exports(&wrong_kind)
+            .unwrap()
+            .iter()
+            .any(|name| name == REQUIRED_WEB_ENTRY_EXPORT)
+    );
 }
 
 #[test]
@@ -85,9 +89,10 @@ fn wasm_export_parser_does_not_accept_the_name_from_a_custom_section() {
     push_var_u32(&mut wasm, custom_section.len() as u32);
     wasm.extend(custom_section);
 
-    assert!(wasm
-        .windows(REQUIRED_WEB_ENTRY_EXPORT.len())
-        .any(|window| window == REQUIRED_WEB_ENTRY_EXPORT.as_bytes()));
+    assert!(
+        wasm.windows(REQUIRED_WEB_ENTRY_EXPORT.len())
+            .any(|window| window == REQUIRED_WEB_ENTRY_EXPORT.as_bytes())
+    );
     assert!(wasm_function_exports(&wasm).unwrap().is_empty());
 }
 

@@ -2,17 +2,21 @@ use super::managed_bootstrap_detail;
 
 #[test]
 fn bootstrap_detail_reports_managed_exception_text_once() {
-    std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
     let fallback = acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1);
     assert_eq!(
         managed_bootstrap_detail(fallback),
         acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1).to_string()
     );
 
-    std::env::set_var(
-        "ACACIA_MANAGED_BOOTSTRAP_ERROR",
-        "  System.TypeInitializationException: registration failed\n   at Register()  ",
-    );
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe {
+        std::env::set_var(
+            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
+            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        )
+    };
     assert_eq!(
         managed_bootstrap_detail(
             acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1)
@@ -42,7 +46,9 @@ fn runtime_configuration_requires_one_entry_and_reports_ambiguity() {
     assert!(error.contains("ambiguous CoreCLR entry"));
     assert!(error.contains("Moment.Core.runtimeconfig.json"));
     assert!(error.contains("Moment.Gameplay.runtimeconfig.json"));
-    assert!(super::coreclr_runtime_config(&entry)
-        .unwrap_err()
-        .contains("failed to inspect"));
+    assert!(
+        super::coreclr_runtime_config(&entry)
+            .unwrap_err()
+            .contains("failed to inspect")
+    );
 }

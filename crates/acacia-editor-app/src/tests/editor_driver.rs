@@ -4,8 +4,8 @@ use acacia_editor_host::{
     session_thread::{SessionHandle, SessionThread},
 };
 use acacia_loader::{
-    loader::{AssetLoader, LoadContext},
     Handle,
+    loader::{AssetLoader, LoadContext},
 };
 use acacia_runtime::NativeScriptHost;
 use acacia_scripting_core::PendingScriptFields;
@@ -14,9 +14,9 @@ use acacia_ui::{
     UiDocumentStore, UiPlugin,
 };
 use acacia_window::{
-    WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon,
-    WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
-    PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
+    WindowCommands, WindowCursorIcon, WindowEvent, WindowEventKind, WindowId, WindowInputFrames,
+    WindowMenus, WindowState, Windows,
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on

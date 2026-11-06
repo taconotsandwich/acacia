@@ -1,6 +1,6 @@
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider, SettingsPageState, ViewportOverlayState};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 #[cfg(feature = "editor-package-acacia-ui")]
 use std::rc::Rc;
 

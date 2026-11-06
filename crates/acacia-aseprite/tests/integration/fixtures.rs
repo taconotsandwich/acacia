@@ -1,7 +1,7 @@
 use std::io::Write;
 
-use flate2::write::ZlibEncoder;
 use flate2::Compression;
+use flate2::write::ZlibEncoder;
 
 pub(super) fn two_frame_fixture() -> Vec<u8> {
     let mut bytes = header(2, 2, 2);

@@ -1,4 +1,4 @@
-use std::sync::{atomic::Ordering, Arc};
+use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
     CompositeAlphaMode, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult,
@@ -155,6 +155,7 @@ impl WgpuDevice {
         let native = wgpu::SurfaceConfiguration {
             usage: usages,
             format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
             width: configuration.width,
             height: configuration.height,
             present_mode,
@@ -276,7 +277,7 @@ impl WgpuDevice {
             });
         }
         if present {
-            native.value.present();
+            self.queue.present(native.value);
         }
         Ok(())
     }

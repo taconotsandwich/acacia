@@ -5,9 +5,9 @@ use crate::effect::{GravityModifier, MeshRef, ModifierDesc, RenderMode};
 #[cfg(feature = "particles3d")]
 use crate::emitter::{CpuParticleSystem3D, GpuParticleSystem3D};
 use crate::events::CollisionMode;
+use crate::test_support::{Env, step_env};
 #[cfg(feature = "particles3d")]
 use crate::test_support::{step_colliding, step_with};
-use crate::test_support::{step_env, Env};
 use crate::value::ParticleValue;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::Handle;

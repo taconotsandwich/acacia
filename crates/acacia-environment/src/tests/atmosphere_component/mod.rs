@@ -161,9 +161,11 @@ fn validation_names_the_first_field_out_of_range() {
     for (field, atmosphere) in cases {
         let error = atmosphere.validate().expect_err(field);
         assert_eq!(error.field, field);
-        assert!(error
-            .to_string()
-            .starts_with(&format!("Atmosphere {field} must be")));
+        assert!(
+            error
+                .to_string()
+                .starts_with(&format!("Atmosphere {field} must be"))
+        );
     }
 }
 

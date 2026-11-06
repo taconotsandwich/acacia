@@ -38,7 +38,7 @@ unsafe fn write_path2d_into_buffer(
 
 /// Set the destination for an entity's NavMeshAgent2D. Returns true if the
 /// destination changed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: FfiVec2) -> u8 {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent2D, _>(e, "entity has no NavMeshAgent2D", |agent| {
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: 
 }
 
 /// Cancel the active path on the entity's NavMeshAgent2D.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent2D, _>(e, "entity has no NavMeshAgent2D", |agent| {
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode
 }
 
 /// Move the entity by a relative 2D offset without touching destination state.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
     let e = entity_or_default(entity);
     let off = vec2_from_ffi(offset);
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) ->
 }
 
 /// Teleport the entity's NavMeshAgent2D and invalidate its cached path.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) -> StatusCode {
     let e = entity_or_default(entity);
     write_component_or_report::<NavMeshAgent2D, _>(e, "entity has no NavMeshAgent2D", |agent| {
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) 
 /// # Safety
 ///
 /// `out` must point to a writable `FfiVec2`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
 /// # Safety
 ///
 /// `out` must point to a writable `FfiVec2`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
 }
 
 /// Whether the entity's NavMeshAgent2D currently has a computed path.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -194,7 +194,7 @@ pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
 }
 
 /// Whether NavMeshAgent2D has a destination but no computed path yet.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -217,7 +217,7 @@ pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
 }
 
 /// Whether the entity's NavMeshAgent2D has reached its destination.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -242,7 +242,7 @@ pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
 /// # Safety
 ///
 /// `out` must point to a writable `FfiVec2`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
     entity: FfiEntity,
     out: *mut FfiVec2,
@@ -280,7 +280,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
 }
 
 /// Distance from the next waypoint through the remaining path.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f32 {
     let e = entity_or_default(entity);
     match with_world(|world| {
@@ -307,7 +307,7 @@ pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f3
 /// When non-null, `out_waypoints` must point to at least `out_capacity`
 /// writable `FfiVec2` slots, and each of `out_count`, `out_is_complete`, and
 /// `out_total_length` must point to a writable value of its type.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
     entity: FfiEntity,
     out_waypoints: *mut FfiVec2,

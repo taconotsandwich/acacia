@@ -307,10 +307,12 @@ fn unchanged_terrain_reimport_is_a_stable_skip() {
     let initial = import_terrain(&import_service, &source, settings);
     assert!(initial.executed);
     let initial_artifacts = initial.artifacts.clone();
-    assert!(import_service
-        .stale_assets()
-        .expect("initial terrain stale check")
-        .is_empty());
+    assert!(
+        import_service
+            .stale_assets()
+            .expect("initial terrain stale check")
+            .is_empty()
+    );
 
     let outcomes = import_service
         .import_all()
@@ -328,8 +330,10 @@ fn unchanged_terrain_reimport_is_a_stable_skip() {
         assert_eq!(skipped.object_sha256, initial.object_sha256);
         assert_eq!(skipped.dependencies, initial.dependencies);
     }
-    assert!(import_service
-        .stale_assets()
-        .expect("unchanged terrain stale check")
-        .is_empty());
+    assert!(
+        import_service
+            .stale_assets()
+            .expect("unchanged terrain stale check")
+            .is_empty()
+    );
 }

@@ -73,10 +73,12 @@ fn manifest_round_trips_through_json() {
 #[test]
 fn schema_one_manifest_requires_exact_root_properties() {
     assert!(serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1}"#).is_err());
-    assert!(serde_json::from_str::<DescriptorManifest>(
-        r#"{"schemaVersion":1,"components":[],"unexpected":true}"#
-    )
-    .is_err());
+    assert!(
+        serde_json::from_str::<DescriptorManifest>(
+            r#"{"schemaVersion":1,"components":[],"unexpected":true}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]

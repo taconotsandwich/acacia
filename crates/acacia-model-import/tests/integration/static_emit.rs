@@ -3,9 +3,9 @@ use acacia_api_desc::DescriptorKey;
 mod lightmap_uv;
 use acacia_core::AssetId;
 use acacia_model_import::{
-    emit_model, ModelAnimation, ModelDocument, ModelImportSettings, ModelInfluence, ModelMesh,
-    ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTransform, NodeAttachment,
-    PassthroughEncoder,
+    ModelAnimation, ModelDocument, ModelImportSettings, ModelInfluence, ModelMesh, ModelMorph,
+    ModelNode, ModelSkeleton, ModelSkin, ModelTransform, NodeAttachment, PassthroughEncoder,
+    emit_model,
 };
 
 #[path = "support/mod.rs"]
@@ -92,10 +92,12 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
         "acacia.animation3d.skin",
         "acacia.animation3d.morphtargetdata",
     ] {
-        assert!(!result
-            .outputs
-            .iter()
-            .any(|output| output.type_name == type_name));
+        assert!(
+            !result
+                .outputs
+                .iter()
+                .any(|output| output.type_name == type_name)
+        );
     }
 
     let node = result
@@ -115,9 +117,10 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
             .expect("valid descriptor key")
             .descriptor_id()
             .to_string();
-        assert!(file
-            .nodes
-            .iter()
-            .all(|node| !node.components.contains_key(&component)));
+        assert!(
+            file.nodes
+                .iter()
+                .all(|node| !node.components.contains_key(&component))
+        );
     }
 }

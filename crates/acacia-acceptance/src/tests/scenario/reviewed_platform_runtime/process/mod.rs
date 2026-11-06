@@ -1,6 +1,6 @@
 use acacia_validation::{
-    target_runtime::{TargetRuntimeFileIdentity, RESULT_SCHEMA},
     EvidenceDigest,
+    target_runtime::{RESULT_SCHEMA, TargetRuntimeFileIdentity},
 };
 
 use super::*;

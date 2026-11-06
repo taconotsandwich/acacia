@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{emit, lifetimes, types, AbiLifetime, AbiShape, MANIFEST_PATH};
+use super::{AbiLifetime, AbiShape, MANIFEST_PATH, emit, lifetimes, types};
 
 const DECLARATION_MACROS: &[&str] = &[
     "abi_record",
@@ -38,11 +38,7 @@ fn identifier_after(line: &str, prefix: &str) -> Option<String> {
         .chars()
         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
         .collect();
-    if name.is_empty() {
-        None
-    } else {
-        Some(name)
-    }
+    if name.is_empty() { None } else { Some(name) }
 }
 
 /// Every type declared by a declaration macro anywhere in the crate. A union

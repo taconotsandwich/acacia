@@ -103,14 +103,16 @@ fn create_tilemap3d_makes_node_and_empty_asset_in_one_undo_redo_step() {
     tools.history("Acacia.Editor.Undo.EditorUndo.Undo");
     assert_no_mutation(&tools, &before_nodes, &before_files);
     assert!(!file.exists());
-    assert!(!tools
-        .services
-        .session()
-        .borrow()
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.id == id));
+    assert!(
+        !tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.id == id)
+    );
     tools.history("Acacia.Editor.Undo.EditorUndo.Redo");
     let restored = created(&tools, &before_nodes);
     assert_eq!(restored, (node, id, file));
@@ -153,12 +155,14 @@ fn create_tilemap3d_refuses_an_unsaved_world_before_any_node_or_file_mutation() 
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
-    assert!(tools
-        .services
-        .session()
-        .borrow_mut()
-        .new_world(None)
-        .is_success());
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow_mut()
+            .new_world(None)
+            .is_success()
+    );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
@@ -219,12 +223,14 @@ fn create_tilemap3d_refuses_an_unsaved_world_hint_colliding_with_a_saved_documen
         .unwrap_or_else(|error| error.into_inner());
     let tools = TileTools::new(true);
     let saved = std::fs::read(tools.project.join("assets/tiles.acacia")).unwrap();
-    assert!(tools
-        .services
-        .session()
-        .borrow_mut()
-        .new_world(Some("assets/tiles.acacia".into()))
-        .is_success());
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow_mut()
+            .new_world(Some("assets/tiles.acacia".into()))
+            .is_success()
+    );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
@@ -281,11 +287,13 @@ fn create_tilemap3d_refuses_a_disabled_package_before_journaled_asset_write() {
         .unwrap(),
     )
     .unwrap();
-    assert!(!state["enabled"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|package| package == "acacia-tilemap3d"));
+    assert!(
+        !state["enabled"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|package| package == "acacia-tilemap3d")
+    );
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));

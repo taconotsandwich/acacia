@@ -7,7 +7,7 @@ unsafe extern "C" fn test_reload_input(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> i32 {
-    test_load_fn(asset_id_ptr, asset_id_len, 0, payload_ptr, payload_len)
+    unsafe { test_load_fn(asset_id_ptr, asset_id_len, 0, payload_ptr, payload_len) }
 }
 
 fn input_asset_payload(map: &str, map_key: &str, action_key: &str) -> Vec<u8> {
@@ -229,11 +229,13 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
-    assert!(world
-        .resource::<InputResource>()
-        .action_maps
-        .maps
-        .contains_key("Menu"));
+    assert!(
+        world
+            .resource::<InputResource>()
+            .action_maps
+            .maps
+            .contains_key("Menu")
+    );
     assert!(world.resource::<DataAssetStore>().get("first").is_none());
     assert_eq!(
         dispatch_input_asset(&mut world, "new-owner", &first, false),
@@ -265,11 +267,13 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
     let status = unsafe { acacia_data_evict(b"first".as_ptr(), 5) };
     acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     assert_eq!(status, StatusCode::InternalError);
-    assert!(world
-        .resource::<InputResource>()
-        .action_maps
-        .maps
-        .contains_key("Gameplay"));
+    assert!(
+        world
+            .resource::<InputResource>()
+            .action_maps
+            .maps
+            .contains_key("Gameplay")
+    );
     assert_eq!(
         world
             .resource::<DataAssetStore>()

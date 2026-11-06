@@ -1,7 +1,7 @@
 use acacia_input::{DeviceId, InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
     with_world(|world| {
         world
@@ -16,7 +16,7 @@ pub extern "C" fn acacia_input_device_platform_user(device_id: u32) -> u64 {
     .unwrap_or(0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_platform_user(user_index: i32) -> u64 {
     super::user_access::read_user(user_index, |input, user| {
         user.paired_devices()

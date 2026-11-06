@@ -4,7 +4,7 @@ use acacia_app::MinimalPlugins;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_app::{AppExit, ShutdownFailure};
 use acacia_ecs::Resource;
-pub use acacia_engine_identity::{compiled as engine_identity, EngineBuildIdentity};
+pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 
 #[cfg(all(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 compile_error!(
@@ -12,7 +12,7 @@ compile_error!(
 );
 
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
-// which references every API-described `#[no_mangle]` export so the linker
+// which references every API-described `#[unsafe(no_mangle)]` export so the linker
 // keeps it available for managed P/Invoke resolution. Regenerate with
 // acacia-bindgen (see emit_rust_ffi_retain).
 #[cfg(feature = "scripting")]
@@ -51,7 +51,7 @@ mod offscreen_screen;
     all(not(target_arch = "wasm32"), feature = "scripting-rs")
 ))]
 mod scene_assets;
-pub use offscreen_screen::{set_offscreen_screen, OffscreenScreen, OffscreenScreenPlugin};
+pub use offscreen_screen::{OffscreenScreen, OffscreenScreenPlugin, set_offscreen_screen};
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
     all(
@@ -90,11 +90,11 @@ mod player_composition;
 pub use player_composition::PlayerComposition;
 pub use player_composition::{PlayerGraphics, PlayerOutput};
 mod plugins;
+pub use boot::AppBootInfo;
 #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
 pub use boot::build_test_app;
-pub use boot::AppBootInfo;
 #[cfg(not(target_arch = "wasm32"))]
-pub use boot::{build_app, AppBoot};
+pub use boot::{AppBoot, build_app};
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
 #[cfg(feature = "project-tests")]
@@ -140,7 +140,7 @@ mod web;
     feature = "internal-window",
     not(feature = "server")
 ))]
-pub use web::testing::{build_web_test_app, WebTestApp};
+pub use web::testing::{WebTestApp, build_web_test_app};
 mod world_boot;
 
 pub(crate) use config::RuntimeConfig;
@@ -231,9 +231,9 @@ impl From<AppPreparationError> for HeadlessRunError {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
+    InputHandlerInfo, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
     abort_managed_play, managed_input_handlers, managed_play_is_loaded, reload_managed_play,
-    setup_managed_play, teardown_managed_play, InputHandlerInfo, ManagedPlayScriptReloadMode,
-    ManagedPlayScriptReloadReport,
+    setup_managed_play, teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
@@ -266,7 +266,7 @@ pub use pending_script_diagnostics::install_pending_script_attach_pass;
         )
     )
 ))]
-pub(crate) use pending_script_diagnostics::{absorb_unroutable_scripts, PendingScriptRoutingError};
+pub(crate) use pending_script_diagnostics::{PendingScriptRoutingError, absorb_unroutable_scripts};
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
 pub use rust_scripts::NativeScriptHost;
 #[cfg(all(
@@ -466,7 +466,7 @@ pub fn run_native(boot: AppBoot<'_>) -> Result<i32, NativeRunError> {
     Ok(exit.exit_code().unwrap_or(0))
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
     init_logging();
@@ -484,7 +484,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
     not(target_arch = "wasm32"),
     feature = "internal-window"
 ))]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     match run_native(AppBoot::default()) {
         Ok(exit_code) => exit_code,
@@ -496,7 +496,7 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
 }
 
 #[cfg(all(target_os = "android", feature = "internal-window"))]
-#[no_mangle]
+#[unsafe(no_mangle)]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
     android::prepare_temp_dir(&android_app);

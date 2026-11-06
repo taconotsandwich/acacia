@@ -7,7 +7,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <TomlynVersion>0.19.0</TomlynVersion>
+    <TomlynVersion>2.10.2</TomlynVersion>
     <!-- The weave below rewrites this assembly's API surface after Compile
          (Tier-1 serialized fields become same-named properties). A compiler-
          produced reference assembly would freeze the UNWOVEN surface, so any
@@ -28,7 +28,7 @@
   </PropertyGroup>
   <Import Project="Acacia.Engine.PackageSources.props" />
   <ItemGroup>
-    <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.14" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEditor)' == 'true'">
     <PackageReference Include="Tomlyn"
@@ -38,7 +38,7 @@
     <Reference Include="Tomlyn">
       <!-- NuGet writes NuGetPackageRoot exactly as NUGET_PACKAGES spells it,
            so it has no trailing slash when that variable has none. -->
-      <HintPath>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))tomlyn/$(TomlynVersion)/lib/net8.0/Tomlyn.dll</HintPath>
+      <HintPath>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))tomlyn/$(TomlynVersion)/lib/net10.0/Tomlyn.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>

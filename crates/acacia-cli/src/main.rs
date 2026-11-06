@@ -8,7 +8,7 @@ use acacia_asset::ImportRole;
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    cmd_build_with_options, validate_dlc, BuildOptions, ManagedRuntimeRequest, SizeReportOptions,
+    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options, validate_dlc,
 };
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
@@ -17,7 +17,7 @@ use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 use acacia_cli::validate_node::cmd_validate_node;
 #[cfg(feature = "editor")]
-use acacia_editor_cli::{cmd_editor, EditorAction};
+use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_model};
 #[cfg(feature = "run")]

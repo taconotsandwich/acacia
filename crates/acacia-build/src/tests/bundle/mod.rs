@@ -78,10 +78,11 @@ fn test_bundle_macos() {
     let exe = dir.path().join("test_exe");
     std::fs::write(&exe, "fake").unwrap();
     bundle_macos(dir.path(), "TestGame", &exe, None, None, &|| false).unwrap();
-    assert!(dir
-        .path()
-        .join("TestGame.app/Contents/MacOS/TestGame")
-        .exists());
+    assert!(
+        dir.path()
+            .join("TestGame.app/Contents/MacOS/TestGame")
+            .exists()
+    );
     assert!(dir.path().join("TestGame.app/Contents/Info.plist").exists());
     assert!(dir.path().join("TestGame.app/Contents/Resources").exists());
 
@@ -491,9 +492,11 @@ fn test_bundle_ios_rejects_resources_that_collide_with_generated_payloads() {
 
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
         assert!(error.to_string().contains("generated app payload"));
-        assert!(error
-            .to_string()
-            .contains(destination.split('/').next().unwrap()));
+        assert!(
+            error
+                .to_string()
+                .contains(destination.split('/').next().unwrap())
+        );
     }
 }
 
@@ -565,10 +568,13 @@ fn test_bundle_android() {
     );
 
     let app_gradle = std::fs::read_to_string(project.join("app/build.gradle")).unwrap();
-    assert!(app_gradle.contains("namespace \"com.acacia.test_game\""));
-    assert!(app_gradle.contains("minSdk 26"));
-    assert!(app_gradle.contains("targetSdk 36"));
-    assert!(app_gradle.contains("buildToolsVersion \"37.0.0\""));
+    assert!(app_gradle.contains("namespace = \"com.acacia.test_game\""));
+    assert!(app_gradle.contains("minSdk = 26"));
+    assert!(app_gradle.contains("compileSdk = 37\n"));
+    assert!(app_gradle.contains("compileSdkMinor = 2\n"));
+    assert!(app_gradle.contains("targetSdk = 37"));
+    assert!(app_gradle.contains("buildToolsVersion = \"37.0.0\""));
+    assert!(app_gradle.contains("enableKotlin = false"));
     let android_manifest = std::fs::read_to_string(main.join("AndroidManifest.xml")).unwrap();
     assert!(android_manifest.contains("android.app.NativeActivity"));
     assert!(android_manifest.contains("android:hasCode=\"false\""));

@@ -1,7 +1,7 @@
 use acacia_api_desc as desc;
 use acacia_ecs::World;
 use acacia_navigation2d::{
-    register_nav_mesh_obstacle_2d_descriptor, NavMeshAgent2D, NavMeshObstacle2D,
+    NavMeshAgent2D, NavMeshObstacle2D, register_nav_mesh_obstacle_2d_descriptor,
 };
 use acacia_node::NodeComponentRegistry;
 use acacia_scripting_core::ffi::access::{read_component, write_component_or_report};

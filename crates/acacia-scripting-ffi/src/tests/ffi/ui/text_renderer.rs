@@ -98,7 +98,7 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
 fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
     use crate::ffi::component_probe::acacia_component_exists;
     use acacia_scripting_core::script_commands::{
-        begin_script_overlay, end_script_overlay, flush_core_commands, DeferredCommandScope,
+        DeferredCommandScope, begin_script_overlay, end_script_overlay, flush_core_commands,
     };
     let mut world = setup();
     world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
@@ -113,9 +113,11 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             StatusCode::Ok
         );
         assert_eq!(acacia_component_exists(entity, 65), StatusCode::Ok);
-        assert!(world
-            .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
-            .is_none());
+        assert!(
+            world
+                .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
+                .is_none()
+        );
         let text = "Score 42";
         assert_eq!(
             unsafe { acacia_ui_text_renderer_text_set(entity, text.as_ptr(), text.len() as i32) },
@@ -157,9 +159,11 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         end_script_overlay();
     })
     .unwrap();
-    assert!(world
-        .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
-        .is_none());
+    assert!(
+        world
+            .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))
+            .is_none()
+    );
     flush_core_commands(&mut world);
     let result = world
         .get_component::<acacia_ui::TextRenderer>(acacia_core::Entity::from(entity))

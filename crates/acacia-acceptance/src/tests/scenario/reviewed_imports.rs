@@ -2,9 +2,9 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use super::*;
 use crate::{
-    contract::runner_capability, AcceptanceEnvironment, AcceptanceWorld,
-    CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
-    ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId, ScenarioCaseMetadata,
+    AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
+    CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId,
+    ScenarioCaseMetadata, contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;

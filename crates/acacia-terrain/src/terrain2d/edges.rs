@@ -4,10 +4,10 @@
 use acacia_core::AssetId;
 use glam::Vec2;
 
-use super::corners::{contains, exit_parameter, PlacedCorner};
+use super::corners::{PlacedCorner, contains, exit_parameter};
 use super::mesh::{
-    mitre, outer_normal, travel_direction, FlatOutline, FrameLookup, ShapeEdgeBatch, ShapeVertex,
-    SpriteFrame,
+    FlatOutline, FrameLookup, ShapeEdgeBatch, ShapeVertex, SpriteFrame, mitre, outer_normal,
+    travel_direction,
 };
 use super::profile::ShapeProfile;
 

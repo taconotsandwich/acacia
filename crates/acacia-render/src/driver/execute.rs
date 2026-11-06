@@ -32,44 +32,45 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         let enabled = config.is_none() || configured;
         drop(config);
         crate::gpu_profiler::prepare_gpu_profiler(world, &gpu, configured);
-        if let Some(mut profiler) = world.remove_resource::<crate::GpuProfiler>() {
-            match profiler.resolve(&gpu) {
-                Ok(completed) => {
-                    if let Some(pending) =
-                        world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
-                    {
-                        pending.0.extend(completed);
+        match world.remove_resource::<crate::GpuProfiler>() {
+            Some(mut profiler) => {
+                match profiler.resolve(&gpu) {
+                    Ok(completed) => {
+                        if let Some(pending) =
+                            world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
+                        {
+                            pending.0.extend(completed);
+                        }
                     }
+                    Err(error) => tracing::warn!("GPU profiling disabled: {error}"),
                 }
-                Err(error) => tracing::warn!("GPU profiling disabled: {error}"),
+                let timestamp_frame = if enabled {
+                    profiler.begin_frame(frame_number)
+                } else {
+                    None
+                };
+                let mut pass_names = Vec::new();
+                let result = graph.execute_with_world_profiled(
+                    &gpu,
+                    &mut pool,
+                    &mut buffer_pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    world,
+                    timestamp_frame,
+                    Some(&mut pass_names),
+                );
+                match &result {
+                    Ok(submission) => profiler.submitted(*submission, pass_names),
+                    Err(_) => profiler.cancel_frame(),
+                }
+                world.insert_resource(profiler);
+                result
             }
-            let timestamp_frame = if enabled {
-                profiler.begin_frame(frame_number)
-            } else {
-                None
-            };
-            let mut pass_names = Vec::new();
-            let result = graph.execute_with_world_profiled(
-                &gpu,
-                &mut pool,
-                &mut buffer_pool,
-                &mut textures,
-                &mut buffers,
-                &pipelines,
-                &bind_groups,
-                &samplers,
-                world,
-                timestamp_frame,
-                Some(&mut pass_names),
-            );
-            match &result {
-                Ok(submission) => profiler.submitted(*submission, pass_names),
-                Err(_) => profiler.cancel_frame(),
-            }
-            world.insert_resource(profiler);
-            result
-        } else {
-            graph.execute_with_world_profiled(
+            _ => graph.execute_with_world_profiled(
                 &gpu,
                 &mut pool,
                 &mut buffer_pool,
@@ -81,7 +82,7 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
                 world,
                 None,
                 None,
-            )
+            ),
         }
     };
     #[cfg(not(feature = "profiler-gpu"))]

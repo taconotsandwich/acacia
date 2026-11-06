@@ -25,15 +25,19 @@ fn selection_highlight_emits_four_edge_rects_in_layout_space() {
 fn selection_highlight_skips_degenerate_geometry() {
     let mut zero_width = DrawListBuilder::new();
     push_selection_highlight(&mut zero_width, [0.0, 0.0, 0.0, 10.0], [1.0; 4], 2.0);
-    assert!(zero_width
-        .finish(&mut UiGradientRamps::new())
-        .rect_instances
-        .is_empty());
+    assert!(
+        zero_width
+            .finish(&mut UiGradientRamps::new())
+            .rect_instances
+            .is_empty()
+    );
 
     let mut zero_thickness = DrawListBuilder::new();
     push_selection_highlight(&mut zero_thickness, [0.0, 0.0, 10.0, 10.0], [1.0; 4], 0.0);
-    assert!(zero_thickness
-        .finish(&mut UiGradientRamps::new())
-        .rect_instances
-        .is_empty());
+    assert!(
+        zero_thickness
+            .finish(&mut UiGradientRamps::new())
+            .rect_instances
+            .is_empty()
+    );
 }

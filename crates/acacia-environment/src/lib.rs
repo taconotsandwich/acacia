@@ -51,7 +51,7 @@ pub mod sky_cubemap;
 #[cfg(feature = "runtime-render")]
 pub mod sky_cubemap_render;
 
-pub use atmosphere::{mie_phase, rayleigh_phase, AtmosphereMedium, MediumSample};
+pub use atmosphere::{AtmosphereMedium, MediumSample, mie_phase, rayleigh_phase};
 #[cfg(feature = "runtime")]
 pub use atmosphere_component::{Atmosphere, InvalidAtmosphere};
 #[cfg(feature = "runtime")]

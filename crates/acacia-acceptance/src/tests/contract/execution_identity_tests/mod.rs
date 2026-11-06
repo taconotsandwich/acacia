@@ -136,18 +136,22 @@ fn runtime_identity_rejects_unexpanded_missing_duplicate_and_malformed_rows() {
         "    Examples:\n      | case_id | value |\n      | first-case | first |\n      \
          | second-case | second |\n",
     );
-    assert!(runtime_scenario_execution_id(&unexpanded.scenarios[0])
-        .unwrap_err()
-        .contains("not expanded"));
+    assert!(
+        runtime_scenario_execution_id(&unexpanded.scenarios[0])
+            .unwrap_err()
+            .contains("not expanded")
+    );
 
     let expanded = unexpanded.expand_examples().unwrap();
     let mut duplicate_tables = expanded.scenarios[0].clone();
     duplicate_tables
         .examples
         .push(duplicate_tables.examples[0].clone());
-    assert!(runtime_scenario_execution_id(&duplicate_tables)
-        .unwrap_err()
-        .contains("exactly one"));
+    assert!(
+        runtime_scenario_execution_id(&duplicate_tables)
+            .unwrap_err()
+            .contains("exactly one")
+    );
 
     let mut duplicate_rows = expanded.scenarios[0].clone();
     let extra_row = duplicate_rows.examples[0].table.as_ref().unwrap().rows[1].clone();
@@ -157,15 +161,19 @@ fn runtime_identity_rejects_unexpanded_missing_duplicate_and_malformed_rows() {
         .unwrap()
         .rows
         .push(extra_row);
-    assert!(runtime_scenario_execution_id(&duplicate_rows)
-        .unwrap_err()
-        .contains("one expanded Examples row"));
+    assert!(
+        runtime_scenario_execution_id(&duplicate_rows)
+            .unwrap_err()
+            .contains("one expanded Examples row")
+    );
 
     let mut malformed_case = expanded.scenarios[0].clone();
     malformed_case.examples[0].table.as_mut().unwrap().rows[1][0] = "Not-canonical".to_owned();
-    assert!(runtime_scenario_execution_id(&malformed_case)
-        .unwrap_err()
-        .contains("malformed Scenario Outline case ID"));
+    assert!(
+        runtime_scenario_execution_id(&malformed_case)
+            .unwrap_err()
+            .contains("malformed Scenario Outline case ID")
+    );
 }
 
 #[test]

@@ -6,8 +6,9 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
 
 use super::{
-    descriptor_status_console, load_reference_editor_metadata, load_script_behavior_manifest,
-    scripts::require_csharp_scripting_package, EditorProjectError, EDITOR_SCRIPT_OUTPUT_DIR,
+    EDITOR_SCRIPT_OUTPUT_DIR, EditorProjectError, descriptor_status_console,
+    load_reference_editor_metadata, load_script_behavior_manifest,
+    scripts::require_csharp_scripting_package,
 };
 
 #[path = "build/managed.rs"]
@@ -17,28 +18,28 @@ mod platform;
 #[path = "build/process.rs"]
 mod process;
 pub(in crate::project) use managed::load_metadata_assemblies;
+#[cfg(test)]
+pub(super) use managed::{
+    EditorDotnetToolSource, resolve_editor_dotnet_tools_from_candidates,
+    resolve_editor_dotnet_tools_in, resolve_existing_package_script_projects, workspace_root,
+};
 use managed::{
-    bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
-    reset_metadata_assembly_list, resolve_editor_dotnet_tools, run_script_metadata_extraction,
-    EditorDotnetTools,
+    EditorDotnetTools, bundled_dotnet_dir, ensure_editor_engine_dll, ensure_weaver_dll,
+    refresh_directory_build_props, reset_metadata_assembly_list, resolve_editor_dotnet_tools,
+    run_script_metadata_extraction,
 };
 pub(super) use managed::{
     ensure_source_generator_dll, managed_packages_for_manifest, msbuild_property_arg,
     resolve_engine_paths, write_directory_build_props_if_available,
 };
 #[cfg(test)]
-pub(super) use managed::{
-    resolve_editor_dotnet_tools_from_candidates, resolve_editor_dotnet_tools_in,
-    resolve_existing_package_script_projects, workspace_root, EditorDotnetToolSource,
-};
-#[cfg(test)]
 pub(super) use platform::run_streaming_command;
 pub use platform::{
-    prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
-    PlatformBuildParams, PlatformBuildSummary,
+    PlatformBuildError, PlatformBuildParams, PlatformBuildSummary, prepare_platform_build_params,
+    run_platform_build_blocking,
 };
-pub(in crate::project) use process::run_cancellable_command;
 pub use process::BuildCancelHandle;
+pub(in crate::project) use process::run_cancellable_command;
 
 fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, EditorProjectError> {
     acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())

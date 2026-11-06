@@ -23,10 +23,12 @@ fn swapped_quadrant_color_is_rejected() {
     let error = qualify_quadrant_readback(&observation)
         .expect_err("a swapped quadrant color must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("pixel differs at (0, 0)")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("pixel differs at (0, 0)"))
+    );
 }
 
 #[test]
@@ -42,10 +44,12 @@ fn changed_quadrant_padding_is_rejected() {
     let error =
         qualify_quadrant_readback(&observation).expect_err("changed row padding must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("padding changed")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("padding changed"))
+    );
 }
 
 #[test]
@@ -65,10 +69,12 @@ fn tight_quadrant_tail_is_rejected() {
 
     let error = qualify_quadrant_readback(&observation).expect_err("a tight tail must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("total byte count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("total byte count"))
+    );
 }
 
 #[test]
@@ -87,10 +93,12 @@ fn stale_red_pixel_after_resize_is_rejected() {
     let error = qualify_resize_readback(&observation)
         .expect_err("a stale pre-resize pixel must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("post-resize tight readback pixel differs")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("post-resize tight readback pixel differs"))
+    );
 }
 
 #[test]
@@ -101,10 +109,12 @@ fn stale_old_row_after_resize_is_rejected() {
     let error = qualify_resize_readback(&observation)
         .expect_err("a stale pre-resize row tail must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("post-resize tight readback total byte count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("post-resize tight readback total byte count"))
+    );
 }
 
 #[test]
@@ -116,10 +126,12 @@ fn post_resize_padding_sentinel_change_is_rejected() {
     let error = qualify_resize_readback(&observation)
         .expect_err("a post-resize padding sentinel change must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("post-resize padded readback row 0 padding")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("post-resize padded readback row 0 padding"))
+    );
 }
 
 #[test]
@@ -130,10 +142,12 @@ fn live_released_handle_is_rejected() {
     let error = qualify_resize_readback(&observation)
         .expect_err("a released handle that remains live must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("remained live")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("remained live"))
+    );
 }
 
 #[test]
@@ -144,10 +158,12 @@ fn reused_replacement_handle_identity_is_rejected() {
     let error = qualify_resize_readback(&observation)
         .expect_err("a replacement that reuses the released handle must not qualify");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("reused the released handle identity")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("reused the released handle identity"))
+    );
 }
 
 #[test]
@@ -161,10 +177,12 @@ fn self_reported_tight_pitch_cannot_masquerade_as_padded_readback() {
     let error = qualify_quadrant_readback(&observation)
         .expect_err("a tight projection must not qualify as GPU row-padding evidence");
 
-    assert!(error
-        .violations()
-        .iter()
-        .any(|violation| violation.contains("padded row byte count")));
+    assert!(
+        error
+            .violations()
+            .iter()
+            .any(|violation| violation.contains("padded row byte count"))
+    );
 }
 
 fn exact_resize_observation() -> ResizeReadbackObservation {

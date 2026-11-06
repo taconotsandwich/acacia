@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_editor::project;
 use acacia_editor::session::EditorSession;
 
-use super::{events::PackageManifest, ImportWatcher};
+use super::{ImportWatcher, events::PackageManifest};
 
 pub fn build_import_watcher(session: &EditorSession) -> Option<ImportWatcher> {
     if session.project_path().is_empty() {

@@ -9,7 +9,7 @@ use std::{
 use acacia_file_lock::{FileLock, TryLockError};
 use serde::Serialize;
 
-use super::{play_image::PlayImageBuildError, EngineSource};
+use super::{EngineSource, play_image::PlayImageBuildError};
 
 /// Keyed directories kept by pruning, counting the one being selected.
 const RETAINED: usize = 3;

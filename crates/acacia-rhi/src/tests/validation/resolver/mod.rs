@@ -384,7 +384,7 @@ fn assert_invalid(error: RhiError, expected_kind: ObjectKind, expected_bits: u64
 }
 
 macro_rules! assert_invalid_resolutions {
-    ($resolver:expr, $method:ident, $kind:expr, $handle:ty) => {{
+    ($resolver:expr_2021, $method:ident, $kind:expr_2021, $handle:ty) => {{
         let stale = <$handle>::from_parts(LIVE_INDEX, LIVE_GENERATION + 1).unwrap();
         assert_invalid(
             ($resolver).$method(stale).unwrap_err(),

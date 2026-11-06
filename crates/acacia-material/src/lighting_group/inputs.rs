@@ -6,7 +6,7 @@ use acacia_light3d::EnvironmentLighting;
 use acacia_render::{PassBuilder, RenderResources};
 
 use super::{
-    Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps, CLUSTER_BUFFERS,
+    CLUSTER_BUFFERS, Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
 };
 use crate::contact_shadows::CONTACT_SHADOW_MASK;
 use crate::light_buffer::LightBuffer3D;

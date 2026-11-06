@@ -10,7 +10,7 @@
 //! duration that overflowed is refused where it is written, rather than stored
 //! as an infinity for something downstream to divide by.
 
-use cssparser::{Parser, ParserInput, Token};
+use cssparser::{Parser, Token};
 use serde::{Deserialize, Serialize};
 
 use crate::calc;
@@ -84,9 +84,8 @@ pub fn parse_time(css: &str) -> Option<f32> {
 }
 
 /// What `read` makes of the whole of `css`, when nothing is left over.
-fn whole<T>(css: &str, read: fn(&mut Parser<'_, '_>) -> Result<T, ()>) -> Option<T> {
-    let mut input = ParserInput::new(css);
-    let mut parser = Parser::new(&mut input);
+fn whole<T>(css: &str, read: fn(&mut Parser<'_>) -> Result<T, ()>) -> Option<T> {
+    let mut parser = Parser::new(css);
     let value = read(&mut parser).ok()?;
     parser.is_exhausted().then_some(value)
 }
@@ -96,7 +95,7 @@ fn whole<T>(css: &str, read: fn(&mut Parser<'_, '_>) -> Result<T, ()>) -> Option
 ///
 /// Unlike a length, an angle has no unitless form: `0` is a number, and a
 /// property that wants a rotation of nothing takes `0deg`.
-pub(crate) fn angle<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Angle, ()> {
+pub(crate) fn angle<'i>(input: &mut Parser<'i>) -> Result<Angle, ()> {
     let math = input.try_parse(|input| match calc::parse(input)? {
         calc::Value::Deg(degrees) => Angle::from_degrees(degrees).ok_or(()),
         _ => Err(()),
@@ -115,7 +114,7 @@ pub(crate) fn angle<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Angle, ()> {
 
 /// `<time>`: a number written with `s` or `ms`, or a math function that works
 /// out to one. The reading is in seconds.
-pub(crate) fn time<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
+pub(crate) fn time<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let math = input.try_parse(|input| match calc::parse(input)? {
         calc::Value::Seconds(seconds) => Ok(seconds),
         _ => Err(()),

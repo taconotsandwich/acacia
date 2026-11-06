@@ -95,10 +95,12 @@ fn pending_budget_defers_without_evicting_ack_history() {
     let acks = server.world.resource::<ReplicationAcks>();
     let state = acks.get(connection).unwrap();
     assert_eq!(state.pending_records().len(), FLOOD_COUNT);
-    assert!(state
-        .pending_records()
-        .get(&(target, health_type))
-        .is_some_and(|record| record.tick == target_first_tick));
+    assert!(
+        state
+            .pending_records()
+            .get(&(target, health_type))
+            .is_some_and(|record| record.tick == target_first_tick)
+    );
     drop(acks);
 
     server
@@ -365,13 +367,15 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
     ));
 
     server.update();
-    assert!(server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap()
-        .pending_records()
-        .is_empty());
+    assert!(
+        server
+            .world
+            .resource::<ReplicationAcks>()
+            .get(connection)
+            .unwrap()
+            .pending_records()
+            .is_empty()
+    );
     assert_eq!(
         *client.world.get_component::<Health>(client_entity).unwrap(),
         Health {

@@ -249,10 +249,12 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .render_result()
             .unwrap_err();
         assert!(retry_error.contains("li26_capture_orphan"));
-        assert!(scene
-            .world_mut()
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("test::li26_capture_error"));
+        assert!(
+            scene
+                .world_mut()
+                .resource_mut::<RenderPipeline>()
+                .remove_feature("test::li26_capture_error")
+        );
         camera_type(&mut scene, camera, CameraRenderType::Overlay);
         scene.paint(fallback_material());
         unchanged(

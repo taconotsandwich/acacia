@@ -40,20 +40,20 @@ use cargo::bundle_cargo_args;
 use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
-use options::{print_build_bundle_help, BuildBundleOptions};
-use package::{package_macos_app, package_tarball, MacosPackageOptions};
+use options::{BuildBundleOptions, print_build_bundle_help};
+use package::{MacosPackageOptions, package_macos_app, package_tarball};
+pub use plan::BuildSelectorSource;
 use plan::prepare_bundle_plan;
 pub(crate) use plan::selector_is_current;
-pub use plan::BuildSelectorSource;
-pub use platform::host_target_platform;
 use platform::HostPlatform;
+pub use platform::host_target_platform;
 use process::{require_tool_in_path, run_status};
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
-pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 use stage::{
-    stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle, AcaciaBundleStage,
+    AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle,
 };
+pub use stage::{macos_editor_helper_app_path, macos_editor_helper_executable_path};
 
 /// What a staging pass produced, so the optional packaging pass knows whether to
 /// build a signed DMG (a macOS `.app`) or a `.tar.gz` (any directory tree).

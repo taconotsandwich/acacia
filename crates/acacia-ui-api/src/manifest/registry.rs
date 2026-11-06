@@ -8,7 +8,7 @@
 //! Adding a wire type means adding it here. A unit test scans the crate for
 //! declaration sites and fails when one is missing from this list.
 
-use super::{enumeration, identifier, mask, primitive, record, reference, union_of, AbiTypeDesc};
+use super::{AbiTypeDesc, enumeration, identifier, mask, primitive, record, reference, union_of};
 use crate::{
     UiAbiMessageHeader, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
     UiActionDrag, UiActionEvent, UiActionId, UiActionKind, UiActionModifiers, UiActionMount,

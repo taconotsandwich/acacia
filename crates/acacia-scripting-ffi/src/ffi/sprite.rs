@@ -7,8 +7,8 @@
 //! runtime.
 
 use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::set_last_error;
 
 use acacia_scripting_core::assets::loaded_asset;
 
@@ -44,7 +44,7 @@ unsafe fn copy_uuid_bytes(uuid_bytes: &[u8; 16], out_ptr: *mut u8) {
 ///
 /// Returns `-1` and sets the FFI last-error if `handle` does not resolve to a
 /// loaded `TextureAtlas`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
     loaded_asset::<TextureAtlas>(handle)
         .map(|atlas| atlas.sprites.len() as i32)
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
     handle: u64,
     index: i32,
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
 /// # Safety
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_at(
     handle: u64,
     index: i32,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_at(
 ///
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
     handle: u64,
     name_ptr: *const u8,
@@ -170,7 +170,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 /// # Safety
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_image_id(
     handle: u64,
     out_asset_id_ptr: *mut u8,
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_image_id(
 /// # Safety
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_atlas_id(
     handle: u64,
     out_asset_id_ptr: *mut u8,
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn acacia_render2d_atlas_id(
 
 /// Pixels-per-unit baked into a loaded `Sprite`. Returns a negative value and
 /// sets the FFI last-error when the handle is invalid.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_pixels_per_unit(handle: u64) -> f32 {
     match loaded_asset::<Sprite>(handle) {
         Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => {

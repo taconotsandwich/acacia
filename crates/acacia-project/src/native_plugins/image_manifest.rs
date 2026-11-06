@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use super::{
-    play_image::{ScriptImageMode, IMPORT_WORKER_NAME},
     ResolvedNativePlugin,
+    play_image::{IMPORT_WORKER_NAME, ScriptImageMode},
 };
 
 pub(super) fn render(

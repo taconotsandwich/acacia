@@ -37,6 +37,7 @@ fn opcodes(words: &[u32]) -> Vec<u32> {
 #[test]
 fn spirv_declares_runtime_arrays_and_polyfills_f16_io() {
     let source = r#"enable f16;
+enable wgpu_binding_array;
 
 @group(0) @binding(0)
 var textures: binding_array<texture_2d<f32>>;
@@ -114,7 +115,9 @@ fn main() -> VertexOutput {
 
 #[test]
 fn spirv_only_declares_used_non_uniform_capabilities() {
-    let source = r#"struct Params {
+    let source = r#"enable wgpu_binding_array;
+
+struct Params {
     value: vec4<f32>,
 }
 

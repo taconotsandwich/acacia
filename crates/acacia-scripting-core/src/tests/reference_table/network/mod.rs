@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use super::*;
 use crate::field_map::{
-    seal_field_map_metadata_layout_fingerprints, DynamicFieldDefault, DynamicFieldEntry,
-    DynamicFieldKind, DynamicReferenceRole, FieldBlobEntry, FieldEntry, FieldMapMetadata,
+    DYNAMIC_TAG_I32, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    DynamicReferenceRole, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
     FieldMapResource, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID,
+    ReferenceImplementer, ReferenceTypeEntry, seal_field_map_metadata_layout_fingerprints,
 };
 use crate::script_host::GCHandle;
 

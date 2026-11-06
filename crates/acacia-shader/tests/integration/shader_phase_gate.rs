@@ -13,7 +13,7 @@ use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
     ShaderEntryPointId, ShaderStage, ShaderStages,
 };
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
+use acacia_rhi_wgpu::{WgpuBackendAbi, encode_wgpu_backend_abi};
 use acacia_shader::{
     ComputeShaderMetadata, Shader, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey,
 };
@@ -92,9 +92,11 @@ fn baked_asset_round_trips_through_registered_loader() {
     let (asset, library) = fixture();
     let encoded = asset.encode().unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
-    assert!(!encoded
-        .windows(b"@compute".len())
-        .any(|window| window == b"@compute"));
+    assert!(
+        !encoded
+            .windows(b"@compute".len())
+            .any(|window| window == b"@compute")
+    );
 
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);

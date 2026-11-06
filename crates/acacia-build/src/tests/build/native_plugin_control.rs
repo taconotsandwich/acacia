@@ -2,8 +2,8 @@ use super::*;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
     time::{Duration, Instant},
 };

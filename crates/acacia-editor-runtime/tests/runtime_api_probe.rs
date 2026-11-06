@@ -122,7 +122,8 @@ fn runtime_window_input_and_asset_server_apis() {
         skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
     };
-    std::env::set_var("ACACIA_ENGINE_DIR", &engine);
+    // FIXME: Audit that the environment access only happens in single-threaded code.
+    unsafe { std::env::set_var("ACACIA_ENGINE_DIR", &engine) };
 
     let project = std::env::temp_dir().join(format!("acacia-runtime-api-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);

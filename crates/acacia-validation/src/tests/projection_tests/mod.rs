@@ -116,11 +116,13 @@ fn deferred_and_not_implemented_actions_remain_explicit_without_fake_evidence() 
             .disposition,
         ActionDisposition::NotImplemented
     );
-    assert!(projection
-        .action("runtime.deferred")
-        .unwrap()
-        .evidence_ids
-        .is_empty());
+    assert!(
+        projection
+            .action("runtime.deferred")
+            .unwrap()
+            .evidence_ids
+            .is_empty()
+    );
 }
 
 #[test]

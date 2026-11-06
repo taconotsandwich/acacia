@@ -23,30 +23,30 @@ pub mod units;
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
 pub use animation::{AnimatableValue, Composited, Sample, Segment};
 pub use authoring::{
-    keyword_identity, keyword_spellings, style_authoring_fragment, STYLE_AUTHORING_OWNER,
-    STYLE_AUTHORING_SCHEMA_VERSION,
+    STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
+    style_authoring_fragment,
 };
 pub use cascade::{
-    any_rule_targets, condition_flip_readers, container_flip_readers, state_flip_reach,
-    structural_matches, StructuralMatches, StyleContext, StyleResolver,
+    StructuralMatches, StyleContext, StyleResolver, any_rule_targets, condition_flip_readers,
+    container_flip_readers, state_flip_reach, structural_matches,
 };
 pub use computed::ComputedStyle;
 pub use custom::{CustomDependencies, CustomProperties};
 pub use custom_state::{custom_state_id, custom_state_name, intern_custom_state};
-pub use dimension::{parse_angle, parse_time, Angle};
+pub use dimension::{Angle, parse_angle, parse_time};
 pub use env::EnvError;
-pub use keyframes::{animations, Animation, KeyframeBlock, KeyframesRule};
+pub use keyframes::{Animation, KeyframeBlock, KeyframesRule, animations};
 pub use media::container::{ContainerBox, ContainerCondition, QueryContainers};
 pub use media::{HoverKind, MediaCondition, MediaEnvironment, MediaFacts, PointerKind};
 pub use parser::{
+    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
     parse_container_condition, parse_inline_style, parse_inline_style_with_diagnostics,
     parse_media_condition, parse_style_rule, parse_stylesheet, parse_stylesheet_with_diagnostics,
-    CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::registry::{
+    UiDamage, UiEditorControl, UiInterpolation, UiPropertyDescriptor, UiPropertyParseError,
     damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand, longhand_css_name,
-    longhand_id, longhands, shorthand_css_names, shorthand_longhands, UiDamage, UiEditorControl,
-    UiInterpolation, UiPropertyDescriptor, UiPropertyParseError,
+    longhand_id, longhands, shorthand_css_names, shorthand_longhands,
 };
 pub use property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
@@ -67,19 +67,19 @@ pub use property::{
 };
 pub use pseudo::PseudoState;
 pub use selector::{
-    match_selector_text, parse_selector_list, CanonicalSelector, DomAccess, PseudoElement,
-    SelectorMatch, SelectorMatchError, StateReach,
+    CanonicalSelector, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError, StateReach,
+    match_selector_text, parse_selector_list,
 };
 pub use specified::{
-    presentation_declaration, presentation_declarations, ComputedValue, Declaration,
-    DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue, StyleDiagnostic,
-    StyleRefusal,
+    ComputedValue, Declaration, DeclarationTarget, PresentationRefusal, SpecifiedOrigin,
+    SpecifiedValue, StyleDiagnostic, StyleRefusal, presentation_declaration,
+    presentation_declarations,
 };
 pub use transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
 pub use transition::{
-    declares_movement, transition_for, transitions, Transition, TransitionTarget,
+    Transition, TransitionTarget, declares_movement, transition_for, transitions,
 };
-pub use units::{Dependencies as UnitDependencies, SafeArea, Side, Viewport, INITIAL_FONT_SIZE};
+pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE, SafeArea, Side, Viewport};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

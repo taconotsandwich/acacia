@@ -77,9 +77,11 @@ fn replacing_imports_updates_shared_handles_and_retires_deleted_catalog_entries(
     remove_output(project.path());
     mount(&mut server, project.path());
     assert!(!server.has_catalog_entry(id));
-    assert!(server
-        .key_to_id("project://assets/game.acaciadata")
-        .is_none());
+    assert!(
+        server
+            .key_to_id("project://assets/game.acaciadata")
+            .is_none()
+    );
     assert!(server.fetch_raw_bytes(id).is_err());
     assert_eq!(handle.state(), HandleState::Missing);
     assert!(handle.get().is_none());
@@ -106,7 +108,7 @@ fn mounting_imports_recovers_a_handle_that_previously_had_no_catalog() {
 #[test]
 fn replacing_imports_during_a_load_cannot_restore_the_old_generation() {
     use core::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{mpsc, Mutex};
+    use std::sync::{Mutex, mpsc};
     struct BlockOnce {
         first: AtomicBool,
         started: mpsc::Sender<()>,

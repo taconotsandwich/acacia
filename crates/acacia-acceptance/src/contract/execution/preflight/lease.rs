@@ -14,8 +14,8 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use crate::contract::{PlatformTarget, ScenarioCapability};
 
 pub use containment::{
-    CompleteDescendantContainmentFacts, ProcessContainmentBackend,
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
+    ProcessContainmentBackend,
 };
 pub(crate) use target_device::TargetDeviceOwner;
 pub(crate) use toolchain::{

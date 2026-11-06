@@ -199,9 +199,11 @@ fn same_named_targets_with_different_kinds_and_classes_do_not_alias() {
         Vec::new(),
     );
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::UnmappedWorkspaceSubject { subject: binary }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::UnmappedWorkspaceSubject { subject: binary })
+    );
 }
 
 #[test]
@@ -297,21 +299,25 @@ fn every_required_gap_has_a_distinct_typed_diagnostic() {
     ] {
         assert_eq!(report.count(kind), 1, "missing diagnostic {kind:?}");
     }
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::AcceptedRequirementWithoutBoundary {
-            requirement_id: boundaryless.id,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::AcceptedRequirementWithoutBoundary {
+                requirement_id: boundaryless.id,
+            })
+    );
     assert!(report.findings().contains(
         &CompletenessFinding::CriticalClaimWithoutIndependentOracle {
             requirement_id: critical.id,
         }
     ));
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::SnapshotOnlySemanticClaim {
-            requirement_id: snapshot.id,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::SnapshotOnlySemanticClaim {
+                requirement_id: snapshot.id,
+            })
+    );
 }
 
 #[test]
@@ -336,21 +342,27 @@ fn only_a_nonblank_exclusion_can_exempt_unmapped_workspace_coverage() {
     );
     let report = CompletenessRatchet::diagnose(&catalog(Vec::new()), &inventory);
 
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::UnmappedWorkspaceSubject {
-            subject: blank.clone()
-        }));
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::ExclusionWithoutRationale {
-            subject: blank.into(),
-        }));
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::UnreachableConfiguration {
-            configuration: unreachable,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::UnmappedWorkspaceSubject {
+                subject: blank.clone()
+            })
+    );
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::ExclusionWithoutRationale {
+                subject: blank.into(),
+            })
+    );
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::UnreachableConfiguration {
+                configuration: unreachable,
+            })
+    );
     assert_eq!(
         report.count(CompletenessFindingKind::UnmappedWorkspaceSubject),
         1
@@ -403,12 +415,14 @@ fn evidence_must_bind_to_its_exact_catalog_requirement() {
         report.count(CompletenessFindingKind::EvidenceWithoutRequirement),
         4
     );
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::EvidenceWithoutRequirement {
-            evidence_id: missing_registration,
-            declared_requirement: None,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::EvidenceWithoutRequirement {
+                evidence_id: missing_registration,
+                declared_requirement: None,
+            })
+    );
 }
 
 #[test]
@@ -451,12 +465,14 @@ fn a_neighboring_registration_cannot_hide_missing_catalog_evidence() {
 
     let report = CompletenessRatchet::diagnose(&catalog, &inventory);
 
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::CatalogEvidenceUnregistered {
-            evidence_id: missing,
-            requirement_id: second.id,
-        }));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::CatalogEvidenceUnregistered {
+                evidence_id: missing,
+                requirement_id: second.id,
+            })
+    );
     assert!(!report.is_complete());
 }
 
@@ -473,9 +489,11 @@ fn an_invalid_catalog_cannot_produce_a_complete_ratchet_report() {
     );
     let report = CompletenessRatchet::diagnose(&invalid_catalog, &inventory);
 
-    assert!(report
-        .findings()
-        .contains(&CompletenessFinding::InvalidCatalog));
+    assert!(
+        report
+            .findings()
+            .contains(&CompletenessFinding::InvalidCatalog)
+    );
     assert!(!report.is_complete());
 }
 

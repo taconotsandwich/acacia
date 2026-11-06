@@ -9,15 +9,15 @@ use std::path::Path;
 
 #[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
-    playback_cycle_duration, playback_repeat_duration, PlaybackDirection, StoredAnimationClip2D,
+    PlaybackDirection, StoredAnimationClip2D, playback_cycle_duration, playback_repeat_duration,
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 use acacia_asset::{
-    read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+    ImportStage, Importer, ImporterMetadata, read_acaciadata_type_header,
 };
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-graph")]
@@ -37,8 +37,7 @@ use typed::write_single_output;
 
 use typed::{bake_typed_acaciadata, unsupported_typed_acaciadata};
 
-const ACACIADATA_IMPORTER_ALGORITHM: &str =
-    "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting";
+const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting";
 const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
 const MATERIAL_INSTANCE_ACTION: &str = "resolved-shader-and-texture-references";
 const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";

@@ -267,7 +267,7 @@ impl AcceptanceWorld {
             _ => {
                 return Err(format!(
                     "reviewed import assertion {assertion:?} does not belong to the active result"
-                ))
+                ));
             }
         };
         self.record_import_observations(observations)

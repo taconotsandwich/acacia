@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, text, ClockSpec, ScenarioSpec};
+use super::{ClockSpec, ScenarioSpec, count, entry, text};
 use crate::{AcceptanceEnvironment, ScenarioAdapter};
 
 const ADAPTERS: &[ScenarioAdapter] = &[ScenarioAdapter::CargoProcess];

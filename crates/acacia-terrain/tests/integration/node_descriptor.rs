@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
-use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain3D};
+use acacia_terrain::{StreamingConfig, Terrain3D, register_terrain_descriptor};
 use glam::{UVec2, Vec2};
 
 const TERRAIN_KEYS: &[&str] = &[

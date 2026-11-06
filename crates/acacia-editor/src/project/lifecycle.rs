@@ -1,18 +1,19 @@
 use std::path::{Path, PathBuf};
 
 use acacia_import::ProjectImportService;
-use acacia_node::{read_node_file, write_node_file, NodeFile};
+use acacia_node::{NodeFile, read_node_file, write_node_file};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
 use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
-    canonicalize_node_file_script_fields, existing_project_relative_file, load_asset_registry,
-    load_native_script_behaviors, load_reference_editor_metadata, load_script_behavior_manifest,
-    prepare_editor_target, project_import_service_for_project, recover_interrupted_package_refresh,
+    EditorProjectError, EditorTargetHeal, canonicalize_node_file_script_fields,
+    existing_project_relative_file, load_asset_registry, load_native_script_behaviors,
+    load_reference_editor_metadata, load_script_behavior_manifest, prepare_editor_target,
+    project_import_service_for_project, recover_interrupted_package_refresh,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
     script_manifest_console_level, writable_project_relative_file,
-    write_directory_build_props_if_available, EditorProjectError, EditorTargetHeal,
+    write_directory_build_props_if_available,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

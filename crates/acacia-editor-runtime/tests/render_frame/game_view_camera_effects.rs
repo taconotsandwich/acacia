@@ -12,7 +12,7 @@ use acacia_render3d::Camera3D;
 use super::game_view::Parity;
 use super::one_render_at_a_time;
 use super::player_parity::{
-    assert_same_frame, render_in_built_player, settle, start_player, HEIGHT, SETTLE_TIMEOUT, WIDTH,
+    HEIGHT, SETTLE_TIMEOUT, WIDTH, assert_same_frame, render_in_built_player, settle, start_player,
 };
 
 #[path = "camera_effects_fixture.rs"]

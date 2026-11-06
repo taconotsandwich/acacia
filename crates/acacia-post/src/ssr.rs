@@ -2,13 +2,13 @@
 //! scene-colour frame. Opaque lighting consumes its confidence through the
 //! shared indirect evaluator; scene colour is never blended by SSR.
 
+use crate::SsrConfig;
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::ssr_temporal::{
-    SsrTemporalState, DISOCCLUSION_TOLERANCE, HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED,
+    DISOCCLUSION_TOLERANCE, HISTORY_ENCODED, HIZ_ENCODED, RESOLVE_ENCODED, SsrTemporalState,
     TRACE_ENCODED,
 };
 use crate::uniforms::{HiZParamsGpu, SsrParamsGpu, SsrTemporalParamsGpu};
-use crate::SsrConfig;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,

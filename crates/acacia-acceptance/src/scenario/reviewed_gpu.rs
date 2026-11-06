@@ -16,12 +16,12 @@ pub(in crate::scenario) use artifact::{
     GpuIdentityArtifact, GpuWorkerArtifact, GpuWorkerCase, GpuWorkerResult,
 };
 #[cfg(test)]
-pub(in crate::scenario) use device::{run_with_gpu_lease, GpuReadbackSession};
+pub(in crate::scenario) use device::{GpuReadbackSession, run_with_gpu_lease};
+pub(in crate::scenario) use protocol::{
+    GPU_CAPABILITY_ENV_VALUE, RESULT_FILE, WORKER_CASE_ENV, WORKER_RESULT_ENV, read_strict_result,
+};
 #[cfg(test)]
 pub(in crate::scenario) use protocol::{publish_worker_result, worker_paths};
-pub(in crate::scenario) use protocol::{
-    read_strict_result, GPU_CAPABILITY_ENV_VALUE, RESULT_FILE, WORKER_CASE_ENV, WORKER_RESULT_ENV,
-};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum GpuScenario {
@@ -153,7 +153,7 @@ impl AcceptanceWorld {
                 return Err(format!(
                     "reviewed GPU scenario {scenario:?} received incompatible worker result \
                      {result:?}"
-                ))
+                ));
             }
         };
         for id in ids {

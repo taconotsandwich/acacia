@@ -1,6 +1,6 @@
 use super::*;
 use crate::native::{GuiTarget, HostRequest, PresentationOperation};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 impl Panels {
@@ -20,23 +20,26 @@ impl Panels {
                     .flatten()
                     .cloned()
                     .collect();
-                Ok(json!(panels
-                    .iter()
-                    .map(|panel| {
-                        let mut state = panel.snapshot();
-                        if let GuiTarget::Overlay { viewport, id } = &panel.surface.target {
-                            state["viewport"] = json!(viewport);
-                            state["id"] = json!(id);
-                        }
-                        state["visible"] = json!(panel
-                            .invoke(|code| Ok(code.visible()))
-                            .unwrap_or_else(|error| {
-                                self.failures.borrow_mut().push(error);
-                                false
-                            }));
-                        state
-                    })
-                    .collect::<Vec<_>>()))
+                Ok(json!(
+                    panels
+                        .iter()
+                        .map(|panel| {
+                            let mut state = panel.snapshot();
+                            if let GuiTarget::Overlay { viewport, id } = &panel.surface.target {
+                                state["viewport"] = json!(viewport);
+                                state["id"] = json!(id);
+                            }
+                            state["visible"] =
+                                json!(panel.invoke(|code| Ok(code.visible())).unwrap_or_else(
+                                    |error| {
+                                        self.failures.borrow_mut().push(error);
+                                        false
+                                    }
+                                ));
+                            state
+                        })
+                        .collect::<Vec<_>>()
+                ))
             }
             "overlayRegistered" => {
                 serde_json::to_value(self.registered()).map_err(|error| error.to_string())

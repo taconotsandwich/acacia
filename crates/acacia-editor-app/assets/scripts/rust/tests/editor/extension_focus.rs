@@ -206,9 +206,9 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
 #[test]
 fn native_menu_accelerators_follow_the_focused_declared_binding() {
     use acacia_editor_host::managed_editor::{
-        presentation::EditorDeclarationSnapshot, CommandDeclaration, EditorWindowDeclaration,
-        ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-        MenuItemDeclaration, ShortcutDeclaration,
+        CommandDeclaration, EditorWindowDeclaration, ExtensionProvider, LoadedEditorDeclarations,
+        ManagedEditorDeclarations, MenuItemDeclaration, ShortcutDeclaration,
+        presentation::EditorDeclarationSnapshot,
     };
     use acacia_editor_ui::authoring::EditorAuthoring;
     use acacia_window::WindowMenus;
@@ -282,9 +282,11 @@ fn native_menu_accelerators_follow_the_focused_declared_binding() {
         "the native menu must yield to the window binding"
     );
     viewport::keys(&mut app, &[("F9", true), ("F9", false)]);
-    assert!(notifications::toasts(&app, entity)
-        .iter()
-        .any(|toast| toast.0.contains("fixture.next")));
+    assert!(
+        notifications::toasts(&app, entity)
+            .iter()
+            .any(|toast| toast.0.contains("fixture.next"))
+    );
     let world = {
         let store = app.world.resource::<UiDocumentStore>();
         store
@@ -353,9 +355,11 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
         "the host reports the actual focused child control"
     );
     viewport::keys(&mut app, &[("F9", true), ("F9", false)]);
-    assert!(notifications::toasts(&app, entity)
-        .iter()
-        .any(|toast| toast.0.contains("fixture.next")));
+    assert!(
+        notifications::toasts(&app, entity)
+            .iter()
+            .any(|toast| toast.0.contains("fixture.next"))
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

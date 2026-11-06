@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn on_demand_update_is_consumed_once_while_render_waits_for_readiness() {
     use acacia_app::{FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateMode};
-    use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
     let mut windows = windows(&[PRIMARY_WINDOW_ID, WindowId(1)]);
     assert_eq!(
@@ -95,7 +95,7 @@ fn resize_repolls_but_suspend_still_prevents_rendering() {
 
 use acacia_app::{FrameExecution, FrameWork};
 use acacia_gpu::SurfaceIssue;
-use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
 use std::collections::BTreeMap;
 
 const RENDER: FrameWork = FrameWork {

@@ -4,7 +4,7 @@ use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_core::Entity;
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::bake::{
-    rebake_region, Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings,
+    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, rebake_region,
 };
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::obstacle::{ObstacleShape3D, ObstacleVolume};
@@ -15,7 +15,7 @@ use acacia_navigation_core::tiled::{
 use acacia_navigation_core::{
     AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoAgentParams, RvoSimulation,
 };
-use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 
 fn rvo_fixture(count: usize, sample_offset: f32) -> RvoSimulation {

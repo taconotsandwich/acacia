@@ -45,12 +45,16 @@ fn interaction_delta_rejects_presentation_but_allows_server_owned_core() {
     );
 
     assert_eq!(mismatches.len(), 2, "{mismatches:#?}");
-    assert!(mismatches
-        .iter()
-        .any(|mismatch| { mismatch.contains("activates crate acacia-render ") }));
-    assert!(mismatches
-        .iter()
-        .any(|mismatch| { mismatch.contains("enables acacia-render2d/render ") }));
+    assert!(
+        mismatches
+            .iter()
+            .any(|mismatch| { mismatch.contains("activates crate acacia-render ") })
+    );
+    assert!(
+        mismatches
+            .iter()
+            .any(|mismatch| { mismatch.contains("enables acacia-render2d/render ") })
+    );
     assert!(
         mismatches
             .iter()

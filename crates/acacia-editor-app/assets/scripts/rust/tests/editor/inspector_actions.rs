@@ -63,12 +63,16 @@ fn component_fixture() -> (App, SessionThread, acacia_core::Entity) {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let id = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&id, "Counter")
-            .is_success());
-        assert!(session
-            .set_node_component_field(&id, "Counter", "value", "7")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&id, "Counter")
+                .is_success()
+        );
+        assert!(
+            session
+                .set_node_component_field(&id, "Counter", "value", "7")
+                .is_success()
+        );
         session
     })
     .unwrap();
@@ -109,11 +113,13 @@ fn inspector_component_reset_remove_and_native_stale_menu_use_document_history()
     );
     click_at(&mut app, reset);
     assert_ne!(value(&thread).unwrap(), original);
-    assert!(thread
-        .handle()
-        .command(|session| session.undo())
-        .unwrap()
-        .is_success());
+    assert!(
+        thread
+            .handle()
+            .command(|session| session.undo())
+            .unwrap()
+            .is_success()
+    );
     run_until_idle(&mut app);
     assert_eq!(value(&thread), Some(original.clone()));
     component_menu(&mut app, &thread, entity);
@@ -223,13 +229,15 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
             .labels,
         ["locked"]
     );
-    assert!(snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.id == snapshot.selected_asset_id)
-        .unwrap()
-        .labels
-        .is_empty());
+    assert!(
+        snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == snapshot.selected_asset_id)
+            .unwrap()
+            .labels
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -380,9 +388,11 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
             session.set_component_manifest(counter_manifest());
             assert!(session.create_node().is_success());
             let node = session.snapshot().selected_node_id;
-            assert!(session
-                .attach_component_to_node(&node, "Counter")
-                .is_success());
+            assert!(
+                session
+                    .attach_component_to_node(&node, "Counter")
+                    .is_success()
+            );
             let (result, path) = session.create_node_asset(&node, "Instance");
             assert!(result.is_success(), "{result:?}");
             let path = path.unwrap();
@@ -442,17 +452,21 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
             session.set_component_manifest(counter_manifest());
             assert!(session.create_node().is_success());
             let node = session.snapshot().selected_node_id;
-            assert!(session
-                .attach_component_to_node(&node, "Counter")
-                .is_success());
+            assert!(
+                session
+                    .attach_component_to_node(&node, "Counter")
+                    .is_success()
+            );
             let (result, path) = session.create_node_asset(&node, "Instance");
             assert!(result.is_success(), "{result:?}");
             let result = session.instantiate_node_asset(&path.unwrap(), None);
             assert!(result.is_ok(), "{result:?}");
             let instance = session.snapshot().selected_node_id;
-            assert!(session
-                .set_node_component_field(&instance, "Counter", "value", "9")
-                .is_success());
+            assert!(
+                session
+                    .set_node_component_field(&instance, "Counter", "value", "9")
+                    .is_success()
+            );
             [instance, node]
         })
         .unwrap();

@@ -12,8 +12,8 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Res, ResMut};
 use acacia_ecs::Resource;
+use acacia_ecs::system::param::{Res, ResMut};
 use acacia_gpu::api::{
     BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };

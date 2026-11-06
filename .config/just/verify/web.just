@@ -24,4 +24,4 @@ web-project-tests-managed-capture:
 [metadata("id=web.audio-output", "timeout=1800", "host=unix-desktop", "probe=chrome-for-testing", "kind=libtest", "exclusive=true")]
 [env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
 web-audio-output: acceptance-fixture-wasm-bindgen
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-dev --test integration audio_web_output:: -- --ignored --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d --test integration audio_web_output:: -- --ignored --test-threads=1 --nocapture

@@ -12,8 +12,8 @@ use acacia_ecs::{Active, Resource};
 use glam::Vec2;
 use hashbrown::HashMap;
 
-use crate::components::character::{CharacterController2D, CharacterShape2D, CollisionFlags2D};
 use crate::components::Rigidbody2D;
+use crate::components::character::{CharacterController2D, CharacterShape2D, CollisionFlags2D};
 use crate::queries::{PhysicsQuery2D, QueryShape2D};
 use crate::resources::PhysicsWorld2D;
 

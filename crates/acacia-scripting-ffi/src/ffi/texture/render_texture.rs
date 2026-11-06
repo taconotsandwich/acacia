@@ -1,8 +1,8 @@
 use acacia_gpu::handle::Handle;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 use super::gpu_resources::RemovedTextureGpuResources;
 
@@ -11,7 +11,7 @@ use super::gpu_resources::RemovedTextureGpuResources;
 /// # Safety
 ///
 /// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_texture_create(
     width: u32,
     height: u32,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_render_texture_create(
 }
 
 /// Destroy a RenderTexture.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
 /// # Safety
 ///
 /// `out` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_texture_get_width(handle: u64, out: *mut u32) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_render_texture_get_width(handle: u64, out: *mut 
 /// # Safety
 ///
 /// `out` must be a valid, writable pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_texture_get_height(
     handle: u64,
     out: *mut u32,

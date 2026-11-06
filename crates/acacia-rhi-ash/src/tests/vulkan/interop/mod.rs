@@ -6,7 +6,7 @@ use ash::vk;
 use super::VulkanInterop;
 use crate::vulkan::{
     live_device::live_adapters as gpu_or_skip,
-    video_decode_queue::{video_queue_families, VideoQueueFamily, AV1_DECODE_EXTENSIONS},
+    video_decode_queue::{AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families},
 };
 
 /// The oracle is the device's own profile fact plus the queue families the

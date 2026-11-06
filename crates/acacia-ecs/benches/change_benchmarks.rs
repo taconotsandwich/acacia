@@ -4,7 +4,7 @@ use acacia_ecs::{ChangeReader, IncludeInactive};
 use criterion::{BatchSize, Criterion};
 
 use super::helpers::{
-    world_with_positions, world_with_positions_and_velocities, Position, Velocity,
+    Position, Velocity, world_with_positions, world_with_positions_and_velocities,
 };
 
 fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {

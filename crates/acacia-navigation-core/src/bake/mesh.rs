@@ -25,9 +25,9 @@
 use glam::Vec3;
 use hashbrown::HashMap;
 
+use super::NavMeshBakeSettings;
 use super::contour::ContourSet;
 use super::voxelize::CompactHeightfield;
-use super::NavMeshBakeSettings;
 use crate::area::AREA_WALKABLE;
 use crate::navmesh::NavMeshPolygon;
 

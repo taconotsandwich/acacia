@@ -454,7 +454,7 @@ impl<'a> Resolver<'a> {
         if processed < in_degree.len() {
             let mut residual: Vec<&str> = in_degree
                 .iter()
-                .filter(|(_, &d)| d > 0)
+                .filter(|&(_, &d)| d > 0)
                 .map(|(&name, _)| name)
                 .collect();
             residual.sort_unstable();

@@ -311,28 +311,30 @@ fn indexed_strip_draw_requires_the_pipeline_index_format() {
     pipeline.primitive.strip_index_format = Some(IndexFormat::Uint16);
     let pipeline = resolver.add_render_pipeline(pipeline, Vec::new());
     let buffer = resolver.add_buffer(16, BufferUsages::INDEX);
-    assert!(validate_render(
-        descriptor,
-        vec![
-            RenderCommand::SetPipeline(pipeline),
-            RenderCommand::SetIndexBuffer {
-                slice: BufferSlice {
-                    buffer,
-                    offset: 0,
-                    size: Some(16),
+    assert!(
+        validate_render(
+            descriptor,
+            vec![
+                RenderCommand::SetPipeline(pipeline),
+                RenderCommand::SetIndexBuffer {
+                    slice: BufferSlice {
+                        buffer,
+                        offset: 0,
+                        size: Some(16),
+                    },
+                    format: IndexFormat::Uint32,
                 },
-                format: IndexFormat::Uint32,
-            },
-            RenderCommand::DrawIndexed {
-                indices: 0..3,
-                base_vertex: 0,
-                instances: 0..1,
-            },
-        ],
-        &capabilities,
-        &resolver,
-    )
-    .is_err());
+                RenderCommand::DrawIndexed {
+                    indices: 0..3,
+                    base_vertex: 0,
+                    instances: 0..1,
+                },
+            ],
+            &capabilities,
+            &resolver,
+        )
+        .is_err()
+    );
 }
 
 #[test]

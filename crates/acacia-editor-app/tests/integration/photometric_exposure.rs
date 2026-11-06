@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_asset::{hash_bytes, ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore};
+use acacia_asset::{ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore, hash_bytes};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_mesh::{cube_mesh, encode_mesh};

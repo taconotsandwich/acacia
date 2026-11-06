@@ -9,7 +9,7 @@ mod slot;
 mod styles;
 pub(crate) mod template;
 
-pub use elements::{is_authoring_identity, LOCAL_ID_ATTRIBUTE};
+pub use elements::{LOCAL_ID_ATTRIBUTE, is_authoring_identity};
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{
@@ -21,12 +21,12 @@ use acacia_ui_core::compiled::{
     CompiledUiDocumentParts,
 };
 
-use crate::compile::component::{collect_definitions, ComponentDefinitions};
+use crate::compile::component::{ComponentDefinitions, collect_definitions};
 use crate::compile::slot::SlotFill;
-use crate::compile::template::{collect_item_templates, ItemTemplateDefinitions};
+use crate::compile::template::{ItemTemplateDefinitions, collect_item_templates};
 
 use crate::diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
-use crate::source::{parse_ui_source, UiSourceDocument, UiSourceRange};
+use crate::source::{UiSourceDocument, UiSourceRange, parse_ui_source};
 
 /// Compile the document authored at `document` into compiled bytes.
 ///

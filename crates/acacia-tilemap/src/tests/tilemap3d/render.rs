@@ -4,13 +4,13 @@ use std::time::{Duration, Instant};
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
-use acacia_mesh::{cube_mesh, encode_mesh, Mesh, MeshLoader};
+use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_render3d::{StaticInstanceBatches, StaticInstanceOwner};
 use glam::{Affine3A, IVec3, Vec3};
 
 use crate::tilemap3d::{
-    build_tilemap3d_batches_system, CellOrientation, TileCell3D, TileCollision3D, TileDef3D,
-    TileNavigationSource, TilePart3D, Tilemap3D, Tilemap3DRenderCache, Tileset3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D,
+    Tilemap3D, Tilemap3DRenderCache, Tileset3D, build_tilemap3d_batches_system,
 };
 
 fn mesh_server(meshes: &[AssetId]) -> AssetServer {
@@ -162,9 +162,11 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         assert_eq!(cache.built_revision(entity, far), far_revision);
     }
     assert_eq!(drawn(&world), vec![(floor_mesh, 3), (wall_mesh, 1)]);
-    assert!(world
-        .resource::<StaticInstanceBatches>()
-        .contains(far_owner));
+    assert!(
+        world
+            .resource::<StaticInstanceBatches>()
+            .contains(far_owner)
+    );
 
     world
         .get_component_mut::<Tilemap3D>(entity)

@@ -1,6 +1,6 @@
 use super::{
-    clamp_param, db_to_gain, defaults, flush_non_finite, input_samples, DspEffect, DspEffectKind,
-    DspParam,
+    DspEffect, DspEffectKind, DspParam, clamp_param, db_to_gain, defaults, flush_non_finite,
+    input_samples,
 };
 
 pub struct Distortion {

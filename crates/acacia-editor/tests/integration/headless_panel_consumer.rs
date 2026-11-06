@@ -10,7 +10,7 @@ use acacia_editor::{
         ViewportSurfaceKind, ViewportTextureId,
     },
 };
-use acacia_editor_protocol::{routes::api, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct PanelRow {
@@ -494,12 +494,14 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     );
     let node_id = response_string(&create.response).to_string();
     assert_eq!(create.updated, WORLD_INSPECTOR_CONSOLE_PANELS);
-    assert!(consumer
-        .panel(panels::WORLD_HIERARCHY)
-        .projection
-        .rows
-        .iter()
-        .any(|row| row.id == node_id && row.label == "Draft Node"));
+    assert!(
+        consumer
+            .panel(panels::WORLD_HIERARCHY)
+            .projection
+            .rows
+            .iter()
+            .any(|row| row.id == node_id && row.label == "Draft Node")
+    );
 
     let select = consumer.dispatch(
         &mut session,
@@ -522,12 +524,14 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     );
     assert_success(&rename.response);
     assert_eq!(rename.updated, WORLD_INSPECTOR_CONSOLE_PANELS);
-    assert!(consumer
-        .panel(panels::WORLD_HIERARCHY)
-        .projection
-        .rows
-        .iter()
-        .any(|row| row.id == node_id && row.label == "Final Node"));
+    assert!(
+        consumer
+            .panel(panels::WORLD_HIERARCHY)
+            .projection
+            .rows
+            .iter()
+            .any(|row| row.id == node_id && row.label == "Final Node")
+    );
     let inspector = &consumer.panel(panels::INSPECTOR).projection;
     assert_ne!(inspector, &inspector_before_rename);
     assert_eq!(inspector.selection.as_ref().unwrap().id, node_id);
@@ -561,11 +565,12 @@ fn route_actions_drive_hint_scoped_panel_projections() {
     );
     let log = consumer.panel(panels::LOG);
     assert!(log.projection.rows.len() > log_rows_before);
-    assert!(log
-        .projection
-        .rows
-        .iter()
-        .any(|row| row.label.contains("Rename failed")));
+    assert!(
+        log.projection
+            .rows
+            .iter()
+            .any(|row| row.label.contains("Rename failed"))
+    );
 
     for id in [panels::GAME_VIEW, panels::GRAPH, panels::PROFILER] {
         let state = consumer.panel(id);

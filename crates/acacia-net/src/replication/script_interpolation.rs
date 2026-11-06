@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::script_state::ScriptState;
 use super::{
-    network_identity, network_time, EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId,
-    NetworkEntityMappings, ReplicationBridgeRole, ReplicationBridgeSession,
+    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings,
+    ReplicationBridgeRole, ReplicationBridgeSession, network_identity, network_time,
 };
 use crate::core::net::ConnectionId;
 use crate::interpolation::InterpolationConfig;

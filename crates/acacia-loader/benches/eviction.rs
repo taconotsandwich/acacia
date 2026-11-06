@@ -1,9 +1,9 @@
-use criterion::{criterion_group, criterion_main, BatchSize, BenchmarkId, Criterion};
+use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::{hint::black_box, time::Duration};
 
 #[path = "support/eviction_workload.rs"]
 mod workload;
-use workload::{Workload, POOL_SIZES};
+use workload::{POOL_SIZES, Workload};
 
 fn eviction(c: &mut Criterion) {
     let mut group = c.benchmark_group("eviction");

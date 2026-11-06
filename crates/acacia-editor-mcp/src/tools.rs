@@ -5,11 +5,11 @@
 //! editor via [`ShellProxy`].
 
 use acacia_editor_protocol::{
-    routes::{api, route_spec, validate_live_arguments, RouteArgument},
     EditorHostRequest, EditorHostValue,
+    routes::{RouteArgument, api, route_spec, validate_live_arguments},
 };
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::proxy::ShellProxy;
 
@@ -28,10 +28,13 @@ pub fn tool_list() -> Vec<Tool> {
             "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments. A route of kind job answers at once with a jobId; follow it with the Session.Jobs.List route.",
             JsonObject::from_iter([
                 ("type".into(), json!("object")),
-                ("properties".into(), json!({
-                    "api": { "type": "string", "description": "Canonical route name returned by editor.describe." },
-                    "arguments": { "type": "object", "description": "Route arguments (ordinary JSON)." }
-                })),
+                (
+                    "properties".into(),
+                    json!({
+                        "api": { "type": "string", "description": "Canonical route name returned by editor.describe." },
+                        "arguments": { "type": "object", "description": "Route arguments (ordinary JSON)." }
+                    }),
+                ),
                 ("required".into(), json!(["api"])),
                 ("additionalProperties".into(), json!(false)),
             ]),
@@ -41,9 +44,12 @@ pub fn tool_list() -> Vec<Tool> {
             "Describe one editor route (its arguments and return shape), or list every route with the registry fingerprint when no api is given; a changed fingerprint means route names or schemas learned earlier may be stale. Self-documentation for editor.dispatch.",
             JsonObject::from_iter([
                 ("type".into(), json!("object")),
-                ("properties".into(), json!({
-                    "api": { "type": "string", "description": "Route to describe; omit to list all routes." }
-                })),
+                (
+                    "properties".into(),
+                    json!({
+                        "api": { "type": "string", "description": "Route to describe; omit to list all routes." }
+                    }),
+                ),
             ]),
         ),
         Tool::new(
@@ -288,7 +294,7 @@ pub async fn call_tool(
             Some(value) => match serde_json::to_value(value) {
                 Ok(value) => value,
                 Err(err) => {
-                    return error_result(&format!("failed to encode editor response value: {err}"))
+                    return error_result(&format!("failed to encode editor response value: {err}"));
                 }
             },
             None => Value::Null,

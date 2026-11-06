@@ -7,8 +7,8 @@
 //! dev-dependency from the API crate onto its backend) would reintroduce
 //! exactly the cycle shape the physics API crates were split to remove.
 
-use acacia_ecs::world::World;
 use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::world::World;
 use acacia_physics3d::ffi::rigidbody::{
     acacia_rigidbody3d_get_center_of_mass, acacia_rigidbody3d_get_mass,
     acacia_rigidbody3d_is_sleeping, acacia_rigidbody3d_move_position,

@@ -9,12 +9,12 @@ use std::{
 use acacia_asset::Sha256Digest;
 
 use super::{
-    prepare_command_environment, set_controlled_command_path, ScenarioAdapterResources,
-    ScenarioScope,
+    ScenarioAdapterResources, ScenarioScope, prepare_command_environment,
+    set_controlled_command_path,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
     CapabilityExecutionDecision, CapabilityProbeLease, ScenarioAdapter, ScenarioCapability,
+    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
 };
 
 const RESOURCE_NAME: &str = "native-worker-fixture";

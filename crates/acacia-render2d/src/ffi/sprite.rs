@@ -13,7 +13,7 @@ use super::{
 ///
 /// # Safety
 /// `asset_id_ptr` must point to 16 readable UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_sprite(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_sprite(
 ///
 /// # Safety
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render2d_sprite_renderer_get_sprite(
     entity: FfiEntity,
     out_asset_id_ptr: *mut u8,

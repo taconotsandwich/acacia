@@ -127,9 +127,11 @@ fn delay_cancellation_wait_and_guard_maturation_preserve_all_timers() {
 
     harness.set_condition("ready", true);
     harness.tick(0.125);
-    assert!(!harness
-        .take_trace()
-        .contains(&Trace::Condition("allowed".into())));
+    assert!(
+        !harness
+            .take_trace()
+            .contains(&Trace::Condition("allowed".into()))
+    );
 
     harness.tick(0.125);
     assert_eq!(
@@ -330,9 +332,11 @@ fn body_status_is_fresh_requires_a_body_and_does_not_drive_parent_status() {
     fresh.push_body_status(LayerStatus::Success);
     fresh.tick(0.1);
     assert_eq!(fresh.current_state(), Some("B"));
-    assert!(fresh
-        .take_trace()
-        .starts_with(&[Trace::TickBody("Body".into(), 0.1)]));
+    assert!(
+        fresh
+            .take_trace()
+            .starts_with(&[Trace::TickBody("Body".into(), 0.1)])
+    );
 
     let running_transition = [TransitionSpec::new("A", "B").on_status(LayerStatus::Running)];
     let mut running = Harness::new("A", &states, &running_transition);

@@ -114,12 +114,14 @@ fn a_forwarded_scroll_reaches_the_game_as_mouse_scroll_delta() {
     assert_eq!(scroll(&backend), [0.5, -3.0], "a frame's wheel adds up");
     backend.step(1).unwrap();
     assert_eq!(scroll(&backend), [0.0, 0.0], "and lasts that frame only");
-    assert!(backend
-        .send_input(PlayInput::Scroll {
-            x: f32::NAN,
-            y: 0.0
-        })
-        .is_err());
+    assert!(
+        backend
+            .send_input(PlayInput::Scroll {
+                x: f32::NAN,
+                y: 0.0
+            })
+            .is_err()
+    );
     backend.exit().unwrap();
 }
 
@@ -181,12 +183,14 @@ fn locked_cursor_motion_reaches_mouse_delta() {
         [10.0, 0.0],
         "a frame without motion takes the pointer's move"
     );
-    assert!(backend
-        .send_input(PlayInput::MouseMotion {
-            x: f32::INFINITY,
-            y: 0.0
-        })
-        .is_err());
+    assert!(
+        backend
+            .send_input(PlayInput::MouseMotion {
+                x: f32::INFINITY,
+                y: 0.0
+            })
+            .is_err()
+    );
     backend.exit().unwrap();
 }
 
@@ -323,12 +327,14 @@ fn play_child_key_display_name_uses_the_editor_labels() {
     backend.step(1).unwrap();
     assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
     assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
-    assert!(backend
-        .send_input(PlayInput::KeyLabels(vec![
-            ("KeyW".into(), "invalid batch".into()),
-            ("UnknownKey".into(), "?".into()),
-        ]))
-        .is_err());
+    assert!(
+        backend
+            .send_input(PlayInput::KeyLabels(vec![
+                ("KeyW".into(), "invalid batch".into()),
+                ("UnknownKey".into(), "?".into()),
+            ]))
+            .is_err()
+    );
     backend.step(1).unwrap();
     assert_eq!(label(&backend, "KeyW").as_deref(), Some("W"));
     assert_eq!(label(&backend, "KeyQ").as_deref(), Some("A"));
@@ -336,9 +342,11 @@ fn play_child_key_display_name_uses_the_editor_labels() {
         .send_input(PlayInput::Keys(vec!["KeyW".into()]))
         .unwrap();
     backend.step(1).unwrap();
-    assert!(debug_state(backend.session.as_ref().unwrap())
-        .unwrap()
-        .keyboard_held
-        .contains(&"Keyboard/KeyW".into()));
+    assert!(
+        debug_state(backend.session.as_ref().unwrap())
+            .unwrap()
+            .keyboard_held
+            .contains(&"Keyboard/KeyW".into())
+    );
     backend.exit().unwrap();
 }

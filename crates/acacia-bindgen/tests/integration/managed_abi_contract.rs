@@ -9,7 +9,7 @@ mod managed_imports;
 mod marshalling;
 mod supplemental_retention;
 
-use managed_imports::{collect_managed_imports, AbiSignature, AbiType, ManagedImport};
+use managed_imports::{AbiSignature, AbiType, ManagedImport, collect_managed_imports};
 
 #[test]
 fn checked_in_managed_abi_matches_descriptors_and_retained_exports() {

@@ -15,8 +15,8 @@ fn render() -> RenderCoordinator {
 }
 
 #[test]
-fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither(
-) {
+fn successful_script_completion_reports_warning_and_play_once_but_cancelled_completion_does_neither()
+ {
     for cancelled in [false, true] {
         let session = RefCell::new(EditorSession::new());
         let job_id = session
@@ -114,9 +114,9 @@ enabled = []
 }
 #[test]
 fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
-    use crate::editor_events::{tests::Recorder, EditorEvents};
+    use crate::editor_events::{EditorEvents, tests::Recorder};
     use crate::play_presentation::PlayPresentation;
-    use crate::test_play_backend::{session, Backend};
+    use crate::test_play_backend::{Backend, session};
     use acacia_editor::dock::controller::DockState;
     use acacia_editor::session::ScriptChangePolicy;
     use std::{cell::RefCell, rc::Rc};
@@ -194,7 +194,7 @@ fn script_outcome() -> BuildOutcome {
 
 #[test]
 fn reload_policies_and_the_reload_lock_do_not_stop_play() {
-    use crate::test_play_backend::{session, Backend};
+    use crate::test_play_backend::{Backend, session};
     use acacia_editor::session::{ScriptChangePolicy, ScriptReloadState};
 
     for (policy, locked, expected) in [

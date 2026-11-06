@@ -1,8 +1,8 @@
 [package]
 name = "acacia-module-files"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [dependencies]
-syn = { version = "=2.0.118", features = ["full"] }
+syn = { version = "=3.0.9", features = ["full"] }

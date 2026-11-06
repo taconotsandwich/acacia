@@ -1,8 +1,8 @@
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 #[test]
 fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
@@ -182,8 +182,10 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
         acacia_audio_bus_get_effect_error(0, loading.slot as u32, bytes.as_mut_ptr(), 128)
     };
     assert!(len > 0);
-    assert!(std::str::from_utf8(&bytes[..len as usize])
-        .unwrap()
-        .contains("missing room asset"));
+    assert!(
+        std::str::from_utf8(&bytes[..len as usize])
+            .unwrap()
+            .contains("missing room asset")
+    );
     clear_world_ptr();
 }

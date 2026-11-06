@@ -244,10 +244,12 @@ fn enum_property_options_collect_distinct_variants_with_current_selected() {
 fn non_enum_property_has_no_options() {
     let fixture = graph_enum_fixture();
     // A scalar property is not an enum, so the popover never opens.
-    assert!(fixture
-        .service
-        .graph_node_property_options(&fixture.node_id.to_string(), "test.editor.scalar")
-        .is_empty());
+    assert!(
+        fixture
+            .service
+            .graph_node_property_options(&fixture.node_id.to_string(), "test.editor.scalar")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -256,18 +258,24 @@ fn enum_options_reject_invalid_ids_without_error() {
     let node = fixture.node_id.to_string();
     // An unparseable node id, an unknown-but-valid property, and a well-formed
     // but absent node all yield no options -- never a panic or an error.
-    assert!(fixture
-        .service
-        .graph_node_property_options("not-a-node", "test.editor.mode")
-        .is_empty());
-    assert!(fixture
-        .service
-        .graph_node_property_options(&node, "test.editor.unknown")
-        .is_empty());
-    assert!(fixture
-        .service
-        .graph_node_property_options(&NodeId::new().to_string(), "test.editor.mode")
-        .is_empty());
+    assert!(
+        fixture
+            .service
+            .graph_node_property_options("not-a-node", "test.editor.mode")
+            .is_empty()
+    );
+    assert!(
+        fixture
+            .service
+            .graph_node_property_options(&node, "test.editor.unknown")
+            .is_empty()
+    );
+    assert!(
+        fixture
+            .service
+            .graph_node_property_options(&NodeId::new().to_string(), "test.editor.mode")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -322,8 +330,10 @@ fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
     assert!(matches!(outcome.import_state, GraphImportState::Failed(_)));
     let edited_bytes = std::fs::read(&fixture.source_file).unwrap();
     assert_ne!(edited_bytes, fixture.original_bytes);
-    assert!(String::from_utf8_lossy(&edited_bytes)
-        .contains("# editor session sentinel: preserve exactly"));
+    assert!(
+        String::from_utf8_lossy(&edited_bytes)
+            .contains("# editor session sentinel: preserve exactly")
+    );
     let edited = fixture.service.graph_snapshot().unwrap();
     assert_eq!(
         edited.document.node(fixture.node_id).unwrap().position,
@@ -331,10 +341,12 @@ fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
     );
     assert_eq!(edited.view.pan, [80.0, -32.0]);
     assert_eq!(edited.view.zoom, 1.5);
-    assert!(edited
-        .view
-        .selection
-        .contains(&GraphElementId::Node(fixture.node_id)));
+    assert!(
+        edited
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id))
+    );
 
     let undone = fixture.service.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
@@ -355,10 +367,12 @@ fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
         [12.0, 24.0]
     );
     assert_eq!(restored.view.pan, [80.0, -32.0]);
-    assert!(restored
-        .view
-        .selection
-        .contains(&GraphElementId::Node(fixture.node_id)));
+    assert!(
+        restored
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id))
+    );
 
     let redone = fixture.service.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded);
@@ -400,9 +414,11 @@ fn graph_edit_detects_external_source_change_and_reload_preserves_view() {
         .move_graph_nodes("Move after conflict", positions);
     assert_eq!(result.status, EditorCommandStatus::Failed);
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Asset));
-    assert!(result
-        .message
-        .contains("changed outside this editor session"));
+    assert!(
+        result
+            .message
+            .contains("changed outside this editor session")
+    );
     assert!(outcome.is_none());
     assert_eq!(
         std::fs::read(&fixture.source_file).unwrap(),
@@ -422,10 +438,12 @@ fn graph_edit_detects_external_source_change_and_reload_preserves_view() {
     );
     assert_eq!(snapshot.view.pan, [16.0, 48.0]);
     assert_eq!(snapshot.view.zoom, 0.75);
-    assert!(snapshot
-        .view
-        .selection
-        .contains(&GraphElementId::Node(fixture.node_id)));
+    assert!(
+        snapshot
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id))
+    );
 }
 
 #[test]

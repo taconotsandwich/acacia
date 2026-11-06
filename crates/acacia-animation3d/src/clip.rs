@@ -278,11 +278,7 @@ impl AnimationClip3D {
             LoopMode::Loop => {
                 let t = time % self.duration;
                 // Rust's `%` preserves sign, so fix negative results.
-                if t < 0.0 {
-                    t + self.duration
-                } else {
-                    t
-                }
+                if t < 0.0 { t + self.duration } else { t }
             }
             LoopMode::PingPong => {
                 // Map time into [0, 2*duration) cycle, then reflect the second half.
@@ -291,11 +287,7 @@ impl AnimationClip3D {
                 if t < 0.0 {
                     t += cycle;
                 }
-                if t <= self.duration {
-                    t
-                } else {
-                    cycle - t
-                }
+                if t <= self.duration { t } else { cycle - t }
             }
         }
     }

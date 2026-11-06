@@ -242,9 +242,11 @@ fn single_phase_produces_three_resources() {
     // The opt-in two-phase output must not leak into the default feature.
     let prods = default_feature().produces();
     assert_eq!(prods.len(), 3);
-    assert!(!prods
-        .iter()
-        .any(|p| matches!(p, PipelineSlot::Buffer(n) if n == "rejected_instances")));
+    assert!(
+        !prods
+            .iter()
+            .any(|p| matches!(p, PipelineSlot::Buffer(n) if n == "rejected_instances"))
+    );
 }
 
 #[test]

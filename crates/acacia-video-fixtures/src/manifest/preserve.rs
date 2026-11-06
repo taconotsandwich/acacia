@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{sha256, MANIFEST_FILE};
+use super::{MANIFEST_FILE, sha256};
 use crate::author::GeneratedAuthorMedia;
 use crate::generate::GeneratedFixtures;
 
@@ -27,13 +27,13 @@ impl PreservedEntries {
         let source = match fs::read_to_string(&path) {
             Ok(source) => source,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self::default())
+                return Ok(Self::default());
             }
             Err(error) => {
                 return Err(format!(
                     "read existing fixture manifest {}: {error}",
                     path.display()
-                ))
+                ));
             }
         };
         let manifest: Value = serde_json::from_str(&source).map_err(|error| {

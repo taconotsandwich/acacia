@@ -2,7 +2,7 @@
 //! children that exit, garble or hang, and one smoke case against the compiled
 //! play child.
 
-use crate::ipc_backend::{configured_child, CHILD_PATH_VAR};
+use crate::ipc_backend::{CHILD_PATH_VAR, configured_child};
 
 use super::*;
 

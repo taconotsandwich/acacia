@@ -1,12 +1,6 @@
 use std::sync::Arc;
 
 use crate::{
-    access::SubmissionCatalog,
-    validation::{
-        DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
-        ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
-        ResolvedTexture, ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
-    },
     BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindGroupLayoutHandle, BindingResource, BindingType, BufferDescriptor, BufferHandle,
     BufferUsages, ColorAttachment, CommandPacket, ComputeCommand, ComputePassPacket,
@@ -18,6 +12,12 @@ use crate::{
     TextureDimension, TextureFormat, TextureHandle, TextureUsages, TextureViewDescriptor,
     TextureViewDimension, TextureViewHandle, TransferCommand, TransferPacket, VertexBufferLayout,
     VertexState,
+    access::SubmissionCatalog,
+    validation::{
+        DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
+        ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
+        ResolvedTexture, ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
+    },
 };
 
 #[derive(Default)]

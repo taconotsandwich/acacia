@@ -7,7 +7,7 @@
 use super::*;
 use acacia_editor_protocol::routes::api;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::net::UnixListener;
 
 /// A success envelope in the editor session wire shape, tagged with `message`

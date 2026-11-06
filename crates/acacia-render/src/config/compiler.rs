@@ -19,16 +19,14 @@ where
     let context = match asset_type {
         "AcaciaRendererAsset3D" => RendererContext::Renderer3D,
         "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
-        "AcaciaRendererAsset" => {
-            return Err(
-                "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-                    .to_string(),
-            )
-        }
+        "AcaciaRendererAsset" => return Err(
+            "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
+                .to_string(),
+        ),
         other => {
             return Err(format!(
                 "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
-            ))
+            ));
         }
     };
     reject_unknown_renderer_fields(renderer, context)?;

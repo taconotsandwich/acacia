@@ -1,6 +1,6 @@
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation};
 
-use super::{video_authoring_fragment, VIDEO_AUTHORING_OWNER, VIDEO_RUNTIME_EXTENSION};
+use super::{VIDEO_AUTHORING_OWNER, VIDEO_RUNTIME_EXTENSION, video_authoring_fragment};
 
 #[test]
 fn the_package_declares_the_video_element_and_its_attributes() {

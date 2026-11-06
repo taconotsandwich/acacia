@@ -3,14 +3,14 @@
 //! Each test sets the thread-local World pointer, exercises the `extern "C"`
 //! entry points exposed by `acacia_tilemap::ffi`, and clears the pointer on the
 //! way out so other tests start clean. One further test holds the domain FFI
-//! contract: the export table names every `#[no_mangle]` item this crate
+//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
 use std::path::Path;
 
 use acacia_core::AssetId;
-use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::World;
+use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
@@ -23,10 +23,9 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_tilemap::ffi::{
-    acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
+    DOMAIN_FFI_EXPORTS, acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
     acacia_tilemap_get_projection, acacia_tilemap_get_tile, acacia_tilemap_set_tile,
     acacia_tilemap_tile_has_collision, acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile,
-    DOMAIN_FFI_EXPORTS,
 };
 use acacia_tilemap::{Projection, RectInt, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
 use glam::{IVec2, UVec2, Vec2};
@@ -429,7 +428,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 }
 
 /// The domain FFI contract: the export table is complete by construction, so
-/// adding a `#[no_mangle]` item without registering it fails here rather than
+/// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than
 /// silently leaving the symbol outside the domain's retention story.
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

@@ -1,9 +1,9 @@
 use acacia_rhi::{
-    validation::{ShaderBindingRequirement, ValidationResolver},
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
     ComputePipelineDescriptor, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
     ObjectHandle, PipelineConstant, PipelineConstantValue, RhiDevice, RhiError, SamplerBindingType,
     ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
+    validation::{ShaderBindingRequirement, ValidationResolver},
 };
 
 use crate::vulkan::live_device::live_adapter;
@@ -106,14 +106,16 @@ fn shader_stage_requires_exact_baked_constants_and_identity_bindings() {
     .unwrap();
     assert_eq!(prepared.abi.emitted_symbol, "compute_main");
 
-    assert!(prepare_shader_stage(
-        "compute pipeline",
-        std::slice::from_ref(&entry),
-        entry.abi.id,
-        ShaderStage::Compute,
-        &[]
-    )
-    .is_err());
+    assert!(
+        prepare_shader_stage(
+            "compute pipeline",
+            std::slice::from_ref(&entry),
+            entry.abi.id,
+            ShaderStage::Compute,
+            &[]
+        )
+        .is_err()
+    );
     let mut remapped = entry;
     remapped.abi.extension.bindings[0].descriptor_binding = 4;
     assert!(matches!(
@@ -149,12 +151,14 @@ fn shader_bindings_return_neutral_buffer_requirements() {
 
     let mut hidden = layout;
     hidden.entries[0].visibility = ShaderStages::VERTEX;
-    assert!(validate_shader_bindings(
-        "compute pipeline",
-        &[&hidden],
-        &[(&entry, ShaderStages::COMPUTE)]
-    )
-    .is_err());
+    assert!(
+        validate_shader_bindings(
+            "compute pipeline",
+            &[&hidden],
+            &[(&entry, ShaderStages::COMPUTE)]
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -170,13 +174,15 @@ fn immediate_data_size_returns_the_native_stage_range() {
         .unwrap(),
         ShaderStages::COMPUTE
     );
-    assert!(validate_immediate_size(
-        "compute pipeline",
-        0,
-        &capabilities(),
-        &[(&entry, ShaderStages::COMPUTE)]
-    )
-    .is_err());
+    assert!(
+        validate_immediate_size(
+            "compute pipeline",
+            0,
+            &capabilities(),
+            &[(&entry, ShaderStages::COMPUTE)]
+        )
+        .is_err()
+    );
 }
 
 #[test]

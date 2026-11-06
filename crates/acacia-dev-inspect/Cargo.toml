@@ -1,0 +1,20 @@
+[package]
+name = "acacia-dev-inspect"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-editor-cli = { path = "../acacia-editor-cli" }
+acacia-project = { path = "../acacia-project" }
+tempfile.workspace = true
+toml_edit.workspace = true
+wait-timeout = "=0.2.1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

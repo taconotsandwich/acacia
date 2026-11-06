@@ -38,16 +38,20 @@ fn readiness_waits_for_native_attachment_and_hydrated_awake_state() {
     server.update();
     transfer(&server, &client);
     client.update();
-    assert!(!client
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(PEER));
+    assert!(
+        !client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER)
+    );
     transfer(&client, &server);
     server.update();
-    assert!(!server
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(PEER));
+    assert!(
+        !server
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER)
+    );
     let report = attach_pending_native_scripts(&mut client.world, &target.registry);
     assert_eq!(report.attached, 1);
     assert!(report.failures.is_empty());
@@ -63,14 +67,18 @@ fn readiness_waits_for_native_attachment_and_hydrated_awake_state() {
         93
     );
     client.update();
-    assert!(client
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(PEER));
+    assert!(
+        client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER)
+    );
     transfer(&client, &server);
     server.update();
-    assert!(server
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(PEER));
+    assert!(
+        server
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(PEER)
+    );
 }

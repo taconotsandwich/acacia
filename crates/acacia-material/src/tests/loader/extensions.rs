@@ -14,10 +14,12 @@ transmission_texture = "550e8400-e29b-41d4-a716-446655440012"
     let material = PbrMaterialLoader.load(&bytes, &mut ctx).unwrap();
     assert_eq!(ctx.dependencies.len(), 3);
     assert_eq!(material.lobe_flags, 0);
-    assert!(material
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        material
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 }
 
 #[test]
@@ -33,10 +35,12 @@ fn clearcoat_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.lobe_flags, 0);
     assert!(!pbr_default.has_forward_lobes());
     // A coat-free material keeps the deferred G-buffer routing.
-    assert!(pbr_default
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 
     // Authoring the coat parses the emitter's keys verbatim and flips the
     // lobe flag; the G-buffer holds a coat alone, so the draw stays deferred.
@@ -83,10 +87,12 @@ fn sheen_defaults_absent_and_round_trips() {
     assert!(pbr_default.sheen_color_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
     assert!(!pbr_default.has_forward_lobes());
-    assert!(pbr_default
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 
     // Authoring sheen parses the emitter's keys verbatim and flips the sheen
     // lobe flag; the G-buffer holds a sheen alone, so the draw stays deferred.
@@ -135,10 +141,11 @@ sheen_roughness = 0.4
         mat.lobe_flags,
         MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SHEEN
     );
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_PBR));
+    assert!(
+        mat.pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR)
+    );
 }
 
 #[test]
@@ -153,10 +160,12 @@ fn specular_defaults_absent_and_round_trips() {
     assert!(pbr_default.specular_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
     assert!(!pbr_default.has_forward_lobes());
-    assert!(pbr_default
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 
     // Authoring the lobe parses the emitter's keys verbatim and flips the
     // specular flag, which promotes the opaque draw to the forward path.
@@ -175,10 +184,11 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440030"
     assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
     assert!(mat.has_forward_lobes());
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_PBR));
+    assert!(
+        mat.pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR)
+    );
     assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
 }
 
@@ -223,10 +233,12 @@ fn transmission_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.attenuation_color, [1.0, 1.0, 1.0]);
     assert_eq!(pbr_default.attenuation_distance, 0.0);
     assert_eq!(pbr_default.lobe_flags, 0);
-    assert!(pbr_default
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 
     // Authoring the lobe parses the emitter's keys verbatim and flips the
     // transmission flag, which routes the opaque draw to the forward
@@ -247,15 +259,17 @@ attenuation_distance = 0.5
     assert_eq!(mat.attenuation_distance, 0.5);
     assert_eq!(ctx.dependencies.len(), 1);
     assert_eq!(mat.lobe_flags, MATERIAL_FLAG_TRANSMISSION);
-    assert!(mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::FORWARD_TRANSMISSIVE));
+    assert!(
+        mat.pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
+    );
     assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
-    assert!(!mat
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::TRANSPARENT));
+    assert!(
+        !mat.pass_info()
+            .passes
+            .contains(MaterialPassMask::TRANSPARENT)
+    );
 }
 
 #[test]
@@ -299,10 +313,12 @@ fn anisotropy_defaults_absent_and_round_trips() {
     assert_eq!(pbr_default.anisotropy_rotation, 0.0);
     assert!(pbr_default.anisotropy_texture.is_none());
     assert_eq!(pbr_default.lobe_flags, 0);
-    assert!(pbr_default
-        .pass_info()
-        .passes
-        .contains(MaterialPassMask::GBUFFER));
+    assert!(
+        pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER)
+    );
 
     // Authored anisotropy round-trips its contract keys and sets the
     // anisotropy lobe flag; the G-buffer holds it alone, so the draw stays

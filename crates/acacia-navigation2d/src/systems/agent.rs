@@ -2,9 +2,9 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
+use acacia_navigation_core::NavigationWorld;
 use acacia_navigation_core::provider::NavigationQueryProvider;
 use acacia_navigation_core::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
-use acacia_navigation_core::NavigationWorld;
 use glam::Vec2;
 
 use crate::{NavMeshAgent2D, NavPath2D};

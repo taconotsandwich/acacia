@@ -13,8 +13,8 @@ mod probe {
     };
     use acacia_gpu::{Color, GpuDevice, GpuPlugin, LoadOp, Operations, StoreOp, TextureStore};
     use acacia_render::FrameTarget;
-    use acacia_window::{WindowInputFrames, WindowMouseButton, WindowState, PRIMARY_WINDOW_ID};
-    use acacia_winit::{run_winit, WinitPlugin};
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowMouseButton, WindowState};
+    use acacia_winit::{WinitPlugin, run_winit};
 
     #[derive(Default)]
     struct Probe {
@@ -179,7 +179,7 @@ mod probe {
 }
 
 #[cfg(target_os = "ios")]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     probe::run()
 }

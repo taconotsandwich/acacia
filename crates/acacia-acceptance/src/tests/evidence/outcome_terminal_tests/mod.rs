@@ -5,14 +5,20 @@ use acacia_validation::{
 };
 
 use crate::{
-    contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
     AutomationMode, CapabilityExecutionDecision, CapabilityPreflightStatus, ClockControl,
     FixedTimestep, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     RandomnessControl, ScenarioAdapter, ScenarioAdapterFailurePhase, ScenarioCapability,
     ScenarioReviewStatus,
+    contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
 };
 
 use super::{
+    ExpectedValueAuthority, HarnessContractCode, ObservationContract, ObservationExpectation,
+    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
+    ObservationValue, ObservedObservation, ScenarioArtifactSet, ScenarioFailure,
+    ScenarioFailureCategory, ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase,
+    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
+    ScenarioTeardownNotStartedKind, TypedObservation,
     model_tests::{
         available_gpu_execution_decision, failed_gpu_execution_decision,
         unavailable_gpu_execution_decision,
@@ -22,12 +28,6 @@ use super::{
         authority, completed, control, controlled_policy, derive, execution_id, metadata,
         negative_control_evidence, observation_contract, observation_id, policy, typed_observation,
     },
-    ExpectedValueAuthority, HarnessContractCode, ObservationContract, ObservationExpectation,
-    ObservationId, ObservationRequirement, ObservationSetContract, ObservationUnit,
-    ObservationValue, ObservedObservation, ScenarioArtifactSet, ScenarioFailure,
-    ScenarioFailureCategory, ScenarioFailureView, ScenarioHookErrorKind, ScenarioHookPhase,
-    ScenarioSkip, ScenarioStepKind, ScenarioStepPhase, ScenarioTeardownEvidence,
-    ScenarioTeardownNotStartedKind, TypedObservation,
 };
 
 const WORKSPACE_ROOT: &str = "/tmp/acacia-outcome-evidence";
@@ -182,10 +182,12 @@ fn failures_and_surviving_controls_take_precedence_over_skip() {
     failed.failures.push(harness_failure());
     let failed = derive(&metadata(), &policy, ScenarioReviewStatus::Approved, failed).unwrap();
     assert_eq!(failed.outcome(), ScenarioOutcome::Failed);
-    assert!(failed
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract));
+    assert!(
+        failed
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::HarnessContract)
+    );
 
     let controlled_policy = controlled_policy();
     let mut control_survived = completed(Vec::new());
@@ -206,10 +208,12 @@ fn failures_and_surviving_controls_take_precedence_over_skip() {
     )
     .unwrap();
     assert_eq!(control_survived.outcome(), ScenarioOutcome::Failed);
-    assert!(control_survived
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::NegativeControl));
+    assert!(
+        control_survived
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::NegativeControl)
+    );
 }
 
 #[test]
@@ -295,10 +299,12 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
     )
     .unwrap();
     assert_eq!(undeclared.outcome(), ScenarioOutcome::Failed);
-    assert!(undeclared
-        .failures()
-        .iter()
-        .any(|failure| failure.category() == ScenarioFailureCategory::Adapter));
+    assert!(
+        undeclared
+            .failures()
+            .iter()
+            .any(|failure| failure.category() == ScenarioFailureCategory::Adapter)
+    );
 }
 
 #[test]

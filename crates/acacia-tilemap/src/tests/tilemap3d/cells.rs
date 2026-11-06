@@ -2,8 +2,8 @@ use glam::IVec3;
 
 use crate::bounds_int::BoundsInt;
 use crate::tilemap3d::{
-    chunk_cell, chunk_key, local_index, CellOrientation, TileCell3D, TileData3D,
-    TilemapBoundsError3D,
+    CellOrientation, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key,
+    local_index,
 };
 
 fn tile(id: u32) -> TileCell3D {

@@ -185,9 +185,11 @@ fn faulty_loopback_delays_by_local_polls() {
     let mut events = Vec::new();
     let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
     b.poll(&mut ctx);
-    assert!(events
-        .iter()
-        .all(|ev| !matches!(ev, TransportEvent::Received { .. })));
+    assert!(
+        events
+            .iter()
+            .all(|ev| !matches!(ev, TransportEvent::Received { .. }))
+    );
 
     let mut ignored = Vec::new();
     let mut ctx = TransportContext::new(&mut ignored, Duration::from_millis(0));

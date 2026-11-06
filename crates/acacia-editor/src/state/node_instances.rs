@@ -6,12 +6,12 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
-    expand_instance, normalize_node_data_script_fields, normalize_node_file_script_fields,
-    NodeDimension, NodeError, NodeFile, NodeInstanceResolver, TransformData2D,
+    NodeDimension, NodeError, NodeFile, NodeInstanceResolver, TransformData2D, expand_instance,
+    normalize_node_data_script_fields, normalize_node_file_script_fields,
 };
-use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
+use acacia_scripting_core::field_map::{FieldMapResource, load_named_field_map};
 
-use super::{EditorStateError, Node, NODE_FILE_FORMAT};
+use super::{EditorStateError, NODE_FILE_FORMAT, Node};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by

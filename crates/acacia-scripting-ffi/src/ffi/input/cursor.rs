@@ -1,7 +1,7 @@
 use acacia_input::pointer::{PointerCapabilities, PointerOperation};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::StatusCode;
 
 fn check_pointer(world: &acacia_ecs::World, operation: PointerOperation) -> Result<(), StatusCode> {
     let capabilities = world
@@ -24,7 +24,7 @@ fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> &mut acacia_inpu
 
 /// Set a custom cursor texture. Pass `texture_handle = 0` to restore the
 /// default OS cursor.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_cursor_set_custom(
     texture_handle: u64,
     hotspot_x: f32,

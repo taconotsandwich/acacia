@@ -10,13 +10,13 @@ struct CFDictionaryCallBacks {
 const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 
 #[link(name = "Carbon", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kTISPropertyInputSourceID: CFTypeRef;
     fn TISCreateInputSourceList(properties: CFTypeRef, include_all_installed: u8) -> CFTypeRef;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kCFTypeDictionaryKeyCallBacks: CFDictionaryCallBacks;
     static kCFTypeDictionaryValueCallBacks: CFDictionaryCallBacks;
     fn CFStringCreateWithBytes(

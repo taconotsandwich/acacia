@@ -32,9 +32,9 @@ use bytemuck::Zeroable;
 
 use crate::grid_mesh::ClipmapGridMesh;
 use crate::pipeline::{
-    compile_debug_shader, compile_gbuffer_shader, compile_shadow_shader, create_debug_pipeline,
-    create_gbuffer_pipeline, create_shadow_pipeline, frame_ring_bind_group_layout,
-    terrain_texture_bind_group_layout, view_bind_group_layout, GBufferTargets, ViewUniform,
+    GBufferTargets, ViewUniform, compile_debug_shader, compile_gbuffer_shader,
+    compile_shadow_shader, create_debug_pipeline, create_gbuffer_pipeline, create_shadow_pipeline,
+    frame_ring_bind_group_layout, terrain_texture_bind_group_layout, view_bind_group_layout,
 };
 
 pub(crate) struct TerrainUniformStreams {

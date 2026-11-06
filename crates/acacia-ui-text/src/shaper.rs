@@ -3,10 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
 use crate::decoration;
-use crate::direction::{self, is_direction_mark, Direction};
+use crate::direction::{self, Direction, is_direction_mark};
 use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::{FontStyle, FontSystem};
-use crate::line_break::{is_word_joiner, suppress_word_opportunities, BreakPolicy, LineBreaks};
+use crate::line_break::{BreakPolicy, LineBreaks, is_word_joiner, suppress_word_opportunities};
 use crate::prepared_text::PreparedText;
 use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
 use crate::source_spans::SourceSpans;

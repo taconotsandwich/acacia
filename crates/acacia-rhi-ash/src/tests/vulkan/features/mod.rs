@@ -147,8 +147,12 @@ fn vulkan12_features_control_descriptor_indexing_and_float16_bits() {
     });
 
     assert!(translated.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY));
-    assert!(translated.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX));
-    assert!(translated.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX));
+    assert!(
+        translated.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX)
+    );
+    assert!(
+        translated.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX)
+    );
     assert!(translated.contains(GraphicsFeatures::SHADER_F16));
     assert!(translated.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
 }

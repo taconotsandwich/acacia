@@ -111,27 +111,33 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
         ProjectKind::Tool,
     )
     .unwrap();
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::MacOS,
-        BuildHostKind::Std,
-        ProjectKind::Tool
-    )
-    .is_err());
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::NoStd,
-        ProjectKind::Tool
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::MacOS,
+            BuildHostKind::Std,
+            ProjectKind::Tool
+        )
+        .is_err()
+    );
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::NoStd,
+            ProjectKind::Tool
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -142,10 +148,12 @@ fn project_kind_is_explicit_and_defaults_to_runtime() {
     let manifest: acacia_project::manifest::ProjectManifest =
         toml::from_str("[project]\nname = 'application'\nkind = 'tool'\n").unwrap();
     assert_eq!(manifest.project.kind, ProjectKind::Tool);
-    assert!(toml::from_str::<acacia_project::manifest::ProjectManifest>(
-        "[project]\nkind = 'unchecked'\n"
-    )
-    .is_err());
+    assert!(
+        toml::from_str::<acacia_project::manifest::ProjectManifest>(
+            "[project]\nkind = 'unchecked'\n"
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -158,25 +166,29 @@ fn tool_offscreen_backends_do_not_change_the_application_backend() {
         ProjectKind::Tool,
     )
     .unwrap();
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
     graph
         .packages
         .get_mut("acacia-gpu")
         .unwrap()
         .insert("wgpu".into());
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Tool
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Tool
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -273,13 +285,15 @@ fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
         ]),
         ..ReleaseGraph::default()
     };
-    assert!(validate_release_graph(
-        &widened,
-        TargetPlatform::MacOS,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &widened,
+            TargetPlatform::MacOS,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -313,13 +327,15 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-runtime")
         .unwrap()
         .insert("native-plugin-dylib".into());
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
     graph
         .packages
         .get_mut("acacia-runtime")
@@ -330,13 +346,15 @@ fn release_graph_allows_the_managed_loader_without_native_plugin_loading() {
         .get_mut("acacia-script-cs")
         .unwrap()
         .remove("dotnet");
-    assert!(validate_release_graph(
-        &graph,
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph,
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -405,13 +423,15 @@ fn release_graph_allows_a_headless_graph_without_any_backend() {
     .unwrap();
 
     // A stray backend is rejected even with no `acacia-gpu` to justify it.
-    assert!(validate_release_graph(
-        &graph_with_packages(&["acacia-rhi-metal"]),
-        TargetPlatform::Linux,
-        BuildHostKind::Std,
-        ProjectKind::Runtime
-    )
-    .is_err());
+    assert!(
+        validate_release_graph(
+            &graph_with_packages(&["acacia-rhi-metal"]),
+            TargetPlatform::Linux,
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -506,7 +526,9 @@ fn std_graph_rules_are_unchanged() {
         validate_release_graph(
             &existing_widening,
             TargetPlatform::Linux,
-            BuildHostKind::Std, ProjectKind::Runtime)
+            BuildHostKind::Std,
+            ProjectKind::Runtime
+        )
         .unwrap_err()
         .to_string(),
         "generated release host graph contains forbidden runtime widening: feature 'acacia-dylib::loader'"

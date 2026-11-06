@@ -139,9 +139,9 @@ fn preflight_registry_snapshot(
                 .ok_or_else(|| "production registry dependency count overflowed".to_owned())?;
             if total_dependencies > limits.max_total_dependencies {
                 return Err(format!(
-                        "production registry has {total_dependencies} dependencies, exceeding the {}-dependency limit",
-                        limits.max_total_dependencies
-                    ));
+                    "production registry has {total_dependencies} dependencies, exceeding the {}-dependency limit",
+                    limits.max_total_dependencies
+                ));
             }
             Ok(())
         })?;

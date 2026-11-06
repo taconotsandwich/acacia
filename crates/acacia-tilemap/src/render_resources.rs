@@ -15,16 +15,16 @@ use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot, RenderPipeline};
 use acacia_render2d::{
-    atlas_bind_group_layout, RenderPassTarget2D, SpriteRenderResources, SpriteTargetSpace,
-    SPRITES_FEATURE_ID,
+    RenderPassTarget2D, SPRITES_FEATURE_ID, SpriteRenderResources, SpriteTargetSpace,
+    atlas_bind_group_layout,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::pipeline::{
-    compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
-    TilemapPipelineDescriptor,
+    TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline,
+    info_tiles_bind_group_layout,
 };
 
 /// GPU resources shared across all tilemap draws this frame.

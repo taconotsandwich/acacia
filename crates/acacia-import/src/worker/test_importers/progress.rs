@@ -7,7 +7,7 @@ use acacia_asset::{
     ImporterSettingsSchema,
 };
 
-use super::{source_metadata, PACKAGE_PROGRESS_REPORTING};
+use super::{PACKAGE_PROGRESS_REPORTING, source_metadata};
 
 pub(super) struct ProgressReportingImporter;
 

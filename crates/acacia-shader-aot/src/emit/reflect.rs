@@ -23,8 +23,8 @@ use serde::{Deserialize, Serialize};
 
 use naga::common::wgsl::ToWgsl;
 
-use super::backends::entry_point_stage;
 use super::EntryPointStage;
+use super::backends::entry_point_stage;
 
 /// Texture sample type of a sampled-texture binding. `Float` filterability
 /// is a device/format fact the backend decides; naga modules cannot express

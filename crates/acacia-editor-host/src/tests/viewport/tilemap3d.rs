@@ -1,5 +1,5 @@
 use super::asset_hydration::{
-    configure_import_store, material_artifact, record_import_output, DEFAULT_UNLIT_ACACIADATA,
+    DEFAULT_UNLIT_ACACIADATA, configure_import_store, material_artifact, record_import_output,
 };
 use super::scene_view_picking::spawn_cube_node;
 use super::*;

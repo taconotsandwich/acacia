@@ -4,12 +4,12 @@ use acacia_app::App;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::{Component, Phase, World};
 use acacia_net::{
+    ChannelKind, NetMessage, NetPlugin, NetworkSession, Replicated, SessionState,
     core::{plugin::TransportChoice, transport::loopback::LoopbackFabric},
     replication::{
         NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
         ReplicationAcks, ReplicationApplied, ReplicationMessage, ReplicationPlugin,
     },
-    ChannelKind, NetMessage, NetPlugin, NetworkSession, Replicated, SessionState,
 };
 use serde::{Deserialize, Serialize};
 

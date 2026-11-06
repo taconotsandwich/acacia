@@ -3,9 +3,9 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D, GlobalTransform3D, LocalTransform3D};
+use acacia_navigation_core::RvoSimulation;
 use acacia_navigation2d::{NavMeshAgent2D, NavigationPlugin2D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
-use acacia_navigation_core::RvoSimulation;
 use glam::{Vec2, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -81,17 +81,19 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     tick(&mut app);
     assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 2);
 
-    assert!(app
-        .world
-        .set_component_enabled::<NavMeshAgent2D>(disabled, false));
+    assert!(
+        app.world
+            .set_component_enabled::<NavMeshAgent2D>(disabled, false)
+    );
     assert!(app.world.despawn(despawned));
     tick(&mut app);
     assert!(!in_rvo(&app, disabled));
     assert_eq!(app.world.resource::<RvoSimulation>().agent_count(), 0);
 
-    assert!(app
-        .world
-        .set_component_enabled::<NavMeshAgent2D>(disabled, true));
+    assert!(
+        app.world
+            .set_component_enabled::<NavMeshAgent2D>(disabled, true)
+    );
     tick(&mut app);
     assert!(in_rvo(&app, disabled));
 }

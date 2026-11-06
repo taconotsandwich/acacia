@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut, Resource};
-use acacia_gpu::{api, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, api};
 
-use crate::cloud_noise::{volume, BASE_SIZE, DETAIL_SIZE};
 use crate::VolumetricClouds;
+use crate::cloud_noise::{BASE_SIZE, DETAIL_SIZE, volume};
 
 #[derive(Default)]
 pub(crate) struct CloudNoiseState {

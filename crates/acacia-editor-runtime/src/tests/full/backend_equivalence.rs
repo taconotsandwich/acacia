@@ -1,7 +1,7 @@
 use super::*;
 
 use acacia_editor_play::backend_contract;
-use acacia_editor_play::ipc_backend::{IpcPlayBackend, CHILD_PATH_VAR};
+use acacia_editor_play::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend};
 
 /// The live backend answers the play contract the same way whether it runs in
 /// this process or behind a pipe.

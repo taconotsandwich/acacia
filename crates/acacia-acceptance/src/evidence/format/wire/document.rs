@@ -1,11 +1,11 @@
 use acacia_validation::{EvidenceDigest, RunIdentity, RunProvenance};
 use serde::{Deserialize, Serialize};
 
-use crate::{evidence::AutomatedEvidenceReport, AutomatedRunSubject, ExecutionTarget};
+use crate::{AutomatedRunSubject, ExecutionTarget, evidence::AutomatedEvidenceReport};
 
 use super::{
     projection::AutomatedQualificationProjection,
-    scalar::{usize_u64, WireAutomationMode, WireTarget},
+    scalar::{WireAutomationMode, WireTarget, usize_u64},
     scenario::{
         WireExecutionIdentity, WireScenarioAuthority, WireScenarioBody, WireScenarioOutcome,
     },
@@ -496,8 +496,11 @@ impl CanonicalWireDocument {
     }
 
     fn parts(&self) -> Result<WireParts<'_>, WireDocumentError> {
-        let [WireRecord::Schema { schema }, WireRecord::Subject { subject }, middle @ ..] =
-            self.records.as_slice()
+        let [
+            WireRecord::Schema { schema },
+            WireRecord::Subject { subject },
+            middle @ ..,
+        ] = self.records.as_slice()
         else {
             return Err(WireDocumentError::Invalid(
                 "document must begin with schema then subject records".to_owned(),
@@ -533,8 +536,11 @@ impl CanonicalWireDocument {
             };
             scenarios.push((scenario_digest, scenario.as_ref()));
         }
-        let [WireRecord::Completion { completion }, WireRecord::Run { run }, WireRecord::Binding { binding }] =
-            &middle[completion_offset..]
+        let [
+            WireRecord::Completion { completion },
+            WireRecord::Run { run },
+            WireRecord::Binding { binding },
+        ] = &middle[completion_offset..]
         else {
             return Err(WireDocumentError::Invalid(
                 "document must end with completion, run, then binding".to_owned(),

@@ -29,7 +29,7 @@ use glam::{Quat, Vec2, Vec3};
 
 use super::mixed_camera_jobs::jitter::look_orthographically;
 use super::mixed_camera_jobs::{composed_mixed_app, render};
-use super::render2d_frame::{loaded, SIZE};
+use super::render2d_frame::{SIZE, loaded};
 
 const PROBED: &str = "motion_probe_output";
 

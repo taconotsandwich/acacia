@@ -1,4 +1,4 @@
-use super::{assert_pixel, render, render_in, scene, CanvasMode};
+use super::{CanvasMode, assert_pixel, render, render_in, scene};
 use acacia_ui_paint::{
     ClipId, ClipShape, UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance,
 };

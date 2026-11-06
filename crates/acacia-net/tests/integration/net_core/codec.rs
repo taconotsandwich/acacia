@@ -86,8 +86,8 @@ proptest! {
 
 #[test]
 fn codec_rejects_oversize_payload_len_header() {
-    use acacia_net::core::codec::{try_decode_frame, FRAME_HEADER_BYTES, MAX_FRAME_BYTES};
     use acacia_net::MAX_APPLICATION_PAYLOAD_BYTES;
+    use acacia_net::core::codec::{FRAME_HEADER_BYTES, MAX_FRAME_BYTES, try_decode_frame};
     use bytes::{BufMut, Bytes, BytesMut};
 
     // Craft the bare frame header by hand: flags=0, channel=0, type_id=0,

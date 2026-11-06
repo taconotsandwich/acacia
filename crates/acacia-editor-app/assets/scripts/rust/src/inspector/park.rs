@@ -13,7 +13,7 @@ use acacia_ui::script::UiActionEvent;
 use acacia_ui_api::UiActionKind;
 use acacia_ui_controls::field::FieldEvent;
 
-use super::{commit, Edit, Inspector};
+use super::{Edit, Inspector, commit};
 
 impl Inspector {
     /// Commits the unsaved edit before a press anywhere but its own field

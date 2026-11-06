@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, fs, path::Path, path::PathBuf};
 
 use acacia_asset::{
-    hash_file, AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
-    Sha256Digest,
+    AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore,
+    Sha256Digest, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportOutcome, ProjectImportService};

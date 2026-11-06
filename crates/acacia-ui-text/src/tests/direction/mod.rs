@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::preparation::{prepare_inline_fragments, InlineFragment, InlinePreparation};
+use crate::preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 
 fn verbatim(text: &str) -> PreparedText {
     PreparedText::verbatim(text)

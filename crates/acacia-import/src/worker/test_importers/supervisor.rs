@@ -8,7 +8,7 @@ use acacia_asset::{
     ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 
-use super::{source_metadata, PACKAGE_SUPERVISOR_PROBE};
+use super::{PACKAGE_SUPERVISOR_PROBE, source_metadata};
 
 const MAX_SLEEP_MILLIS: u64 = 5_000;
 

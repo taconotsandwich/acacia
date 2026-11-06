@@ -1,5 +1,5 @@
 use super::*;
-use quote::{quote, ToTokens};
+use quote::{ToTokens, quote};
 
 #[test]
 fn script_icon_accepts_a_typed_editor_name() {
@@ -23,26 +23,30 @@ fn script_icon_accepts_a_typed_editor_name() {
 
 #[test]
 fn replication_requires_a_script_and_a_known_policy() {
-    assert!(DataInput::parse(
-        TokenStream::new(),
-        quote! {
-            struct Asset { #[replicated] health: i32 }
-        }
-    )
-    .is_err());
+    assert!(
+        DataInput::parse(
+            TokenStream::new(),
+            quote! {
+                struct Asset { #[replicated] health: i32 }
+            }
+        )
+        .is_err()
+    );
     for marker in [
         quote!(#[replicated(unknown)]),
         quote!(#[replicated(interpolate, interpolate)]),
         quote!(#[replicated(predict, predict)]),
         quote!(#[replicated] #[replicated]),
     ] {
-        assert!(ScriptInput::parse(
-            TokenStream::new(),
-            quote! {
-                struct Player { #marker health: i32 }
-            }
-        )
-        .is_err());
+        assert!(
+            ScriptInput::parse(
+                TokenStream::new(),
+                quote! {
+                    struct Player { #marker health: i32 }
+                }
+            )
+            .is_err()
+        );
     }
 }
 

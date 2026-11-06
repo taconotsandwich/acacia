@@ -1,5 +1,5 @@
-use super::validation::validate_provider_action;
 use super::InputResource;
+use super::validation::validate_provider_action;
 use crate::provider::{InputProvider, InputResolution};
 use crate::users::InputUserError;
 use crate::{DeviceId, InputUser};

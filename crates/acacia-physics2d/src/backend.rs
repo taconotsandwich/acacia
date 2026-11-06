@@ -206,7 +206,7 @@ pub trait PhysicsBackend2D: Send + Sync {
 
     /// All colliders overlapping a circle.
     fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D)
-        -> Vec<OverlapHit2D>;
+    -> Vec<OverlapHit2D>;
 
     /// All colliders overlapping a box.
     fn overlap_box(

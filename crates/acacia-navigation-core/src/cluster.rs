@@ -192,7 +192,7 @@ fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> us
             }
             let target = neighbor_weight
                 .iter()
-                .max_by_key(|(&id, &weight)| (weight, Reverse(id)))
+                .max_by_key(|&(&id, &weight)| (weight, Reverse(id)))
                 .map(|(&id, _)| id);
             if let Some(t) = target {
                 match best {

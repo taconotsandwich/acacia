@@ -2,7 +2,7 @@ use std::ptr;
 
 use ash::vk;
 
-use super::error::{vk_error, SessionError};
+use super::error::{SessionError, vk_error};
 
 pub(super) struct ImageResource {
     pub(super) image: vk::Image,

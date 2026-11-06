@@ -42,9 +42,11 @@ fn malformed_runtime_metadata_records_a_fatal_server_startup_error() {
 
     let failure = app.world.resource::<StartupFailure>();
     assert_eq!(failure.errors().len(), 1);
-    assert!(failure
-        .summary()
-        .contains("failed to load runtime metadata"));
+    assert!(
+        failure
+            .summary()
+            .contains("failed to load runtime metadata")
+    );
 }
 
 #[test]
@@ -72,8 +74,10 @@ fn malformed_project_settings_record_a_fatal_server_startup_error() {
     boot_project_from_data_dir(&mut app, data_dir.path());
 
     let failure = app.world.resource::<StartupFailure>();
-    assert!(failure
-        .summary()
-        .contains("failed to load project settings"));
+    assert!(
+        failure
+            .summary()
+            .contains("failed to load project settings")
+    );
     assert!(failure.summary().contains("physics2d.acaciadata"));
 }

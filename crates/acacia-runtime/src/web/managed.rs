@@ -3,7 +3,7 @@ use acacia_app::App;
 use crate::RuntimeError;
 
 #[wasm_bindgen::prelude::wasm_bindgen]
-extern "C" {
+unsafe extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedHasScripts)]
     fn js_managed_has_scripts() -> bool;
 
@@ -15,7 +15,7 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayEnter)]
     fn js_managed_play_enter(buf_ptr: u32, buf_len: i32, out_buf_ptr: u32, out_buf_len: u32)
-        -> i32;
+    -> i32;
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayBeginGeneration)]
     fn js_managed_play_begin_generation() -> i32;

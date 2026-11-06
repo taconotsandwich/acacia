@@ -5,10 +5,10 @@
 
 use std::collections::BTreeMap;
 
-use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
-use super::{required_file_for_invoke, shared_managed_editor_host, ManagedEditorInvokeError};
+use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
 
 /// One live overlay of one open viewport, with what its `Visible` reads now
 /// and what its panel content presents.

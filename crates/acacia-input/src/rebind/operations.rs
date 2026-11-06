@@ -1,6 +1,6 @@
+use crate::InputUser;
 use crate::hash::HashMap;
 use crate::rebind::{InputBindingSlot, RebindStatus};
-use crate::InputUser;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct InputRebind {

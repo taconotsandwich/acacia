@@ -27,7 +27,7 @@ fn mobile_test_bundles_use_separate_ids_and_keep_production_assets() {
         );
         let gradle =
             std::fs::read_to_string(output.join("TestGame-android/app/build.gradle")).unwrap();
-        assert!(gradle.contains(&format!("applicationId \"{id}\"")));
+        assert!(gradle.contains(&format!("applicationId = \"{id}\"")));
         let android = std::fs::read_to_string(
             output.join("TestGame-android/app/src/main/AndroidManifest.xml"),
         )

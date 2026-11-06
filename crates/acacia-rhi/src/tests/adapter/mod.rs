@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GraphicsFeatures,
-    GRAPHICS_FEATURE_NAMES,
+    AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES,
+    GraphicsFeatures,
 };
 
 #[test]

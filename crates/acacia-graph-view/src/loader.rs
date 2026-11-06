@@ -1,7 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 
-use crate::{decode_graph_view_asset, GraphView};
+use crate::{GraphView, decode_graph_view_asset};
 
 pub struct GraphViewLoader;
 

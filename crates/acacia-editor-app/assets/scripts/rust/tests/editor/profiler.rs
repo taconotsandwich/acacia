@@ -58,9 +58,11 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();
         let status = document.element_handle("profiler-status").unwrap();
-        assert!(acacia_ui::presentation_text(document, status)
-            .unwrap()
-            .contains(&frame.to_string()));
+        assert!(
+            acacia_ui::presentation_text(document, status)
+                .unwrap()
+                .contains(&frame.to_string())
+        );
         let chart = document.element_handle("profiler-frames").unwrap();
         let key = acacia_ui::UiSelectionKey::Text(frame.to_string());
         let bar = document

@@ -7,7 +7,7 @@ pub mod step;
 pub mod sync;
 pub mod writeback;
 
-pub use character::{character_clear_deactivated, character_move, CharacterMotionBuffer3D};
+pub use character::{CharacterMotionBuffer3D, character_clear_deactivated, character_move};
 pub use cleanup::physics_cleanup;
 pub use debug::physics_debug_draw;
 pub use joints::{joint_break_check, joint_sync};

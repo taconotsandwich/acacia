@@ -18,7 +18,7 @@ use acacia_scripting_core::script_commands;
 /// # Safety
 ///
 /// `out_entity` must point to a valid `FfiEntity`-sized location.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_clone(
     source_entity: acacia_scripting_core::FfiEntity,
     parent_entity: acacia_scripting_core::FfiEntity,

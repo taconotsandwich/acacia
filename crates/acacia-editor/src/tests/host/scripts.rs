@@ -22,15 +22,16 @@ fn host_attaches_and_detaches_scripts_over_routes() {
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
     assert!(attach.is_success(), "attach failed: {:?}", attach.error);
-    assert!(host
-        .session
-        .snapshot()
-        .nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap()
-        .scripts
-        .contains_key("Game.SampleBehaviour"));
+    assert!(
+        host.session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap()
+            .scripts
+            .contains_key("Game.SampleBehaviour")
+    );
 
     // The script no longer appears as attachable once attached.
     let available = host.dispatch(
@@ -48,15 +49,17 @@ fn host_attaches_and_detaches_scripts_over_routes() {
             .with_argument("script", "Game.SampleBehaviour".into()),
     );
     assert!(detach.is_success(), "detach failed: {:?}", detach.error);
-    assert!(!host
-        .session
-        .snapshot()
-        .nodes
-        .iter()
-        .find(|node| node.id == node_id)
-        .unwrap()
-        .scripts
-        .contains_key("Game.SampleBehaviour"));
+    assert!(
+        !host
+            .session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap()
+            .scripts
+            .contains_key("Game.SampleBehaviour")
+    );
 }
 
 #[test]

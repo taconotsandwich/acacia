@@ -190,9 +190,11 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
     assert_eq!(clone_pending.is_enabled(canonical_name), Some(false));
     assert!(!clone_pending.scripts.contains_key("TestScript"));
 
-    assert!(world
-        .resource::<ManagedScriptStore>()
-        .contains(source_entity, ScriptTypeId::from(TYPE_ID)));
+    assert!(
+        world
+            .resource::<ManagedScriptStore>()
+            .contains(source_entity, ScriptTypeId::from(TYPE_ID))
+    );
     let source_pending = world
         .get_component::<PendingScriptFields>(source_entity)
         .expect("source pending scripts remain unchanged");

@@ -11,9 +11,9 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use super::{allocate_by_preference, allocation_info, allocation_result, Resource};
+use super::{Resource, allocate_by_preference, allocation_info, allocation_result};
 use crate::vulkan::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     live_device::live_adapter,
     memory_fixtures::whole_vram_mapped,
 };

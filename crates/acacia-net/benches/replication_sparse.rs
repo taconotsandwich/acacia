@@ -18,7 +18,7 @@ use acacia_net::replication::{
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 #[cfg(not(target_arch = "wasm32"))]
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 #[cfg(not(target_arch = "wasm32"))]
 use serde::{Deserialize, Serialize};
 

@@ -59,11 +59,13 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
     ] {
         let mut renderer = ViewportRenderer::new_with_gpu(64, 48, gpu.clone());
         // These paths render separate frames of a static pixel fixture.
-        assert!(renderer
-            .app
-            .world
-            .resource_mut::<acacia_render::RenderPipeline>()
-            .remove_feature("acacia::temporal_aa"));
+        assert!(
+            renderer
+                .app
+                .world
+                .resource_mut::<acacia_render::RenderPipeline>()
+                .remove_feature("acacia::temporal_aa")
+        );
         if surface == ViewportSurfaceKind::RuntimeGameView {
             let camera = renderer.app.world.spawn();
             renderer.app.world.add_component(

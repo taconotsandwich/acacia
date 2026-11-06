@@ -121,10 +121,11 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     assert_eq!(info.name, "card-grid");
     assert!(info.path.join("acacia.toml").exists());
     assert!(info.valid);
-    assert!(info
-        .engine_packages
-        .iter()
-        .any(|package| package == "acacia-rendering2d"));
+    assert!(
+        info.engine_packages
+            .iter()
+            .any(|package| package == "acacia-rendering2d")
+    );
     assert_eq!(config.recent_projects[0].path, info.path);
 }
 
@@ -169,10 +170,12 @@ fn template_presets_resolve_to_project_package_sets() {
 #[test]
 fn default_template_id_is_one_of_the_template_presets() {
     let default_id = default_template_id().unwrap();
-    assert!(template_presets()
-        .unwrap()
-        .iter()
-        .any(|(id, _name)| *id == default_id));
+    assert!(
+        template_presets()
+            .unwrap()
+            .iter()
+            .any(|(id, _name)| *id == default_id)
+    );
 }
 
 #[test]
@@ -191,10 +194,11 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     let info = create_project_from_template(&store, &mut config, "preset-2d", "sample-2d-minimal")
         .unwrap();
 
-    assert!(info
-        .engine_packages
-        .iter()
-        .any(|package| package == "acacia-rendering2d"));
+    assert!(
+        info.engine_packages
+            .iter()
+            .any(|package| package == "acacia-rendering2d")
+    );
 }
 
 #[test]
@@ -260,14 +264,16 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
 
     let manifest = ProjectManifest::load(&info.path).unwrap();
     assert_eq!(manifest.engine.packages.enabled, selected);
-    assert!(info
-        .engine_packages
-        .iter()
-        .any(|package| package == "acacia-rendering"));
-    assert!(info
-        .engine_packages
-        .iter()
-        .any(|package| package == "acacia-input"));
+    assert!(
+        info.engine_packages
+            .iter()
+            .any(|package| package == "acacia-rendering")
+    );
+    assert!(
+        info.engine_packages
+            .iter()
+            .any(|package| package == "acacia-input")
+    );
 }
 
 #[test]

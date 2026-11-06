@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use crate::session::{EditorJobSnapshot, EditorJobStatus, ScriptChangePolicy, ScriptReloadState};
 use crate::state::{
-    console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot,
+    ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, console_entries_with_diagnostics,
 };
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LogRow {

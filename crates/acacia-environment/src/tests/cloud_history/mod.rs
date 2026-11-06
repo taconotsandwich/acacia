@@ -515,43 +515,55 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     );
     let mut changed = camera;
     changed.inv_view_proj[0][1] = 0.000001;
-    assert!(CloudRayKey::new(&changed)
-        .unwrap()
-        .parallel_axis(&old, Vec2::ONE)
-        .is_none());
+    assert!(
+        CloudRayKey::new(&changed)
+            .unwrap()
+            .parallel_axis(&old, Vec2::ONE)
+            .is_none()
+    );
     changed = camera;
     changed.inv_view_proj[3][1] += 1.0;
-    assert!(CloudRayKey::new(&changed)
-        .unwrap()
-        .parallel_axis(&old, Vec2::ONE)
-        .is_none());
+    assert!(
+        CloudRayKey::new(&changed)
+            .unwrap()
+            .parallel_axis(&old, Vec2::ONE)
+            .is_none()
+    );
     changed = camera;
     changed.inv_view_proj[0][3] = 0.000001;
-    assert!(CloudRayKey::new(&changed)
-        .unwrap()
-        .parallel_axis(&old, Vec2::ONE)
-        .is_none());
+    assert!(
+        CloudRayKey::new(&changed)
+            .unwrap()
+            .parallel_axis(&old, Vec2::ONE)
+            .is_none()
+    );
     changed = camera;
     changed.near += 1.0;
-    assert!(CloudRayKey::new(&changed)
-        .unwrap()
-        .parallel_axis(&old, Vec2::ONE)
-        .is_none());
+    assert!(
+        CloudRayKey::new(&changed)
+            .unwrap()
+            .parallel_axis(&old, Vec2::ONE)
+            .is_none()
+    );
     changed = camera;
     changed.proj[0][3] = 0.000001;
-    assert!(CloudRayKey::new(&changed)
-        .unwrap()
-        .parallel_axis(&old, Vec2::ONE)
-        .is_none());
+    assert!(
+        CloudRayKey::new(&changed)
+            .unwrap()
+            .parallel_axis(&old, Vec2::ONE)
+            .is_none()
+    );
     changed = camera;
     let perspective = glam::camera::rh::proj::directx::perspective(1.0, 1.0, 1.0, 100.0);
     changed.proj = perspective.to_cols_array_2d();
     changed.view_proj = (perspective * view).to_cols_array_2d();
     changed.inv_view_proj = (perspective * view).inverse().to_cols_array_2d();
     let perspective = CloudRayKey::new(&changed).unwrap();
-    assert!(perspective
-        .parallel_axis(&perspective, Vec2::ZERO)
-        .is_none());
+    assert!(
+        perspective
+            .parallel_axis(&perspective, Vec2::ZERO)
+            .is_none()
+    );
     let mut identity = acacia_material::CameraUniforms::zeroed();
     identity.view = Mat4::IDENTITY.to_cols_array_2d();
     identity.proj = identity.view;
@@ -561,9 +573,11 @@ fn parallel_background_plane_certifies_the_entire_longitudinal_family() {
     identity.far = 100.0;
     let identity = CloudRayKey::new(&identity).unwrap();
     assert_eq!(identity.parallel_axis(&identity, Vec2::ZERO), Some(2));
-    assert!(identity
-        .parallel_axis(&identity, Vec2::new(0.0, f32::MIN_POSITIVE))
-        .is_none());
+    assert!(
+        identity
+            .parallel_axis(&identity, Vec2::new(0.0, f32::MIN_POSITIVE))
+            .is_none()
+    );
     let mut previous = frame(1);
     let mut current = frame(2);
     previous.rays = Some(old);

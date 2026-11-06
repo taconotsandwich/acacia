@@ -1,4 +1,4 @@
-use acacia_graph::{descriptor, DescriptorRef};
+use acacia_graph::{DescriptorRef, descriptor};
 
 pub const ANIMATION_GRAPH_DOMAIN_KEY: &str = "acacia.animation3d";
 pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;

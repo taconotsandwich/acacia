@@ -221,9 +221,10 @@ fn equal_and_repeated_teleports_keep_the_last_destination_and_later_motion() {
     app.world.add_component(replacement, local_at(1.0));
     app.world.begin_transform_motion_frame();
     assert_ne!(replacement, child);
-    assert!(app
-        .world
-        .resource::<acacia_ecs::TransformMotionResets>()
-        .get(replacement)
-        .is_none());
+    assert!(
+        app.world
+            .resource::<acacia_ecs::TransformMotionResets>()
+            .get(replacement)
+            .is_none()
+    );
 }

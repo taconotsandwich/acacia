@@ -4,8 +4,8 @@ use crate::cloth_data::{
     CapsuleColliderDef, ClothData, ClothParticle, DistanceConstraint, SphereColliderDef,
 };
 use crate::collision::{
-    solve_capsule_collisions_recording, solve_sphere_collisions_recording, ContactParams,
-    ContactProjection,
+    ContactParams, ContactProjection, solve_capsule_collisions_recording,
+    solve_sphere_collisions_recording,
 };
 use crate::self_collision::solve_self_collisions;
 

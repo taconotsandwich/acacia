@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    hash_bytes, AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
-    ManifestOutput,
+    AssetKey, AssetRegistry, ImportManifest, ImportRecord, ImportRole, ImportTarget,
+    ManifestOutput, hash_bytes,
 };
 use acacia_core::AssetId;
 use acacia_import::ProjectImportService;

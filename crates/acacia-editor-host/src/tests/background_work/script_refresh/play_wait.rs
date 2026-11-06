@@ -144,10 +144,11 @@ fn cancelling_the_build_reports_one_error_and_never_enters_play() {
     let mut f = compiling();
     rebuild_and_play(&f);
     let job = f.session.borrow().jobs()[0].id;
-    assert!(!f
-        .background
-        .cancel_job(&mut f.session.borrow_mut(), job)
-        .is_empty());
+    assert!(
+        !f.background
+            .cancel_job(&mut f.session.borrow_mut(), job)
+            .is_empty()
+    );
     f.finish();
     f.tick(Duration::ZERO);
     assert!(!f.play.status().backend_active);
@@ -206,11 +207,12 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
         errors(&f),
         ["Play needs an up-to-date build. Background work is shut down."]
     );
-    assert!(f
-        .play
-        .decide_rebuild(RebuildDecision::Cancel, &f.background, None)
-        .unwrap()
-        .is_none());
+    assert!(
+        f.play
+            .decide_rebuild(RebuildDecision::Cancel, &f.background, None)
+            .unwrap()
+            .is_none()
+    );
 }
 
 impl crate::builds::PlatformBuilder for Builder {

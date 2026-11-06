@@ -248,9 +248,11 @@ fn inspector_chevrons_and_fields_say_what_they_do() {
         assert!(session.new_world(None).is_success());
         assert!(session.create_node().is_success());
         let node = session.snapshot().selected_node_id;
-        assert!(session
-            .attach_component_to_node(&node, "Hints")
-            .is_success());
+        assert!(
+            session
+                .attach_component_to_node(&node, "Hints")
+                .is_success()
+        );
         session
     })
     .unwrap();

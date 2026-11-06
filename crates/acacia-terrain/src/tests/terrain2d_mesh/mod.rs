@@ -440,10 +440,11 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
         span(&last.vertices),
         Rect2::new(Vec2::new(-0.5, 3.5), Vec2::new(0.5, 4.5)),
     );
-    assert!(mesh
-        .edge_batches
-        .iter()
-        .all(|batch| batch.order <= last.order));
+    assert!(
+        mesh.edge_batches
+            .iter()
+            .all(|batch| batch.order <= last.order)
+    );
     // The top run stops at the quad's right edge.
     let top_batch = batch(&mesh, sprites.atlas(top));
     assert_close(span(&top_batch.vertices).min.x, 0.5);
@@ -456,10 +457,11 @@ fn convex_turn_above_threshold_places_an_outer_corner() {
         ..ShapeMeshSettings::default()
     };
     let mesh = sprites.build(&square(), &settings, &profile);
-    assert!(mesh
-        .edge_batches
-        .iter()
-        .all(|batch| batch.atlas != sprites.atlas(corner)));
+    assert!(
+        mesh.edge_batches
+            .iter()
+            .all(|batch| batch.atlas != sprites.atlas(corner))
+    );
 }
 
 #[test]
@@ -475,10 +477,11 @@ fn corner_flag_off_keeps_the_joint() {
     points[3].corner = false;
     let mesh = sprites.build(&points, &ShapeMeshSettings::default(), &profile);
 
-    assert!(mesh
-        .edge_batches
-        .iter()
-        .all(|batch| batch.atlas != sprites.atlas(corner)));
+    assert!(
+        mesh.edge_batches
+            .iter()
+            .all(|batch| batch.atlas != sprites.atlas(corner))
+    );
     // The top run reaches the joint, mitred into the left side.
     let top_batch = batch(&mesh, sprites.atlas(top));
     assert_close(span(&top_batch.vertices).min.x, -0.25);

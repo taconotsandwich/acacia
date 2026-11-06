@@ -2,10 +2,10 @@ use std::collections::HashMap;
 
 use acacia_ecs::Resource;
 
+use crate::BufferUsages;
 use crate::buffer_store::{BufferDescriptor, BufferStore};
 use crate::device::GpuDevice;
 use crate::handle::BufferHandle;
-use crate::BufferUsages;
 
 #[derive(Hash, Eq, PartialEq, Clone)]
 struct PoolKey {

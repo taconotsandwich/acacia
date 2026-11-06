@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_manifest::{refresh_native_script_manifest, NativeScriptManifestRefresh};
+use acacia_editor_manifest::{NativeScriptManifestRefresh, refresh_native_script_manifest};
 
 /// Where the editor reads a project's Rust behaviours from.
 fn native_manifest_path(project: &Path) -> std::path::PathBuf {
@@ -58,9 +58,11 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     // whole state comes from an engine resource still reaches the editor. Its
     // descriptor omits the empty field list, as every descriptor does.
     assert!(manifest["behaviors"][0]["descriptor"].is_object());
-    assert!(manifest["behaviors"][0]["descriptor"]
-        .get("fields")
-        .is_none());
+    assert!(
+        manifest["behaviors"][0]["descriptor"]
+            .get("fields")
+            .is_none()
+    );
 
     let behavior = &manifest["behaviors"][1];
     let fields = behavior["descriptor"]["fields"].as_array().unwrap();
@@ -143,7 +145,7 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
 }
 
 fn published_document(project: &Path, crate_dir: &Path) -> std::path::PathBuf {
-    use acacia_project::native_plugins::play_image::{image_root, ProjectPlayImage};
+    use acacia_project::native_plugins::play_image::{ProjectPlayImage, image_root};
     let project = project.canonicalize().unwrap();
     let root = image_root(&project);
     let image_dir = root.join("images/fixture");

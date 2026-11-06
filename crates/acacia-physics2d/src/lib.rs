@@ -43,7 +43,7 @@ pub use resources::{
     PhysicsWorlds2D, SimulationMode2D,
 };
 pub use systems::{
-    character_clear_deactivated_2d, character_move_2d, joint_break_check_2d, joint_sync_2d,
-    physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
-    physics_writeback_2d, CharacterMotionBuffer2D, PhysicsSyncScratch2D,
+    CharacterMotionBuffer2D, PhysicsSyncScratch2D, character_clear_deactivated_2d,
+    character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,
+    physics_publish_events_2d, physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };

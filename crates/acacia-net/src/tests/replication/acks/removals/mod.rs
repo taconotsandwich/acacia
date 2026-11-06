@@ -57,12 +57,14 @@ fn replication_acks_queue_and_cancel_for_every_connection() {
     }
 
     acks.queue_component_removal(key);
-    assert!(acks
-        .iter()
-        .all(|(_, state)| state.component_removal_keys().eq([key])));
+    assert!(
+        acks.iter()
+            .all(|(_, state)| state.component_removal_keys().eq([key]))
+    );
 
     acks.cancel_component_removal(key);
-    assert!(acks
-        .iter()
-        .all(|(_, state)| state.component_removal_keys().next().is_none()));
+    assert!(
+        acks.iter()
+            .all(|(_, state)| state.component_removal_keys().next().is_none())
+    );
 }

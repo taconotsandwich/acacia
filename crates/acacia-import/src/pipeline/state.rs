@@ -3,8 +3,8 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 
 use crate::morph_bindings::publish_morph_bindings;
 
-use super::failure::project_failure;
 use super::ImportPipeline;
+use super::failure::project_failure;
 
 impl ImportPipeline {
     /// Acquire the project import transaction and load one exact generation.

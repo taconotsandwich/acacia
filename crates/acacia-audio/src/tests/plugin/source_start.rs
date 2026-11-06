@@ -106,12 +106,13 @@ fn full_queue_retries_2d_start_without_duplicate_instances() {
         .try_send(AudioCommand::SetMasterVolume { volume: 0.8 })
         .unwrap();
     app.run_once();
-    assert!(app
-        .world
-        .get_component::<AudioSource2D>(entity)
-        .unwrap()
-        .instances
-        .is_empty());
+    assert!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
     rx.try_recv().unwrap();
     app.run_once();
     assert!(matches!(
@@ -271,12 +272,13 @@ fn source_restart_retries_stop_before_play_when_the_queue_is_full() {
     assert!(
         matches!(rx.try_recv().unwrap(), AudioCommand::StopVoice { voice_id, .. } if voice_id == first)
     );
-    assert!(app
-        .world
-        .get_component::<AudioSource2D>(entity)
-        .unwrap()
-        .instances
-        .is_empty());
+    assert!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
     app.run_once();
     let AudioCommand::PlayVoice {
         voice_id: second, ..
@@ -339,13 +341,14 @@ fn authored_id_only_handle_resolves_through_the_asset_server() {
         rx.try_recv().unwrap(),
         AudioCommand::PlayVoice { .. }
     ));
-    assert!(app
-        .world
-        .get_component::<AudioSource2D>(entity)
-        .unwrap()
-        .sound
-        .as_ref()
-        .unwrap()
-        .get()
-        .is_some());
+    assert!(
+        app.world
+            .get_component::<AudioSource2D>(entity)
+            .unwrap()
+            .sound
+            .as_ref()
+            .unwrap()
+            .get()
+            .is_some()
+    );
 }

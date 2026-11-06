@@ -4,15 +4,15 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_light3d::{
-    luminous_intensity, DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight,
-    SpotLight3D,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D,
+    luminous_intensity,
 };
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Affine3A, Quat, Vec2};
 
-use super::gather::{gather_lights, gather_scene, VolumeToBake};
+use super::gather::{VolumeToBake, gather_lights, gather_scene};
 use super::load::bake_app;
 use super::*;
 use crate::{BakeLight, BakeMaterial, BakeScene};

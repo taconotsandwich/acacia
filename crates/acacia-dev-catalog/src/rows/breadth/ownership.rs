@@ -1,0 +1,242 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+use acacia_dev_support::cargo_target::CargoTestTarget;
+
+use crate::{
+    cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget, possibly_contains_test},
+    cargo_selection::{
+        CommandSelection, ExecutingTarget, command_selection, enabled_features, runs_test,
+    },
+    gpu_sources::SourceTest,
+    rows::{Host, Row, RowKind},
+    step_catalog::{CatalogStep, cargo_tests},
+};
+
+use super::leak;
+
+type Case = (String, ExecutingTarget, String);
+
+/// Keep the original targets, doctests and uncovered CPU tests. Only a
+/// registered GPU name that another owner runs receives an exact skip.
+pub(super) fn partition(
+    root: &Path,
+    inventory: &CargoInventory,
+    rows: Vec<Row>,
+) -> Result<Vec<Row>, String> {
+    let sources = crate::gpu_sources::tests(root, inventory)?;
+    let packages = sources
+        .iter()
+        .map(|source| source.package.as_str())
+        .collect::<BTreeSet<_>>();
+    let named = crate::step_catalog::named_steps(root)?
+        .into_iter()
+        .filter(|step| {
+            Host::MacOsAarch64.admits(step.host.as_deref())
+                && step.program() == "cargo"
+                && command_selection(&step.args()).is_ok_and(|selection| {
+                    selection
+                        .cargo
+                        .packages
+                        .iter()
+                        .any(|package| packages.contains(package))
+                })
+        })
+        .collect::<Vec<_>>();
+    let mut owned = named_ownership(inventory, &named, &sources)?;
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let mut result = Vec::new();
+    for mut row in rows {
+        let RowKind::Libtest(libtest) = &row.kind else {
+            result.push(row);
+            continue;
+        };
+        let selection = command_selection(&row.args)?;
+        let package = libtest
+            .suites
+            .first()
+            .ok_or("breadth row has no suites")?
+            .package;
+        let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
+        let mut exclusions = BTreeMap::<ExecutingTarget, BTreeSet<String>>::new();
+        let mut claims = BTreeSet::new();
+        for source in sources.iter().filter(|source| source.package == package) {
+            if libtest
+                .suites
+                .iter()
+                .any(|suite| identity(suite.target) == source.target)
+                && runs_test(&selection, &enabled, &source.test)
+            {
+                let key = case(source);
+                if owned.contains(&key) {
+                    exclusions
+                        .entry(source.target.clone())
+                        .or_default()
+                        .insert(source.test.name.clone());
+                } else {
+                    claims.insert(key);
+                }
+            }
+        }
+        owned.extend(claims);
+        if exclusions.is_empty() {
+            result.push(row);
+            continue;
+        }
+        let names = exclusions
+            .values()
+            .flatten()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        for suite in &libtest.suites {
+            let target = identity(suite.target);
+            // Rustdoc labels contain a source location, rather than a Rust
+            // identifier path, and cannot equal these exact function names.
+            if matches!(target, ExecutingTarget::DocTests(_)) {
+                continue;
+            }
+            let built = inventory.packages[package]
+                .targets
+                .iter()
+                .find(|built| {
+                    crate::cargo_selection::target_identity(built).as_ref() == Some(&target)
+                })
+                .ok_or_else(|| format!("breadth target {target:?} is absent from {package}"))?;
+            for name in &names {
+                if exclusions
+                    .get(&target)
+                    .is_some_and(|excluded| excluded.contains(name))
+                {
+                    continue;
+                }
+                let possible = if built.kind == InventoryKind::IntegrationTest {
+                    integration_runs(built, &selection, &enabled, name)
+                } else {
+                    let package_metadata = metadata
+                        .packages
+                        .iter()
+                        .find(|candidate| candidate.name.as_str() == package)
+                        .ok_or_else(|| format!("Cargo metadata omits breadth package {package}"))?;
+                    let source = package_metadata
+                        .targets
+                        .iter()
+                        .find(|candidate| {
+                            candidate.name == built.name
+                                && candidate
+                                    .kind
+                                    .iter()
+                                    .map(ToString::to_string)
+                                    .collect::<BTreeSet<_>>()
+                                    .into_iter()
+                                    .collect::<Vec<_>>()
+                                    .join("+")
+                                    == built.target_kind
+                        })
+                        .ok_or_else(|| {
+                            format!("Cargo metadata omits breadth target {package}/{target:?}")
+                        })?;
+                    possibly_contains_test(source.src_path.as_std_path(), name)?
+                };
+                if possible {
+                    return Err(format!(
+                        "{}: exact GPU exclusion {name} could remove an uncovered case in {target:?}",
+                        row.id
+                    ));
+                }
+            }
+        }
+        row.args = exclude(&row.args, &names)?;
+        result.push(row);
+    }
+    Ok(result)
+}
+
+fn case(source: &SourceTest) -> Case {
+    (
+        source.package.clone(),
+        source.target.clone(),
+        source.test.name.clone(),
+    )
+}
+
+fn named_ownership(
+    inventory: &CargoInventory,
+    named: &[CatalogStep],
+    sources: &[SourceTest],
+) -> Result<BTreeSet<Case>, String> {
+    let runs = cargo_tests(inventory, named).map_err(|errors| errors.join("\n"))?;
+    let mut owned = BTreeSet::new();
+    for step in named {
+        let Some(run) = runs.get(step.id.as_str()).filter(|run| !run.custom) else {
+            continue;
+        };
+        let args = step.args();
+        let selection = command_selection(&args)?;
+        let enabled = enabled_features(
+            &run.package,
+            &inventory.packages[&run.package],
+            &selection.cargo,
+        )?;
+        for source in sources
+            .iter()
+            .filter(|source| source.package == run.package && run.targets.contains(&source.target))
+        {
+            if runs_test(&selection, &enabled, &source.test) {
+                owned.insert(case(source));
+            }
+        }
+    }
+    Ok(owned)
+}
+
+fn identity(target: CargoTestTarget) -> ExecutingTarget {
+    match target {
+        CargoTestTarget::Lib => ExecutingTarget::Library,
+        CargoTestTarget::Bin(name) => ExecutingTarget::Binary(name.to_owned()),
+        CargoTestTarget::IntegrationTest(name) => ExecutingTarget::IntegrationTest(name.to_owned()),
+        CargoTestTarget::DocTests(name) => ExecutingTarget::DocTests(name.to_owned()),
+    }
+}
+
+fn integration_runs(
+    target: &InventoryTarget,
+    selection: &CommandSelection<'_>,
+    enabled: &BTreeSet<String>,
+    name: &str,
+) -> bool {
+    target
+        .ungated_tests
+        .iter()
+        .chain(
+            target
+                .module_feature_gates
+                .values()
+                .filter(|module| module.predicate.matches(enabled))
+                .flat_map(|module| &module.tests),
+        )
+        .any(|test| test.name == name && runs_test(selection, enabled, test))
+}
+
+fn exclude(args: &[&'static str], names: &BTreeSet<String>) -> Result<Vec<&'static str>, String> {
+    let selection = command_selection(args)?;
+    if !selection.exact && (!selection.filters.is_empty() || !selection.skips.is_empty()) {
+        return Err("breadth exact exclusions cannot change existing substring filters".to_owned());
+    }
+    let mut args = args.to_vec();
+    if !args.contains(&"--") {
+        args.push("--");
+    }
+    if !selection.exact {
+        args.push("--exact");
+    }
+    for name in names {
+        args.extend(["--skip", leak(name.clone())]);
+    }
+    Ok(args)
+}
+
+#[cfg(test)]
+#[path = "../../tests/rows/breadth/ownership.rs"]
+mod tests;

@@ -1,6 +1,6 @@
 use std::fmt;
 
-pub(super) use crate::author_media_spec::{author_media_specs, AuthorMediaKind, AuthorMediaSpec};
+pub(super) use crate::author_media_spec::{AuthorMediaKind, AuthorMediaSpec, author_media_specs};
 use crate::capability::{DecoderCapability, FfmpegRequirements};
 
 const CANONICAL_VIDEO_REQUIREMENTS: FfmpegRequirements =

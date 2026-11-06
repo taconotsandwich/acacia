@@ -22,8 +22,8 @@ use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::{
-    broadcast_rpc, ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin,
-    NetworkSession, RpcPlugin, RpcTarget, ServerRpc,
+    ClientRpc, ClientRpcSender, ConnectionId, NetInbox, NetMessage, NetPlugin, NetworkSession,
+    RpcPlugin, RpcTarget, ServerRpc, broadcast_rpc,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};

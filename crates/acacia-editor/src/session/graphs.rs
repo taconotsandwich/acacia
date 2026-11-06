@@ -4,20 +4,20 @@ use acacia_api_desc::DescriptorKey;
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_graph::GraphPort;
 use acacia_graph::{
-    descriptor, CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint,
-    GraphNode, GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity,
-    PortDirection, PortId,
+    CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode,
+    GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection,
+    PortId, descriptor,
 };
 
 use super::{
-    project, EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project,
 };
+use crate::EditorHistoryReplay;
 use crate::graph_authoring::{
     GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
     GraphEnumOption, GraphImportState, GraphNodeCreateOption,
 };
 use crate::state::AssetLifecycleState;
-use crate::EditorHistoryReplay;
 
 #[path = "graphs/connections.rs"]
 mod connections;

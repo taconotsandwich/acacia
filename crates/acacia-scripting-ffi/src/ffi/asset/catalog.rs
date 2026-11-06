@@ -3,16 +3,16 @@ use acacia_core::Asset;
 use acacia_loader::binary_catalog::BinaryCatalog;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
     id_for_key, resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::StatusCode;
 
 use super::{
-    asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status, copy_utf8,
-    required_str, FFI_ERROR_I32,
+    FFI_ERROR_I32, asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status,
+    copy_utf8, required_str,
 };
 
 /// The one request that is not a catalog id.
@@ -91,7 +91,7 @@ fn material_request_matches(_catalog_type: &str) -> bool {
 ///
 /// `key_ptr` must point to `key_len` valid UTF-8 bytes.
 /// `out_asset_id_ptr` must point to 16 writable UUID bytes in RFC 4122 order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resolve_key(
     key_ptr: *const u8,
     key_len: i32,
@@ -124,7 +124,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_name_ref(
     asset_id_ptr: *const u8,
     out_ptr: *mut u8,
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 /// `type_name_ptr` must point to valid UTF-8 bytes of length `type_name_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
     asset_id_ptr: *const u8,
     type_name_ptr: *const u8,
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 /// # Safety
 ///
 /// `type_name_ptr` must point to valid UTF-8 bytes of length `type_name_len`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resident_count(
     type_name_ptr: *const u8,
     type_name_len: i32,
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_path_ref(
     asset_id_ptr: *const u8,
     out_ptr: *mut u8,
@@ -255,7 +255,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const u8) -> i32 {
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
         return FFI_ERROR_I32;
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_dependency_ref(
     asset_id_ptr: *const u8,
     index: i32,
@@ -307,7 +307,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u8) -> i32 {
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
         return FFI_ERROR_I32;
@@ -325,7 +325,7 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_dependent_ref(
     asset_id_ptr: *const u8,
     index: i32,
@@ -360,7 +360,7 @@ pub unsafe extern "C" fn acacia_asset_dependent_ref(
 ///
 /// `data_ptr` must point to valid bytes of length `data_len`.
 /// `data_len` must be non-negative.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_add_catalog(
     data_ptr: *const u8,
     data_len: i32,
@@ -393,7 +393,7 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
 ///
 /// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
 /// `label_len` must be non-negative.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_len: i32) -> i32 {
     if label_ptr.is_null() || label_len < 0 {
         set_last_error("invalid arguments");

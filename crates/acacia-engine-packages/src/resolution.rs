@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 
-use crate::catalog::package_spec;
 use crate::catalog::EnginePackageKind;
+use crate::catalog::package_spec;
 
 pub const REQUIRED_ENGINE_PACKAGE: &str = "acacia-core";
 pub const EDITOR_CORE_PACKAGE: &str = "acacia-editor";

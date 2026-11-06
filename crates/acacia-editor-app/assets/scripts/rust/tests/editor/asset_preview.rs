@@ -123,12 +123,13 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
             );
         }
     }
-    assert!(app
-        .world
-        .resource::<EditorSurfaces>()
-        .targets
-        .iter()
-        .any(|target| target.kind == SurfaceKind::AssetPreview));
+    assert!(
+        app.world
+            .resource::<EditorSurfaces>()
+            .targets
+            .iter()
+            .any(|target| target.kind == SurfaceKind::AssetPreview)
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -289,15 +290,16 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
         source
     );
     assert_eq!(std::fs::read_to_string(&stylesheet).unwrap(), source);
-    assert!(!app
-        .world
-        .resource::<EditorSurfaces>()
-        .targets
-        .iter()
-        .any(|target| matches!(
-            target.kind,
-            SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
-        )));
+    assert!(
+        !app.world
+            .resource::<EditorSurfaces>()
+            .targets
+            .iter()
+            .any(|target| matches!(
+                target.kind,
+                SurfaceKind::AssetPreview | SurfaceKind::AssetOverlay
+            ))
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

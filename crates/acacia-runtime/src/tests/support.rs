@@ -40,7 +40,7 @@ pub(super) fn write_managed_test_dispatch_response(
     detail: &str,
 ) -> u32 {
     use acacia_scripting_core::script_packet::{
-        PacketHeader, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+        PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
     };
 
     packet.fill(0);

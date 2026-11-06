@@ -2,7 +2,7 @@ use acacia_ecs::LocalTransform3D;
 use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
-use acacia_script_rs::{script, Awake, ScriptCtx, Start, Update};
+use acacia_script_rs::{Awake, ScriptCtx, Start, Update, script};
 
 #[script]
 #[derive(Clone, Default)]

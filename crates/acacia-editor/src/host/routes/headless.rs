@@ -1,5 +1,5 @@
 use crate::session::EditorSession;
-use acacia_editor_protocol::{routes::HeadlessRoute, EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, routes::HeadlessRoute};
 
 use crate::host::queries::session as snapshot_queries;
 

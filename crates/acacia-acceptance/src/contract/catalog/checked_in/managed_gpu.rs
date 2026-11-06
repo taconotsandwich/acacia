@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{bytes, count, entry, integer, text, unsigned, ClockSpec, ControlSpec, ScenarioSpec};
+use super::{ClockSpec, ControlSpec, ScenarioSpec, bytes, count, entry, integer, text, unsigned};
 use crate::{AcceptanceEnvironment, ScenarioAdapter, ScenarioCapability};
 
 const MANAGED_CAPABILITIES: &[ScenarioCapability] = &[

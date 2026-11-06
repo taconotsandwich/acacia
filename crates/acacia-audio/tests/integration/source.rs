@@ -248,9 +248,11 @@ fn source3d_play_tracks_domain_and_world_position() {
             .get(&key(e, AudioSourceDomain::Source3D)),
         Some(&vec![VoiceId(voice_id)])
     );
-    assert!(!state
-        .tracked_audio_sources
-        .contains_key(&key(e, AudioSourceDomain::Source2D)));
+    assert!(
+        !state
+            .tracked_audio_sources
+            .contains_key(&key(e, AudioSourceDomain::Source2D))
+    );
 
     let command = rx.try_recv().unwrap();
     match command {
@@ -318,9 +320,11 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
             .get(&key(e, AudioSourceDomain::Source2D)),
         Some(&vec![VoiceId(voice_id)])
     );
-    assert!(!state
-        .tracked_audio_sources
-        .contains_key(&key(e, AudioSourceDomain::Source3D)));
+    assert!(
+        !state
+            .tracked_audio_sources
+            .contains_key(&key(e, AudioSourceDomain::Source3D))
+    );
 
     let command = rx.try_recv().unwrap();
     match command {
@@ -395,11 +399,13 @@ fn source_stop_all_only_clears_matching_domain() {
         world.get_component::<AudioSource3D>(e).unwrap().instances,
         vec![VoiceId(voice3d)]
     );
-    assert!(world
-        .get_component::<AudioSource2D>(e)
-        .unwrap()
-        .instances
-        .is_empty());
+    assert!(
+        world
+            .get_component::<AudioSource2D>(e)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
 
     let state = world.resource::<AudioState>();
     assert_eq!(state.voice_pool.virtual_count(), 1);
@@ -409,9 +415,11 @@ fn source_stop_all_only_clears_matching_domain() {
             .get(&key(e, AudioSourceDomain::Source3D)),
         Some(&vec![VoiceId(voice3d)])
     );
-    assert!(!state
-        .tracked_audio_sources
-        .contains_key(&key(e, AudioSourceDomain::Source2D)));
+    assert!(
+        !state
+            .tracked_audio_sources
+            .contains_key(&key(e, AudioSourceDomain::Source2D))
+    );
 
     clear_world_ptr();
 }
@@ -512,20 +520,24 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
     ));
 
     assert_eq!(acacia_audio_source3d_stop_all(entity, 0), StatusCode::Ok);
-    assert!(world
-        .get_component::<AudioSource3D>(e)
-        .unwrap()
-        .instances
-        .is_empty());
+    assert!(
+        world
+            .get_component::<AudioSource3D>(e)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
     assert!(matches!(
         rx.try_recv(),
         Ok(AudioCommand::StopVoice { voice_id, .. }) if voice_id == VoiceId(second)
     ));
-    assert!(world
-        .resource::<AudioState>()
-        .voice_pool
-        .virtual_voices
-        .is_empty());
+    assert!(
+        world
+            .resource::<AudioState>()
+            .voice_pool
+            .virtual_voices
+            .is_empty()
+    );
 
     clear_world_ptr();
 }
@@ -554,20 +566,26 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
     assert_eq!(status3d, StatusCode::InvalidArgument);
     assert_eq!(status2d, StatusCode::InvalidArgument);
     assert_eq!(voice_id, u32::MAX);
-    assert!(world
-        .get_component::<AudioSource3D>(e3d)
-        .unwrap()
-        .instances
-        .is_empty());
-    assert!(world
-        .get_component::<AudioSource2D>(e2d)
-        .unwrap()
-        .instances
-        .is_empty());
-    assert!(world
-        .resource::<AudioState>()
-        .tracked_audio_sources
-        .is_empty());
+    assert!(
+        world
+            .get_component::<AudioSource3D>(e3d)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
+    assert!(
+        world
+            .get_component::<AudioSource2D>(e2d)
+            .unwrap()
+            .instances
+            .is_empty()
+    );
+    assert!(
+        world
+            .resource::<AudioState>()
+            .tracked_audio_sources
+            .is_empty()
+    );
     assert!(
         rx.try_recv().is_err(),
         "a disabled source must not start a voice"

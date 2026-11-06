@@ -123,8 +123,12 @@ pub(super) fn report(
             )?;
             writeln!(output, "Artifacts: {}", report.artifact_root.display())?;
             if let Some(coverage) = &report.contract_coverage {
-                writeln!(output, "Contract claims: {} required contracts without passing tests, {} unknown claims",
-                    coverage.uncovered_required().len(), coverage.unknown_claims.len())?;
+                writeln!(
+                    output,
+                    "Contract claims: {} required contracts without passing tests, {} unknown claims",
+                    coverage.uncovered_required().len(),
+                    coverage.unknown_claims.len()
+                )?;
             }
             Ok(())
         }

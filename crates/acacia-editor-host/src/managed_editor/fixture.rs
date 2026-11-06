@@ -39,7 +39,8 @@ pub fn managed_editor_dir() -> PathBuf {
 
         let workspace = workspace_root();
         let editor_dir = workspace.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0");
-        std::env::set_var("ACACIA_EDITOR_DOTNET_DIR", &editor_dir);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("ACACIA_EDITOR_DOTNET_DIR", &editor_dir) };
         if let Some(dir) = resolve_dotnet_dir() {
             return dir;
         }

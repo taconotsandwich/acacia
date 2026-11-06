@@ -7,7 +7,7 @@ use std::{
 };
 
 use crate::{
-    bounded_file::read_bounded_nofollow_regular_file, ScenarioProcessId, ScenarioProcessRegistry,
+    ScenarioProcessId, ScenarioProcessRegistry, bounded_file::read_bounded_nofollow_regular_file,
 };
 
 const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(10);

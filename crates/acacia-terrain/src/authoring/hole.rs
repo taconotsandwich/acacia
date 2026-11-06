@@ -18,7 +18,7 @@
 use glam::Vec3;
 
 use crate::authoring::brush::TerrainBrush;
-use crate::authoring::sculpt::{brush_texel_rect, TerrainTool};
+use crate::authoring::sculpt::{TerrainTool, brush_texel_rect};
 use crate::components::TexelRect;
 use crate::data::{TerrainData, TileData};
 
@@ -133,11 +133,7 @@ impl TerrainTool for HoleTool {
                 }
             }
         }
-        if affected {
-            Some(region)
-        } else {
-            None
-        }
+        if affected { Some(region) } else { None }
     }
 }
 

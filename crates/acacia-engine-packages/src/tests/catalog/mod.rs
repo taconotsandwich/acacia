@@ -151,11 +151,13 @@ fn editor_crates_link_into_the_editor_app_under_their_plugin_names() {
             "dep:acacia-probe-editor"
         ]
     );
-    assert!(crate::features::generated_cargo_feature_entries_for_spec(
-        crate::CargoFeatureContext::EditorRuntime,
-        &spec
-    )
-    .is_empty());
+    assert!(
+        crate::features::generated_cargo_feature_entries_for_spec(
+            crate::CargoFeatureContext::EditorRuntime,
+            &spec
+        )
+        .is_empty()
+    );
     let links = crate::editor_crate_links::editor_crate_links_for(&[spec]);
     assert!(
         links.ends_with(

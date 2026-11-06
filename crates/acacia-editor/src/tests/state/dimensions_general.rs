@@ -5,9 +5,9 @@ fn create_2d_preset_under_2d_selection_parents_and_revalidates() {
     let mut state = dimension_preset_state();
     // Seed a 2D root and select it.
     let parent_id = Uuid::new_v4().to_string();
-    state
-        .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(TransformData2D::default())]);
+    state.set_nodes(vec![
+        Node::new(parent_id.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
+    ]);
     state.select_node(&parent_id);
 
     let child_id = state
@@ -57,9 +57,9 @@ fn create_2d_preset_under_3d_selection_falls_back_to_top_level() {
 fn create_3d_preset_under_2d_selection_falls_back_to_top_level() {
     let mut state = dimension_preset_state();
     let parent_id = Uuid::new_v4().to_string();
-    state
-        .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(TransformData2D::default())]);
+    state.set_nodes(vec![
+        Node::new(parent_id.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
+    ]);
     state.select_node(&parent_id);
 
     let child_id = state
@@ -83,9 +83,9 @@ fn create_3d_preset_under_2d_selection_falls_back_to_top_level() {
 fn create_under_2d_parent_requires_explicit_2d_with_mapped_transform() {
     let mut state = dimension_preset_state();
     let parent_id = Uuid::new_v4().to_string();
-    state
-        .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(TransformData2D::default())]);
+    state.set_nodes(vec![
+        Node::new(parent_id.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
+    ]);
     // Supply an explicit 3D transform: position (3,4,9), a quarter-turn about
     // +Z, scale (2,5,7). The 2D mapping drops z, takes x/y position and
     // scale, and reads the Z-angle from the quaternion.
@@ -521,7 +521,7 @@ fn duplicate_general_subtree_stays_general() {
 #[test]
 fn general_node_saves_without_transform_and_engine_loads_it() {
     use acacia_app::App;
-    use acacia_node::{load_node_file_into_world_with_sources, NodePlugin};
+    use acacia_node::{NodePlugin, load_node_file_into_world_with_sources};
 
     let mut state = EditorState::default();
     state.new_world_with_root("assets/worlds/logic.acacia", NodeDimension::General);
@@ -573,13 +573,15 @@ fn undo_redo_reparent_preserves_dimensions() {
     state.undo();
     assert_eq!(kind_of(&state, &logic), NodeDimension::General);
     assert_eq!(kind_of(&state, &mesh_3d), NodeDimension::D3);
-    assert!(state
-        .nodes
-        .iter()
-        .find(|node| node.id == logic)
-        .expect("logic node exists")
-        .parent_id
-        .is_none());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|node| node.id == logic)
+            .expect("logic node exists")
+            .parent_id
+            .is_none()
+    );
 
     state.redo();
     assert_eq!(kind_of(&state, &logic), NodeDimension::General);

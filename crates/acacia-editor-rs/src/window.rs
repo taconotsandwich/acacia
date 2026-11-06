@@ -1,9 +1,9 @@
 use crate::session::catch_callback;
 use crate::{
-    gui::{EditorGui, GuiState, UiAction},
     EditorContext,
+    gui::{EditorGui, GuiState, UiAction},
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     cell::{Cell, Ref, RefCell, RefMut},
     rc::Rc,

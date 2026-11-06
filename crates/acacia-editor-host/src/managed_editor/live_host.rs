@@ -6,7 +6,7 @@ use std::{
 
 use crate::{editor_services::EditorServices, render_coordinator::tick::EditorSurfaceMetrics};
 use acacia_editor::host::EditorHost;
-use acacia_editor_protocol::{callback::CallbackResponse, EditorHostErrorKind, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, callback::CallbackResponse};
 mod rust;
 pub(crate) use rust::{dispatch as rust_dispatch, linked_dispatch};
 

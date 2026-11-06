@@ -11,14 +11,14 @@ use acacia_gpu::ShaderArtifactPackage;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
 };
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuOverrideMap};
+use acacia_rhi_wgpu::{WgpuBackendAbi, WgpuOverrideMap, encode_wgpu_backend_abi};
 use acacia_shader::{ComposedVariant, Shader, ShaderLibrary};
 use sha2::{Digest, Sha256};
 
-use crate::{compose_project_shader, CrateRegistry, ProjectShaderSource, ENGINE_SHADER_REGISTRIES};
+use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES, ProjectShaderSource, compose_project_shader};
 
+pub(crate) use metadata::{PreparedVariant, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
-pub(crate) use metadata::{prepare_variant, PreparedVariant};
 use metal::compile_metal_variants;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

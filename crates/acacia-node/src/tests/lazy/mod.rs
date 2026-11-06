@@ -88,9 +88,10 @@ fn on_demand_parse_returns_full_node() {
         node.transform_3d.as_ref().unwrap().position,
         [0.0, 2.0, -5.0]
     );
-    assert!(node
-        .components
-        .contains_key("22222222-0000-0000-0000-000000000001"));
+    assert!(
+        node.components
+            .contains_key("22222222-0000-0000-0000-000000000001")
+    );
 }
 
 #[cfg(feature = "dimension-3d")]

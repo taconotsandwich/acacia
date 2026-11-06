@@ -6,9 +6,9 @@ use acacia_editor::graph_authoring::GraphNodeCreateOption;
 use acacia_graph::GraphElementId;
 
 use crate::graph_projection::{
-    graph_drag_snap, graph_elements_in_rect, graph_hit_at, rank_graph_create_options,
-    GraphCreateCandidate, GraphHit, GraphProjection, GraphRect, GraphSnap, GraphWireProjection,
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection,
+    GraphRect, GraphSnap, GraphWireProjection, graph_drag_snap, graph_elements_in_rect,
+    graph_hit_at, rank_graph_create_options,
 };
 
 struct GraphHitProjection {
@@ -205,7 +205,7 @@ mod menus;
 pub use menus::{ContextAction, GraphMenuView};
 mod project;
 pub use project::{
-    project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift, GraphPanel,
+    GraphPanel, project_graph_snapshot, project_node_preview, reconcile_graph_origin_shift,
 };
 
 #[cfg(test)]

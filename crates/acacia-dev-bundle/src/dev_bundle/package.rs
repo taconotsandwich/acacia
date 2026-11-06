@@ -8,7 +8,7 @@ use crate::target_platform::TargetPlatform;
 use super::{
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},
     process::{require_tool_in_path, run_status},
-    stage::{macos_editor_helper_app_path, BUNDLE_SHORT_VERSION},
+    stage::{BUNDLE_SHORT_VERSION, macos_editor_helper_app_path},
 };
 
 /// How the macOS `.app` is signed and (optionally) notarized before it is

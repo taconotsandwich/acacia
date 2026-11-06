@@ -29,10 +29,10 @@ pub use completeness::{
     CoverageMapping, EvidenceRegistration, WorkspaceSubject,
 };
 pub use domain_shard::{
-    merge_domain_shards, DomainShardId, DomainShardIdError, DomainShardIssue,
-    DomainShardMergeError, DomainShardMergeIssue, DomainShardParseError,
-    DomainShardValidationError, GherkinScenarioBinding, GherkinScenarioId, GherkinScenarioIdError,
-    ValidationDomainShard,
+    DomainShardId, DomainShardIdError, DomainShardIssue, DomainShardMergeError,
+    DomainShardMergeIssue, DomainShardParseError, DomainShardValidationError,
+    GherkinScenarioBinding, GherkinScenarioId, GherkinScenarioIdError, ValidationDomainShard,
+    merge_domain_shards,
 };
 pub use evidence::{
     EvidenceArtifact, EvidenceMapping, EvidenceSubject, NegativeControlEvidence,

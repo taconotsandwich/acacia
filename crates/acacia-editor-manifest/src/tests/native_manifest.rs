@@ -146,10 +146,12 @@ fn native_script_requires_lowers_to_required_descriptors() {
             "acacia.component.Listener",
         ]
     );
-    assert!(behavior_descriptor(mover())
-        .unwrap()
-        .get("required")
-        .is_none());
+    assert!(
+        behavior_descriptor(mover())
+            .unwrap()
+            .get("required")
+            .is_none()
+    );
 
     for name in ["", "Bad Name", "acacia.core.Transform3D", "9Lives"] {
         let error = behavior_descriptor(ScriptJson {

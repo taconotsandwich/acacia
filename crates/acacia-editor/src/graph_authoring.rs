@@ -13,8 +13,8 @@ use acacia_graph::{
     GraphSourceError,
 };
 
-use crate::project::EditorProjectError;
 use crate::EditorTransactionId;
+use crate::project::EditorProjectError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphViewState {

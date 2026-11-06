@@ -147,7 +147,7 @@ impl AcceptanceWorld {
                 return Err(format!(
                     "reviewed hierarchy assertion {assertion:?} does not belong to the active \
                      result"
-                ))
+                ));
             }
         };
         self.record_hierarchy_observations(observations)

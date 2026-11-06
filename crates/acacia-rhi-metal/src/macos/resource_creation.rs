@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    validation::{
-        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
-        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
-        validate_texture_descriptor, validate_texture_view, BoundBufferSizes, DynamicBinding,
-    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType,
     BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages, MemoryIntent, ObjectHandle,
     QuerySetDescriptor, QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor,
     SamplerHandle, ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle,
     TextureViewDescriptor, TextureViewHandle,
+    validation::{
+        BoundBufferSizes, DynamicBinding, ensure_unique_bindings, validate_bind_group_layout,
+        validate_bind_group_shape, validate_buffer_binding, validate_buffer_descriptor,
+        validate_query_set_descriptor, validate_sampler_binding, validate_sampler_descriptor,
+        validate_texture_binding, validate_texture_descriptor, validate_texture_view,
+    },
 };
 use dispatch2::DispatchData;
 use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo, NSRange, NSString};
@@ -22,8 +22,8 @@ use objc2_metal::{
 };
 
 use crate::{
-    decode_metal_backend_abi, MetalBackendAbi, MetalTarget, MetalTargetEnvironment,
-    MetalTargetPlatform,
+    MetalBackendAbi, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+    decode_metal_backend_abi,
 };
 
 use super::{

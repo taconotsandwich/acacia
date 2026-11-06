@@ -49,7 +49,14 @@ fn a_sky_missing_any_face_has_no_cubemap() {
     for missing in 0..6 {
         let mut faces = complete_sky().faces();
         faces[missing] = AssetId::NIL;
-        let [positive_x, negative_x, positive_y, negative_y, positive_z, negative_z] = faces;
+        let [
+            positive_x,
+            negative_x,
+            positive_y,
+            negative_y,
+            positive_z,
+            negative_z,
+        ] = faces;
         let sky = SkyCubemap {
             positive_x,
             negative_x,
@@ -78,9 +85,11 @@ fn luminance_must_be_finite_and_non_negative() {
             .validate()
             .expect_err("an unusable luminance is refused");
         assert_eq!(error.field, "luminance");
-        assert!(error
-            .to_string()
-            .starts_with("SkyCubemap luminance must be"));
+        assert!(
+            error
+                .to_string()
+                .starts_with("SkyCubemap luminance must be")
+        );
     }
     let dark = SkyCubemap {
         luminance: 0.0,

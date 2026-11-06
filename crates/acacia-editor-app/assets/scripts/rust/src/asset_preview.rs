@@ -3,7 +3,7 @@ use acacia_editor::{
     presentation::{
         asset_structure::AssetStructurePanel,
         assets::selected_asset,
-        preview::{asset_preview_context, css_source_preview, UiDocumentPreviewMode},
+        preview::{UiDocumentPreviewMode, asset_preview_context, css_source_preview},
     },
     state::EditorPanelSnapshot,
 };

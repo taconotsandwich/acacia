@@ -1,12 +1,12 @@
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    hash_file, AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput,
-    ImportProgressSink, ImportProgressUpdate, ImportResult, ImportTarget, ImporterActionIdentity,
-    ImporterImplementation, ImporterRequest, ImporterResponse, ImporterSettings,
+    AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportProgressSink,
+    ImportProgressUpdate, ImportResult, ImportTarget, ImporterActionIdentity,
+    ImporterImplementation, ImporterRequest, ImporterResponse, ImporterSettings, hash_file,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{
@@ -14,11 +14,11 @@ use acacia_import_protocol::{
     WorkerInitialization,
 };
 
+use crate::ImportBatchCancellation;
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
 use crate::worker::test_importers::PACKAGE_PROGRESS_REPORTING;
 use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
-use crate::ImportBatchCancellation;
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
 const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";

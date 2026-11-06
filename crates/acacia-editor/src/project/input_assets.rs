@@ -18,7 +18,7 @@ use super::paths::{
     open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
     source_path_from_registry_path,
 };
-use super::{write_project_asset_bytes_journaled, AssetFilesystemOperation, EditorProjectError};
+use super::{AssetFilesystemOperation, EditorProjectError, write_project_asset_bytes_journaled};
 
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 

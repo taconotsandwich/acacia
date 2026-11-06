@@ -18,12 +18,12 @@ mod lifetime;
 pub(crate) use lifetime::OutputLifetime;
 
 use crate::config::AudioConfig;
-use crate::mixer::diagnostics::AudioDiagnostics;
-use crate::mixer::reclaim::reclaim_channel;
-use crate::mixer::reclaim::ReclaimReceiver;
 use crate::mixer::MixerEngine;
+use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::mixer::reclaim::ReclaimReceiver;
+use crate::mixer::reclaim::reclaim_channel;
 use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
-use crate::transport::{runtime_channel, RuntimeReceiver, RuntimeSender};
+use crate::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 pub(crate) struct OutputResources {
     pub(crate) clock: std::sync::Arc<crate::DspClock>,
@@ -282,7 +282,7 @@ fn web_callback_time_millis() -> f64 {
 #[wasm_bindgen::prelude::wasm_bindgen(
     inline_js = "export function audio_callback_now() { return globalThis.performance?.now() ?? Date.now(); }"
 )]
-extern "C" {
+unsafe extern "C" {
     fn audio_callback_now() -> f64;
 }
 

@@ -34,8 +34,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::replication::entity::NetworkEntityId;
 use crate::NetMessage;
+use crate::replication::entity::NetworkEntityId;
 
 pub const MAX_REPLICATION_ENTRIES_PER_MESSAGE: usize = 65_536;
 pub const MAX_COMPONENT_REMOVALS_PER_MESSAGE: usize = 65_536;

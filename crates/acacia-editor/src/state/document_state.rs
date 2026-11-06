@@ -6,8 +6,8 @@ use uuid::Uuid;
 use super::node_instances::canonicalized_authored_nodes;
 use super::script_model::merged_script_behaviors;
 use super::{
-    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
-    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT,
+    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, NODE_FILE_FORMAT, Node,
+    NodeDimension, ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
 };
 
 impl EditorState {

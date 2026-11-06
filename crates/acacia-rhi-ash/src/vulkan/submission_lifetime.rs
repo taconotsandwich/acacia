@@ -8,7 +8,7 @@ use ash::vk;
 
 use super::{
     bindings::NativeBindGroup,
-    device::{lock, DeviceOwner, VulkanDevice},
+    device::{DeviceOwner, VulkanDevice, lock},
     error::resource_error,
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,

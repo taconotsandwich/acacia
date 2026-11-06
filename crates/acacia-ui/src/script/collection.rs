@@ -18,7 +18,7 @@ use super::arena::arena_slice;
 use super::value::{binding_value, selection_key};
 use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiDocumentStore};
 use crate::presentation::{
-    apply_presentation_collection_diff, replace_presentation_collection, UiBindingValue,
+    UiBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
 };
 
 /// Replace everything one collection holds.

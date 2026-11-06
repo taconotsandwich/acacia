@@ -7,13 +7,13 @@ use std::{
 
 use super::{ReviewedNostdAssertion, ReviewedNostdScenario};
 use crate::{
-    scenario::{
-        reviewed_cli::{
-            inventory::capture_tree, run_cli_with_timeout, run_observed_process, CliOutput,
-        },
-        ScenarioScope,
-    },
     ObservationUnit, ObservationValue, ScenarioCapability,
+    scenario::{
+        ScenarioScope,
+        reviewed_cli::{
+            CliOutput, inventory::capture_tree, run_cli_with_timeout, run_observed_process,
+        },
+    },
 };
 
 const PROCESS_TIMEOUT: Duration = Duration::from_secs(1_800);
@@ -49,21 +49,36 @@ impl NostdObservation {
         assertion: ReviewedNostdAssertion,
     ) -> Result<Vec<(&'static str, ObservationUnit, ObservationValue)>, String> {
         match (self, scenario, assertion) {
-            (Self::Desktop { tree, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopTree) => {
-                Ok(vec![text("linked-tree.projection", tree)])
-            }
-            (Self::Desktop { exit_code, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopExit) => {
-                Ok(vec![count("executable.exit-code", *exit_code)])
-            }
-            (Self::Desktop { std_runtime_count, .. }, ReviewedNostdScenario::Desktop, ReviewedNostdAssertion::DesktopGraph) => {
-                Ok(vec![count("host-graph.std-runtime-count", *std_runtime_count)])
-            }
-            (Self::Bare { tree, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareTree) => {
-                Ok(vec![text("linked-tree.projection", tree)])
-            }
-            (Self::Bare { exports, .. }, ReviewedNostdScenario::Bare, ReviewedNostdAssertion::BareExports) => {
-                Ok(vec![text("staticlib.exports", exports)])
-            }
+            (
+                Self::Desktop { tree, .. },
+                ReviewedNostdScenario::Desktop,
+                ReviewedNostdAssertion::DesktopTree,
+            ) => Ok(vec![text("linked-tree.projection", tree)]),
+            (
+                Self::Desktop { exit_code, .. },
+                ReviewedNostdScenario::Desktop,
+                ReviewedNostdAssertion::DesktopExit,
+            ) => Ok(vec![count("executable.exit-code", *exit_code)]),
+            (
+                Self::Desktop {
+                    std_runtime_count, ..
+                },
+                ReviewedNostdScenario::Desktop,
+                ReviewedNostdAssertion::DesktopGraph,
+            ) => Ok(vec![count(
+                "host-graph.std-runtime-count",
+                *std_runtime_count,
+            )]),
+            (
+                Self::Bare { tree, .. },
+                ReviewedNostdScenario::Bare,
+                ReviewedNostdAssertion::BareTree,
+            ) => Ok(vec![text("linked-tree.projection", tree)]),
+            (
+                Self::Bare { exports, .. },
+                ReviewedNostdScenario::Bare,
+                ReviewedNostdAssertion::BareExports,
+            ) => Ok(vec![text("staticlib.exports", exports)]),
             (observation, scenario, assertion) => Err(format!(
                 "reviewed no-std assertion {assertion:?} does not match {scenario:?} observation {observation:?}"
             )),

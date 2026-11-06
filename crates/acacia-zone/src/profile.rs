@@ -191,7 +191,7 @@ impl ZoneProfile {
                 return Err(ZoneProfileError::new(format!(
                     "a zone profile has type {other}, expected \"{}\"",
                     Self::TYPE_NAME
-                )))
+                )));
             }
             None => return Err(ZoneProfileError::new("a zone profile names no type")),
         }

@@ -5,7 +5,7 @@ use super::*;
 use crate::camera_viewport::camera_viewport;
 use crate::rect_int::RectInt;
 use acacia_ecs::{Active, RenderLayers, With};
-use acacia_render2d::{active_render_camera2d, RenderCamera2D};
+use acacia_render2d::{RenderCamera2D, active_render_camera2d};
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk

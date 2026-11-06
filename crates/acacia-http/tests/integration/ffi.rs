@@ -6,22 +6,22 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_http::ffi::{
-    acacia_http_abi_v1, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
+    ACACIA_HTTP_ABI_V1, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe,
+    FfiHttpServerConfig, FfiHttpStartInfo, FfiHttpStats, acacia_http_abi_v1,
+    acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
     acacia_http_server_bound_address, acacia_http_server_clear_routes, acacia_http_server_complete,
     acacia_http_server_register_pump_callback, acacia_http_server_register_route,
     acacia_http_server_request_copy, acacia_http_server_request_probe, acacia_http_server_start,
-    acacia_http_server_stats, acacia_http_server_stop, http_status, FfiHttpLimits,
-    FfiHttpRequestAborted, FfiHttpRequestProbe, FfiHttpServerConfig, FfiHttpStartInfo,
-    FfiHttpStats, ACACIA_HTTP_ABI_V1,
+    acacia_http_server_stats, acacia_http_server_stop, http_status,
 };
 use acacia_http::{
-    HttpLimits, HttpPlugin, StatusCode, HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1,
-    HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1,
+    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
+    HTTP_RESPONSE_HEADER_FRAME_V1, HttpLimits, HttpPlugin, StatusCode,
 };
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode as ScriptStatusCode};
-use acacia_scripting_ffi::ffi::node::{acacia_node_destroy, acacia_node_is_node};
 use acacia_scripting_ffi::ScriptingPlugin;
+use acacia_scripting_ffi::ffi::node::{acacia_node_destroy, acacia_node_is_node};
 
 use crate::common;
 
@@ -395,12 +395,16 @@ async fn probe_copy_and_complete_have_a_stable_frame_contract() {
     );
     let remaining_ms = u64::from_le_bytes(frame[32..40].try_into().unwrap());
     assert!(remaining_ms > 0 && remaining_ms <= 2_000);
-    assert!(frame
-        .windows(b"/ffi/player-2?mode=test".len())
-        .any(|window| { window == b"/ffi/player-2?mode=test" }));
-    assert!(frame
-        .windows(b"ffi-body".len())
-        .any(|window| window == b"ffi-body"));
+    assert!(
+        frame
+            .windows(b"/ffi/player-2?mode=test".len())
+            .any(|window| { window == b"/ffi/player-2?mode=test" })
+    );
+    assert!(
+        frame
+            .windows(b"ffi-body".len())
+            .any(|window| window == b"ffi-body")
+    );
 
     let mut header_frame = Vec::new();
     header_frame.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_MAGIC);

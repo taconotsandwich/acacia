@@ -300,10 +300,12 @@ fn mixed_prepare_rejects_malformed_non_reference_dynamic_payload_without_mutatio
     assert_eq!(malformed.1.header().flags & PACKET_FLAG_FATAL, 0);
     assert_eq!(fixture.fixed_a(), vec![0; 8]);
     assert_eq!(fixture.label_a(), None);
-    assert!(fixture
-        .world
-        .get_component::<ScriptReferenceTable>(fixture.entity)
-        .is_none());
+    assert!(
+        fixture
+            .world
+            .get_component::<ScriptReferenceTable>(fixture.entity)
+            .is_none()
+    );
     assert!(drain_mutations(&mut fixture.world).is_empty());
 }
 

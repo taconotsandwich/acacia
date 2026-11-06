@@ -9,12 +9,12 @@ use std::sync::Arc;
 
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+use crate::AudioCodec;
 use crate::clip::AudioClip;
 use crate::error::AudioError;
 use crate::stream::decoder::AudioDecoder;
 use crate::stream::source::{StreamReader, StreamSource};
 use crate::stream::{decode_error, load_clip};
-use crate::AudioCodec;
 
 pub const QOA_MAGIC: &[u8; 4] = b"qoaf";
 pub const SLICE_LEN: usize = 20;

@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
 
 const WORD_BITS: usize = u64::BITS as usize;
 

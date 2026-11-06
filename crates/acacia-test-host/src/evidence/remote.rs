@@ -5,8 +5,8 @@ use std::{
 };
 
 use acacia_test::{
-    EvidenceFile, EvidenceRequest, EvidenceResponse, FailureKind, TestFailure,
-    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES,
+    EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile,
+    EvidenceRequest, EvidenceResponse, FailureKind, TestFailure,
 };
 
 use super::{Evidence, EvidenceStore, MemoryEvidenceStore};

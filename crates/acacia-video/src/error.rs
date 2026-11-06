@@ -9,8 +9,8 @@
 
 use std::fmt;
 
-use crate::decode::registry::BackendId;
 use crate::decode::VideoError;
+use crate::decode::registry::BackendId;
 
 /// A stable classification of why playback failed.
 ///

@@ -62,7 +62,7 @@ impl ProjectImportWrite {
                     &plan.generation_sha256,
                     published,
                     error,
-                ))
+                ));
             }
         };
         match self.write_head(&plan.generation_sha256) {
@@ -385,7 +385,7 @@ impl ProjectImportWrite {
                         destination.display()
                     )),
                     false,
-                ))
+                ));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err((error.into(), false)),
@@ -423,7 +423,7 @@ impl ProjectImportWrite {
                         destination.display()
                     )),
                     false,
-                ))
+                ));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(error) => return Err((error.into(), false)),

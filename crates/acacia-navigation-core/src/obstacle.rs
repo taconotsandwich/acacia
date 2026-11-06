@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 mod shared;
 
 pub use shared::{
-    circle_footprint, rounded_box_footprint, ObservedNavigationObstacle, ObstacleVolume,
+    ObservedNavigationObstacle, ObstacleVolume, circle_footprint, rounded_box_footprint,
 };
 
 /// Geometric shape of a dynamic navmesh obstacle. Box and cylinder are the

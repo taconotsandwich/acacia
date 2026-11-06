@@ -9,11 +9,11 @@ use acacia_validation::{
     EvidenceMergeMode, SpecificationCandidate, SpecificationScanner, SpecificationSnapshot,
     SpecificationSnapshotSource, ValidationCatalog, ValidationOutcome,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{
-    parse::{SpecTarget, ValidationCommand},
     CliError, VerdictReport,
+    parse::{SpecTarget, ValidationCommand},
 };
 
 pub(super) fn execute(command: ValidationCommand) -> Result<VerdictReport, CliError> {
@@ -121,7 +121,7 @@ fn run_scope(
                     "inventoryProvenance": inventory_identity.provenance,
                     "error": error.to_string(),
                 }),
-            ))
+            ));
         }
     };
     let gate_passed = !assessment.requirements.is_empty()
@@ -214,7 +214,7 @@ fn merge_bundles(
                     "bundleCount": bundle_count,
                     "error": error.to_string(),
                 }),
-            ))
+            ));
         }
     };
     let encoded = merged.encode_json();

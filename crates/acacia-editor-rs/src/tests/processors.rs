@@ -1,7 +1,7 @@
-use crate::{json, EditorContext, EditorEventKind, EditorPluginSession};
+use crate::{EditorContext, EditorEventKind, EditorPluginSession, json};
 use acacia_script_rs::editor::{
-    linkme, EditorBuildProcessor, EditorCallback, EditorDeclaration, EditorDeclarationKind,
-    EDITOR_CALLBACKS, EDITOR_DECLARATIONS,
+    EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorBuildProcessor, EditorCallback, EditorDeclaration,
+    EditorDeclarationKind, linkme,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -134,8 +134,8 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
 }
 
 use crate::{
-    asset_postprocessor, build_processor, AssetChangeKind, AssetChanges, AssetPostprocessor,
-    BuildConfiguration, BuildProcessor, BuildProfile, BuildReport, BuildTarget,
+    AssetChangeKind, AssetChanges, AssetPostprocessor, BuildConfiguration, BuildProcessor,
+    BuildProfile, BuildReport, BuildTarget, asset_postprocessor, build_processor,
 };
 
 fn typed(phase: &str) -> Result<bool, String> {

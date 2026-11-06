@@ -2,14 +2,14 @@ use alloc::{format, string::String, vec, vec::Vec};
 
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::field_map::{
-    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, element_fixed_size,
-    seal_script_layout_fingerprint, try_apply_value_table_to_blob, DynamicFieldDefault,
-    DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_STRING, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    FieldEntry, blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary,
+    element_fixed_size, seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
 use acacia_scripting_core::field_tlv::{authored_fields_to_value_table, encode_value_table};
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 
-use crate::{field_access::PreparedScriptFields, FieldKind, ScriptFieldValues, ScriptTypeEntry};
+use crate::{FieldKind, ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
 
 use acacia_scripting_core::ScriptFieldSnapshot;
 

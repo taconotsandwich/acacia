@@ -11,7 +11,7 @@ use acacia_editor::state::{BuiltinTool, NodeDimension, ToolId};
 use crate::editor_services::EditorServices;
 use crate::input_focus::InputContext;
 use crate::managed_editor::tests::declaration_differential::{
-    build_fixture_assembly, managed_editor_dir, write, MANAGED_TEST_LOCK,
+    MANAGED_TEST_LOCK, build_fixture_assembly, managed_editor_dir, write,
 };
 use crate::managed_editor::{
     CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
@@ -188,12 +188,16 @@ fn extension_tool_drag_changes_world_in_the_routed_frame() {
     );
 
     // Keys reach the tool before the viewport's own shortcuts.
-    assert!(tools
-        .services
-        .extension_tool_key("Space", true, ToolModifiers::default()));
-    assert!(!tools
-        .services
-        .extension_tool_key("KeyW", true, ToolModifiers::default()));
+    assert!(
+        tools
+            .services
+            .extension_tool_key("Space", true, ToolModifiers::default())
+    );
+    assert!(
+        !tools
+            .services
+            .extension_tool_key("KeyW", true, ToolModifiers::default())
+    );
     assert_eq!(tools.drain(), "drag:key:Space:True\ndrag:key:KeyW:True\n");
 
     assert!(!tools.services.draw_extension_tool());
@@ -254,13 +258,15 @@ fn ignored_pointer_falls_through_to_selection() {
     // the selection, as it does with Select.
     let result = tools.pointer(WorldPointerPhase::Down);
     assert!(result.is_some_and(|result| result.is_success()));
-    assert!(tools
-        .services
-        .session()
-        .borrow()
-        .snapshot()
-        .selected_node_ids
-        .is_empty());
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .selected_node_ids
+            .is_empty()
+    );
     tools.pointer(WorldPointerPhase::Up);
     assert_eq!(tools.drain(), "ignore:Down\nignore:Up\n");
     assert_eq!(tools.active_tool(), ToolId::new("fixture.tool.ignore"));
@@ -296,14 +302,16 @@ fn component_tool_follows_selection() {
     assert!(tools.services.sync_active_tool());
     assert_eq!(tools.active_tool(), select_tool());
     assert_eq!(tools.drain(), "camera:deactivated\n");
-    assert!(tools
-        .services
-        .session()
-        .borrow()
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("so Select is active")));
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("so Select is active"))
+    );
 }
 
 #[test]

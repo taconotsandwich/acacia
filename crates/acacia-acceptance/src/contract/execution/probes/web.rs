@@ -1,6 +1,6 @@
 use super::{
-    toolchain::{resolve_rust_target, HostProbeSystem, ProbeIssue, ProbeSystem, WEB_RUST_TARGET},
     CapabilityProbeFacts, ConcreteProbeResult, WebToolchainOwner,
+    toolchain::{HostProbeSystem, ProbeIssue, ProbeSystem, WEB_RUST_TARGET, resolve_rust_target},
 };
 
 pub(super) fn web_toolchain_probe() -> ConcreteProbeResult<WebToolchainOwner> {

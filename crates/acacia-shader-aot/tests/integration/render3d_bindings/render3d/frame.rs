@@ -3,7 +3,7 @@ use super::*;
 pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     use acacia_app::{App, DefaultPlugins, FrameExecution};
     use acacia_ecs::GlobalTransform3D;
-    use acacia_render::{camera::CameraClearMode, FrameTargetDescriptor};
+    use acacia_render::{FrameTargetDescriptor, camera::CameraClearMode};
     use acacia_render3d::Camera3D;
     use acacia_shader::ShaderVariantCache;
 

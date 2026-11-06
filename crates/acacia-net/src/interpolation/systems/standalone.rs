@@ -7,8 +7,8 @@ use crate::core::net::ConnectionId;
 use crate::interpolation::registry::InterpolationRegistry;
 use crate::replication::entity::NetworkEntityId;
 use crate::replication::wire::{
-    ReplicatedTypeId, ReplicationMessage, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
-    MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
+    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE,
+    MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, ReplicatedTypeId, ReplicationMessage,
 };
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState};
 

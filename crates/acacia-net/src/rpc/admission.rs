@@ -6,8 +6,8 @@ use super::ScriptRpcInbox;
 use super::{RpcTarget, ScriptRpcDirection, ScriptRpcError};
 use crate::core::net::ConnectionId;
 use crate::replication::{
-    network_identity, EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeRole,
-    ReplicationBridgeSession,
+    EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeRole, ReplicationBridgeSession,
+    network_identity,
 };
 
 pub(crate) struct SendState<'a> {

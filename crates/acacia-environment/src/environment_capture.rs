@@ -30,7 +30,7 @@ use crate::atmosphere_luts::{
     AtmosphereLuts, GpuSkyView, LutGpu, MULTISCATTERING_LUT, TRANSMITTANCE_LUT,
 };
 use crate::cloud_render::{CloudField, CloudKey};
-use gpu::{CaptureGpu, CaptureKind, GpuCubemapCapture, CAPTURE_SIZE};
+use gpu::{CAPTURE_SIZE, CaptureGpu, CaptureKind, GpuCubemapCapture};
 
 /// The capture's state on the GPU and what it was last asked to hold.
 #[derive(Default)]

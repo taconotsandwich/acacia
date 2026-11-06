@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, fs, io::Read as _, path::Path};
 
 use acacia_validation::EvidenceDigest;
 
-use super::{require_directory, FixtureFileIdentity, FixtureIdentity, FixtureIsolationError};
+use super::{FixtureFileIdentity, FixtureIdentity, FixtureIsolationError, require_directory};
 
 pub(super) fn collect_fixture_identity(
     root: &Path,

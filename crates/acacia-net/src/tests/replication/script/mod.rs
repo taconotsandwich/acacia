@@ -2,18 +2,18 @@ use std::collections::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use acacia_scripting_core::field_map::{
-    canonical_network_schema_id, canonical_script_layout_fingerprint, DynamicFieldDefault,
-    DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource,
-    ReplicationPolicy, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U32,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U32, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
+    canonical_network_schema_id, canonical_script_layout_fingerprint,
 };
 use acacia_scripting_core::{
     CallbackMask, DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap,
 };
 
 use super::super::entity::NetworkEntityId;
-use super::super::schema::{ScriptReplicationSchema, ScriptSchemaRow, MAX_SCRIPT_SCHEMA_ROWS};
+use super::super::schema::{MAX_SCRIPT_SCHEMA_ROWS, ScriptReplicationSchema, ScriptSchemaRow};
 use super::super::wire::ReplicatedTypeId;
-use super::requirements::{compile_required_compositions, RequiredCompositionNode};
+use super::requirements::{RequiredCompositionNode, compile_required_compositions};
 use super::*;
 
 mod catalog;

@@ -15,9 +15,11 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
             let image = build(&project, &manifest, &|| false).unwrap().unwrap();
             assert!(image.library.starts_with(image_root(&project)));
             assert!(image.declarations.starts_with(image_root(&project)));
-            assert!(std::fs::read_to_string(&image.library)
-                .unwrap()
-                .contains(project.to_str().unwrap()));
+            assert!(
+                std::fs::read_to_string(&image.library)
+                    .unwrap()
+                    .contains(project.to_str().unwrap())
+            );
             assert_eq!(EditorImage::load(&project).unwrap(), Some(image.clone()));
             images.push(image);
         }

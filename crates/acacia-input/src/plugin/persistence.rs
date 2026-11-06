@@ -1,7 +1,7 @@
 use super::InputResource;
+use crate::InputUser;
 use crate::rebind::codec::{self, InputOverrideIssue};
 use crate::rebind::{BindingError, BindingOverrides};
-use crate::InputUser;
 
 impl InputResource {
     pub fn save_binding_overrides(

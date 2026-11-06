@@ -16,9 +16,9 @@ use acacia_gpu::{
     TextureViewDimension,
 };
 use acacia_render::{
-    drive_render_pipeline, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor,
-    RenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
+    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
+    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
+    RenderResources, RenderTargetSettings, ResourceSizing, drive_render_pipeline,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -330,8 +330,13 @@ fn post_keeps_native_input_dimensions_while_scene_and_depth_stay_scaled() {
                     app.run_frame(FrameExecution::RenderOnly);
                     let actual = pixels(&app, &gpu);
                     assert_eq!(actual.len(), expected.len());
-                    assert!(actual.iter().zip(&expected).all(|(a, b)| a.abs_diff(*b) <= 1),
-                        "native post pixels are independent of render scale {scale}, samples {samples}");
+                    assert!(
+                        actual
+                            .iter()
+                            .zip(&expected)
+                            .all(|(a, b)| a.abs_diff(*b) <= 1),
+                        "native post pixels are independent of render scale {scale}, samples {samples}"
+                    );
                     assert_eq!(app.world.resource::<TexturePool>().in_use_count(), 0);
                 }
             }

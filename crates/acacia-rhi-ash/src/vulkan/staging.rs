@@ -1,11 +1,11 @@
 use std::sync::{Arc, Mutex};
 
-use acacia_rhi::{MemoryIntent, RhiError, RhiResult, COPY_BUFFER_ALIGNMENT};
+use acacia_rhi::{COPY_BUFFER_ALIGNMENT, MemoryIntent, RhiError, RhiResult};
 use ash::vk;
 
 use super::{
     allocation::Allocation,
-    device::{lock, DeviceOwner},
+    device::{DeviceOwner, lock},
     error::resource_error,
 };
 

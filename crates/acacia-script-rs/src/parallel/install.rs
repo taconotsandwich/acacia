@@ -26,8 +26,8 @@ use crate::lifecycle::NativeScriptStates;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
 use crate::schedule::{
-    declared_script_fixed_update_key, declared_script_late_update_key, declared_script_update_key,
     NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE, NATIVE_SCRIPT_UPDATE_PHASE,
+    declared_script_fixed_update_key, declared_script_late_update_key, declared_script_update_key,
 };
 
 use super::{Allowlists, DeclaredScriptNode, DeclaredStage, StartedSet};

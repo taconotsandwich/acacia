@@ -1,6 +1,6 @@
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, DispatchMethodEntry, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, DispatchMethodEntry, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
 };
 use std::cell::RefCell;
 

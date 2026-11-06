@@ -16,14 +16,14 @@ fn has_mouse_is_false_without_a_mouse_device() {
     world
         .resource_mut::<InputResource>()
         .add_provider(Box::new(MockProvider::with_devices(vec![
-            devices[0].clone()
+            devices[0].clone(),
         ])));
     assert_eq!(acacia_input_has_keyboard(), FfiBool::TRUE);
     assert_eq!(acacia_input_has_mouse(), FfiBool::FALSE);
     world
         .resource_mut::<InputResource>()
         .add_provider(Box::new(MockProvider::with_devices(vec![
-            devices[1].clone()
+            devices[1].clone(),
         ])));
     assert_eq!(acacia_input_has_mouse(), FfiBool::TRUE);
     world.resource_mut::<InputResource>().providers.clear();

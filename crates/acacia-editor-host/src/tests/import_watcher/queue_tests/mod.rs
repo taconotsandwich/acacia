@@ -135,9 +135,11 @@ fn directory_removal_marks_pending_held_and_active_descendants_unavailable() {
             "assets/group/expanded.gltf".to_string(),
         ]
     );
-    assert!(retries
-        .merge_if_intersects(vec!["assets/group/held.gltf".to_string()])
-        .is_empty());
+    assert!(
+        retries
+            .merge_if_intersects(vec!["assets/group/held.gltf".to_string()])
+            .is_empty()
+    );
 }
 
 #[test]

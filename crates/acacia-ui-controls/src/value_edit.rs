@@ -1,4 +1,4 @@
-use crate::{normalize, parse_value, step_value, StepOp};
+use crate::{StepOp, normalize, parse_value, step_value};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ValueEdit {

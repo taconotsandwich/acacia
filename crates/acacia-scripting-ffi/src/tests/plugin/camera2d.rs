@@ -1,7 +1,7 @@
 use super::*;
 use acacia_scripting_core::script_commands::{
-    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
-    overlay_record_camera_2d, PendingCamera2D,
+    PendingCamera2D, begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+    overlay_record_camera_2d,
 };
 
 #[test]

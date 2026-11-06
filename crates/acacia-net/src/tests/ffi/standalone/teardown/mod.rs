@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use acacia_app::App;
@@ -11,12 +11,13 @@ use acacia_scripting_core::ffi::world_ptr::{
 use super::super::super::common::status_ok;
 use super::super::super::net_status;
 use super::super::super::tests::{
-    call_standalone_create, call_standalone_destroy, STANDALONE_TEST_GATE,
+    STANDALONE_TEST_GATE, call_standalone_create, call_standalone_destroy,
 };
 use super::super::{
+    ACTIVE_STANDALONE_SESSION_COUNT, ActiveStandaloneSessionLease,
+    STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
     begin_managed_play_session, next_standalone_session_id, restore_standalone_session,
-    shutdown_and_drop_standalone_session, ActiveStandaloneSessionLease, StandaloneSession,
-    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSIONS, STANDALONE_SESSION_INVARIANT_BROKEN,
+    shutdown_and_drop_standalone_session,
 };
 use super::stop_and_destroy_all_standalone_sessions;
 
@@ -86,10 +87,12 @@ fn destroy_retries_without_shutdown_during_shared_world_borrow() {
     assert_eq!(status, net_status::WorldUnavailable);
     assert_eq!(handle, registered_handle);
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 0);
-    assert!(STANDALONE_SESSIONS.with(|sessions| sessions
-        .borrow()
-        .as_ref()
-        .is_some_and(|(handle, _)| *handle == registered_handle)));
+    assert!(STANDALONE_SESSIONS.with(|sessions| {
+        sessions
+            .borrow()
+            .as_ref()
+            .is_some_and(|(handle, _)| *handle == registered_handle)
+    }));
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 1);
     assert_eq!(current_world_address(), Some(world_address));
     assert!(peek_last_error().contains("retry after the active call returns"));
@@ -134,9 +137,11 @@ fn destroy_all_retains_borrowed_session_until_retry() {
     assert_eq!(retained_shutdowns.load(Ordering::SeqCst), 0);
     STANDALONE_SESSIONS.with(|sessions| {
         let sessions = sessions.borrow();
-        assert!(sessions
-            .as_ref()
-            .is_some_and(|(handle, _)| *handle == retained_handle));
+        assert!(
+            sessions
+                .as_ref()
+                .is_some_and(|(handle, _)| *handle == retained_handle)
+        );
     });
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 1);
     assert_eq!(current_world_address(), Some(retained_world_address));
@@ -303,10 +308,12 @@ fn retained_session_count_mismatch_poisons_future_admission() {
         failure.contains("count invariant was violated"),
         "{failure}"
     );
-    assert!(STANDALONE_SESSIONS.with(|sessions| sessions
-        .borrow()
-        .as_ref()
-        .is_some_and(|(registered, _)| *registered == handle)));
+    assert!(STANDALONE_SESSIONS.with(|sessions| {
+        sessions
+            .borrow()
+            .as_ref()
+            .is_some_and(|(registered, _)| *registered == handle)
+    }));
     assert!(STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst));
     assert_accounting_poison_blocks_admission();
 

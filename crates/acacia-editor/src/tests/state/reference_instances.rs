@@ -127,14 +127,16 @@ fn instance_reference_collection_edit_and_gc_share_one_atomic_override_command()
         state.nodes[0].overrides.is_none(),
         "returning the collection and swept refs to baseline prunes both deltas"
     );
-    assert!(state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap()
-        .refs
-        .get(2)
-        .is_none());
+    assert!(
+        state
+            .expanded_nodes()
+            .iter()
+            .find(|node| node.id == instance_id)
+            .unwrap()
+            .refs
+            .get(2)
+            .is_none()
+    );
     state.undo();
     assert_eq!(
         state
@@ -171,21 +173,25 @@ fn instance_component_remove_and_reset_sweep_refs_in_the_same_override_command()
     assert!(!effective.components.contains_key("Owner"));
     assert!(effective.refs.is_empty());
     state.undo();
-    assert!(state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap()
-        .components
-        .contains_key("Owner"));
+    assert!(
+        state
+            .expanded_nodes()
+            .iter()
+            .find(|node| node.id == instance_id)
+            .unwrap()
+            .components
+            .contains_key("Owner")
+    );
     state.redo();
-    assert!(!state
-        .expanded_nodes()
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap()
-        .components
-        .contains_key("Owner"));
+    assert!(
+        !state
+            .expanded_nodes()
+            .iter()
+            .find(|node| node.id == instance_id)
+            .unwrap()
+            .components
+            .contains_key("Owner")
+    );
 
     state.undo();
     state

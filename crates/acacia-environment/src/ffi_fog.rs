@@ -39,7 +39,7 @@ impl From<FfiVolumetricFog> for VolumetricFog {
 /// Read the entity's fog medium.
 /// # Safety
 /// `out_data` must be null or writable for one fog struct.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_fog_get(
     entity: FfiEntity,
     out_data: *mut FfiVolumetricFog,
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_environment_fog_get(
 /// Validate and atomically replace the entity's fog medium.
 /// # Safety
 /// `data` must be null or readable for one fog struct.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_environment_fog_set(
     entity: FfiEntity,
     data: *const FfiVolumetricFog,

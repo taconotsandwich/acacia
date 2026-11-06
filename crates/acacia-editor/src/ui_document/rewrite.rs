@@ -21,8 +21,8 @@
 
 use std::ops::Range;
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 
 mod attributes;
 mod insertion;

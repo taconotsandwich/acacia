@@ -1,10 +1,10 @@
 use std::collections::{BTreeMap, HashSet};
 
 use acacia_graph::{
-    descriptor, CoalesceKey, EdgeId, GraphChangeHints, GraphCommand, GraphElementId, GraphFragment,
-    GraphGroup, GraphNode, GraphNote, GraphPort, GraphSourceDocument, GraphTransaction,
-    GraphTransactionError, GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity,
-    PortDirection, PortId, VariableId, VariableScope,
+    CoalesceKey, EdgeId, GraphChangeHints, GraphCommand, GraphElementId, GraphFragment, GraphGroup,
+    GraphNode, GraphNote, GraphPort, GraphSourceDocument, GraphTransaction, GraphTransactionError,
+    GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity, PortDirection, PortId,
+    VariableId, VariableScope, descriptor,
 };
 
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
@@ -54,14 +54,18 @@ fn replace_single_removes_old_edge_and_adds_new_edge_atomically() {
 
     assert_eq!(commit.after().edges.len(), 1);
     assert_eq!(commit.after().edges[0].id, new_edge);
-    assert!(commit
-        .changes()
-        .removed
-        .contains(&GraphElementId::Edge(old_edge)));
-    assert!(commit
-        .changes()
-        .added
-        .contains(&GraphElementId::Edge(new_edge)));
+    assert!(
+        commit
+            .changes()
+            .removed
+            .contains(&GraphElementId::Edge(old_edge))
+    );
+    assert!(
+        commit
+            .changes()
+            .added
+            .contains(&GraphElementId::Edge(new_edge))
+    );
     assert!(commit.changes().hints.contains(GraphChangeHints::TOPOLOGY));
 }
 
@@ -86,9 +90,11 @@ fn deleting_node_cascades_ports_edges_parent_and_group_membership() {
     let commit = transaction.commit().unwrap();
 
     assert!(commit.after().node(deleted).is_none());
-    assert!(deleted_ports
-        .iter()
-        .all(|port| commit.after().port(*port).is_none()));
+    assert!(
+        deleted_ports
+            .iter()
+            .all(|port| commit.after().port(*port).is_none())
+    );
     assert!(commit.after().edges.iter().all(|item| item.id != edge));
     assert_eq!(commit.after().nodes[0].parent, None);
     assert!(!commit.after().groups[0].members.contains(&deleted));
@@ -150,14 +156,18 @@ fn commit_advances_revision_and_classifies_geometry_and_value_changes() {
 
     assert_eq!(commit.revision_before, 3);
     assert_eq!(commit.revision_after, 4);
-    assert!(commit
-        .changes()
-        .hints
-        .contains(GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE));
-    assert!(commit
-        .changes()
-        .hints
-        .contains(GraphChangeHints::DIAGNOSTICS));
+    assert!(
+        commit
+            .changes()
+            .hints
+            .contains(GraphChangeHints::GEOMETRY | GraphChangeHints::VALUE)
+    );
+    assert!(
+        commit
+            .changes()
+            .hints
+            .contains(GraphChangeHints::DIAGNOSTICS)
+    );
     assert!(!commit.changes().is_empty());
 }
 
@@ -289,10 +299,12 @@ fn variable_group_note_and_port_vocabulary_is_transactional() {
     assert!(commit.changes().hints.contains(GraphChangeHints::TOPOLOGY));
     assert!(commit.changes().hints.contains(GraphChangeHints::GEOMETRY));
     assert!(commit.changes().hints.contains(GraphChangeHints::VALUE));
-    assert!(commit
-        .changes()
-        .hints
-        .contains(GraphChangeHints::PRESENTATION));
+    assert!(
+        commit
+            .changes()
+            .hints
+            .contains(GraphChangeHints::PRESENTATION)
+    );
 }
 
 #[test]
@@ -456,11 +468,13 @@ fn remaining_initial_commands_compose_and_undo_exactly() {
     assert!(removed.after().node(extra_node.id).is_none());
     assert!(removed.after().port(preview_port).is_none());
     assert!(removed.after().edges.is_empty());
-    assert!(!removed
-        .after()
-        .variables
-        .iter()
-        .any(|variable| variable.id == extra_variable.id));
+    assert!(
+        !removed
+            .after()
+            .variables
+            .iter()
+            .any(|variable| variable.id == extra_variable.id)
+    );
     assert!(!removed.after().groups[0].members.contains(&grouped_node));
     assert_eq!(removed.undo_document(), *created.after());
 }
@@ -478,17 +492,23 @@ fn removing_connected_port_cascades_its_edge() {
         .unwrap();
     let commit = transaction.commit().unwrap();
     assert!(commit.after().port(port).is_none());
-    assert!(commit
-        .after()
-        .edges
-        .iter()
-        .all(|candidate| candidate.id != edge));
-    assert!(commit
-        .changes()
-        .removed
-        .contains(&GraphElementId::Port(port)));
-    assert!(commit
-        .changes()
-        .removed
-        .contains(&GraphElementId::Edge(edge)));
+    assert!(
+        commit
+            .after()
+            .edges
+            .iter()
+            .all(|candidate| candidate.id != edge)
+    );
+    assert!(
+        commit
+            .changes()
+            .removed
+            .contains(&GraphElementId::Port(port))
+    );
+    assert!(
+        commit
+            .changes()
+            .removed
+            .contains(&GraphElementId::Edge(edge))
+    );
 }

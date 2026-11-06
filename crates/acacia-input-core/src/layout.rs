@@ -261,7 +261,7 @@ impl<'a> Layout<'a> {
     }
 
     /// This layout, then each of its bases.
-    pub fn chain(&self) -> impl Iterator<Item = Layout<'a>> + 'a {
+    pub fn chain(&self) -> impl Iterator<Item = Layout<'a>> + 'a + use<'a> {
         let table = self.table;
         table.chains[self.index]
             .iter()

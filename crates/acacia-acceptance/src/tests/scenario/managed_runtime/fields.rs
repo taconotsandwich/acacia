@@ -2,12 +2,12 @@ use acacia_scripting_core::{field_tlv::AuthoredValue, script_host::ScriptTypeId}
 
 use super::{
     field_controls::run_negative_controls,
-    runtime::{ManagedRuntimeHarness, FIELD_SCRIPT_NAME, FIELD_SCRIPT_TYPE_ID},
+    runtime::{FIELD_SCRIPT_NAME, FIELD_SCRIPT_TYPE_ID, ManagedRuntimeHarness},
     worker::ManagedWorkerScenario,
 };
 use crate::scenario::reviewed_managed::{
-    publish_worker_result, worker_paths, FieldIdentityArtifact, ManagedNegativeControlArtifact,
-    ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
+    FieldIdentityArtifact, ManagedNegativeControlArtifact, ManagedWorkerArtifact,
+    ManagedWorkerCase, ManagedWorkerResult, publish_worker_result, worker_paths,
 };
 
 pub(super) const AUTHORED_HEALTH: i32 = 137;
@@ -107,9 +107,11 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
     }
     assert_eq!(controls[0].error_class, "registration-commit-quarantined");
     assert!(controls[0].error_message.contains(FIELD_SCRIPT_NAME));
-    assert!(controls[0]
-        .error_message
-        .contains("uses layout fingerprint"));
+    assert!(
+        controls[0]
+            .error_message
+            .contains("uses layout fingerprint")
+    );
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c97"));
     assert!(controls[0].error_message.contains("0xcd4a516f8e521c96"));
     assert_eq!(controls[1].error_class, "registration-commit-quarantined");
@@ -117,12 +119,16 @@ fn assert_negative_controls(controls: Vec<ManagedNegativeControlArtifact>) {
     assert!(controls[1].error_message.contains("0x6212d74c076fad9c"));
     assert!(controls[1].error_message.contains("0xcd4a516f8e521c96"));
     assert_eq!(controls[2].error_class, "function-not-found");
-    assert!(controls[2]
-        .error_message
-        .contains("Acacia.Engine.GeneratedRuntimeBootstrap"));
-    assert!(controls[2]
-        .error_message
-        .contains("InitializeForAcaciaHost"));
+    assert!(
+        controls[2]
+            .error_message
+            .contains("Acacia.Engine.GeneratedRuntimeBootstrap")
+    );
+    assert!(
+        controls[2]
+            .error_message
+            .contains("InitializeForAcaciaHost")
+    );
 }
 
 #[test]

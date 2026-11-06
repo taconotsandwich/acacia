@@ -1,8 +1,8 @@
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
 
 use crate::TrailRendererData;
 
@@ -88,7 +88,7 @@ where
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
     let time = match require_finite_nonnegative(time, "time") {
         Ok(value) => value,
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32)
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     entity: FfiEntity,
     dist: f32,
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_end_width(
     entity: FfiEntity,
     width: f32,
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_width(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     entity: FfiEntity,
     r: f32,
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     entity: FfiEntity,
     r: f32,
@@ -205,7 +205,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     entity: FfiEntity,
     autodestruct: u8,
@@ -220,7 +220,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     })
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_emitting(
     entity: FfiEntity,
     emitting: u8,

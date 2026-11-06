@@ -455,11 +455,14 @@ impl Transport for FaultyLoopbackTransport {
 
         for _ in 0..deliveries {
             if self.faults.reorder_pairs {
-                if let Some((prev_conn, prev_channel, prev_payload)) = self.reorder_slot.take() {
-                    self.deliver(conn, channel, payload.clone())?;
-                    self.deliver(prev_conn, prev_channel, prev_payload)?;
-                } else {
-                    self.reorder_slot = Some((conn, channel, payload.clone()));
+                match self.reorder_slot.take() {
+                    Some((prev_conn, prev_channel, prev_payload)) => {
+                        self.deliver(conn, channel, payload.clone())?;
+                        self.deliver(prev_conn, prev_channel, prev_payload)?;
+                    }
+                    _ => {
+                        self.reorder_slot = Some((conn, channel, payload.clone()));
+                    }
                 }
             } else {
                 self.deliver(conn, channel, payload.clone())?;

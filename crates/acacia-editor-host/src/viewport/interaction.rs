@@ -7,6 +7,7 @@ use acacia_render3d::components::MeshFilter3D;
 use glam::Vec2;
 use glam::Vec3;
 
+use super::ViewportRenderer;
 #[cfg(any(test, feature = "test-support"))]
 use super::camera::EditorCamera;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -16,7 +17,6 @@ use super::picking3d::nearest_tilemap3d_hit;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking3d::ray_canvas3d_world;
 use super::picking3d::{camera_ray_through_pixel, ray_aabb_world};
-use super::ViewportRenderer;
 
 impl ViewportRenderer {
     /// Test support for direct 3D camera assertions. Production input must go

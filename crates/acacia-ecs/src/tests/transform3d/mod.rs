@@ -6,7 +6,7 @@ use smallvec::SmallVec;
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{combine, GlobalTransform3D, LocalTransform3D};
+use super::{GlobalTransform3D, LocalTransform3D, combine};
 
 fn setup_world() -> World {
     let mut world = World::new();

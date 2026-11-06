@@ -1,6 +1,6 @@
 use super::*;
 use crate::vulkan::memory_fixtures::{
-    discrete_with_256_mib_bar, llvmpipe, unified_memory, whole_vram_mapped, MemoryFixture,
+    MemoryFixture, discrete_with_256_mib_bar, llvmpipe, unified_memory, whole_vram_mapped,
 };
 
 fn properties(flags: &[vk::MemoryPropertyFlags]) -> vk::PhysicalDeviceMemoryProperties {

@@ -21,11 +21,11 @@ mod semantic_ui;
 
 use std::{
     fmt,
-    panic::{catch_unwind, AssertUnwindSafe},
+    panic::{AssertUnwindSafe, catch_unwind},
 };
 
 use super::{
-    panic_payload, ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport,
+    ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, panic_payload,
 };
 
 pub use asset_server::AssetServerAdapter;
@@ -40,8 +40,8 @@ pub use editor_ui::EditorUiAdapter;
 pub use gpu_readback::GpuReadbackAdapter;
 pub use import_process::ImportProcessAdapter;
 pub use input_frame::InputFrameAdapter;
-pub(crate) use installation::fixed_timestep_seconds;
 pub(super) use installation::InstalledAdapterRegistry;
+pub(crate) use installation::fixed_timestep_seconds;
 pub use installation::{InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl};
 pub use loopback::{
     LoopbackAdapter, LoopbackCloseStep, LoopbackReplicationSession, LoopbackSetupTransition,
@@ -52,12 +52,12 @@ pub use persistence_store::PersistenceStoreAdapter;
 pub(in crate::scenario) use platform_build::environment::{
     prepare_command_environment, set_controlled_command_path, system_command_directories,
 };
-pub use platform_build::{PlatformBuildAdapter, TargetDeviceConfiguration};
 #[cfg(test)]
 pub(crate) use platform_build::{
     PLATFORM_ANDROID_NDK_BIN_ENV, PLATFORM_EXECUTABLE_IDENTITY_ENV, PLATFORM_TOOLCHAIN_PROBE_ENV,
     PLATFORM_WEB_RUST_LLD_ENV,
 };
+pub use platform_build::{PlatformBuildAdapter, TargetDeviceConfiguration};
 pub use runtime_play::RuntimePlayAdapter;
 pub use semantic_ui::{HeadlessCanvas, SemanticUiAdapter};
 

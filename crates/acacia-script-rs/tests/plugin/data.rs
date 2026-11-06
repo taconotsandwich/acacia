@@ -5,9 +5,9 @@ use std::mem::{align_of, size_of};
 use std::sync::OnceLock;
 
 use acacia_core::{Asset, AssetRef};
-use acacia_script_rs::__private::{AuthoredScriptFields, DeserializeFields, DATA_RECORD_BUILDERS};
-use acacia_script_rs::{data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId};
-use acacia_scripting_core::{decode_fields, encode_fields, AuthoredValue};
+use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
+use acacia_script_rs::{DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, data};
+use acacia_scripting_core::{AuthoredValue, decode_fields, encode_fields};
 
 use super::derived;
 

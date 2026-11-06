@@ -13,7 +13,7 @@ use acacia_ui_api::{
 };
 use uuid::Uuid;
 
-use super::arena::{arena_slice, arena_str, UiMessageArena};
+use super::arena::{UiMessageArena, arena_slice, arena_str};
 use crate::mounted::UiSelectionKey;
 use crate::presentation::UiBindingValue;
 

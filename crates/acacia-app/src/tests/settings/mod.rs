@@ -373,9 +373,11 @@ fn load_all_settings_rejects_data_without_a_registry() {
     let report = load_settings_tables(&mut world, [("test".to_string(), table)]);
 
     assert!(!report.is_success());
-    assert!(report
-        .summary()
-        .contains("no SettingsRegistry is installed"));
+    assert!(
+        report
+            .summary()
+            .contains("no SettingsRegistry is installed")
+    );
 }
 
 #[test]
@@ -397,9 +399,11 @@ fn load_all_settings_reports_provider_errors() {
     let report = load_all_settings(&mut world, dir.path());
 
     assert!(!report.is_success());
-    assert!(report
-        .summary()
-        .contains("Failed to load settings 'rejecting'"));
+    assert!(
+        report
+            .summary()
+            .contains("Failed to load settings 'rejecting'")
+    );
 }
 
 #[test]
@@ -459,9 +463,11 @@ fn settings_batch_treats_a_non_ascii_space_key_as_unregistered() {
     // The key is no longer blank, so it fails the registry lookup instead.
     assert!(!report.is_success());
     assert!(!report.summary().contains("empty key"));
-    assert!(report
-        .summary()
-        .contains("no registered settings provider owns that key"));
+    assert!(
+        report
+            .summary()
+            .contains("no registered settings provider owns that key")
+    );
     assert_eq!(world.resource::<TestConfig>().value, 42);
 }
 
@@ -516,10 +522,12 @@ fn user_scope_never_resolves_inside_the_project() {
     assert_eq!(SettingsScope::User.directory(project.path(), None), None);
     assert_eq!(SettingsScope::User.file(project.path(), None, "grid"), None);
     for scope in SettingsScope::RUNTIME {
-        assert!(scope
-            .directory(project.path(), Some(&paths))
-            .unwrap()
-            .starts_with(project.path()));
+        assert!(
+            scope
+                .directory(project.path(), Some(&paths))
+                .unwrap()
+                .starts_with(project.path())
+        );
     }
 }
 
@@ -608,9 +616,11 @@ fn load_all_settings_rejects_unknown_files() {
     let report = load_all_settings(&mut world, dir.path());
 
     assert!(!report.is_success());
-    assert!(report
-        .summary()
-        .contains("no registered settings provider owns that key"));
+    assert!(
+        report
+            .summary()
+            .contains("no registered settings provider owns that key")
+    );
 }
 
 #[test]

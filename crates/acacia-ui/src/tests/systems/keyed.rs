@@ -1,4 +1,4 @@
-use super::{input_canvas, ui_layout_system, ui_style_resolution_system, UiDocumentStore};
+use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
 use acacia_ui_api::{UiActionKind, UiCollectionId};
 
@@ -273,15 +273,17 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .unwrap();
-        assert!(state
-            .collections
-            .projection(0)
-            .unwrap()
-            .mounted
-            .iter()
-            .all(|(_, item)| !state
-                .view()
-                .is_selected(state.collections.projection(0).unwrap().items[*item].root)));
+        assert!(
+            state
+                .collections
+                .projection(0)
+                .unwrap()
+                .mounted
+                .iter()
+                .all(|(_, item)| !state
+                    .view()
+                    .is_selected(state.collections.projection(0).unwrap().items[*item].root))
+        );
         crate::apply_presentation_collection_diff(
             state,
             collection(),

@@ -20,10 +20,10 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, TextureHandle};
 use bytemuck::cast_slice;
 
-use crate::camera_selection::{active_render_camera2d, Render2DView};
+use crate::camera_selection::{Render2DView, active_render_camera2d};
 use crate::instance::SpriteInstance;
 use crate::render_feature::{
-    collect_sprites_into, CollectedFrame, CollectedSprite, SpriteCollectScratch,
+    CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into,
 };
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;

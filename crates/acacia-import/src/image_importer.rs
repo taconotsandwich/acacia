@@ -6,19 +6,19 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_import_support::compression::{
-    bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
-    AtexBakeOptions, InputColorSpace,
+    AtexBakeOptions, InputColorSpace, bake_atex_texture, baked_extent, resolve_texture_format,
+    storable_texture_format,
 };
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_emit::{
-    emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
+    StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
 };
 use acacia_import_support::sprite_settings::TextureColorSpace;
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_slicing::slice_sprites;
 
 use crate::image_import_settings::{
-    decode_image_import_settings, ImageAssetKind, ImageImportSettings,
+    ImageAssetKind, ImageImportSettings, decode_image_import_settings,
 };
 
 #[derive(Default)]

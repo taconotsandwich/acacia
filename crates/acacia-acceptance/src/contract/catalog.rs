@@ -10,10 +10,11 @@ use acacia_validation::{
 };
 
 use super::{
-    validate_feature_schema, AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
+    AcceptanceEnvironment, AutomationMode, ClockControl, PlatformTarget, RandomnessControl,
+    ScenarioAdapter, ScenarioCapability, ScenarioExecutionId, ScenarioMetadata,
+    validate_feature_schema,
 };
-use crate::{feature_identity::FeatureCorpusSnapshot, FixtureSourceKind};
+use crate::{FixtureSourceKind, feature_identity::FeatureCorpusSnapshot};
 
 mod authority_validation;
 #[cfg(test)]

@@ -4,8 +4,8 @@ use acacia_gpu::api::{
     BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
 };
 use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, GpuError, MemoryIntent, Origin3d, TexelCopyBufferLayout,
-    TextureAspect, COPY_BYTES_PER_ROW_ALIGNMENT,
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, GpuError, MemoryIntent,
+    Origin3d, TexelCopyBufferLayout, TextureAspect,
 };
 
 pub(super) struct PendingViewportReadback {

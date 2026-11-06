@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 use acacia_ecs::{Active, Entity, GlobalTransform3D, World};
 use acacia_light3d::{
-    luminous_intensity, DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight,
-    SpotLight3D,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D,
+    luminous_intensity,
 };
 use acacia_material::{LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};

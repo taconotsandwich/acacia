@@ -1,4 +1,4 @@
-use acacia_rhi::{table::Table, ObjectKind, SurfaceFrameHandle};
+use acacia_rhi::{ObjectKind, SurfaceFrameHandle, table::Table};
 
 #[test]
 fn surface_frame_token_is_move_only_at_the_table_boundary() {

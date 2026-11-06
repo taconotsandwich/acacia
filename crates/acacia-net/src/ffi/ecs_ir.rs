@@ -6,12 +6,12 @@ use super::common::{
 };
 use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
     crate::replication::native_transport::message_type_id().raw()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
     let Some(role) = crate::replication::ReplicationBridgeRole::from_u8(role) else {
         return status_invalid("invalid ECS IR replication role");
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64) -> u32 {
     match with_replication_bridge(|bridge| {
         bridge
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64)
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
     match with_replication_bridge(|bridge| {
         bridge.disconnect_peer(ConnectionId(peer));
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Lease one terminal ECS IR peer-disconnect request.
 ///
 /// # Safety
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_disconnect_lease(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepted: u8) -> u32 {
     let accepted = match accepted {
         0 => false,
@@ -111,7 +111,7 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepte
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Push one opaque ECS IR batch received by the active managed transport.
 ///
 /// # Safety
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Read the next outbound ECS IR payload length, or `-1` when idle.
 ///
 /// # Safety
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) 
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 /// Copy and lease the next outbound ECS IR payload for transport delivery.
 ///
 /// # Safety
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_outbound_complete(lease_id: u64, accepted: u8) -> u32 {
     let accepted = match accepted {
         0 => false,

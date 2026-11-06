@@ -3,8 +3,8 @@ use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, InspectorRow};
 use crate::state::{
-    component_descriptor_matches_name, ComponentArrayOp, ConsoleEntry, EditorState,
-    EditorStateError,
+    ComponentArrayOp, ConsoleEntry, EditorState, EditorStateError,
+    component_descriptor_matches_name,
 };
 
 pub enum InspectorFieldEdit<'a> {

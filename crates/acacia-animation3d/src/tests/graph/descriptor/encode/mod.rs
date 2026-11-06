@@ -3,10 +3,10 @@ use glam::Vec3;
 
 use super::*;
 use crate::graph::descriptor::{
-    decode_animation_graph_descriptor, AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry,
-    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
-    AnimationTwoBoneIKDescriptor,
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
+    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationSlotDescriptor,
+    AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    decode_animation_graph_descriptor,
 };
 use crate::graph::node::{
     AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig, MotionMatchConfig,
@@ -394,7 +394,7 @@ fn montage_slot_node(id: u32, mask: Option<BoneMask>) -> AnimationNodeDescriptor
 }
 
 macro_rules! round_trip_node_test {
-    ($name:ident, $node:expr) => {
+    ($name:ident, $node:expr_2021) => {
         #[test]
         fn $name() {
             assert_round_trip(vec![$node]);
@@ -446,7 +446,7 @@ fn montage_slot_round_trips_with_and_without_bone_mask() {
 }
 
 macro_rules! parameter_round_trip_test {
-    ($name:ident, $default:expr) => {
+    ($name:ident, $default:expr_2021) => {
         #[test]
         fn $name() {
             let graph = AnimationGraphDescriptor {

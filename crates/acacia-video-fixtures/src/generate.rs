@@ -7,7 +7,7 @@ use crate::audio::{AudioEncoder, AudioEncoderControls};
 use crate::av1;
 #[cfg(test)]
 use crate::capability::MissingCapability;
-use crate::capability::{missing_capabilities_reason, LinkedFfmpegCapabilities};
+use crate::capability::{LinkedFfmpegCapabilities, missing_capabilities_reason};
 use crate::ebml;
 use crate::spec::{FixtureSpec, Mutation};
 use crate::video::{VideoEncoder, VideoEncoderControls};

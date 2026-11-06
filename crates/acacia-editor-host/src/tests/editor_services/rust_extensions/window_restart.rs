@@ -125,16 +125,18 @@ fn corrupt_or_old_rust_window_state_is_ignored_with_one_console_report() {
             .filter(|entry| entry.message.contains("window state could not be loaded"))
             .collect();
         assert_eq!(reports.len(), 1, "{reports:?}");
-        assert!(session
-            .call_rust_editor(
-                crate::managed_editor::ExtensionProvider::Rust,
-                "windowSnapshot",
-                serde_json::Value::Null
-            )
-            .unwrap()["open"]
-            .as_object()
-            .unwrap()
-            .is_empty());
+        assert!(
+            session
+                .call_rust_editor(
+                    crate::managed_editor::ExtensionProvider::Rust,
+                    "windowSnapshot",
+                    serde_json::Value::Null
+                )
+                .unwrap()["open"]
+                .as_object()
+                .unwrap()
+                .is_empty()
+        );
         session.shutdown_with_host();
     }
 }

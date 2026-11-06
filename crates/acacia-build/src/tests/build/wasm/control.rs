@@ -2,7 +2,7 @@ use super::*;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     os::unix::fs::PermissionsExt,
-    sync::{atomic::AtomicBool, Arc},
+    sync::{Arc, atomic::AtomicBool},
     time::{Duration, Instant},
 };
 
@@ -38,9 +38,12 @@ fn tool(root: &Path, source: &str) -> PathBuf {
 fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
     let (directory, context, root) = fixture();
     let version = locked_wasm_bindgen_version().unwrap();
-    tool(&root, &format!(
-        "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\nprintf '%s\\n' \"$@\" > \"$4/invocation\"\ncp \"$7\" \"$4/acacia_runtime_bg.wasm\""
-    ));
+    tool(
+        &root,
+        &format!(
+            "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\nprintf '%s\\n' \"$@\" > \"$4/invocation\"\ncp \"$7\" \"$4/acacia_runtime_bg.wasm\""
+        ),
+    );
     let wasm = directory.path().join("project.wasm");
     std::fs::write(&wasm, wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)])).unwrap();
     run_wasm_bindgen(&context, &wasm, directory.path()).unwrap();
@@ -54,9 +57,12 @@ fn cached_wasm_tool_generates_bindings_under_the_build_budget() {
 fn web_entry_is_validated_after_bindgen_restores_its_name() {
     let (directory, context, root) = fixture();
     let version = locked_wasm_bindgen_version().unwrap();
-    tool(&root, &format!(
-        "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\ncp \"$4/generated.wasm\" \"$4/acacia_runtime_bg.wasm\""
-    ));
+    tool(
+        &root,
+        &format!(
+            "if [ \"$1\" = --version ]; then echo wasm-bindgen {version}; exit 0; fi\ncp \"$4/generated.wasm\" \"$4/acacia_runtime_bg.wasm\""
+        ),
+    );
     let wasm = directory.path().join("project.wasm");
     std::fs::write(
         &wasm,
@@ -94,11 +100,13 @@ fn a_hung_wasm_version_probe_reports_deadline_and_descendant_cleanup() {
     // The first exec of a new script can stall past the deadline under load.
     // Pay that cost in an untimed warm-up run, so the timed probe starts at
     // once and the deadline always stops a running tree.
-    assert!(std::process::Command::new(&probe)
-        .arg("warm")
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        std::process::Command::new(&probe)
+            .arg("warm")
+            .status()
+            .unwrap()
+            .success()
+    );
     context.process_deadline = Some(Instant::now() + Duration::from_secs(5));
     let error = resolve_wasm_bindgen_cli(&context).unwrap_err();
     let CliError::Process(error) = error else {

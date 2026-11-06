@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::super::*;
-use crate::scenario::{qualify_malformed_packet_counter_atomicity, NetworkHealthProjection};
+use crate::scenario::{NetworkHealthProjection, qualify_malformed_packet_counter_atomicity};
 
 fn loopback_metadata() -> ScenarioMetadata {
     metadata_with(

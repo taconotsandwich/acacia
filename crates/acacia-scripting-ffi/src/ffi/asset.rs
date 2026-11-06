@@ -1,10 +1,10 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::AssetOpError;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
-use acacia_scripting_core::StatusCode;
 
 /// A catalog read that found no such asset id.
 const FFI_CATALOG_NOT_FOUND: i32 = -1;

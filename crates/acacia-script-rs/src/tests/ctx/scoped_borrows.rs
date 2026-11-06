@@ -96,9 +96,11 @@ fn a_read_guard_refuses_an_overlapping_column_write() {
     drop(value);
 
     // With the guard gone the very same borrow is granted.
-    assert!(WorldAccess::from_shared(&f.world)
-        .component_row_mut_by_id_unasserted(f.entity, f.health_id)
-        .is_some());
+    assert!(
+        WorldAccess::from_shared(&f.world)
+            .component_row_mut_by_id_unasserted(f.entity, f.health_id)
+            .is_some()
+    );
 }
 
 /// The write guard behind a `&mut T` is parked in the context for as long as
@@ -202,9 +204,11 @@ fn dropping_the_context_releases_the_parked_row() {
             .hp = 3;
     }
 
-    assert!(WorldAccess::from_shared(&f.world)
-        .component_row_mut_by_id_unasserted(f.entity, f.health_id)
-        .is_some());
+    assert!(
+        WorldAccess::from_shared(&f.world)
+            .component_row_mut_by_id_unasserted(f.entity, f.health_id)
+            .is_some()
+    );
     assert_eq!(
         read_component::<Health>(WorldAccess::from_shared(&f.world), f.entity, f.health_id)
             .expect("the row is there")

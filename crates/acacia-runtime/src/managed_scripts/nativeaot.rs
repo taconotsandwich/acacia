@@ -20,7 +20,8 @@ pub(super) fn load_native_scripts(
     // Android's `ACACIA_DATA_DIR`. An existing value stays authoritative.
     let field_map = scripts_dir.join("field_map.bin");
     if field_map.exists() && std::env::var_os("ACACIA_MANAGED_FIELD_MAP_PATH").is_none() {
-        std::env::set_var("ACACIA_MANAGED_FIELD_MAP_PATH", &field_map);
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("ACACIA_MANAGED_FIELD_MAP_PATH", &field_map) };
     }
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return Ok(false);

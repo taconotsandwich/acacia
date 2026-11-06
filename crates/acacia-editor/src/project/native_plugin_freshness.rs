@@ -3,7 +3,7 @@ use std::time::SystemTime;
 
 use acacia_project::manifest::ProjectManifest;
 use acacia_project::native_plugins::{
-    play_image::{image_root, ProjectPlayImage},
+    play_image::{ProjectPlayImage, image_root},
     resolve_native_plugins,
 };
 

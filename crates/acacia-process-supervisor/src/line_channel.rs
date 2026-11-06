@@ -4,8 +4,8 @@ use std::net::{Shutdown, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc,
+    atomic::{AtomicBool, Ordering},
 };
 use std::time::{Duration, Instant};
 
@@ -241,7 +241,7 @@ impl LineChannel {
                     return Err(self.retire(
                         format!("exchanging a process request with the child failed: {error}"),
                         true,
-                    ))
+                    ));
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     if let Some(child) = &mut self.child {

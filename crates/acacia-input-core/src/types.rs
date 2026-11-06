@@ -274,11 +274,7 @@ fn field_actuation_amount(field_type: &str, bytes: &[u8]) -> f32 {
 }
 
 fn bool_amount(value: bool) -> f32 {
-    if value {
-        1.0
-    } else {
-        0.0
-    }
+    if value { 1.0 } else { 0.0 }
 }
 
 fn read_bool(bytes: &[u8]) -> Option<bool> {

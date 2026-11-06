@@ -3,8 +3,8 @@ use std::time::Duration;
 use acacia_app::{AppExit, MinimalPlugins, Time};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_script_rs::{
-    script, Behavior, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep, ScriptCtx,
-    ScriptSeams, Start,
+    Behavior, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep, ScriptCtx, ScriptSeams,
+    Start, script,
 };
 use acacia_scripting_core::PendingScriptFields;
 

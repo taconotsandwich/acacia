@@ -1,4 +1,4 @@
-use super::rows::{field_row, RowContext};
+use super::rows::{RowContext, field_row};
 use crate::{
     collection_elements::{CollectionElements, SetStyle},
     component_icons::{IconImages, IconView},

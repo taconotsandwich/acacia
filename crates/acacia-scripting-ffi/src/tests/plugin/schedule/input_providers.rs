@@ -3,8 +3,8 @@ use acacia_input::provider::{DeviceInfo, InputProvider};
 use acacia_input::{ControlPathInterner, DeviceId, RawInputEvent};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_packet::{
-    DispatchControlRecord, Opcode, PacketHeader, PacketStatus, PacketView, ScriptDispatchControl,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    DispatchControlRecord, Opcode, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
+    PacketStatus, PacketView, ScriptDispatchControl,
 };
 use std::cell::RefCell;
 

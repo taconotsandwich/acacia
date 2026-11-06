@@ -13,9 +13,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use super::content_group_assets::{editor_only_asset_ids, ImportOutputIndex};
-use super::particle_validation::ParticleEffects;
 use super::BuildContext;
+use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
+use super::particle_validation::ParticleEffects;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
 use acacia_core::{Asset, AssetId};

@@ -11,7 +11,7 @@ use acacia_render3d::Camera3D;
 use acacia_zone::{Zone3D, ZoneProfile, ZoneShape3D, ZoneValue};
 use glam::{Quat, Vec3};
 
-use super::{bare_mixed_app, loaded, pixel, render, Pixel};
+use super::{Pixel, bare_mixed_app, loaded, pixel, render};
 
 /// Spawn a 10 m box zone at the origin on zone layer 1 whose grading takes
 /// all colour out of the image.

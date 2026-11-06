@@ -25,7 +25,9 @@ macro_rules! primitives {
     )*};
 }
 
-primitives!(bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64, String, &str);
+primitives!(
+    bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64, String, &str
+);
 
 impl<T: MetadataValue> sealed::Sealed for Option<T> {}
 impl<T: MetadataValue> MetadataValue for Option<T> {

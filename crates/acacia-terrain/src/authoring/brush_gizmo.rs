@@ -58,7 +58,7 @@ use crate::authoring::brush::BrushFalloff;
 use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
-use crate::query::{sample_terrain_height_world_xz, TileSampleData};
+use crate::query::{TileSampleData, sample_terrain_height_world_xz};
 
 /// Number of line segments used to tessellate each ring. 64 keeps the
 /// circle visually smooth at any reasonable editor camera distance

@@ -43,27 +43,33 @@ fn discovery_closes_its_worker_and_checks_reply_identity_and_exit_status() {
         descriptor().id
     );
     let (project, runner) = worker(&replies(99, vec![]), 0);
-    assert!(runner
-        .discover(project.path(), Default::default())
-        .unwrap_err()
-        .message
-        .contains("does not match request"));
+    assert!(
+        runner
+            .discover(project.path(), Default::default())
+            .unwrap_err()
+            .message
+            .contains("does not match request")
+    );
     let (project, runner) = worker(&replies(1, vec![]), 7);
-    assert!(runner
-        .discover(project.path(), Default::default())
-        .unwrap_err()
-        .message
-        .contains("did not exit successfully"));
+    assert!(
+        runner
+            .discover(project.path(), Default::default())
+            .unwrap_err()
+            .message
+            .contains("did not exit successfully")
+    );
 }
 
 #[test]
 fn discovery_rejects_invalid_or_ambiguous_metadata_before_selection() {
     let (project, runner) = worker(&replies(1, vec![descriptor(), descriptor()]), 0);
-    assert!(runner
-        .discover(project.path(), Default::default())
-        .unwrap_err()
-        .message
-        .contains("duplicate test identity"));
+    assert!(
+        runner
+            .discover(project.path(), Default::default())
+            .unwrap_err()
+            .message
+            .contains("duplicate test identity")
+    );
     let mut invalid = descriptor();
     invalid.options.max_frames = 0;
     let (project, runner) = worker(&replies(1, vec![invalid]), 0);
@@ -119,7 +125,7 @@ fn rust_web_cases_report_capability_before_requesting_a_packaged_build() {
 
 #[test]
 fn caller_cancellation_before_discovery_prevents_building() {
-    use std::sync::{atomic::AtomicBool, Arc};
+    use std::sync::{Arc, atomic::AtomicBool};
     let project = tempfile::tempdir().unwrap();
     let runner = TestRunner::with_builder(|_, _, _| panic!("canceled discovery reached builder"));
     let failure = runner
@@ -131,8 +137,8 @@ fn caller_cancellation_before_discovery_prevents_building() {
 #[test]
 fn cancellation_after_building_prevents_worker_startup() {
     use std::sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     };
     let project = tempfile::tempdir().unwrap();
     let canceled = Arc::new(AtomicBool::new(false));
@@ -150,8 +156,8 @@ fn cancellation_after_building_prevents_worker_startup() {
 fn cancellation_during_discovery_contains_the_unresponsive_worker() {
     use std::{
         sync::{
-            atomic::{AtomicBool, Ordering},
             Arc,
+            atomic::{AtomicBool, Ordering},
         },
         time::{Duration, Instant},
     };

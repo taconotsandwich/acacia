@@ -363,10 +363,12 @@ fn observation_failure_requires_canonical_relational_cycles() {
 
 #[test]
 fn observation_failure_accepts_internally_consistent_public_errors() {
-    assert!(ScenarioFailure::from_observation_set_error(
-        ObservationSetError::DuplicateContractIds(vec![observation_id("duplicate")]),
-    )
-    .is_ok());
+    assert!(
+        ScenarioFailure::from_observation_set_error(ObservationSetError::DuplicateContractIds(
+            vec![observation_id("duplicate")]
+        ),)
+        .is_ok()
+    );
     assert!(
         ScenarioFailure::from_observation_set_error(ObservationSetError::InvalidObservation {
             id: observation_id("value"),

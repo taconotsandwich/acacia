@@ -18,20 +18,20 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
+use acacia_scripting_core::ScriptTypeId;
 use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
 use acacia_scripting_core::time::TimeResource;
-use acacia_scripting_core::ScriptTypeId;
 
 use super::install_declared_script_nodes;
-use crate::__private::{access_list, access_name, EMPTY_ACCESS};
-use crate::access::{resolve_script_access, ResourceAccessRegistry};
+use crate::__private::{EMPTY_ACCESS, access_list, access_name};
+use crate::access::{ResourceAccessRegistry, resolve_script_access};
 use crate::attach::attach_pending_native_scripts;
 use crate::callbacks::{FixedUpdate, LateUpdate, OnDisable, OnEnable, Start, Update};
 use crate::ctx::ScriptCtx;
-use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::registry::NativeScriptRegistry;
+use crate::registry::records::{AccessList, AccessName, ScriptRecord};
 use crate::runners::run_native_update;
-use crate::schedule::{native_script_update_key, NATIVE_SCRIPT_UPDATE_PHASE};
+use crate::schedule::{NATIVE_SCRIPT_UPDATE_PHASE, native_script_update_key};
 use crate::test_support::{cid_of, registry_of, script, stage, world_with_columns};
 
 // ---- Harness ----------------------------------------------------------------
@@ -40,7 +40,7 @@ use crate::test_support::{cid_of, registry_of, script, stage, world_with_columns
 /// declared-access lists (the `record!` harness macro hard-codes empty access).
 /// The four axis arguments are [`AccessList`] values (see the statics below).
 macro_rules! record_decl {
-    ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
+    ($ty:ty, $name:expr_2021, $cr:expr_2021, $cw:expr_2021, $rr:expr_2021, $rw:expr_2021) => {{
         use crate::__private::*;
         let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),

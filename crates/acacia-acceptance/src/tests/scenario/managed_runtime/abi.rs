@@ -12,9 +12,9 @@ use acacia_validation::{
 use super::{runtime::ManagedRuntimeHarness, worker::ManagedWorkerScenario};
 use crate::bounded_file::read_bounded_nofollow_regular_file;
 use crate::scenario::reviewed_managed::{
-    observe_managed_abi, publish_worker_result, qualify_managed_abi, worker_paths,
     ManagedAbiObservation, ManagedAbiViolation, ManagedProducerArtifact,
     ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerCase, ManagedWorkerResult,
+    observe_managed_abi, publish_worker_result, qualify_managed_abi, worker_paths,
 };
 
 const SCENARIO_ID: &str = "managed-abi-marker-001";
@@ -49,11 +49,13 @@ fn real_managed_abi_marker_initializes_one_ready_project_session() {
     qualify_managed_abi(&observation).unwrap();
     assert_control_detection(&observation);
     assert_eq!(artifact.teardown.detached_scripts, 0);
-    assert!(artifact
-        .producer
-        .files
-        .iter()
-        .any(|file| file.role == "engine-assembly"));
+    assert!(
+        artifact
+            .producer
+            .files
+            .iter()
+            .any(|file| file.role == "engine-assembly")
+    );
     match artifact.result {
         ManagedWorkerResult::AbiReadiness {
             abi_version,

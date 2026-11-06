@@ -1,6 +1,6 @@
 use super::reflection_assets::{packed_probes, sky, solid};
 use super::reflections::center;
-use crate::lighting::direct::scene::{configs, shader_library, Config, LitScene};
+use crate::lighting::direct::scene::{Config, LitScene, configs, shader_library};
 use crate::render2d_frame::loaded;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
@@ -205,10 +205,12 @@ fn check_policies(gpu: &GpuDevice) {
             blue.z > 1.0 && blue.x < 0.01 && blue.y < 0.01,
             "{config}: initial OnLoad{blue:?}"
         );
-        assert!(scene
-            .world_mut()
-            .get_component::<acacia_render3d::Camera3D>(entity)
-            .is_none());
+        assert!(
+            scene
+                .world_mut()
+                .get_component::<acacia_render3d::Camera3D>(entity)
+                .is_none()
+        );
         assert_eq!(
             scene
                 .world_mut()

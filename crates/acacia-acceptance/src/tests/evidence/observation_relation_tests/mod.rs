@@ -10,14 +10,16 @@ use super::{
 
 #[test]
 fn relational_expectation_requires_a_declared_and_observed_reference() {
-    let undeclared = ObservationSetContract::new(vec![ObservationContract::matches_observation(
-        observation_id("dependent"),
-        ObservationRequirement::Optional,
-        ObservationUnit::Count,
-        ObservationValueKind::U64,
-        observation_id("reference"),
-    )
-    .unwrap()])
+    let undeclared = ObservationSetContract::new(vec![
+        ObservationContract::matches_observation(
+            observation_id("dependent"),
+            ObservationRequirement::Optional,
+            ObservationUnit::Count,
+            ObservationValueKind::U64,
+            observation_id("reference"),
+        )
+        .unwrap(),
+    ])
     .unwrap_err();
     assert!(matches!(
         undeclared,
@@ -156,12 +158,14 @@ fn relational_expectation_is_acyclic_and_compares_exact_typed_actuals() {
         )
         .unwrap();
     assert_eq!(equal.is_match(&observation_id("dependent")), Some(true));
-    assert!(equal
-        .observation(&observation_id("dependent"))
-        .unwrap()
-        .contract()
-        .authority()
-        .is_none());
+    assert!(
+        equal
+            .observation(&observation_id("dependent"))
+            .unwrap()
+            .contract()
+            .authority()
+            .is_none()
+    );
 }
 
 #[test]

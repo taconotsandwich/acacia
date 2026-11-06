@@ -1,8 +1,8 @@
-use super::{queue_pending, window_id, PendingInput, TestCommand};
+use super::{PendingInput, TestCommand, queue_pending, window_id};
 use acacia_ecs::{Resource, World};
 use acacia_window::{
-    injection::window_events, WindowEvent, WindowEventKind, WindowEvents, WindowId,
-    WindowInputFrames, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames,
+    Windows, injection::window_events,
 };
 use std::collections::BTreeMap;
 
@@ -84,12 +84,17 @@ fn queue_inner(
         return Ok(());
     }
     let id = WindowId(window_id(command));
-    if let Some(windows) = world.get_resource::<Windows>() {
-        if windows.get(id).is_none_or(|state| state.close_requested) {
-            return Err(format!("test window {} is not open", id.0));
+    match world.get_resource::<Windows>() {
+        Some(windows) => {
+            if windows.get(id).is_none_or(|state| state.close_requested) {
+                return Err(format!("test window {} is not open", id.0));
+            }
         }
-    } else if !id.is_primary() {
-        return Err(format!("test window {} is not open", id.0));
+        _ => {
+            if !id.is_primary() {
+                return Err(format!("test window {} is not open", id.0));
+            }
+        }
     }
     if id.is_primary() {
         queue_pending(world, primary, command)?;

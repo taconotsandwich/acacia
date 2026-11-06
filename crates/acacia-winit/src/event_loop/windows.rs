@@ -48,13 +48,13 @@ impl AcaciaApp {
         ))]
         {
             attrs = if descriptor.fit_primary_monitor {
-                if let Some(monitor) = event_loop.primary_monitor() {
+                match event_loop.primary_monitor() { Some(monitor) => {
                     attrs
                         .with_position(monitor.position())
                         .with_inner_size(monitor.size())
-                } else {
+                } _ => {
                     attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
-                }
+                }}
             } else {
                 // A window whose state already names a desktop origin opens there.
                 let origin = self

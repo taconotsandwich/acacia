@@ -4,7 +4,7 @@ use ffmpeg_next as ff;
 
 use acacia_video::VideoError;
 
-use super::{fit, SerializedVideoEncoder, TranscodeOptions};
+use super::{SerializedVideoEncoder, TranscodeOptions, fit};
 
 /// AV1 encoders in the order they are tried.
 ///
@@ -224,7 +224,7 @@ impl VideoLeg {
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
                 Err(error) => {
-                    return Err(decode_error(self.plan.input_index, "receive_frame", error))
+                    return Err(decode_error(self.plan.input_index, "receive_frame", error));
                 }
             }
             let mut converted =
@@ -258,7 +258,7 @@ impl VideoLeg {
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
                 Err(ff::Error::Eof) => break,
                 Err(error) => {
-                    return Err(decode_error(self.plan.input_index, "receive_packet", error))
+                    return Err(decode_error(self.plan.input_index, "receive_packet", error));
                 }
             }
             encoded.set_stream(self.plan.output_index);
@@ -358,7 +358,7 @@ fn open_encoder(encoding: Encoding, input_index: usize) -> Result<OpenedEncoder,
                         encoder,
                         codec,
                         name: name.to_string(),
-                    })
+                    });
                 }
                 Err(error) => refusal = Some(format!("{name}: {error}")),
             }

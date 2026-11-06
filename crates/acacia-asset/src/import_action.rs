@@ -206,9 +206,7 @@ pub enum ImportAnalyzeRequestError {
     SourceHasFragment { source_key: String },
     #[error("import analysis asset map is missing source identity `{source_key}`")]
     MissingSourceIdentity { source_key: String },
-    #[error(
-        "import analysis source identity `{source_key}` maps to {actual}, expected {expected}"
-    )]
+    #[error("import analysis source identity `{source_key}` maps to {actual}, expected {expected}")]
     SourceAssetIdMismatch {
         source_key: String,
         expected: AssetId,

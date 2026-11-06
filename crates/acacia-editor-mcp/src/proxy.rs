@@ -21,9 +21,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use acacia_editor_protocol::{
-    decode_response, encode_request,
-    routes::{api, route_spec, RouteKind},
-    EditorHostRequest, EditorHostResponse, EditorHostValue,
+    EditorHostRequest, EditorHostResponse, EditorHostValue, decode_response, encode_request,
+    routes::{RouteKind, api, route_spec},
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;

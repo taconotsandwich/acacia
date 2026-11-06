@@ -318,14 +318,14 @@ impl AudioDecoderInspection {
                     }
                 }
                 Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => {
-                    return Ok(())
+                    return Ok(());
                 }
                 Err(ff::Error::Eof) => return Ok(()),
                 Err(error) => {
                     return Err(format!(
                         "receive decoded audio frame from {}: {error}",
                         path.display()
-                    ))
+                    ));
                 }
             }
         }
@@ -356,7 +356,7 @@ fn receive_video_frames(
                 return Err(format!(
                     "receive decoded frame from {}: {error}",
                     path.display()
-                ))
+                ));
             }
         }
     }

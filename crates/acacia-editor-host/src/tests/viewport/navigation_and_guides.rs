@@ -239,13 +239,15 @@ fn ray_aabb_hits_box_ahead_and_misses_to_the_side() {
     assert!((hit.expect("ray should hit") - 4.0).abs() < 1e-4);
 
     // Same origin aimed along +X never enters the box.
-    assert!(ray_aabb(
-        Vec3::new(0.0, 0.0, -5.0),
-        Vec3::X,
-        Vec3::splat(-1.0),
-        Vec3::splat(1.0),
-    )
-    .is_none());
+    assert!(
+        ray_aabb(
+            Vec3::new(0.0, 0.0, -5.0),
+            Vec3::X,
+            Vec3::splat(-1.0),
+            Vec3::splat(1.0),
+        )
+        .is_none()
+    );
 }
 
 #[test]
@@ -427,7 +429,11 @@ fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
 
     let frame = r.presentable_frame();
     assert!(
-        frame.as_chunks::<4>().0.iter().any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
+        frame
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
         "adding a PointLight3D should paint a visible guide marker over the opaque-black base frame"
     );
 }
@@ -446,7 +452,11 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
 
     let frame = r.presentable_frame();
     assert!(
-        frame.as_chunks::<4>().0.iter().any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
+        frame
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|px| px[0] != 0 || px[1] != 0 || px[2] != 0),
         "adding a DirectionalLight3D should paint a visible guide marker over the opaque-black base frame"
     );
 }

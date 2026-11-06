@@ -19,7 +19,7 @@ mod validation;
 pub(crate) use validation::is_canonical_importer_token;
 use validation::validate_importer_metadata;
 pub use validation::{
-    normalize_importer_extension, validate_engine_identity, ImporterCatalogError,
+    ImporterCatalogError, normalize_importer_extension, validate_engine_identity,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -577,7 +577,7 @@ pub trait Importer: Send + Sync + 'static {
     }
 
     fn analyze(&self, request: &ImportAnalyzeRequest)
-        -> Result<ImportAnalysis, AssetRegistryError>;
+    -> Result<ImportAnalysis, AssetRegistryError>;
 
     /// Executes one import action.
     ///

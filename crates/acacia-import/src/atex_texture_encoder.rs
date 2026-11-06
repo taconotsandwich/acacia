@@ -14,7 +14,7 @@ use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
 use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
 use acacia_import_support::compression::{
-    bake_atex_texture, target_texture_format, AtexBakeOptions, InputColorSpace,
+    AtexBakeOptions, InputColorSpace, bake_atex_texture, target_texture_format,
 };
 
 /// The sub-asset fragment extension a baked texture uses

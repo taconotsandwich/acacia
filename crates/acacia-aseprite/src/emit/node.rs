@@ -5,10 +5,10 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_node::file::{
-    NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, COMPONENT_FIELDS_FIELD,
-};
 use acacia_node::NodeDimension;
+use acacia_node::file::{
+    COMPONENT_FIELDS_FIELD, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D,
+};
 use uuid::Uuid;
 
 use crate::emit::assets::EmittedAssets;

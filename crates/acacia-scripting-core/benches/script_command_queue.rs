@@ -3,14 +3,14 @@ use acacia_core::Entity;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::Component;
 use acacia_ecs::{World, WorldAccess};
-use acacia_scripting_core::script_commands::{push_command, take_commands, CoreCommand};
+use acacia_scripting_core::script_commands::{CoreCommand, push_command, take_commands};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId,
 };
 use criterion::{
-    criterion_group, criterion_main, measurement::WallTime, BenchmarkGroup, Criterion, Throughput,
+    BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main, measurement::WallTime,
 };
 use std::hint::black_box;
 use std::time::Duration;

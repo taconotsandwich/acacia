@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{web_bundle, BuildContext, CliError};
+use super::{BuildContext, CliError, web_bundle};
 use crate::platform::{ManagedHostMode, TargetPlatform};
 
 pub(super) fn step_bundle(

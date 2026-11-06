@@ -1,10 +1,10 @@
 use acacia_render::RenderPipeline;
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
 
 /// Get the number of features in the render pipeline.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
     with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0)
 }
@@ -17,7 +17,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
     index: i32,
     out_buf: *mut u8,
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(
     index: i32,
     out_buf: *mut u8,
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(
 }
 
 /// Get whether the feature at `index` is enabled (1) or disabled (0).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
     with_world(|world| {
         let pipeline = world.resource::<RenderPipeline>();
@@ -84,11 +84,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
         if idx >= info.len() {
             return 0;
         }
-        if info[idx].enabled {
-            1
-        } else {
-            0
-        }
+        if info[idx].enabled { 1 } else { 0 }
     })
     .unwrap_or(0)
 }
@@ -98,7 +94,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
 /// # Safety
 ///
 /// `id_ptr` must point to `id_len` bytes of valid UTF-8.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
     id_ptr: *const u8,
     id_len: i32,

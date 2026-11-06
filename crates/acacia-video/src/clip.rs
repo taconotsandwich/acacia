@@ -9,13 +9,13 @@
 use std::sync::Arc;
 
 use acacia_core::{Asset, Resource};
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::AssetError;
+use acacia_loader::loader::{AssetLoader, LoadContext};
 
 use crate::decode::budget::DecodeThreads;
 use crate::decode::registry::{DecodeOptions, DecodeRequest, Selection};
 use crate::decode::{
-    default_registry, open_canonical, VideoAudioMetadata, VideoDecoder, VideoFrame,
+    VideoAudioMetadata, VideoDecoder, VideoFrame, default_registry, open_canonical,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::{MemorySource, VideoSource};

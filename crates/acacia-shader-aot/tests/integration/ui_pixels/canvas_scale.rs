@@ -4,7 +4,7 @@ use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance};
 use acacia_window::WindowState;
 
-use super::{assert_pixel, render_configured, scene, CanvasMode, SIZE};
+use super::{CanvasMode, SIZE, assert_pixel, render_configured, scene};
 
 #[test]
 fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geometry() {

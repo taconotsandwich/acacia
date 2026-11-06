@@ -53,32 +53,31 @@ mod vertex_media;
 
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use authored_features::register_authored_feature_constructors;
-pub use bindless::{BindlessTextures, MaterialParams, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
+pub use bindless::{BINDLESS_GROUP, BindlessTextures, DEFAULT_BINDLESS_CAPACITY, MaterialParams};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 pub use decal_feature::DecalFeature;
 pub use diffusion_profile::{
-    burley_radius, DiffusionProfile, DiffusionProfileLoader, DiffusionProfileTable,
-    GpuDiffusionProfile, InvalidDiffusionProfile, DIFFUSION_PROFILE_ENERGY,
-    DIFFUSION_PROFILE_SLOTS,
+    DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfile, DiffusionProfileLoader,
+    DiffusionProfileTable, GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
 };
 pub use draw::{
-    create_model_bind_group, create_model_bind_group_layout, upload_image_texture,
     AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists,
     GpuDrivenDraw, MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore,
-    MultiBatchDraw, UploadColorSpace,
+    MultiBatchDraw, UploadColorSpace, create_model_bind_group, create_model_bind_group_layout,
+    upload_image_texture,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use gpu_driven_lit::{
-    build_gpu_driven_lit_batches, build_lit_batches, GpuDrivenLitConfig, LitBatches,
-    LitGpuCullFeature, LitGpuDrivenDraw, LitGpuDrivenState,
+    GpuDrivenLitConfig, LitBatches, LitGpuCullFeature, LitGpuDrivenDraw, LitGpuDrivenState,
+    build_gpu_driven_lit_batches, build_lit_batches,
 };
 pub use gpu_driven_unlit::{
-    build_gpu_driven_unlit_batches, build_unlit_batches, GpuDrivenUnlitConfig, UnlitBatchInput,
-    UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
+    GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
+    build_gpu_driven_unlit_batches, build_unlit_batches,
 };
-pub use gpu_init::{init_gpu_pipeline_resources, GpuPipelineConfig, GpuPipelineInit};
+pub use gpu_init::{GpuPipelineConfig, GpuPipelineInit, init_gpu_pipeline_resources};
 pub use instance_gpu_buffer::{
-    prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
+    DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE, InstanceGpuBuffer, prepare_instance_buffer,
 };
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 pub use light_clusters::{
@@ -89,24 +88,24 @@ pub use lighting_group::{
     ShadowMaps,
 };
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
-pub use lit_plugin::{prepare_lights, LitPlugin};
+pub use lit_plugin::{LitPlugin, prepare_lights};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
-    AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
-    MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
-    MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
+    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
     MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
+    Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask, MaterialPipelineKind,
+    MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
 };
 pub use material_instance::{
-    MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialNumber,
-    MaterialPropertyValue, MATERIAL_INSTANCE_SCHEMA,
+    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor,
+    MaterialInstanceTexture, MaterialNumber, MaterialPropertyValue,
 };
 pub use material_shader::{
-    material_binding_signature, material_property_key, MaterialBlendMode, MaterialCullMode,
-    MaterialDepthCompare, MaterialFrontFace, MaterialPass, MaterialPassDescriptor,
-    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
-    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureColorSpace,
-    MATERIAL_SHADER_SCHEMA,
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialDepthCompare,
+    MaterialFrontFace, MaterialPass, MaterialPassDescriptor, MaterialPassPhase, MaterialProperty,
+    MaterialPropertyDescriptor, MaterialSampler, MaterialSamplerDescriptor, MaterialShader,
+    MaterialShaderDescriptor, MaterialTextureColorSpace, material_binding_signature,
+    material_property_key,
 };
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial,
@@ -123,21 +122,21 @@ pub use project_material::{
     AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialPipelines,
     AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
-pub use retarget::{retarget_material_pipelines, PipelineTarget};
+pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
-    prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,
-    SCENE_COLOR_READY,
+    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorCopyFeature, SceneColorTarget,
+    prepare_scene_color_target,
 };
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{
-    point_cube_resolution, spot_array_resolution, ShadowDepthPipelineRes, ShadowFeature,
+    ShadowDepthPipelineRes, ShadowFeature, point_cube_resolution, spot_array_resolution,
 };
 pub use sky_feature::{CloudQuality, SkyFeature, SkyboxParams, SkyboxPipelineRes};
-pub use skybox_load::{load_skybox_cubemap, SkyboxLoadState};
+pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render3d_pipeline_system};
 pub use unlit::{
-    create_white_fallback_texture, UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes,
+    UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture,
 };

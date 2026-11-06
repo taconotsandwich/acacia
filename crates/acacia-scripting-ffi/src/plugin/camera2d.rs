@@ -1,12 +1,12 @@
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::camera_2d::{
-    install_camera2d_fit_zoom_adapter, install_camera2d_projection_adapters,
-    CameraProjectionError2D,
+    CameraProjectionError2D, install_camera2d_fit_zoom_adapter,
+    install_camera2d_projection_adapters,
 };
 use acacia_scripting_core::types::FfiVec2;
-use acacia_scripting_core::StatusCode;
 use glam::Vec2;
 
 pub(super) fn install_projection_adapters() {

@@ -27,13 +27,13 @@
 //! convention.
 
 use std::sync::{
-    atomic::{AtomicU32, Ordering},
     Arc, Mutex,
+    atomic::{AtomicU32, Ordering},
 };
 
 use acacia_ecs::World;
-use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::TextureHandle;
+use acacia_gpu::api::{Texture, TextureDescriptor};
 use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};

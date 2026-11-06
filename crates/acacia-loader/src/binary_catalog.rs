@@ -4,7 +4,7 @@ use acacia_asset::AssetKey;
 use acacia_core::AssetId;
 use uuid::Uuid;
 
-use crate::catalog::{build_by_key, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
+use crate::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, build_by_key};
 use crate::error::AssetError;
 use acacia_binary::binary_io::{read_str, read_u16, read_u32, read_u64};
 #[cfg(any(feature = "authoring", test))]
@@ -211,12 +211,12 @@ impl BinaryCatalog {
                 Some(value) => {
                     return Err(AssetError::Deserialize(format!(
                         "binary catalog: invalid always_loaded byte: {value}"
-                    )))
+                    )));
                 }
                 None => {
                     return Err(AssetError::Deserialize(
                         "binary catalog: truncated group descriptor".to_string(),
-                    ))
+                    ));
                 }
             };
             pos += 1;

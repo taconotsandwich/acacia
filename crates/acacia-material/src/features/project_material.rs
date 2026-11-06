@@ -1,6 +1,6 @@
 use acacia_gpu::api::{BindGroup, Buffer, RenderPass};
 use acacia_render::RenderResources;
-use acacia_render3d::{dispatch_indirect_draws, RenderPassDispatcher};
+use acacia_render3d::{RenderPassDispatcher, dispatch_indirect_draws};
 
 use crate::draw::AuthoredDrawCommand;
 

@@ -1,4 +1,4 @@
-use crate::{json, EditorPluginSession};
+use crate::{EditorPluginSession, json};
 
 #[test]
 fn inactive_tools_ignore_input_and_draw_nothing() {
@@ -30,8 +30,8 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
 }
 
 use crate::{
-    editor_tool, EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent,
-    ToolPointerEvent, ToolResponse,
+    EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent,
+    ToolResponse, editor_tool,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -63,9 +63,11 @@ impl EditorTool for Paint {
             .unwrap())
     }
     fn on_enable(&mut self) -> Result<(), String> {
-        assert!(EditorTools::get_registered_tools()?
-            .iter()
-            .any(|tool| tool.id == "fixture.paint"));
+        assert!(
+            EditorTools::get_registered_tools()?
+                .iter()
+                .any(|tool| tool.id == "fixture.paint")
+        );
         note("enable")
     }
     fn on_activated(&mut self) -> Result<(), String> {
@@ -182,10 +184,12 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             .unwrap(),
         "ignored"
     );
-    assert!(session
-        .call("drawTool", &json!(null))
-        .unwrap_err()
-        .contains("Invalid tool view"));
+    assert!(
+        session
+            .call("drawTool", &json!(null))
+            .unwrap_err()
+            .contains("Invalid tool view")
+    );
     assert_eq!(
         session.call("drawTool", &view()).unwrap(),
         json!([{
@@ -222,9 +226,11 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             "disable"
         ]
     );
-    assert!(session
-        .call("activateTool", &json!("fixture.paint"))
-        .is_err());
+    assert!(
+        session
+            .call("activateTool", &json!("fixture.paint"))
+            .is_err()
+    );
 }
 
 #[test]
@@ -241,10 +247,12 @@ fn a_tool_that_fails_enable_has_no_executable_instance() {
         session.call("hasTool", &json!("fixture.paint")).unwrap(),
         false
     );
-    assert!(session
-        .call("activateTool", &json!("fixture.paint"))
-        .unwrap_err()
-        .contains("not enabled"));
+    assert!(
+        session
+            .call("activateTool", &json!("fixture.paint"))
+            .unwrap_err()
+            .contains("not enabled")
+    );
     assert!(session.shutdown().is_empty());
 }
 
@@ -268,9 +276,10 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
     draw.screen_disc([0.0; 3], 6.0, red).unwrap();
     assert!(draw.screen_square([0.0; 3], -1.0, red).is_err());
     assert!(draw.line([f32::NAN; 3], [0.0; 3], red, true).is_err());
-    assert!(draw
-        .mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red)
-        .is_err());
+    assert!(
+        draw.mesh(crate::AssetId::NIL, glam::Mat4::IDENTITY, red)
+            .is_err()
+    );
     assert_eq!(draw.pixels_to_world([0.25, 0.0, 0.5]).unwrap(), 0.5);
 
     let mut world = glam::Mat4::IDENTITY.to_cols_array();

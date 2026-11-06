@@ -23,10 +23,10 @@ use crate::effect::{
 use crate::events::{CollisionConfig, CollisionMode, EventConfig};
 use crate::lod::LodConfig;
 use crate::parameters::ParameterDecl;
-use crate::random::{channel, ParticleRandom};
+use crate::random::{ParticleRandom, channel};
 use crate::space::SurfaceSamples;
-use crate::sub_emitter::{authored_events, AuthoredEvents};
-use crate::validate::{capability_errors, validate_effect, EffectReport, ValidationTarget};
+use crate::sub_emitter::{AuthoredEvents, authored_events};
+use crate::validate::{EffectReport, ValidationTarget, capability_errors, validate_effect};
 use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};
 
 include!("compiled/lut.rs");
@@ -125,11 +125,7 @@ pub(crate) struct CompiledEffect {
 }
 
 fn sanitized(value: f32, fallback: f32) -> f32 {
-    if value.is_finite() {
-        value
-    } else {
-        fallback
-    }
+    if value.is_finite() { value } else { fallback }
 }
 
 impl CompiledEffect {

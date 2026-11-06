@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use acacia_gpu_test_support::{gpu_requirement, GpuRequirement};
-use acacia_shader::{compose_variant, ShaderVariantSet};
+use acacia_gpu_test_support::{GpuRequirement, gpu_requirement};
+use acacia_shader::{ShaderVariantSet, compose_variant};
 
 const STORAGE_BUFFER_LIMIT: u32 = 4;
 

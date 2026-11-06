@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use quick_xml::events::BytesStart;
 use quick_xml::Reader;
+use quick_xml::events::BytesStart;
 use serde_json::Value;
 
 use crate::tiled_map::TiledParseError;

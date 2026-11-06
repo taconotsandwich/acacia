@@ -25,14 +25,18 @@ fn recovery_restores_a_prior_generation_as_the_only_active_head() {
             .expect("restore original HEAD");
 
     assert_eq!(recovered.generation_sha256(), Some(&original_generation));
-    assert!(recovered
-        .registry()
-        .lookup_by_path("assets/original.bin")
-        .is_some());
-    assert!(recovered
-        .registry()
-        .lookup_by_path("assets/candidate.bin")
-        .is_none());
+    assert!(
+        recovered
+            .registry()
+            .lookup_by_path("assets/original.bin")
+            .is_some()
+    );
+    assert!(
+        recovered
+            .registry()
+            .lookup_by_path("assets/candidate.bin")
+            .is_none()
+    );
     assert_eq!(
         ProjectImportStore::open(project.path())
             .expect("reopen recovered store")
@@ -44,10 +48,12 @@ fn recovery_restores_a_prior_generation_as_the_only_active_head() {
 #[test]
 fn recovery_can_restore_an_absent_original_head() {
     let project = tempfile::tempdir().expect("project");
-    assert!(ProjectImportStore::open(project.path())
-        .expect("open empty store")
-        .generation_sha256()
-        .is_none());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("open empty store")
+            .generation_sha256()
+            .is_none()
+    );
     let mut candidate = ProjectImportStore::begin_write(project.path()).expect("candidate write");
     candidate
         .registry_mut()
@@ -60,10 +66,12 @@ fn recovery_can_restore_an_absent_original_head() {
 
     assert!(recovered.generation_sha256().is_none());
     assert!(recovered.registry().all_entries().is_empty());
-    assert!(ProjectImportStore::open(project.path())
-        .expect("reopen empty store")
-        .generation_sha256()
-        .is_none());
+    assert!(
+        ProjectImportStore::open(project.path())
+            .expect("reopen empty store")
+            .generation_sha256()
+            .is_none()
+    );
 }
 
 #[test]
@@ -82,11 +90,10 @@ fn recovery_rejects_an_unknown_generation_without_changing_head() {
     let missing_generation =
         Sha256Digest::parse(&"0".repeat(64)).expect("canonical missing generation");
 
-    assert!(ProjectImportStore::restore_head_for_recovery(
-        project.path(),
-        Some(&missing_generation)
-    )
-    .is_err());
+    assert!(
+        ProjectImportStore::restore_head_for_recovery(project.path(), Some(&missing_generation))
+            .is_err()
+    );
     assert_eq!(
         ProjectImportStore::open(project.path())
             .expect("reopen candidate")

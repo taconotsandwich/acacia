@@ -1,5 +1,5 @@
 use super::*;
-use crate::replication::{decode_ecs_ir_message, encode_ecs_ir_message, EcsIrMessage};
+use crate::replication::{EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message};
 
 fn sample(nonce: NonZeroU64) -> EcsIrClockSample {
     EcsIrClockSample {
@@ -32,9 +32,11 @@ fn observations_match_peer_nonce_and_session_and_expire() {
     assert_eq!(time.round_trip_time, 0.1);
     assert!((time.estimated_server_elapsed() - 2.07).abs() < 1e-9);
     assert!(clock.read(5, peer, received).is_none());
-    assert!(clock
-        .read(4, peer, received + Duration::from_secs(6))
-        .is_none());
+    assert!(
+        clock
+            .read(4, peer, received + Duration::from_secs(6))
+            .is_none()
+    );
     clock.synchronize(4, &HashSet::new());
     assert!(clock.read(4, peer, received).is_none());
     clock.synchronize(5, &HashSet::from([peer]));
@@ -62,9 +64,11 @@ fn delayed_and_regressing_samples_do_not_replace_confirmed_time() {
         .next_probe(peer, later + Duration::from_secs(1))
         .unwrap();
     clock.receive(peer, sample(third), later + Duration::from_secs(8));
-    assert!(clock
-        .read(1, peer, later + Duration::from_secs(8))
-        .is_none());
+    assert!(
+        clock
+            .read(1, peer, later + Duration::from_secs(8))
+            .is_none()
+    );
 }
 
 #[test]

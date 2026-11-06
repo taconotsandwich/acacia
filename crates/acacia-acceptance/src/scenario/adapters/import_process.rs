@@ -13,10 +13,10 @@ use super::{
     ScenarioAdapterResources,
 };
 use crate::{
-    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
-    scenario::ScenarioScope,
     CapabilityExecutionDecision, CapabilityProbeLease, ClockControl, RandomnessControl,
     ScenarioAdapter, ScenarioCapability,
+    executable_artifact::{ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact},
+    scenario::ScenarioScope,
 };
 
 const RESOURCE_NAME: &str = "import-process";

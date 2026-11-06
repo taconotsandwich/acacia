@@ -2,8 +2,8 @@ use acacia_input::provider::{
     ControlInfo, DeviceInfo, InputProvider, MockProvider, QueuedInputEvent,
 };
 use acacia_input::provider_conformance::{
-    assert_events_match_descriptors, assert_provider_descriptors, event_errors, ExpectedControl,
-    ExpectedDevice, ExpectedScheme,
+    ExpectedControl, ExpectedDevice, ExpectedScheme, assert_events_match_descriptors,
+    assert_provider_descriptors, event_errors,
 };
 use acacia_input::{ActionValue, ControlBindingKind, ControlPathInterner, DeviceId};
 

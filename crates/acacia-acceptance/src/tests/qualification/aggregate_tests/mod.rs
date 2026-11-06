@@ -6,15 +6,14 @@ use super::{
     AcceptanceAggregateQualification, AcceptanceEvidenceSubmission, AcceptanceQualificationError,
 };
 use crate::{
-    contract::TestAuthorityScenario, evidence::AutomatedScenarioEvidenceRecord,
     AcceptanceEnvironment, AutomatedEvidenceReport, FixtureIdentity, ManualEvidenceSubmission,
-    ManualJudgment, ManualScenarioJudgment, ScenarioMetadata,
+    ManualJudgment, ManualScenarioJudgment, ScenarioMetadata, contract::TestAuthorityScenario,
+    evidence::AutomatedScenarioEvidenceRecord,
 };
 
 use super::test_support::{
-    automated, completed_outcome_with_result, envelope, envelope_for_reviewed,
-    exact_run_provenance, fixtures, manual, reviewed_corpus, scenario, TempRepository,
-    TEST_REVISION,
+    TEST_REVISION, TempRepository, automated, completed_outcome_with_result, envelope,
+    envelope_for_reviewed, exact_run_provenance, fixtures, manual, reviewed_corpus, scenario,
 };
 
 fn qualify_acceptance_reports(
@@ -238,10 +237,12 @@ fn aggregate_qualifies_with_distinct_evidence_for_every_authored_target() {
 
     assert_eq!(aggregate.outcome(), ValidationOutcome::Passed);
     assert!(aggregate.qualifies_scope());
-    assert!(aggregate
-        .executions()
-        .iter()
-        .all(|execution| execution.qualification.is_some()));
+    assert!(
+        aggregate
+            .executions()
+            .iter()
+            .all(|execution| execution.qualification.is_some())
+    );
 }
 
 #[test]

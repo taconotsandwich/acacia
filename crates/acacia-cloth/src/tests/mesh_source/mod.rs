@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_ecs::FixedTimestep;
-use acacia_mesh::{encode_mesh, BoundingBox, MeshLoader, VertexFormat};
+use acacia_mesh::{BoundingBox, MeshLoader, VertexFormat, encode_mesh};
 use glam::Vec3;
 
 use crate::cloth_data::ClothSkinningCoefficient;
@@ -110,10 +110,12 @@ fn the_solver_moves_generated_particles_under_gravity() {
     // ahead of the fixed-update solver in the same frame.
     assert!(cloth.particles[0].position.y < 0.0);
     assert!(cloth.particles[2].position.y < -1.0);
-    assert!(cloth
-        .particles
-        .iter()
-        .all(|particle| particle.velocity.y < 0.0));
+    assert!(
+        cloth
+            .particles
+            .iter()
+            .all(|particle| particle.velocity.y < 0.0)
+    );
 }
 
 #[test]

@@ -2,15 +2,15 @@ use std::collections::HashMap;
 use std::path::{Component, Path};
 
 use acacia_core::AssetId;
-use acacia_engine_packages::{resolve_engine_packages, EnginePackageError, ResolvedEnginePackages};
+use acacia_engine_packages::{EnginePackageError, ResolvedEnginePackages, resolve_engine_packages};
 use serde::Deserialize;
 
 mod build_config;
 mod graphics_config;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
-    HostSelection, Lto, OptLevel, PackCompression, PanicStrategy, StripMode, TracingLevel,
-    DEFAULT_BARE_HEAP_BYTES,
+    DEFAULT_BARE_HEAP_BYTES, HostSelection, Lto, OptLevel, PackCompression, PanicStrategy,
+    StripMode, TracingLevel,
 };
 pub use graphics_config::{
     GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,
@@ -54,7 +54,9 @@ pub enum ManifestError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("project name must use lowercase letters and digits separated by single hyphens, like 'project-name'")]
+#[error(
+    "project name must use lowercase letters and digits separated by single hyphens, like 'project-name'"
+)]
 pub struct InvalidProjectName;
 
 pub fn validate_project_name(name: &str) -> Result<(), InvalidProjectName> {

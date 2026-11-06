@@ -1,8 +1,8 @@
+use crate::TimestampFrame;
 use crate::allocator::ResourceAllocations;
 use crate::depth_resolve::DepthResolveGpu;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
-use crate::TimestampFrame;
 use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, SubmissionId,
@@ -12,8 +12,8 @@ use acacia_gpu::{
 mod record;
 mod schedule;
 
-use record::record_pass;
 pub(crate) use record::PassJob;
+use record::record_pass;
 pub(crate) use schedule::ReadyExecutor;
 
 impl RenderGraph {

@@ -224,8 +224,13 @@ impl ManualWireDocument {
     }
 
     fn parts(&self) -> Result<WireParts<'_>, String> {
-        let [WireRecord::Schema { schema }, WireRecord::Subject { subject }, WireRecord::Review { review }, WireRecord::Artifact { artifact }, middle @ ..] =
-            self.records.as_slice()
+        let [
+            WireRecord::Schema { schema },
+            WireRecord::Subject { subject },
+            WireRecord::Review { review },
+            WireRecord::Artifact { artifact },
+            middle @ ..,
+        ] = self.records.as_slice()
         else {
             return Err(
                 "manual document must begin with schema, subject, review, and artifact records"
@@ -258,8 +263,11 @@ impl ManualWireDocument {
             };
             scenarios.push((scenario_digest, scenario.as_ref()));
         }
-        let [WireRecord::Completion { completion }, WireRecord::Run { run }, WireRecord::Binding { binding }] =
-            &middle[completion_offset..]
+        let [
+            WireRecord::Completion { completion },
+            WireRecord::Run { run },
+            WireRecord::Binding { binding },
+        ] = &middle[completion_offset..]
         else {
             return Err("manual document must end with completion, run, then binding".to_owned());
         };

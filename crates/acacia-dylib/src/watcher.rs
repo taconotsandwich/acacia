@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use acacia_fs::watch::{
-    notify::{self, EventKind, RecursiveMode},
     EventWatcher, WatchBatch,
+    notify::{self, EventKind, RecursiveMode},
 };
 
 const QUIET_PERIOD: Duration = Duration::from_millis(200);

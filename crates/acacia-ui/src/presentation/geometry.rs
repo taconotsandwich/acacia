@@ -16,8 +16,8 @@ use acacia_ui_api::{
 };
 
 use super::element_of;
-use crate::systems::{hit_test_canvas_from_window, node_window_rect};
 use crate::MountedUiInstance;
+use crate::systems::{hit_test_canvas_from_window, node_window_rect};
 
 /// The box an element occupies on its window, in logical window coordinates.
 ///

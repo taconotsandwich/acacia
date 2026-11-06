@@ -8,16 +8,16 @@
 
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_core::Entity;
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
+use acacia_scripting_core::FfiEntity;
+#[cfg(feature = "acacia-navigation2d")]
+use acacia_scripting_core::FfiVec2;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 #[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_scripting_core::ffi::access::{
     read_world as with_world, write_component_or_report, write_world as with_world_mut,
 };
-#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
-use acacia_scripting_core::FfiEntity;
-#[cfg(feature = "acacia-navigation2d")]
-use acacia_scripting_core::FfiVec2;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 #[cfg(feature = "acacia-navigation2d")]
 use glam::Vec2;
@@ -66,11 +66,7 @@ const FFI_TRUE: u8 = 1;
 const FFI_ERROR: u8 = 255;
 
 fn ffi_bool(value: bool) -> u8 {
-    if value {
-        FFI_TRUE
-    } else {
-        FFI_FALSE
-    }
+    if value { FFI_TRUE } else { FFI_FALSE }
 }
 
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {

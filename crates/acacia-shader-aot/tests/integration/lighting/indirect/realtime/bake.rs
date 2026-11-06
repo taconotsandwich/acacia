@@ -96,10 +96,11 @@ fn check_editor_bake(gpu: &GpuDevice) {
             pixel[2] > 1.0 && pixel[0] < 0.01 && pixel[1] < 0.01,
             "{config}: the readback is the actual filtered +Z blue emitter: {pixel:?}"
         );
-        assert!(data
-            .rgba16_float()
-            .iter()
-            .all(|&value| half::f16::from_bits(value).is_finite()));
+        assert!(
+            data.rgba16_float()
+                .iter()
+                .all(|&value| half::f16::from_bits(value).is_finite())
+        );
         assert_eq!(
             scene
                 .world_mut()
@@ -114,9 +115,11 @@ fn check_editor_bake(gpu: &GpuDevice) {
         cancelled.cancel();
         scene.render();
         let events: Vec<_> = cancelled.events.try_iter().collect();
-        assert!(events
-            .iter()
-            .any(|event| matches!(event, ReflectionBakeEvent::FacesCompleted(1))));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, ReflectionBakeEvent::FacesCompleted(1)))
+        );
         assert!(events.iter().any(|event| matches!(
             event,
             ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Cancelled))
@@ -131,8 +134,8 @@ fn check_editor_bake(gpu: &GpuDevice) {
 }
 
 #[test]
-fn explicit_editor_reflection_bake_reads_all_faces_outside_runtime_slots_and_cancels_without_partial_data(
-) {
+fn explicit_editor_reflection_bake_reads_all_faces_outside_runtime_slots_and_cancels_without_partial_data()
+ {
     let mut adapters = 0;
     for gpu in [
         acacia_gpu_test_support::linked_gpu(),

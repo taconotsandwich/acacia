@@ -3,7 +3,7 @@ mod trace;
 
 use super::reflection_assets::{packed_probes, solid};
 use super::reflections::center;
-use crate::lighting::direct::scene::{configs, shader_library, LitScene};
+use crate::lighting::direct::scene::{LitScene, configs, shader_library};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{PointLight3D, ReflectionProbe};
@@ -31,14 +31,18 @@ fn near(actual: Vec3, expected: Vec3, context: &str) {
 }
 
 fn enabled(scene: &mut LitScene, value: bool) {
-    assert!(scene
-        .world_mut()
-        .resource_mut::<RenderPipeline>()
-        .set_feature_enabled("acacia::depth_copy", value));
-    assert!(scene
-        .world_mut()
-        .resource_mut::<RenderPipeline>()
-        .set_feature_enabled("acacia::ssr", value));
+    assert!(
+        scene
+            .world_mut()
+            .resource_mut::<RenderPipeline>()
+            .set_feature_enabled("acacia::depth_copy", value)
+    );
+    assert!(
+        scene
+            .world_mut()
+            .resource_mut::<RenderPipeline>()
+            .set_feature_enabled("acacia::ssr", value)
+    );
 }
 
 fn check_miss(gpu: &GpuDevice) {
@@ -86,17 +90,21 @@ fn check_miss(gpu: &GpuDevice) {
             direct,
             "adding a blue probe preserves the direct-light channel",
         );
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(probe, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(probe, false)
+        );
         near(
             measured(&mut scene),
             direct,
             "removing the probe removes only its specular channel",
         );
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<ReflectionProbe>(probe, true));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<ReflectionProbe>(probe, true)
+        );
         near(
             measured(&mut scene),
             reference,

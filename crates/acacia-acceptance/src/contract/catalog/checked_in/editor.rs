@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{count, entry, text, world_units, ClockSpec, ScenarioSpec};
+use super::{ClockSpec, ScenarioSpec, count, entry, text, world_units};
 use crate::{AcceptanceEnvironment, ScenarioAdapter, ScenarioCapability};
 
 const UNIX_EDITOR: &[ScenarioCapability] = &[ScenarioCapability::UnixEditorHost];
@@ -173,10 +173,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::EditorUi],
             capabilities: UNIX_CONTAINED,
             observations: &[
-                text(
-                    "drop.error-class",
-                    "typed dimension-validation error",
-                ),
+                text("drop.error-class", "typed dimension-validation error"),
                 text(
                     "editor-state.projection-digest",
                     "hierarchy, selection, undo, redo, and world equal their recorded pre-drop projection",

@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
-use acacia_render3d::components::MeshRenderer3D;
 use acacia_render3d::MaterialId;
+use acacia_render3d::components::MeshRenderer3D;
 use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
@@ -64,12 +64,15 @@ pub fn sync_referenced_material_assets(
             continue;
         }
         if is_stylized_material_asset(&server, material_id) {
-            let handle = if let Some(handle) = server.get_handle::<StylizedMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<StylizedMaterial>(material_id)
-            } else {
-                continue;
+            let handle = match server.get_handle::<StylizedMaterial>(material_id) {
+                Some(handle) => handle,
+                _ => {
+                    if server.has_catalog_entry(material_id) {
+                        server.load::<StylizedMaterial>(material_id)
+                    } else {
+                        continue;
+                    }
+                }
             };
 
             if let Some(material) = handle.get() {
@@ -78,12 +81,15 @@ pub fn sync_referenced_material_assets(
                 material_store.insert(MaterialId(material_id), material);
             }
         } else if is_pbr_material_asset(&server, material_id) {
-            let handle = if let Some(handle) = server.get_handle::<PbrMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<PbrMaterial>(material_id)
-            } else {
-                continue;
+            let handle = match server.get_handle::<PbrMaterial>(material_id) {
+                Some(handle) => handle,
+                _ => {
+                    if server.has_catalog_entry(material_id) {
+                        server.load::<PbrMaterial>(material_id)
+                    } else {
+                        continue;
+                    }
+                }
             };
 
             if let Some(material) = handle.get() {
@@ -92,12 +98,15 @@ pub fn sync_referenced_material_assets(
                 material_store.insert(MaterialId(material_id), material);
             }
         } else if is_unlit_material_asset(&server, material_id) {
-            let handle = if let Some(handle) = server.get_handle::<UnlitMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<UnlitMaterial>(material_id)
-            } else {
-                continue;
+            let handle = match server.get_handle::<UnlitMaterial>(material_id) {
+                Some(handle) => handle,
+                _ => {
+                    if server.has_catalog_entry(material_id) {
+                        server.load::<UnlitMaterial>(material_id)
+                    } else {
+                        continue;
+                    }
+                }
             };
 
             if let Some(material) = handle.get() {

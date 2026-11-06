@@ -22,7 +22,9 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
         .map_err(|e| CliError::Other(e.to_string()))?;
 
     if engine_paths.is_none() {
-        eprintln!("warning: engine DLLs not found. Set ACACIA_ENGINE_DIR or build the engine to enable C# scripting.");
+        eprintln!(
+            "warning: engine DLLs not found. Set ACACIA_ENGINE_DIR or build the engine to enable C# scripting."
+        );
     }
 
     Ok(())
@@ -89,7 +91,9 @@ pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
     }
 
     if source_generator_dll.is_none() {
-        eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
+        eprintln!(
+            "warning: Acacia.SourceGenerator.dll not found; source generator will not be available."
+        );
     }
 
     Some(EnginePaths {

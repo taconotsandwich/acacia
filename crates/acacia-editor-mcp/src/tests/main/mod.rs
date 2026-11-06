@@ -9,10 +9,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use acacia_editor_protocol::routes::api;
+use rmcp::ServerHandler;
 use rmcp::model::ProtocolVersion;
 use rmcp::service::QuitReason;
-use rmcp::ServerHandler;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::io::{
     AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader, DuplexStream, ReadHalf, WriteHalf,
 };
@@ -256,9 +256,11 @@ async fn an_unserved_protocol_version_falls_back_to_the_newest_handshake_version
     let server = EditorMcpServer::new(unused_proxy());
     let advertised = server.get_info().protocol_version;
     assert_eq!(advertised, handshake_version);
-    assert!(server
-        .supported_protocol_versions()
-        .contains(&ProtocolVersion::V_2026_07_28));
+    assert!(
+        server
+            .supported_protocol_versions()
+            .contains(&ProtocolVersion::V_2026_07_28)
+    );
     // The revision that replaced the handshake with per-request metadata, and
     // one no SDK will ever know.
     let post_handshake = ProtocolVersion::V_2026_07_28;

@@ -19,8 +19,8 @@ use acacia_asset::{
     ImportStage, ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_model_import::{
-    decode_model_import_settings, emit_model, ModelImportCapabilities, ModelSourceDependency,
-    PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
+    ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder,
+    ResolvedModelImportSettings, TextureEncoder, decode_model_import_settings, emit_model,
 };
 
 /// Typed-payload algorithms distinguish the asset shape emitted with animation.

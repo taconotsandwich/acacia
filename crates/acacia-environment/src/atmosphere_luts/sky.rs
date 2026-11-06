@@ -10,8 +10,8 @@ use acacia_material::{CameraUniformBuffer, PipelineTarget};
 use acacia_render::{RenderResources, RenderTargetSettings};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use super::gpu::{sampler_entry, table_entry, uniform_entry, LutGpu};
 use super::SKY_VIEW_LUT;
+use super::gpu::{LutGpu, sampler_entry, table_entry, uniform_entry};
 
 /// The physical sky's pipeline, built for one set of render targets.
 pub(crate) struct SkyGpu {

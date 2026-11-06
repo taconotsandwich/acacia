@@ -25,7 +25,7 @@ use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessV
 ///
 /// `message_ptr` must be null or point to at least `message_len` initialized
 /// bytes for the duration of the call.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_report_engine_access_fatal(
     entity_bits: u64,
     script_type_id: u64,

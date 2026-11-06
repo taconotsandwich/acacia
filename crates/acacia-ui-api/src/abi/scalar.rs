@@ -1,7 +1,7 @@
 //! Wire scalars. Each one fixes an explicit integer or float width and the
 //! extra invariant the schema attaches to it.
 
-use super::{abi_require_len, AbiConstraint, AbiError, AbiType};
+use super::{AbiConstraint, AbiError, AbiType, abi_require_len};
 
 macro_rules! impl_integer_scalar {
     ($ty:ty, $name:literal, $size:literal) => {

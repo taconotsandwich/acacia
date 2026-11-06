@@ -11,9 +11,11 @@ fn plugin_registers_tilemap_component() {
     // type registry is the contract every component plugin satisfies.
     let registry = app.world.component_registry();
     assert!(registry.get(ComponentTypeId::of::<Tilemap2D>()).is_some());
-    assert!(registry
-        .get(ComponentTypeId::of::<TilemapAnimator>())
-        .is_some());
+    assert!(
+        registry
+            .get(ComponentTypeId::of::<TilemapAnimator>())
+            .is_some()
+    );
 }
 
 #[test]

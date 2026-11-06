@@ -23,7 +23,7 @@ use acacia_window::{
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::semantics::{UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticValue};
 
-use super::{canvas_layout_size, canvas_window_placement, ui_frame_context, UiFrameContext};
+use super::{UiFrameContext, canvas_layout_size, canvas_window_placement, ui_frame_context};
 
 /// The window's own node, the one every canvas on it hangs under. Slot zero is
 /// never handed to an element, so no canvas can claim this identity.

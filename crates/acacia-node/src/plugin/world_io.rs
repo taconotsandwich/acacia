@@ -10,12 +10,12 @@ use crate::error::NodeError;
 use crate::file::NodeFile;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::load::load_node;
-use crate::load::{load_node_file, NodeInstantiationResult, NodeLoadResult};
+use crate::load::{NodeInstantiationResult, NodeLoadResult, load_node_file};
 use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::registry::NodeComponentRegistry;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-use crate::save::{save_node_with_root_policy, RootCountPolicy};
+use crate::save::{RootCountPolicy, save_node_with_root_policy};
 
 /// Convenience: save entities to a NodeFile, pulling registry from world resources.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

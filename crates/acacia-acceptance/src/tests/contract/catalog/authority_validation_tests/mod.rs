@@ -1,11 +1,11 @@
 use acacia_validation::{EvidenceDigest, OracleClass, OracleIndependence, RequirementCriticality};
 
 use super::{
+    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidenceAuthority, ScenarioEvidencePolicy,
+    ScenarioReviewStatus, TestAuthorityScenario,
     policy_tests::{
         catalog_entry, classification, evidence_id, exact_contract, observation_id, oracle_id,
     },
-    ScenarioCatalog, ScenarioCatalogEntry, ScenarioEvidenceAuthority, ScenarioEvidencePolicy,
-    ScenarioReviewStatus, TestAuthorityScenario,
 };
 use crate::evidence::{
     ExpectedValueAuthority, ObservationContract, ObservationExpectation, ObservationRequirement,
@@ -80,9 +80,11 @@ fn catalog_joins_oracle_independence_to_exact_expected_value_authority() {
         Vec::new(),
     )
     .unwrap();
-    assert!(ScenarioCatalog::new(vec![relational])
-        .unwrap_err()
-        .contains("independently-derived"));
+    assert!(
+        ScenarioCatalog::new(vec![relational])
+            .unwrap_err()
+            .contains("independently-derived")
+    );
 
     let mut automated_human = catalog_entry(
         "automated-human-001",
@@ -100,24 +102,28 @@ fn catalog_joins_oracle_independence_to_exact_expected_value_authority() {
         evidence_id("acceptance.automated-human"),
         oracle_id("oracle.automated-human"),
         vec![observation_id("scenario.result")],
-        ObservationSetContract::new(vec![ObservationContract::new(
-            observation_id("scenario.result"),
-            ObservationRequirement::Required,
-            ObservationUnit::Unitless,
-            ObservationExpectation::Exact(ObservationValue::Bool(true)),
-            ExpectedValueAuthority::human_judgment_artifact(
-                ScenarioArtifactId::parse("human-review").unwrap(),
-                EvidenceDigest::from_bytes(b"human review"),
-            ),
-        )
-        .unwrap()])
+        ObservationSetContract::new(vec![
+            ObservationContract::new(
+                observation_id("scenario.result"),
+                ObservationRequirement::Required,
+                ObservationUnit::Unitless,
+                ObservationExpectation::Exact(ObservationValue::Bool(true)),
+                ExpectedValueAuthority::human_judgment_artifact(
+                    ScenarioArtifactId::parse("human-review").unwrap(),
+                    EvidenceDigest::from_bytes(b"human review"),
+                ),
+            )
+            .unwrap(),
+        ])
         .unwrap(),
         Vec::new(),
     )
     .unwrap();
-    assert!(ScenarioCatalog::new(vec![automated_human])
-        .unwrap_err()
-        .contains("cannot use human-judgment"));
+    assert!(
+        ScenarioCatalog::new(vec![automated_human])
+            .unwrap_err()
+            .contains("cannot use human-judgment")
+    );
 
     let external_label_with_literal = catalog_entry(
         "external-literal-001",
@@ -131,9 +137,11 @@ fn catalog_joins_oracle_independence_to_exact_expected_value_authority() {
             OracleIndependence::ExternalAuthority,
         ),
     );
-    assert!(ScenarioCatalog::new(vec![external_label_with_literal])
-        .unwrap_err()
-        .contains("external-authority"));
+    assert!(
+        ScenarioCatalog::new(vec![external_label_with_literal])
+            .unwrap_err()
+            .contains("external-authority")
+    );
 }
 
 #[test]
@@ -192,14 +200,16 @@ fn execution_authority_is_sealed_to_one_catalog_entry_and_execution_identity() {
 
     let mut substituted = metadata;
     substituted.clock = crate::ClockControl::Wall;
-    assert!(evidence_authority(
-        &catalog.entries()[0],
-        execution_id,
-        &substituted,
-        &reviewed_corpus_digest(),
-    )
-    .unwrap_err()
-    .contains("differs from its closed catalog entry"));
+    assert!(
+        evidence_authority(
+            &catalog.entries()[0],
+            execution_id,
+            &substituted,
+            &reviewed_corpus_digest(),
+        )
+        .unwrap_err()
+        .contains("differs from its closed catalog entry")
+    );
 }
 
 #[test]
@@ -220,11 +230,9 @@ fn execution_authority_rejects_foreign_and_unlisted_execution_identities() {
     );
 
     let mut outline = metadata;
-    outline.cases =
-        vec![
-            ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("reviewed-row").unwrap(), 1)
-                .unwrap(),
-        ];
+    outline.cases = vec![
+        ScenarioCaseMetadata::reviewed(ScenarioCaseId::parse("reviewed-row").unwrap(), 1).unwrap(),
+    ];
     let unlisted = ScenarioExecutionId::outline(
         outline.scenario_id.clone(),
         ScenarioCaseId::parse("unlisted-row").unwrap(),

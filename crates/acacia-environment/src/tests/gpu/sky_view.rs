@@ -14,11 +14,11 @@ use acacia_render3d::EnvironmentPasses;
 use glam::{Quat, Vec3};
 
 use super::{execute, read_table, reference, render, worst_error};
-use crate::atmosphere_luts::{
-    prepare_sky_view, AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE, SKY_VIEW_LUT,
-    SKY_VIEW_SIZE,
-};
 use crate::Atmosphere;
+use crate::atmosphere_luts::{
+    AtmosphereLuts, GpuSkyLight, GpuSkyView, MULTISCATTERING_SIZE, SKY_VIEW_LUT, SKY_VIEW_SIZE,
+    prepare_sky_view,
+};
 
 /// The columns and rows compared: the longitudes on both sides of the wrap
 /// and around the sun, and the zenith angles from the zenith to the nadir,

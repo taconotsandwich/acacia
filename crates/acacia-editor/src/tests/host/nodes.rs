@@ -15,12 +15,13 @@ fn host_routes_world_node_rename_by_node_id() {
     );
 
     assert!(response.is_success());
-    assert!(host
-        .session
-        .snapshot()
-        .nodes
-        .iter()
-        .any(|node| node.id == root_id && node.name == "Player"));
+    assert!(
+        host.session
+            .snapshot()
+            .nodes
+            .iter()
+            .any(|node| node.id == root_id && node.name == "Player")
+    );
 }
 
 #[test]

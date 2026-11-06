@@ -4,8 +4,8 @@ use acacia_test_runner::TestRunner;
 use std::{
     io::{self, Read},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
 };
 

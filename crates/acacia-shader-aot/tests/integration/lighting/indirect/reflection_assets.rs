@@ -1,13 +1,13 @@
 use crate::lighting::direct::scene::LitScene;
-use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
+use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::{api, GpuDevice};
+use acacia_gpu::{GpuDevice, api};
 use acacia_light3d::{
-    EnvironmentLighting, IblPrefilteredEnv, ReflectionProbe, ReflectionProbeData,
-    PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
+    EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
+    ReflectionProbe, ReflectionProbeData,
 };
-use acacia_loader::binary_catalog::{generate_catalog, BinaryCatalog};
+use acacia_loader::binary_catalog::{BinaryCatalog, generate_catalog};
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::provider::PackedMemoryProvider;
 use acacia_loader::{AssetServer, Handle};

@@ -7,12 +7,16 @@ fn the_selected_packages_merge_into_one_manifest() {
     let manifest = ui_authoring_manifest().expect("the selected fragments merge");
 
     // The engine's own surface is always there, whatever the selection.
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Element, "div")
-        .is_some());
-    assert!(manifest
-        .entry(UiAuthoringEntryKind::Property, "color")
-        .is_some());
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Element, "div")
+            .is_some()
+    );
+    assert!(
+        manifest
+            .entry(UiAuthoringEntryKind::Property, "color")
+            .is_some()
+    );
     for fragment in selected_ui_authoring_fragments() {
         assert!(
             manifest.package(fragment.owner()).is_some(),

@@ -3,11 +3,11 @@
 //! With the `physics-3d` feature it also generates the chunk colliders.
 
 use acacia_app::{App, Plugin};
+use acacia_ecs::Phase;
 #[cfg(feature = "physics-3d")]
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(feature = "physics-3d")]
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
@@ -15,10 +15,10 @@ use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 
 #[cfg(feature = "physics-3d")]
 use super::collision::{
-    generate_tilemap3d_colliders_system, ChunkColliderChild, ChunkColliderState,
-    GENERATE_TILEMAP3D_COLLIDERS_SET,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET,
+    generate_tilemap3d_colliders_system,
 };
-use super::hydration::{hydrate_tilemap3d_cells_system, Tilemap3DHydrationState};
+use super::hydration::{Tilemap3DHydrationState, hydrate_tilemap3d_cells_system};
 use super::serde::register_tilemap3d_descriptor;
 use super::tile_data::TileData3DLoader;
 use super::tilemap::Tilemap3D;

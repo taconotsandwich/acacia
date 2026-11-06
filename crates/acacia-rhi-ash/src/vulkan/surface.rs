@@ -8,10 +8,10 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    device::{lock, VulkanDevice},
+    device::{VulkanDevice, lock},
     error::{resource_error, surface_error},
     resources::NativeTexture,
-    surface_config::{configuration_plan, validate_configuration, SurfaceDetails},
+    surface_config::{SurfaceDetails, configuration_plan, validate_configuration},
     surface_mappings::{acquired_image, translate_capabilities},
     surface_types::{
         ConfiguredSurface, FrameSubmissionState, FrameSynchronization, NativeSurface,

@@ -261,7 +261,12 @@ pub(super) fn ordinary_and_forward(gpu: &GpuDevice) {
     let mixed = pixels(gpu, &shaders, State::Back, Kind::MixedEye, true, case);
     assert!(energy(&sclera) > energy(&mixed) + 200);
     assert!(energy(&mixed) > energy(&iris) + 200);
-    eprintln!("thin forward21frames:positive raw path/scaled output,5 ordinary controls,Eye sclera/mixed/iris={}/{}/{}", energy(&sclera), energy(&mixed), energy(&iris));
+    eprintln!(
+        "thin forward21frames:positive raw path/scaled output,5 ordinary controls,Eye sclera/mixed/iris={}/{}/{}",
+        energy(&sclera),
+        energy(&mixed),
+        energy(&iris)
+    );
 }
 
 pub(super) fn shadows(gpu: &GpuDevice) {

@@ -9,7 +9,7 @@ use acacia_render::{FrameRenderViews, FrameTarget};
 use glam::{Quat, Vec3};
 
 use super::probe::Frame;
-use super::scene::{configs, shader_library, Config, LitScene};
+use super::scene::{Config, LitScene, configs, shader_library};
 
 fn check_filter(config: Config, clear: &Frame, shadowed: &Frame) {
     assert_eq!(
@@ -64,7 +64,10 @@ fn check_recovery(config: Config, clear: &Frame, recovered: &Frame, stage: &str)
             "{config}: {stage}: actual sun/local foreground required: {actual:?}"
         );
         assert!(
-            (actual - expected).abs().cmple(Vec3::splat(0.01) + expected.abs() * 0.01).all(),
+            (actual - expected)
+                .abs()
+                .cmple(Vec3::splat(0.01) + expected.abs() * 0.01)
+                .all(),
             "{config}: {stage}: disabling cloud shadows restores the same fixed field: {actual:?} vs {expected:?}"
         );
     }
@@ -256,10 +259,12 @@ fn qualify(gpu: &GpuDevice) {
             .render_result()
             .expect("restoring the shared shader owner recovers the frame");
 
-        assert!(scene
-            .world_mut()
-            .resource_mut::<acacia_render::RenderPipeline>()
-            .set_feature_enabled("acacia::sky", false));
+        assert!(
+            scene
+                .world_mut()
+                .resource_mut::<acacia_render::RenderPipeline>()
+                .set_feature_enabled("acacia::sky", false)
+        );
         assert!(
             !acacia_render::frame_schedules_feature(scene.world_mut(), "acacia::sky"),
             "disabled-producer control must have no other scheduled sky pipeline"
@@ -276,18 +281,26 @@ fn qualify(gpu: &GpuDevice) {
         ] {
             let actual = no_producer.pixel(x, y) / no_producer.pre_exposure;
             let expected = clear.pixel(x, y) / clear.pre_exposure;
-            assert!((actual - expected).abs()
-                .cmple(Vec3::splat(0.01) + expected.abs() * 0.01).all(),
-                "{config}: disabled producer cannot reuse old shadow metadata: {actual:?} vs {expected:?}");
+            assert!(
+                (actual - expected)
+                    .abs()
+                    .cmple(Vec3::splat(0.01) + expected.abs() * 0.01)
+                    .all(),
+                "{config}: disabled producer cannot reuse old shadow metadata: {actual:?} vs {expected:?}"
+            );
         }
-        assert!(scene
-            .world_mut()
-            .resource_mut::<acacia_render::RenderPipeline>()
-            .set_feature_enabled("acacia::sky", true));
+        assert!(
+            scene
+                .world_mut()
+                .resource_mut::<acacia_render::RenderPipeline>()
+                .set_feature_enabled("acacia::sky", true)
+        );
 
-        assert!(scene
-            .world_mut()
-            .set_component_enabled::<DirectionalLight3D>(sun, false));
+        assert!(
+            scene
+                .world_mut()
+                .set_component_enabled::<DirectionalLight3D>(sun, false)
+        );
         let no_sun = scene.render();
         scene
             .world_mut()

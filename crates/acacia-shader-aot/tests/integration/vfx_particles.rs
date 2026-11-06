@@ -14,7 +14,7 @@ use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{build_shader_library, ShaderBackend};
+use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_vfx::{
     ColorModifier, CpuParticleSystem3D, Curve, DragModifier, EmitParams3D, EmitterShapeDesc,
     EmitterState, GpuParticleSystem3D, Gradient, GravityModifier, ModifierDesc, Particle3D,

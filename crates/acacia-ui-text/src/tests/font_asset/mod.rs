@@ -51,9 +51,11 @@ fn typed_fonts_select_their_real_faces_within_one_family() {
             assert_eq!(face.weight.0, font.weight);
             assert_eq!(FontStyle::of_face(face.style), font.style);
             assert_eq!(face.stretch, font.stretch);
-            assert!(!glyph
-                .cache_key_flags
-                .contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC));
+            assert!(
+                !glyph
+                    .cache_key_flags
+                    .contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC)
+            );
             selected = Some(face.id);
         }
         selected_faces.push(selected.unwrap());

@@ -1,4 +1,4 @@
-use acacia_process_supervisor::{display_output, BoundedPipeCapture};
+use acacia_process_supervisor::{BoundedPipeCapture, display_output};
 use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -6,21 +6,21 @@ use std::{
 };
 
 use super::{
-    inventory::validate_tree,
-    wasm_bindgen_host::{prepare_wasm_bindgen, PreparedWasmBindgen},
-    worker_host::{prepare_worker_host, PreparedWorkerHost},
     PlatformBuildArtifact, PlatformBuildCase, RESULT_FILE, RESULT_LIMIT, WORKER_RESULT_ENV,
     WORKER_ROOT_ENV,
+    inventory::validate_tree,
+    wasm_bindgen_host::{PreparedWasmBindgen, prepare_wasm_bindgen},
+    worker_host::{PreparedWorkerHost, prepare_worker_host},
 };
 use crate::{
     executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
     scenario::{
+        ScenarioScope,
         adapters::PlatformBuildAdapter,
         process_observation::{
             drain_worker_processes, path_entry_exists, read_bounded_regular_file,
             wait_for_worker_exit,
         },
-        ScenarioScope,
     },
 };
 

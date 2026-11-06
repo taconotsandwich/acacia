@@ -5,9 +5,9 @@
 //! interprets a value; the inspector and the cascade do that from the same
 //! tree.
 
-use acacia_ui_compiler::{authored_element_role, UiAuthoredElementRole, UiSourceDocument};
+use acacia_ui_compiler::{UiAuthoredElementRole, UiSourceDocument, authored_element_role};
 
-use super::{element_children, local_id, UiDocumentOutlineRow};
+use super::{UiDocumentOutlineRow, element_children, local_id};
 
 /// Every authored element under the document body, depth-first.
 pub fn outline_rows(source: &UiSourceDocument) -> Vec<UiDocumentOutlineRow> {

@@ -66,11 +66,13 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     let animator = world.get_component::<Animator3D>(entity).unwrap();
     assert_eq!(animator.graph_instance.graph_id(), new_id);
     assert!(animator.graph_instance.state.is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .previous_entity_global
-        .is_none());
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .previous_entity_global
+            .is_none()
+    );
     assert_eq!(Arc::strong_count(&old_graph), 1);
 
     let mut out = [0u8; 16];
@@ -110,11 +112,13 @@ fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
     let animator = world.get_component::<Animator3D>(entity).unwrap();
     assert_eq!(animator.graph_instance.graph_id(), graph_id);
     assert!(animator.graph_instance.state.is_empty());
-    assert!(animator
-        .graph_instance
-        .runtime
-        .previous_entity_global
-        .is_none());
+    assert!(
+        animator
+            .graph_instance
+            .runtime
+            .previous_entity_global
+            .is_none()
+    );
     assert_eq!(Arc::strong_count(&graph), 1);
 }
 

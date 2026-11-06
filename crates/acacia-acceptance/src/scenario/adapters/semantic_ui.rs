@@ -13,7 +13,7 @@ use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
     ScenarioAdapterResources,
 };
-use crate::{scenario::ScenarioScope, ClockControl, RandomnessControl, ScenarioAdapter};
+use crate::{ClockControl, RandomnessControl, ScenarioAdapter, scenario::ScenarioScope};
 
 const RESOURCE_NAME: &str = "semantic-ui";
 

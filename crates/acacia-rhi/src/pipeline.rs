@@ -111,11 +111,7 @@ impl VertexFormat {
     pub const fn alignment(self) -> u64 {
         // `Ord::min` is not const-stable, so compare directly.
         let size = self.size();
-        if size < 4 {
-            size
-        } else {
-            4
-        }
+        if size < 4 { size } else { 4 }
     }
 }
 

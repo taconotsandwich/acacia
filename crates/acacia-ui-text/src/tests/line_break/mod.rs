@@ -1,4 +1,4 @@
-use unicode_linebreak::{linebreaks, BreakOpportunity};
+use unicode_linebreak::{BreakOpportunity, linebreaks};
 
 use super::*;
 use crate::prepared_text::PreparedTextBuilder;

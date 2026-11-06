@@ -3,9 +3,8 @@ use acacia_loader::handle::{Handle, HandleState, UntypedHandle};
 use acacia_loader::{Bytes, Text};
 
 use crate::assets::{
-    add_asset_ref, alloc_asset_handle, asset_handles, binary_asset, binary_asset_len,
+    AssetOpError, add_asset_ref, alloc_asset_handle, asset_handles, binary_asset, binary_asset_len,
     handle_error_message, handle_progress, handle_state, release_asset_handle, text_asset,
-    AssetOpError,
 };
 
 fn loaded_text_handle(text: &str) -> u64 {

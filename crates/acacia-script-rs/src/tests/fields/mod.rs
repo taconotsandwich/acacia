@@ -9,7 +9,7 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 
 use super::*;
-use acacia_scripting_core::field_tlv::{encode_value_table, AuthoredValue};
+use acacia_scripting_core::field_tlv::{AuthoredValue, encode_value_table};
 
 /// Author fields as TOML and encode them to the TLV payload the runtime stages.
 fn tlv(toml_text: &str) -> Vec<u8> {

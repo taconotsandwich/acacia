@@ -352,10 +352,12 @@ fn window_document_in_the_same_frame(backend: Backend) {
         2,
         "a window opened by an action reaches its dock panel"
     );
-    assert!(declarations
-        .windows
-        .iter()
-        .all(|view| view.declaration_id == PALETTE && view.error.is_none()));
+    assert!(
+        declarations
+            .windows
+            .iter()
+            .all(|view| view.declaration_id == PALETTE && view.error.is_none())
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

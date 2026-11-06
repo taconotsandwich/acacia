@@ -16,13 +16,13 @@ use super::{
     inventory::{capture_tree, paths, read_bounded_artifact_file},
     local_registry::{LocalRegistry, PackageRealization},
     package_cache_oracle::{
-        inspect_cache_repositories, require_cache_repositories, reviewed_cache_repositories,
-        CacheRepositoryProjection,
+        CacheRepositoryProjection, inspect_cache_repositories, require_cache_repositories,
+        reviewed_cache_repositories,
     },
     package_checkout_oracle::inspect_exact_checkout_files,
     package_component_worker::run_component_diamond_worker,
-    package_oracle::{render_reviewed_lock, ReviewedLockEntry},
-    package_workspace::{capture_publication_state, with_registry_workspace, PublicationState},
+    package_oracle::{ReviewedLockEntry, render_reviewed_lock},
+    package_workspace::{PublicationState, capture_publication_state, with_registry_workspace},
 };
 pub(super) use crate::scenario::reviewed_cli::ResolvedProjection;
 

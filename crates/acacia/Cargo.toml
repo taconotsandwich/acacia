@@ -1,7 +1,7 @@
 [package]
 name = "acacia"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [package.metadata.cargo-machete]
@@ -19,8 +19,8 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # a codec on this edge unions it back in for every facade game and defeats that.
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
-glam = { version = "=0.33.7", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
-uuid = { version = "=1.28.0", default-features = false, features = ["v5", "serde"] }
+glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
 # Optional tier: one crate per `dep:` the catalog's facade projections activate.
 # The [features] lattice gates each behind its engine package id.

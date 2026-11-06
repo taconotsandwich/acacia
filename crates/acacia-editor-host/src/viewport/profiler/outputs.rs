@@ -3,7 +3,7 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::TextureHandle;
 use acacia_render::RenderOutputPreparers;
-use acacia_render2d::{camera_selection::render2d_view, SpritePreparedFrame};
+use acacia_render2d::{SpritePreparedFrame, camera_selection::render2d_view};
 
 use crate::viewport_contract::ViewportDebugStats;
 

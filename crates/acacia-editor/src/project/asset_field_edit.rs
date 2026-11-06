@@ -5,14 +5,14 @@ use acacia_core::AssetId;
 use acacia_import::ProjectImportService;
 
 use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
-use crate::material_fields::{material_fields, MaterialFieldDescriptor};
-use crate::state::{parse_component_field_value, EditorState};
+use crate::material_fields::{MaterialFieldDescriptor, material_fields};
+use crate::state::{EditorState, parse_component_field_value};
 
 use super::paths::write_project_file_atomically;
 use super::toml_edit_value::toml_value_to_item;
 use super::{
-    asset_entries_from_store, committed_generation, import_project_file, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, committed_generation, import_project_file,
 };
 
 /// Read just the `type` header from a `.acaciadata` source file, or `None` if it

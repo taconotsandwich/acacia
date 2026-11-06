@@ -27,7 +27,7 @@ impl EditorSession {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
                     "Selection.Set accepts either 'node' or 'nodes', not both.",
-                )
+                );
             }
             (Some(EditorHostValue::String(node)), None) if !node.is_empty() => {
                 vec![node.clone()]
@@ -36,7 +36,7 @@ impl EditorSession {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
                     "Selection.Set 'node' must be a non-empty string.",
-                )
+                );
             }
             (None, Some(EditorHostValue::List(nodes))) => {
                 let Some(nodes) = nodes
@@ -55,7 +55,7 @@ impl EditorSession {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
                     "Selection.Set 'nodes' must be a list of non-empty strings.",
-                )
+                );
             }
             (None, None) => Vec::new(),
         };

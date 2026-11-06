@@ -432,7 +432,7 @@ fn parse_color_config(bits: &mut BitReader<'_>, profile: u8) -> ParseResult<Colo
             _ => {
                 return Err(ParseError::UnsupportedSequence(format!(
                     "unknown AV1 sequence profile {profile}"
-                )))
+                )));
             }
         };
         let chroma_sample_position = if subsampling_x && subsampling_y {

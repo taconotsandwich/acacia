@@ -38,19 +38,19 @@ pub use collider_sync::{cloth_collider_sync_system, resolve_capsule, resolve_sph
 #[cfg(feature = "runtime")]
 pub use constraint::{generate_bend_constraints, generate_stretch_constraints};
 #[cfg(feature = "runtime")]
-pub use generate::{apply_pinning, clear_generated_geometry, vertex_inv_mass, ClothGeometry};
+pub use generate::{ClothGeometry, apply_pinning, clear_generated_geometry, vertex_inv_mass};
 #[cfg(feature = "runtime-render")]
 pub use mesh_output::{
-    cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
-    ClothMeshOutput,
+    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system,
+    cloth_mesh_output_upload_system,
 };
 #[cfg(feature = "runtime-render")]
-pub use mesh_source::{cloth_geometry_system, resolve_cloth_geometry, ClothGeometryCache};
+pub use mesh_source::{ClothGeometryCache, cloth_geometry_system, resolve_cloth_geometry};
 #[cfg(feature = "runtime")]
 pub use node_descriptor::register_cloth_descriptor;
 #[cfg(feature = "runtime-render")]
 pub use plugin::ClothPlugin;
 #[cfg(feature = "runtime")]
-pub use simulation_plugin::{cloth_fixed_update_system, ClothSimulationPlugin};
+pub use simulation_plugin::{ClothSimulationPlugin, cloth_fixed_update_system};
 #[cfg(feature = "runtime")]
 pub use solver::simulate;

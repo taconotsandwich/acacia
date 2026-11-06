@@ -86,11 +86,10 @@ fn extra_cache_projection_is_rejected() {
     extra.name = "extra".to_owned();
     extra.directory = "extra-89abcdef".to_owned();
 
-    assert!(require_cache_repositories(
-        &[reviewed.clone(), extra],
-        std::slice::from_ref(&reviewed),
-    )
-    .is_err());
+    assert!(
+        require_cache_repositories(&[reviewed.clone(), extra], std::slice::from_ref(&reviewed),)
+            .is_err()
+    );
 }
 
 #[test]

@@ -40,7 +40,7 @@ impl HapticLog {
 
 /// # Safety
 /// `out_ptr` points to `capacity` writable bytes or is null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capacity: i32) -> i32 {
     read_resource::<HapticLog, _>(|log| {
         let text = serde_json::to_string(&*log.0.lock().expect("haptics log lock"))

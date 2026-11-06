@@ -41,14 +41,16 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
         "assets/scripts/csharp/Fake.cs",
     )]);
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry::managed(
-            "Game.RealBehavior".to_string(),
-            "RealBehavior".to_string(),
-            1,
-            0,
-            crate::state::ScriptDimension::General,
-        )
-        .unwrap()],
+        vec![
+            ScriptBehaviorEntry::managed(
+                "Game.RealBehavior".to_string(),
+                "RealBehavior".to_string(),
+                1,
+                0,
+                crate::state::ScriptDimension::General,
+            )
+            .unwrap(),
+        ],
         None,
     );
     let mut descriptor = acacia_api_desc::component_descriptor!(
@@ -206,14 +208,16 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
     state.set_nodes(vec![node("node-1", "Player", None, 0)]);
     state.select_node("node-1");
     state.set_script_behavior_manifest(
-        vec![ScriptBehaviorEntry::managed(
-            "Game.RealBehavior".to_string(),
-            "RealBehavior".to_string(),
-            1,
-            0,
-            crate::state::ScriptDimension::General,
-        )
-        .unwrap()],
+        vec![
+            ScriptBehaviorEntry::managed(
+                "Game.RealBehavior".to_string(),
+                "RealBehavior".to_string(),
+                1,
+                0,
+                crate::state::ScriptDimension::General,
+            )
+            .unwrap(),
+        ],
         None,
     );
     let snapshot = state.snapshot();

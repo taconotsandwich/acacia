@@ -10,9 +10,9 @@ use acacia_rhi::{
 };
 use ash::vk;
 
-use super::{lock, VulkanDevice};
+use super::{VulkanDevice, lock};
 use crate::vulkan::{live_device::live_adapter, staging::StagingBuffer};
-use driver::{state, Fault};
+use driver::{Fault, state};
 
 fn descriptor(size: u64) -> BufferDescriptor {
     BufferDescriptor {

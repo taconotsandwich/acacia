@@ -9,7 +9,7 @@ use acacia_node::NodeFile;
 use super::game_view::Parity;
 use super::one_render_at_a_time;
 use super::player_parity::{
-    assert_same_frame, source_path, stage_project_with, ImportedAsset, WIDTH,
+    ImportedAsset, WIDTH, assert_same_frame, source_path, stage_project_with,
 };
 
 /// The packages a 3D world with water renders with, in a window as the Game

@@ -1,5 +1,5 @@
 use super::entries::{PendingManagedScriptEntry, PendingScriptRecordKey};
-use super::{script_type_id_from_name, ManagedScriptAttachReport};
+use super::{ManagedScriptAttachReport, script_type_id_from_name};
 
 pub(super) const MANAGED_PLAY_RESPONSE_RECORD_SIZE: usize = 32;
 

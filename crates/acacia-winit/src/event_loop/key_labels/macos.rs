@@ -31,7 +31,7 @@ const NO_DEAD_KEYS: u32 = 1;
 const DELIVER_IMMEDIATELY: isize = 4;
 
 #[link(name = "Carbon", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     static kTISPropertyUnicodeKeyLayoutData: CFTypeRef;
     static kTISNotifySelectedKeyboardInputSourceChanged: CFTypeRef;
     fn TISCopyCurrentKeyboardLayoutInputSource() -> InputSourceRef;
@@ -54,7 +54,7 @@ extern "C" {
 type NotificationCallback = extern "C" fn(CFTypeRef, *mut c_void, CFTypeRef, CFTypeRef, CFTypeRef);
 
 #[link(name = "CoreFoundation", kind = "framework")]
-extern "C" {
+unsafe extern "C" {
     fn CFRelease(object: CFTypeRef);
     fn CFDataGetBytePtr(data: CFTypeRef) -> *const u8;
     fn CFNotificationCenterGetDistributedCenter() -> CFTypeRef;

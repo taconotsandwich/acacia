@@ -8,8 +8,8 @@ use acacia_asset::hash_bytes;
 
 use super::super::{ActionCacheError, ActionCacheTransport, HttpActionCacheTransport};
 use super::{
-    accept_before, descriptor_bytes, empty_manifest, fixture_record, read_request, write_response,
-    ResponseSpec,
+    ResponseSpec, accept_before, descriptor_bytes, empty_manifest, fixture_record, read_request,
+    write_response,
 };
 
 #[test]

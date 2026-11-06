@@ -137,14 +137,14 @@ pub(super) fn package_cache_root(project_root: &Path) -> Result<PathBuf, String>
             return Err(format!(
                 "package refresh cache {} is not a regular directory",
                 cache_root.display()
-            ))
+            ));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => {
             return Err(format!(
                 "failed to inspect package refresh cache {}: {error}",
                 cache_root.display()
-            ))
+            ));
         }
     }
     Ok(cache_root)
@@ -164,7 +164,7 @@ pub(super) fn ensure_package_cache_root(project_root: &Path) -> Result<PathBuf, 
             return Err(format!(
                 "failed to create package refresh cache {}: {error}",
                 cache_root.display()
-            ))
+            ));
         }
     }
     sync_directory(project_root)?;
@@ -262,7 +262,7 @@ pub(super) fn clear_pre_wal_failure(
                     "package refresh journal may be visible at {}",
                     journal_root.display()
                 ),
-            )
+            );
         }
         Ok(false) => {}
         Err(error) => {
@@ -270,7 +270,7 @@ pub(super) fn clear_pre_wal_failure(
                 write_fence,
                 &cause,
                 format!("cannot prove package refresh journal is absent: {error}"),
-            )
+            );
         }
     }
     match entry_exists(staging_root) {
@@ -292,7 +292,7 @@ pub(super) fn clear_pre_wal_failure(
                 write_fence,
                 &cause,
                 format!("cannot inspect unpublished package refresh staging: {error}"),
-            )
+            );
         }
     }
     match write_fence.clear() {

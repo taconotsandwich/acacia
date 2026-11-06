@@ -1,10 +1,10 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::{Vec2, Vec3};
 use tracing::{Event, Subscriber};
-use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::Layer;
+use tracing_subscriber::layer::{Context, SubscriberExt};
 
 use super::*;
 
@@ -136,9 +136,11 @@ fn every_slot_packs_for_the_shading() {
     assert_eq!(gpu[2].scatter, [0.004, 0.002, 0.001, radius]);
     assert_eq!(gpu[2].transmission, [0.9, 0.3, 0.2, 1.33]);
     assert_eq!(gpu[2].thickness, [0.001, 0.01, 0.0, 0.0]);
-    assert!(gpu[3..]
-        .iter()
-        .all(|slot| *slot == GpuDiffusionProfile::default()));
+    assert!(
+        gpu[3..]
+            .iter()
+            .all(|slot| *slot == GpuDiffusionProfile::default())
+    );
 }
 
 #[test]

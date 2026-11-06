@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) fn parse_track_list(input: &mut Parser<'_, '_>) -> Result<Vec<TrackComponent>, ()> {
+pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());
     }
@@ -14,8 +14,8 @@ pub(crate) fn parse_track_list(input: &mut Parser<'_, '_>) -> Result<Vec<TrackCo
             .is_ok()
         {
             input
-                .parse_nested_block(|inner| -> Result<_, ParseError<'_, ()>> {
-                    read_repeat(inner).map_err(|_| inner.new_custom_error(()))
+                .parse_nested_block(|inner| -> Result<_, ParseError<()>> {
+                    read_repeat(inner).map_err(|_| ParseError::custom(()))
                 })
                 .map_err(|_| ())?
         } else {
@@ -29,7 +29,7 @@ pub(crate) fn parse_track_list(input: &mut Parser<'_, '_>) -> Result<Vec<TrackCo
     Ok(tracks)
 }
 
-pub(crate) fn parse_auto_track_list(input: &mut Parser<'_, '_>) -> Result<Vec<TrackSize>, ()> {
+pub(crate) fn parse_auto_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackSize>, ()> {
     let mut tracks = Vec::new();
     while !input.is_exhausted() {
         if tracks.len() >= MAX_GRID_TRACKS {
@@ -43,7 +43,7 @@ pub(crate) fn parse_auto_track_list(input: &mut Parser<'_, '_>) -> Result<Vec<Tr
     Ok(tracks)
 }
 
-fn read_repeat(input: &mut Parser<'_, '_>) -> Result<TrackComponent, ()> {
+fn read_repeat(input: &mut Parser<'_>) -> Result<TrackComponent, ()> {
     let count = if let Ok(value) = input.try_parse(|i| i.expect_integer()) {
         TrackRepeat::Count(
             u16::try_from(value)
@@ -66,21 +66,20 @@ fn read_repeat(input: &mut Parser<'_, '_>) -> Result<TrackComponent, ()> {
     Ok(TrackComponent::Repeat { count, tracks })
 }
 
-fn read_track(input: &mut Parser<'_, '_>) -> Result<TrackSize, ()> {
+fn read_track(input: &mut Parser<'_>) -> Result<TrackSize, ()> {
     if let Ok(name) = input.try_parse(|i| i.expect_function().cloned()) {
         return input
-            .parse_nested_block(|inner| -> Result<_, ParseError<'_, ()>> {
+            .parse_nested_block(|inner| -> Result<_, ParseError<()>> {
                 let value = if name.eq_ignore_ascii_case("minmax") {
-                    let min = read_breadth(inner).map_err(|_| inner.new_custom_error(()))?;
+                    let min = read_breadth(inner).map_err(|_| ParseError::custom(()))?;
                     inner.expect_comma()?;
-                    let max = read_breadth(inner).map_err(|_| inner.new_custom_error(()))?;
-                    TrackSize::minmax(min, max).ok_or_else(|| inner.new_custom_error(()))?
+                    let max = read_breadth(inner).map_err(|_| ParseError::custom(()))?;
+                    TrackSize::minmax(min, max).ok_or_else(|| ParseError::custom(()))?
                 } else if name.eq_ignore_ascii_case("fit-content") {
-                    let limit =
-                        nonnegative_length(inner).map_err(|_| inner.new_custom_error(()))?;
+                    let limit = nonnegative_length(inner).map_err(|_| ParseError::custom(()))?;
                     TrackSize::single(TrackBreadth::FitContent(limit))
                 } else {
-                    return Err(inner.new_custom_error(()));
+                    return Err(ParseError::custom(()));
                 };
                 inner.expect_exhausted()?;
                 Ok(value)
@@ -90,7 +89,7 @@ fn read_track(input: &mut Parser<'_, '_>) -> Result<TrackSize, ()> {
     Ok(TrackSize::single(read_breadth(input)?))
 }
 
-fn read_breadth(input: &mut Parser<'_, '_>) -> Result<TrackBreadth, ()> {
+fn read_breadth(input: &mut Parser<'_>) -> Result<TrackBreadth, ()> {
     if let Ok(value) = input.try_parse(|i| i.expect_ident().cloned()) {
         return if value.eq_ignore_ascii_case("auto") {
             Ok(TrackBreadth::Auto)
@@ -120,7 +119,7 @@ fn read_breadth(input: &mut Parser<'_, '_>) -> Result<TrackBreadth, ()> {
     })
 }
 
-fn nonnegative_length(input: &mut Parser<'_, '_>) -> Result<LengthPercentage, ()> {
+fn nonnegative_length(input: &mut Parser<'_>) -> Result<LengthPercentage, ()> {
     let result = parse_length_percentage(input)?;
     let (LengthPercentage::Px(value) | LengthPercentage::Percent(value)) = result;
     if !value.is_finite() || value < 0.0 {

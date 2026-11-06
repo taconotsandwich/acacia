@@ -13,10 +13,10 @@ use super::paths::{
     source_path_from_registry_path,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
-use super::timeline::{set_project_timeline_field_journaled, TimelineFieldEdit};
+use super::timeline::{TimelineFieldEdit, set_project_timeline_field_journaled};
 use super::{
-    begin_journaled_asset_write, load_data_asset_manifest, AssetFilesystemOperation,
-    EditorProjectError,
+    AssetFilesystemOperation, EditorProjectError, begin_journaled_asset_write,
+    load_data_asset_manifest,
 };
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.

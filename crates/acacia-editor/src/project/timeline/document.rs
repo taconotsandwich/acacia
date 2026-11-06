@@ -13,9 +13,9 @@ use super::super::paths::{
     write_project_file_atomically,
 };
 use super::super::{
-    asset_entries_from_store, begin_journaled_asset_write, committed_generation,
-    import_project_file, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError,
+    ProjectImportOptions, asset_entries_from_store, begin_journaled_asset_write,
+    committed_generation, import_project_file, resolve_asset_source_file,
 };
 
 pub(in crate::project) struct TimelineFieldEdit<'a> {

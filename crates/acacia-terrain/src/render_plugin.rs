@@ -32,7 +32,7 @@ use acacia_render::{RenderOutputPreparers, RenderPipeline};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::{
-    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system, TerrainGpuStorage,
+    TerrainGpuStorage, allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system,
 };
 use crate::layer_upload::upload_terrain_layer_textures_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};

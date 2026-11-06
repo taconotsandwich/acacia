@@ -1,9 +1,9 @@
 //! TweenSystem tick tests (see spec 7f §4.11, §10.1, §10.2, §10.4).
 
 use acacia_core::Entity;
+use acacia_ecs::Borrow;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_ecs::Borrow;
 use acacia_tween::completion::{CompletionTable, TweenCompleted};
 use acacia_tween::ease::EaseKind;
 use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};

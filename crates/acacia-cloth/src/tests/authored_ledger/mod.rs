@@ -21,9 +21,9 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 use serde::Serialize;
 
+use crate::ClothData;
 use crate::cloth_data::ClothSkinningCoefficient;
 use crate::node_descriptor::register_cloth_descriptor;
-use crate::ClothData;
 
 /// How an authored field reaches shipping behavior.
 ///
@@ -63,27 +63,102 @@ type Entry = (&'static str, Claim);
 
 /// Claims for the authored fields of the `Cloth` component.
 const CLOTH_CLAIMS: &[Entry] = &[
-    ("bend_constraints", Claim::Consumed("solver::simulate solves them each substep through constraint::solve_bend_constraints")),
-    ("bend_stiffness", Claim::Consumed("solver::simulate hands it to constraint::solve_bend_constraints as the correction share")),
-    ("coefficients", Claim::Consumed("generate::vertex_inv_mass pins from it and the contact stage reads it through collision::vertex_collision_radius")),
-    ("damping", Claim::Consumed("solver::simulate scales every particle's velocity by one minus it")),
-    ("external_acceleration", Claim::Consumed("solver::simulate adds it to the per-substep acceleration")),
-    ("friction", Claim::Consumed("solver::simulate carries it into ContactParams, which rubs that share off the tangential motion at a contact")),
-    ("gravity", Claim::Consumed("solver::simulate adds it to the per-substep acceleration when use_gravity is set")),
-    ("mesh", Claim::Consumed("mesh_source::cloth_geometry_system regenerates the particles and constraints whenever it names a mesh other than the generated one")),
-    ("particles", Claim::Consumed("solver::simulate integrates them; generate::apply_pinning fixes the pinned ones")),
-    ("self_collision_distance", Claim::Consumed("solver::simulate runs self_collision::solve_self_collisions at it, and skips the pass at zero")),
-    ("solver_frequency", Claim::Consumed("solver::simulate splits each tick into that many constraint substeps")),
-    ("stretch_constraints", Claim::Consumed("solver::simulate solves them each substep through constraint::solve_distance_constraints")),
-    ("stretch_stiffness", Claim::Consumed("solver::simulate hands it to constraint::solve_distance_constraints as the correction share")),
-    ("use_gravity", Claim::Consumed("solver::simulate applies gravity only when it is set")),
-    ("world_collision_distance", Claim::Consumed("solver::simulate carries it into ContactParams as the collider skin thickness")),
+    (
+        "bend_constraints",
+        Claim::Consumed(
+            "solver::simulate solves them each substep through constraint::solve_bend_constraints",
+        ),
+    ),
+    (
+        "bend_stiffness",
+        Claim::Consumed(
+            "solver::simulate hands it to constraint::solve_bend_constraints as the correction share",
+        ),
+    ),
+    (
+        "coefficients",
+        Claim::Consumed(
+            "generate::vertex_inv_mass pins from it and the contact stage reads it through collision::vertex_collision_radius",
+        ),
+    ),
+    (
+        "damping",
+        Claim::Consumed("solver::simulate scales every particle's velocity by one minus it"),
+    ),
+    (
+        "external_acceleration",
+        Claim::Consumed("solver::simulate adds it to the per-substep acceleration"),
+    ),
+    (
+        "friction",
+        Claim::Consumed(
+            "solver::simulate carries it into ContactParams, which rubs that share off the tangential motion at a contact",
+        ),
+    ),
+    (
+        "gravity",
+        Claim::Consumed(
+            "solver::simulate adds it to the per-substep acceleration when use_gravity is set",
+        ),
+    ),
+    (
+        "mesh",
+        Claim::Consumed(
+            "mesh_source::cloth_geometry_system regenerates the particles and constraints whenever it names a mesh other than the generated one",
+        ),
+    ),
+    (
+        "particles",
+        Claim::Consumed(
+            "solver::simulate integrates them; generate::apply_pinning fixes the pinned ones",
+        ),
+    ),
+    (
+        "self_collision_distance",
+        Claim::Consumed(
+            "solver::simulate runs self_collision::solve_self_collisions at it, and skips the pass at zero",
+        ),
+    ),
+    (
+        "solver_frequency",
+        Claim::Consumed("solver::simulate splits each tick into that many constraint substeps"),
+    ),
+    (
+        "stretch_constraints",
+        Claim::Consumed(
+            "solver::simulate solves them each substep through constraint::solve_distance_constraints",
+        ),
+    ),
+    (
+        "stretch_stiffness",
+        Claim::Consumed(
+            "solver::simulate hands it to constraint::solve_distance_constraints as the correction share",
+        ),
+    ),
+    (
+        "use_gravity",
+        Claim::Consumed("solver::simulate applies gravity only when it is set"),
+    ),
+    (
+        "world_collision_distance",
+        Claim::Consumed(
+            "solver::simulate carries it into ContactParams as the collider skin thickness",
+        ),
+    ),
 ];
 
 /// Claims for the authored fields of one entry of `Cloth::coefficients`.
 const COEFFICIENT_CLAIMS: &[Entry] = &[
-    ("collision_sphere_distance", Claim::Consumed("collision::vertex_collision_radius holds the vertex that much further off every body collider")),
-    ("max_distance", Claim::Consumed("generate::vertex_inv_mass pins a vertex whose max_distance is zero")),
+    (
+        "collision_sphere_distance",
+        Claim::Consumed(
+            "collision::vertex_collision_radius holds the vertex that much further off every body collider",
+        ),
+    ),
+    (
+        "max_distance",
+        Claim::Consumed("generate::vertex_inv_mass pins a vertex whose max_distance is zero"),
+    ),
 ];
 
 /// The authored surface that is not fully consumed today, as

@@ -14,7 +14,7 @@ use crate::registry::records::ScriptRecord;
 
 /// A no-callback record for `T` built from the crate's real production thunks.
 fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
-    use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS, EMPTY_FIELDS};
+    use crate::__private::{EMPTY_ACCESS, EMPTY_FIELDS, deserialize_thunk, make_record};
     make_record::<T>(
         name,
         deserialize_thunk::<T>,
@@ -271,9 +271,11 @@ fn invalid_layout_is_reported_and_registers_nothing() {
         "{err:?}"
     );
     // All-or-nothing: the slot stays empty and no column was registered.
-    assert!(registry
-        .get(ScriptTypeId::from_name("test_game::Corrupt"))
-        .unwrap()
-        .component_type_id()
-        .is_none());
+    assert!(
+        registry
+            .get(ScriptTypeId::from_name("test_game::Corrupt"))
+            .unwrap()
+            .component_type_id()
+            .is_none()
+    );
 }

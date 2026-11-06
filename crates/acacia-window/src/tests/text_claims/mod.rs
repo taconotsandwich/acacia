@@ -1,5 +1,5 @@
 use super::*;
-use crate::{WindowCommand, PRIMARY_WINDOW_ID};
+use crate::{PRIMARY_WINDOW_ID, WindowCommand};
 
 const CHAT: WindowCandidateArea = WindowCandidateArea {
     x: 8.0,

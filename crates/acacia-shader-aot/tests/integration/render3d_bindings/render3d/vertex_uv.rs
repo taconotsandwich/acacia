@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acacia_gpu::{
-    api::*, BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache,
-    SamplerCache, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache,
+    SamplerCache, TexturePool, TextureStore, api::*,
 };
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
-    SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer3D, SKINNED_DEFORMATION_READY,
+    SKINNED_DEFORMATION_READY, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
+    SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
 };
 
 pub(crate) fn qualify(gpu: &GpuDevice) {

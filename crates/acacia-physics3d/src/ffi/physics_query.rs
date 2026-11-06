@@ -161,27 +161,29 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 /// # Safety
 ///
 /// `out_gravity` must point to a valid, writable `FfiVec3`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -> StatusCode {
-    if out_gravity.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        world
-            .get_resource::<PhysicsConfig3D>()
-            .map(|config| config.gravity)
-    }) {
-        Some(Some(gravity)) => {
-            *out_gravity = gravity.into();
-            StatusCode::Ok
+    unsafe {
+        if out_gravity.is_null() {
+            return StatusCode::InvalidArgument;
         }
-        _ => StatusCode::InternalError,
+
+        match with_world(|world| {
+            world
+                .get_resource::<PhysicsConfig3D>()
+                .map(|config| config.gravity)
+        }) {
+            Some(Some(gravity)) => {
+                *out_gravity = gravity.into();
+                StatusCode::Ok
+            }
+            _ => StatusCode::InternalError,
+        }
     }
 }
 
 /// Set the current physics gravity vector.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
     let gravity = match vec3_from_ffi_checked(gravity, "gravity") {
         Ok(value) => value,

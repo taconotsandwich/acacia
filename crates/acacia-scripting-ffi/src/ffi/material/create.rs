@@ -1,14 +1,14 @@
 use acacia_material::{LitMaterial, MaterialStore, StylizedMaterial, UnlitMaterial};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::StatusCode;
 
 use super::helpers::material_id_from_halves;
 
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_unlit(
     id_lo: u64,
     id_hi: u64,
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_material_create_unlit(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_lit(
     id_lo: u64,
     id_hi: u64,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_material_create_lit(
 /// # Safety
 ///
 /// World pointer must be set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_material_create_stylized(
     id_lo: u64,
     id_hi: u64,

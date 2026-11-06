@@ -6,11 +6,11 @@ use std::{
 use acacia_runtime::{TestAppMode, TestAppOptions};
 use acacia_script_rs::NodeRef;
 use acacia_test::{
-    native, FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions,
-    TestPresentation, TestSessionRequest, TestSessionResponse,
+    FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions,
+    TestPresentation, TestSessionRequest, TestSessionResponse, native,
 };
 
-use crate::{evidence::Evidence, Host, TestSession};
+use crate::{Host, TestSession, evidence::Evidence};
 
 mod boot;
 mod tcp;

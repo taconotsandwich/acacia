@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use crate::{
-    resample::{convert_source_format_into, ResampleScratch, ResampleSpec},
     AudioError,
+    resample::{ResampleScratch, ResampleSpec, convert_source_format_into},
 };
 use glam::Vec3;
 
@@ -32,11 +32,9 @@ pub(super) struct Response {
 
 impl HrtfDataset {
     pub fn new(sample_rate: u32, measurements: Vec<HrtfMeasurement>) -> Result<Self, AudioError> {
-        let invalid = || {
-            AudioError::InvalidParameter {
+        let invalid = || AudioError::InvalidParameter {
             name: "HRTF dataset",
             reason: "requires 8–192 kHz, 1–4096 finite directions, and 1–2048 paired finite impulse samples",
-        }
         };
         if !(8_000..=192_000).contains(&sample_rate)
             || measurements.is_empty()

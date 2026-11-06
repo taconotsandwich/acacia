@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    validation::ResolvedBindGroup, BindGroupHandle, BindGroupLayoutHandle, BindingResource,
-    BindingType, BufferBinding, BufferBindingType, RhiError, RhiResult, StorageTextureAccess,
-    TextureViewHandle,
+    BindGroupHandle, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
+    BufferBindingType, RhiError, RhiResult, StorageTextureAccess, TextureViewHandle,
+    validation::ResolvedBindGroup,
 };
 
 use super::{

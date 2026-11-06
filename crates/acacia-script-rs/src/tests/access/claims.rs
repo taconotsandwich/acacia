@@ -12,8 +12,8 @@ use acacia_scripting_core::ScriptTypeId;
 
 use super::*;
 use crate::registry::records::{
-    AccessName, LayoutClaim, ScriptRecord, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ,
-    CLAIM_AXIS_RESOURCE_READ,
+    AccessName, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    LayoutClaim, ScriptRecord,
 };
 
 /// [`record_ev`] plus a layout-claim list (the derive emits claims the same
@@ -75,9 +75,11 @@ fn matching_layout_claims_resolve_cleanly() {
     let mut registry = registry_of(&records);
     let world = world_with(&mut registry);
     resolve_access(&world, &mut registry).expect("matching claims resolve");
-    assert!(resolved(&registry, "test_game::Alpha")
-        .component_writes()
-        .contains(&cid(&world, "Health")));
+    assert!(
+        resolved(&registry, "test_game::Alpha")
+            .component_writes()
+            .contains(&cid(&world, "Health"))
+    );
 }
 
 #[test]
@@ -106,15 +108,18 @@ fn a_component_layout_claim_mismatch_is_a_hard_error() {
             host_align: align_of::<Health>(),
         }
     );
-    assert!(err
-        .to_string()
-        .contains("rebuild it against the running engine"));
+    assert!(
+        err.to_string()
+            .contains("rebuild it against the running engine")
+    );
     // All-or-nothing: the failed pass stored no Access.
-    assert!(registry
-        .get(ScriptTypeId::from_name("test_game::Alpha"))
-        .unwrap()
-        .resolved_access()
-        .is_none());
+    assert!(
+        registry
+            .get(ScriptTypeId::from_name("test_game::Alpha"))
+            .unwrap()
+            .resolved_access()
+            .is_none()
+    );
 }
 
 #[test]

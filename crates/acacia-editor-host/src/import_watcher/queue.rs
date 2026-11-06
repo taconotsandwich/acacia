@@ -1,8 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
 
-use super::events::{classify_event, direct_event_targets, EventClass, EventState};
-use super::pending::{import_path_matches, HeldImportRetries, PendingImports};
 use super::ImportFlight;
+use super::events::{EventClass, EventState, classify_event, direct_event_targets};
+use super::pending::{HeldImportRetries, PendingImports, import_path_matches};
 
 pub(super) fn apply_direct_import_event(
     pending_imports: &mut PendingImports,

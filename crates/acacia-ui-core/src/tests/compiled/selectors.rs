@@ -1,6 +1,6 @@
 use crate::dom::DomTree;
 use acacia_binary::typed_payload;
-use acacia_ui_style::{parse_selector_list, CanonicalSelector, DomAccess, PseudoElement};
+use acacia_ui_style::{CanonicalSelector, DomAccess, PseudoElement, parse_selector_list};
 
 fn decoded(source: &str) -> CanonicalSelector {
     let selector = parse_selector_list(source).unwrap().remove(0);

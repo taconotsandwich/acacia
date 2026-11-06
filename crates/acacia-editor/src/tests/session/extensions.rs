@@ -1,6 +1,6 @@
 use super::*;
 use crate::presentation::asset_structure::AssetStructurePanel;
-use crate::presentation::inspector::{component_gui_row_key, InspectorPanel};
+use crate::presentation::inspector::{InspectorPanel, component_gui_row_key};
 use crate::session::{
     ComponentEditorGui, ComponentEditorSection, ComponentFrameBounds, DefaultFields,
 };
@@ -223,11 +223,13 @@ fn validate_refuses_a_commit_and_on_changed_follows_an_accepted_one() {
         only_the_selection_is_undoable(&session),
         "a refused commit leaves no undo step"
     );
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message.contains("Count must not be negative.")));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Count must not be negative."))
+    );
     assert_eq!(*calls.lock().unwrap(), ["validate Count -1"]);
 
     let accepted = session.edit_inspector_field(
@@ -598,11 +600,13 @@ fn check_member_callbacks(script: &str, key: &'static str) {
         calls.lock().unwrap()[2..],
         ["validate settings.gain 50", "changed settings.gain 10"]
     );
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "Gain is at most 10."));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "Gain is at most 10.")
+    );
     assert!(session.undo().is_success());
     assert_eq!(session.to_node_file().unwrap(), before);
     assert_eq!(values(&session), before_values);
@@ -611,11 +615,13 @@ fn check_member_callbacks(script: &str, key: &'static str) {
     let result = edit(&mut session, "-1");
     assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
     assert_eq!(calls.lock().unwrap()[4..], ["validate settings.gain -1"]);
-    assert!(session
-        .snapshot()
-        .console_entries
-        .iter()
-        .any(|entry| entry.message == "Gain must not be negative."));
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "Gain must not be negative.")
+    );
     assert_eq!(session.to_node_file().unwrap(), before);
     assert_eq!(values(&session), before_values);
     assert_eq!(session.undo_history_head().0, history.0);

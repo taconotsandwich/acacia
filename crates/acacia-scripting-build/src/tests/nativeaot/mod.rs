@@ -9,8 +9,10 @@ fn detect_rid_is_not_unknown() {
 #[test]
 fn native_lib_name_from_csproj() {
     let path = Path::new("Acacia.Engine.csproj");
-    assert!(native_lib_name_candidates(path, "osx-arm64")
-        .contains(&"libAcacia.Engine.dylib".to_string()));
+    assert!(
+        native_lib_name_candidates(path, "osx-arm64")
+            .contains(&"libAcacia.Engine.dylib".to_string())
+    );
     assert!(
         native_lib_name_candidates(path, "linux-x64").contains(&"libAcacia.Engine.so".to_string())
     );
@@ -101,8 +103,8 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
     use std::{
         os::unix::fs::PermissionsExt,
         sync::{
-            atomic::{AtomicBool, Ordering},
             Arc,
+            atomic::{AtomicBool, Ordering},
         },
         time::{Duration, Instant},
     };

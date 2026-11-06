@@ -10,8 +10,8 @@ use acacia_process_supervisor::{
 
 use super::{CapabilityProbeLease, CapabilityProbeRegistry};
 use crate::contract::{
-    CompleteDescendantContainmentFacts, ProcessContainmentBackend, ScenarioCapability,
-    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID,
+    COMPLETE_DESCENDANT_CONTAINMENT_OWNER_ID, CompleteDescendantContainmentFacts,
+    ProcessContainmentBackend, ScenarioCapability,
 };
 
 const PROBE_ID: &str = "complete-descendant-containment";
@@ -111,7 +111,7 @@ fn complete_descendant_containment_probe<Control: ContainmentControl>(
     };
     let mut control = control();
     macro_rules! require_stage {
-        ($stage:literal, $result:expr) => {
+        ($stage:literal, $result:expr_2021) => {
             if let Err(reason) = $result {
                 return ContainmentProbeResult::Failed {
                     reason: format!("claimed containment {} failed: {reason}", $stage),

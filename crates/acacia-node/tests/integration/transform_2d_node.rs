@@ -6,11 +6,11 @@
 //! - 3D child under 2D parent -> `InvalidDimensionEdge`
 //! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
 
+use acacia_ecs::World;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_ecs::World;
 use acacia_node::plugin::register_node_runtime_components;
-use acacia_node::{load_node, NodeComponentRegistry, NodeError};
+use acacia_node::{NodeComponentRegistry, NodeError, load_node};
 
 fn registry() -> NodeComponentRegistry {
     NodeComponentRegistry::new()

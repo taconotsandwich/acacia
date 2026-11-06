@@ -7,8 +7,8 @@
 //! names another, so runtime edits stay.
 
 use acacia_core::{Asset, AssetId, ComponentTypeId, Entity};
-use acacia_ecs::world::World;
 use acacia_ecs::Component;
+use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
 
 use super::cells::TileData3D;

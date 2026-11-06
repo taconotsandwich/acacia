@@ -98,11 +98,13 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
         target.read_text(empty).unwrap().as_deref(),
         Some("empty text")
     );
-    assert!(target
-        .view()
-        .classes(target.resolve(zero).unwrap())
-        .iter()
-        .any(|name| name == "selected-record"));
+    assert!(
+        target
+            .view()
+            .classes(target.resolve(zero).unwrap())
+            .iter()
+            .any(|name| name == "selected-record")
+    );
     assert!(crate::presentation_state(&target, zero, "snapshot-selected").unwrap());
     assert!(target.element_handle("label").is_none());
 }

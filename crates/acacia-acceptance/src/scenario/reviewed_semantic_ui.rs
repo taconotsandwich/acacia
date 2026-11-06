@@ -6,7 +6,7 @@ use crate::{
     AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation,
 };
 pub(in crate::scenario) use oracle::{
-    activation_recipient, focus_recipient, physical_recipient, Rect, SemanticNode,
+    Rect, SemanticNode, activation_recipient, focus_recipient, physical_recipient,
 };
 
 pub(in crate::scenario) const Z_ORDER_DOCUMENT: &str = r#"<html><head><style>

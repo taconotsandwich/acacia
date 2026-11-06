@@ -16,16 +16,17 @@ fn project_target(
         .iter()
         .find(|asset| asset.path == "assets/icons/health.png")
         .unwrap();
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .any(|target| target.canvas == entity
-            && target.image == image
-            && target.container == container
-            && target.asset == asset.id
-            && target.project == snapshot.project_path));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .any(|target| target.canvas == entity
+                && target.image == image
+                && target.container == container
+                && target.asset == asset.id
+                && target.project == snapshot.project_path)
+    );
     image
 }
 
@@ -86,18 +87,19 @@ fn hierarchy_draws_project_icons_at_the_row_icon_size() {
         .iter()
         .find(|asset| asset.path == "assets/icons/health.png")
         .unwrap();
-    assert!(app
-        .world
-        .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
-        .targets
-        .iter()
-        .any(|target| {
-            target.canvas == entity
-                && target.image == image
-                && target.container == container
-                && target.asset == asset.id
-                && target.project == snapshot.project_path
-        }));
+    assert!(
+        app.world
+            .resource::<acacia_editor_ui::thumbnails::EditorThumbnails>()
+            .targets
+            .iter()
+            .any(|target| {
+                target.canvas == entity
+                    && target.image == image
+                    && target.container == container
+                    && target.asset == asset.id
+                    && target.project == snapshot.project_path
+            })
+    );
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui::presentation_element_rect(&app.world, document, container).unwrap();
@@ -151,13 +153,14 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
 
     scroll(&mut app, entity, 60.0 * 20.0);
     project_target(&app, &thread, entity, &ids[60]);
-    assert!(app
-        .world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .unwrap()
-        .resolve(original)
-        .is_err());
+    assert!(
+        app.world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .resolve(original)
+            .is_err()
+    );
 
     scroll(&mut app, entity, 0.0);
     let restored = project_target(&app, &thread, entity, &ids[0]);

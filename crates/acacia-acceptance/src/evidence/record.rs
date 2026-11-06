@@ -6,12 +6,12 @@ use std::{
 use acacia_validation::{EvidenceDefinitionId, EvidenceDigest, NegativeControlId, OracleId};
 
 use crate::{
-    contract::ScenarioEvidenceAuthority, ExecutionTarget, FixtureIdentity, ObservationId,
-    ScenarioExecutionId, ScenarioMetadata, ScenarioReviewStatus,
+    ExecutionTarget, FixtureIdentity, ObservationId, ScenarioExecutionId, ScenarioMetadata,
+    ScenarioReviewStatus, contract::ScenarioEvidenceAuthority,
 };
 
 use super::{
-    outcome::ScenarioOutcomeRecord, HarnessContractCode, ScenarioOutcome, ScenarioOutcomeEvidence,
+    HarnessContractCode, ScenarioOutcome, ScenarioOutcomeEvidence, outcome::ScenarioOutcomeRecord,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -13,7 +13,7 @@ use crate::builds::{BuildFollowUp, ScriptBuildStart};
 use crate::editor_events::{EditorEvents, PlayModeHook};
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::play_builds::PendingPlayBuilds;
-use crate::play_runtime::{enter_play, exit_play, PlayActionError};
+use crate::play_runtime::{PlayActionError, enter_play, exit_play};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
 mod workflow;

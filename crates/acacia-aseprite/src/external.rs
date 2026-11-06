@@ -3,8 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    decode_document, AsepriteDocument, AsepriteError, ExternalFile, ExternalFileKind,
-    PixelEncoding, PixelImage, Tileset,
+    AsepriteDocument, AsepriteError, ExternalFile, ExternalFileKind, PixelEncoding, PixelImage,
+    Tileset, decode_document,
 };
 
 const MAX_EXTERNAL_DEPTH: usize = 32;

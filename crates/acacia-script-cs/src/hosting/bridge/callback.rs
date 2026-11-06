@@ -1,7 +1,7 @@
 use std::ffi::c_void;
 use std::path::Path;
 
-use crate::hosting::abi::{validate_managed_abi, ManagedHostKind};
+use crate::hosting::abi::{ManagedHostKind, validate_managed_abi};
 use crate::hosting::nativeaot::ManagedVersionFn;
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 

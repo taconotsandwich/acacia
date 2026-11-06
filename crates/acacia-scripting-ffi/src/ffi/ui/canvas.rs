@@ -7,7 +7,7 @@ use super::*;
 /// # Safety
 ///
 /// `out_data` must point to a valid, writable `FfiUiCanvas`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_get(
     entity: FfiEntity,
     out_data: *mut FfiUiCanvas,
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiUiCanvas`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_set(
     entity: FfiEntity,
     data: *const FfiUiCanvas,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiUiCanvas`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_add(
     entity: FfiEntity,
     data: *const FfiUiCanvas,
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
 /// # Safety
 ///
 /// The entity must be a valid entity handle.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);

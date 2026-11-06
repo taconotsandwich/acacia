@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
+use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::AssetId;
 use acacia_loader::{
     AssetError, AssetLoader, AssetServer, HandleState, LoadContext, Text, TomlCatalog,

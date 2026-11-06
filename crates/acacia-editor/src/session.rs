@@ -100,8 +100,8 @@ pub use jobs::{
 };
 use play::PlayDomain;
 pub use play::{
-    overlay_live_transforms, ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus,
-    SlotTextures,
+    ExportedFrameSlots, FrameSlotExporter, PlayFrame, PlayStatus, SlotTextures,
+    overlay_live_transforms,
 };
 pub use project_context::ProjectReplacementError;
 use scripts::ScriptDomain;

@@ -9,7 +9,7 @@ use objc2_metal::{
 };
 
 use super::{
-    bindings::{bind_render_resources, BoundGroup},
+    bindings::{BoundGroup, bind_render_resources},
     render::{IndexBinding, VertexBinding},
     resources::{NativeRenderPipeline, NativeTextureView},
 };

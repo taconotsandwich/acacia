@@ -2,8 +2,9 @@ use super::*;
 use acacia_app::FrameWork;
 use std::collections::BTreeMap;
 use std::sync::{
+    Arc,
     atomic::{AtomicUsize, Ordering},
-    mpsc, Arc,
+    mpsc,
 };
 use std::time::Duration;
 

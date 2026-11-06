@@ -1,6 +1,6 @@
 use acacia_ecs::Disabled;
-use acacia_scripting_core::script_host::GCHandle;
 use acacia_scripting_core::ManagedScriptEntry;
+use acacia_scripting_core::script_host::GCHandle;
 
 use super::*;
 
@@ -112,9 +112,11 @@ fn ensure_repairs_unpaired_attachment_replacement() {
     let replacement = slot(entity, 22, mask, true);
     let store = world.resource_mut::<ManagedScriptStore>();
     store.neutralize(entity, script_type_id).unwrap();
-    assert!(store
-        .adopt_neutralized(entity, script_type_id, replacement, 0)
-        .unwrap());
+    assert!(
+        store
+            .adopt_neutralized(entity, script_type_id, replacement, 0)
+            .unwrap()
+    );
     let replacement_identity = store
         .get(entity, script_type_id)
         .unwrap()

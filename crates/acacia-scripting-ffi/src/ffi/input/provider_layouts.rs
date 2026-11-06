@@ -1,12 +1,12 @@
 use super::helpers::decode_str;
-use acacia_input::layout::LayoutFile;
 use acacia_input::InputResource;
-use acacia_scripting_core::ffi::access::write_resource;
+use acacia_input::layout::LayoutFile;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::access::write_resource;
 
 /// # Safety
 /// `data` points to `length` UTF-8 bytes containing an array of layout schemas.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_layouts(data: *const u8, length: i32) -> StatusCode {
     let Some(text) = (unsafe { decode_str(data, length) }) else {
         return StatusCode::InvalidArgument;

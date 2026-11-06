@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 impl ShapeTools {
     fn request(&self, api: &str, arguments: Value) -> acacia_editor_protocol::EditorHostResponse {
@@ -132,12 +132,14 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
         .unwrap_or_else(|error| error.into_inner());
     let original = square();
     let tools = ShapeTools::new(&original, false);
-    assert!(tools
-        .services
-        .session()
-        .borrow_mut()
-        .set_node_transform_2d(&tools.node, [0.2, 0.1], 0.5, [-0.5, 0.7])
-        .is_success());
+    assert!(
+        tools
+            .services
+            .session()
+            .borrow_mut()
+            .set_node_transform_2d(&tools.node, [0.2, 0.1], 0.5, [-0.5, 0.7])
+            .is_success()
+    );
     tools.activate();
     let transform =
         glam::Affine2::from_scale_angle_translation(Vec2::new(-0.5, 0.7), 0.5, Vec2::new(0.2, 0.1));
@@ -159,12 +161,14 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
         !tools.services.draw_extension_tool(),
         "drawing must not dispatch editor queries every frame"
     );
-    assert!(tools
-        .services
-        .extension_tool_shapes()
-        .iter()
-        .any(|shape| matches!(shape,
-        crate::viewport_contract::ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0)));
+    assert!(
+        tools
+            .services
+            .extension_tool_shapes()
+            .iter()
+            .any(|shape| matches!(shape,
+        crate::viewport_contract::ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0))
+    );
 }
 
 #[test]

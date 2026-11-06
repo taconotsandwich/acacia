@@ -18,12 +18,12 @@
 
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation};
 use acacia_ui_compiler::{
-    authored_element_role, CompiledBindingKind, CompiledBindingTarget, UiAuthoredElementRole,
-    UiComponentDescription, UiDocumentDescription, UiSourceDocument,
+    CompiledBindingKind, CompiledBindingTarget, UiAuthoredElementRole, UiComponentDescription,
+    UiDocumentDescription, UiSourceDocument, authored_element_role,
 };
 
 use super::UiElementTemplateRegistry;
-use crate::ui_style_properties::{ui_style_authoring_field, UiEditorControl};
+use crate::ui_style_properties::{UiEditorControl, ui_style_authoring_field};
 
 /// The attribute a `<ui-use>` names the component it expands.
 const COMPONENT_ATTRIBUTE: &str = "component";

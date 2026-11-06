@@ -2,7 +2,7 @@ use super::common::{action_id_from_ffi, custom_payload_required, write_custom_pa
 use super::user_access::read_user;
 use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry};
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return FfiActionPhase::WAITING;
@@ -31,7 +31,7 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
     .unwrap_or(FfiActionPhase::WAITING)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed_within(
     user_index: i32,
     action_id: u64,
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_input_was_performed_within(
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released_within(
     user_index: i32,
     action_id: u64,
@@ -67,7 +67,7 @@ pub extern "C" fn acacia_input_was_released_within(
     .unwrap_or(FfiBool::FALSE)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -> f64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
         return 0.0;
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -
     .unwrap_or(0.0)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_press_count(
     user_index: i32,
     action_id: u64,
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_input_press_count(
 
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history(
     user_index: i32,
     action_id: u64,
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn acacia_input_read_history(
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
 /// `payload_ptr` must point to a writable byte buffer of `payload_capacity`, or be null.
 /// `out_payload_required` must point to writable storage, or be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     user_index: i32,
     action_id: u64,
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
 
 /// # Safety
 /// Buffers must be writable for their capacities and the optional size output for one i32.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     user_index: i32,
     since: u64,

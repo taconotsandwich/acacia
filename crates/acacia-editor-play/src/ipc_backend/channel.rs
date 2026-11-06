@@ -1,11 +1,11 @@
 use std::process::ExitStatus;
-use std::sync::{atomic::AtomicBool, Arc};
+use std::sync::{Arc, atomic::AtomicBool};
 use std::time::Instant;
 
 use acacia_process_supervisor::LineChannel;
 
-use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::PlayError;
+use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 
 #[derive(Debug)]
 pub(super) struct Channel {

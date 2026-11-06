@@ -104,9 +104,11 @@ fn lighting_bake_profile_defaults_and_validity() {
         (256, 3, 0)
     );
     assert!(profile.is_valid());
-    assert!(!crate::LightingBakeProfile {
-        samples: 0,
-        ..profile
-    }
-    .is_valid());
+    assert!(
+        !crate::LightingBakeProfile {
+            samples: 0,
+            ..profile
+        }
+        .is_valid()
+    );
 }

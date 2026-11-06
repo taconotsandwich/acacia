@@ -21,9 +21,11 @@ fn unsupported_targets_never_select_the_gamepad_backend_in_either_profile() {
                     GamepadBackend::Unsupported
                 };
                 assert_eq!(select(&features, profile, target), expected);
-                assert!(!build_features_cargo_features(&features, profile, target)
-                    .iter()
-                    .any(|feature| feature == "gamepad"));
+                assert!(
+                    !build_features_cargo_features(&features, profile, target)
+                        .iter()
+                        .any(|feature| feature == "gamepad")
+                );
             }
         }
     }

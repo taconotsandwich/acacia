@@ -1,12 +1,12 @@
 use acacia_app::{App, ApplicationFocus, MinimalPlugins};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_window::{
-    WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult, WindowCommand,
-    WindowCommands, WindowEventKind, WindowEvents, WindowState, Windows, PRIMARY_WINDOW_ID,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult,
+    WindowCommand, WindowCommands, WindowEventKind, WindowEvents, WindowState, Windows,
 };
 
 use super::runtime_config_with_packages;
-use crate::{set_offscreen_screen, OffscreenScreen, PlayerOutput};
+use crate::{OffscreenScreen, PlayerOutput, set_offscreen_screen};
 
 /// What a game system saw of its window on each frame.
 #[derive(Debug, Default)]

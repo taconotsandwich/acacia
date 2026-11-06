@@ -1,11 +1,11 @@
 use acacia_core::AssetId;
-use acacia_loader::handle::UntypedHandle;
 use acacia_loader::AssetServer;
+use acacia_loader::handle::UntypedHandle;
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
-    flush_core_commands, is_deferred, DeferredWorldScope,
+    DeferredWorldScope, flush_core_commands, is_deferred,
 };
 use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
 use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode};
@@ -17,35 +17,37 @@ use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// # Safety
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> u64 {
-    if asset_id_ptr.is_null() {
-        set_last_error("null node asset id pointer");
-        return 0;
-    }
-
-    let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
-
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let handle = server.load::<acacia_node::NodeAsset>(id);
-        let untyped = UntypedHandle::from_typed(&handle);
-        acacia_scripting_core::assets::alloc_asset_handle(untyped)
-    }) {
-        Some(Some(handle)) => handle,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            0
+    unsafe {
+        if asset_id_ptr.is_null() {
+            set_last_error("null node asset id pointer");
+            return 0;
         }
-        None => {
-            set_last_error("no world pointer set");
-            0
+
+        let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
+        let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+
+        match read_resource_optional::<AssetServer, _>(|server| {
+            let handle = server.load::<acacia_node::NodeAsset>(id);
+            let untyped = UntypedHandle::from_typed(&handle);
+            acacia_scripting_core::assets::alloc_asset_handle(untyped)
+        }) {
+            Some(Some(handle)) => handle,
+            Some(None) => {
+                set_last_error("AssetServer not found");
+                0
+            }
+            None => {
+                set_last_error("no world pointer set");
+                0
+            }
         }
     }
 }
 
 /// Unload a node asset handle previously returned by `acacia_node_asset_load_ref`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
     if handle == 0 {
         set_last_error("invalid node asset handle");
@@ -65,7 +67,7 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// # Safety
 ///
 /// `out_dimension` must be null or point to writable `u8` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_asset_root_dimension(
     handle: u64,
     out_dimension: *mut u8,
@@ -99,7 +101,7 @@ pub unsafe extern "C" fn acacia_node_asset_root_dimension(
 /// A reserved root is pending until that flush: writes to it queue behind the
 /// spawn, reads see it unspawned, and `acacia_node_get_id` and
 /// `acacia_node_clone` (as source or parent) return `NotReady`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_instantiate(
     handle: u64,
     options: FfiNodeSpawnOptions,

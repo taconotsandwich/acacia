@@ -1,7 +1,7 @@
 use acacia_api_desc::FieldType;
 use acacia_scripting_core::field_map::{
-    dynamic_binary_to_value, dynamic_value_to_binary, DynamicFieldEntry, DynamicFieldKind,
-    DYNAMIC_TAG_STRING, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_STRING, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_NODE_REF,
+    dynamic_binary_to_value, dynamic_value_to_binary,
 };
 
 use super::{descriptor_value_to_toml, script_descriptor_value_to_toml, toml_null_marker};
@@ -14,10 +14,12 @@ fn descriptor_collection_defaults_hydrate_through_native_storage() {
         { "Key": "stable", "Value": "two" }
     ]);
     let generic_dictionary = descriptor_value_to_toml(&descriptor_dictionary).unwrap();
-    assert!(!generic_dictionary.as_array().unwrap()[0]
-        .as_table()
-        .unwrap()
-        .contains_key("Value"));
+    assert!(
+        !generic_dictionary.as_array().unwrap()[0]
+            .as_table()
+            .unwrap()
+            .contains_key("Value")
+    );
     let collection_type = FieldType::Array {
         element: Box::new(FieldType::String),
     };

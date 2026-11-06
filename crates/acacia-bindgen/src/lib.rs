@@ -17,7 +17,7 @@ pub mod timeline_validate;
 pub mod type_size;
 pub mod validate;
 
-pub use api_sources::{ApiDescriptor, API_SOURCE_DIRS};
+pub use api_sources::{API_SOURCE_DIRS, ApiDescriptor};
 pub use loader::{ApiModel, LoadError};
 pub use schema::*;
 

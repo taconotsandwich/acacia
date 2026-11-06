@@ -37,12 +37,14 @@ fn managed_image_commands_preserve_tolerance_and_authored_source() {
 #[test]
 fn comparison_limits_reject_invalid_ratios_and_unrecognized_fields() {
     for ratio in [f64::NAN, f64::INFINITY, -0.01, 1.01] {
-        assert!(ImageTolerance {
-            changed_pixel_ratio: ratio,
-            ..Default::default()
-        }
-        .validate()
-        .is_err());
+        assert!(
+            ImageTolerance {
+                changed_pixel_ratio: ratio,
+                ..Default::default()
+            }
+            .validate()
+            .is_err()
+        );
     }
     for ratio in [0.0, 1.0] {
         ImageTolerance {

@@ -24,7 +24,7 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::ColorGradingParamsGpu;
-use crate::zone::{in_view, ColorGradingOverride};
+use crate::zone::{ColorGradingOverride, in_view};
 
 /// Color grading operating mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

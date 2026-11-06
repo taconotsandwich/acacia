@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier, GRADLE_WRAPPER};
+use acacia_build::bundle::{GRADLE_WRAPPER, resolve_android_sdk, sanitize_identifier};
 use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;

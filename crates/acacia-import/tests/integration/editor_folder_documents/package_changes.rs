@@ -36,11 +36,13 @@ fn game_document_outside_an_editor_folder_stays_unimported_without_the_ui_packag
     }
     assert!(service.import_all().unwrap().is_empty());
     service.shutdown().unwrap();
-    assert!(ProjectImportStore::open(&root)
-        .unwrap()
-        .registry()
-        .all_entries()
-        .is_empty());
+    assert!(
+        ProjectImportStore::open(&root)
+            .unwrap()
+            .registry()
+            .all_entries()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -75,9 +77,11 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     write_manifest(root, true);
     service.reload_importers().unwrap();
     let imported = service.import_all().unwrap();
-    assert!(imported
-        .iter()
-        .any(|outcome| outcome.source_path == "ui/hud.html" && outcome.executed));
+    assert!(
+        imported
+            .iter()
+            .any(|outcome| outcome.source_path == "ui/hud.html" && outcome.executed)
+    );
     let store = ProjectImportStore::open(root).unwrap();
     let game_entry = store.registry().lookup_by_path(game).unwrap().clone();
     let css_entry = store.registry().lookup_by_path(css).unwrap().clone();
@@ -98,9 +102,11 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     );
     write_source(root, css, "button { color: blue; }");
     let imported = service.import_all().unwrap();
-    assert!(imported
-        .iter()
-        .all(|outcome| { outcome.asset_id != game_id && outcome.asset_id != css_id }));
+    assert!(
+        imported
+            .iter()
+            .all(|outcome| { outcome.asset_id != game_id && outcome.asset_id != css_id })
+    );
     let store = ProjectImportStore::open(root).unwrap();
     assert_eq!(store.registry().lookup_by_path(game), Some(&game_entry));
     assert_eq!(store.registry().lookup_by_path(css), Some(&css_entry));
@@ -129,14 +135,18 @@ fn ui_package_round_trip_preserves_game_document_ids_and_skips_them_while_disabl
     let store = ProjectImportStore::open(root).unwrap();
     assert_eq!(store.registry().lookup_by_path(game).unwrap().id(), game_id);
     assert_eq!(reimported.asset_id, game_id);
-    assert!(imported
-        .iter()
-        .any(|outcome| outcome.asset_id == css_id && outcome.executed));
+    assert!(
+        imported
+            .iter()
+            .any(|outcome| outcome.asset_id == css_id && outcome.executed)
+    );
     assert_eq!(store.registry().lookup_by_path(css), Some(&css_entry));
-    assert!(store
-        .read_output(&target, reimported.asset_id)
-        .unwrap()
-        .is_some());
+    assert!(
+        store
+            .read_output(&target, reimported.asset_id)
+            .unwrap()
+            .is_some()
+    );
     assert_eq!(
         store.read_output(&target, css_id).unwrap().unwrap(),
         b"button { color: blue; }"

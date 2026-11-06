@@ -206,9 +206,11 @@ fn commit_marker_failure_rolls_back_both_persistent_heads() {
     let (candidate_head, import_lease) =
         record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
 
-    assert!(refresh
-        .mark_committed_with_fault(Some(&candidate_head))
-        .is_err());
+    assert!(
+        refresh
+            .mark_committed_with_fault(Some(&candidate_head))
+            .is_err()
+    );
     let message = refresh
         .rollback_with_import_lease("commit marker failed", import_lease)
         .expect("rollback must complete");
@@ -237,15 +239,19 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
     refresh.publish_candidate().expect("publish candidate");
     let (candidate_head, import_lease) =
         record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
-    assert!(refresh
-        .mark_committed_with_fault(Some(&candidate_head))
-        .is_err());
+    assert!(
+        refresh
+            .mark_committed_with_fault(Some(&candidate_head))
+            .is_err()
+    );
     let pending = refresh
         .rollback_with_import_lease_after_head_fault("commit marker failed", import_lease)
         .expect_err("injected rollback fault must retain recovery");
-    assert!(pending
-        .message()
-        .contains("project import writes remain blocked"));
+    assert!(
+        pending
+            .message()
+            .contains("project import writes remain blocked")
+    );
     let writer_probe = assert_writer_lease_is_held(project.path());
     assert_eq!(
         pending
@@ -301,9 +307,11 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
         Ok(_lease) => panic!("injected retirement fault must retain recovery"),
         Err(pending) => pending,
     };
-    assert!(pending
-        .message()
-        .contains("journal retirement remains pending"));
+    assert!(
+        pending
+            .message()
+            .contains("journal retirement remains pending")
+    );
 
     let writer_probe = assert_writer_lease_is_held(project.path());
 

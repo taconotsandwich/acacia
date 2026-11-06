@@ -20,9 +20,11 @@ fn descriptor() -> QuerySetDescriptor {
 fn accepts_subranges_through_the_last_query_and_already_submitted_work() {
     let request = request();
     assert!(request.validate(&descriptor(), Some(request.after)).is_ok());
-    assert!(request
-        .validate(&descriptor(), SubmissionId::new(5))
-        .is_ok());
+    assert!(
+        request
+            .validate(&descriptor(), SubmissionId::new(5))
+            .is_ok()
+    );
 }
 
 #[test]
@@ -48,7 +50,9 @@ fn rejects_occlusion_and_unsubmitted_work() {
     };
     assert!(request.validate(&occlusion, Some(request.after)).is_err());
     assert!(request.validate(&descriptor(), None).is_err());
-    assert!(request
-        .validate(&descriptor(), SubmissionId::new(2))
-        .is_err());
+    assert!(
+        request
+            .validate(&descriptor(), SubmissionId::new(2))
+            .is_err()
+    );
 }

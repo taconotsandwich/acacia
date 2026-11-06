@@ -7,9 +7,9 @@ use acacia_rhi::{
     SurfaceIssue, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
 use objc2::{
-    rc::{autoreleasepool, Retained},
-    runtime::ProtocolObject,
     MainThreadMarker,
+    rc::{Retained, autoreleasepool},
+    runtime::ProtocolObject,
 };
 use objc2_app_kit::NSView;
 use objc2_core_foundation::CGSize;

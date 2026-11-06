@@ -1,8 +1,8 @@
 use super::containment::guard;
-use super::pump::{record_fault, BehaviorReport};
+use super::pump::{BehaviorReport, record_fault};
 use super::{BehaviorFault, BehaviorHandle, BehaviorInput, Behaviors};
 use crate::invoke::FrameTiming;
-use crate::lifecycle::{apply_state_writes, DeferredStateWrite};
+use crate::lifecycle::{DeferredStateWrite, apply_state_writes};
 use crate::{NativeScriptRegistry, ScriptCtx};
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};

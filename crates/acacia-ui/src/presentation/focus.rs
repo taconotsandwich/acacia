@@ -16,7 +16,7 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirec
 
 use super::{element_of, element_owner};
 use crate::action_stream::{UiActionSource, UiActionStream};
-use crate::systems::{focus_step, focus_target, push_focus_change, seat_focus, UiFocusModality};
+use crate::systems::{UiFocusModality, focus_step, focus_target, push_focus_change, seat_focus};
 use crate::{MountedUiInstance, UiDocumentStore};
 
 /// Whether `element` contains UI focus, including canvases mounted inside it.

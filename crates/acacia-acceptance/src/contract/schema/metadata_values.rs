@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use acacia_validation::{GherkinScenarioId, OracleClass, RequirementCriticality, RequirementId};
 
 use super::{
-    prefixed_values, ADAPTER_TAG, CAPABILITY_TAG, CLOCK_TAG, RANDOMNESS_TAG, SEED_TAG, TARGET_TAG,
-    TIMESTEP_TAG,
+    ADAPTER_TAG, CAPABILITY_TAG, CLOCK_TAG, RANDOMNESS_TAG, SEED_TAG, TARGET_TAG, TIMESTEP_TAG,
+    prefixed_values,
 };
 use crate::contract::metadata::{
-    parse_canonical_seed, parse_criticality, parse_independence, platform_binding_violations,
     AcceptanceEnvironment, AutomationMode, ClockControl, FixedTimestep, PlatformTarget,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability,
+    RandomnessControl, ScenarioAdapter, ScenarioCapability, parse_canonical_seed,
+    parse_criticality, parse_independence, platform_binding_violations,
 };
 
 pub(super) fn parse_scenario_id(

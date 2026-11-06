@@ -346,11 +346,13 @@ fn graph_palette_creates_at_the_captured_canvas_point_and_is_undoable() {
     let state = thread.handle().read();
     let graph = state.snapshot.graph_editor.as_ref().unwrap();
     assert_eq!(graph.document.nodes.len(), 3);
-    assert!(graph
-        .document
-        .nodes
-        .iter()
-        .any(|node| node.kind.key.as_str() == "acacia.test.node.new"));
+    assert!(
+        graph
+            .document
+            .nodes
+            .iter()
+            .any(|node| node.kind.key.as_str() == "acacia.test.node.new")
+    );
     thread.handle().command(|session| session.undo()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(std::fs::read(&source).unwrap(), before);

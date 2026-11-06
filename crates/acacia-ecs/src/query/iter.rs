@@ -4,12 +4,12 @@ use core::slice;
 use acacia_core::{ArchetypeId, ComponentTypeId};
 
 use crate::archetype::{ArchetypeTable, Archetypes};
-use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
+use crate::change_detection::{CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead};
 use crate::query::access::Access;
 
 use super::fetch::{ReadOnlyWorldQuery, RequiredComponents, WorldQuery};
 use super::filter::QueryFilter;
-use super::policy::{policy_matches_table, ActivityPolicy, ActivityPolicyKind, RowGate};
+use super::policy::{ActivityPolicy, ActivityPolicyKind, RowGate, policy_matches_table};
 
 pub(crate) struct TableGuard<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>> {
     pub(crate) guard: Q::Guard<'w>,
@@ -66,8 +66,8 @@ pub(crate) fn row_visible<P: ActivityPolicy, F: QueryFilter<P>>(
 }
 
 /// Validate the query's access and collect the components it requires.
-fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>(
-) -> RequiredComponents {
+fn validated_required_components<Q: WorldQuery, P: ActivityPolicy, F: QueryFilter<P>>()
+-> RequiredComponents {
     let mut access = Access::new();
     Q::update_access(&mut access);
     F::validate_query_access(&access);

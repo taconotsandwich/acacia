@@ -5,8 +5,8 @@ use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    path_scope, ImportActionIdentity, ImportAssetDependency, ImportSourceInput,
-    ImporterActionIdentity,
+    ImportActionIdentity, ImportAssetDependency, ImportSourceInput, ImporterActionIdentity,
+    path_scope,
 };
 use crate::{AssetKey, ImportTarget, ImporterSettings};
 

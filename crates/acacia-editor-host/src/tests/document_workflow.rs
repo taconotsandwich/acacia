@@ -34,10 +34,12 @@ fn save_failure_cannot_continue_any_destructive_intent() {
             Some("assets/worlds/main.acacia")
         );
         assert!(session.snapshot().is_world_dirty);
-        assert!(workflow
-            .decide(&mut session, SaveDecision::Discard)
-            .commands
-            .is_empty());
+        assert!(
+            workflow
+                .decide(&mut session, SaveDecision::Discard)
+                .commands
+                .is_empty()
+        );
     }
 }
 
@@ -58,10 +60,12 @@ fn cancelling_preserves_document_and_discard_executes_only_the_pending_action() 
     assert_eq!(closed.request, DocumentRequest::None);
     assert_eq!(closed.commands.len(), 1);
     assert!(session.world_document_path().is_none());
-    assert!(workflow
-        .decide(&mut session, SaveDecision::Discard)
-        .commands
-        .is_empty());
+    assert!(
+        workflow
+            .decide(&mut session, SaveDecision::Discard)
+            .commands
+            .is_empty()
+    );
 }
 
 #[test]
@@ -128,10 +132,12 @@ fn saving_persists_the_world_before_close_and_clean_quit_needs_no_prompt() {
     workflow.begin(&mut session, DocumentIntent::Close);
     let update = workflow.decide(&mut session, SaveDecision::Save);
     assert_eq!(update.commands.len(), 2, "{:?}", update.commands);
-    assert!(update
-        .commands
-        .iter()
-        .all(|command| command.status == EditorCommandStatus::Succeeded));
+    assert!(
+        update
+            .commands
+            .iter()
+            .all(|command| command.status == EditorCommandStatus::Succeeded)
+    );
     assert!(project.join("assets/worlds/main.acacia").is_file());
     assert!(session.world_document_path().is_none());
     assert_eq!(

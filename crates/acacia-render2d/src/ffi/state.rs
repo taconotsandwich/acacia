@@ -7,7 +7,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::{SpriteRenderer, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
+use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE, SpriteRenderer};
 
 pub(super) fn sprite_renderer_in_world(
     world: &World,

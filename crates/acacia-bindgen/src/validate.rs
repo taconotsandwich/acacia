@@ -1,6 +1,6 @@
 use crate::loader::ApiModel;
 use crate::schema::TypeKind;
-use crate::type_size::{field_alignment, field_size, FieldSize};
+use crate::type_size::{FieldSize, field_alignment, field_size};
 
 /// Warnings emitted during validation (non-fatal).
 #[derive(Debug)]

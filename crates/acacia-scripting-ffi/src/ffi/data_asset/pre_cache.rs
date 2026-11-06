@@ -1,5 +1,5 @@
-use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::world_ptr;
 
 use super::{acacia_data_load, acacia_data_load_ref};
 

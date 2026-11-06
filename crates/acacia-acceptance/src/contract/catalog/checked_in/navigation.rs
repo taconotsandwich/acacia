@@ -1,6 +1,6 @@
 use acacia_validation::{OracleClass, OracleIndependence, RequirementCriticality};
 
-use super::{entry, text, ClockSpec, ScenarioSpec};
+use super::{ClockSpec, ScenarioSpec, entry, text};
 use crate::{AcceptanceEnvironment, ScenarioAdapter};
 
 pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {

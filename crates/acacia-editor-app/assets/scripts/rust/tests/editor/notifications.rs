@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor_host::notifications::{EditorNotification, NotificationKind, AUTO_DISMISS};
+use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind};
 
 /// The words of the toast keyed `key`.
 fn message(document: &acacia_ui::MountedUiInstance, key: &str) -> String {
@@ -63,10 +63,11 @@ fn every_save_posts_a_world_saved_toast() {
         .unwrap();
     run_until_idle(&mut app);
     for _ in 0..2 {
-        assert!(app
-            .world
-            .resource_mut::<acacia_window::WindowMenus>()
-            .activate(PRIMARY_WINDOW_ID, "save", false));
+        assert!(
+            app.world
+                .resource_mut::<acacia_window::WindowMenus>()
+                .activate(PRIMARY_WINDOW_ID, "save", false)
+        );
         run_until_idle(&mut app);
     }
     let toasts = toasts(&app, entity);
@@ -90,10 +91,11 @@ fn a_failed_save_posts_its_error_once() {
         .command(|session| session.new_world(None))
         .unwrap();
     run_until_idle(&mut app);
-    assert!(app
-        .world
-        .resource_mut::<acacia_window::WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "save", false));
+    assert!(
+        app.world
+            .resource_mut::<acacia_window::WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "save", false)
+    );
     run_until_idle(&mut app);
     let toasts = toasts(&app, entity);
     assert_eq!(toasts.len(), 1, "{toasts:?}");
@@ -145,25 +147,29 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
-        assert!(document
-            .collection_item_handle(
-                view,
-                &acacia_ui::UiSelectionKey::Text("0".into()),
-                "notification"
-            )
-            .is_none());
+        assert!(
+            document
+                .collection_item_handle(
+                    view,
+                    &acacia_ui::UiSelectionKey::Text("0".into()),
+                    "notification"
+                )
+                .is_none()
+        );
         assert_eq!(message(document, "1"), "Export failed");
     }
     wait(&mut app, AUTO_DISMISS.as_secs_f32());
     {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
-        assert!(acacia_ui::presentation_collection(
-            document,
-            acacia_ui_api::UiCollectionId::from_name("notifications")
-        )
-        .unwrap()
-        .is_empty());
+        assert!(
+            acacia_ui::presentation_collection(
+                document,
+                acacia_ui_api::UiCollectionId::from_name("notifications")
+            )
+            .unwrap()
+            .is_empty()
+        );
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();
@@ -230,18 +236,22 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
                 "notification-message",
             )
             .unwrap();
-        assert!(acacia_ui::presentation_text(document, toast)
-            .unwrap()
-            .contains("invalid"));
+        assert!(
+            acacia_ui::presentation_text(document, toast)
+                .unwrap()
+                .contains("invalid")
+        );
         let selected = document.element_handle("status-selection").unwrap();
         assert_eq!(
             acacia_ui::presentation_text(document, selected).unwrap(),
             thread.handle().read().snapshot.selected_node_name
         );
         let context = document.element_handle("status-context").unwrap();
-        assert!(acacia_ui::presentation_text(document, context)
-            .unwrap()
-            .starts_with("World | Selected node: "));
+        assert!(
+            acacia_ui::presentation_text(document, context)
+                .unwrap()
+                .starts_with("World | Selected node: ")
+        );
     }
     thread
         .handle()

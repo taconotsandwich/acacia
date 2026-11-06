@@ -13,10 +13,10 @@ mod native {
     use acacia_gpu::GpuPlugin;
     use acacia_render::FrameTarget;
     use acacia_window::{
-        WindowCommands, WindowDescriptor, WindowId, WindowInputFrames, WindowPreparation, Windows,
-        PRIMARY_WINDOW_ID,
+        PRIMARY_WINDOW_ID, WindowCommands, WindowDescriptor, WindowId, WindowInputFrames,
+        WindowPreparation, Windows,
     };
-    use acacia_winit::{run_winit, WinitPlugin};
+    use acacia_winit::{WinitPlugin, run_winit};
 
     #[derive(Clone, Copy, Default, Debug)]
     struct Counts {
@@ -241,7 +241,9 @@ mod native {
         demand.request_update();
         probe.wait(|c| c.secondary_presented)?;
         probe.settled()?;
-        println!("PASS retained secondary demand presents before native show without a new render request");
+        println!(
+            "PASS retained secondary demand presents before native show without a new render request"
+        );
 
         let before = probe.counts();
         probe

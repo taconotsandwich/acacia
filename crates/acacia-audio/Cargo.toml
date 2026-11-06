@@ -1,7 +1,7 @@
 [package]
 name    = "acacia-audio"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [features]
@@ -115,6 +115,7 @@ web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Pe
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 serde_json.workspace = true
 proptest.workspace = true

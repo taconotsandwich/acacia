@@ -4,8 +4,8 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest};
 use acacia_core::AssetId;
 
 use crate::{
-    canonical_model_texture_reference, CubicSplineMode, MaterialPipeline, MaterialSettingsFile,
-    ModelImportSettings, TextureColorSpacePolicy,
+    CubicSplineMode, MaterialPipeline, MaterialSettingsFile, ModelImportSettings,
+    TextureColorSpacePolicy, canonical_model_texture_reference,
 };
 
 #[derive(Debug)]

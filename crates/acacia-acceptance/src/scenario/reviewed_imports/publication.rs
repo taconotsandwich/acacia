@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use acacia_asset::{hash_file, ImportTarget, ProjectImportStore, Sha256Digest};
+use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest, hash_file};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::scenario) struct PublicationProjection {
@@ -104,7 +104,7 @@ fn project_tree(
             return Err(format!(
                 "inspect publication path {}: {error}",
                 path.display()
-            ))
+            ));
         }
     };
     if metadata.file_type().is_symlink() {

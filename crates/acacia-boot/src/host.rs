@@ -6,8 +6,8 @@ use acacia_node::NodePlugin;
 
 use crate::scripts::AttachFailures;
 use crate::{
-    decode_boot_content, install_pending_script_attach_pass, load_startup_node,
-    route_pending_scripts, wire_scripts, BootError, RunError, ShutdownError, TickError,
+    BootError, RunError, ShutdownError, TickError, decode_boot_content,
+    install_pending_script_attach_pass, load_startup_node, route_pending_scripts, wire_scripts,
 };
 
 static BOOT_LOCK: spin::Mutex<()> = spin::Mutex::new(());

@@ -1,5 +1,5 @@
 use acacia_editor::project::{
-    native_plugin_build_state, script_build_state, NativePluginBuildState, ScriptBuildState,
+    NativePluginBuildState, ScriptBuildState, native_plugin_build_state, script_build_state,
 };
 use std::path::Path;
 

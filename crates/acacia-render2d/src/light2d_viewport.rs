@@ -19,16 +19,16 @@
 //! insert-if-absent logic.
 
 use acacia_core::Entity;
+use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::Active;
 use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
+use crate::camera_selection::{ExclusiveCamera2D, select_active_camera2d};
 use crate::camera2d::{
-    target_size, viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize,
+    Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport_rect_from_transform,
 };
-use crate::camera_selection::{select_active_camera2d, ExclusiveCamera2D};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to

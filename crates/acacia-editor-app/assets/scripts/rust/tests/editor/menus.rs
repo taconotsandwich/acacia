@@ -135,9 +135,11 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document.element_handle("menu-world").unwrap();
-        assert!(document
-            .view()
-            .is_open_popup(document.resolve(popup).unwrap()));
+        assert!(
+            document
+                .view()
+                .is_open_popup(document.resolve(popup).unwrap())
+        );
         let rect = acacia_ui::presentation_element_rect(&app.world, document, popup).unwrap();
         assert!(rect.x > source[0]);
     }
@@ -147,11 +149,13 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(entity).unwrap();
         for name in ["menu-file", "menu-world"] {
-            assert!(!document.view().is_open_popup(
-                document
-                    .resolve(document.element_handle(name).unwrap())
-                    .unwrap()
-            ));
+            assert!(
+                !document.view().is_open_popup(
+                    document
+                        .resolve(document.element_handle(name).unwrap())
+                        .unwrap()
+                )
+            );
         }
     }
     app.shutdown().unwrap();
@@ -175,17 +179,19 @@ fn native_and_authored_menu_actions_share_undo_history() {
     let duplicate = point(&app, entity, "menu-edit", Some("duplicate"));
     click_at(&mut app, duplicate);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), count + 1);
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .activate(PRIMARY_WINDOW_ID, "undo", false));
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "undo", false)
+    );
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes.len(), count);
-    assert!(app
-        .world
-        .resource_mut::<WindowMenus>()
-        .take_actions(PRIMARY_WINDOW_ID)
-        .is_empty());
+    assert!(
+        app.world
+            .resource_mut::<WindowMenus>()
+            .take_actions(PRIMARY_WINDOW_ID)
+            .is_empty()
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

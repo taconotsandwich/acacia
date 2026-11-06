@@ -6,7 +6,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use super::with_tween_mut;
 
 /// Pause a running tween. Already-paused tweens are left alone.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_pause(index: u32, generation: u32) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
         tween.state = TweenState::Paused;
@@ -16,7 +16,7 @@ pub extern "C" fn acacia_tween_pause(index: u32, generation: u32) -> StatusCode 
 
 /// Resume a paused tween. Tweens still in their delay phase return to
 /// `Active` and let the system re-flag them as `Delayed` on the next tick.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_resume(index: u32, generation: u32) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
         tween.state = TweenState::Active;
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_tween_resume(index: u32, generation: u32) -> StatusCode
 
 /// Free a tween slot immediately. Does not write the target component and
 /// does not fire OnComplete.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
         let Some(pool) = world.get_resource_mut::<TweenPool>() else {
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
 /// # Safety
 ///
 /// `out_active` must be null or point to writable `u8` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_is_active(
     index: u32,
     generation: u32,
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_tween_is_active(
 
 /// Kill every live tween targeting `entity`. Returns `Ok` regardless of how
 /// many slots were freed.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusCode {
     let target = Entity::from(entity);
     let result = with_world_mut(|world| {
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
 /// # Safety
 ///
 /// `out_count` must be null or point to writable `u32` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_active_count(out_count: *mut u32) -> StatusCode {
     if out_count.is_null() {
         return StatusCode::InvalidArgument;

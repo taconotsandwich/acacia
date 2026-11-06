@@ -302,8 +302,8 @@ pub enum Visibility {
 
 mod track;
 pub use track::{
-    valid_track_template, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, MAX_GRID_TRACKS,
-    MAX_GRID_TRACK_NODES,
+    MAX_GRID_TRACK_NODES, MAX_GRID_TRACKS, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    valid_track_template,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

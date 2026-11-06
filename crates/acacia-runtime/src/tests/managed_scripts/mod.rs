@@ -1,5 +1,5 @@
 use std::cell::Cell;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::run_registered_script_dispatch_scope;
 

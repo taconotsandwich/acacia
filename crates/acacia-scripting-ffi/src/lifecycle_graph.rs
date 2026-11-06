@@ -9,13 +9,13 @@ mod schedule;
 mod system;
 
 pub(crate) use event::{
-    dispatch_lifecycle_event_waves, dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
-    ManagedLifecycleEvent, ManagedLifecycleEventWave,
+    ManagedLifecycleEvent, ManagedLifecycleEventWave, dispatch_lifecycle_event_waves,
+    dispatch_lifecycle_teardown, dispatch_lifecycle_transition,
 };
 pub(crate) use frame::ManagedLifecycleFrame;
 pub(crate) use run::abort_lifecycle_dispatch;
-pub use schedule::reconcile_managed_lifecycle_graph;
 pub(crate) use schedule::ManagedLifecycleGraphState;
+pub use schedule::reconcile_managed_lifecycle_graph;
 
 #[cfg(test)]
 #[path = "tests/lifecycle_graph/mod.rs"]

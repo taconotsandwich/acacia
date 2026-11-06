@@ -4,8 +4,8 @@ use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::{
-    is_2d_renderer_config, merge_pipeline_config_into, PipelineConfig,
-    RenderFeatureConstructorRegistry,
+    PipelineConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config,
+    merge_pipeline_config_into,
 };
 use acacia_render::{
     CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs,

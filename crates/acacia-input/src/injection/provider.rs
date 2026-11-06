@@ -2,9 +2,9 @@ use acacia_input_core::KeyLabels;
 use std::sync::{Arc, Mutex};
 
 use crate::{
+    ActionValue, ControlBindingKind, ControlPathInterner, DeviceId, InputResource, RawInputEvent,
     provider::{ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent},
     raw::TextInputEvent,
-    ActionValue, ControlBindingKind, ControlPathInterner, DeviceId, InputResource, RawInputEvent,
 };
 
 use super::pending::{PendingInput, PendingInputEvent};

@@ -4,13 +4,13 @@ use std::path::Path;
 use crate::state::{AssetEntry, EditorPanelSnapshot};
 use crate::theme::Rgba8;
 use crate::ui_style_properties::{
-    ui_style_authoring_field, UiEditorControl, UiStyleAuthoringField,
+    UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field,
 };
 
 use crate::presentation::inspector::InspectorRow;
 
-use super::style_specs::UI_STYLE_GROUPS;
 use super::UiDocumentStyleSource;
+use super::style_specs::UI_STYLE_GROUPS;
 use crate::authoring_source::read_linked_stylesheet;
 use crate::presentation::inspector::{blank_inspector_row, parse_swatch_color};
 

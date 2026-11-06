@@ -1,8 +1,8 @@
 use super::*;
 use acacia_asset::{
-    hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
+    AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput,
-    ProjectImportStore,
+    ProjectImportStore, hash_bytes,
 };
 
 #[test]
@@ -225,12 +225,16 @@ fn live_apply_invalidates_storage_before_enabled_lifecycle_dispatch() {
 
     let final_epoch = world.resource::<ScriptStorageEpoch>().get();
     let captured = LIVE_APPLY_DISPATCH_EPOCHS.with(|captured| captured.borrow().clone());
-    assert!(captured
-        .iter()
-        .any(|(control, _)| *control == ScriptDispatchControl::Disable));
-    assert!(captured
-        .iter()
-        .all(|(_, epoch)| *epoch > initial_epoch && *epoch <= final_epoch));
+    assert!(
+        captured
+            .iter()
+            .any(|(control, _)| *control == ScriptDispatchControl::Disable)
+    );
+    assert!(
+        captured
+            .iter()
+            .all(|(_, epoch)| *epoch > initial_epoch && *epoch <= final_epoch)
+    );
     assert!(captured.windows(2).all(|pair| pair[0].1 <= pair[1].1));
 }
 
@@ -254,9 +258,11 @@ fn live_apply_removes_script_after_registration_disappears() {
 
     apply_to_live_world(&mut world, &node, &LiveNodeEdit::Scripts).unwrap();
 
-    assert!(!world
-        .resource::<ManagedScriptStore>()
-        .contains(entity, type_id));
+    assert!(
+        !world
+            .resource::<ManagedScriptStore>()
+            .contains(entity, type_id)
+    );
 }
 
 #[test]

@@ -4,7 +4,7 @@ use acacia_scripting_core::script_packet::{MAX_DYNAMIC_FIELD_BYTES, MAX_FIXED_BL
 
 use super::super::entity::NetworkEntityId;
 use super::catalog::ScriptFieldStorage;
-use super::error::{nonzero_u64, ScriptReplicationError};
+use super::error::{ScriptReplicationError, nonzero_u64};
 use super::{
     MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES,
     MAX_SCRIPT_SNAPSHOT_BYTES,

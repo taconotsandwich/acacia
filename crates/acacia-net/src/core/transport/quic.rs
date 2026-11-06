@@ -28,7 +28,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -37,12 +37,12 @@ use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use quinn::{ClientConfig, Endpoint, ServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
-use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio::task::JoinSet;
 use zeroize::Zeroizing;
 
 use crate::core::auth::{
-    AuthHandler, AuthResult, ClientData, NetworkCredentials, JOIN_TICKET_CREDENTIAL_KIND,
+    AuthHandler, AuthResult, ClientData, JOIN_TICKET_CREDENTIAL_KIND, NetworkCredentials,
 };
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
@@ -126,21 +126,21 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
 
 #[cfg(test)]
 use super::auth::AuthVerifierSubmitError;
-use super::auth::{process_auth_verifier_pool, AuthVerifierPool};
-use super::budget::{shutdown_runtime_until, ByteBudget, ByteReservation};
+use super::auth::{AuthVerifierPool, process_auth_verifier_pool};
+use super::budget::{ByteBudget, ByteReservation, shutdown_runtime_until};
 use super::next_connection_id as next_conn_id;
 use auth::{authenticate_quic_client, authenticate_quic_server, resolve_auth_rejection_reason};
 use budget::{ConnectionSender, DriverCompletionGuard, SendCmd};
 use config::{
-    QuicTrustRoots, ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES,
-    AUTH_ACK_REJECTED, AUTH_PROTOCOL_MAGIC, AUTH_PROTOCOL_V1, AUTH_REQUEST_HEADER_BYTES,
-    CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, INBOUND_OVERFLOW_WARN_INTERVAL, SERVER_BUSY_CLOSE_CODE,
-    SERVER_BUSY_REASON,
+    ADMISSION_OVERFLOW_WARN_INTERVAL, AUTH_ACK_ACCEPTED, AUTH_ACK_BYTES, AUTH_ACK_REJECTED,
+    AUTH_PROTOCOL_MAGIC, AUTH_PROTOCOL_V1, AUTH_REQUEST_HEADER_BYTES,
+    CONNECTION_DRIVER_SHUTDOWN_TIMEOUT, INBOUND_OVERFLOW_WARN_INTERVAL, QuicTrustRoots,
+    SERVER_BUSY_CLOSE_CODE, SERVER_BUSY_REASON,
 };
 use driver::drive_connection;
 use inbound::{
-    take_warning_slot, try_send_received, try_send_received_reserved, wait_for_shutdown, LastWarn,
-    QueuedInboundEvent,
+    LastWarn, QueuedInboundEvent, take_warning_slot, try_send_received, try_send_received_reserved,
+    wait_for_shutdown,
 };
 #[cfg(any(test, feature = "insecure-skip-verify"))]
 use tls::make_client_config_insecure;
@@ -150,12 +150,12 @@ use tls::{make_rustls_client_config_with_trust, wrap_client_config};
 use transport::ServerAdmissionLimits;
 
 pub use config::{
-    QuicClientTrust, QuicConfigError, QuicConnId, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
-    QuicServerIdentity, ACCEPTED_SENDER_QUEUE_CAPACITY, AUTH_HANDSHAKE_TIMEOUT,
-    INBOUND_QUEUE_BYTE_BUDGET, INBOUND_QUEUE_CAPACITY, MAX_ACCEPTED_CONNECTIONS,
-    MAX_CERTIFICATE_CHAIN_LENGTH, MAX_CERTIFICATE_DER_BYTES, MAX_FRAME_BYTES,
-    MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES, MAX_SERVER_NAME_BYTES,
-    OUTBOUND_BYTE_BUDGET_PER_CONNECTION, QUIC_ALPN_V1,
+    ACCEPTED_SENDER_QUEUE_CAPACITY, AUTH_HANDSHAKE_TIMEOUT, INBOUND_QUEUE_BYTE_BUDGET,
+    INBOUND_QUEUE_CAPACITY, MAX_ACCEPTED_CONNECTIONS, MAX_CERTIFICATE_CHAIN_LENGTH,
+    MAX_CERTIFICATE_DER_BYTES, MAX_FRAME_BYTES, MAX_PENDING_HANDSHAKES, MAX_PRIVATE_KEY_DER_BYTES,
+    MAX_SERVER_NAME_BYTES, OUTBOUND_BYTE_BUDGET_PER_CONNECTION, QUIC_ALPN_V1, QuicClientTrust,
+    QuicConfigError, QuicConnId, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
+    QuicServerIdentity,
 };
 pub use transport::QuicTransport;
 

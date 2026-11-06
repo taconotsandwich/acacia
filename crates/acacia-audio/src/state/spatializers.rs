@@ -1,7 +1,7 @@
 use super::AudioState;
 use crate::{
-    spatial::hrtf::{self, HrtfSpatializer, Spatializer},
     AudioError,
+    spatial::hrtf::{self, HrtfSpatializer, Spatializer},
 };
 use std::collections::HashMap;
 

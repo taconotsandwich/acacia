@@ -1,4 +1,4 @@
-use crate::cloud_noise::{sample, volume, BASE_SIZE, DETAIL_SIZE};
+use crate::cloud_noise::{BASE_SIZE, DETAIL_SIZE, sample, volume};
 use glam::Vec3;
 
 #[test]

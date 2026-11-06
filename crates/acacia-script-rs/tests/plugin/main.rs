@@ -13,9 +13,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_script_rs::{
-    combine, script, AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry,
-    NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy,
-    OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update,
+    AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry, NodeRef,
+    OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable,
+    OnEnable, ScriptCtx, ScriptName, ScriptSeams, Start, Update, combine, script,
 };
 use acacia_scripting_core::glam::Vec3;
 

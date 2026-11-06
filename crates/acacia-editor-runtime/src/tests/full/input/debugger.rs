@@ -80,10 +80,11 @@ fn event_trace_lists_started_performed_and_canceled_in_order() {
             .collect::<Vec<_>>(),
         ["Started", "Performed"]
     );
-    assert!(diff
-        .trace
-        .iter()
-        .all(|event| event.device == Some(u32::MAX)));
+    assert!(
+        diff.trace
+            .iter()
+            .all(|event| event.device == Some(u32::MAX))
+    );
     mirror.apply(diff);
     backend.step(1).unwrap();
     let diff = backend
@@ -111,9 +112,12 @@ fn event_trace_lists_started_performed_and_canceled_in_order() {
     mirror.apply(diff);
     let events = &mirror.state().trace;
     assert_eq!(events.len(), 3);
-    assert!(events
-        .windows(2)
-        .all(|pair| pair[0].sequence < pair[1].sequence && pair[0].timestamp <= pair[1].timestamp));
+    assert!(
+        events
+            .windows(2)
+            .all(|pair| pair[0].sequence < pair[1].sequence
+                && pair[0].timestamp <= pair[1].timestamp)
+    );
     let diff = backend
         .input_state_since(PlayInputQuery {
             trace: true,

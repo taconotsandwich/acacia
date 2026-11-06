@@ -109,9 +109,11 @@ fn plugin_targets_sprite_color_when_light2d_active() {
         .into_iter()
         .find(|feature| feature.id == "acacia::sprites")
         .expect("sprite feature should be registered");
-    assert!(sprite
-        .produces
-        .contains(&PipelineSlot::Color("sprite_color".to_string())));
+    assert!(
+        sprite
+            .produces
+            .contains(&PipelineSlot::Color("sprite_color".to_string()))
+    );
 }
 
 #[test]
@@ -152,13 +154,15 @@ fn constructs_world_sprites_feature_from_empty_settings() {
         .expect("world sprites construct from empty settings");
     assert_eq!(feature.id(), "acacia::world_sprites");
     assert_eq!(feature.name(), "World Sprites");
-    assert!(registry
-        .construct(
-            "acacia::world_sprites",
-            &acacia_binary::Table::new(),
-            RendererContext::Renderer2D,
-        )
-        .is_err());
+    assert!(
+        registry
+            .construct(
+                "acacia::world_sprites",
+                &acacia_binary::Table::new(),
+                RendererContext::Renderer2D,
+            )
+            .is_err()
+    );
 }
 
 #[test]
@@ -250,9 +254,11 @@ fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(ids, vec!["acacia::sprites"]);
-    assert!(info[0]
-        .produces
-        .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string())));
+    assert!(
+        info[0]
+            .produces
+            .contains(&PipelineSlot::Color(FRAME_TARGET_GRAPH_OUTPUT.to_string()))
+    );
 }
 
 #[cfg(feature = "lighting-2d")]
@@ -271,9 +277,11 @@ fn a_lit_camera2d_chain_lights_its_sprites_into_the_frame() {
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(ids, vec!["acacia::sprites", "acacia::light2d"]);
-    assert!(info[0]
-        .produces
-        .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_string())));
+    assert!(
+        info[0]
+            .produces
+            .contains(&PipelineSlot::Color(SPRITE_COLOR_TARGET.to_string()))
+    );
     assert!(info[0].produces.contains(&PipelineSlot::Color(
         acacia_light2d::SHADOW_MAP_2D_NAME.into()
     )));

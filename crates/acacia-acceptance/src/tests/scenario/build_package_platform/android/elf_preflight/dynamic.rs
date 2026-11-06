@@ -421,9 +421,11 @@ mod tests {
         let (mut bytes, load) = mapped_control(64);
         write_u32(&mut bytes, 32, 1);
         write_u32(&mut bytes, 36, u32::try_from(MAX_ELF_SYMBOLS + 1).unwrap());
-        assert!(preflight_sysv_hash(&bytes, &[load], 32, "control")
-            .unwrap_err()
-            .contains("dynamic symbol count 1048577"));
+        assert!(
+            preflight_sysv_hash(&bytes, &[load], 32, "control")
+                .unwrap_err()
+                .contains("dynamic symbol count 1048577")
+        );
     }
 
     #[test]
@@ -436,8 +438,10 @@ mod tests {
         );
         write_u32(&mut bytes, 36, 1);
         write_u32(&mut bytes, 40, 1);
-        assert!(preflight_gnu_hash(&bytes, &[load], 32, "control")
-            .unwrap_err()
-            .contains("GNU hash bucket count 1048577"));
+        assert!(
+            preflight_gnu_hash(&bytes, &[load], 32, "control")
+                .unwrap_err()
+                .contains("GNU hash bucket count 1048577")
+        );
     }
 }

@@ -1,7 +1,7 @@
 use acacia_editor::{dock::controller::DockWindow, session::EditorCommandStatus};
 use acacia_editor_host::{
-    graph_projection::{minimap_fit_region, GraphRect, MinimapTransform},
-    graph_surface::gesture::{zoom_graph_at, GraphGesture, GraphGesturePreview, GraphPress},
+    graph_projection::{GraphRect, MinimapTransform, minimap_fit_region},
+    graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
     input_focus::InputContext,
     session_thread::SessionHandle,
 };

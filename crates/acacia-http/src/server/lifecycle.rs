@@ -1,6 +1,6 @@
 use std::net::{SocketAddr, TcpListener as StdTcpListener};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc as std_mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc as std_mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -11,13 +11,13 @@ use tokio::sync::oneshot;
 use crate::route::{ExecutionKind, RouteId, RouteTable};
 use crate::{HttpError, HttpServerConfig};
 
-use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
-use super::transport::server_thread_main;
 #[cfg(feature = "ffi")]
 use super::HttpPumpCallback;
+use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
+use super::transport::server_thread_main;
 use super::{
-    lock, HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats,
-    RequestAborted, RequestProbe,
+    HttpRequest, HttpResponse, HttpServerState, HttpServerStatus, HttpStartInfo, HttpStats,
+    RequestAborted, RequestProbe, lock,
 };
 
 struct ActiveServer {

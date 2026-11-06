@@ -1,6 +1,6 @@
 use acacia_scripting_core::script_packet::wire::{
-    Opcode, PacketHeader, PacketStatus, PacketView, WireError, WireRecord, PACKET_ALIGNMENT,
-    PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    Opcode, PACKET_ALIGNMENT, PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES,
+    PacketHeader, PacketStatus, PacketView, WireError, WireRecord,
 };
 
 #[derive(Debug)]

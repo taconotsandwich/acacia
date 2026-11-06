@@ -154,9 +154,9 @@ pub use document::{
 };
 pub use emit::emit_model;
 pub use morph_schema::{
-    build_morph_binding_schemas, derive_morph_class_name, is_csharp_identifier,
-    morph_render_node_name, render_morph_binding_descriptor, MorphBindingSchema,
-    MORPH_BINDING_TYPE_NAME,
+    MORPH_BINDING_TYPE_NAME, MorphBindingSchema, build_morph_binding_schemas,
+    derive_morph_class_name, is_csharp_identifier, morph_render_node_name,
+    render_morph_binding_descriptor,
 };
 pub use settings::{
     CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile,

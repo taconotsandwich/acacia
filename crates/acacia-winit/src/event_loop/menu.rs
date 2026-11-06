@@ -84,8 +84,8 @@ mod macos {
     use super::*;
     use acacia_window::{WindowMenu, WindowMenuEntry, WindowShortcut, WindowSystemMenuItem};
     use muda::{
-        accelerator::{Accelerator, Code, Modifiers},
         CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
+        accelerator::{Accelerator, Code, Modifiers},
     };
 
     #[derive(Default)]
@@ -207,7 +207,7 @@ mod macos {
             .ok()?;
         let mut modifiers = Modifiers::empty();
         if shortcut.primary {
-            modifiers |= Modifiers::SUPER;
+            modifiers |= Modifiers::META;
         }
         if shortcut.shift {
             modifiers |= Modifiers::SHIFT;
@@ -215,6 +215,6 @@ mod macos {
         if shortcut.alt {
             modifiers |= Modifiers::ALT;
         }
-        Some(Accelerator::new(Some(modifiers), code))
+        Some(Accelerator::new(modifiers, code))
     }
 }

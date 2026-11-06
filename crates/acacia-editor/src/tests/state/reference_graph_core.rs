@@ -380,12 +380,14 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
         .unwrap();
     let overrides = authored.overrides.as_ref().expect("reference delta stored");
     assert!(overrides.contains_key("refs"));
-    assert!(overrides
-        .get("components")
-        .and_then(acacia_binary::Value::as_table)
-        .and_then(|components| components.get("Owner"))
-        .and_then(acacia_binary::Value::as_table)
-        .is_some_and(|owner| owner.contains_key("aggregate_targets")));
+    assert!(
+        overrides
+            .get("components")
+            .and_then(acacia_binary::Value::as_table)
+            .and_then(|components| components.get("Owner"))
+            .and_then(acacia_binary::Value::as_table)
+            .is_some_and(|owner| owner.contains_key("aggregate_targets"))
+    );
     let effective = state
         .expanded_nodes()
         .iter()
@@ -472,13 +474,15 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
         friendly_id
     );
     state.redo();
-    assert!(state
-        .nodes
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap()
-        .overrides
-        .is_none());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|node| node.id == instance_id)
+            .unwrap()
+            .overrides
+            .is_none()
+    );
 
     state
         .set_node_component_reference_type(
@@ -494,13 +498,15 @@ fn instance_graph_reference_edit_apply_revert_and_undo_are_atomic() {
     state
         .finish_apply_node_asset_overrides(&instance_id, resolved_path, applied)
         .unwrap();
-    assert!(state
-        .nodes
-        .iter()
-        .find(|node| node.id == instance_id)
-        .unwrap()
-        .overrides
-        .is_none());
+    assert!(
+        state
+            .nodes
+            .iter()
+            .find(|node| node.id == instance_id)
+            .unwrap()
+            .overrides
+            .is_none()
+    );
     let effective = state
         .expanded_nodes()
         .iter()

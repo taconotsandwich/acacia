@@ -1,6 +1,6 @@
 use super::*;
 use acacia_node::{
-    set_component_table_enabled, NodeData, NodeHeader, NodeSettings, SerializedReferenceTable,
+    NodeData, NodeHeader, NodeSettings, SerializedReferenceTable, set_component_table_enabled,
 };
 use uuid::Uuid;
 

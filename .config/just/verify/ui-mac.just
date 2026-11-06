@@ -2,7 +2,7 @@
 [group("ui-mac"), group("mac")]
 [metadata("id=ui-mac.preflight", "timeout=2700", "host=macos-aarch64", "probe=macos-gui", "resource=ui-session", "kind=libtest")]
 ui-mac-preflight:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::mac_ui_preflight -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-probe --bin acacia-dev-probe tests::mac_ui_preflight -- --ignored --exact
 
 # macOS development bundle the native editor smoke launches
 [group("ui-mac"), group("mac")]
@@ -16,4 +16,4 @@ ui-mac-editor-bundle: ui-mac-preflight
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("RUST_TEST_THREADS", "1")]
 ui-mac-native-editor-smoke: ui-mac-editor-bundle
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev --bin acacia-dev tests::mac_ui_native_editor_smoke -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-probe --bin acacia-dev-probe tests::mac_ui_native_editor_smoke -- --ignored --exact --test-threads=1

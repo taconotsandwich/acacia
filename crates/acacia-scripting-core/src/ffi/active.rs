@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
-use crate::script_commands::{is_deferred, CoreCommand};
+use crate::script_commands::{CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
 
@@ -30,7 +30,7 @@ fn get_active_in_hierarchy_from_world(world: &acacia_ecs::World, entity: FfiEnti
 /// the `Disabled` marker component). Returns `FfiBool::FALSE` if the entity is
 /// dead or no World is set. A state set earlier in the same script callback,
 /// also on a node root spawned in it, reads back before the flush applies it.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
     with_world(|world| get_active_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
 }
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_values` must point to `count` writable
 /// `FfiBool` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_active_batch(
     entities: *const FfiEntity,
     out_values: *mut FfiBool,
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
 ///
 /// On a node root spawned earlier in the same script callback, the state
 /// applies when the spawn does at the flush.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
     let e = acacia_core::Entity::from(entity);
     let active = bool::from(active);
@@ -139,7 +139,7 @@ pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -
 /// `FfiEntity` values and `active_values` must point to `count` readable
 /// `FfiBool` values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_active_batch(
     entities: *const FfiEntity,
     active_values: *const FfiBool,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
 /// any ancestor is `Disabled`.
 ///
 /// Returns `FfiBool::FALSE` if the entity is dead or no World is set.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active_in_hierarchy(entity: FfiEntity) -> FfiBool {
     with_world(|world| get_active_in_hierarchy_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
 }
@@ -193,7 +193,7 @@ pub extern "C" fn acacia_entity_get_active_in_hierarchy(entity: FfiEntity) -> Ff
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_values` must point to `count` writable
 /// `FfiBool` values.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
     entities: *const FfiEntity,
     out_values: *mut FfiBool,

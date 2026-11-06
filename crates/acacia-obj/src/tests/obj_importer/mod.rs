@@ -66,9 +66,11 @@ fn material_library_paths_use_only_declared_mtllib_entries() {
     let paths =
         material_library_paths(&source, b"mtllib shared.mtl\nv 0 0 0\n", &asset_root).unwrap();
     assert_eq!(paths, vec![fs::canonicalize(&shared).unwrap()]);
-    assert!(material_library_paths(&source, b"v 0 0 0\n", &asset_root)
-        .unwrap()
-        .is_empty());
+    assert!(
+        material_library_paths(&source, b"v 0 0 0\n", &asset_root)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// `model_input_files` walks the `mtllib` -> `.mtl` -> `map_*` chain and
@@ -175,7 +177,9 @@ fn analysis_declares_material_library_source() {
     let analysis = ObjImporter
         .analyze(&analyze_request(&obj, dir.path()))
         .expect("analyze OBJ");
-    assert!(analysis
-        .source_inputs()
-        .contains(&fs::canonicalize(mtl).unwrap()));
+    assert!(
+        analysis
+            .source_inputs()
+            .contains(&fs::canonicalize(mtl).unwrap())
+    );
 }

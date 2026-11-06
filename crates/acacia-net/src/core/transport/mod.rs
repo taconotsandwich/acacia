@@ -497,34 +497,42 @@ impl EndpointFactory {
                                 .into(),
                         )
                     })?;
-                    let transport = if let Some(client) = config.client.clone() {
-                        quic::QuicTransport::client_with_config_and_credentials_for_peer(
-                            client,
-                            addr,
-                            credentials,
-                        )?
-                    } else if let Some(trust) = config.client_trust.as_ref() {
-                        quic::QuicTransport::client_with_trust_and_credentials_for_peer(
-                            trust,
-                            addr,
-                            credentials,
-                        )?
-                    } else if config.insecure_client {
-                        #[cfg(any(test, feature = "insecure-skip-verify"))]
-                        {
-                            quic::QuicTransport::client_with_insecure_verifier_and_credentials_for_peer(
+                    let transport = match config.client.clone() {
+                        Some(client) => {
+                            quic::QuicTransport::client_with_config_and_credentials_for_peer(
+                                client,
                                 addr,
                                 credentials,
                             )?
                         }
-                        #[cfg(not(any(test, feature = "insecure-skip-verify")))]
-                        {
-                            return Err(TransportError::Other(
-                                "insecure QUIC verifier is not compiled in".into(),
-                            ));
+                        _ => {
+                            if let Some(trust) = config.client_trust.as_ref() {
+                                quic::QuicTransport::client_with_trust_and_credentials_for_peer(
+                                    trust,
+                                    addr,
+                                    credentials,
+                                )?
+                            } else if config.insecure_client {
+                                #[cfg(any(test, feature = "insecure-skip-verify"))]
+                                {
+                                    quic::QuicTransport::client_with_insecure_verifier_and_credentials_for_peer(
+                                addr,
+                                credentials,
+                            )?
+                                }
+                                #[cfg(not(any(test, feature = "insecure-skip-verify")))]
+                                {
+                                    return Err(TransportError::Other(
+                                        "insecure QUIC verifier is not compiled in".into(),
+                                    ));
+                                }
+                            } else {
+                                quic::QuicTransport::client_with_credentials_for_peer(
+                                    addr,
+                                    credentials,
+                                )?
+                            }
                         }
-                    } else {
-                        quic::QuicTransport::client_with_credentials_for_peer(addr, credentials)?
                     };
                     Ok(ActiveTransport::Quic(transport))
                 }

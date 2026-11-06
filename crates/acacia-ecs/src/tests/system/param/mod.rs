@@ -66,7 +66,7 @@ fn create_active_unrelated_archetype<const N: usize>(world: &mut World) {
 }
 
 macro_rules! for_historical_types {
-    ($function:ident, $world:expr) => {
+    ($function:ident, $world:expr_2021) => {
         $function::<0>($world);
         $function::<1>($world);
         $function::<2>($world);

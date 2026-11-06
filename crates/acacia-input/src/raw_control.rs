@@ -1,6 +1,6 @@
+use crate::ActionValue;
 use crate::control_path::{ControlId, ControlPathInterner};
 use crate::raw::RawDeviceState;
-use crate::ActionValue;
 
 pub fn resolve_control_value(
     path: &str,

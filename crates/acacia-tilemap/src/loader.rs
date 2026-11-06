@@ -6,9 +6,9 @@
 //! `AssetId` field through `LoadContext::add_dependency`, then wrap the
 //! resolved id in a typed [`Handle`].
 
+use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 

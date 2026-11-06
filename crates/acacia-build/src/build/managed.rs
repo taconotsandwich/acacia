@@ -13,12 +13,12 @@ use super::managed_weaver::ensure_weaver_dll;
 use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{resolve_engine_paths, workspace_root, BuildContext, CliError};
+use super::{BuildContext, CliError, resolve_engine_paths, workspace_root};
 use crate::platform::{
-    resolve_managed_host_mode, resolve_requested_runtime, BuildProfile, ManagedHostMode,
-    TargetPlatform,
+    BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode,
+    resolve_requested_runtime,
 };
-use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
+use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 
 pub(super) struct ManagedBuildOutput {
     pub(super) scripts_dir: PathBuf,

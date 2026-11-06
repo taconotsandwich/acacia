@@ -31,7 +31,7 @@ use acacia_input::{ControlId, InputResource};
 #[cfg(feature = "editor-package-acacia-input")]
 pub(super) use acacia_input::injection::PendingInput;
 #[cfg(feature = "editor-package-acacia-input")]
-use acacia_input::injection::{controls, InputQueue};
+use acacia_input::injection::{InputQueue, controls};
 
 pub(super) fn set_key_labels(
     session: &mut PlaySession,

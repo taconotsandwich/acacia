@@ -7,10 +7,10 @@ use acacia_api_desc::{
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 
-use crate::host::{object, EditorHost};
+use crate::host::{EditorHost, object};
 use crate::play::LiveNodeEdit;
 
-use super::play::{inspector, lamp_state, LifecycleBackend, LiveEdits};
+use super::play::{LifecycleBackend, LiveEdits, inspector, lamp_state};
 use super::{EditorSession, InspectorNodeAction};
 
 /// The Lamp world, with a Fan component and a Spin script the Inspector

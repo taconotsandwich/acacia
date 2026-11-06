@@ -7,12 +7,12 @@ use std::collections::BTreeMap;
 use crate::EditorHostValue;
 
 pub use live::{
-    validate_live_arguments, LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction,
+    LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments,
 };
 pub use registry::{
-    api, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, GraphRoute,
-    HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, UndoRoute,
-    WorldDocumentRoute, WorldRoute, ROUTE_GROUPS,
+    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, GraphRoute,
+    HeadlessRoute, HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute,
+    ROUTE_GROUPS, UndoRoute, WorldDocumentRoute, WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 

@@ -3,7 +3,7 @@ use crate::{
     editor_services::EditorServiceInputs, render_coordinator::VisibleRenderers,
     session_thread::SessionThread, viewport_contract::ViewportRenderer,
 };
-use acacia_editor_protocol::{routes::api, EditorHostRequest};
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
 fn invoke(api: &str) -> EditorHostResponse {
     let request = acacia_editor_protocol::encode_request(&EditorHostRequest::new(api)).unwrap();

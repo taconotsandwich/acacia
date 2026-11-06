@@ -1,5 +1,5 @@
 use super::*;
-use acacia_mesh::{BoundingBox, VertexFormat, SURFACE_VERTEX_STRIDE};
+use acacia_mesh::{BoundingBox, SURFACE_VERTEX_STRIDE, VertexFormat};
 
 #[test]
 fn morph_output_preserves_canonical_tangent_stream() {

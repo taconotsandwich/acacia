@@ -223,8 +223,7 @@ fn a_component_that_reaches_itself_is_rejected() {
 
 #[test]
 fn two_components_that_reach_each_other_are_rejected() {
-    let definitions =
-        "<ui-component name=\"one\"><div><ui-use component=\"two\"></ui-use></div></ui-component>\
+    let definitions = "<ui-component name=\"one\"><div><ui-use component=\"two\"></ui-use></div></ui-component>\
          <ui-component name=\"two\"><div><ui-use component=\"one\"></ui-use></div></ui-component>";
     let errors = compile(&document(
         definitions,

@@ -3,13 +3,13 @@ use super::*;
 use crate::authority::NetworkOwner;
 use crate::replication::NetworkEntityId;
 use crate::rpc::{
-    queue_script_rpc, ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod,
+    ScriptRpcCall, ScriptRpcDirection, ScriptRpcInbox, ScriptRpcMethod, queue_script_rpc,
 };
 
 fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
     use acacia_scripting_core::field_map::{
-        canonical_network_schema_id, canonical_script_layout_fingerprint, FieldBlobEntry,
-        FieldEntry, ReplicationPolicy, DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, ReplicationPolicy,
+        canonical_network_schema_id, canonical_script_layout_fingerprint,
     };
     use acacia_scripting_core::{
         CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptSlot, ScriptTypeId,
@@ -142,7 +142,7 @@ fn entity_rpc_explicit_target_outside_interest_is_rejected() {
 }
 
 fn register(app: &mut App, direction: ScriptRpcDirection) {
-    use acacia_scripting_core::field_map::{seal_script_layout_fingerprint, FieldBlobEntry};
+    use acacia_scripting_core::field_map::{FieldBlobEntry, seal_script_layout_fingerprint};
     use acacia_scripting_core::{CallbackMask, ScriptTypeId};
     if app
         .world
@@ -214,10 +214,12 @@ fn pump(server: &mut App, client: &mut App) {
         "{:?}",
         server.world.resource::<EcsIrReplicationStatus>()
     );
-    assert!(client
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(ConnectionId(7)));
+    assert!(
+        client
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(ConnectionId(7))
+    );
 }
 
 /// Put the app in fixed step `step`, the step its sends take as input tick.
@@ -273,11 +275,13 @@ fn entity_rpc_travels_through_the_ready_world_session_and_replay_is_rejected() {
         )
         .unwrap();
     ecs_ir_apply(&mut server.world);
-    assert!(server
-        .world
-        .resource_mut::<ScriptRpcInbox>()
-        .pop()
-        .is_none());
+    assert!(
+        server
+            .world
+            .resource_mut::<ScriptRpcInbox>()
+            .pop()
+            .is_none()
+    );
     assert_eq!(
         server
             .world
@@ -369,10 +373,12 @@ fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
         ecs_ir_apply(&mut server.world);
         transfer(&server, &client);
         ecs_ir_apply(&mut client.world);
-        assert!(!client
-            .world
-            .resource::<EcsIrReplicationStatus>()
-            .peer_ready(ConnectionId(7)));
+        assert!(
+            !client
+                .world
+                .resource::<EcsIrReplicationStatus>()
+                .peer_ready(ConnectionId(7))
+        );
         assert_eq!(
             client
                 .world
@@ -405,10 +411,12 @@ fn entity_rpc_registration_change_restarts_handshake_and_discards_pending_calls(
         })
         .unwrap();
     ecs_ir_apply(&mut server.world);
-    assert!(!server
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(ConnectionId(7)));
+    assert!(
+        !server
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(ConnectionId(7))
+    );
     assert!(crate::rpc::take_script_rpc(&mut server.world).is_none());
 }
 
@@ -434,11 +442,13 @@ fn entity_rpc_cannot_bypass_readiness_or_ownership() {
             )
             .unwrap();
         ecs_ir_apply(&mut server.world);
-        assert!(server
-            .world
-            .resource_mut::<ScriptRpcInbox>()
-            .pop()
-            .is_none());
+        assert!(
+            server
+                .world
+                .resource_mut::<ScriptRpcInbox>()
+                .pop()
+                .is_none()
+        );
         assert_eq!(
             server
                 .world

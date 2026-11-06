@@ -157,7 +157,7 @@ pub(crate) fn write_light2d(
 /// # Safety
 ///
 /// `out` must point to a valid, writable `FfiLight2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLight2D) -> StatusCode {
     if out.is_null() {
         set_last_error("null output pointer");
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLigh
 /// # Safety
 ///
 /// `data` must point to a valid, readable `FfiLight2D`. Must not be null.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_light2d_set(
     entity: FfiEntity,
     data: *const FfiLight2D,

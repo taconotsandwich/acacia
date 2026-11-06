@@ -1,5 +1,5 @@
 use super::*;
-use acacia_process_supervisor::{run_captured, ProcessRunErrorKind};
+use acacia_process_supervisor::{ProcessRunErrorKind, run_captured};
 use std::{
     os::unix::fs::PermissionsExt,
     path::Path,

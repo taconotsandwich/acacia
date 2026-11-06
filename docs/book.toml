@@ -4,7 +4,7 @@ language = "en"
 
 [build]
 build-dir = "_site"
-# `acacia-dev docs` writes every page the sidebar names; a missing one is a bug.
+# `acacia-dev-docs` writes every page the sidebar names; a missing one is a bug.
 create-missing = false
 
 [output.html]

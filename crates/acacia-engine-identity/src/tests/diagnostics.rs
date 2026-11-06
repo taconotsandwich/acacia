@@ -5,7 +5,7 @@ use std::{
     vec::Vec,
 };
 
-use crate::{compiled, report_runtime, EngineBuildIdentity};
+use crate::{EngineBuildIdentity, compiled, report_runtime};
 
 #[derive(Clone)]
 struct LogOutput(Arc<Mutex<Vec<u8>>>);

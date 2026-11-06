@@ -65,16 +65,20 @@ pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
             .authoritative_client_id(),
         Some(peer)
     );
-    assert!(server
-        .app
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(peer));
-    assert!(client
-        .app
-        .world
-        .resource::<EcsIrReplicationStatus>()
-        .peer_ready(upstream));
+    assert!(
+        server
+            .app
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(peer)
+    );
+    assert!(
+        client
+            .app
+            .world
+            .resource::<EcsIrReplicationStatus>()
+            .peer_ready(upstream)
+    );
     assert_eq!(
         client
             .app
@@ -209,18 +213,22 @@ fn malformed_script_traffic_closes_the_native_transport_peer() {
         )
         .unwrap();
     tick(&mut server, &mut client);
-    assert!(server
-        .app
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .is_empty());
-    assert!(client
-        .app
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .is_empty());
+    assert!(
+        server
+            .app
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+    );
+    assert!(
+        client
+            .app
+            .world
+            .resource::<NetworkSession>()
+            .connections()
+            .is_empty()
+    );
     stop(&client);
     stop(&server);
 }

@@ -1,10 +1,10 @@
 use std::{collections::HashSet, ffi::c_void, ptr::NonNull, sync::Arc};
 
 use acacia_rhi::{
-    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
     BindingType, BufferBindingType, ComputePipelineDescriptor, ComputePipelineHandle,
     DepthStencilState, PipelineConstant, PipelineConstantValue, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiError, RhiResult, ShaderAbiEntry, ShaderStage, ShaderStages,
+    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSString;

@@ -1,5 +1,5 @@
-use acacia_editor::presentation::game_view::{GameViewScale, GameViewTransform};
 use acacia_editor::presentation::GameViewSize;
+use acacia_editor::presentation::game_view::{GameViewScale, GameViewTransform};
 
 #[test]
 fn fit_and_pixel_scale_map_through_centering_clipping_and_pan() {

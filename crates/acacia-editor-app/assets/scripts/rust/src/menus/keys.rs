@@ -3,7 +3,7 @@
 use acacia_ui::script::UiPresentationCommands;
 use acacia_window::WindowKeyPress;
 
-use super::{lookup, rows::step, Menus, Row};
+use super::{Menus, Row, lookup, rows::step};
 use crate::elements::Elements;
 
 impl Menus {

@@ -27,7 +27,7 @@ use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
 use outline::{
-    selected_ui_element, ui_document_element_row, ui_document_header_row, MISSING_AUTHORING_IDS,
+    MISSING_AUTHORING_IDS, selected_ui_element, ui_document_element_row, ui_document_header_row,
 };
 use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};

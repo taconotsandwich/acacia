@@ -2,8 +2,8 @@ use std::{fs, path::Path};
 
 use super::*;
 use crate::dev_install::{
-    activation::activate_bundle, metadata::read_active, slot_install::install_bundle_slot,
-    InstallPlatform,
+    InstallPlatform, activation::activate_bundle, metadata::read_active,
+    slot_install::install_bundle_slot,
 };
 
 fn stage(root: &Path, contents: &[u8]) -> std::path::PathBuf {

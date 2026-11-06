@@ -12,7 +12,7 @@ use super::{
 /// This is intentionally a probe rather than a data getter. It lets C# wrapper
 /// construction fail closed instead of fabricating a component object for an
 /// entity that does not actually carry that native component.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> StatusCode {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 /// # Safety
 ///
 /// `out_kind` must be null or point to writable `u32` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_component_first(
     entity: FfiEntity,
     category: u32,
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_component_first(
 /// # Safety
 ///
 /// `out_count` must be null or point to writable `u32` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_component_count(
     entity: FfiEntity,
     category: u32,
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_component_count(
 /// # Safety
 ///
 /// `out_kind` must be null or point to writable `u32` storage.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_component_at(
     entity: FfiEntity,
     category: u32,

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_editor_protocol::routes::{
-    api, route_count, route_spec, route_specs, RouteBinding, RouteKind, RouteRequirement,
+    RouteBinding, RouteKind, RouteRequirement, api, route_count, route_spec, route_specs,
 };
 
 use super::*;
@@ -94,9 +94,11 @@ fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
 
     let apis = specs.iter().map(|spec| spec.api).collect::<BTreeSet<_>>();
     assert_eq!(apis.len(), specs.len());
-    assert!(specs
-        .iter()
-        .all(|spec| std::ptr::eq(*spec, route_spec(spec.api).unwrap())));
+    assert!(
+        specs
+            .iter()
+            .all(|spec| std::ptr::eq(*spec, route_spec(spec.api).unwrap()))
+    );
 
     let host_only = specs
         .iter()
@@ -125,16 +127,20 @@ fn registry_has_one_spec_per_route_and_expected_surface_distribution() {
 #[test]
 fn navigation_bake_describes_the_real_package_alternatives() {
     let spec = route_spec(api::AUTHORING_NAVIGATION_BAKE).unwrap();
-    let [RouteRequirement::RuntimeBackend, RouteRequirement::AnyEnginePackage(packages)] =
-        spec.requirements
+    let [
+        RouteRequirement::RuntimeBackend,
+        RouteRequirement::AnyEnginePackage(packages),
+    ] = spec.requirements
     else {
         panic!("navigation bake must require a backend with either navigation package");
     };
     assert_eq!(*packages, ["acacia-navigation2d", "acacia-navigation3d"]);
 
     let descriptor = spec.descriptor();
-    let [EditorHostValue::String(runtime), EditorHostValue::Object(requirement)] =
-        list_field(&descriptor, "requirements")
+    let [
+        EditorHostValue::String(runtime),
+        EditorHostValue::Object(requirement),
+    ] = list_field(&descriptor, "requirements")
     else {
         panic!("navigation requirements must describe the backend and package alternatives");
     };

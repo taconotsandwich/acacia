@@ -1,10 +1,10 @@
+use acacia_ecs::Phase;
 use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{enable_profiling, take_frame_timings};
-use acacia_ecs::Phase;
 use acacia_profiler::{FrameRecord, PhaseTimings, ProfilerConfig, ProfilerState, SystemTiming};
 
-use crate::plugin::Plugin;
 use crate::App;
+use crate::plugin::Plugin;
 
 /// Newtype wrapper so `ProfilerConfig` can be stored as an ECS resource.
 pub struct ProfilerConfigRes(pub ProfilerConfig);

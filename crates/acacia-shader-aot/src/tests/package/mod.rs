@@ -45,11 +45,13 @@ fn wgpu_library_is_baked_and_round_trips() {
 #[test]
 fn backend_selection_must_be_nonempty_and_unique() {
     assert!(build_shader_library(&[("fixture", SETS)], &[]).is_err());
-    assert!(build_shader_library(
-        &[("fixture", SETS)],
-        &[ShaderBackend::Wgpu, ShaderBackend::Wgpu]
-    )
-    .is_err());
+    assert!(
+        build_shader_library(
+            &[("fixture", SETS)],
+            &[ShaderBackend::Wgpu, ShaderBackend::Wgpu]
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -57,9 +59,11 @@ fn engine_wgpu_library_covers_the_validated_corpus() {
     let report = crate::validate_engine_corpus().unwrap();
     let library = build_engine_shader_library(&[ShaderBackend::Wgpu]).unwrap();
     assert_eq!(library.len(), report.total_variants);
-    assert!(library
-        .iter()
-        .all(|(_, package)| package.artifact(BackendId::WGPU).is_some()));
+    assert!(
+        library
+            .iter()
+            .all(|(_, package)| package.artifact(BackendId::WGPU).is_some())
+    );
 }
 
 #[test]
@@ -135,9 +139,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 
     let encoded = asset.encode().unwrap();
     assert_eq!(&encoded[..4], b"ACSA");
-    assert!(!encoded
-        .windows(b"@compute".len())
-        .any(|window| window == b"@compute"));
+    assert!(
+        !encoded
+            .windows(b"@compute".len())
+            .any(|window| window == b"@compute")
+    );
     assert_eq!(Shader::decode(&encoded).unwrap(), *asset);
 }
 
@@ -199,18 +205,20 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
             source: SOURCE.to_string(),
         },
     ];
-    assert!(build_player_shader_library(
-        &[],
-        &duplicate_key,
-        &[],
-        &[ShaderBackend::Wgpu],
-        None,
-        &|| false
-    )
-    .err()
-    .expect("duplicate library key must fail")
-    .to_string()
-    .contains("library key"));
+    assert!(
+        build_player_shader_library(
+            &[],
+            &duplicate_key,
+            &[],
+            &[ShaderBackend::Wgpu],
+            None,
+            &|| false
+        )
+        .err()
+        .expect("duplicate library key must fail")
+        .to_string()
+        .contains("library key")
+    );
 
     let duplicate_path = [
         ProjectShaderSource {
@@ -224,18 +232,20 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
             source: SOURCE.to_string(),
         },
     ];
-    assert!(build_player_shader_library(
-        &[],
-        &duplicate_path,
-        &[],
-        &[ShaderBackend::Wgpu],
-        None,
-        &|| false
-    )
-    .err()
-    .expect("duplicate virtual path must fail")
-    .to_string()
-    .contains("shader path"));
+    assert!(
+        build_player_shader_library(
+            &[],
+            &duplicate_path,
+            &[],
+            &[ShaderBackend::Wgpu],
+            None,
+            &|| false
+        )
+        .err()
+        .expect("duplicate virtual path must fail")
+        .to_string()
+        .contains("shader path")
+    );
 }
 
 #[test]
@@ -329,9 +339,11 @@ fn engine_metal_library_covers_the_validated_corpus() {
     let report = crate::validate_engine_corpus().unwrap();
     let library = build_engine_shader_library(&[ShaderBackend::Metal]).unwrap();
     assert_eq!(library.len(), report.total_variants);
-    assert!(library
-        .iter()
-        .all(|(_, package)| package.artifact(BackendId::METAL).is_some()));
+    assert!(
+        library
+            .iter()
+            .all(|(_, package)| package.artifact(BackendId::METAL).is_some())
+    );
     let encoded = library.encode().unwrap();
     assert_eq!(
         ShaderLibrary::decode(&encoded).unwrap().len(),

@@ -7,7 +7,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use acacia_editor_play::backend_contract::{minimal_world, ROOT_NODE_NAME};
+use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayLog, PlayModeBackend, PlayProgress,

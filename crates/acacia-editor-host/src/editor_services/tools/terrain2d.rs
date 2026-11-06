@@ -1,5 +1,5 @@
 use acacia_editor_protocol::{
-    routes::AuthoringRoute, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::AuthoringRoute,
 };
 
 use super::EditorServices;

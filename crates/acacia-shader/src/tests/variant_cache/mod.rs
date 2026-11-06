@@ -8,7 +8,7 @@ use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
     ShaderEntryPointId, ShaderStage, ShaderStages,
 };
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
+use acacia_rhi_wgpu::{WgpuBackendAbi, encode_wgpu_backend_abi};
 
 use super::{ShaderLibrary, ShaderVariantCache, VariantKey};
 
@@ -99,9 +99,11 @@ fn baked_library_rejects_missing_and_duplicate_variants() {
     let mut library = ShaderLibrary::new();
     library.insert(key.clone(), package(7)).unwrap();
     assert!(library.package(&key).is_ok());
-    assert!(library
-        .package(&VariantKey::new("missing", BTreeSet::new()))
-        .is_err());
+    assert!(
+        library
+            .package(&VariantKey::new("missing", BTreeSet::new()))
+            .is_err()
+    );
     assert!(library.insert(key, package(8)).is_err());
 }
 

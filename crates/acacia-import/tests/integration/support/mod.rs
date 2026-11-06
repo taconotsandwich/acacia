@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::ImportTarget;
 use acacia_import::{
-    start_project_import_service_fixture, HostPluginRole, ProjectImportService, WorkerPoolConfig,
+    HostPluginRole, ProjectImportService, WorkerPoolConfig, start_project_import_service_fixture,
 };
 use acacia_import_protocol::WorkerInitialization;
 

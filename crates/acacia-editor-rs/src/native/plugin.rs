@@ -1,11 +1,11 @@
 use std::{cell::Cell, ptr::NonNull, rc::Rc};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::{
+    EditorPluginSession,
     native::{HostDispatch, MAX_MESSAGE_BYTES},
     plugins::PluginScope,
-    EditorPluginSession,
 };
 
 thread_local! {

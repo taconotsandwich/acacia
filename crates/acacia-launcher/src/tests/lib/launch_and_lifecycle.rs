@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::*;
-use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
 
 use crate::launch::{
     editor_command, launch_plan_with_editor, load_editor_package_manifest_for_executable,

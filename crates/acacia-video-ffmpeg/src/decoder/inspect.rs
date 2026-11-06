@@ -19,8 +19,8 @@ use acacia_video::{
     VideoContainer, VideoError,
 };
 
-use super::source::{init_ffmpeg, FfmpegSource};
-use super::{geometry, DEFAULT_FRAME_RATE};
+use super::source::{FfmpegSource, init_ffmpeg};
+use super::{DEFAULT_FRAME_RATE, geometry};
 
 /// Everything the container states about its video track, read without opening
 /// a codec.

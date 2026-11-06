@@ -128,7 +128,7 @@ pub(super) fn refresh_content_readiness(
     world: &acacia_ecs::World,
     windows: &mut std::collections::BTreeMap<acacia_window::WindowId, SurfaceWork>,
 ) {
-    use acacia_window::{WindowPreparation, PRIMARY_WINDOW_ID};
+    use acacia_window::{PRIMARY_WINDOW_ID, WindowPreparation};
 
     let preparation = world.get_resource::<WindowPreparation>();
     for (id, work) in windows {

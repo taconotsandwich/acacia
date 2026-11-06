@@ -233,21 +233,25 @@ public static class PaletteCommands
     }
     let open = open_windows().unwrap();
     assert_eq!(open.len(), 2);
-    assert!(open
-        .values()
-        .all(|content| content.declaration_id == "palette"));
-    assert!(open
-        .keys()
-        .all(|id| services.dock().borrow().is_panel_mounted(id)));
+    assert!(
+        open.values()
+            .all(|content| content.declaration_id == "palette")
+    );
+    assert!(
+        open.keys()
+            .all(|id| services.dock().borrow().is_panel_mounted(id))
+    );
     let second = open.keys().find(|id| id.as_str() != "palette").unwrap();
     assert!(services.dock().borrow_mut().float_panel(second));
     let views =
         crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
     assert_eq!(views.windows.len(), 2);
-    assert!(views
-        .windows
-        .iter()
-        .all(|view| view.declaration_id == "palette" && view.error.is_none()));
+    assert!(
+        views
+            .windows
+            .iter()
+            .all(|view| view.declaration_id == "palette" && view.error.is_none())
+    );
     write(&marker, "");
 
     install();
@@ -346,10 +350,12 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
 
     services.dock().borrow_mut().open_or_select_panel("failure");
     services.sync_extension_windows();
-    assert!(services
-        .extension_window_error("failure")
-        .unwrap()
-        .contains("fixture GUI failed"));
+    assert!(
+        services
+            .extension_window_error("failure")
+            .unwrap()
+            .contains("fixture GUI failed")
+    );
     assert!(!open_windows().unwrap().contains_key("failure"));
     assert_eq!(
         drain(),
@@ -377,11 +383,13 @@ fn registered_windows_follow_mounts_commands_reload_failure_and_shutdown() {
         &source(&marker, "rejected"),
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
-    assert!(CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| {
-            Err(ManagedEditorLoadError::Project("rejected".into()))
-        })
-        .is_err());
+    assert!(
+        CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), None, &|_| {
+                Err(ManagedEditorLoadError::Project("rejected".into()))
+            })
+            .is_err()
+    );
     services.sync_extension_windows();
     assert!(
         drain().is_empty(),

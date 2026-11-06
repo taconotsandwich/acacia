@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use acacia_video::{
-    default_registry, DecodeRequest, FileSource, VideoCodec, VideoContainer, VideoSource,
+    DecodeRequest, FileSource, VideoCodec, VideoContainer, VideoSource, default_registry,
 };
 use acacia_video_fixtures::conformance::record_rav1d_reference;
 

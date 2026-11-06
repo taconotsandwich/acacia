@@ -232,14 +232,18 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
     assert_eq!(acacia_audio_event_release(first), StatusCode::Ok);
     assert_eq!(acacia_audio_event_release(second), StatusCode::Ok);
     clear_world_ptr();
-    assert!(world
-        .resource::<AudioEvents>()
-        .instance(AudioEventId(first))
-        .is_none());
-    assert!(world
-        .resource::<AudioEvents>()
-        .instance(AudioEventId(second))
-        .is_none());
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId(first))
+            .is_none()
+    );
+    assert!(
+        world
+            .resource::<AudioEvents>()
+            .instance(AudioEventId(second))
+            .is_none()
+    );
     assert_eq!(acacia_audio_event_get_state(first), u8::MAX);
     assert_eq!(
         acacia_audio_event_start(first, 0, 1),

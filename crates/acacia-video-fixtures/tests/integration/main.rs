@@ -19,12 +19,12 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use acacia_browser_test_support::{chrome_for_testing, Browser, Launch, Missing};
+use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing};
 
 /// The AV1 profile the media contract guarantees: Main, level 3.0, 8-bit.
 const AV1_CODEC: &str = "av01.0.04M.08";

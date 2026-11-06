@@ -50,9 +50,11 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     assert!(!handle.read().snapshot.package_refresh_recovery_pending);
     assert_eq!(fs::read(&manifest).unwrap(), original);
     assert!(!journal.exists());
-    assert!(handle
-        .dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
-        .error
-        .is_none());
+    assert!(
+        handle
+            .dispatch(EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
+            .error
+            .is_none()
+    );
     thread.stop().unwrap();
 }

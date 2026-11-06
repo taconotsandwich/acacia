@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_paths::install::{Bundle, Tool, INSTALL_IDENTITY_FILE};
+use acacia_paths::install::{Bundle, INSTALL_IDENTITY_FILE, Tool};
 
 #[test]
 fn startup_project_path_uses_positional_arg_before_env() {
