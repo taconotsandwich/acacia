@@ -147,7 +147,7 @@ acceptance-fixture-target-device-runner:
     cargo run -p acacia-dev-fixtures -- fixture target-device-runner
 
 # acceptance iOS target-runtime probe fixture
-[group("acceptance"), group("mac")]
+[group("acceptance"), group("host")]
 [metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=macos-aarch64")]
 acceptance-fixture-target-runtime-ios: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe
@@ -175,7 +175,7 @@ acceptance-automated-platform-windows-scenarios:
     cargo run -p acacia-acceptance -- partition automated/platform/windows target/acacia-dev/evidence/acceptance-platform-windows.ndjson
 
 # automated iOS runtime acceptance scenarios
-[group("acceptance"), group("mac")]
+[group("acceptance"), group("host")]
 [metadata("id=acceptance.automated-platform-ios-scenarios", "timeout=3600", "host=macos-aarch64", "probe=ios-device", "resource=target-device,acacia-acceptance-bin", "optional=true")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
