@@ -5,7 +5,9 @@ mod state;
 mod validation;
 
 pub(super) use presentation::PresentationBarrier;
-pub(super) use sharing::{SharedImage, SharedReleases, initial_barrier, release_barrier};
+pub(super) use sharing::{SharedImage, SharedReleases};
+#[cfg(unix)]
+pub(super) use sharing::{initial_barrier, release_barrier};
 pub(super) use validation::{render_operation_flags, validate_render_pass_hazards};
 
 use std::{cmp::Ordering, sync::Mutex};

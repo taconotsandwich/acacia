@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+#[cfg(unix)]
 use acacia_rhi::TextureUsages;
 use ash::vk;
 
@@ -30,6 +31,7 @@ impl Drop for SharedImageMemory {
 
 /// The layout a shared image rests in between submissions: sampled when it can be, otherwise
 /// general. Both processes derive it from the same usage.
+#[cfg(unix)]
 pub(super) fn resting_layout(usage: TextureUsages) -> vk::ImageLayout {
     if usage.contains(TextureUsages::TEXTURE_BINDING) {
         vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
