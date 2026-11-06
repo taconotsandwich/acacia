@@ -12,8 +12,8 @@
 # A timeout of 0 waits without a deadline; INT and TERM still stop the step.
 # Its [group("<tier>")] attributes are its tiers and its doc comment is its
 # name. More metadata keys:
-#   host=<gate>[,<gate>]   every gate must hold: unix-desktop, macos-aarch64,
-#                          macos, linux-x86_64 or linux
+#   host=<gate>[,<gate>]   every gate must hold: dev-support-environment,
+#                          macos-aarch64, macos, linux-x86_64 or linux
 #   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
 #                          here and 77 when it cannot
 #   kind=<runner>          libtest, nextest or dotnet: passing without running
@@ -40,7 +40,7 @@
 set -uo pipefail
 
 IFS= read -r -d '' jq_defs <<'JQ' || true
-def gates: ["unix-desktop", "macos-aarch64", "macos", "linux-x86_64", "linux"];
+def gates: ["dev-support-environment", "macos-aarch64", "macos", "linux-x86_64", "linux"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",

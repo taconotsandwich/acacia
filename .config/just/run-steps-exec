@@ -20,7 +20,7 @@ gate_holds() {
     macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
     linux) [ "$host_os" = Linux ] ;;
     linux-x86_64) [ "$host_os" = Linux ] && [ "$host_arch" = x86_64 ] ;;
-    unix-desktop) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
+    dev-support-environment) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
     *) return 1 ;;
     esac
 }

@@ -22,7 +22,7 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Run fast checks; optionally select tiers (mac and linux add general and unix-desktop) or a check.
+# Run fast checks; optionally select tiers (mac and linux add general and dev-support-environment) or a check.
 check *args:
     #!/bin/sh
     set -eu
@@ -33,18 +33,18 @@ check *args:
     bindgen) shift; exec cargo run --quiet -p acacia-bindgen -- --check "$@" ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
-    mac | linux) platform=$1; shift; set -- check general unix-desktop "$platform" "$@" ;;
+    mac | linux) platform=$1; shift; set -- check general dev-support-environment "$platform" "$@" ;;
     "" | -*) set -- check fast "$@" ;;
     *) set -- check "$@" ;;
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
-# Preview fast checks; optionally select tiers (mac and linux add general and unix-desktop) and filters.
+# Preview fast checks; optionally select tiers (mac and linux add general and dev-support-environment) and filters.
 plan *args:
     #!/bin/sh
     set -eu
     case "${1-}" in
-    mac | linux) platform=$1; shift; set -- general unix-desktop "$platform" "$@" ;;
+    mac | linux) platform=$1; shift; set -- general dev-support-environment "$platform" "$@" ;;
     "" | -*) set -- fast "$@" ;;
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"

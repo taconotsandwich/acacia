@@ -22,15 +22,15 @@ release-real-macos-signing-dmg:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg -- --exact --test-threads=1
 
 # real Unix tarball production and verification
-[group("release"), group("unix-desktop")]
-[metadata("id=release.real-unix-tarball", "timeout=300", "host=unix-desktop", "kind=libtest")]
+[group("release"), group("dev-support-environment")]
+[metadata("id=release.real-unix-tarball", "timeout=300", "host=dev-support-environment", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 release-real-unix-tarball:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks -- --exact --test-threads=1
 
 # editor build route streaming tests
-[group("release"), group("unix-desktop")]
-[metadata("id=release.editor-build-streaming", "timeout=450", "host=unix-desktop", "kind=libtest")]
+[group("release"), group("dev-support-environment")]
+[metadata("id=release.editor-build-streaming", "timeout=450", "host=dev-support-environment", "kind=libtest")]
 release-editor-build-streaming:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor run_streaming_command
 
@@ -47,13 +47,13 @@ release-cli-default-build:
     cargo build -p acacia-cli --release
 
 # release full CLI build
-[group("release"), group("unix-desktop")]
-[metadata("id=release.cli-full-build", "timeout=600", "host=unix-desktop")]
+[group("release"), group("dev-support-environment")]
+[metadata("id=release.cli-full-build", "timeout=600", "host=dev-support-environment")]
 release-cli-full-build:
     cargo build -p acacia-cli --release --no-default-features --features full
 
 # release editor shell build
-[group("release"), group("unix-desktop")]
-[metadata("id=release.editor-shell-build", "timeout=1800", "host=unix-desktop")]
+[group("release"), group("dev-support-environment")]
+[metadata("id=release.editor-shell-build", "timeout=1800", "host=dev-support-environment")]
 release-editor-shell-build:
     cargo build -p acacia-editor-app --release

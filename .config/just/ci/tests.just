@@ -129,8 +129,8 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
-    check jq -e '.tiers == ["general","unix-desktop"]' <<<"$spec"
-    record 'a submission without a tier selects general and unix-desktop'
+    check jq -e '.tiers == ["general","dev-support-environment"]' <<<"$spec"
+    record 'a submission without a tier selects general and dev-support-environment'
     check jq -e '.cpus == 4 and .memory_mib == 4096' <<<"$spec"
     record 'a submission without a budget asks for 4 CPUs and 4 GiB'
     settings=$(jq -r '.recipes.up.body[] | map(strings) | join("")' "$temporary/recipes.json" | sed -n "s/^ *settings='\(.*\)'$/\1/p")

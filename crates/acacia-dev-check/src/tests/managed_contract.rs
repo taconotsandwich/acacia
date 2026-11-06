@@ -25,7 +25,7 @@ fn default_check_requires_the_general_managed_contract() {
             "managed"
         ]
     );
-    assert_eq!(contract.host.as_deref(), Some("unix-desktop"));
+    assert_eq!(contract.host.as_deref(), Some("dev-support-environment"));
 }
 
 #[test]

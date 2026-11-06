@@ -64,7 +64,7 @@ pub enum EnvValue {
 
 // The gates .config/just/run-steps accepts.
 const HOSTS: &[&str] = &[
-    "unix-desktop",
+    "dev-support-environment",
     "macos",
     "macos-aarch64",
     "linux",
@@ -108,7 +108,7 @@ impl CatalogStep {
             (_, Some("macos-aarch64")) => "macos-aarch64",
             (_, Some("linux")) => "linux",
             (_, Some("macos")) => "macos",
-            (_, Some("unix-desktop")) => "unix-desktop",
+            (_, Some("dev-support-environment")) => "dev-support-environment",
             _ => "headless",
         }
     }

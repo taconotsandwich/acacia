@@ -8,15 +8,15 @@ _test-catalog:
       def in_tier($tier): .groups | index($tier);
       [recipes | {groups:[.attributes[]? | objects | .group? // empty],
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})}] as $steps |
-      [ {tiers:["fast"], gates:["unix-desktop","linux","linux-x86_64"]},
-        {tiers:["general","unix-desktop","linux"], gates:["unix-desktop","linux","linux-x86_64"]},
-        {tiers:["fast"], gates:["unix-desktop","macos","macos-aarch64"]},
-        {tiers:["general","unix-desktop","mac"], gates:["unix-desktop","macos","macos-aarch64"]} ] |
+      [ {tiers:["fast"], gates:["dev-support-environment","linux","linux-x86_64"]},
+        {tiers:["general","dev-support-environment","linux"], gates:["dev-support-environment","linux","linux-x86_64"]},
+        {tiers:["fast"], gates:["dev-support-environment","macos","macos-aarch64"]},
+        {tiers:["general","dev-support-environment","mac"], gates:["dev-support-environment","macos","macos-aarch64"]} ] |
       all(.[]; . as $host | all($steps[];
         if .metadata.id and .metadata.optional != "true" and any(.groups[]; . as $tier | $host.tiers | index($tier))
         then (list("host") - $host.gates | length) == 0 else true end)) and
       all($steps[] | select(in_tier("general")); list("host") == [] and .metadata.optional != "true" and .metadata.rows == null) and
-      all($steps[] | select(in_tier("unix-desktop")); list("host") | index("unix-desktop")) and
+      all($steps[] | select(in_tier("dev-support-environment")); list("host") | index("dev-support-environment")) and
       all($steps[] | select(in_tier("android")); list("probe") | index("android-device")) and
       all($steps[] | select(in_tier("qemu")); list("probe") | index("qemu")) and
       all($steps[] | select(.metadata.id and in_tier("mac")); list("host") | length > 0 and (. - ["macos","macos-aarch64"] | length) == 0) and

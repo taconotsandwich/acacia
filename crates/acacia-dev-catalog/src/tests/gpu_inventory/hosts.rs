@@ -35,7 +35,7 @@ pub(super) fn gate_holds(host: Option<&str>) -> bool {
         Some(here) => here.admits(host),
         None => match host {
             None => true,
-            Some("unix-desktop" | "macos" | "macos-aarch64" | "linux" | "linux-x86_64") => false,
+            Some("dev-support-environment" | "macos" | "macos-aarch64" | "linux" | "linux-x86_64") => false,
             Some(host) => panic!("unknown GPU host `{host}`"),
         },
     }

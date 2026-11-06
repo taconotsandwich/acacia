@@ -89,22 +89,22 @@ formal-reachability-boot-linkcheck-desktop:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-desktop-probe --features desktop
 
 # export the reviewed acceptance corpus summary for the formal catalog
-[group("quality"), group("unix-desktop")]
-[metadata("id=formal.acceptance-summary", "timeout=740", "host=unix-desktop", "resource=acacia-acceptance-bin")]
+[group("quality"), group("dev-support-environment")]
+[metadata("id=formal.acceptance-summary", "timeout=740", "host=dev-support-environment", "resource=acacia-acceptance-bin")]
 formal-acceptance-summary:
     rm -f target/acacia-dev/formal/acceptance-summary.json
     cargo run -p acacia-acceptance -- summary target/acacia-dev/formal/acceptance-summary.json
     .config/just/require-produced target/acacia-dev/formal/acceptance-summary.json
 
 # materialize live formal catalog and completeness inventory
-[group("quality"), group("unix-desktop")]
-[metadata("id=formal.materialize-structure", "timeout=740", "host=unix-desktop")]
+[group("quality"), group("dev-support-environment")]
+[metadata("id=formal.materialize-structure", "timeout=740", "host=dev-support-environment")]
 formal-materialize-structure: formal-acceptance-summary
     rm -f target/acacia-dev/formal/validation-catalog.json target/acacia-dev/formal/completeness-inventory.json
     cargo run -p acacia-dev-formal -- formal-materialize
 
 # require complete formal evidence for release scope
-[group("quality"), group("unix-desktop")]
-[metadata("id=formal.structure-gate", "timeout=600", "host=unix-desktop")]
+[group("quality"), group("dev-support-environment")]
+[metadata("id=formal.structure-gate", "timeout=600", "host=dev-support-environment")]
 formal-structure-gate: formal-materialize-structure
     cargo run -p acacia-validation --bin validation -- check-structure --inventory target/acacia-dev/formal/completeness-inventory.json target/acacia-dev/formal/validation-catalog.json
