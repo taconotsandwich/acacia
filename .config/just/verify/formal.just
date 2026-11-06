@@ -71,20 +71,20 @@ formal-reachability-render-pass-costs:
     cargo check --locked -p acacia-shader-aot --bench render_pass_costs --features gpu-timings
 
 # compile the reviewed bare boot linkcheck entry configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.boot-linkcheck-bare", "timeout=740", "host=per-host")]
+[group("quality"), group("no-std")]
+[metadata("id=formal.reachability.boot-linkcheck-bare", "timeout=740", "host=no-std")]
 formal-reachability-boot-linkcheck-bare:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-linkcheck --features bare
 
 # compile the reviewed QEMU boot entry configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.boot-linkcheck-qemu", "timeout=740", "host=per-host")]
+[group("quality"), group("no-std")]
+[metadata("id=formal.reachability.boot-linkcheck-qemu", "timeout=740", "host=no-std")]
 formal-reachability-boot-linkcheck-qemu:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-qemu --features bare
 
 # compile the reviewed desktop boot probe entry configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.boot-linkcheck-desktop", "timeout=740", "host=per-host")]
+[group("quality"), group("no-std")]
+[metadata("id=formal.reachability.boot-linkcheck-desktop", "timeout=740", "host=no-std")]
 formal-reachability-boot-linkcheck-desktop:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-desktop-probe --features desktop
 

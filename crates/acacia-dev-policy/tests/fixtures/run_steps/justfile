@@ -149,6 +149,16 @@ gates-macos:
 [metadata("id=gates.per-host", "timeout=30", "host=per-host")]
 gates-per-host:
 
+# Runs on the web platform, which the dev hosts provide
+[group("gates")]
+[metadata("id=gates.web", "timeout=30", "host=web")]
+gates-web:
+
+# Runs on the no-std platform, which macOS and Linux provide
+[group("gates")]
+[metadata("id=gates.no-std", "timeout=30", "host=no-std")]
+gates-no-std:
+
 # Finds its widget
 [group("gates")]
 [metadata("id=gates.ready", "timeout=30", "host=any", "probe=ready")]

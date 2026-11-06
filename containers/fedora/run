@@ -5,7 +5,7 @@ set -euo pipefail
 # container's own desktop session (containers/fedora/session). The default
 # command is bash:
 #   containers/fedora/run [command...]
-#   containers/fedora/run just check dev-only-host host linux any
+#   containers/fedora/run just check dev-only-host host linux web no-std any
 # The build (containers/fedora/Containerfile, tagged acacia-fedora) runs every
 # time. It is cached, so it is quick unless a pin changed, and the command runs
 # on the image this build returns, whatever the tag points at by then.

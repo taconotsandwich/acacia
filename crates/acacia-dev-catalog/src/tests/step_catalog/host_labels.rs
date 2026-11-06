@@ -1,9 +1,11 @@
 //! A step labelled `any` gives the same result on every host. A cargo step
-//! earns the label by pinning `--target`, or by naming only packages whose own
-//! sources, tests included, test no platform cfg; the packages they depend on
-//! do not count. A device or adapter probe ties the result to the host, so an
-//! `any` step takes only a tool probe. A step that runs anywhere but fails
-//! this is `per-host`. Steps that run no cargo command are labelled by hand.
+//! earns the label by pinning a native `--target`, or by naming only packages
+//! whose own sources, tests included, test no platform cfg; the packages they
+//! depend on do not count. A device or adapter probe ties the result to the
+//! host, so an `any` step takes only a tool probe. A step that runs anywhere
+//! but fails this is `per-host`, and one that builds for a wasm32 or
+//! `aarch64-unknown-none` target is `web` or `no-std`. Steps that run no cargo
+//! command are labelled by hand.
 
 use syn::buffer::{Cursor, TokenBuffer};
 
@@ -23,6 +25,9 @@ const PLATFORM_CFGS: &[&str] = &[
 /// The probes that look for a tool, which behaves the same on every host.
 const TOOL_PROBES: &[&str] = &["qemu"];
 
+/// The target prefixes of the platforms that have labels of their own.
+const PLATFORM_TARGETS: &[(&str, &str)] = &[("wasm32-", "web"), ("aarch64-unknown-none", "no-std")];
+
 /// Why an `any` step's result can depend on its host, given each package's
 /// first platform cfg, or `None` when it cannot.
 fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Option<String> {
@@ -38,11 +43,16 @@ fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Optio
     }
     let args = step.args();
     let cargo = args.split(|arg| *arg == "--").next().unwrap_or_default();
-    if cargo
+    let target = cargo
         .iter()
-        .any(|arg| *arg == "--target" || arg.starts_with("--target="))
-    {
-        return None;
+        .zip(cargo.iter().skip(1))
+        .find_map(|(flag, target)| (*flag == "--target").then_some(*target))
+        .or_else(|| cargo.iter().find_map(|arg| arg.strip_prefix("--target=")));
+    if let Some(target) = target {
+        return PLATFORM_TARGETS
+            .iter()
+            .find(|(prefix, _)| target.starts_with(prefix))
+            .map(|(_, label)| format!("pins `--target {target}`, a `{label}` target"));
     }
     let packages = cargo
         .iter()
@@ -171,7 +181,7 @@ fn every_any_step_gives_the_same_result_on_every_host() {
         .collect::<Vec<_>>();
     assert!(
         findings.is_empty(),
-        "`any` steps whose result depends on the host; label them `per-host`:\n{}",
+        "`any` steps whose result depends on the host; label them `per-host`, `web` or `no-std`:\n{}",
         findings.join("\n")
     );
 }
@@ -237,6 +247,42 @@ fn a_pinned_target_or_a_tool_probe_keeps_a_step_any() {
         ],
     );
     assert!(host_dependence(&step, &cfgs).is_some());
+}
+
+#[test]
+fn a_web_or_no_std_target_pin_takes_its_own_label() {
+    let cfgs = BTreeMap::new();
+    let step = catalog_step(
+        "fixture.wasm",
+        None,
+        &[
+            "cargo",
+            "check",
+            "-p",
+            "fixture-ecs",
+            "--target",
+            "wasm32-unknown-unknown",
+        ],
+    );
+    assert_eq!(
+        host_dependence(&step, &cfgs).as_deref(),
+        Some("pins `--target wasm32-unknown-unknown`, a `web` target")
+    );
+    let step = catalog_step(
+        "fixture.bare",
+        None,
+        &[
+            "cargo",
+            "check",
+            "-p",
+            "fixture-ecs",
+            "--target=aarch64-unknown-none",
+        ],
+    );
+    assert_eq!(
+        host_dependence(&step, &cfgs).as_deref(),
+        Some("pins `--target aarch64-unknown-none`, a `no-std` target")
+    );
 }
 
 #[test]

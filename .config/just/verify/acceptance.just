@@ -20,8 +20,8 @@ acceptance-fixture-test-worker:
     cargo run -p acacia-dev-fixtures -- fixture test-worker
 
 # acceptance locked wasm-bindgen fixture
-[group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=dev-only-host")]
+[group("acceptance"), group("web")]
+[metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=web")]
 acceptance-fixture-wasm-bindgen:
     cargo run -p acacia-dev-fixtures -- acceptance-wasm-bindgen
 
@@ -123,8 +123,8 @@ acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acc
     cargo run -p acacia-acceptance -- partition automated/platform/android-arm64 target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson
 
 # automated Web build acceptance scenarios
-[group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-platform-web-wasm32-scenarios", "timeout=3600", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[group("acceptance"), group("web")]
+[metadata("id=acceptance.automated-platform-web-wasm32-scenarios", "timeout=3600", "host=web", "resource=acacia-acceptance-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "web-wasm32")]

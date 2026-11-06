@@ -63,6 +63,7 @@ pub struct Row {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Host {
     Any,
+    NoStd,
     LinuxX86_64,
     MacOsAarch64,
     Windows,
@@ -128,7 +129,8 @@ impl Host {
     pub fn admits(self, gate: &str) -> bool {
         match gate {
             "any" | "per-host" => true,
-            "dev-only-host" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
+            "dev-only-host" | "web" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
+            "no-std" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64 | Self::NoStd),
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
             "linux" | "linux-x86_64" => self == Self::LinuxX86_64,
             "windows" => self == Self::Windows,
@@ -140,6 +142,7 @@ impl Host {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Any => "any",
+            Self::NoStd => "no-std",
             Self::LinuxX86_64 => "linux-x86_64",
             Self::MacOsAarch64 => "macos-aarch64",
             Self::Windows => "windows",
