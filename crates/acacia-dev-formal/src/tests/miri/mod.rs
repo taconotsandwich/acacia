@@ -43,7 +43,7 @@ fn a_missing_toolchain_reports_how_to_complete_validation() {
 
 #[test]
 fn rustup_may_not_install_the_pinned_nightly() {
-    let command = cargo_command(Path::new("/workspace"), &probe_args());
+    let command = command("cargo", Path::new("/workspace"), &probe_args());
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(OsStr::new("RUSTUP_AUTO_INSTALL"), Some(OsStr::new("0")))));
     assert!(envs.contains(&(OsStr::new("RUSTUP_TOOLCHAIN"), None)));
@@ -51,17 +51,35 @@ fn rustup_may_not_install_the_pinned_nightly() {
 
 #[test]
 fn miri_runs_without_a_compiler_wrapper() {
-    let command = cargo_command(Path::new("/workspace"), &probe_args());
+    let command = command("cargo", Path::new("/workspace"), &probe_args());
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(OsStr::new("RUSTC_WRAPPER"), None)));
 }
 
 #[test]
 fn miri_builds_without_the_dev_opt_level() {
-    let command = cargo_command(Path::new("/workspace"), &test_args());
+    let command = command("cargo", Path::new("/workspace"), &test_args());
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(
         OsStr::new("CARGO_PROFILE_DEV_OPT_LEVEL"),
         Some(OsStr::new("0"))
     )));
+}
+
+#[test]
+fn cargo_miri_runs_the_tests_despite_a_host_runner() {
+    let (variable, value) = runner("/rust/sysroot\naarch64-apple-darwin\n").unwrap();
+    assert_eq!(variable, "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER");
+    assert_eq!(
+        value,
+        format!(
+            "/rust/sysroot/bin/cargo-miri{} runner",
+            std::env::consts::EXE_SUFFIX
+        )
+    );
+}
+
+#[test]
+fn a_host_without_a_sysroot_and_tuple_is_unavailable() {
+    assert!(runner("/rust/sysroot\n").is_err());
 }

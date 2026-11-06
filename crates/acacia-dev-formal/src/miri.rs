@@ -88,8 +88,8 @@ fn report(run: Result<Report, String>) -> Result<(), String> {
 }
 
 fn interpret(root: &Path) -> Result<Report, String> {
-    let probe =
-        cargo(root, &probe_args()).map_err(|error| format!("miri is unavailable: {error}"))?;
+    let probe = run("cargo", root, &probe_args())
+        .map_err(|error| format!("miri is unavailable: {error}"))?;
     if !probe.status.success() {
         return Err(format!(
             "cargo {} miri --version failed: {}",
@@ -97,8 +97,20 @@ fn interpret(root: &Path) -> Result<Report, String> {
             first_line(&combined(&probe))
         ));
     }
-    let run =
-        cargo(root, &test_args()).map_err(|error| format!("miri could not start: {error}"))?;
+    let host = run("rustc", root, &host_args())
+        .map_err(|error| format!("miri is unavailable: {error}"))?;
+    if !host.status.success() {
+        return Err(format!(
+            "rustc {} --print host-tuple failed: {}",
+            toolchain(),
+            first_line(&combined(&host))
+        ));
+    }
+    let (runner, cargo_miri) = runner(&String::from_utf8_lossy(&host.stdout))?;
+    let run = command("cargo", root, &test_args())
+        .env(runner, cargo_miri)
+        .output()
+        .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
     Ok(read(&combined(&run), run.status.success()))
 }
 
@@ -122,14 +134,14 @@ fn read(output: &str, success: bool) -> Report {
     }
 }
 
-fn cargo(root: &Path, args: &[String]) -> Result<Output, String> {
-    cargo_command(root, args)
+fn run(program: &str, root: &Path, args: &[String]) -> Result<Output, String> {
+    command(program, root, args)
         .output()
-        .map_err(|error| format!("failed to start cargo: {error}"))
+        .map_err(|error| format!("failed to start {program}: {error}"))
 }
 
-fn cargo_command(root: &Path, args: &[String]) -> Command {
-    let mut command = Command::new("cargo");
+fn command(program: &str, root: &Path, args: &[String]) -> Command {
+    let mut command = Command::new(program);
     command
         .current_dir(root)
         .args(args)
@@ -158,6 +170,42 @@ fn toolchain() -> String {
 
 fn probe_args() -> Vec<String> {
     vec![toolchain(), "miri".to_owned(), "--version".to_owned()]
+}
+
+/// Asks the pinned compiler for its sysroot and host, one per line.
+fn host_args() -> Vec<String> {
+    [
+        toolchain().as_str(),
+        "--print",
+        "sysroot",
+        "--print",
+        "host-tuple",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// The runner variable and value that run each interpreted test through
+/// cargo-miri, from what [`host_args`] prints.
+///
+/// cargo-miri builds a stub in place of each test binary and interprets it
+/// through a `target.'cfg(all())'` runner, but Cargo prefers a runner set for
+/// the host triple, such as the macOS `stable-exec`, over any cfg one, and
+/// that runner would exec the stub. The host triple's runner variable beats
+/// both.
+fn runner(host: &str) -> Result<(String, String), String> {
+    let mut lines = host.lines();
+    let (Some(sysroot), Some(tuple)) = (lines.next(), lines.next()) else {
+        return Err(format!("rustc {} printed no sysroot and host", toolchain()));
+    };
+    let variable = format!(
+        "CARGO_TARGET_{}_RUNNER",
+        tuple.to_uppercase().replace(['-', '.'], "_")
+    );
+    let cargo_miri = Path::new(sysroot)
+        .join("bin")
+        .join(format!("cargo-miri{}", std::env::consts::EXE_SUFFIX));
+    Ok((variable, format!("{} runner", cargo_miri.display())))
 }
 
 fn test_args() -> Vec<String> {
