@@ -1,6 +1,6 @@
 # NodeComponent authored compiler diagnostics
-[group("macro-diagnostics"), group("any")]
-[metadata("id=quality.node-component-diagnostics", "timeout=600", "host=any", "kind=libtest")]
+[group("macro-diagnostics"), group("host")]
+[metadata("id=quality.node-component-diagnostics", "timeout=600", "host=per-host", "kind=libtest")]
 quality-node-component-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 
@@ -11,8 +11,8 @@ quality-scripting-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 
 # Input controls macro compiler diagnostics
-[group("macro-diagnostics"), group("any")]
-[metadata("id=quality.input-controls-diagnostics", "timeout=600", "host=any", "kind=libtest")]
+[group("macro-diagnostics"), group("host")]
+[metadata("id=quality.input-controls-diagnostics", "timeout=600", "host=per-host", "kind=libtest")]
 quality-input-controls-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-input --no-default-features --features action-maps --test controls_diagnostics
 
@@ -32,16 +32,16 @@ quality-dependency-contract:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration -- dependency_contract::
 
 # managed ABI generated-artifact parity
-[group("quality"), group("any")]
-[metadata("id=quality.managed-abi-contract", "timeout=300", "host=any", "resource=acacia-bindgen-bin", "kind=nextest")]
+[group("quality"), group("host")]
+[metadata("id=quality.managed-abi-contract", "timeout=300", "host=per-host", "resource=acacia-bindgen-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration -- managed_abi_contract::
 
 # runtime and game package warnings
-[group("quality"), group("any")]
-[metadata("id=quality.warnings-runtime-clean", "timeout=1800", "host=any")]
+[group("quality"), group("host")]
+[metadata("id=quality.warnings-runtime-clean", "timeout=1800", "host=per-host")]
 quality-warnings-runtime-clean:
     just warnings-runtime
 
@@ -86,8 +86,8 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
     just coverage-check
 
 # ratcheted mutation-score floor for the pinned render scope
-[group("quality"), group("any")]
-[metadata("id=quality.mutation-score", "timeout=3600", "host=any")]
+[group("quality"), group("host")]
+[metadata("id=quality.mutation-score", "timeout=3600", "host=per-host")]
 quality-mutation-score:
     cargo run -p acacia-dev-check -- mutants render
 

@@ -10,6 +10,8 @@ pub(crate) use crate::test_support::{
 mod bin_uplift;
 #[path = "browser.rs"]
 mod browser;
+#[path = "host_labels.rs"]
+mod host_labels;
 #[path = "resources.rs"]
 mod resources;
 

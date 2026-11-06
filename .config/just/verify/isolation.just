@@ -1,18 +1,18 @@
 # import CLI default-feature all-target check
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=per-host")]
 isolation-import-cli-default-check:
     cargo check --all-targets -p acacia-import-cli
 
 # import CLI default-feature unsupported-format negative test
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=any", "kind=libtest")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=per-host", "kind=libtest")]
 isolation-import-cli-default-negative-test:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension -- --exact
 
 # import default-feature all-target check
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.import-default-check", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.import-default-check", "timeout=600", "host=per-host")]
 isolation-import-default-check:
     cargo check --all-targets -p acacia-import
 
@@ -29,26 +29,26 @@ isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app
 
 # node scripting-off tests
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.node-featureless-tests", "timeout=180", "host=any", "kind=libtest")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.node-featureless-tests", "timeout=180", "host=per-host", "kind=libtest")]
 isolation-node-featureless-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std
 
 # node spawn tests without the 3D package
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=per-host", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn:: -- --test-threads=1
 
 # node-file users checked in one build with acacia-node's default features
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.node-file-users-unified-check", "timeout=900", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.node-file-users-unified-check", "timeout=900", "host=per-host")]
 isolation-node-file-users-unified-check:
     cargo check --all-targets -p acacia-node -p acacia-net -p acacia-script-rs
 
 # vfx no-default-features build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=per-host")]
 isolation-vfx-featureless-build:
     cargo build -p acacia-vfx --no-default-features
 
@@ -59,14 +59,14 @@ isolation-post-featureless-build:
     cargo build -p acacia-post --no-default-features
 
 # terrain no-default-features build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=per-host")]
 isolation-terrain-featureless-build:
     cargo build -p acacia-terrain --no-default-features
 
 # terrain runtime-only build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=per-host")]
 isolation-terrain-runtime-build:
     cargo build -p acacia-terrain --no-default-features --features terrain3d
 
@@ -95,8 +95,8 @@ isolation-obj-featureless-build:
     cargo build -p acacia-obj --no-default-features
 
 # runtime no-default-features build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.runtime-featureless-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.runtime-featureless-build", "timeout=300", "host=per-host")]
 isolation-runtime-featureless-build:
     cargo build -p acacia-runtime --no-default-features
 
@@ -107,14 +107,14 @@ isolation-tween-ffi-test-compile:
     cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run
 
 # scripting-ffi 2D-only physics build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.scripting-ffi-2d-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.scripting-ffi-2d-build", "timeout=300", "host=per-host")]
 isolation-scripting-ffi-2d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics2d
 
 # scripting-ffi 3D-only physics build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.scripting-ffi-3d-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.scripting-ffi-3d-build", "timeout=300", "host=per-host")]
 isolation-scripting-ffi-3d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics3d
 
@@ -185,21 +185,21 @@ isolation-engine-no-std-aarch64-check:
     cargo check -p acacia -p acacia-script-rs -p acacia-scripting-core -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4
 
 # engine no_std bare linkcheck
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.engine-no-std-bare-linkcheck", "timeout=900", "host=any", "kind=libtest")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.engine-no-std-bare-linkcheck", "timeout=900", "host=per-host", "kind=libtest")]
 isolation-engine-no-std-bare-linkcheck:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- bare_link::
 
 # engine no_std QEMU boot
-[group("qemu")]
-[metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=any", "probe=qemu", "kind=libtest")]
+[group("qemu"), group("host")]
+[metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=per-host", "probe=qemu", "kind=libtest")]
 [env("ACACIA_REQUIRE_QEMU", "1")]
 isolation-engine-no-std-qemu-boot:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- qemu_boot::
 
 # engine no_std desktop probe
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=any", "kind=libtest")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=per-host", "kind=libtest")]
 isolation-engine-no-std-desktop-probe:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 -- desktop_probe::
 
@@ -250,8 +250,8 @@ isolation-nostd-host-desktop-reset:
     rm -rf target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host end-to-end build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=any", "resource=nostd-host")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=per-host", "resource=nostd-host")]
 isolation-nostd-host-desktop-build:
     rm -f target/acacia-dev/nostd-host/desktop/receipt.txt
     cargo run -p acacia-dev-check -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
@@ -269,8 +269,8 @@ isolation-nostd-host-bare-reset:
     rm -rf target/acacia-dev/nostd-host/bare
 
 # no_std bare host end-to-end build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=any", "resource=nostd-host")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=per-host", "resource=nostd-host")]
 isolation-nostd-host-bare-build:
     rm -f target/acacia-dev/nostd-host/bare/receipt.txt target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
     cargo run -p acacia-dev-check -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
@@ -282,56 +282,56 @@ isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 
 # runtime render3d-without-animation link
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host")]
 isolation-runtime-render3d-build:
     cargo build -p acacia-runtime --no-default-features --features acacia-rendering3d
 
 # runtime dedicated-server product feature check
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=per-host")]
 isolation-runtime-server-product-check:
     cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server
 
 # video no-default-features lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.video-featureless-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.video-featureless-lint", "timeout=600", "host=per-host")]
 isolation-video-featureless-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features -- -D warnings
 
 # video ui-only lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.video-ui-only-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.video-ui-only-lint", "timeout=600", "host=per-host")]
 isolation-video-ui-only-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features --features ui -- -D warnings
 
 # video audio-only lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.video-audio-only-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.video-audio-only-lint", "timeout=600", "host=per-host")]
 isolation-video-audio-only-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features --features audio -- -D warnings
 
 # audio default-feature lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.audio-default-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.audio-default-lint", "timeout=600", "host=per-host")]
 isolation-audio-default-lint:
     cargo clippy --no-deps -p acacia-audio --all-targets -- -D warnings
 
 # audio 2D-only lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.audio-2d-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.audio-2d-lint", "timeout=600", "host=per-host")]
 isolation-audio-2d-lint:
     cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-2d -- -D warnings
 
 # audio 3D-only lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.audio-3d-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.audio-3d-lint", "timeout=600", "host=per-host")]
 isolation-audio-3d-lint:
     cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-3d -- -D warnings
 
 # audio FFI-only lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=per-host")]
 isolation-audio-ffi-lint:
     cargo clippy --no-deps -p acacia-audio --all-targets --features ffi -- -D warnings
 
@@ -360,8 +360,8 @@ isolation-scripting-core-default-lint:
     cargo clippy --no-deps -p acacia-scripting-core --all-targets -- -D warnings
 
 # loader no-default-features lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.loader-no-default-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.loader-no-default-lint", "timeout=600", "host=per-host")]
 isolation-loader-no-default-lint:
     cargo clippy --no-deps -p acacia-loader --no-default-features --all-targets -- -D warnings
 
@@ -372,13 +372,13 @@ isolation-runtime-android-lint:
     .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings -A clippy::missing_const_for_thread_local
 
 # runtime lint with the Rust-script and UI features
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host")]
 isolation-runtime-script-ui-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui -- -D warnings
 
 # runtime lint with the project-tests feature
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.runtime-project-tests-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.runtime-project-tests-lint", "timeout=600", "host=per-host")]
 isolation-runtime-project-tests-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features project-tests -- -D warnings

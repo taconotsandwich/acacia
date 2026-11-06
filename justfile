@@ -22,7 +22,7 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Run fast checks; optionally select tiers (usually dev-only-host macos linux) or a check.
+# Run fast checks; optionally select tiers (usually dev-only-host host macos linux) or a check.
 check *args:
     #!/bin/sh
     set -eu
@@ -38,7 +38,7 @@ check *args:
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
-# Preview fast checks; optionally select tiers (usually dev-only-host macos linux) and filters.
+# Preview fast checks; optionally select tiers (usually dev-only-host host macos linux) and filters.
 plan *args:
     #!/bin/sh
     set -eu

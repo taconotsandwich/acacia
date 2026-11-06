@@ -1,14 +1,14 @@
 # build target and profile contract tests
-[group("release"), group("any")]
-[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=any", "kind=nextest")]
+[group("release"), group("host")]
+[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=per-host", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-build-target-profile-contracts:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-build --lib platform::tests::
 
 # desktop bundle contract tests
-[group("release"), group("any")]
-[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=any", "kind=nextest")]
+[group("release"), group("host")]
+[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=per-host", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-desktop-bundle-contracts:
@@ -35,14 +35,14 @@ release-editor-build-streaming:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor run_streaming_command
 
 # release minimal CLI build
-[group("release"), group("any")]
-[metadata("id=release.cli-minimal-build", "timeout=600", "host=any")]
+[group("release"), group("host")]
+[metadata("id=release.cli-minimal-build", "timeout=600", "host=per-host")]
 release-cli-minimal-build:
     cargo build -p acacia-cli --release --no-default-features
 
 # release default-feature CLI build
-[group("release"), group("any")]
-[metadata("id=release.cli-default-build", "timeout=600", "host=any")]
+[group("release"), group("host")]
+[metadata("id=release.cli-default-build", "timeout=600", "host=per-host")]
 release-cli-default-build:
     cargo build -p acacia-cli --release
 
