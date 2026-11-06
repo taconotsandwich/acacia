@@ -1,6 +1,6 @@
 # NodeComponent authored compiler diagnostics
-[group("macro-diagnostics"), group("host")]
-[metadata("id=quality.node-component-diagnostics", "timeout=600", "host=per-host", "kind=libtest")]
+[group("macro-diagnostics"), group("any")]
+[metadata("id=quality.node-component-diagnostics", "timeout=600", "host=any", "kind=libtest")]
 quality-node-component-diagnostics:
     env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 

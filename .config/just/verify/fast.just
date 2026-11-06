@@ -151,8 +151,8 @@ fast-cli-bake-lighting:
     env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-cli --no-default-features --features lighting --lib --bin acacia -- bake_lighting
 
 # ECS ordinary tests
-[group("fast"), group("host")]
-[metadata("id=fast.ecs-tests", "timeout=900", "host=per-host", "kind=libtest")]
+[group("fast"), group("any")]
+[metadata("id=fast.ecs-tests", "timeout=900", "host=any", "kind=libtest")]
 fast-ecs-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ecs --features dimension-2d
 
@@ -327,8 +327,8 @@ fast-managed-native-ffi:
     .config/just/managed-native-ffi
 
 # C# Engine tests
-[group("fast"), group("any")]
-[metadata("id=fast.dotnet-engine-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet")]
+[group("fast"), group("host")]
+[metadata("id=fast.dotnet-engine-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -339,8 +339,8 @@ fast-dotnet-engine-tests: fast-managed-native-ffi
     dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # C# Engine browser network contract tests
-[group("fast"), group("any")]
-[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet")]
+[group("fast"), group("host")]
+[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]

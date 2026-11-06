@@ -29,14 +29,14 @@ isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app
 
 # node scripting-off tests
-[group("feature-isolation"), group("host")]
-[metadata("id=isolation.node-featureless-tests", "timeout=180", "host=per-host", "kind=libtest")]
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.node-featureless-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-featureless-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std
 
 # node spawn tests without the 3D package
-[group("feature-isolation"), group("host")]
-[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=per-host", "kind=libtest")]
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn:: -- --test-threads=1
 
@@ -47,8 +47,8 @@ isolation-node-file-users-unified-check:
     cargo check --all-targets -p acacia-node -p acacia-net -p acacia-script-rs
 
 # vfx no-default-features build
-[group("feature-isolation"), group("host")]
-[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=per-host")]
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=any")]
 isolation-vfx-featureless-build:
     cargo build -p acacia-vfx --no-default-features
 
@@ -59,14 +59,14 @@ isolation-post-featureless-build:
     cargo build -p acacia-post --no-default-features
 
 # terrain no-default-features build
-[group("feature-isolation"), group("host")]
-[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=per-host")]
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=any")]
 isolation-terrain-featureless-build:
     cargo build -p acacia-terrain --no-default-features
 
 # terrain runtime-only build
-[group("feature-isolation"), group("host")]
-[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=per-host")]
+[group("feature-isolation"), group("any")]
+[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=any")]
 isolation-terrain-runtime-build:
     cargo build -p acacia-terrain --no-default-features --features terrain3d
 

@@ -1,11 +1,14 @@
 //! A step labelled `any` gives the same result on every host. A cargo step
 //! earns the label by pinning a native `--target`, or by naming only packages
-//! whose own sources, tests included, test no platform cfg; the packages they
-//! depend on do not count. A device or adapter probe ties the result to the
-//! host, so an `any` step takes only a tool probe. A step that runs anywhere
-//! but fails this is `per-host`, and one that builds for a wasm32 or
-//! `aarch64-unknown-none` target is `web` or `no-std`. Steps that run no cargo
-//! command are labelled by hand.
+//! whose own sources, tests included, test no platform cfg that can tell two
+//! hosts apart; the packages they depend on do not count. A device or adapter
+//! probe ties the result to the host, so an `any` step takes only a tool
+//! probe. It runs after only `any` steps, since a step that consumes a
+//! host-built artifact depends on the host. A step that runs anywhere but
+//! fails this is `per-host`, and one that builds for a wasm32 or
+//! `aarch64-unknown-none` target is `web` or `no-std`. Some steps are labelled
+//! by hand: those that run no cargo command, and the acacia-net steps, which
+//! are `per-host` because they use the host's OS sockets.
 
 use syn::buffer::{Cursor, TokenBuffer};
 
@@ -20,6 +23,15 @@ const PLATFORM_CFGS: &[&str] = &[
     "target_env",
     "unix",
     "windows",
+];
+
+/// The platform cfg atoms that name only targets no host is, so they cannot
+/// tell two hosts apart.
+const TARGET_ONLY_CFGS: &[(&str, &str)] = &[
+    ("target_arch", "wasm32"),
+    ("target_family", "wasm"),
+    ("target_os", "none"),
+    ("target_os", "unknown"),
 ];
 
 /// The probes that look for a tool, which behaves the same on every host.
@@ -73,6 +85,15 @@ fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Optio
         .filter_map(|package| cfgs.get(*package).map(|cfg| format!("{package} {cfg}")))
         .collect::<Vec<_>>();
     (!found.is_empty()).then(|| found.join("; "))
+}
+
+/// Why an `any` step's result depends on a step it runs after, given each
+/// step's host: a step that is not `any` builds its artifact for its host.
+fn producer_dependence(step: &CatalogStep, hosts: &BTreeMap<&str, &str>) -> Option<String> {
+    step.dependencies.iter().find_map(|id| {
+        let host = hosts[id.as_str()];
+        (host != "any").then(|| format!("runs after `{id}`, a `{host}` step"))
+    })
 }
 
 /// Each workspace package whose own sources test a platform cfg, with the
@@ -144,8 +165,8 @@ fn first_platform_cfg(mut cursor: Cursor<'_>) -> Option<String> {
     None
 }
 
-/// Whether a predicate names a platform cfg. A `cfg_attr` predicate ends at
-/// its first comma, before the attributes it adds.
+/// Whether a predicate names a platform cfg other than a target-only atom. A
+/// `cfg_attr` predicate ends at its first comma, before the attributes it adds.
 fn names_platform(mut cursor: Cursor<'_>, cfg_attr: bool) -> bool {
     while let Some((_, next)) = cursor.token_tree() {
         if cfg_attr
@@ -155,11 +176,16 @@ fn names_platform(mut cursor: Cursor<'_>, cfg_attr: bool) -> bool {
         {
             return false;
         }
-        if cursor
-            .ident()
-            .is_some_and(|(ident, _)| PLATFORM_CFGS.iter().any(|name| ident == name))
+        if let Some((ident, after)) = cursor.ident()
+            && PLATFORM_CFGS.iter().any(|name| ident == name)
         {
-            return true;
+            match after_target_only(&ident.to_string(), after) {
+                Some(after) => {
+                    cursor = after;
+                    continue;
+                }
+                None => return true,
+            }
         }
         if let Some((inside, ..)) = cursor.any_group()
             && names_platform(inside, false)
@@ -171,13 +197,34 @@ fn names_platform(mut cursor: Cursor<'_>, cfg_attr: bool) -> bool {
     false
 }
 
+/// The cursor past `= "<value>"` when that value makes `name` a target-only
+/// atom.
+fn after_target_only<'a>(name: &str, cursor: Cursor<'a>) -> Option<Cursor<'a>> {
+    let (_, cursor) = cursor.punct().filter(|(punct, _)| punct.as_char() == '=')?;
+    let (value, cursor) = cursor.literal()?;
+    let value = value.to_string();
+    TARGET_ONLY_CFGS
+        .iter()
+        .any(|(option, target)| *option == name && value == format!("\"{target}\""))
+        .then_some(cursor)
+}
+
 #[test]
 fn every_any_step_gives_the_same_result_on_every_host() {
     let cfgs = platform_cfgs(&acacia_dev_support::workspace_root().unwrap());
-    let findings = live_catalog_steps()
+    let steps = live_catalog_steps();
+    let hosts = steps
+        .iter()
+        .map(|step| (step.id.as_str(), step.host.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    let findings = steps
         .iter()
         .filter(|step| step.host == "any")
-        .filter_map(|step| host_dependence(step, &cfgs).map(|why| format!("{}: {why}", step.id)))
+        .filter_map(|step| {
+            host_dependence(step, &cfgs)
+                .or_else(|| producer_dependence(step, &hosts))
+                .map(|why| format!("{}: {why}", step.id))
+        })
         .collect::<Vec<_>>();
     assert!(
         findings.is_empty(),
@@ -250,6 +297,19 @@ fn a_pinned_target_or_a_tool_probe_keeps_a_step_any() {
 }
 
 #[test]
+fn an_any_step_runs_after_only_any_steps() {
+    let hosts = BTreeMap::from([("fixture.ecs", "any"), ("fixture.ffi", "per-host")]);
+    let mut step = catalog_step("fixture.dotnet", None, &["dotnet", "test"]);
+    step.dependencies = vec!["fixture.ecs".to_owned()];
+    assert_eq!(producer_dependence(&step, &hosts), None);
+    step.dependencies.push("fixture.ffi".to_owned());
+    assert_eq!(
+        producer_dependence(&step, &hosts).as_deref(),
+        Some("runs after `fixture.ffi`, a `per-host` step")
+    );
+}
+
+#[test]
 fn a_web_or_no_std_target_pin_takes_its_own_label() {
     let cfgs = BTreeMap::new();
     let step = catalog_step(
@@ -295,6 +355,15 @@ fn only_a_platform_predicate_counts() {
     assert!(platform_cfg("#[cfg_attr(unix, path = \"unix.rs\")] mod sys;").is_some());
     assert!(platform_cfg("macro_rules! m { () => { #[cfg(unix)] fn f() {} } }").is_some());
     for source in [
+        "#[cfg(any(target_arch = \"wasm32\", unix))] mod web;",
+        "#[cfg(not(target_arch = \"aarch64\"))] mod native;",
+        "#[cfg(target_family = \"unix\")] mod unix;",
+    ] {
+        assert!(platform_cfg(source).is_some(), "{source}");
+    }
+    for source in [
+        "#[cfg(all(feature = \"parallel\", not(target_arch = \"wasm32\")))] mod parallel;",
+        "#[cfg(any(target_family = \"wasm\", target_os = \"none\", target_os = \"unknown\"))] mod bare;",
         "#[cfg(test)] mod tests;",
         "#[cfg(feature = \"windows\")] mod feature;",
         "#[cfg_attr(test, allow(unix))] fn f() {}",

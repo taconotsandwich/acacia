@@ -1,12 +1,12 @@
 # compile the reviewed ECS phase executor benchmark configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.ecs-schedule", "timeout=740", "host=per-host")]
+[group("quality"), group("any")]
+[metadata("id=formal.reachability.ecs-schedule", "timeout=740", "host=any")]
 formal-reachability-ecs-schedule:
     cargo check -p acacia-ecs --bench schedule_bench
 
 # compile the reviewed ECS transform benchmark configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.ecs-transform-scale", "timeout=740", "host=per-host")]
+[group("quality"), group("any")]
+[metadata("id=formal.reachability.ecs-transform-scale", "timeout=740", "host=any")]
 formal-reachability-ecs-transform-scale:
     cargo check -p acacia-ecs --bench transform_scale --features dimension-2d,dimension-3d
 
@@ -53,8 +53,8 @@ formal-reachability-scripting-command-queue:
     cargo check -p acacia-scripting-core --bench script_command_queue --features dimension-2d,dimension-3d,managed
 
 # compile the reviewed terrain authoring benchmark configuration
-[group("quality"), group("host")]
-[metadata("id=formal.reachability.terrain-hot-paths", "timeout=740", "host=per-host")]
+[group("quality"), group("any")]
+[metadata("id=formal.reachability.terrain-hot-paths", "timeout=740", "host=any")]
 formal-reachability-terrain-hot-paths:
     cargo check -p acacia-terrain --bench terrain_hot_paths --no-default-features --features authoring,terrain3d
 

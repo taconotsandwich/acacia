@@ -41,14 +41,14 @@ net-script-clock-dispatch:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-ffi --lib --features dimension-2d,dimension-3d,acacia-ecs/parallel lifecycle_graph -- --test-threads=1
 
 # Rust-only deferred node asset spawning
-[group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.node-commands-native", "timeout=600", "host=per-host", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("any")]
+[metadata("id=net.node-commands-native", "timeout=600", "host=any", "kind=libtest")]
 net-node-commands-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d,dimension-3d --test integration script_spawn:: -- --test-threads=1
 
 # managed deferred node asset spawning
-[group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.node-commands-managed", "timeout=600", "host=per-host", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("any")]
+[metadata("id=net.node-commands-managed", "timeout=600", "host=any", "kind=libtest")]
 net-node-commands-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --features script-spawn --test integration script_spawn:: -- --test-threads=1
 
@@ -59,14 +59,14 @@ net-native-asset-api:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-rs --features assets,dimension-2d,dimension-3d --lib assets -- --test-threads=1
 
 # node asset identities, hierarchy, and rollback
-[group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.node-spawn", "timeout=600", "host=per-host", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("any")]
+[metadata("id=net.node-spawn", "timeout=600", "host=any", "kind=libtest")]
 net-node-spawn:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --lib load::tests:: -- --test-threads=1
 
 # Rust-only node asset script references
-[group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.native-node-spawn", "timeout=600", "host=per-host", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("any")]
+[metadata("id=net.native-node-spawn", "timeout=600", "host=any", "kind=libtest")]
 net-native-node-spawn:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features std,scripting,dimension-2d --test integration rust_scripting_boundary:: -- --test-threads=1
 
@@ -161,8 +161,8 @@ net-managed-native-ffi:
     .config/just/managed-native-ffi --network
 
 # C# networking APIs and native listeners
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.managed-api", "timeout=600", "host=any", "kind=dotnet", "resource=dotnet-output")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.managed-api", "timeout=600", "host=per-host", "kind=dotnet", "resource=dotnet-output")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-network-ffi")]
@@ -174,8 +174,8 @@ net-managed-api: net-managed-native-ffi
     dotnet test dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-network-api --filter 'FullyQualifiedName~NetworkingIntegrationTests|FullyQualifiedName~NetworkAuthenticationTests|FullyQualifiedName~NetworkAbiTests|FullyQualifiedName~ScriptDispatchPacketTests|FullyQualifiedName~ScriptImplicitWriteBatchTests|FullyQualifiedName~ScriptOwnerCacheEpochTests|FullyQualifiedName~ScriptReferenceTransactionPacketTests|FullyQualifiedName~ScriptReferenceHandleInstallTests|FullyQualifiedName~NetworkingGenerator|FullyQualifiedName~SourceGeneratorTests.EcsFieldManifest|FullyQualifiedName~SourceGeneratorTests.BehaviourRegistrationGenerator_RejectsReplicationOutsideNativeEcsStorage' -p:AcaciaSkipNativeBuild=true -p:SkipCargoBuildForTests=true -p:VSTestNoBuild=false '-p:VSTestTestCaseFilter=FullyQualifiedName~NetworkingIntegrationTests|FullyQualifiedName~NetworkAuthenticationTests|FullyQualifiedName~NetworkAbiTests|FullyQualifiedName~ScriptDispatchPacketTests|FullyQualifiedName~ScriptImplicitWriteBatchTests|FullyQualifiedName~ScriptOwnerCacheEpochTests|FullyQualifiedName~ScriptReferenceTransactionPacketTests|FullyQualifiedName~ScriptReferenceHandleInstallTests|FullyQualifiedName~NetworkingGenerator|FullyQualifiedName~SourceGeneratorTests.EcsFieldManifest|FullyQualifiedName~SourceGeneratorTests.BehaviourRegistrationGenerator_RejectsReplicationOutsideNativeEcsStorage' --logger 'console;verbosity=detailed' --results-directory target/acacia-dev/dotnet-test-results/net.managed-api --logger 'trx;LogFileName=results.trx'
 
 # C# Engine browser network contract tests
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.managed-browser", "timeout=300", "host=any", "kind=dotnet", "resource=dotnet-output")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.managed-browser", "timeout=300", "host=per-host", "kind=dotnet", "resource=dotnet-output")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-network-ffi")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
