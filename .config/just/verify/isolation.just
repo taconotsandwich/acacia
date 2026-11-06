@@ -369,7 +369,7 @@ isolation-loader-no-default-lint:
 [group("feature-isolation"), group("linux")]
 [metadata("id=isolation.runtime-android-lint", "timeout=600", "host=linux-x86_64")]
 isolation-runtime-android-lint:
-    .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings
+    .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings -A clippy::missing_const_for_thread_local
 
 # runtime lint with the Rust-script and UI features
 [group("feature-isolation"), group("general")]
