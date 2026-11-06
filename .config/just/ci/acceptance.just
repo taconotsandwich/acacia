@@ -147,11 +147,11 @@ _fixture directory:
         #!/usr/bin/env bash
         exec .config/just/run-steps justfile plan "$@"
     [group("pilot")]
-    [metadata("id=pilot.build", "timeout=120")]
+    [metadata("id=pilot.build", "timeout=120", "host=any")]
     build:
         cargo build --offline --locked --lib
     [group("pilot")]
-    [metadata("id=pilot.test", "timeout=120", "kind=libtest")]
+    [metadata("id=pilot.test", "timeout=120", "host=any", "kind=libtest")]
     test: build
         cargo test --offline --locked --test smoke -- --test-threads=1
     JUST

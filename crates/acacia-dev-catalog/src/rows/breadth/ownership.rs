@@ -34,7 +34,7 @@ pub(super) fn partition(
     let named = crate::step_catalog::named_steps(root)?
         .into_iter()
         .filter(|step| {
-            Host::MacOsAarch64.admits(step.host.as_deref())
+            Host::MacOsAarch64.admits(&step.host)
                 && step.program() == "cargo"
                 && command_selection(&step.args()).is_ok_and(|selection| {
                     selection

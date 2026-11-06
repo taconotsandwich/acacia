@@ -75,7 +75,8 @@ fn macos_runner(root: &Path) -> bool {
 fn hosts(step: &CatalogStep) -> (bool, bool) {
     match step.required_environment() {
         "linux-x86_64" | "linux-kde-gui" => (true, false),
-        "macos-aarch64" | "macos-gui" => (false, true),
+        "macos-aarch64" | "macos-gui" | "ios" => (false, true),
+        "linux-aarch64" | "windows" => (false, false),
         _ => (true, true),
     }
 }

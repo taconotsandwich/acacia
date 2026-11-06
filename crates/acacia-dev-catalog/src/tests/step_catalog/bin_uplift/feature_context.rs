@@ -131,7 +131,7 @@ fn canonical_cli_without_editor_does_not_execute_editor_child() {
         assert!(actual.is_empty(), "{parent}: {actual:?}");
         let direct = step(
             "direct",
-            writer.host.as_deref(),
+            Some(writer.host.as_str()),
             &["target/debug/acacia-play-child"],
         );
         let (effects, errors) = live.effects(&[direct.clone(), writer.clone()]);

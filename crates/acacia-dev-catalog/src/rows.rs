@@ -49,7 +49,7 @@ pub struct Row {
     /// Cargo's arguments; every generated row runs cargo.
     pub args: Vec<&'static str>,
     pub timeout: u64,
-    pub host: Option<Host>,
+    pub host: Host,
     /// The tiers that run it, each a group of its family's rows recipe.
     pub tiers: &'static [&'static str],
     pub env: Vec<(&'static str, &'static str)>,
@@ -59,10 +59,13 @@ pub struct Row {
     pub kind: RowKind,
 }
 
+/// Where a row runs: the step runner's host gate it names.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Host {
+    Any,
     LinuxX86_64,
     MacOsAarch64,
+    Windows,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -120,19 +123,26 @@ fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, St
 }
 
 impl Host {
-    pub fn admits(self, gate: Option<&str>) -> bool {
+    /// Whether a step gated on `gate` runs where this host gate holds. The
+    /// `android` gate depends on a device, not the host, so no host admits it.
+    pub fn admits(self, gate: &str) -> bool {
         match gate {
-            None | Some("unix-desktop") => true,
-            Some("macos" | "macos-aarch64") => self == Self::MacOsAarch64,
-            Some("linux" | "linux-x86_64") => self == Self::LinuxX86_64,
-            Some(gate) => panic!("unknown verifier host `{gate}`"),
+            "any" => true,
+            "dev-support-environment" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
+            "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
+            "linux" | "linux-x86_64" => self == Self::LinuxX86_64,
+            "windows" => self == Self::Windows,
+            "linux-aarch64" | "android" => false,
+            gate => panic!("unknown verifier host `{gate}`"),
         }
     }
 
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Any => "any",
             Self::LinuxX86_64 => "linux-x86_64",
             Self::MacOsAarch64 => "macos-aarch64",
+            Self::Windows => "windows",
         }
     }
 }
@@ -263,7 +273,7 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         tiers: row.tiers,
         env,
         unset: row.unset(),
-        host: row.host.map(Host::name).into_iter().collect(),
+        host: vec![row.host.name()],
         probe: row.probe().into_iter().collect(),
         resource: row.resources(),
         kind: row.runner_kind(),
