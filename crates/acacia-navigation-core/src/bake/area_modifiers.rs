@@ -28,10 +28,9 @@ pub(crate) fn apply_area_modifiers(
                 if let Some(modifier) = modifiers
                     .iter()
                     .find(|modifier| point_in_area_modifier(world, modifier))
+                    && let Some(span) = compact.spans.get_mut(span_index)
                 {
-                    if let Some(span) = compact.spans.get_mut(span_index) {
-                        span.area = modifier.area;
-                    }
+                    span.area = modifier.area;
                 }
             }
         }

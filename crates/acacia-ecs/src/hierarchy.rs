@@ -103,13 +103,13 @@ impl World {
 
         // Detach from old parent, if any.
         let old_parent = self.get_component::<Parent>(child).map(|p| p.0);
-        if let Some(old) = old_parent {
-            if let Some(children) = self.get_component_mut::<Children>(old) {
-                children.0.retain(|e| *e != child);
-                let empty = children.0.is_empty();
-                if empty {
-                    self.remove_component::<Children>(old);
-                }
+        if let Some(old) = old_parent
+            && let Some(children) = self.get_component_mut::<Children>(old)
+        {
+            children.0.retain(|e| *e != child);
+            let empty = children.0.is_empty();
+            if empty {
+                self.remove_component::<Children>(old);
             }
         }
 
@@ -178,17 +178,17 @@ impl World {
     /// Children components until normal removal so component hooks still fire
     /// exactly once through the despawn path.
     pub(crate) fn cleanup_hierarchy_references_for_despawn(&mut self, entity: Entity) {
-        if let Some(parent) = self.get_component::<Parent>(entity).map(|value| value.0) {
-            if self.is_alive(parent) {
-                let empty = if let Some(children) = self.get_component_mut::<Children>(parent) {
-                    children.0.retain(|child| *child != entity);
-                    children.0.is_empty()
-                } else {
-                    false
-                };
-                if empty {
-                    self.remove_component::<Children>(parent);
-                }
+        if let Some(parent) = self.get_component::<Parent>(entity).map(|value| value.0)
+            && self.is_alive(parent)
+        {
+            let empty = if let Some(children) = self.get_component_mut::<Children>(parent) {
+                children.0.retain(|child| *child != entity);
+                children.0.is_empty()
+            } else {
+                false
+            };
+            if empty {
+                self.remove_component::<Children>(parent);
             }
         }
 
@@ -363,10 +363,10 @@ impl World {
             update_root(world, cloned_root);
 
             // Set parent on root clone.
-            if let Some(p) = parent {
-                if world.is_alive(p) {
-                    world.set_parent(cloned_root, p);
-                }
+            if let Some(p) = parent
+                && world.is_alive(p)
+            {
+                world.set_parent(cloned_root, p);
             }
 
             world.clone_recursive_descendants_from_plan(&clone_plan, cloned_root);

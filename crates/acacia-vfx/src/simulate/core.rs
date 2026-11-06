@@ -252,12 +252,13 @@ pub(crate) fn drive_emitter<V: SimVec, R: StepRunner<V>>(
         capture: false,
     };
 
-    if core.playback.start_pending && core.playback.begin(effect, seed, &core.parameters) {
-        if let Some(duration) = effect.lifecycle.duration {
-            for step in fixed_steps(duration) {
-                ctx.dt = step;
-                runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
-            }
+    if core.playback.start_pending
+        && core.playback.begin(effect, seed, &core.parameters)
+        && let Some(duration) = effect.lifecycle.duration
+    {
+        for step in fixed_steps(duration) {
+            ctx.dt = step;
+            runner.step(core, ctx, capacity, inputs.budget.as_deref_mut());
         }
     }
 

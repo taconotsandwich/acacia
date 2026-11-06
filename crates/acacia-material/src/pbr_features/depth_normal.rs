@@ -116,11 +116,8 @@ impl RenderFeature for DepthNormalPrepassFeature {
                         pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
-                if encoded {
-                    if let Some(attempt) = &ssr_attempt {
-                        attempt
-                            .producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
-                    }
+                if encoded && let Some(attempt) = &ssr_attempt {
+                    attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
                 }
             });
         });

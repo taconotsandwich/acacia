@@ -102,15 +102,15 @@ impl PresentationArgs {
                         ..
                     }) => {
                         let icon = path.value();
-                        if acacia_api_desc::EditorIcons::name(&icon).is_none() {
-                            if let Some(reason) = project_asset_path_error(&icon) {
-                                return Err(syn::Error::new_spanned(
-                                    path,
-                                    format!(
-                                        "`icon` is not a project asset path or editor icon: {reason}"
-                                    ),
-                                ));
-                            }
+                        if acacia_api_desc::EditorIcons::name(&icon).is_none()
+                            && let Some(reason) = project_asset_path_error(&icon)
+                        {
+                            return Err(syn::Error::new_spanned(
+                                path,
+                                format!(
+                                    "`icon` is not a project asset path or editor icon: {reason}"
+                                ),
+                            ));
                         }
                     }
                     _ => {

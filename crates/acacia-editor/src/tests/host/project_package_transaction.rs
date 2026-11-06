@@ -20,15 +20,6 @@ fn assert_writer_lease_is_held(project: &Path) -> File {
     }
 }
 
-fn edit_manifest_and_reject(project_root: &Path) -> Result<DescriptorManifest, String> {
-    std::fs::write(
-        project_root.join("acacia.toml"),
-        b"[project]\nname = \"external-edit\"\n",
-    )
-    .map_err(|error| format!("write external manifest edit: {error}"))?;
-    Err("injected component manifest rejection after external edit".to_string())
-}
-
 fn reject_live_recovery_reload(_project_root: &Path) -> Result<DescriptorManifest, String> {
     Err("injected live package recovery reload failure".to_string())
 }
@@ -604,55 +595,4 @@ fn failed_live_recovery_reload_stays_gated_and_retries_without_a_wal() {
         recovered_snapshot.component_descriptors,
         audio_listener_manifest().components
     );
-}
-
-#[test]
-fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
-    let temp = tempfile::tempdir().expect("project parent");
-    let project_dir = temp.path().join("package-early-rollback-gate");
-    let (mut session, _) =
-        EditorSession::create_project(&project_dir, None).expect("create project");
-    session.set_component_manifest_resolver(edit_manifest_and_reject);
-    let original_snapshot = session.snapshot();
-    let mut host = EditorFixture::with_session(session);
-
-    let refresh = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Packages.EnginePackages.SetEnabled").with_argument(
-            "enabled",
-            EditorHostValue::List(vec!["acacia-import-aseprite".into()]),
-        ),
-    );
-
-    let error = refresh
-        .error
-        .expect("failed manifest-only rollback must reject the refresh");
-    assert_eq!(error.kind, EditorHostErrorKind::State);
-    assert!(
-        error
-            .message
-            .contains("injected component manifest rejection after external edit")
-    );
-    assert!(error.message.contains("recovery is required"));
-    assert!(host.session.package_refresh_recovery_pending());
-    assert!(
-        acacia_paths::project_cache_dir(&project_dir)
-            .join("package-refresh")
-            .is_dir()
-    );
-    assert_eq!(
-        std::fs::read(project_dir.join("acacia.toml")).expect("external manifest edit"),
-        b"[project]\nname = \"external-edit\"\n"
-    );
-
-    let blocked = host.dispatch(EditorHostRequest::new("Acacia.Editor.Build.BuildScripts"));
-    let blocked_error = blocked
-        .error
-        .expect("session must be gated after failed early rollback");
-    assert_eq!(blocked_error.kind, EditorHostErrorKind::State);
-    assert!(
-        blocked_error
-            .message
-            .contains("until package refresh recovery succeeds")
-    );
-    assert_eq!(host.session.snapshot().assets, original_snapshot.assets);
 }

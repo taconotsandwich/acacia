@@ -24,82 +24,86 @@ pub unsafe extern "C" fn acacia_debug_log(
     line: u32,
     context_entity: u64,
 ) {
-    unsafe {
-        if !matches!(level, 0..=4) {
-            set_last_error("debug log level must be in range 0..4");
-            return;
-        }
-        let Some(msg) = read_str(msg_ptr, msg_len, "message") else {
+    if !matches!(level, 0..=4) {
+        set_last_error("debug log level must be in range 0..4");
+        return;
+    }
+    // SAFETY: the caller passes `msg_ptr` as valid UTF-8 bytes of `msg_len`,
+    // or null with length 0.
+    let Some(msg) = (unsafe { read_str(msg_ptr, msg_len, "message") }) else {
+        return;
+    };
+    // SAFETY: the caller passes `category_ptr` as valid UTF-8 bytes of
+    // `category_len`, or null with length 0.
+    let Some(category) = (unsafe { read_str(category_ptr, category_len, "category") }) else {
+        return;
+    };
+
+    // Push to the log collector if one is registered.
+    let sender = LOG_COLLECTOR_SENDER
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone());
+    if let Some(sender) = sender {
+        // SAFETY: the caller passes `file_ptr` as valid UTF-8 bytes of
+        // `file_len`, or null with length 0.
+        let Some(file) = (unsafe { read_str(file_ptr, file_len, "file") }) else {
             return;
         };
-        let Some(category) = read_str(category_ptr, category_len, "category") else {
-            return;
+        let source = if file.is_empty() {
+            acacia_console::LogSource::Engine
+        } else {
+            acacia_console::LogSource::CSharp {
+                file: file.to_string(),
+                line,
+            }
         };
-
-        // Push to the log collector if one is registered.
-        let sender = LOG_COLLECTOR_SENDER
-            .lock()
-            .ok()
-            .and_then(|guard| guard.clone());
-        if let Some(sender) = sender {
-            let Some(file) = read_str(file_ptr, file_len, "file") else {
-                return;
-            };
-            let source = if file.is_empty() {
-                acacia_console::LogSource::Engine
-            } else {
-                acacia_console::LogSource::CSharp {
-                    file: file.to_string(),
-                    line,
-                }
-            };
-            let log_level = match level {
-                0 => acacia_console::LogLevel::Log,
-                1 => acacia_console::LogLevel::Warning,
-                2 => acacia_console::LogLevel::Error,
-                3 => acacia_console::LogLevel::Verbose,
-                4 => acacia_console::LogLevel::Assert,
-                _ => unreachable!("validated debug log level"),
-            };
-            let entry = acacia_console::LogEntry {
-                id: 0,
-                timestamp_ms: current_timestamp_ms(),
-                frame_number: current_frame_number(),
-                level: log_level,
-                category: if category.is_empty() {
-                    "General".into()
-                } else {
-                    category.into()
-                },
-                message: msg.into(),
-                source,
-                stack_trace: if level == 2 || level == 4 {
-                    Some(String::new())
-                } else {
-                    None
-                },
-                context_entity: if context_entity == 0 {
-                    None
-                } else {
-                    // Interpret the raw u64 as an Entity handle.
-                    Some(acacia_core::Entity::new(
-                        context_entity as u32,
-                        (context_entity >> 32) as u32,
-                    ))
-                },
-            };
-            sender.send(entry);
-        }
-
-        // Also log via tracing for stdout/file output.
-        match level {
-            0 => tracing::info!(category = category, "[{category}] {msg}"),
-            1 => tracing::warn!(category = category, "[{category}] {msg}"),
-            2 => tracing::error!(category = category, "[{category}] {msg}"),
-            3 => tracing::trace!(category = category, "[{category}] {msg}"),
-            4 => tracing::error!(category = category, "[Assert] {msg}"),
+        let log_level = match level {
+            0 => acacia_console::LogLevel::Log,
+            1 => acacia_console::LogLevel::Warning,
+            2 => acacia_console::LogLevel::Error,
+            3 => acacia_console::LogLevel::Verbose,
+            4 => acacia_console::LogLevel::Assert,
             _ => unreachable!("validated debug log level"),
-        }
+        };
+        let entry = acacia_console::LogEntry {
+            id: 0,
+            timestamp_ms: current_timestamp_ms(),
+            frame_number: current_frame_number(),
+            level: log_level,
+            category: if category.is_empty() {
+                "General".into()
+            } else {
+                category.into()
+            },
+            message: msg.into(),
+            source,
+            stack_trace: if level == 2 || level == 4 {
+                Some(String::new())
+            } else {
+                None
+            },
+            context_entity: if context_entity == 0 {
+                None
+            } else {
+                // Interpret the raw u64 as an Entity handle.
+                Some(acacia_core::Entity::new(
+                    context_entity as u32,
+                    (context_entity >> 32) as u32,
+                ))
+            },
+        };
+        sender.send(entry);
+    }
+
+    // Also log via tracing for stdout/file output.
+    match level {
+        0 => tracing::info!(category = category, "[{category}] {msg}"),
+        1 => tracing::warn!(category = category, "[{category}] {msg}"),
+        2 => tracing::error!(category = category, "[{category}] {msg}"),
+        3 => tracing::trace!(category = category, "[{category}] {msg}"),
+        4 => tracing::error!(category = category, "[Assert] {msg}"),
+        _ => unreachable!("validated debug log level"),
     }
 }
 

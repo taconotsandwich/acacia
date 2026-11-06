@@ -111,10 +111,10 @@ fn clip_polygon_half_plane(polygon: &[Vec2], a: Vec2, b: Vec2, side: Side) -> Ve
 /// (within `DEDUP_EPS`). Keeps clipped polygons free of zero-length
 /// edges.
 fn push_dedup(out: &mut Vec<Vec2>, v: Vec2) {
-    if let Some(&last) = out.last() {
-        if (last - v).length_squared() < DEDUP_EPS_SQ {
-            return;
-        }
+    if let Some(&last) = out.last()
+        && (last - v).length_squared() < DEDUP_EPS_SQ
+    {
+        return;
     }
     out.push(v);
 }

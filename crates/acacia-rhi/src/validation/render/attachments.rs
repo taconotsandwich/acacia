@@ -196,12 +196,12 @@ fn validate_depth_stencil(
         });
     }
     if let Some(ops) = depth_ops {
-        if let LoadOp::Clear(value) = ops.load {
-            if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-                return Err(invalid(
-                    "depth clear value must be finite and between zero and one",
-                ));
-            }
+        if let LoadOp::Clear(value) = ops.load
+            && (!value.is_finite() || !(0.0..=1.0).contains(&value))
+        {
+            return Err(invalid(
+                "depth clear value must be finite and between zero and one",
+            ));
         }
         validate_transient_ops(&info.texture, ops, "depth attachment")?;
     }
@@ -307,13 +307,12 @@ fn full_multiview_mask(layers: u32) -> Option<u32> {
 }
 
 fn validate_color_clear(ops: AttachmentOps<Color>) -> RhiResult<()> {
-    if let LoadOp::Clear(color) = ops.load {
-        if ![color.r, color.g, color.b, color.a]
+    if let LoadOp::Clear(color) = ops.load
+        && ![color.r, color.g, color.b, color.a]
             .into_iter()
             .all(f64::is_finite)
-        {
-            return Err(invalid("color clear values must be finite"));
-        }
+    {
+        return Err(invalid("color clear values must be finite"));
     }
     Ok(())
 }

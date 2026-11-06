@@ -50,14 +50,14 @@ pub(super) fn validate_reference_fields<'a>(
                     actual_predict: record.policy().predict,
                 });
             }
-            if let Some(expected) = schema.fixed_size() {
-                if record.bytes().len() != expected {
-                    return Err(ScriptReferenceCompositionError::FieldSizeMismatch {
-                        field_id: record.field_id(),
-                        expected,
-                        actual: record.bytes().len(),
-                    });
-                }
+            if let Some(expected) = schema.fixed_size()
+                && record.bytes().len() != expected
+            {
+                return Err(ScriptReferenceCompositionError::FieldSizeMismatch {
+                    field_id: record.field_id(),
+                    expected,
+                    actual: record.bytes().len(),
+                });
             }
             Ok(ValidatedReferenceField { schema, record })
         })
@@ -148,15 +148,15 @@ pub(super) fn live_to_detached_mapping(
         if live.is_null() {
             continue;
         }
-        if let Some(previous) = mapping.insert(*live, *detached) {
-            if previous != *detached {
-                return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
-            }
+        if let Some(previous) = mapping.insert(*live, *detached)
+            && previous != *detached
+        {
+            return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
         }
-        if let Some(previous) = reverse.insert(detached.get(), *live) {
-            if previous != *live {
-                return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
-            }
+        if let Some(previous) = reverse.insert(detached.get(), *live)
+            && previous != *live
+        {
+            return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
         }
     }
     Ok(mapping)

@@ -83,17 +83,17 @@ impl AudioCommand {
                 release.route_delivery(queue.clone());
             }
         }
-        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
-            if let Some(monitor) = &mut start.monitor {
-                monitor.route_delivery(queue);
-            }
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self
+            && let Some(monitor) = &mut start.monitor
+        {
+            monitor.route_delivery(queue);
         }
     }
     pub(crate) fn report_retired(&self, state: crate::PlaybackState, sample: u64) {
-        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self {
-            if let Some(monitor) = &start.monitor {
-                monitor.update(state, sample);
-            }
+        if let Self::PlayVoice { start, .. } | Self::PlayStream { start, .. } = self
+            && let Some(monitor) = &start.monitor
+        {
+            monitor.update(state, sample);
         }
     }
 }

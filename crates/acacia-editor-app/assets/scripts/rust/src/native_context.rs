@@ -195,11 +195,10 @@ impl crate::EditorShell {
                 self.inspector.menus.choose(command, session)
             }
             "asset-context" => self.asset_actions.choose(command, session).map(|request| {
-                if let Some(request) = request {
-                    if let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()
-                    {
-                        platform.requests.push(request);
-                    }
+                if let Some(request) = request
+                    && let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()
+                {
+                    platform.requests.push(request);
                 }
             }),
             _ => self.graph.native_menu_action(popup, command, session),

@@ -148,8 +148,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for InfoLines {
 fn info_lines(action: impl FnOnce()) -> Vec<String> {
     let lines = InfoLines::default();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(lines.clone()), action);
-    let captured = lines.0.lock().unwrap().clone();
-    captured
+    lines.0.lock().unwrap().clone()
 }
 
 #[test]

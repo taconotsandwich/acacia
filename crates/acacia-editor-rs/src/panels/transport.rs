@@ -71,12 +71,11 @@ impl Panels {
                 let canvases: BTreeMap<String, BTreeMap<String, u64>> =
                     serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
                 for panel in self.all() {
-                    if let GuiTarget::Overlay { viewport, id } = &panel.surface.target {
-                        if let Some(canvas) =
+                    if let GuiTarget::Overlay { viewport, id } = &panel.surface.target
+                        && let Some(canvas) =
                             canvases.get(viewport).and_then(|entries| entries.get(id))
-                        {
-                            self.present(&panel, *canvas);
-                        }
+                    {
+                        self.present(&panel, *canvas);
                     }
                 }
                 Ok(Value::Null)

@@ -187,10 +187,10 @@ impl Checker<'_> {
     /// A value that must not go negative, checked where it is a constant.
     fn non_negative(&mut self, path: &str, value: &ParticleValue<f32>, what: &str) {
         self.value(path, value);
-        if let Some(constant) = value.as_constant() {
-            if constant < 0.0 {
-                self.warn(path, format!("negative {what} is treated as zero"));
-            }
+        if let Some(constant) = value.as_constant()
+            && constant < 0.0
+        {
+            self.warn(path, format!("negative {what} is treated as zero"));
         }
     }
 
@@ -237,13 +237,13 @@ impl Checker<'_> {
 
     fn lifecycle(&mut self, effect: &ParticleEffect) {
         let lifecycle = &effect.lifecycle;
-        if let Some(duration) = lifecycle.duration {
-            if !duration.is_finite() || duration <= 0.0 {
-                self.error(
-                    "lifecycle.duration",
-                    "must be a positive number of seconds; omit it to emit forever",
-                );
-            }
+        if let Some(duration) = lifecycle.duration
+            && (!duration.is_finite() || duration <= 0.0)
+        {
+            self.error(
+                "lifecycle.duration",
+                "must be a positive number of seconds; omit it to emit forever",
+            );
         }
         self.non_negative("lifecycle.start_delay", &lifecycle.start_delay, "delay");
         if lifecycle.prewarm && (lifecycle.cycle_length().is_none() || !lifecycle.looping) {

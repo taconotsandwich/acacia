@@ -165,13 +165,13 @@ fn check_inspector_attribute(name: &str, arguments: &[InspectorArgument]) -> Res
                 argument.name
             ));
         }
-        if let InspectorValue::Float(value) = argument.value {
-            if !value.is_finite() {
-                return Err(format!(
-                    "has an inspector attribute `{name}` whose `{}` is not finite: {value}",
-                    argument.name
-                ));
-            }
+        if let InspectorValue::Float(value) = argument.value
+            && !value.is_finite()
+        {
+            return Err(format!(
+                "has an inspector attribute `{name}` whose `{}` is not finite: {value}",
+                argument.name
+            ));
         }
     }
     Ok(())

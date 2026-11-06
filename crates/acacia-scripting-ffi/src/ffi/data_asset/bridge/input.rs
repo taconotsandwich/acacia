@@ -29,13 +29,11 @@ pub(super) fn prepare(
                 .map(|entry| entry.type_name == INPUT_ACTION_MAP_ASSET_TYPE)
         })
         .unwrap_or(false);
-    if was_input {
-        if let Some(input) = world.get_resource::<InputResource>() {
-            return input
-                .prepare_asset_removal(asset_id)
-                .map(Some)
-                .map_err(|error| format!("input asset removal failed: {error}"));
-        }
+    if was_input && let Some(input) = world.get_resource::<InputResource>() {
+        return input
+            .prepare_asset_removal(asset_id)
+            .map(Some)
+            .map_err(|error| format!("input asset removal failed: {error}"));
     }
     Ok(None)
 }

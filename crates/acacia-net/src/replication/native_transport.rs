@@ -49,17 +49,17 @@ pub(crate) fn attach(world: &mut World) {
     let Some(mut transport) = world.remove_resource::<NativeReplicationTransport>() else {
         return;
     };
-    if let Some(net) = world.get_resource::<NetworkSession>() {
-        if transport.inbox.is_none() {
-            let id = message_type_id();
-            net.register_raw_send(id, ChannelKind::ReliableOrdered)
-                .expect("script transport registration");
-            let inbox = net
-                .register_raw_recv(id, ChannelKind::ReliableOrdered)
-                .expect("script replication has one transport consumer");
-            inbox.lock().unwrap().lossless = true;
-            transport.inbox = Some(inbox);
-        }
+    if let Some(net) = world.get_resource::<NetworkSession>()
+        && transport.inbox.is_none()
+    {
+        let id = message_type_id();
+        net.register_raw_send(id, ChannelKind::ReliableOrdered)
+            .expect("script transport registration");
+        let inbox = net
+            .register_raw_recv(id, ChannelKind::ReliableOrdered)
+            .expect("script replication has one transport consumer");
+        inbox.lock().unwrap().lossless = true;
+        transport.inbox = Some(inbox);
     }
     world.insert_resource(transport);
 }

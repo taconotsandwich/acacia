@@ -217,27 +217,28 @@ pub(super) fn collect_script_tables(
                             .to_string(),
                     ));
                 }
-                if let Some(store) = world.get_resource::<ManagedScriptStore>() {
-                    if let Some(dynamic) = store.dynamic_fields(entity) {
-                        if let Some((unknown, _)) =
-                            dynamic.iter_script(entry.type_id).find(|(name, _)| {
-                                !entry.dynamic_fields.iter().any(|field| field.name == *name)
-                            })
-                        {
-                            return Err(pending_script_storage_error(
-                                node_id,
-                                script_name,
-                                strict_reference_graph,
-                                format!(
-                                    "stored dynamic field {unknown:?} has no authoritative field-map layout"
-                                ),
-                            ));
-                        }
-                        for field in &entry.dynamic_fields {
-                            let Some(value) = dynamic.get(entry.type_id, &field.name) else {
-                                continue;
-                            };
-                            let value =
+                if let Some(store) = world.get_resource::<ManagedScriptStore>()
+                    && let Some(dynamic) = store.dynamic_fields(entity)
+                {
+                    if let Some((unknown, _)) =
+                        dynamic.iter_script(entry.type_id).find(|(name, _)| {
+                            !entry.dynamic_fields.iter().any(|field| field.name == *name)
+                        })
+                    {
+                        return Err(pending_script_storage_error(
+                            node_id,
+                            script_name,
+                            strict_reference_graph,
+                            format!(
+                                "stored dynamic field {unknown:?} has no authoritative field-map layout"
+                            ),
+                        ));
+                    }
+                    for field in &entry.dynamic_fields {
+                        let Some(value) = dynamic.get(entry.type_id, &field.name) else {
+                            continue;
+                        };
+                        let value =
                                 dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
                                     pending_script_storage_error(
                                         node_id,
@@ -249,8 +250,7 @@ pub(super) fn collect_script_tables(
                                         ),
                                     )
                                 })?;
-                            fields.insert(field.name.clone(), value);
-                        }
+                        fields.insert(field.name.clone(), value);
                     }
                 }
                 set_component_table_enabled(&mut fields, pending_enabled);

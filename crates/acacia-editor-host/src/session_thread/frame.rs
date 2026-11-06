@@ -218,15 +218,15 @@ impl SessionState {
         // OnDisable, which may change the session.
         if !services.extension_windows_settled() {
             changed = true;
-            if services.sync_extension_windows() {
-                if let Err(error) = services.dock().borrow().save() {
-                    services.session().borrow_mut().push_console_entry(
-                        acacia_editor::state::ConsoleEntry::error(
-                            format!("Failed to save dock layout: {error}"),
-                            "dock",
-                        ),
-                    );
-                }
+            if services.sync_extension_windows()
+                && let Err(error) = services.dock().borrow().save()
+            {
+                services.session().borrow_mut().push_console_entry(
+                    acacia_editor::state::ConsoleEntry::error(
+                        format!("Failed to save dock layout: {error}"),
+                        "dock",
+                    ),
+                );
             }
         }
         let windows_updated = services.update_extension_windows(now);

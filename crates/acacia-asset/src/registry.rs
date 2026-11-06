@@ -298,10 +298,10 @@ impl AssetRegistry {
             update_existing_entry(&mut self.entries[idx], kind, type_name)?;
             return Ok(existing_id);
         }
-        if let Some(id) = explicit_id {
-            if self.by_id.contains_key(&id) {
-                return Err(AssetRegistryError::Duplicate(id.to_string()));
-            }
+        if let Some(id) = explicit_id
+            && self.by_id.contains_key(&id)
+        {
+            return Err(AssetRegistryError::Duplicate(id.to_string()));
         }
 
         let id = explicit_id.unwrap_or_default();

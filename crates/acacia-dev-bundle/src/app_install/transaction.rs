@@ -81,10 +81,10 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, String> {
     };
     let mut transaction = Transaction::new(layout)?;
     transaction.replace(&layout.payload, None);
-    if let Some(path) = &layout.desktop {
-        if path_entry_exists(path)? {
-            transaction.replace(path, None);
-        }
+    if let Some(path) = &layout.desktop
+        && path_entry_exists(path)?
+    {
+        transaction.replace(path, None);
     }
     if let Some(path) = &receipt.command {
         let target = layout.command_target();
@@ -245,10 +245,10 @@ impl Transaction {
                 errors.push(error);
                 continue;
             }
-            if let Some(backup) = &change.backup {
-                if let Err(error) = fs::rename(backup, &change.destination) {
-                    errors.push(format!("restore {}: {error}", change.destination.display()));
-                }
+            if let Some(backup) = &change.backup
+                && let Err(error) = fs::rename(backup, &change.destination)
+            {
+                errors.push(format!("restore {}: {error}", change.destination.display()));
             }
         }
         errors

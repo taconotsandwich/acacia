@@ -53,13 +53,13 @@ impl SettingsProvider for TagSettings {
                 message,
             })?;
         for entity in world.entities() {
-            if let Some(tags) = world.get_component::<Tags>(entity) {
-                if tags.iter().any(|tag| registry.name(tag).is_none()) {
-                    return Err(SettingsError::InvalidValue {
-                        field: "tags".to_string(),
-                        message: "cannot remove tags still used by live entities".to_string(),
-                    });
-                }
+            if let Some(tags) = world.get_component::<Tags>(entity)
+                && tags.iter().any(|tag| registry.name(tag).is_none())
+            {
+                return Err(SettingsError::InvalidValue {
+                    field: "tags".to_string(),
+                    message: "cannot remove tags still used by live entities".to_string(),
+                });
             }
         }
         Ok(Box::new(move |world| {

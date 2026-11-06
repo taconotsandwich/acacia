@@ -103,10 +103,8 @@ pub unsafe extern "C" fn acacia_node_tags_change(
         let entity = entity.into();
         let pending =
             script_commands::is_deferred() && script_commands::is_pending_node_root(world, entity);
-        if !pending {
-            if let Err(error) = target(world, entity) {
-                return error;
-            }
+        if !pending && let Err(error) = target(world, entity) {
+            return error;
         }
         let query = match parse_query(world, &names, 1, 0) {
             Ok(query) => query,

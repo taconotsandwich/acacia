@@ -280,11 +280,11 @@ impl RenderFeature for SpritesFeature {
             None => {
                 // An output with no camera clears to the background of the
                 // `Camera2D` it draws from.
-                if let Some(Render2DView::Camera2D(camera)) = view {
-                    if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
-                        let background = camera.camera.background_color;
-                        graph.set_clear_color(camera2d_clear_color(background, format, space));
-                    }
+                if let Some(Render2DView::Camera2D(camera)) = view
+                    && self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
+                {
+                    let background = camera.camera.background_color;
+                    graph.set_clear_color(camera2d_clear_color(background, format, space));
                 }
             }
         }

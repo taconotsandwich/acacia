@@ -603,10 +603,10 @@ fn find<'a>(menus: &'a [WindowMenu], id: &str) -> Option<&'a WindowMenu> {
             return Some(menu);
         }
         for entry in &menu.entries {
-            if let WindowMenuEntry::Menu(child) = entry {
-                if let Some(found) = find(std::slice::from_ref(child), id) {
-                    return Some(found);
-                }
+            if let WindowMenuEntry::Menu(child) = entry
+                && let Some(found) = find(std::slice::from_ref(child), id)
+            {
+                return Some(found);
             }
         }
     }

@@ -23,11 +23,11 @@ pub unsafe extern "C" fn acacia_mesh_filter_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(mesh) = acacia_scripting_core::script_commands::overlay_get_mesh_filter(e) {
-                unsafe { *out = FfiMeshFilter { mesh } };
-                return StatusCode::Ok;
-            }
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(mesh) = acacia_scripting_core::script_commands::overlay_get_mesh_filter(e)
+        {
+            unsafe { *out = FfiMeshFilter { mesh } };
+            return StatusCode::Ok;
         }
         match world.get_component::<MeshFilter3D>(e) {
             Some(filter) => {

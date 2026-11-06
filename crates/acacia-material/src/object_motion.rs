@@ -348,10 +348,9 @@ pub fn prepare_object_motion(world: &mut World) {
     if motion
         .as_ref()
         .is_none_or(|motion| !motion.pipelines.contains_key(&key))
+        && let Err(error) = add_pipelines(world, &mut motion, key)
     {
-        if let Err(error) = add_pipelines(world, &mut motion, key) {
-            tracing::error!("object motion unavailable: {error}");
-        }
+        tracing::error!("object motion unavailable: {error}");
     }
     if let Some(motion) = motion {
         world.insert_resource(motion);

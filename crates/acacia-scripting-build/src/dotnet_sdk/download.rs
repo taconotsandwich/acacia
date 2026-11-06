@@ -149,13 +149,12 @@ fn validate_response_headers(
         .headers()
         .get(CONTENT_ENCODING)
         .and_then(|value| value.to_str().ok())
+        && encoding != "identity"
     {
-        if encoding != "identity" {
-            return Err(DotnetSdkError::Network {
-                url: url.to_owned(),
-                detail: format!("unexpected content encoding {encoding}"),
-            });
-        }
+        return Err(DotnetSdkError::Network {
+            url: url.to_owned(),
+            detail: format!("unexpected content encoding {encoding}"),
+        });
     }
     Ok(())
 }

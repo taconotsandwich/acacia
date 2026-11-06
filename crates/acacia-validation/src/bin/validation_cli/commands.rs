@@ -379,12 +379,11 @@ fn ensure_comparable_sources(
         selected_path,
         ..
     } = target
+        && selected_path != repository
     {
-        if selected_path != repository {
-            return Err(CliError::new(
-                "spec-diff worktree path must select the repository root",
-            ));
-        }
+        return Err(CliError::new(
+            "spec-diff worktree path must select the repository root",
+        ));
     }
     Ok(())
 }

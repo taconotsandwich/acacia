@@ -256,12 +256,12 @@ pub fn run_build_scripts_blocking(
     // repo-hosted helper projects from an app process runs into macOS document
     // access boundaries and is not part of the packaged editor contract.
     let mut editor_dotnet_tools = resolve_editor_dotnet_tools();
-    if editor_dotnet_tools.is_none() {
-        if let Some(dir) = bundled_dotnet_dir() {
-            return Err(EditorProjectError::BundledEngineMissing(
-                dir.display().to_string(),
-            ));
-        }
+    if editor_dotnet_tools.is_none()
+        && let Some(dir) = bundled_dotnet_dir()
+    {
+        return Err(EditorProjectError::BundledEngineMissing(
+            dir.display().to_string(),
+        ));
     }
     if editor_dotnet_tools
         .as_ref()

@@ -228,10 +228,10 @@ impl DerefMut for AppOwner {
 impl Drop for AppOwner {
     fn drop(&mut self) {
         self.shutdown();
-        if !self.shutdown_failure_observed {
-            if let Some(failure) = &self.shutdown_failure {
-                tracing::error!(%failure, "application shutdown failed");
-            }
+        if !self.shutdown_failure_observed
+            && let Some(failure) = &self.shutdown_failure
+        {
+            tracing::error!(%failure, "application shutdown failed");
         }
     }
 }

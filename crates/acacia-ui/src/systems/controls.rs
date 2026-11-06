@@ -453,20 +453,20 @@ pub(super) fn append_control_parts(
                 text_input.composition_range.is_none() && !text_input.selection.is_empty();
             // Uncommitted text is underlined for its whole length, which is how
             // a preedit reads as text the input method still holds.
-            if let Some(range) = text_input.composition_range {
-                if let Some(shaped) = shaped {
-                    for rect in shaped.selection_rects(text_input.text, range) {
-                        push_text_rect(
-                            fill_rect(
-                                text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                                layout.y + rect.top + rect.height - 2.0,
-                                rect.width.max(CARET_WIDTH),
-                                1.0,
-                                paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
-                            ),
-                            rect.top,
-                        );
-                    }
+            if let Some(range) = text_input.composition_range
+                && let Some(shaped) = shaped
+            {
+                for rect in shaped.selection_rects(text_input.text, range) {
+                    push_text_rect(
+                        fill_rect(
+                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
+                            layout.y + rect.top + rect.height - 2.0,
+                            rect.width.max(CARET_WIDTH),
+                            1.0,
+                            paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
+                        ),
+                        rect.top,
+                    );
                 }
             }
             if text_input.caret_shown && !selecting {

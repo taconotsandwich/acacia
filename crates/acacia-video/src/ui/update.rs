@@ -157,10 +157,10 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                 .filter(|session| session.src() == authored.src)
             {
                 let asset_id = session.clip().id();
-                if let Some(watched) = scratch.watched_sources.get_mut(&asset_id) {
-                    if let Err(error) = watched.reload_if_changed(session.clip(), &authored.src) {
-                        tracing::warn!(%error, "video filesystem hot reload refused");
-                    }
+                if let Some(watched) = scratch.watched_sources.get_mut(&asset_id)
+                    && let Err(error) = watched.reload_if_changed(session.clip(), &authored.src)
+                {
+                    tracing::warn!(%error, "video filesystem hot reload refused");
                 }
             }
             // A failed source is retried on a backoff, immediately after its

@@ -251,10 +251,10 @@ impl LineChannel {
                                     .retire("the process exited before answering".to_owned(), true);
                                 // Cleanup ends the reader, which first passes on
                                 // what the child wrote just before it exited.
-                                if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO) {
-                                    if !frame.0.is_empty() {
-                                        return Ok(frame);
-                                    }
+                                if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO)
+                                    && !frame.0.is_empty()
+                                {
+                                    return Ok(frame);
                                 }
                                 return Err(failure);
                             }
@@ -317,26 +317,23 @@ impl LineChannel {
         self.transport.close();
         let deadline = Instant::now() + EXIT_GRACE;
         let mut errors = Vec::new();
-        if let Some(socket) = self.socket.take() {
-            if let Err(error) = socket.shutdown() {
-                if error.kind() != std::io::ErrorKind::NotConnected {
-                    errors.push(format!("shut down process socket: {error}"));
-                }
-            }
+        if let Some(socket) = self.socket.take()
+            && let Err(error) = socket.shutdown()
+            && error.kind() != std::io::ErrorKind::NotConnected
+        {
+            errors.push(format!("shut down process socket: {error}"));
         }
         let mut status = None;
-        if allow_exit {
-            if let Some(child) = &mut self.child {
-                match wait_for_exit(child, deadline) {
-                    Ok(value) => status = value,
-                    Err(error) => errors.push(format!("read child exit status: {error}")),
-                }
+        if allow_exit && let Some(child) = &mut self.child {
+            match wait_for_exit(child, deadline) {
+                Ok(value) => status = value,
+                Err(error) => errors.push(format!("read child exit status: {error}")),
             }
         }
-        if let Some(containment) = &self.containment {
-            if let Err(error) = containment.terminate() {
-                errors.push(format!("terminate process containment: {error}"));
-            }
+        if let Some(containment) = &self.containment
+            && let Err(error) = containment.terminate()
+        {
+            errors.push(format!("terminate process containment: {error}"));
         }
         if let Some(child) = &mut self.child {
             if status.is_none() {

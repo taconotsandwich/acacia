@@ -385,10 +385,11 @@ fn set_bound_class(
     previous: Option<&UiBindingValue>,
 ) -> bool {
     let mut changed = false;
-    if let Some(UiBindingValue::Text(worn)) = previous {
-        if worn != class_name && !worn.is_empty() {
-            changed |= state.write_class_at(element, worn, false);
-        }
+    if let Some(UiBindingValue::Text(worn)) = previous
+        && worn != class_name
+        && !worn.is_empty()
+    {
+        changed |= state.write_class_at(element, worn, false);
     }
     if !class_name.is_empty() {
         changed |= state.write_class_at(element, class_name, true);

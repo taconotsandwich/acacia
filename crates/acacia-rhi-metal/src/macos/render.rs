@@ -348,10 +348,10 @@ impl MetalDevice {
                 .expect("core validation requires live occlusion query sets")
                 .clone()
         });
-        if let Some(query) = &query {
-            if let NativeQueryStorage::Occlusion(buffer) = &query.storage {
-                descriptor.setVisibilityResultBuffer(Some(&buffer.value));
-            }
+        if let Some(query) = &query
+            && let NativeQueryStorage::Occlusion(buffer) = &query.storage
+        {
+            descriptor.setVisibilityResultBuffer(Some(&buffer.value));
         }
         descriptor
     }

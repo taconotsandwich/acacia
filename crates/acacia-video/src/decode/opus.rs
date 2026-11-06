@@ -199,16 +199,16 @@ impl OpusStreamDecoder {
         let mut skip = self.pre_skip.min(decoded_frames);
         self.pre_skip -= skip;
 
-        if self.pre_skip == 0 {
-            if let Some(target) = self.seek_target {
-                let target_skip = packet_pts
-                    .map(|pts| seconds_to_frames((target - pts).max(0.0)))
-                    .transpose()?
-                    .unwrap_or(0);
-                skip = skip.max(usize::try_from(target_skip).unwrap_or(usize::MAX));
-                if skip < decoded_frames {
-                    self.seek_target = None;
-                }
+        if self.pre_skip == 0
+            && let Some(target) = self.seek_target
+        {
+            let target_skip = packet_pts
+                .map(|pts| seconds_to_frames((target - pts).max(0.0)))
+                .transpose()?
+                .unwrap_or(0);
+            skip = skip.max(usize::try_from(target_skip).unwrap_or(usize::MAX));
+            if skip < decoded_frames {
+                self.seek_target = None;
             }
         }
 

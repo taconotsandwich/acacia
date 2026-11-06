@@ -120,10 +120,10 @@ pub(super) fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<Ui
 /// A window's size in physical pixels, read from where layout reads it.
 fn window_pixels(world: &World, window: WindowId) -> Option<[f32; 2]> {
     let pixels = |state: &WindowState| [state.width as f32, state.height as f32];
-    if window == PRIMARY_WINDOW_ID {
-        if let Some(state) = world.get_resource::<WindowState>() {
-            return Some(pixels(&state));
-        }
+    if window == PRIMARY_WINDOW_ID
+        && let Some(state) = world.get_resource::<WindowState>()
+    {
+        return Some(pixels(&state));
     }
     let windows = world.get_resource::<Windows>()?;
     windows.get(window).map(pixels)

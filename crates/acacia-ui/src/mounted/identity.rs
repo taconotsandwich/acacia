@@ -125,10 +125,10 @@ impl MountedUiInstance {
 
     /// The node index `id`'s slot falls on, whichever range holds it.
     fn node_of(&self, id: UiElementId) -> Option<u32> {
-        if let Some(offset) = id.slot.checked_sub(self.slot_base) {
-            if offset < self.slot_capacity {
-                return Some(offset as u32);
-            }
+        if let Some(offset) = id.slot.checked_sub(self.slot_base)
+            && offset < self.slot_capacity
+        {
+            return Some(offset as u32);
         }
         let at = self
             .slot_extra

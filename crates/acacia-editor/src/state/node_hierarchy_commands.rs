@@ -143,16 +143,16 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(child_id.to_string()));
         };
 
-        if let Some(new_parent_id) = new_parent_id {
-            if !self.nodes.iter().any(|node| node.id == new_parent_id) {
-                self.console_entries.push(ConsoleEntry::warn(
-                    format!("Parent node '{new_parent_id}' no longer exists."),
-                    "world nodes",
-                ));
-                return Err(EditorStateError::InvalidParentNodeId(
-                    new_parent_id.to_string(),
-                ));
-            }
+        if let Some(new_parent_id) = new_parent_id
+            && !self.nodes.iter().any(|node| node.id == new_parent_id)
+        {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Parent node '{new_parent_id}' no longer exists."),
+                "world nodes",
+            ));
+            return Err(EditorStateError::InvalidParentNodeId(
+                new_parent_id.to_string(),
+            ));
         }
 
         if self.nodes[index].parent_id.as_deref() == new_parent_id {

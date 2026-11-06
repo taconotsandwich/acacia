@@ -264,16 +264,15 @@ impl<K: CanvasOwner> Mounted<K> {
                 }
                 _ => {}
             }
-            if let (Some(mount), Some(target)) = (self.open.get(&id), target) {
-                if world
+            if let (Some(mount), Some(target)) = (self.open.get(&id), target)
+                && world
                     .get_component::<UICanvasMount>(mount.canvas)
                     .as_deref()
                     != Some(&target)
-                {
-                    acacia_ui::set_canvas_mount(world, mount.canvas, Some(target))
-                        .expect("an editor UI document's element is a canvas mount");
-                    changed = true;
-                }
+            {
+                acacia_ui::set_canvas_mount(world, mount.canvas, Some(target))
+                    .expect("an editor UI document's element is a canvas mount");
+                changed = true;
             }
         }
         changed

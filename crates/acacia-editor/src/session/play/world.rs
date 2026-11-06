@@ -129,10 +129,10 @@ impl PlayDomain {
     }
 
     pub(super) fn node_for_edit(&mut self, id: &str) -> Result<Node, String> {
-        if !self.world.stale {
-            if let Some(node) = self.inspected_live_node(id) {
-                return Ok(node.clone());
-            }
+        if !self.world.stale
+            && let Some(node) = self.inspected_live_node(id)
+        {
+            return Ok(node.clone());
         }
         let inspect = id
             .parse::<uuid::Uuid>()

@@ -56,10 +56,10 @@ impl Evaluation<'_, '_, '_, '_> {
 
                     for (transition_index, t) in &candidates {
                         // Skip self-transitions from Any.
-                        if t.target as usize == current_idx {
-                            if let TransitionSource::Any = t.source {
-                                continue;
-                            }
+                        if t.target as usize == current_idx
+                            && let TransitionSource::Any = t.source
+                        {
+                            continue;
                         }
                         if !t.condition.evaluate(params, clip_ended) {
                             continue;
@@ -149,15 +149,15 @@ impl Evaluation<'_, '_, '_, '_> {
                             );
 
                             if candidate.duration > 0.0 {
-                                if let Some((pose, delta)) = source_pose_and_delta {
-                                    if let Some(runtime) = runtime.as_deref_mut() {
-                                        runtime
-                                            .state_machine_transition_poses
-                                            .insert(*state_offset, pose);
-                                        runtime
-                                            .state_machine_transition_deltas
-                                            .insert(*state_offset, delta);
-                                    }
+                                if let Some((pose, delta)) = source_pose_and_delta
+                                    && let Some(runtime) = runtime.as_deref_mut()
+                                {
+                                    runtime
+                                        .state_machine_transition_poses
+                                        .insert(*state_offset, pose);
+                                    runtime
+                                        .state_machine_transition_deltas
+                                        .insert(*state_offset, delta);
                                 }
                                 write_u16(state, previous_offset, target_idx as u16);
                                 write_u16(state, target_offset, candidate.target);

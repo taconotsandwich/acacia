@@ -104,10 +104,10 @@ pub(crate) fn candidate_for_path(
     if path == incoming {
         return Some(event.value.clone());
     }
-    if let (Some(target), Some(incoming)) = (gamepad_control(path), gamepad_control(incoming)) {
-        if target == incoming {
-            return Some(event.value.clone());
-        }
+    if let (Some(target), Some(incoming)) = (gamepad_control(path), gamepad_control(incoming))
+        && target == incoming
+    {
+        return Some(event.value.clone());
     }
 
     let (target_paths, target_axis) = stick_path(path)?;

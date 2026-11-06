@@ -221,23 +221,23 @@ fn parse_single_transition<'i>(
                 duration = Some(seconds);
                 continue;
             }
-        } else if delay.is_none() {
-            if let Ok(seconds) = input.try_parse(crate::dimension::time) {
-                delay = Some(seconds);
-                continue;
-            }
+        } else if delay.is_none()
+            && let Ok(seconds) = input.try_parse(crate::dimension::time)
+        {
+            delay = Some(seconds);
+            continue;
         }
-        if timing.is_none() {
-            if let Ok(function) = input.try_parse(parse_timing_function) {
-                timing = Some(function);
-                continue;
-            }
+        if timing.is_none()
+            && let Ok(function) = input.try_parse(parse_timing_function)
+        {
+            timing = Some(function);
+            continue;
         }
-        if target.is_none() {
-            if let Ok(parsed) = input.try_parse(parse_transition_target) {
-                target = Some(parsed);
-                continue;
-            }
+        if target.is_none()
+            && let Ok(parsed) = input.try_parse(parse_transition_target)
+        {
+            target = Some(parsed);
+            continue;
         }
         break;
     }
@@ -472,59 +472,57 @@ fn parse_single_animation<'i>(input: &mut Parser<'i>) -> Result<SingleAnimation,
                 duration = Some(seconds);
                 continue;
             }
-        } else if delay.is_none() {
-            if let Ok(seconds) = input.try_parse(crate::dimension::time) {
-                delay = Some(seconds);
-                continue;
-            }
+        } else if delay.is_none()
+            && let Ok(seconds) = input.try_parse(crate::dimension::time)
+        {
+            delay = Some(seconds);
+            continue;
         }
-        if timing.is_none() {
-            if let Ok(function) = input.try_parse(parse_timing_function) {
-                timing = Some(function);
-                continue;
-            }
+        if timing.is_none()
+            && let Ok(function) = input.try_parse(parse_timing_function)
+        {
+            timing = Some(function);
+            continue;
         }
-        if iteration_count.is_none() {
-            if let Ok(count) = input.try_parse(parse_iteration_count) {
-                iteration_count = Some(count);
-                continue;
-            }
+        if iteration_count.is_none()
+            && let Ok(count) = input.try_parse(parse_iteration_count)
+        {
+            iteration_count = Some(count);
+            continue;
         }
-        if direction.is_none() {
-            if let Ok(parsed) = input.try_parse(parse_playback_direction) {
-                direction = Some(parsed);
-                continue;
-            }
+        if direction.is_none()
+            && let Ok(parsed) = input.try_parse(parse_playback_direction)
+        {
+            direction = Some(parsed);
+            continue;
         }
-        if fill.is_none() {
-            if let Ok(parsed) = input.try_parse(parse_named_fill_mode) {
-                fill = Some(parsed);
-                continue;
-            }
+        if fill.is_none()
+            && let Ok(parsed) = input.try_parse(parse_named_fill_mode)
+        {
+            fill = Some(parsed);
+            continue;
         }
-        if play_state.is_none() {
-            if let Ok(parsed) = input.try_parse(parse_play_state) {
-                play_state = Some(parsed);
-                continue;
-            }
+        if play_state.is_none()
+            && let Ok(parsed) = input.try_parse(parse_play_state)
+        {
+            play_state = Some(parsed);
+            continue;
         }
         // Every keyword component has been offered the token, so an identifier
         // that reaches here is a name. `none` is the one spelling that is both,
         // and it names the animation first: an animation with no name is what
         // `animation: none` is for, and `none` is the fill mode's initial value
         // anyway, so nothing is lost by reading it that way round.
-        if !wrote_name {
-            if let Ok(parsed) = input.try_parse(parse_single_animation_name) {
-                name = parsed;
-                wrote_name = true;
-                continue;
-            }
+        if !wrote_name && let Ok(parsed) = input.try_parse(parse_single_animation_name) {
+            name = parsed;
+            wrote_name = true;
+            continue;
         }
-        if fill.is_none() {
-            if let Ok(parsed) = input.try_parse(parse_fill_mode) {
-                fill = Some(parsed);
-                continue;
-            }
+        if fill.is_none()
+            && let Ok(parsed) = input.try_parse(parse_fill_mode)
+        {
+            fill = Some(parsed);
+            continue;
         }
         break;
     }

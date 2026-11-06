@@ -52,12 +52,12 @@ fn every_direct_recipe_script_is_executable_in_git_index() {
                     continue;
                 };
                 let path = program.strip_prefix("./").unwrap_or(program);
-                if let Some(mode) = modes.get(path) {
-                    if *mode != "100755" {
-                        failures.push(format!(
-                            "{name}: {path} has git mode {mode}, expected 100755"
-                        ));
-                    }
+                if let Some(mode) = modes.get(path)
+                    && *mode != "100755"
+                {
+                    failures.push(format!(
+                        "{name}: {path} has git mode {mode}, expected 100755"
+                    ));
                 }
             }
         }

@@ -36,10 +36,10 @@ impl RenderProgress {
                 return self.end;
             }
             let next = self.start + frame as f64 * self.step;
-            if let Some(region) = self.loop_region.as_ref().filter(|_| self.looping) {
-                if next >= region.end {
-                    return region.start + (next - region.start) % (region.end - region.start);
-                }
+            if let Some(region) = self.loop_region.as_ref().filter(|_| self.looping)
+                && next >= region.end
+            {
+                return region.start + (next - region.start) % (region.end - region.start);
             }
             if self.looping {
                 next

@@ -123,14 +123,13 @@ impl InputResource {
                 if slot.part() == InputCompositePart::None
                     && self.action_maps.action_value_type(slot.action())
                         == Some(&ActionValueType::Vector2)
-                {
-                    if let Some(candidate) = crate::rebind::controls::stick_candidate(
+                    && let Some(candidate) = crate::rebind::controls::stick_candidate(
                         event,
                         &device.raw,
                         &mut self.interner,
-                    ) {
-                        candidates.push(candidate);
-                    }
+                    )
+                {
+                    candidates.push(candidate);
                 }
                 let interner = &self.interner;
                 candidates.retain(|candidate| {
@@ -216,17 +215,16 @@ impl InputResource {
             return;
         };
         for ((id, path), released) in &mut self.rebind_suppression.consumed {
-            if *id == event.device_id {
-                if let Some(value) = crate::rebind::controls::candidate_for_path(
+            if *id == event.device_id
+                && let Some(value) = crate::rebind::controls::candidate_for_path(
                     path,
                     event,
                     &device.raw,
                     &self.interner,
-                ) {
-                    if !candidate_actuated(&value) {
-                        *released = true;
-                    }
-                }
+                )
+                && !candidate_actuated(&value)
+            {
+                *released = true;
             }
         }
     }

@@ -104,10 +104,9 @@ impl Windows {
                                 .instances
                                 == EditorWindowInstances::Multiple
                         })
+                        && let Err(error) = self.show(entry)
                     {
-                        if let Err(error) = self.show(entry) {
-                            self.failures.borrow_mut().push(error);
-                        }
+                        self.failures.borrow_mut().push(error);
                     }
                 }
                 if self.initializing.replace(false) {

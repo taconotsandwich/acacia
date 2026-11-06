@@ -151,15 +151,15 @@ fn load_matching_settings_tables(
             ));
             continue;
         };
-        if let Some(scope) = scope {
-            if descriptor.scope != scope {
-                errors.push(format!(
-                    "Cannot load settings '{key}' from scope '{}': its provider requires scope '{}'",
-                    scope.directory_name(),
-                    descriptor.scope.directory_name()
-                ));
-                continue;
-            }
+        if let Some(scope) = scope
+            && descriptor.scope != scope
+        {
+            errors.push(format!(
+                "Cannot load settings '{key}' from scope '{}': its provider requires scope '{}'",
+                scope.directory_name(),
+                descriptor.scope.directory_name()
+            ));
+            continue;
         }
         to_load.push((descriptor.prepare_fn, key, table));
     }

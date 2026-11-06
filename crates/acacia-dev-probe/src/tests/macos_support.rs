@@ -216,15 +216,14 @@ fn copy_dir_recursive(source: &Path, destination: &Path) -> std::io::Result<()> 
 fn wait_for_live_editor(socket: &Path, timeout: Duration) {
     let started = Instant::now();
     while started.elapsed() < timeout {
-        if socket.exists() {
-            if let Ok(value) = live_request(
+        if socket.exists()
+            && let Ok(value) = live_request(
                 socket,
                 &serde_json::json!({ "api": "Acacia.Editor.Headless.DescribeRoutes", "arguments": {} }),
-            ) {
-                if value["error"].is_null() {
-                    return;
-                }
-            }
+            )
+            && value["error"].is_null()
+        {
+            return;
         }
         std::thread::sleep(Duration::from_millis(250));
     }

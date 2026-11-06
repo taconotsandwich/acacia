@@ -162,15 +162,15 @@ pub fn net_interp_ingest(world: &mut World) {
                         inc.from,
                         error
                     );
-                    if let Some(net) = world.get_resource::<NetworkSession>() {
-                        if let Err(disconnect_error) = net.disconnect(inc.from) {
-                            tracing::warn!(
-                                target: "acacia_net::interpolation",
-                                "failed to enqueue disconnect for {:?}: {}",
-                                inc.from,
-                                disconnect_error
-                            );
-                        }
+                    if let Some(net) = world.get_resource::<NetworkSession>()
+                        && let Err(disconnect_error) = net.disconnect(inc.from)
+                    {
+                        tracing::warn!(
+                            target: "acacia_net::interpolation",
+                            "failed to enqueue disconnect for {:?}: {}",
+                            inc.from,
+                            disconnect_error
+                        );
                     }
                     continue;
                 }

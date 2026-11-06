@@ -164,11 +164,13 @@ impl Update for EditorShell {
                 || !dock.frames.contains_key(&window);
             dock.reflow(window, bounds)
         });
-        if dock_bounds.is_some() && !settled && !self.presented {
-            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                self.follow_up
-                    .request(&mut commands, "the document shows once its dock fits");
-            }
+        if dock_bounds.is_some()
+            && !settled
+            && !self.presented
+            && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
+        {
+            self.follow_up
+                .request(&mut commands, "the document shows once its dock fits");
         }
         self.update_surfaces(cx, &session, dock_frame.as_ref());
         let mut changed = cx
@@ -234,10 +236,8 @@ impl Update for EditorShell {
                 self.animation
                     .observe(&snapshot, &frames, &self.elements, visible, &session);
         }
-        if cancel_dock {
-            if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
-                changed |= self.dock.cancel(&mut dock);
-            }
+        if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+            changed |= self.dock.cancel(&mut dock);
         }
         let incoming = if dock_bounds.is_some_and(|(window, _)| window == 0) {
             cx.resource_mut::<EditorPlatform>()
@@ -403,12 +403,12 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(UiActionPayloadData::Command(command)) = event.payload() {
-                if let Some(result) = self.command(command.action, cx, &session, metrics) {
-                    self.notifications.report(cx.elapsed(), result);
-                    changed = true;
-                    continue;
-                }
+            if let Some(UiActionPayloadData::Command(command)) = event.payload()
+                && let Some(result) = self.command(command.action, cx, &session, metrics)
+            {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
             }
             if let Some(result) = self.hierarchy.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);

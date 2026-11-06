@@ -95,11 +95,11 @@ impl World {
     /// Retire a consumed snapshot and reopen writes. An update-only or otherwise
     /// unconsumed frame retains pending requests for its next history consumer.
     pub fn end_transform_motion_frame(&mut self) {
-        if let Some(resets) = self.get_resource_mut::<TransformMotionResets>() {
-            if resets.sealed {
-                resets.frame.clear();
-                resets.sealed = false;
-            }
+        if let Some(resets) = self.get_resource_mut::<TransformMotionResets>()
+            && resets.sealed
+        {
+            resets.frame.clear();
+            resets.sealed = false;
         }
     }
 }

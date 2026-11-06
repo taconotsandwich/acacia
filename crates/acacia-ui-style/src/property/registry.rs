@@ -264,10 +264,10 @@ impl UiPropertyDescriptor {
             return Err(UiValueRefusal::WrongKind);
         }
         let typed = TypedValue::resolve(value, arena).ok_or(UiValueRefusal::UnsupportedValue)?;
-        if let TypedValue::Keyword(keyword) = typed {
-            if !self.accepts_keyword(keyword) {
-                return Err(UiValueRefusal::UnsupportedValue);
-            }
+        if let TypedValue::Keyword(keyword) = typed
+            && !self.accepts_keyword(keyword)
+        {
+            return Err(UiValueRefusal::UnsupportedValue);
         }
         let declaration =
             (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;

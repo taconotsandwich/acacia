@@ -218,26 +218,25 @@ pub fn apply_value_table_to_blob(
                 if let Some(v) = value
                     .as_float()
                     .or_else(|| value.as_integer().map(|i| i as f64))
+                    && offset + 4 <= blob.len()
                 {
-                    if offset + 4 <= blob.len() {
-                        blob[offset..offset + 4].copy_from_slice(&(v as f32).to_le_bytes());
-                    }
+                    blob[offset..offset + 4].copy_from_slice(&(v as f32).to_le_bytes());
                 }
             }
             1 => {
                 // i32
-                if let Some(v) = value.as_integer() {
-                    if offset + 4 <= blob.len() {
-                        blob[offset..offset + 4].copy_from_slice(&(v as i32).to_le_bytes());
-                    }
+                if let Some(v) = value.as_integer()
+                    && offset + 4 <= blob.len()
+                {
+                    blob[offset..offset + 4].copy_from_slice(&(v as i32).to_le_bytes());
                 }
             }
             2 => {
                 // bool (u8)
-                if let Some(v) = value.as_bool() {
-                    if offset < blob.len() {
-                        blob[offset] = if v { 1 } else { 0 };
-                    }
+                if let Some(v) = value.as_bool()
+                    && offset < blob.len()
+                {
+                    blob[offset] = if v { 1 } else { 0 };
                 }
             }
             3 => {
@@ -245,129 +244,129 @@ pub fn apply_value_table_to_blob(
                 if let Some(v) = value
                     .as_float()
                     .or_else(|| value.as_integer().map(|i| i as f64))
+                    && offset + 8 <= blob.len()
                 {
-                    if offset + 8 <= blob.len() {
-                        blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
-                    }
+                    blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
                 }
             }
             4 => {
                 // i64
-                if let Some(v) = value.as_integer() {
-                    if offset + 8 <= blob.len() {
-                        blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
-                    }
+                if let Some(v) = value.as_integer()
+                    && offset + 8 <= blob.len()
+                {
+                    blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
                 }
             }
             5 => {
                 // i16
-                if let Some(v) = value.as_integer() {
-                    if offset + 2 <= blob.len() {
-                        blob[offset..offset + 2].copy_from_slice(&(v as i16).to_le_bytes());
-                    }
+                if let Some(v) = value.as_integer()
+                    && offset + 2 <= blob.len()
+                {
+                    blob[offset..offset + 2].copy_from_slice(&(v as i16).to_le_bytes());
                 }
             }
             6 => {
                 // u32
-                if let Some(v) = value.as_integer() {
-                    if offset + 4 <= blob.len() {
-                        blob[offset..offset + 4].copy_from_slice(&(v as u32).to_le_bytes());
-                    }
+                if let Some(v) = value.as_integer()
+                    && offset + 4 <= blob.len()
+                {
+                    blob[offset..offset + 4].copy_from_slice(&(v as u32).to_le_bytes());
                 }
             }
             7 => {
                 // u64
-                if let Some(v) = value_to_u64(value) {
-                    if offset + 8 <= blob.len() {
-                        blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
-                    }
+                if let Some(v) = value_to_u64(value)
+                    && offset + 8 <= blob.len()
+                {
+                    blob[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
                 }
             }
             8 => {
                 // vec2 [f32; 2]
-                if let Some(arr) = value.as_array() {
-                    if arr.len() >= 2 && offset + 8 <= blob.len() {
-                        for (i, elem) in arr.iter().take(2).enumerate() {
-                            if let Some(v) = elem
-                                .as_float()
-                                .or_else(|| elem.as_integer().map(|i| i as f64))
-                            {
-                                let off = offset + i * 4;
-                                blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
-                            }
+                if let Some(arr) = value.as_array()
+                    && arr.len() >= 2
+                    && offset + 8 <= blob.len()
+                {
+                    for (i, elem) in arr.iter().take(2).enumerate() {
+                        if let Some(v) = elem
+                            .as_float()
+                            .or_else(|| elem.as_integer().map(|i| i as f64))
+                        {
+                            let off = offset + i * 4;
+                            blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
                     }
                 }
             }
             9 => {
                 // vec3 [f32; 3]
-                if let Some(arr) = value.as_array() {
-                    if arr.len() >= 3 && offset + 12 <= blob.len() {
-                        for (i, elem) in arr.iter().take(3).enumerate() {
-                            if let Some(v) = elem
-                                .as_float()
-                                .or_else(|| elem.as_integer().map(|i| i as f64))
-                            {
-                                let off = offset + i * 4;
-                                blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
-                            }
+                if let Some(arr) = value.as_array()
+                    && arr.len() >= 3
+                    && offset + 12 <= blob.len()
+                {
+                    for (i, elem) in arr.iter().take(3).enumerate() {
+                        if let Some(v) = elem
+                            .as_float()
+                            .or_else(|| elem.as_integer().map(|i| i as f64))
+                        {
+                            let off = offset + i * 4;
+                            blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
                     }
                 }
             }
             10 | 11 => {
                 // vec4 / quaternion [f32; 4]
-                if let Some(arr) = value.as_array() {
-                    if arr.len() >= 4 && offset + 16 <= blob.len() {
-                        for (i, elem) in arr.iter().take(4).enumerate() {
-                            if let Some(v) = elem
-                                .as_float()
-                                .or_else(|| elem.as_integer().map(|i| i as f64))
-                            {
-                                let off = offset + i * 4;
-                                blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
-                            }
+                if let Some(arr) = value.as_array()
+                    && arr.len() >= 4
+                    && offset + 16 <= blob.len()
+                {
+                    for (i, elem) in arr.iter().take(4).enumerate() {
+                        if let Some(v) = elem
+                            .as_float()
+                            .or_else(|| elem.as_integer().map(|i| i as f64))
+                        {
+                            let off = offset + i * 4;
+                            blob[off..off + 4].copy_from_slice(&(v as f32).to_le_bytes());
                         }
                     }
                 }
             }
             12 => {
                 // u8 (byte)
-                if let Some(v) = value.as_integer() {
-                    if offset < blob.len() {
-                        blob[offset] = v as u8;
-                    }
+                if let Some(v) = value.as_integer()
+                    && offset < blob.len()
+                {
+                    blob[offset] = v as u8;
                 }
             }
             DYNAMIC_TAG_I8 => {
-                if let Some(value) = value.as_integer() {
-                    if let Ok(value) = i8::try_from(value) {
-                        if offset < blob.len() {
-                            blob[offset] = value.to_le_bytes()[0];
-                        }
-                    }
+                if let Some(value) = value.as_integer()
+                    && let Ok(value) = i8::try_from(value)
+                    && offset < blob.len()
+                {
+                    blob[offset] = value.to_le_bytes()[0];
                 }
             }
             DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
-                if let Some(value) = value.as_integer() {
-                    if let Ok(value) = u16::try_from(value) {
-                        if offset + 2 <= blob.len() {
-                            blob[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
-                        }
-                    }
+                if let Some(value) = value.as_integer()
+                    && let Ok(value) = u16::try_from(value)
+                    && offset + 2 <= blob.len()
+                {
+                    blob[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
                 }
             }
             // Asset refs and node/component refs share the 16-byte UUID layout.
             FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
-                if offset + 16 <= blob.len() {
-                    if let Some(value) = value.as_str() {
-                        if value.is_empty() {
-                            continue;
-                        }
+                if offset + 16 <= blob.len()
+                    && let Some(value) = value.as_str()
+                {
+                    if value.is_empty() {
+                        continue;
+                    }
 
-                        if let Ok(uuid) = uuid::Uuid::parse_str(value) {
-                            blob[offset..offset + 16].copy_from_slice(uuid.as_bytes());
-                        }
+                    if let Ok(uuid) = uuid::Uuid::parse_str(value) {
+                        blob[offset..offset + 16].copy_from_slice(uuid.as_bytes());
                     }
                 }
             }
@@ -376,10 +375,9 @@ pub fn apply_value_table_to_blob(
                     .as_integer()
                     .and_then(|rid| u64::try_from(rid).ok())
                     .filter(|rid| *rid <= MAX_REFERENCE_RID)
+                    && offset + 8 <= blob.len()
                 {
-                    if offset + 8 <= blob.len() {
-                        blob[offset..offset + 8].copy_from_slice(&rid.to_le_bytes());
-                    }
+                    blob[offset..offset + 8].copy_from_slice(&rid.to_le_bytes());
                 }
             }
             _ => {}

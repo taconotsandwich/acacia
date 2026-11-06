@@ -149,15 +149,15 @@ fn merge_cargo_dependencies(
         if let Some(existing) = dependencies.get_mut(name) {
             existing.optional &= info.optional;
             existing.default_features |= info.default_features;
-            if let (Some(existing_path), Some(dependency_path)) = (&existing.path, &info.path) {
-                if existing_path != dependency_path {
-                    return Err(format!(
-                        "dependency {name} in {} uses multiple local paths: {} and {}",
-                        manifest_path.display(),
-                        existing_path.display(),
-                        dependency_path.display()
-                    ));
-                }
+            if let (Some(existing_path), Some(dependency_path)) = (&existing.path, &info.path)
+                && existing_path != dependency_path
+            {
+                return Err(format!(
+                    "dependency {name} in {} uses multiple local paths: {} and {}",
+                    manifest_path.display(),
+                    existing_path.display(),
+                    dependency_path.display()
+                ));
             }
             if existing.path.is_none() {
                 existing.path = info.path;

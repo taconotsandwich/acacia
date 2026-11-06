@@ -363,13 +363,12 @@ fn validate_response_headers(
         .headers()
         .get(CONTENT_ENCODING)
         .and_then(|value| value.to_str().ok())
+        && actual != "identity"
     {
-        if actual != "identity" {
-            return Err(ActionCacheError::UnexpectedContentEncoding {
-                operation,
-                actual: actual.to_string(),
-            });
-        }
+        return Err(ActionCacheError::UnexpectedContentEncoding {
+            operation,
+            actual: actual.to_string(),
+        });
     }
     Ok(())
 }

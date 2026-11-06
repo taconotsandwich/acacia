@@ -196,10 +196,12 @@ impl GpuTracking {
     /// last release. Never early; without a readback (the web) it can be
     /// late by the difference between that bound and the real lifetimes.
     pub(crate) fn all_dead(&self) -> bool {
-        if let Some(sample) = self.sample {
-            if sample.frame >= self.last_spawn && sample.alive == 0 && sample.children == 0 {
-                return true;
-            }
+        if let Some(sample) = self.sample
+            && sample.frame >= self.last_spawn
+            && sample.alive == 0
+            && sample.children == 0
+        {
+            return true;
         }
         self.idle > self.lifetime_bound + self.child_lifetime
     }

@@ -37,13 +37,13 @@ impl EditorState {
         if self.world_document.is_none() {
             return Err(EditorStateError::NoWorldDocument);
         }
-        if let Some(parent) = &parent_id {
-            if !self.expanded_nodes.iter().any(|node| &node.id == parent) {
-                return Err(EditorStateError::MissingParent {
-                    node_id: "<new node instance>".to_string(),
-                    parent_id: parent.clone(),
-                });
-            }
+        if let Some(parent) = &parent_id
+            && !self.expanded_nodes.iter().any(|node| &node.id == parent)
+        {
+            return Err(EditorStateError::MissingParent {
+                node_id: "<new node instance>".to_string(),
+                parent_id: parent.clone(),
+            });
         }
         // Dimension gate: the asset's kind is its file root's kind. A general-rooted
         // asset attaches anywhere; a dimensional-rooted asset needs a same-dimension
@@ -54,16 +54,16 @@ impl EditorState {
         let asset_dim = self
             .node_asset_root_dimension(node_asset_path)
             .unwrap_or(NodeDimension::D3);
-        if let Some(asset_dim) = self.node_asset_root_dimension(node_asset_path) {
-            if let Err(err) = self.check_dimension_edge(
+        if let Some(asset_dim) = self.node_asset_root_dimension(node_asset_path)
+            && let Err(err) = self.check_dimension_edge(
                 DimensionEdgeFraming::Create,
                 asset_dim,
                 parent_id.as_deref(),
-            ) {
-                self.console_entries
-                    .push(ConsoleEntry::warn(err.to_string(), "world"));
-                return Err(err);
-            }
+            )
+        {
+            self.console_entries
+                .push(ConsoleEntry::warn(err.to_string(), "world"));
+            return Err(err);
         }
         let new_id = Uuid::new_v4().to_string();
         let name = node_instance_name(node_asset_path);

@@ -279,23 +279,22 @@ pub(super) fn remove_override_field_canonical(
     storage_key: &str,
     field_id: &str,
 ) {
-    if let Some(components) = existing_override_components_table(overrides, node_key) {
-        if let Some(component_table) = components
+    if let Some(components) = existing_override_components_table(overrides, node_key)
+        && let Some(component_table) = components
             .get_mut(storage_key)
             .and_then(acacia_binary::Value::as_table_mut)
+    {
+        if let Some(fields) = component_table
+            .get_mut(COMPONENT_FIELDS_FIELD)
+            .and_then(acacia_binary::Value::as_table_mut)
         {
-            if let Some(fields) = component_table
-                .get_mut(COMPONENT_FIELDS_FIELD)
-                .and_then(acacia_binary::Value::as_table_mut)
-            {
-                fields.remove(field_id);
-                if fields.is_empty() {
-                    component_table.remove(COMPONENT_FIELDS_FIELD);
-                }
+            fields.remove(field_id);
+            if fields.is_empty() {
+                component_table.remove(COMPONENT_FIELDS_FIELD);
             }
-            if component_table.is_empty() {
-                components.remove(storage_key);
-            }
+        }
+        if component_table.is_empty() {
+            components.remove(storage_key);
         }
     }
 }
@@ -320,15 +319,14 @@ pub(super) fn remove_override_owner_field(
             .and_then(|node| node.get_mut(section))
             .and_then(acacia_binary::Value::as_table_mut)
     };
-    if let Some(owners) = owners {
-        if let Some(owner_table) = owners
+    if let Some(owners) = owners
+        && let Some(owner_table) = owners
             .get_mut(owner)
             .and_then(acacia_binary::Value::as_table_mut)
-        {
-            owner_table.remove(field);
-            if owner_table.is_empty() {
-                owners.remove(owner);
-            }
+    {
+        owner_table.remove(field);
+        if owner_table.is_empty() {
+            owners.remove(owner);
         }
     }
 }

@@ -402,13 +402,12 @@ impl TrailRendererData {
                 points.push(point.position);
             }
         }
-        if let Some(head) = self.sampling.last_sample {
-            if points
+        if let Some(head) = self.sampling.last_sample
+            && points
                 .last()
                 .is_none_or(|position| position.distance_squared(head.position) > f32::EPSILON)
-            {
-                points.push(head.position);
-            }
+        {
+            points.push(head.position);
         }
 
         if points.len() < 2 {

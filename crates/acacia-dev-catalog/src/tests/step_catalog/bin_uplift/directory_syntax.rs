@@ -105,14 +105,13 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if call.args.len() == 1 {
-            if let Some(Expr::Reference(value)) = call.args.first() {
-                if value.mutability.is_none() && named(&value.expr, self.name) {
-                    if let Some(function) = path(&call.func) {
-                        self.creates.push(function);
-                    }
-                }
-            }
+        if call.args.len() == 1
+            && let Some(Expr::Reference(value)) = call.args.first()
+            && value.mutability.is_none()
+            && named(&value.expr, self.name)
+            && let Some(function) = path(&call.func)
+        {
+            self.creates.push(function);
         }
         visit::visit_expr_call(self, call);
     }
@@ -124,10 +123,9 @@ impl<'ast> Visit<'ast> for Uses<'_> {
                 .args
                 .first()
                 .is_some_and(|value| named(value, self.name))
+            && let Some(owner) = builder(&call.receiver)
         {
-            if let Some(owner) = builder(&call.receiver) {
-                self.builders.push(owner);
-            }
+            self.builders.push(owner);
         }
         visit::visit_expr_method_call(self, call);
     }

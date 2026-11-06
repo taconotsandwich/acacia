@@ -174,10 +174,10 @@ fn run_entity_teardown_payload(
 type PanicPayload = Box<dyn Any + Send + 'static>;
 
 fn preserve_first_panic(failure: &mut Option<PanicPayload>, action: impl FnOnce()) {
-    if let Err(payload) = catch_unwind(AssertUnwindSafe(action)) {
-        if failure.is_none() {
-            *failure = Some(payload);
-        }
+    if let Err(payload) = catch_unwind(AssertUnwindSafe(action))
+        && failure.is_none()
+    {
+        *failure = Some(payload);
     }
 }
 

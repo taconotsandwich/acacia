@@ -185,11 +185,11 @@ pub unsafe extern "C" fn acacia_data_evict(
                 return StatusCode::InternalError;
             }
         };
-        if let Some(evict_fn) = world.get_resource::<DataDispatcher>().and_then(|d| d.evict) {
-            if unsafe { evict_fn(asset_id.as_ptr(), asset_id.len() as i32) } != 0 {
-                set_last_error("managed data eviction failed");
-                return StatusCode::InternalError;
-            }
+        if let Some(evict_fn) = world.get_resource::<DataDispatcher>().and_then(|d| d.evict)
+            && unsafe { evict_fn(asset_id.as_ptr(), asset_id.len() as i32) } != 0
+        {
+            set_last_error("managed data eviction failed");
+            return StatusCode::InternalError;
         }
 
         if world.get_resource::<DataAssetStore>().is_none() {
@@ -288,11 +288,11 @@ pub unsafe extern "C" fn acacia_data_reload(
         #[cfg(feature = "acacia-input")]
         input::apply(world, prepared_input);
 
-        if let Some(store) = world.get_resource_mut::<DataAssetStore>() {
-            if let Some(entry) = store.by_id.get_mut(&asset_id) {
-                entry.type_name = type_name;
-                entry.payload = payload.to_vec();
-            }
+        if let Some(store) = world.get_resource_mut::<DataAssetStore>()
+            && let Some(entry) = store.by_id.get_mut(&asset_id)
+        {
+            entry.type_name = type_name;
+            entry.payload = payload.to_vec();
         }
 
         StatusCode::Ok

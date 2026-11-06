@@ -3,10 +3,10 @@ use super::Render3dCommand;
 pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
     match cmd {
         Render3dCommand::SetCamera3D { entity, data } => {
-            if world.is_alive(entity) {
-                if let Ok(cam) = crate::ffi::camera::camera_from_ffi(data) {
-                    world.add_component(entity, cam);
-                }
+            if world.is_alive(entity)
+                && let Ok(cam) = crate::ffi::camera::camera_from_ffi(data)
+            {
+                world.add_component(entity, cam);
             }
         }
         Render3dCommand::CutCamera3D { entity } => {
@@ -14,10 +14,9 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
                 && world
                     .get_component::<acacia_render3d::Camera3D>(entity)
                     .is_some()
+                && let Some(store) = world.get_resource_mut::<acacia_render::ViewHistoryStore>()
             {
-                if let Some(store) = world.get_resource_mut::<acacia_render::ViewHistoryStore>() {
-                    store.cut_camera(entity);
-                }
+                store.cut_camera(entity);
             }
         }
         Render3dCommand::SetCameraOverlayStack { entity, overlays } => {

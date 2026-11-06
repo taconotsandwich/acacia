@@ -132,10 +132,10 @@ fn parse_tracks(bytes: &[u8], tracks: Element, budget: &mut Budget) -> Option<Di
     let mut cursor = tracks.content;
     while cursor < tracks.end {
         let child = element(bytes, cursor, tracks.end, budget)?;
-        if child.id == TRACK_ENTRY {
-            if let Some(geometry) = parse_track_entry(bytes, child, budget) {
-                return Some(geometry);
-            }
+        if child.id == TRACK_ENTRY
+            && let Some(geometry) = parse_track_entry(bytes, child, budget)
+        {
+            return Some(geometry);
         }
         if child.end <= cursor {
             return None;
@@ -240,10 +240,10 @@ fn geometry(fields: VideoFields) -> Option<DisplayGeometry> {
     // Projection type zero is rectangular, and is the default when omitted.
     // Other projection types use roll as spherical orientation rather than a
     // flat-picture transform, so applying it here would change its meaning.
-    if fields.projection_type.unwrap_or(0) == 0 {
-        if let Some(roll) = fields.pose_roll.filter(|roll| roll.is_finite()) {
-            geometry.rotation = Rotation::from_degrees_clockwise(-roll).unwrap_or_default();
-        }
+    if fields.projection_type.unwrap_or(0) == 0
+        && let Some(roll) = fields.pose_roll.filter(|roll| roll.is_finite())
+    {
+        geometry.rotation = Rotation::from_degrees_clockwise(-roll).unwrap_or_default();
     }
     Some(geometry)
 }

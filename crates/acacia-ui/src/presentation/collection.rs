@@ -224,10 +224,10 @@ fn required_fields(
             continue;
         };
         for binding in &template.bindings {
-            if let CompiledItemSource::Field(field) = binding.source {
-                if !fields.contains(&field) {
-                    fields.push(field);
-                }
+            if let CompiledItemSource::Field(field) = binding.source
+                && !fields.contains(&field)
+            {
+                fields.push(field);
             }
         }
     }

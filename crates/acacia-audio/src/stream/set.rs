@@ -93,10 +93,10 @@ impl OpenStream {
     }
 
     fn pump(&mut self, budget: usize) -> Result<usize, AudioError> {
-        if let Some(release) = &mut self.release {
-            if !release.ready() {
-                return release.pump(budget);
-            }
+        if let Some(release) = &mut self.release
+            && !release.ready()
+        {
+            return release.pump(budget);
         }
         let decoded = self.body.pump(budget)?;
         let tail = if let Some(release) = &mut self.release {

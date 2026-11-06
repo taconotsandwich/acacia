@@ -60,11 +60,32 @@ pub fn set_project_asset_field_journaled(
     // routes to the timeline field path, a harvested data type to the data path.
     // Materials, non-`.acaciadata` files, and data files with no known schema fall
     // through to the material path, which produces the appropriate not-editable error.
-    if extension == "acaciadata" {
-        if let Some(type_header) = read_data_type_header(&source_file) {
-            #[cfg(feature = "editor-package-acacia-timeline")]
-            if is_timeline_type(&type_header) {
-                return set_project_timeline_field_journaled(TimelineFieldEdit {
+    if extension == "acaciadata"
+        && let Some(type_header) = read_data_type_header(&source_file)
+    {
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        if is_timeline_type(&type_header) {
+            return set_project_timeline_field_journaled(TimelineFieldEdit {
+                service,
+                state,
+                project_dir,
+                write,
+                before_generation_sha256,
+                id,
+                asset_id,
+                source_file,
+                field_key,
+                value,
+            });
+        }
+        if !is_material_type(&type_header) {
+            let manifest = load_data_asset_manifest(&project_dir);
+            if let Some(schema) = manifest
+                .lookup(&type_header)
+                .cloned()
+                .or_else(|| builtin_engine_data_schema(&type_header))
+            {
+                return set_project_data_field_journaled(
                     service,
                     state,
                     project_dir,
@@ -73,38 +94,17 @@ pub fn set_project_asset_field_journaled(
                     id,
                     asset_id,
                     source_file,
+                    &schema,
                     field_key,
                     value,
-                });
+                );
             }
-            if !is_material_type(&type_header) {
-                let manifest = load_data_asset_manifest(&project_dir);
-                if let Some(schema) = manifest
-                    .lookup(&type_header)
-                    .cloned()
-                    .or_else(|| builtin_engine_data_schema(&type_header))
-                {
-                    return set_project_data_field_journaled(
-                        service,
-                        state,
-                        project_dir,
-                        write,
-                        before_generation_sha256,
-                        id,
-                        asset_id,
-                        source_file,
-                        &schema,
-                        field_key,
-                        value,
-                    );
-                }
-                // A data file whose type is not in the (possibly never-built)
-                // manifest is not editable through the material path either; give
-                // a data-specific error rather than the misleading "not a material".
-                return Err(EditorProjectError::NotEditableDataAsset(
-                    asset_id.to_string(),
-                ));
-            }
+            // A data file whose type is not in the (possibly never-built)
+            // manifest is not editable through the material path either; give
+            // a data-specific error rather than the misleading "not a material".
+            return Err(EditorProjectError::NotEditableDataAsset(
+                asset_id.to_string(),
+            ));
         }
     }
 

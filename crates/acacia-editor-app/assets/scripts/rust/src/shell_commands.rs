@@ -25,12 +25,13 @@ impl EditorShell {
                 continue;
             }
             if let Some(path) = action.strip_prefix("recent:") {
-                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
-                    if !platform.dialog_open && !platform.new_project.open {
-                        platform
-                            .requests
-                            .push(platform::PlatformRequest::OpenRecentProject(path.into()));
-                    }
+                if let Some(mut platform) = cx.resource_mut::<EditorPlatform>()
+                    && !platform.dialog_open
+                    && !platform.new_project.open
+                {
+                    platform
+                        .requests
+                        .push(platform::PlatformRequest::OpenRecentProject(path.into()));
                 }
                 changed = true;
                 continue;
@@ -175,13 +176,12 @@ impl EditorShell {
         {
             return Some(result);
         }
-        if let Some(metrics) = metrics {
-            if let Some(result) = cx
+        if let Some(metrics) = metrics
+            && let Some(result) = cx
                 .resource::<EditorWorkflow>()
                 .and_then(|workflow| workflow.dispatch(action, session, metrics))
-            {
-                return Some(result);
-            }
+        {
+            return Some(result);
         }
         tree_input::command(action, session)
             .or_else(|| self.graph.command(action, session))

@@ -25,17 +25,17 @@ pub unsafe extern "C" fn acacia_entity_get_transform_2d(
                 // Read-through overlay: during deferred dispatch, return this
                 // script's own pending writes merged field-wise over the live
                 // component so it observes its own writes.
-                if crate::script_commands::is_deferred() {
-                    if let Some(pending) = crate::script_commands::overlay_get_2d(e) {
-                        if let Some(p) = pending.position {
-                            lt.position = p;
-                        }
-                        if let Some(r) = pending.rotation {
-                            lt.rotation = r;
-                        }
-                        if let Some(s) = pending.scale {
-                            lt.scale = s;
-                        }
+                if crate::script_commands::is_deferred()
+                    && let Some(pending) = crate::script_commands::overlay_get_2d(e)
+                {
+                    if let Some(p) = pending.position {
+                        lt.position = p;
+                    }
+                    if let Some(r) = pending.rotation {
+                        lt.rotation = r;
+                    }
+                    if let Some(s) = pending.scale {
+                        lt.scale = s;
                     }
                 }
                 unsafe { *out = ffi_transform_2d(lt) };
@@ -179,12 +179,11 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d(
                 let mut position = lt.position;
                 // Read-through overlay: return this script's own pending
                 // position write during deferred dispatch.
-                if crate::script_commands::is_deferred() {
-                    if let Some(pending) = crate::script_commands::overlay_get_2d(e) {
-                        if let Some(p) = pending.position {
-                            position = p;
-                        }
-                    }
+                if crate::script_commands::is_deferred()
+                    && let Some(pending) = crate::script_commands::overlay_get_2d(e)
+                    && let Some(p) = pending.position
+                {
+                    position = p;
                 }
                 unsafe { *out = ffi_vec2(position) };
                 StatusCode::Ok
@@ -382,12 +381,11 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d(
                 let mut rotation = lt.rotation;
                 // Read-through overlay: return this script's own pending
                 // rotation write during deferred dispatch.
-                if crate::script_commands::is_deferred() {
-                    if let Some(pending) = crate::script_commands::overlay_get_2d(e) {
-                        if let Some(r) = pending.rotation {
-                            rotation = r;
-                        }
-                    }
+                if crate::script_commands::is_deferred()
+                    && let Some(pending) = crate::script_commands::overlay_get_2d(e)
+                    && let Some(r) = pending.rotation
+                {
+                    rotation = r;
                 }
                 unsafe { *out = rotation };
                 StatusCode::Ok

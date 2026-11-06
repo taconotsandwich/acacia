@@ -113,10 +113,10 @@ impl Archetypes {
         }
 
         for (&type_id, column) in &mut source_table.columns {
-            if !target_table.columns.contains_key(&type_id) {
-                if let Some(value) = column.get_mut().swap_remove_staged(source_row) {
-                    removed.push(value);
-                }
+            if !target_table.columns.contains_key(&type_id)
+                && let Some(value) = column.get_mut().swap_remove_staged(source_row)
+            {
+                removed.push(value);
             }
         }
 

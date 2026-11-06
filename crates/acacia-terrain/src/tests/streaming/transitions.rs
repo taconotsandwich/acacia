@@ -455,12 +455,11 @@ fn state_machine_obeys_spec_transitions_under_random_camera_walks() {
                 .get_component::<TerrainTile>(*child)
                 .map(|tile| tile.clone())
                 .unwrap();
-            if tile.state == TileState::Loading {
-                if let Some(handle) = &tile.tile_data {
-                    if tick % 3 == 0 {
-                        handle.set_loaded(stub_tile_data(tile.coord));
-                    }
-                }
+            if tile.state == TileState::Loading
+                && let Some(handle) = &tile.tile_data
+                && tick % 3 == 0
+            {
+                handle.set_loaded(stub_tile_data(tile.coord));
             }
         }
 

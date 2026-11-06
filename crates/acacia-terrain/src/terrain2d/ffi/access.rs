@@ -18,10 +18,10 @@ pub(super) fn read(entity: FfiEntity) -> Result<Terrain2D, StatusCode> {
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        if is_deferred() {
-            if let Some(terrain) = overlay_get_value::<Terrain2D>(entity, OVERLAY) {
-                return Ok(terrain);
-            }
+        if is_deferred()
+            && let Some(terrain) = overlay_get_value::<Terrain2D>(entity, OVERLAY)
+        {
+            return Ok(terrain);
         }
         world
             .get_component::<Terrain2D>(entity)

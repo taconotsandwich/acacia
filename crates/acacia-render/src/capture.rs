@@ -33,11 +33,11 @@ pub(crate) fn finish_capture(
     let scene = kept.iter().position(|(name, _)| name == &source.name);
     let result = if let Some(index) = scene {
         let result = copy_scene(world, kept[index].1, target, viewport);
-        if source.release {
-            if let Some(pool) = world.get_resource_mut::<TexturePool>() {
-                let (_, texture) = kept.remove(index);
-                pool.release(texture);
-            }
+        if source.release
+            && let Some(pool) = world.get_resource_mut::<TexturePool>()
+        {
+            let (_, texture) = kept.remove(index);
+            pool.release(texture);
         }
         result
     } else if world.get_resource::<GpuDevice>().is_some() {

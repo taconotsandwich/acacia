@@ -28,11 +28,11 @@ pub fn command(action: UiActionId, session: &SessionHandle) -> Option<Result<(),
         return None;
     }
     let snapshot = session.read().snapshot;
-    if let [node] = snapshot.selected_node_ids.as_slice() {
-        if !snapshot.play_session_state.is_active() {
-            let node = node.clone();
-            session.with_session(move |session| session.begin_node_rename(&node))?;
-        }
+    if let [node] = snapshot.selected_node_ids.as_slice()
+        && !snapshot.play_session_state.is_active()
+    {
+        let node = node.clone();
+        session.with_session(move |session| session.begin_node_rename(&node))?;
     }
     Some(Ok(()))
 }

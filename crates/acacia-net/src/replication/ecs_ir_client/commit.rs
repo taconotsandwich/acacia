@@ -70,13 +70,8 @@ pub(super) fn commit_batch(world: &mut World, peer: ConnectionId, plan: BatchPla
             if !world.despawn(despawn.entity) {
                 panic!("despawn target died during teardown");
             }
-        } else {
-            match despawn.cleanup.take() {
-                Some(cleanup) => {
-                    commit_entity_plan(world, cleanup, &no_spawned_entities);
-                }
-                _ => {}
-            }
+        } else if let Some(cleanup) = despawn.cleanup.take() {
+            commit_entity_plan(world, cleanup, &no_spawned_entities);
         }
         if !despawn.physical_removed {
             super::owner::restore_owner(world, peer, despawn.entity);

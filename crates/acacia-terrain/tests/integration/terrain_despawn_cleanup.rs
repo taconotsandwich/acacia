@@ -105,10 +105,10 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         else {
             continue;
         };
-        if tile.state == TileState::Loading {
-            if let Some(handle) = &tile.tile_data {
-                handle.set_loaded(flat_tile(65, tile.coord));
-            }
+        if tile.state == TileState::Loading
+            && let Some(handle) = &tile.tile_data
+        {
+            handle.set_loaded(flat_tile(65, tile.coord));
         }
     }
 }

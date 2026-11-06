@@ -304,21 +304,21 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
     // A promoted property costs nothing while it moves: the compositor scales
     // the layer the node already painted. It costs a repaint once, at the end,
     // to bake the value the compositor was carrying back into that paint.
-    if row.damage().contains(UiDamage::COMPOSITE) {
-        if let AnimatableValue::Float(multiplier) = value {
-            return match running {
-                true => Sample {
-                    damage: UiDamage::NONE,
-                    composited: Composited::Multiply(multiplier),
-                    running,
-                },
-                false => Sample {
-                    damage: row.damage(),
-                    composited: Composited::Done,
-                    running,
-                },
-            };
-        }
+    if row.damage().contains(UiDamage::COMPOSITE)
+        && let AnimatableValue::Float(multiplier) = value
+    {
+        return match running {
+            true => Sample {
+                damage: UiDamage::NONE,
+                composited: Composited::Multiply(multiplier),
+                running,
+            },
+            false => Sample {
+                damage: row.damage(),
+                composited: Composited::Done,
+                running,
+            },
+        };
     }
 
     // Anything else costs exactly what its own row declares; a layout rebuild

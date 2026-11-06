@@ -104,13 +104,13 @@ pub fn initialize_dock(
     let project = (!session.project_path().is_empty())
         .then(|| std::path::PathBuf::from(session.project_path()));
     dock.set_panel_availability(initial_panel_availability(project.as_deref()));
-    if let Some(project) = project {
-        if let Err(error) = dock.bind_project(project) {
-            session.push_console_entry(ConsoleEntry::error(
-                format!("Rejected dock layout: {error}"),
-                "editor",
-            ));
-        }
+    if let Some(project) = project
+        && let Err(error) = dock.bind_project(project)
+    {
+        session.push_console_entry(ConsoleEntry::error(
+            format!("Rejected dock layout: {error}"),
+            "editor",
+        ));
     }
 }
 

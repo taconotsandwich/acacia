@@ -150,33 +150,30 @@ impl Evaluation<'_, '_, '_, '_> {
                 let next_cursor = cursor + ctx.delta_time;
                 let sample_time = clip.wrap_time(next_cursor);
                 clip.sample(sample_time, ctx.skeleton, arena.slot_mut(*out));
-                if let Some(runtime) = runtime.as_deref_mut() {
-                    if switched_pose
+                if let Some(runtime) = runtime.as_deref_mut()
+                    && (switched_pose
                         || runtime
                             .motion_match_inertializers
-                            .contains_key(state_offset)
-                    {
-                        let entry = runtime
-                            .motion_match_inertializers
-                            .entry(*state_offset)
-                            .or_insert_with(|| {
-                                InertializeRuntimeState::new(ctx.skeleton.bone_count)
-                            });
-                        entry.ensure_bone_count(ctx.skeleton.bone_count);
-                        if switched_pose && config.inertialize_duration > 0.0 {
-                            entry.inertialization.onset(
-                                &reference_pose,
-                                arena.slot(*out),
-                                config.inertialize_duration,
-                                ctx.delta_time,
-                            );
-                            entry.previous_target = Some(arena.slot(*out).clone());
-                        }
-                        entry.inertialization.apply(arena.slot_mut(*out));
-                        entry.inertialization.tick(ctx.delta_time);
-                        if !entry.inertialization.is_active() && !switched_pose {
-                            runtime.motion_match_inertializers.remove(state_offset);
-                        }
+                            .contains_key(state_offset))
+                {
+                    let entry = runtime
+                        .motion_match_inertializers
+                        .entry(*state_offset)
+                        .or_insert_with(|| InertializeRuntimeState::new(ctx.skeleton.bone_count));
+                    entry.ensure_bone_count(ctx.skeleton.bone_count);
+                    if switched_pose && config.inertialize_duration > 0.0 {
+                        entry.inertialization.onset(
+                            &reference_pose,
+                            arena.slot(*out),
+                            config.inertialize_duration,
+                            ctx.delta_time,
+                        );
+                        entry.previous_target = Some(arena.slot(*out).clone());
+                    }
+                    entry.inertialization.apply(arena.slot_mut(*out));
+                    entry.inertialization.tick(ctx.delta_time);
+                    if !entry.inertialization.is_active() && !switched_pose {
+                        runtime.motion_match_inertializers.remove(state_offset);
                     }
                 }
                 write_u16(state, clip_offset, selected_clip_index);

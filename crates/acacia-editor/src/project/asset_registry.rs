@@ -448,14 +448,12 @@ pub fn delete_project_asset(
         .remove_source_or_subasset(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
-    if removed_entry.path() == source_path_from_registry_path(removed_entry.path()) {
-        if let Ok((_, asset_file)) =
+    if removed_entry.path() == source_path_from_registry_path(removed_entry.path())
+        && let Ok((_, asset_file)) =
             existing_project_relative_file(&project_dir, removed_entry.path())
-        {
-            if asset_file.is_file() {
-                std::fs::remove_file(asset_file)?;
-            }
-        }
+        && asset_file.is_file()
+    {
+        std::fs::remove_file(asset_file)?;
     }
 
     let store = commit_project_asset_write(service, write)?;
@@ -483,18 +481,16 @@ pub fn delete_project_asset_journaled(
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
     let mut moves = Vec::new();
-    if removed_entry.path() == source_path_from_registry_path(removed_entry.path()) {
-        if let Ok((_, asset_file)) =
+    if removed_entry.path() == source_path_from_registry_path(removed_entry.path())
+        && let Ok((_, asset_file)) =
             existing_project_relative_file(&project_dir, removed_entry.path())
-        {
-            if asset_file.is_file() {
-                let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);
-                moves.push(AssetFileMove {
-                    from: asset_file,
-                    to: trash_file,
-                });
-            }
-        }
+        && asset_file.is_file()
+    {
+        let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);
+        moves.push(AssetFileMove {
+            from: asset_file,
+            to: trash_file,
+        });
     }
     apply_asset_file_moves(moves.clone())?;
 

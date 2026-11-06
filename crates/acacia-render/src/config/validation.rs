@@ -138,10 +138,10 @@ fn require_feature_before(
         .iter()
         .position(|feature| feature.enabled && feature.id == after);
 
-    if let (Some(before_index), Some(after_index)) = (before_index, after_index) {
-        if before_index > after_index {
-            return Err(format!("{before} must be enabled before {after}"));
-        }
+    if let (Some(before_index), Some(after_index)) = (before_index, after_index)
+        && before_index > after_index
+    {
+        return Err(format!("{before} must be enabled before {after}"));
     }
     Ok(())
 }

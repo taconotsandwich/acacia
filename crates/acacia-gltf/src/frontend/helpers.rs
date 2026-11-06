@@ -315,15 +315,14 @@ fn mode_name(mode: Mode) -> &'static str {
 }
 
 fn morph_target_names(mesh: &gltf::Mesh) -> Vec<String> {
-    if let Some(extras) = mesh.extras().as_ref() {
-        if let Ok(value) = serde_json::from_str::<Value>(extras.get()) {
-            if let Some(names) = value.get("targetNames").and_then(|v| v.as_array()) {
-                return names
-                    .iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect();
-            }
-        }
+    if let Some(extras) = mesh.extras().as_ref()
+        && let Ok(value) = serde_json::from_str::<Value>(extras.get())
+        && let Some(names) = value.get("targetNames").and_then(|v| v.as_array())
+    {
+        return names
+            .iter()
+            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+            .collect();
     }
     Vec::new()
 }

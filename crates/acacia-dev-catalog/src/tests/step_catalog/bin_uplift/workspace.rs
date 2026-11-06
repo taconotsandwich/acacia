@@ -323,10 +323,10 @@ impl Workspace {
         // another package can add incoming dependency feature unification.
         for compiled in &crates {
             for dependency in compiled.deps.values().map(|index| &crates[*index]) {
-                if dependency.package != compiled.package {
-                    if let Some(member) = members.get_mut(&dependency.package) {
-                        member.feature_absence = false;
-                    }
+                if dependency.package != compiled.package
+                    && let Some(member) = members.get_mut(&dependency.package)
+                {
+                    member.feature_absence = false;
                 }
             }
         }

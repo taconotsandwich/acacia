@@ -381,17 +381,16 @@ fn source(world: &World, textures: &TextureStore) -> Option<Source> {
     let authored = world
         .get_resource::<AuthoredSkyCubemap>()
         .is_some_and(|authored| authored.0.is_some());
-    if !authored {
-        if let Some((tables, view, generation)) = world
+    if !authored
+        && let Some((tables, view, generation)) = world
             .get_resource::<AtmosphereLuts>()
             .and_then(|luts| luts.capture(world))
-        {
-            return Some(Source::Atmosphere {
-                tables,
-                view,
-                generation,
-            });
-        }
+    {
+        return Some(Source::Atmosphere {
+            tables,
+            view,
+            generation,
+        });
     }
     let skybox = world.get_resource::<Skybox>()?;
     if !skybox.enabled
@@ -455,11 +454,10 @@ pub(crate) fn cloud_sky_key(world: &World) -> Option<SkyKey> {
     if !capture.active || capture.count.load(Ordering::Acquire) == 0 {
         return None;
     }
-    let key = capture
+    capture
         .captured
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
-        .map(|key| key.sky);
-    key
+        .map(|key| key.sky)
 }

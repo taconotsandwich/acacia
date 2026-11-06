@@ -150,9 +150,8 @@ pub(crate) fn prepare_static_instance_layout(
 ) {
     if let (Some(gpu), Some(mut buffers), Some(pipeline), Some(mut batches)) =
         (gpu, buffers, pipeline, batches)
+        && !batches.is_empty()
     {
-        if !batches.is_empty() {
-            batches.initialize_gpu(&gpu, &mut buffers, pipeline.model_bg_layout);
-        }
+        batches.initialize_gpu(&gpu, &mut buffers, pipeline.model_bg_layout);
     }
 }

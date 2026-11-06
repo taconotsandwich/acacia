@@ -272,12 +272,11 @@ pub fn apply_core_commands(
             }
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
             CoreCommand::SetPosition { entity, position } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
+                if world.is_alive(entity)
+                    && let Some(lt) =
                         world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    {
-                        lt.position = glam::Vec3::new(position[0], position[1], position[2]);
-                    }
+                {
+                    lt.position = glam::Vec3::new(position[0], position[1], position[2]);
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
@@ -306,22 +305,20 @@ pub fn apply_core_commands(
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetPosition2D { entity, position } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
+                if world.is_alive(entity)
+                    && let Some(lt) =
                         world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
-                        lt.position = Vec2::new(position[0], position[1]);
-                    }
+                {
+                    lt.position = Vec2::new(position[0], position[1]);
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetRotation2D { entity, rotation } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
+                if world.is_alive(entity)
+                    && let Some(lt) =
                         world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
-                        lt.rotation = rotation;
-                    }
+                {
+                    lt.rotation = rotation;
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]

@@ -87,13 +87,13 @@ impl AssetProvider for SceneProvider {
         group: &GroupDescriptor,
         entry: &CatalogEntry,
     ) -> Result<Vec<u8>, acacia_loader::AssetError> {
-        if entry.asset_id == self.child {
-            if let Some(gate) = &self.gate {
-                gate.started.store(true, Ordering::SeqCst);
-                let mut released = gate.released.lock().unwrap();
-                while !*released {
-                    released = gate.changed.wait(released).unwrap();
-                }
+        if entry.asset_id == self.child
+            && let Some(gate) = &self.gate
+        {
+            gate.started.store(true, Ordering::SeqCst);
+            let mut released = gate.released.lock().unwrap();
+            while !*released {
+                released = gate.changed.wait(released).unwrap();
             }
         }
         self.data.fetch(group, entry)

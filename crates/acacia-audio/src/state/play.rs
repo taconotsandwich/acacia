@@ -317,10 +317,10 @@ impl AudioState {
 
     pub fn resume(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::ResumeVoice { voice_id })?;
-        if let Some(voice) = self.find_voice_mut(voice_id) {
-            if voice.state == VoiceState::Paused {
-                voice.state = VoiceState::Playing;
-            }
+        if let Some(voice) = self.find_voice_mut(voice_id)
+            && voice.state == VoiceState::Paused
+        {
+            voice.state = VoiceState::Playing;
         }
         Ok(())
     }

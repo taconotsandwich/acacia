@@ -59,12 +59,11 @@ impl AudioEvents {
             return Err(invalid("event capacity exhausted"));
         }
         for parameter in &definition.parameters {
-            if parameter.flags.contains(ParameterFlags::GLOBAL) {
-                if let Some(global) = self.globals.get(&parameter.name) {
-                    if global.definition != *parameter {
-                        return Err(invalid("conflicting global parameter definitions"));
-                    }
-                }
+            if parameter.flags.contains(ParameterFlags::GLOBAL)
+                && let Some(global) = self.globals.get(&parameter.name)
+                && global.definition != *parameter
+            {
+                return Err(invalid("conflicting global parameter definitions"));
             }
         }
         let id = AudioEventId(self.next_id);

@@ -125,28 +125,28 @@ impl MixerEngine {
             }
             AudioCommand::PauseVoice { voice_id } => {
                 let sample = self.clock.current_samples();
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    if voice.state != VoiceState::Stopping {
-                        voice.state = VoiceState::Paused;
-                        voice.report(PlaybackState::Paused, sample);
-                    }
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && voice.state != VoiceState::Stopping
+                {
+                    voice.state = VoiceState::Paused;
+                    voice.report(PlaybackState::Paused, sample);
                 }
             }
             AudioCommand::ResumeVoice { voice_id } => {
                 let sample = self.clock.current_samples();
                 let scheduled = self.scheduled_voices.get_mut(&voice_id).is_some();
-                if let Some(voice) = self.voice_mut(&voice_id) {
-                    if voice.state == VoiceState::Paused {
-                        voice.state = VoiceState::Playing;
-                        voice.report(
-                            if scheduled {
-                                PlaybackState::Scheduled
-                            } else {
-                                PlaybackState::Playing
-                            },
-                            sample,
-                        );
-                    }
+                if let Some(voice) = self.voice_mut(&voice_id)
+                    && voice.state == VoiceState::Paused
+                {
+                    voice.state = VoiceState::Playing;
+                    voice.report(
+                        if scheduled {
+                            PlaybackState::Scheduled
+                        } else {
+                            PlaybackState::Playing
+                        },
+                        sample,
+                    );
                 }
             }
             AudioCommand::SetVoiceVolume {
@@ -251,10 +251,11 @@ impl MixerEngine {
                 }
             }
             AudioCommand::SetBusSnapshot { bus, ramp } => {
-                if ramp.from_db.is_finite() && ramp.to_db.is_finite() {
-                    if let Some(bus) = self.find_bus_mut(bus) {
-                        bus.snapshot = ramp;
-                    }
+                if ramp.from_db.is_finite()
+                    && ramp.to_db.is_finite()
+                    && let Some(bus) = self.find_bus_mut(bus)
+                {
+                    bus.snapshot = ramp;
                 }
             }
             AudioCommand::SetBusEffect {
@@ -377,15 +378,12 @@ impl MixerEngine {
             clip_channels,
             ..
         } = command
+            && let Some(region) = &start.loop_region
+            && (*clip_channels == 0
+                || region.start >= region.end
+                || region.end > (clip_data.len() / usize::from(*clip_channels)) as u64)
         {
-            if let Some(region) = &start.loop_region {
-                if *clip_channels == 0
-                    || region.start >= region.end
-                    || region.end > (clip_data.len() / usize::from(*clip_channels)) as u64
-                {
-                    return true;
-                }
-            }
+            return true;
         }
         if let AudioCommand::PlayStream {
             stream,

@@ -169,13 +169,12 @@ impl Sliders {
             return Some(Ok(()));
         };
         let result = commit_value(active.target.clone(), format!("{value:.6}"), session);
-        if result.is_ok() {
-            if let Some(graph) = session.read().snapshot.graph_editor.as_ref() {
-                if graph.asset_id == active.target.asset {
-                    active.target.revision = graph.revision;
-                    active.bound = value;
-                }
-            }
+        if result.is_ok()
+            && let Some(graph) = session.read().snapshot.graph_editor.as_ref()
+            && graph.asset_id == active.target.asset
+        {
+            active.target.revision = graph.revision;
+            active.bound = value;
         }
         Some(result)
     }

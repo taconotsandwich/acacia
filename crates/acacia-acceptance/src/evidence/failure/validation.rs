@@ -62,10 +62,9 @@ pub(super) fn validate_observation_set_error(
             if let AuthorityBindingError::ArtifactDigestMismatch {
                 expected, actual, ..
             } = source
+                && expected == actual
             {
-                if expected == actual {
-                    return Err(ScenarioFailureConstructionError::ContradictoryObservationSetError);
-                }
+                return Err(ScenarioFailureConstructionError::ContradictoryObservationSetError);
             }
         }
         ObservationSetError::RelationalContractMissing {

@@ -67,10 +67,9 @@ pub fn animation_evaluate(
                     animator.graph_instance.graph.state(),
                     HandleState::Missing | HandleState::Failed
                 )
+                && let Some(weights) = morph_weights
             {
-                if let Some(weights) = morph_weights {
-                    weights.weights.clear();
-                }
+                weights.weights.clear();
             }
             clear_root_motion(&mut root_motion);
             continue;
@@ -196,10 +195,10 @@ pub fn collect_animation_controller_outputs(
             }),
     );
     for &(controller, import_scale) in &controller_import_scales {
-        if let Some(snapshot) = cache.controllers.get_mut(&controller) {
-            if snapshot.import_scale.to_bits() != import_scale.to_bits() {
-                snapshot.import_scale = import_scale;
-            }
+        if let Some(snapshot) = cache.controllers.get_mut(&controller)
+            && snapshot.import_scale.to_bits() != import_scale.to_bits()
+        {
+            snapshot.import_scale = import_scale;
         }
     }
     cache.controller_import_scales = controller_import_scales;

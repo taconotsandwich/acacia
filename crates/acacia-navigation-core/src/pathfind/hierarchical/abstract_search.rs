@@ -82,10 +82,10 @@ pub(super) fn find_portal_sequence(
     });
 
     while let Some(current) = open.pop() {
-        if let Some(&best_g) = g_score.get(&current.node) {
-            if current.g > best_g {
-                continue;
-            }
+        if let Some(&best_g) = g_score.get(&current.node)
+            && current.g > best_g
+        {
+            continue;
         }
         if current.node == AbstractNode::Goal {
             return Some(reconstruct(&came_from, current.node));

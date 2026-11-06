@@ -6,15 +6,15 @@ macro_rules! route_group {
             $constant:ident => $variant:ident {
                 api: $api:literal,
                 kind: $kind:ident,
-                binding: $binding:expr_2021,
+                binding: $binding:expr,
                 description: $description:literal,
                 arguments: [
                     $(($argument:literal, $ty:literal, $required:literal, $argument_description:literal)),* $(,)?
                 ],
                 result: $result:literal,
-                requirements: [$($requirement:expr_2021),* $(,)?],
-                refresh: [$($refresh:expr_2021),* $(,)?],
-                notes: [$($note:expr_2021),* $(,)?],
+                requirements: [$($requirement:expr),* $(,)?],
+                refresh: [$($refresh:expr),* $(,)?],
+                notes: [$($note:expr),* $(,)?],
             }
         )*
     ) => {

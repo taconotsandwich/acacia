@@ -104,10 +104,10 @@ pub(super) fn nearest_tilemap3d_hit(
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        if let Some(hit) = tilemap.raycast(origin, dir, f32::INFINITY, &transform) {
-            if nearest.is_none_or(|(best, _)| hit.distance < best) {
-                nearest = Some((hit.distance, entity));
-            }
+        if let Some(hit) = tilemap.raycast(origin, dir, f32::INFINITY, &transform)
+            && nearest.is_none_or(|(best, _)| hit.distance < best)
+        {
+            nearest = Some((hit.distance, entity));
         }
     });
     nearest

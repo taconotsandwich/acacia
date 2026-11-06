@@ -349,14 +349,14 @@ fn read_sprite_atlas_file(source: &Path) -> Result<SpriteAtlasFile, AssetRegistr
             source.display()
         ))
     })?;
-    if let Some(pixels_per_unit) = file.atlas.pixels_per_unit {
-        if !pixels_per_unit.is_finite() || pixels_per_unit <= 0.0 {
-            return Err(AssetRegistryError::Import(format!(
-                "failed to parse sprite atlas '{}': \
+    if let Some(pixels_per_unit) = file.atlas.pixels_per_unit
+        && (!pixels_per_unit.is_finite() || pixels_per_unit <= 0.0)
+    {
+        return Err(AssetRegistryError::Import(format!(
+            "failed to parse sprite atlas '{}': \
                  atlas.pixels_per_unit must be finite and greater than zero",
-                source.display()
-            )));
-        }
+            source.display()
+        )));
     }
     Ok(file)
 }

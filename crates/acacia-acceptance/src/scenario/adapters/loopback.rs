@@ -29,10 +29,10 @@ struct LoopbackState {
 impl LoopbackState {
     fn close(&mut self) -> Result<(), String> {
         let mut failures = Vec::new();
-        if let Some(mut replication) = self.replication.take() {
-            if let Err(error) = replication.shutdown(&mut self.close_trace) {
-                failures.push(error);
-            }
+        if let Some(mut replication) = self.replication.take()
+            && let Err(error) = replication.shutdown(&mut self.close_trace)
+        {
+            failures.push(error);
         }
         let fabric = self
             .fabric

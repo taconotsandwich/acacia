@@ -97,10 +97,10 @@ fn before(steps: &[CatalogStep]) -> BTreeMap<&str, BTreeSet<&str>> {
                 .map(String::as_str)
                 .collect::<Vec<_>>();
             while let Some(id) = queue.pop() {
-                if seen.insert(id) {
-                    if let Some(dependency) = by_id.get(id) {
-                        queue.extend(dependency.dependencies.iter().map(String::as_str));
-                    }
+                if seen.insert(id)
+                    && let Some(dependency) = by_id.get(id)
+                {
+                    queue.extend(dependency.dependencies.iter().map(String::as_str));
                 }
             }
             (step.id.as_str(), seen)

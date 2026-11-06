@@ -88,10 +88,10 @@ impl<T> PostPipelineCell<T> {
     /// the guard before recording GPU commands.
     pub fn get_or_build(&self, key: PostPipelineKey, build: impl FnOnce() -> T) -> Arc<T> {
         let mut slot = self.slot.lock().expect("post pipeline cache poisoned");
-        if let Some((cached_key, bundle)) = slot.as_ref() {
-            if *cached_key == key {
-                return Arc::clone(bundle);
-            }
+        if let Some((cached_key, bundle)) = slot.as_ref()
+            && *cached_key == key
+        {
+            return Arc::clone(bundle);
         }
         BUILD_COUNT.fetch_add(1, Ordering::Relaxed);
         let bundle = Arc::new(build());
@@ -105,10 +105,10 @@ impl<T> PostPipelineCell<T> {
         build: impl FnOnce() -> Result<T, E>,
     ) -> Result<Arc<T>, E> {
         let mut slot = self.slot.lock().expect("post pipeline cache poisoned");
-        if let Some((cached_key, bundle)) = slot.as_ref() {
-            if *cached_key == key {
-                return Ok(Arc::clone(bundle));
-            }
+        if let Some((cached_key, bundle)) = slot.as_ref()
+            && *cached_key == key
+        {
+            return Ok(Arc::clone(bundle));
         }
         let bundle = Arc::new(build()?);
         BUILD_COUNT.fetch_add(1, Ordering::Relaxed);

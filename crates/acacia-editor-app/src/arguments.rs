@@ -28,13 +28,11 @@ impl EditorArguments {
                 positional = true;
                 continue;
             }
-            if !positional {
-                if let Some(socket) = control_socket(&arg)? {
-                    if parsed.serve.replace(socket).is_some() {
-                        return Err("--serve may only be specified once".into());
-                    }
-                    continue;
+            if !positional && let Some(socket) = control_socket(&arg)? {
+                if parsed.serve.replace(socket).is_some() {
+                    return Err("--serve may only be specified once".into());
                 }
+                continue;
             }
             if !positional && arg.to_string_lossy().starts_with('-') {
                 return Err(format!(

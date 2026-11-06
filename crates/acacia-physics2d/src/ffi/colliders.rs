@@ -208,11 +208,11 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_2d_kind(e) {
-            if kind == COLLIDER_2D_TYPE_CIRCLE {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CIRCLE_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_2D_TYPE_CIRCLE
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CIRCLE_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Circle");
             return StatusCode::ComponentNotFound;
@@ -317,11 +317,11 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_2d_kind(e) {
-            if kind == COLLIDER_2D_TYPE_BOX {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_BOX_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_2D_TYPE_BOX
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_BOX_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Box");
             return StatusCode::ComponentNotFound;

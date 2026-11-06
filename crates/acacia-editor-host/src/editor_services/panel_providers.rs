@@ -106,10 +106,10 @@ impl EditorServices {
         let previous_owner = previous.map(owner).transpose()?;
         let wanted_owner = wanted.map(owner).transpose()?;
         let mut failures = vec![];
-        if previous_owner != wanted_owner {
-            if let Some(provider) = previous_owner {
-                failures.extend(self.settings_show(provider, None).err());
-            }
+        if previous_owner != wanted_owner
+            && let Some(provider) = previous_owner
+        {
+            failures.extend(self.settings_show(provider, None).err());
         }
         if let Some(provider) = wanted_owner {
             failures.extend(self.settings_show(provider, wanted).err());

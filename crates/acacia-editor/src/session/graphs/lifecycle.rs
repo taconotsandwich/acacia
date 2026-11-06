@@ -238,13 +238,13 @@ impl EditorSession {
         let Some(session) = self.graph.session.as_ref() else {
             let selected = self.workspace.state.snapshot().selected_asset_id;
             let selected_id = selected.parse().ok();
-            if selected_id.is_some_and(|id| replay.affected_asset_ids.contains(&id)) {
-                if let Err(error) = self.sync_graph_for_selected_asset(&selected) {
-                    self.workspace.state.report_warn(
-                        format!("Graph session could not reopen after history replay: {error}"),
-                        "graph",
-                    );
-                }
+            if selected_id.is_some_and(|id| replay.affected_asset_ids.contains(&id))
+                && let Err(error) = self.sync_graph_for_selected_asset(&selected)
+            {
+                self.workspace.state.report_warn(
+                    format!("Graph session could not reopen after history replay: {error}"),
+                    "graph",
+                );
             }
             return;
         };

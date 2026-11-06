@@ -106,12 +106,12 @@ impl EditorServices {
             tool.captured = None;
             tool.active.take()
         };
-        if let Some(previous) = previous {
-            if let Err(error) = self.invoke_tool_activation(&previous, false) {
-                self.report_tool_error(format!(
-                    "Editor tool '{previous}' failed while it was deactivated: {error}"
-                ));
-            }
+        if let Some(previous) = previous
+            && let Err(error) = self.invoke_tool_activation(&previous, false)
+        {
+            self.report_tool_error(format!(
+                "Editor tool '{previous}' failed while it was deactivated: {error}"
+            ));
         }
         self.finish_tool_operation_scope("the declared tool deactivated");
         self.set_tool_shapes(Vec::new());

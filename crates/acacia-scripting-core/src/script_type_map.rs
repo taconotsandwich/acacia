@@ -410,12 +410,12 @@ impl ScriptTypeMap {
             }
             return;
         }
-        if let Some(info) = self.type_map.get_mut(&script_type_id) {
-            if info.execution_order != order {
-                info.execution_order = order;
-                self.bump_dispatch_revision();
-                self.advance_active_revision();
-            }
+        if let Some(info) = self.type_map.get_mut(&script_type_id)
+            && info.execution_order != order
+        {
+            info.execution_order = order;
+            self.bump_dispatch_revision();
+            self.advance_active_revision();
         }
     }
 

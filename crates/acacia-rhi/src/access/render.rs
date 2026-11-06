@@ -245,19 +245,17 @@ impl RenderAccessState {
                 )?;
             }
         }
-        if indexed {
-            if let Some(slice) = self.index_buffer {
-                plan.push_buffer(
-                    position,
-                    slice.buffer,
-                    BufferRange {
-                        offset: slice.offset,
-                        size: slice.size,
-                    },
-                    BufferUse::IndexRead,
-                    catalog,
-                )?;
-            }
+        if indexed && let Some(slice) = self.index_buffer {
+            plan.push_buffer(
+                position,
+                slice.buffer,
+                BufferRange {
+                    offset: slice.offset,
+                    size: slice.size,
+                },
+                BufferUse::IndexRead,
+                catalog,
+            )?;
         }
         Ok(())
     }

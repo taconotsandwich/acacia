@@ -262,10 +262,10 @@ impl Resource for CompiledEffectCache {}
 impl CompiledEffectCache {
     /// The compiled form of `effect`, the asset `id`.
     pub(crate) fn get(&mut self, id: AssetId, effect: &Arc<ParticleEffect>) -> Arc<CompiledEffect> {
-        if let Some(entry) = self.entries.get(&id) {
-            if std::ptr::eq(entry.source.as_ptr(), Arc::as_ptr(effect)) {
-                return Arc::clone(&entry.compiled);
-            }
+        if let Some(entry) = self.entries.get(&id)
+            && std::ptr::eq(entry.source.as_ptr(), Arc::as_ptr(effect))
+        {
+            return Arc::clone(&entry.compiled);
         }
         let compiled = Arc::new(CompiledEffect::compile(effect));
         for diagnostic in compiled.report.errors() {

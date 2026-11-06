@@ -51,10 +51,10 @@ pub fn sync_terrain2d_collider_system(world: &mut World) {
         let replacement = match current {
             Collider2D::Polygon { .. } => Collider2D::polygon(points),
             Collider2D::Edge { .. } => {
-                if !terrain.is_open_ended {
-                    if let Some(&first) = points.first() {
-                        points.push(first);
-                    }
+                if !terrain.is_open_ended
+                    && let Some(&first) = points.first()
+                {
+                    points.push(first);
                 }
                 Collider2D::edge(points)
             }

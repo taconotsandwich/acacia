@@ -77,12 +77,12 @@ impl TestOptions {
             ("frame_delta_secs", Some(self.frame_delta_secs)),
             ("fixed_delta_secs", self.fixed_delta_secs),
         ] {
-            if let Some(delta) = delta {
-                if !delta.is_finite() || !(1.0e-5..=0.1).contains(&delta) {
-                    return Err(format!(
-                        "{name} must be finite and between 0.00001 and 0.1 seconds"
-                    ));
-                }
+            if let Some(delta) = delta
+                && (!delta.is_finite() || !(1.0e-5..=0.1).contains(&delta))
+            {
+                return Err(format!(
+                    "{name} must be finite and between 0.00001 and 0.1 seconds"
+                ));
             }
         }
         if self.max_frames == 0 || self.timeout_ms == 0 {

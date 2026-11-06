@@ -185,10 +185,10 @@ pub fn ui_text_shaping_system(world: &mut World) {
             {
                 continue;
             }
-            if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
-                if state.shaped_text_atlas_keys.get(&idx) == Some(shape_key) {
-                    continue;
-                }
+            if let Some(shape_key) = state.shaped_text_keys.get(&idx)
+                && state.shaped_text_atlas_keys.get(&idx) == Some(shape_key)
+            {
+                continue;
             }
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;

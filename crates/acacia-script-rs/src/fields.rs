@@ -151,7 +151,7 @@ impl<T: FieldElement> FieldValue for Vec<T> {
 /// strict reader, the matching list reader, its [`FieldKind`], and the encoder
 /// inverse (`|$this| $encode` is the `to_authored` body).
 macro_rules! field_value {
-    ($ty:ty, $reader:ident, $kind:ident, |$this:ident| $encode:expr_2021) => {
+    ($ty:ty, $reader:ident, $kind:ident, |$this:ident| $encode:expr) => {
         impl FieldValue for $ty {
             const KIND: FieldKind = FieldKind::$kind;
 

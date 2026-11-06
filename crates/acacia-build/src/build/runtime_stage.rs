@@ -177,19 +177,15 @@ fn replace_linked_dir(
     }
 
     let had_previous = destination.exists();
-    if had_previous {
-        if let Err(error) = std::fs::rename(destination, &backup) {
-            let _ = std::fs::remove_dir_all(&staging);
-            return Err(error.into());
-        }
+    if had_previous && let Err(error) = std::fs::rename(destination, &backup) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error.into());
     }
     if let Err(error) = std::fs::rename(&staging, destination) {
-        if had_previous {
-            if let Err(restore_error) = std::fs::rename(&backup, destination) {
-                return Err(CliError::Other(format!(
-                    "failed to install linked output ({error}) and restore the previous output: {restore_error}"
-                )));
-            }
+        if had_previous && let Err(restore_error) = std::fs::rename(&backup, destination) {
+            return Err(CliError::Other(format!(
+                "failed to install linked output ({error}) and restore the previous output: {restore_error}"
+            )));
         }
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error.into());

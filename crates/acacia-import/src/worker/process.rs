@@ -103,14 +103,14 @@ impl WorkerProcess {
                 source,
             }
         })?;
-        if let Some(expected) = expected {
-            if sha256 != expected.sha256 {
-                return Err(WorkerStartupError::ExecutableChanged {
-                    path: executable,
-                    expected: expected.sha256.clone(),
-                    actual: sha256,
-                });
-            }
+        if let Some(expected) = expected
+            && sha256 != expected.sha256
+        {
+            return Err(WorkerStartupError::ExecutableChanged {
+                path: executable,
+                expected: expected.sha256.clone(),
+                actual: sha256,
+            });
         }
         let identity = WorkerLaunchIdentity {
             executable: executable.clone(),
@@ -258,16 +258,17 @@ impl WorkerProcess {
                     timeout,
                 }));
             }
-            if !cancellation_sent && progress.is_cancelled() {
-                if let Some(request_id) = request_id {
-                    // The driver has finished its framed Invoke write before it
-                    // announces this id, then blocks on the worker's independent
-                    // stdout pipe. The mutex keeps this thread's Cancel frame
-                    // whole while the driver reads responses, so sharing stdin
-                    // here cannot interleave protocol bytes.
-                    cancel_protocol(&self.stdin, request_id)?;
-                    cancellation_sent = true;
-                }
+            if !cancellation_sent
+                && progress.is_cancelled()
+                && let Some(request_id) = request_id
+            {
+                // The driver has finished its framed Invoke write before it
+                // announces this id, then blocks on the worker's independent
+                // stdout pipe. The mutex keeps this thread's Cancel frame
+                // whole while the driver reads responses, so sharing stdin
+                // here cannot interleave protocol bytes.
+                cancel_protocol(&self.stdin, request_id)?;
+                cancellation_sent = true;
             }
             let remaining = remaining_until(deadline);
             let wait = remaining.min(CANCELLATION_POLL_INTERVAL);

@@ -55,12 +55,11 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
             if atlas_id == AssetId::NIL {
                 continue;
             }
-            if cache_present {
-                if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
-                    if cache.contains(atlas_id) {
-                        continue;
-                    }
-                }
+            if cache_present
+                && let Some(cache) = world.get_resource::<SpriteAtlasTextures>()
+                && cache.contains(atlas_id)
+            {
+                continue;
             }
             if pending.iter().any(|(id, _)| *id == atlas_id) {
                 continue;

@@ -299,7 +299,7 @@ pub trait AuthoredElement: Sized {
 /// Implement [`AuthoredElement`] by naming the element type and the conversion
 /// that reads one value of it.
 macro_rules! authored_element {
-    ($ty:ty, $name:literal, $read:expr_2021) => {
+    ($ty:ty, $name:literal, $read:expr) => {
         impl AuthoredElement for $ty {
             const ELEMENT_TYPE: &'static str = $name;
             const LIST_TYPE: &'static str = concat!("Vec<", $name, ">");

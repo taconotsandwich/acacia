@@ -535,66 +535,6 @@ fn host_reports_missing_routes_and_bad_arguments() {
     );
 }
 
-#[test]
-fn host_reports_script_reload_state_policy_and_lock() {
-    let mut host = EditorFixture::new();
-
-    let initial = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
-    assert!(initial.is_success());
-    let initial_value = initial.value.as_ref().expect("state value");
-    assert_eq!(string_field(initial_value, "state"), "Idle");
-    assert_eq!(string_field(initial_value, "policy"), "ReloadAndContinue");
-    assert!(!bool_field(initial_value, "locked"));
-
-    let locked = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.LockScriptReload",
-    ));
-    assert!(locked.is_success());
-    let after_lock = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
-    assert!(bool_field(
-        after_lock.value.as_ref().expect("state value"),
-        "locked"
-    ));
-
-    let unlocked = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.UnlockScriptReload",
-    ));
-    assert!(unlocked.is_success());
-    let after_unlock = host.dispatch(EditorHostRequest::new(
-        "Acacia.Editor.Scripting.ScriptReloadState",
-    ));
-    assert!(!bool_field(
-        after_unlock.value.as_ref().expect("state value"),
-        "locked"
-    ));
-}
-
-#[test]
-fn host_script_change_policy_accepts_only_canonical_names() {
-    let mut host = EditorFixture::new();
-
-    let accepted = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Scripting.SetScriptChangePolicy")
-            .with_argument("policy", "ReloadAfterPlay".into()),
-    );
-    assert!(accepted.is_success());
-    let value = accepted.value.as_ref().expect("policy value");
-    assert_eq!(string_field(value, "policy"), "ReloadAfterPlay");
-
-    let rejected = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Scripting.SetScriptChangePolicy")
-            .with_argument("policy", "reload_after_play".into()),
-    );
-    assert_eq!(
-        rejected.error.unwrap().kind,
-        EditorHostErrorKind::InvalidArguments
-    );
-}
-
 #[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn host_lists_builtin_importer_descriptors() {

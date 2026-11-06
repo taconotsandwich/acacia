@@ -61,7 +61,7 @@ macro_rules! wire_enum {
     (
         $(#[$attribute:meta])*
         pub enum $name:ident: $repr:ty {
-            $($variant:ident = $value:expr_2021),+ $(,)?
+            $($variant:ident = $value:expr),+ $(,)?
         }
         field = $field:literal
     ) => {

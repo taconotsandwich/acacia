@@ -234,10 +234,8 @@ impl ImportPipeline {
                         },
                         Err(error) => failures.push((completion.node, error)),
                     }
-                } else if !cancelled {
-                    if let Err(error) = completion.result {
-                        failures.push((completion.node, error));
-                    }
+                } else if !cancelled && let Err(error) = completion.result {
+                    failures.push((completion.node, error));
                 }
             }
         });

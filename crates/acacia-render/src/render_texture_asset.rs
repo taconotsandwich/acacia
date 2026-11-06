@@ -136,10 +136,9 @@ pub fn with_render_texture_asset<C: RenderTextureCamera>(
                 world.get_component::<TargetBinding<C>>(entity),
                 world.get_component::<C>(entity),
                 value.as_table_mut(),
-            ) {
-                if camera.target_texture() == binding.last_handle {
-                    table.insert(field.to_string(), binding.reference.encode_field());
-                }
+            ) && camera.target_texture() == binding.last_handle
+            {
+                table.insert(field.to_string(), binding.reference.encode_field());
             }
             Ok(Some(value))
         }));

@@ -87,10 +87,10 @@ impl PipelineCache {
         desc: &RenderPipelineDescriptor<'_>,
     ) -> Result<RenderPipelineHandle, GpuError> {
         let hash = hash_render_desc(desc);
-        if let Some(&handle) = self.render_index.get(&hash) {
-            if self.render.get(handle).is_ok() {
-                return Ok(handle);
-            }
+        if let Some(&handle) = self.render_index.get(&hash)
+            && self.render.get(handle).is_ok()
+        {
+            return Ok(handle);
         }
         let vertex_module = shaders.get(desc.vertex.shader)?;
         let bind_group_layouts = desc
@@ -152,10 +152,10 @@ impl PipelineCache {
         desc: &ComputePipelineDescriptor<'_>,
     ) -> Result<ComputePipelineHandle, GpuError> {
         let hash = hash_compute_desc(desc);
-        if let Some(&handle) = self.compute_index.get(&hash) {
-            if self.compute.get(handle).is_ok() {
-                return Ok(handle);
-            }
+        if let Some(&handle) = self.compute_index.get(&hash)
+            && self.compute.get(handle).is_ok()
+        {
+            return Ok(handle);
         }
         let bind_group_layouts = desc
             .layout

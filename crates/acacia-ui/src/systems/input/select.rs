@@ -37,17 +37,17 @@ pub(super) fn invoke(
         changed(state, stream.as_deref_mut(), canvas, select, modifiers);
     }
     control::set_active(state, select, Some(target));
-    if control::mode(state.view(), select) != UiSelectionMode::Multiple {
-        if let Some(popup) = control::popup(state.view(), select) {
-            manager::close(
-                state,
-                stream,
-                canvas,
-                popup,
-                acacia_ui_api::UiPopupCloseReason::Submit,
-                modifiers,
-            );
-        }
+    if control::mode(state.view(), select) != UiSelectionMode::Multiple
+        && let Some(popup) = control::popup(state.view(), select)
+    {
+        manager::close(
+            state,
+            stream,
+            canvas,
+            popup,
+            acacia_ui_api::UiPopupCloseReason::Submit,
+            modifiers,
+        );
     }
     true
 }

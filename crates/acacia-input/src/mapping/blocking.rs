@@ -25,16 +25,16 @@ pub(crate) fn context_maps(
                 blocked_controls: blocked.clone(),
             });
         }
-        if context.descriptor.blocking == InputBlocking::BoundControls {
-            if let Some(map) = maps.maps.get(name) {
-                for binding in map.bindings.values().flatten() {
-                    if binding.scheme.is_empty() || binding.scheme == scheme {
-                        blocked.extend(
-                            control_paths(&binding.source)
-                                .into_iter()
-                                .map(str::to_owned),
-                        );
-                    }
+        if context.descriptor.blocking == InputBlocking::BoundControls
+            && let Some(map) = maps.maps.get(name)
+        {
+            for binding in map.bindings.values().flatten() {
+                if binding.scheme.is_empty() || binding.scheme == scheme {
+                    blocked.extend(
+                        control_paths(&binding.source)
+                            .into_iter()
+                            .map(str::to_owned),
+                    );
                 }
             }
         }

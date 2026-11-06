@@ -405,18 +405,18 @@ fn compile_param(
         return None;
     };
     let default = element.attribute(DEFAULT_ATTRIBUTE).map(str::to_owned);
-    if let Some(default) = &default {
-        if !param_type.accepts(default) {
-            errors.push((
-                range,
-                UiCompileErrorKind::InvalidComponentArgument {
-                    name,
-                    expected: param_type.name(),
-                    value: default.clone(),
-                },
-            ));
-            return None;
-        }
+    if let Some(default) = &default
+        && !param_type.accepts(default)
+    {
+        errors.push((
+            range,
+            UiCompileErrorKind::InvalidComponentArgument {
+                name,
+                expected: param_type.name(),
+                value: default.clone(),
+            },
+        ));
+        return None;
     }
     Some(ComponentParam {
         name,

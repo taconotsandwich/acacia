@@ -42,7 +42,7 @@ use acacia_scripting_core::script_commands::{
 /// callback would ever fire - exactly the trap the derive sidesteps by emitting
 /// the probes at the monomorphized type.
 macro_rules! record {
-    ($ty:ty, $name:expr_2021) => {{
+    ($ty:ty, $name:expr) => {{
         // The glob brings both the gated `…Slot` impls (on `Probe<T>`) and the
         // unconditional `…SlotFallback` impls (on `&Probe<T>`) into scope so
         // method resolution can pick between them, plus `make_record` /

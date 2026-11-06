@@ -53,10 +53,10 @@ pub(super) fn collect_aabb<'a, T: Clone>(
     }
     let q = to_parry_aabb(&query);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
-        if let Some(slot) = tree.leaf_slot(leaf_idx) {
-            if let Some(v) = slot.value.as_ref() {
-                out.push(v);
-            }
+        if let Some(slot) = tree.leaf_slot(leaf_idx)
+            && let Some(v) = slot.value.as_ref()
+        {
+            out.push(v);
         }
     }
 }
@@ -71,10 +71,10 @@ pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
     }
     let q = to_parry_aabb(&query);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
-        if let Some(slot) = tree.leaf_slot(leaf_idx) {
-            if let Some(v) = slot.value.as_ref() {
-                out.push(v);
-            }
+        if let Some(slot) = tree.leaf_slot(leaf_idx)
+            && let Some(v) = slot.value.as_ref()
+        {
+            out.push(v);
         }
     }
     out
@@ -133,12 +133,12 @@ pub(super) fn collect_raycast<'a, T: Clone>(
             return TraversalAction::Prune;
         }
         if node.is_leaf() {
-            if let Some(leaf_idx) = node.leaf_data() {
-                if let Some(slot) = tree.leaf_slot(leaf_idx) {
-                    // Use the slot's own AABB to recompute the entry distance.
-                    if let Some(d) = ray_aabb_entry(&slot.aabb, origin, direction, max) {
-                        hits.push((d, leaf_idx));
-                    }
+            if let Some(leaf_idx) = node.leaf_data()
+                && let Some(slot) = tree.leaf_slot(leaf_idx)
+            {
+                // Use the slot's own AABB to recompute the entry distance.
+                if let Some(d) = ray_aabb_entry(&slot.aabb, origin, direction, max) {
+                    hits.push((d, leaf_idx));
                 }
             }
             return TraversalAction::Continue;

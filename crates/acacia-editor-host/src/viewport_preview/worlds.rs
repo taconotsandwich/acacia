@@ -122,13 +122,12 @@ fn ui_document_canvas_preview_settings_from_table(
     if let Some(resolution) = canvas
         .get("ReferenceResolution")
         .and_then(acacia_binary::Value::as_array)
-    {
-        if let (Some(width), Some(height)) = (
+        && let (Some(width), Some(height)) = (
             resolution.first().and_then(toml_value_as_f32),
             resolution.get(1).and_then(toml_value_as_f32),
-        ) {
-            settings.reference_resolution = [width.max(1.0), height.max(1.0)];
-        }
+        )
+    {
+        settings.reference_resolution = [width.max(1.0), height.max(1.0)];
     }
     if let Some(value) = canvas.get("MatchWidthOrHeight").and_then(toml_value_as_f32) {
         settings.match_width_or_height = value.clamp(0.0, 1.0);
@@ -139,13 +138,12 @@ fn ui_document_canvas_preview_settings_from_table(
     if let Some(world_size) = canvas
         .get("WorldSize")
         .and_then(acacia_binary::Value::as_array)
-    {
-        if let (Some(width), Some(height)) = (
+        && let (Some(width), Some(height)) = (
             world_size.first().and_then(toml_value_as_f32),
             world_size.get(1).and_then(toml_value_as_f32),
-        ) {
-            settings.world_size = [width.max(0.0001), height.max(0.0001)];
-        }
+        )
+    {
+        settings.world_size = [width.max(0.0001), height.max(0.0001)];
     }
     if let Some(value) = canvas
         .get("DepthTest")

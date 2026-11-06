@@ -54,13 +54,13 @@ pub(super) fn validate_node_graph(nodes: &[Node]) -> Result<(), EditorStateError
     for node in nodes {
         validate_node_name(&node.id, &node.name)?;
         validate_node_transform(node)?;
-        if let Some(parent_id) = &node.parent_id {
-            if !ids.contains(parent_id.as_str()) {
-                return Err(EditorStateError::MissingParent {
-                    node_id: node.id.clone(),
-                    parent_id: parent_id.clone(),
-                });
-            }
+        if let Some(parent_id) = &node.parent_id
+            && !ids.contains(parent_id.as_str())
+        {
+            return Err(EditorStateError::MissingParent {
+                node_id: node.id.clone(),
+                parent_id: parent_id.clone(),
+            });
         }
     }
 

@@ -33,10 +33,10 @@ pub(super) fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
             continue;
         };
         let id = nodes[index].id;
-        if let Some(previous) = nodes[index].parent {
-            if let Some(previous) = nodes.iter_mut().find(|node| node.id == previous) {
-                previous.children.retain(|child| *child != id);
-            }
+        if let Some(previous) = nodes[index].parent
+            && let Some(previous) = nodes.iter_mut().find(|node| node.id == previous)
+        {
+            previous.children.retain(|child| *child != id);
         }
         nodes[parent_index].children.push(id);
         nodes[index].parent = Some(parent);

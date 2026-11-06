@@ -582,25 +582,24 @@ impl RenderFeature for SsaoFeature {
                     }
 
                     // Capture current depth into prev_depth for next frame.
-                    if let Some(&depth_id) = res.resource_names.get("depth_linear") {
-                        if let Some(depth_handle) = res.allocations.texture_handle(depth_id) {
-                            if let Ok(depth_view) = res.textures.view(depth_handle) {
-                                let prev_depth_view =
-                                    prev_depth.create_view(&TextureViewDescriptor::default());
-                                if run_r32_copy(
-                                    device,
-                                    ctx.pass(),
-                                    depth_view,
-                                    &prev_depth_view,
-                                    vp_width,
-                                    vp_height,
-                                    history_copy_package,
-                                )
-                                .is_err()
-                                {
-                                    return;
-                                }
-                            }
+                    if let Some(&depth_id) = res.resource_names.get("depth_linear")
+                        && let Some(depth_handle) = res.allocations.texture_handle(depth_id)
+                        && let Ok(depth_view) = res.textures.view(depth_handle)
+                    {
+                        let prev_depth_view =
+                            prev_depth.create_view(&TextureViewDescriptor::default());
+                        if run_r32_copy(
+                            device,
+                            ctx.pass(),
+                            depth_view,
+                            &prev_depth_view,
+                            vp_width,
+                            vp_height,
+                            history_copy_package,
+                        )
+                        .is_err()
+                        {
+                            return;
                         }
                     }
 

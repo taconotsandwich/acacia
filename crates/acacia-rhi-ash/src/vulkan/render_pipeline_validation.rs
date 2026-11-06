@@ -322,14 +322,13 @@ fn validate_native_fixed_state(
             .iter()
             .flat_map(|fragment| &fragment.targets)
             .flatten();
-        if let Some(first) = active.next() {
-            if active
+        if let Some(first) = active.next()
+            && active
                 .any(|target| target.blend != first.blend || target.write_mask != first.write_mask)
-            {
-                return Err(invalid(
-                    "Vulkan independentBlend is unavailable and color target states differ",
-                ));
-            }
+        {
+            return Err(invalid(
+                "Vulkan independentBlend is unavailable and color target states differ",
+            ));
         }
     }
     if descriptor

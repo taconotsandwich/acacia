@@ -59,15 +59,15 @@ unsafe extern "C" fn mock_register(
     path_ptr: *const u8,
     path_len: i32,
 ) {
-    unsafe {
-        let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
-            .unwrap()
-            .to_string();
-        let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
-            .unwrap()
-            .to_string();
-        PLUGIN_REGISTER_LOG.lock().unwrap().push((name, path));
-    }
+    // SAFETY: the notifier passes `name_ptr` readable for `name_len` bytes for
+    // the duration of the call.
+    let name_bytes = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
+    let name = std::str::from_utf8(name_bytes).unwrap().to_string();
+    // SAFETY: the notifier passes `path_ptr` readable for `path_len` bytes for
+    // the duration of the call.
+    let path_bytes = unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) };
+    let path = std::str::from_utf8(path_bytes).unwrap().to_string();
+    PLUGIN_REGISTER_LOG.lock().unwrap().push((name, path));
 }
 
 #[test]

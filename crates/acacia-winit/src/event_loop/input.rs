@@ -588,11 +588,9 @@ pub(super) fn allocate_touch_slot<T: PartialEq + Copy>(
     if let Some(slot) = slots.iter().position(|s| *s == Some(id)) {
         return Some(slot);
     }
-    if can_allocate {
-        if let Some(slot) = slots.iter().position(|s| s.is_none()) {
-            slots[slot] = Some(id);
-            return Some(slot);
-        }
+    if can_allocate && let Some(slot) = slots.iter().position(|s| s.is_none()) {
+        slots[slot] = Some(id);
+        return Some(slot);
     }
     None
 }

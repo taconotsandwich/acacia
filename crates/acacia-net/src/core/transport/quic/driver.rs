@@ -243,11 +243,11 @@ pub(super) async fn drive_connection(
                             }
                         }
                     }
-                    if let Some(s) = bi_send.as_mut() {
-                        if let Err(e) = write_framed(s, &payload).await {
-                            tracing::warn!("bi write failed: {e}");
-                            bi_send = None;
-                        }
+                    if let Some(s) = bi_send.as_mut()
+                        && let Err(e) = write_framed(s, &payload).await
+                    {
+                        tracing::warn!("bi write failed: {e}");
+                        bi_send = None;
                     }
                 }
                 ChannelKind::ReliableUnordered => match writer_conn.open_uni().await {

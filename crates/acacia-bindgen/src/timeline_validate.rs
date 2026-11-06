@@ -163,16 +163,16 @@ fn check_known_property_types(api: &TimelineApi, out: &mut Vec<TimelineApiDiagno
             _ => None,
         };
 
-        if let Some(expected_type) = expected {
-            if expected_type != value_type {
-                out.push(TimelineApiDiagnostic::error(
+        if let Some(expected_type) = expected
+            && expected_type != value_type
+        {
+            out.push(TimelineApiDiagnostic::error(
                     format!(
                         "track '{}' targets {component}.{property} which is {expected_type}, but value_type is '{value_type}'",
                         track.name
                     ),
                     Some(i),
                 ));
-            }
         }
     }
 }

@@ -16,7 +16,7 @@ pub(super) const GPU_3D: u8 = 4;
 /// once per CPU system, so it may call any method they share; a GPU code is
 /// reported, since a GPU system's particles stay on the device.
 macro_rules! with_cpu_particle_system {
-    ($access:ident, $entity:expr_2021, $kind:expr_2021, |$system:ident| $body:expr_2021) => {{
+    ($access:ident, $entity:expr, $kind:expr, |$system:ident| $body:expr) => {{
         let entity = acacia_core::Entity::from($entity);
         let kind: u8 = $kind;
         match kind {
@@ -54,7 +54,7 @@ pub(super) use with_cpu_particle_system;
 
 /// [`with_cpu_particle_system`] for any of the four systems.
 macro_rules! with_particle_system {
-    ($access:ident, $entity:expr_2021, $kind:expr_2021, |$system:ident| $body:expr_2021) => {{
+    ($access:ident, $entity:expr, $kind:expr, |$system:ident| $body:expr) => {{
         let entity = acacia_core::Entity::from($entity);
         let kind: u8 = $kind;
         match kind {

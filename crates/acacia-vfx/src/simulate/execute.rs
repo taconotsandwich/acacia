@@ -66,15 +66,15 @@ pub(crate) fn run_ops<V: SimVec>(
     let mut color = lanes.color;
     let mut size = lanes.size;
     let mut rotation = lanes.rotation;
-    if let Some(color) = color.as_deref_mut() {
-        if ops.iter().any(|op| matches!(op.op, Op::Color { .. })) {
-            color.copy_from_slice(lanes.start_color);
-        }
+    if let Some(color) = color.as_deref_mut()
+        && ops.iter().any(|op| matches!(op.op, Op::Color { .. }))
+    {
+        color.copy_from_slice(lanes.start_color);
     }
-    if let Some(size) = size.as_deref_mut() {
-        if ops.iter().any(|op| matches!(op.op, Op::Size { .. })) {
-            size.copy_from_slice(lanes.start_size);
-        }
+    if let Some(size) = size.as_deref_mut()
+        && ops.iter().any(|op| matches!(op.op, Op::Size { .. }))
+    {
+        size.copy_from_slice(lanes.start_size);
     }
     if let Some(rotation) = rotation.as_deref_mut() {
         rotation.copy_from_slice(lanes.start_rotation);

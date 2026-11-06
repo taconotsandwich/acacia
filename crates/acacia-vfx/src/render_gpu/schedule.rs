@@ -236,12 +236,11 @@ fn prepare_slot(
     let slot = state.slots.get_mut(&id).expect("admitted above");
     sync_children(gpu, &mut state.pool, slot, &frame.children, planar)?;
     for (entry, child) in slot.children.iter_mut().zip(&frame.children) {
-        if let (Some(existing), Some(child)) = (entry.as_mut(), child) {
-            if !refresh_child(gpu, existing, child, planar)? {
-                if let Some(dropped) = entry.take() {
-                    dropped.slot.pool.release(&mut state.pool);
-                }
-            }
+        if let (Some(existing), Some(child)) = (entry.as_mut(), child)
+            && !refresh_child(gpu, existing, child, planar)?
+            && let Some(dropped) = entry.take()
+        {
+            dropped.slot.pool.release(&mut state.pool);
         }
     }
     if slot.clear_generation != frame.clear_generation {

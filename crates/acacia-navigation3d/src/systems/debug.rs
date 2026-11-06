@@ -106,14 +106,14 @@ pub fn nav_debug_draw_3d(
                 }
             }
 
-            if flags.contains(NavDebugFlags::NEXT_WAYPOINT) {
-                if let Some(next) = next_waypoint(agent, position) {
-                    buffer.points.push(DebugPoint {
-                        p: next,
-                        radius: 0.2,
-                        color: COLOR_NEXT_WAYPOINT,
-                    });
-                }
+            if flags.contains(NavDebugFlags::NEXT_WAYPOINT)
+                && let Some(next) = next_waypoint(agent, position)
+            {
+                buffer.points.push(DebugPoint {
+                    p: next,
+                    radius: 0.2,
+                    color: COLOR_NEXT_WAYPOINT,
+                });
             }
 
             if flags.contains(NavDebugFlags::AGENT_RADII) {

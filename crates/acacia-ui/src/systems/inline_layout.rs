@@ -168,14 +168,12 @@ pub(super) fn prepare_inline_layout_styles(
                 && state
                     .text_at(index)
                     .is_some_and(|text| text.trim().is_empty()));
-        if hidden {
-            if let Some(taffy_node) = state.nodes[index as usize].taffy_node {
-                let style = taffy::Style {
-                    display: taffy::Display::None,
-                    ..taffy::Style::default()
-                };
-                state.layout_tree.set_style(taffy_node, style);
-            }
+        if hidden && let Some(taffy_node) = state.nodes[index as usize].taffy_node {
+            let style = taffy::Style {
+                display: taffy::Display::None,
+                ..taffy::Style::default()
+            };
+            state.layout_tree.set_style(taffy_node, style);
         }
     }
 }

@@ -316,19 +316,19 @@ impl Browser {
 
 impl Drop for Browser {
     fn drop(&mut self) {
-        if thread::panicking() {
-            if let Some(folder) = &self.evidence {
-                self.write_evidence(folder);
-            }
+        if thread::panicking()
+            && let Some(folder) = &self.evidence
+        {
+            self.write_evidence(folder);
         }
         let chrome = &mut self.chrome;
         let handler = &mut self.handler;
         self.runtime.block_on(async {
             let _ = timeout(SHUTDOWN_TIMEOUT, chrome.close()).await;
-            if !matches!(timeout(SHUTDOWN_TIMEOUT, chrome.wait()).await, Ok(Ok(_))) {
-                if let Some(Err(error)) = chrome.kill().await {
-                    eprintln!("killing the browser: {error}");
-                }
+            if !matches!(timeout(SHUTDOWN_TIMEOUT, chrome.wait()).await, Ok(Ok(_)))
+                && let Some(Err(error)) = chrome.kill().await
+            {
+                eprintln!("killing the browser: {error}");
             }
             // The handler ends once the browser's connection closes.
             let _ = timeout(SHUTDOWN_TIMEOUT, handler).await;

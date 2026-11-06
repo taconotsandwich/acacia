@@ -169,10 +169,10 @@ fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
     if let Some((_, _, field_ty)) = single_field_struct_return(model, ty) {
         return js_scalar_type(model, field_ty);
     }
-    if let Some(def) = model.types.iter().find(|candidate| candidate.name == ty) {
-        if def.kind == TypeKind::Enum {
-            return js_scalar_type(model, &def.repr);
-        }
+    if let Some(def) = model.types.iter().find(|candidate| candidate.name == ty)
+        && def.kind == TypeKind::Enum
+    {
+        return js_scalar_type(model, &def.repr);
     }
     match ty {
         "u64" => "u64".to_string(),

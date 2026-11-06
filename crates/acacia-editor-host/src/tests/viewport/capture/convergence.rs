@@ -59,15 +59,14 @@ fn aa_config(mode: Option<i64>) -> acacia_render::config::PipelineConfig {
 
 fn stable_frames(renderer: &ViewportRenderer) -> u64 {
     let store = renderer.app.world.resource::<ViewHistoryStore>();
-    let frames = store
+    store
         .states()
         .find(|(key, _)| key.camera == Some(renderer.camera))
         .unwrap()
         .1
         .get::<acacia_render::RenderConvergence>()
         .unwrap()
-        .stable_frames();
-    frames
+        .stable_frames()
 }
 
 #[test]

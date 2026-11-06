@@ -85,15 +85,15 @@ impl RuntimeState {
         {
             return;
         }
-        if let Some(target) = self.target.take() {
-            if let (Some(mut registry), Some(mut textures)) = (
+        if let Some(target) = self.target.take()
+            && let (Some(mut registry), Some(mut textures)) = (
                 world.remove_resource::<RenderTextureRegistry>(),
                 world.remove_resource::<TextureStore>(),
-            ) {
-                registry.destroy_with_gpu_textures(target, &mut textures);
-                world.insert_resource(registry);
-                world.insert_resource(textures);
-            }
+            )
+        {
+            registry.destroy_with_gpu_textures(target, &mut textures);
+            world.insert_resource(registry);
+            world.insert_resource(textures);
         }
     }
 }

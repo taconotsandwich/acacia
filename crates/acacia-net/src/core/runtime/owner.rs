@@ -57,13 +57,13 @@ impl RuntimeOwner {
                 }
             }
             RuntimeExecution::Background(join) => {
-                if let Some(join) = join.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    if let Err(payload) = join.join() {
-                        failures.push(format!(
-                            "network driver thread panicked: {}",
-                            runtime_panic_message(payload)
-                        ));
-                    }
+                if let Some(join) = join.lock().unwrap_or_else(|e| e.into_inner()).take()
+                    && let Err(payload) = join.join()
+                {
+                    failures.push(format!(
+                        "network driver thread panicked: {}",
+                        runtime_panic_message(payload)
+                    ));
                 }
             }
         }
@@ -89,14 +89,14 @@ impl RuntimeOwner {
 
 impl Drop for RuntimeOwner {
     fn drop(&mut self) {
-        if let Err(error) = self.shutdown_unobserved() {
-            if !self.shutdown_failure_observed.load(Ordering::Acquire) {
-                tracing::error!(
-                    target: "acacia_net",
-                    error = %error,
-                    "unobserved network runtime shutdown failure"
-                );
-            }
+        if let Err(error) = self.shutdown_unobserved()
+            && !self.shutdown_failure_observed.load(Ordering::Acquire)
+        {
+            tracing::error!(
+                target: "acacia_net",
+                error = %error,
+                "unobserved network runtime shutdown failure"
+            );
         }
     }
 }

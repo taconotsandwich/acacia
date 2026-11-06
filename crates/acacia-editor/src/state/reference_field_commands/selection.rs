@@ -81,17 +81,18 @@ impl EditorState {
             })?;
         validate_descriptor_contract(descriptor_contract, role.contract(), &schema)
             .map_err(|message| owner.invalid(field, &selected_value, message))?;
-        if let Some(type_id) = type_id {
-            if type_id != 0 && !role.contract().accepts(type_id) {
-                return Err(owner.invalid(
-                    field,
-                    &selected_value,
-                    format!(
-                        "serialized-reference type ID {type_id} is not an implementer of {}",
-                        role.contract().declared_type()
-                    ),
-                ));
-            }
+        if let Some(type_id) = type_id
+            && type_id != 0
+            && !role.contract().accepts(type_id)
+        {
+            return Err(owner.invalid(
+                field,
+                &selected_value,
+                format!(
+                    "serialized-reference type ID {type_id} is not an implementer of {}",
+                    role.contract().declared_type()
+                ),
+            ));
         }
 
         let current_rid = role.target().get();

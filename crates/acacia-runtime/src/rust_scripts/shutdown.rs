@@ -72,10 +72,10 @@ fn detach_native_scripts(world: &mut World, registry: &NativeScriptRegistry) -> 
             continue;
         }
         run_native_despawn_teardown(world, registry, entity);
-        if world.is_alive(entity) {
-            if let Err(error) = world.remove_components_by_id(entity, &columns) {
-                failures.push(format!("remove native scripts on {entity:?}: {error}"));
-            }
+        if world.is_alive(entity)
+            && let Err(error) = world.remove_components_by_id(entity, &columns)
+        {
+            failures.push(format!("remove native scripts on {entity:?}: {error}"));
         }
     }
     if failures.is_empty() {

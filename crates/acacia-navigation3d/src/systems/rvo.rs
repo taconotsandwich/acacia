@@ -55,10 +55,10 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
 
         // Read the avoidance-adjusted velocity (or fall through to the
         // preferred velocity for agents that opted out of RVO).
-        if agent.avoidance_enabled {
-            if let Some(v) = rvo.get_velocity(entity) {
-                agent.velocity = Vec3::new(v.x, agent.velocity.y, v.y);
-            }
+        if agent.avoidance_enabled
+            && let Some(v) = rvo.get_velocity(entity)
+        {
+            agent.velocity = Vec3::new(v.x, agent.velocity.y, v.y);
         }
 
         // Integrate position. Y component is taken from `agent.velocity.y`

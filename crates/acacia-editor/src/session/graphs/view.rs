@@ -34,13 +34,13 @@ impl EditorSession {
             return self
                 .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
-        if let Some(element) = element {
-            if !session.contains_element(element) {
-                return self.report_graph_error(
-                    "Graph selection failed",
-                    GraphAuthoringError::InvalidElementId(element.uuid().to_string()),
-                );
-            }
+        if let Some(element) = element
+            && !session.contains_element(element)
+        {
+            return self.report_graph_error(
+                "Graph selection failed",
+                GraphAuthoringError::InvalidElementId(element.uuid().to_string()),
+            );
         }
         session.view_mut().set_selection(element, additive);
         EditorCommandResult::succeeded(

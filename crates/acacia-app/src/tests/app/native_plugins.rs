@@ -9,19 +9,23 @@ thread_local! {
 }
 
 unsafe extern "C" fn register(name: *const u8, len: i32, path: *const u8, path_len: i32) {
-    unsafe {
-        let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
-        let path =
-            core::str::from_utf8(core::slice::from_raw_parts(path, path_len as usize)).unwrap();
-        REGISTRATIONS.with_borrow_mut(|log| log.push((name.into(), path.into())));
-    }
+    // SAFETY: the notifier passes `name` readable for `len` bytes for the
+    // duration of the call.
+    let name = unsafe { core::slice::from_raw_parts(name, len as usize) };
+    let name = core::str::from_utf8(name).unwrap();
+    // SAFETY: the notifier passes `path` readable for `path_len` bytes for the
+    // duration of the call.
+    let path = unsafe { core::slice::from_raw_parts(path, path_len as usize) };
+    let path = core::str::from_utf8(path).unwrap();
+    REGISTRATIONS.with_borrow_mut(|log| log.push((name.into(), path.into())));
 }
 
 unsafe extern "C" fn unregister(name: *const u8, len: i32) {
-    unsafe {
-        let name = core::str::from_utf8(core::slice::from_raw_parts(name, len as usize)).unwrap();
-        REMOVALS.with_borrow_mut(|log| log.push(name.into()));
-    }
+    // SAFETY: the notifier passes `name` readable for `len` bytes for the
+    // duration of the call.
+    let name = unsafe { core::slice::from_raw_parts(name, len as usize) };
+    let name = core::str::from_utf8(name).unwrap();
+    REMOVALS.with_borrow_mut(|log| log.push(name.into()));
 }
 
 fn fixture() -> (tempfile::TempDir, PathBuf) {

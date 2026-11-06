@@ -99,13 +99,13 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     for peer in rejected_peers {
-        if let Some(net) = world.get_resource::<NetworkSession>() {
-            if let Err(error) = net.disconnect(peer) {
-                tracing::warn!(
-                    target: "acacia_net::replication",
-                    "failed to enqueue disconnect for {peer:?}: {error}"
-                );
-            }
+        if let Some(net) = world.get_resource::<NetworkSession>()
+            && let Err(error) = net.disconnect(peer)
+        {
+            tracing::warn!(
+                target: "acacia_net::replication",
+                "failed to enqueue disconnect for {peer:?}: {error}"
+            );
         }
     }
 
@@ -118,13 +118,12 @@ pub(crate) fn net_apply_client(world: &mut World) {
     }
 
     // Track highest tick for ack send.
-    if let Some(highest_tick) = highest_tick {
-        if let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>() {
-            if tick_is_newer(highest_tick, state.last_received_tick) {
-                state.last_received_tick = highest_tick;
-                state.pending_ack_to = origin;
-            }
-        }
+    if let Some(highest_tick) = highest_tick
+        && let Some(state) = world.get_resource_mut::<crate::replication::acks::ClientAckCursor>()
+        && tick_is_newer(highest_tick, state.last_received_tick)
+    {
+        state.last_received_tick = highest_tick;
+        state.pending_ack_to = origin;
     }
 }
 

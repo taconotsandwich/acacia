@@ -191,20 +191,20 @@ fn resolve_dependency_owner(
             }
         }
     }
-    if let Some(entry) = registry.lookup(dependency) {
-        if let Some(source) = project_source_key(entry.key().as_str()) {
-            collect_source_owner(
-                &source,
-                index_by_source,
-                claimed_candidates,
-                claimed_owner_by_source,
-                &mut owners,
-                &mut missing_imported_source,
-            );
-            let source_entry = registry.lookup_by_key(&source).unwrap_or(entry);
-            if source_entry.importer().is_some() && !index_by_source.contains_key(&source) {
-                missing_imported_source.get_or_insert(source);
-            }
+    if let Some(entry) = registry.lookup(dependency)
+        && let Some(source) = project_source_key(entry.key().as_str())
+    {
+        collect_source_owner(
+            &source,
+            index_by_source,
+            claimed_candidates,
+            claimed_owner_by_source,
+            &mut owners,
+            &mut missing_imported_source,
+        );
+        let source_entry = registry.lookup_by_key(&source).unwrap_or(entry);
+        if source_entry.importer().is_some() && !index_by_source.contains_key(&source) {
+            missing_imported_source.get_or_insert(source);
         }
     }
     if let Some(record) = manifest.record_for_output(dependency) {

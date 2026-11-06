@@ -32,11 +32,11 @@ impl BuildCancelHandle {
     /// from a thread other than the worker, and idempotent.
     pub fn cancel(&self) {
         self.requested.store(true, Ordering::SeqCst);
-        if let Ok(mut guard) = self.child.lock() {
-            if let Some(child) = guard.as_mut() {
-                kill_process_group(child.id());
-                let _ = child.kill();
-            }
+        if let Ok(mut guard) = self.child.lock()
+            && let Some(child) = guard.as_mut()
+        {
+            kill_process_group(child.id());
+            let _ = child.kill();
         }
     }
 
@@ -48,11 +48,11 @@ impl BuildCancelHandle {
             .lock()
             .map_err(|_| EditorProjectError::DotnetUnavailable("cancel handle poisoned".into()))?;
         *guard = Some(child);
-        if self.requested.load(Ordering::SeqCst) {
-            if let Some(child) = guard.as_mut() {
-                kill_process_group(child.id());
-                let _ = child.kill();
-            }
+        if self.requested.load(Ordering::SeqCst)
+            && let Some(child) = guard.as_mut()
+        {
+            kill_process_group(child.id());
+            let _ = child.kill();
         }
         Ok(())
     }

@@ -367,26 +367,24 @@ fn drive_asset_preview_surface(
         preview_target,
         playing,
     } = input;
-    if visible {
-        if let Some(asset) = selected_static_image_preview_asset(published) {
-            let key = static_image_preview_key(asset);
-            if active_key.as_ref() == Some(&key) {
-                return AssetPreviewSurfaceTick {
-                    frame: None,
-                    image: None,
-                    error: None,
-                    advanced: false,
-                };
-            }
-            let image = Some(asset.clone());
-            *active_key = Some(key);
+    if visible && let Some(asset) = selected_static_image_preview_asset(published) {
+        let key = static_image_preview_key(asset);
+        if active_key.as_ref() == Some(&key) {
             return AssetPreviewSurfaceTick {
                 frame: None,
-                image,
+                image: None,
                 error: None,
                 advanced: false,
             };
         }
+        let image = Some(asset.clone());
+        *active_key = Some(key);
+        return AssetPreviewSurfaceTick {
+            frame: None,
+            image,
+            error: None,
+            advanced: false,
+        };
     }
 
     let drive_continuously = visible && viewport_needs_startup_render(&renderer.startup_stats());
@@ -397,13 +395,13 @@ fn drive_asset_preview_surface(
             if !visible {
                 return None;
             }
-            if let Some(key) = active_key.as_ref() {
-                if asset_preview_uses_runtime_surface(key) {
-                    return preview_target.or_else(|| {
-                        asset_preview_runtime_surface_size(key)
-                            .map(|[width, height]| RenderBufferMetrics::new(width, height, 1.0))
-                    });
-                }
+            if let Some(key) = active_key.as_ref()
+                && asset_preview_uses_runtime_surface(key)
+            {
+                return preview_target.or_else(|| {
+                    asset_preview_runtime_surface_size(key)
+                        .map(|[width, height]| RenderBufferMetrics::new(width, height, 1.0))
+                });
             }
             measured_size
         };

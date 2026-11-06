@@ -381,7 +381,7 @@ async fn handle_admitted_request(
         _ingress: ingress,
     };
 
-    let response = match tokio::time::timeout_at(deadline, receiver).await {
+    match tokio::time::timeout_at(deadline, receiver).await {
         Ok(Ok(response)) => {
             shared
                 .stats
@@ -401,8 +401,7 @@ async fn handle_admitted_request(
                 .fetch_add(1, Ordering::Relaxed);
             plain_response(StatusCode::GATEWAY_TIMEOUT, "request handler timed out")
         }
-    };
-    response
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

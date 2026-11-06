@@ -135,23 +135,23 @@ fn collapse(stops: &mut Vec<NormalizedStop>) {
 /// stop cannot sit at both ends at once, so this also restores the two stops a
 /// gradient always has.
 fn span_the_line(stops: &mut Vec<NormalizedStop>) {
-    if let Some(first) = stops.first().copied() {
-        if first.position > 0.0 {
-            stops.insert(
-                0,
-                NormalizedStop {
-                    color: first.color,
-                    position: 0.0,
-                },
-            );
-        }
+    if let Some(first) = stops.first().copied()
+        && first.position > 0.0
+    {
+        stops.insert(
+            0,
+            NormalizedStop {
+                color: first.color,
+                position: 0.0,
+            },
+        );
     }
-    if let Some(last) = stops.last().copied() {
-        if last.position < 1.0 {
-            stops.push(NormalizedStop {
-                color: last.color,
-                position: 1.0,
-            });
-        }
+    if let Some(last) = stops.last().copied()
+        && last.position < 1.0
+    {
+        stops.push(NormalizedStop {
+            color: last.color,
+            position: 1.0,
+        });
     }
 }

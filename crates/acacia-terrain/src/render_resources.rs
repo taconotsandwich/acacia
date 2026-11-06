@@ -289,10 +289,10 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
         return;
     };
 
-    if let Some(existing) = world.get_resource::<TerrainRenderResources>() {
-        if existing.matches(&settings) {
-            return;
-        }
+    if let Some(existing) = world.get_resource::<TerrainRenderResources>()
+        && existing.matches(&settings)
+    {
+        return;
     }
 
     let result = {

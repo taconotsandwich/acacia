@@ -151,11 +151,11 @@ impl EditorState {
                 .get_mut(script)
                 .and_then(acacia_binary::Value::as_table_mut)
                 .expect("script sub-table existed when the field was read above");
-            if edit.segments.len() > 1 {
-                if let Some(behavior) = self.find_script_behavior(script) {
-                    materialize_script_path(table, &behavior.descriptor.fields, &edit.segments)
-                        .map_err(|message| invalid_script_field(script, field, value, message))?;
-                }
+            if edit.segments.len() > 1
+                && let Some(behavior) = self.find_script_behavior(script)
+            {
+                materialize_script_path(table, &behavior.descriptor.fields, &edit.segments)
+                    .map_err(|message| invalid_script_field(script, field, value, message))?;
             }
             set_field_path_value(table, &edit.segments, edit.value)
                 .map_err(|message| invalid_script_field(script, field, value, message))?;
@@ -190,18 +190,16 @@ impl EditorState {
         if let (Some(meta), Some(behavior)) = (
             self.expansion.get(&node.id),
             self.find_script_behavior(script),
+        ) && let (Some(table), Some(baseline)) = (
+            next_node
+                .scripts
+                .get_mut(script)
+                .and_then(acacia_binary::Value::as_table_mut),
+            meta.source_baseline_scripts
+                .get(script)
+                .and_then(acacia_binary::Value::as_table),
         ) {
-            if let (Some(table), Some(baseline)) = (
-                next_node
-                    .scripts
-                    .get_mut(script)
-                    .and_then(acacia_binary::Value::as_table_mut),
-                meta.source_baseline_scripts
-                    .get(script)
-                    .and_then(acacia_binary::Value::as_table),
-            ) {
-                normalize_script_table(table, baseline, &behavior.descriptor.fields);
-            }
+            normalize_script_table(table, baseline, &behavior.descriptor.fields);
         }
         if node.scripts == next_node.scripts && node.refs == next_node.refs {
             return Ok(());

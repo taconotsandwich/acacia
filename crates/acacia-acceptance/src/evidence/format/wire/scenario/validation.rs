@@ -347,10 +347,9 @@ fn validate_capability_inventory(value: &WireScenarioBody) -> Result<(), String>
         capability_decisions,
         ..
     } = &value.execution.teardown
+        && capability_decisions != &value.execution.capability_decisions
     {
-        if capability_decisions != &value.execution.capability_decisions {
-            return Err("teardown and scenario capability decisions differ".to_owned());
-        }
+        return Err("teardown and scenario capability decisions differ".to_owned());
     }
     Ok(())
 }

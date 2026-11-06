@@ -124,17 +124,17 @@ impl PlayDomain {
         let mut outcome = backend.enter(world, project_root);
         // A session that cannot use the textures shared with it enters once
         // more, presenting through memory.
-        if let Err(PlayError::FramesNotShared(reason)) = &outcome {
-            if self.frames.as_ref().is_some_and(PlayFrames::on_gpu) {
-                self.sharing.refuse(reason.clone());
-                self.frames = present_frames(
-                    &mut self.sharing,
-                    backend.as_mut(),
-                    self.viewport,
-                    &mut logs,
-                );
-                outcome = backend.enter(world, project_root);
-            }
+        if let Err(PlayError::FramesNotShared(reason)) = &outcome
+            && self.frames.as_ref().is_some_and(PlayFrames::on_gpu)
+        {
+            self.sharing.refuse(reason.clone());
+            self.frames = present_frames(
+                &mut self.sharing,
+                backend.as_mut(),
+                self.viewport,
+                &mut logs,
+            );
+            outcome = backend.enter(world, project_root);
         }
         let outcome = outcome.and_then(|result| {
             self.send_key_labels()?;

@@ -393,10 +393,10 @@ pub(crate) fn draw_terrain_passes(
             // at the height-range midpoint; radius covers half the
             // ring's XZ extent + the height-range half-extent so
             // even tall terrain near a ring corner stays inside.
-            if let Some(ref frustum) = frustum {
-                if !ring_in_frustum(frustum, terrain_data.height_range, ring, base_resolution) {
-                    continue;
-                }
+            if let Some(ref frustum) = frustum
+                && !ring_in_frustum(frustum, terrain_data.height_range, ring, base_resolution)
+            {
+                continue;
             }
             let dyn_offset = (ring_idx as u32) * ring_aligned;
             context

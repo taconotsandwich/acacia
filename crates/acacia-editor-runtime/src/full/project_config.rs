@@ -179,10 +179,9 @@ pub(super) fn apply_engine_packages(
         if app.world.get_resource::<acacia_gpu::GpuDevice>().is_none()
             && *app.world.resource::<acacia_gpu::GraphicsConfig>()
                 == acacia_gpu::test_helpers::gpu_test_graphics_config()
+            && let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu()
         {
-            if let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() {
-                GpuPlugin::insert_device(app, gpu);
-            }
+            GpuPlugin::insert_device(app, gpu);
         }
         GpuPlugin::try_build(app).map_err(|err| {
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))

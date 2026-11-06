@@ -70,16 +70,15 @@ fn resolve_ui_image_instances_in_place(
         // Nine-slice batches carry exactly nine instances; map each to its
         // source sub-rect. Anything else (a plain full-image quad) takes the
         // resolved atlas rect directly.
-        if let (Some(source), Some(resolved)) = (draw_list.nine_slice.get(&idx), resolved) {
-            if end - start == 9 {
-                let uvs = nine_slice_instance_uvs(resolved, source);
-                for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter())
-                {
-                    instance.uv_min = *uv_min;
-                    instance.uv_max = *uv_max;
-                }
-                continue;
+        if let (Some(source), Some(resolved)) = (draw_list.nine_slice.get(&idx), resolved)
+            && end - start == 9
+        {
+            let uvs = nine_slice_instance_uvs(resolved, source);
+            for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter()) {
+                instance.uv_min = *uv_min;
+                instance.uv_max = *uv_max;
             }
+            continue;
         }
 
         for (draw_instance, instance) in draw_list.image_instances[start..end]

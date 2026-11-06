@@ -174,15 +174,15 @@ pub(super) fn render_stream(
         finished = stream.resample_input_drained();
     }
     let mut next_frame = start_frame.saturating_add(consumed);
-    if voice.looping {
-        if let Some(region) = &voice.loop_region {
-            let start = region.start as usize;
-            let end = region.end as usize;
-            if next_frame >= end {
-                next_frame = start + (next_frame - start) % (end - start);
-            }
-            finished = false;
+    if voice.looping
+        && let Some(region) = &voice.loop_region
+    {
+        let start = region.start as usize;
+        let end = region.end as usize;
+        if next_frame >= end {
+            next_frame = start + (next_frame - start) % (end - start);
         }
+        finished = false;
     }
     voice.playback_position = next_frame.saturating_mul(channels);
     StreamRenderResult::Rendered {

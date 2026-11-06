@@ -50,10 +50,10 @@ fn system_command_directories() -> Vec<PathBuf> {
     let mut directories = BTreeSet::new();
     #[cfg(unix)]
     for path in [PathBuf::from("/usr/bin"), PathBuf::from("/bin")] {
-        if let Ok(canonical) = path.canonicalize() {
-            if canonical.is_dir() {
-                directories.insert(canonical);
-            }
+        if let Ok(canonical) = path.canonicalize()
+            && canonical.is_dir()
+        {
+            directories.insert(canonical);
         }
     }
     #[cfg(windows)]

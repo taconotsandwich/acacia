@@ -12,10 +12,10 @@ impl AcaciaApp {
                 .unwrap_or_default();
             for request in requests {
                 let result = self.show_native_context(&request);
-                if let Err(error) = result {
-                    if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
-                        menus.finish_context(request.window, request.id, Err(error));
-                    }
+                if let Err(error) = result
+                    && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+                {
+                    menus.finish_context(request.window, request.id, Err(error));
                 }
                 // MenuEvent is queued synchronously by AppKit's selection
                 // callback. Queue dismissal after it so the selection wins.

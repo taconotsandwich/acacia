@@ -24,6 +24,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-environment/src/tests/gpu/cloud_temporal/zones.rs",
     "crates/acacia-environment/src/tests/gpu/cloud_temporal/lifecycle.rs",
     "crates/acacia-environment/src/tests/gpu/cloud_temporal/convergence.rs",
+    "crates/acacia-environment/src/tests/gpu/cloud_temporal/support.rs",
     "crates/acacia-environment/src/tests/cloud_shadows/volume.rs",
     "crates/acacia-environment/src/tests/cloud_shadows/heights.rs",
     "crates/acacia-environment/src/tests/cloud_shadows/filter.rs",
@@ -232,541 +233,141 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 // of the abstraction, which takes an adapter of either class, or a mac and a
 // linux step for a backend test that picks its adapter class itself.
 #[cfg(test)]
+#[rustfmt::skip]
 pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
-    (
-        "crates/acacia-shader-aot/tests/integration/render_pass_scenes.rs",
-        &["gpu.render-pass-scenes"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs",
-        &["gpu.msaa-depth"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/bias.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/lifetime.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_clearing.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion/casters.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/lobes.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/tilemap3d.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/tilemap3d_frame.rs",
-        &["gpu.tilemap3d"],
-    ),
-    (
-        "crates/acacia-runtime/src/tests/render_2d.rs",
-        &["gpu.runtime-camera2d-jobs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/output_sizing.rs",
-        &["gpu.output-sizing"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/graph_volumes.rs",
-        &["gpu.graph-volumes"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/capture_outputs.rs",
-        &["gpu.capture-outputs"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/kept_passes.rs",
-        &["gpu.kept-passes"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_passes.rs",
-        &["gpu.frame-passes"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/temporal_views.rs",
-        &["gpu.temporal-views"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/temporal_views/cut.rs",
-        &["gpu.temporal-views"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/auto_exposure.rs",
-        &["gpu.auto-exposure"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/volumetric_fog.rs",
-        &["gpu.volumetric-fog"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/volumetric_fog/builds.rs",
-        &["gpu.volumetric-fog-builds"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/volumetric_fog/shadows.rs",
-        &["gpu.volumetric-fog"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/volumetric_fog/lighting.rs",
-        &["gpu.volumetric-fog"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/static_instances.rs",
-        &["gpu.static-instances"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/cloud_noise_upload/mod.rs",
-        &["gpu.environment-cloud-noise"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/gpu/mod.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/gpu/cloud_temporal/zones.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/gpu/cloud_temporal/lifecycle.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/gpu/cloud_temporal/convergence.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/cloud_shadows/volume.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/cloud_shadows/heights.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/cloud_shadows/filter.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-environment/src/tests/cloud_shadows/gpu.rs",
-        &["gpu.environment-luts"],
-    ),
-    (
-        "crates/acacia-animation3d/src/tests/systems/render_targets.rs",
-        &["gpu.animation-morph-target"],
-    ),
-    (
-        "crates/acacia-cloth/src/tests/mesh_output/mod.rs",
-        &["gpu.cloth-mesh-output"],
-    ),
-    (
-        "crates/acacia-editor-runtime/src/tests/full/package_parity.rs",
-        &["gpu.runtime-packages"],
-    ),
-    (
-        "crates/acacia-editor-runtime/src/tests/full/present.rs",
-        &["gpu.runtime-present"],
-    ),
-    (
-        "crates/acacia-editor-runtime/src/tests/full/offscreen_render/render_errors.rs",
-        &["gpu.render-frame-outcomes"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/project_frames/main.rs",
-        &["gpu.project-frames"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/activity.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/game_view.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/game_view_camera_effects.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/game_view_sky.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/game_view_water.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/imported_fbx.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/player_parity.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/scene_readiness.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame/shared_frames.rs",
-        &["gpu.runtime-offscreen-render"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/model_thumbnails.rs",
-        &["gpu.host-model-thumbnails"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport_preview.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/timeline_scrub.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/capture.rs",
-        &["gpu.project-tests-viewport-capture"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/capture/convergence.rs",
-        &["gpu.project-tests-viewport-capture"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/capture/camera_effects.rs",
-        &["gpu.project-tests-viewport-capture"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/render_tick/convergence.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/capture/render_errors.rs",
-        &["gpu.project-tests-viewport-capture"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/first_frame.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/import_catalog.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/navigation_overlay_tests/mod.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/scene_sky.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/scene_view_2d.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/terrain2d.rs",
-        &["gpu.terrain2d-viewport"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/texture_presentation.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/tool_drawing.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/readback_presentation.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/render_tick.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/startup.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/presented_game_view.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs",
-        &["gpu.host-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs",
-        &["gpu.editor-perf"],
-    ),
-    (
-        "crates/acacia-editor-app/src/tests/surfaces/texture_publication.rs",
-        &["gpu.shell-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-app/tests/integration/main.rs",
-        &["gpu.shell-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-app/tests/integration/photometric_exposure.rs",
-        &["gpu.shell-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-app/tests/integration/play_overlay.rs",
-        &["gpu.shell-viewport-model"],
-    ),
-    (
-        "crates/acacia-editor-app/tests/integration/texture_sources.rs",
-        &["gpu.shell-viewport-model"],
-    ),
-    (
-        "crates/acacia-gpu-test-support/tests/integration/main.rs",
-        &[
-            "gpu.downlevel-storage-buffer-contract",
-            "gpu-software.downlevel-storage-buffer-contract",
-        ],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/bind_group_store/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/buffer_pool/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/buffer_store/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/compute_buffer/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/compute_shader/registry.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/frame_slots/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/frame_upload_batch/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/plugin/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/render_texture/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/runtime_texture/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/sampler_cache/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/streamed_buffer/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/shared_texture/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/texture_exchange/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/texture_pool/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/src/tests/texture_store/mod.rs",
-        &["gpu.acacia-gpu-library"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/gpu_phase_gate.rs",
-        &["gpu.phase-gate"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/gpu_stress.rs",
-        &["gpu.stress"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/ordered_backend_recording.rs",
-        &["gpu.ordered-backend-recording"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/texture_readback.rs",
-        &["gpu.texture-readback"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/transfer_statistics.rs",
-        &["gpu.transfer-statistics"],
-    ),
-    (
-        "crates/acacia-gpu/tests/integration/upload_copies.rs",
-        &["gpu.upload-copies"],
-    ),
-    (
-        "crates/acacia-light2d/tests/integration/plugin.rs",
-        &["gpu.light2d-plugin"],
-    ),
-    (
-        "crates/acacia-light2d/src/tests/render_feature/resources.rs",
-        &["gpu.light-draw-resources"],
-    ),
-    (
-        "crates/acacia-material/src/tests/draw/material_bind_groups/texture_lifetime.rs",
-        &["gpu.material-texture-lifetime"],
-    ),
-    (
-        "crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs",
-        &["gpu.material-unlit-vertex-override"],
-    ),
-    (
-        "crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs",
-        &["gpu.material-instance-upload-dedup"],
-    ),
-    (
-        "crates/acacia-material/src/tests/lit_plugin/mod.rs",
-        &["gpu.material-light-upload"],
-    ),
-    (
-        "crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs",
-        &["gpu.material-light-upload"],
-    ),
-    (
-        "crates/acacia-material/src/tests/skybox_load/gpu.rs",
-        &["gpu.material-sky-cubemap"],
-    ),
-    (
-        "crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs",
-        &["gpu.material-camera-renderer"],
-    ),
-    (
-        "crates/acacia-material/src/tests/systems/mod.rs",
-        &["gpu.material-lod-mesh"],
-    ),
-    (
-        "crates/acacia-render/src/tests/allocator/mod.rs",
-        &["gpu.render-allocator"],
-    ),
-    (
-        "crates/acacia-render/src/tests/execute/mod.rs",
-        &["gpu.render-execute"],
-    ),
-    (
-        "crates/acacia-render/src/tests/execute/depth_array.rs",
-        &["gpu.render-execute"],
-    ),
-    (
-        "crates/acacia-render/src/tests/gpu_profiler/native.rs",
-        &["gpu.render-timestamps"],
-    ),
-    (
-        "crates/acacia-render/tests/integration/render_graph_phase_gate.rs",
-        &["gpu.render-phase-gate"],
-    ),
-    (
-        "crates/acacia-render/tests/integration/render_graph_phase_gate/part_2.rs",
-        &["gpu.render-phase-gate"],
-    ),
-    (
-        "crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs",
-        &["gpu.render3d-mesh-lightmap-uv"],
-    ),
-    (
-        "crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs",
-        &["gpu.rhi-ash-library"],
-    ),
-    (
-        "crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs",
-        &[
-            "gpu.ordered-compute-readback",
-            "gpu-software.ordered-compute-readback",
-        ],
-    ),
-    (
-        "crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs",
-        &["gpu.wgpu-timestamps", "gpu-software.wgpu-timestamps"],
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs",
-        &["gpu.scripting-ffi-readback"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/gpu_cull.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/immediate.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/light2d.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/line.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/material.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/post.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/terrain.rs",
-        &["gpu.frame-streaming"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/frame_streaming/vfx.rs",
-        &["gpu.frame-streaming"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/render_pass_scenes.rs", &["gpu.render-pass-scenes"]),
+    ("crates/acacia-shader-aot/tests/integration/msaa_depth/nearest_sample.rs", &["gpu.msaa-depth"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/bias.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/area_shadows/lifetime.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/shadow_clearing.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/occlusion/casters.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/lobes.rs", &["gpu.mixed-camera-jobs"]),
+    ("crates/acacia-editor-host/src/tests/viewport/tilemap3d.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-shader-aot/tests/integration/tilemap3d_frame.rs", &["gpu.tilemap3d"]),
+    ("crates/acacia-runtime/src/tests/render_2d.rs", &["gpu.runtime-camera2d-jobs"]),
+    ("crates/acacia-shader-aot/tests/integration/output_sizing.rs", &["gpu.output-sizing"]),
+    ("crates/acacia-shader-aot/tests/integration/graph_volumes.rs", &["gpu.graph-volumes"]),
+    ("crates/acacia-shader-aot/tests/integration/capture_outputs.rs", &["gpu.capture-outputs"]),
+    ("crates/acacia-shader-aot/tests/integration/kept_passes.rs", &["gpu.kept-passes"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_passes.rs", &["gpu.frame-passes"]),
+    ("crates/acacia-shader-aot/tests/integration/temporal_views.rs", &["gpu.temporal-views"]),
+    ("crates/acacia-shader-aot/tests/integration/temporal_views/cut.rs", &["gpu.temporal-views"]),
+    ("crates/acacia-shader-aot/tests/integration/auto_exposure.rs", &["gpu.auto-exposure"]),
+    ("crates/acacia-shader-aot/tests/integration/volumetric_fog.rs", &["gpu.volumetric-fog"]),
+    ("crates/acacia-shader-aot/tests/integration/volumetric_fog/builds.rs", &["gpu.volumetric-fog-builds"]),
+    ("crates/acacia-shader-aot/tests/integration/volumetric_fog/shadows.rs", &["gpu.volumetric-fog"]),
+    ("crates/acacia-shader-aot/tests/integration/volumetric_fog/lighting.rs", &["gpu.volumetric-fog"]),
+    ("crates/acacia-shader-aot/tests/integration/static_instances.rs", &["gpu.static-instances"]),
+    ("crates/acacia-environment/src/tests/cloud_noise_upload/mod.rs", &["gpu.environment-cloud-noise"]),
+    ("crates/acacia-environment/src/tests/gpu/mod.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/gpu/cloud_temporal/zones.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/gpu/cloud_temporal/lifecycle.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/gpu/cloud_temporal/convergence.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/gpu/cloud_temporal/support.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/cloud_shadows/volume.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/cloud_shadows/heights.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/cloud_shadows/filter.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-environment/src/tests/cloud_shadows/gpu.rs", &["gpu.environment-luts"]),
+    ("crates/acacia-animation3d/src/tests/systems/render_targets.rs", &["gpu.animation-morph-target"]),
+    ("crates/acacia-cloth/src/tests/mesh_output/mod.rs", &["gpu.cloth-mesh-output"]),
+    ("crates/acacia-editor-runtime/src/tests/full/package_parity.rs", &["gpu.runtime-packages"]),
+    ("crates/acacia-editor-runtime/src/tests/full/present.rs", &["gpu.runtime-present"]),
+    ("crates/acacia-editor-runtime/src/tests/full/offscreen_render/render_errors.rs", &["gpu.render-frame-outcomes"]),
+    ("crates/acacia-editor-runtime/tests/project_frames/main.rs", &["gpu.project-frames"]),
+    ("crates/acacia-editor-runtime/tests/render_frame.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/activity.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/game_view.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/game_view_camera_effects.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/game_view_sky.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/game_view_water.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/imported_fbx.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/player_parity.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/scene_readiness.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-runtime/tests/render_frame/shared_frames.rs", &["gpu.runtime-offscreen-render"]),
+    ("crates/acacia-editor-host/src/tests/model_thumbnails.rs", &["gpu.host-model-thumbnails"]),
+    ("crates/acacia-editor-host/src/tests/viewport_preview.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/timeline_scrub.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/capture.rs", &["gpu.project-tests-viewport-capture"]),
+    ("crates/acacia-editor-host/src/tests/viewport/capture/convergence.rs", &["gpu.project-tests-viewport-capture"]),
+    ("crates/acacia-editor-host/src/tests/viewport/capture/camera_effects.rs", &["gpu.project-tests-viewport-capture"]),
+    ("crates/acacia-editor-host/src/tests/render_tick/convergence.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/capture/render_errors.rs", &["gpu.project-tests-viewport-capture"]),
+    ("crates/acacia-editor-host/src/tests/viewport/first_frame.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/import_catalog.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/navigation_overlay_tests/mod.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/scene_sky.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/scene_view_2d.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/terrain2d.rs", &["gpu.terrain2d-viewport"]),
+    ("crates/acacia-editor-host/src/tests/viewport/texture_presentation.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/tool_drawing.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/readback_presentation.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/render_tick.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/startup.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/presented_game_view.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs", &["gpu.editor-perf"]),
+    ("crates/acacia-editor-app/src/tests/surfaces/texture_publication.rs", &["gpu.shell-viewport-model"]),
+    ("crates/acacia-editor-app/tests/integration/main.rs", &["gpu.shell-viewport-model"]),
+    ("crates/acacia-editor-app/tests/integration/photometric_exposure.rs", &["gpu.shell-viewport-model"]),
+    ("crates/acacia-editor-app/tests/integration/play_overlay.rs", &["gpu.shell-viewport-model"]),
+    ("crates/acacia-editor-app/tests/integration/texture_sources.rs", &["gpu.shell-viewport-model"]),
+    ("crates/acacia-gpu-test-support/tests/integration/main.rs", &["gpu.downlevel-storage-buffer-contract", "gpu-software.downlevel-storage-buffer-contract"]),
+    ("crates/acacia-gpu/src/tests/bind_group_store/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/compute_buffer/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/compute_shader/dispatch.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/compute_shader/registry.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/frame_slots/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/frame_upload_batch/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/plugin/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/render_texture/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/runtime_texture/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/streamed_buffer/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/shared_texture/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/texture_exchange/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/texture_pool/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/src/tests/texture_store/mod.rs", &["gpu.acacia-gpu-library"]),
+    ("crates/acacia-gpu/tests/integration/gpu_phase_gate.rs", &["gpu.phase-gate"]),
+    ("crates/acacia-gpu/tests/integration/gpu_stress.rs", &["gpu.stress"]),
+    ("crates/acacia-gpu/tests/integration/ordered_backend_recording.rs", &["gpu.ordered-backend-recording"]),
+    ("crates/acacia-gpu/tests/integration/texture_readback.rs", &["gpu.texture-readback"]),
+    ("crates/acacia-gpu/tests/integration/transfer_statistics.rs", &["gpu.transfer-statistics"]),
+    ("crates/acacia-gpu/tests/integration/upload_copies.rs", &["gpu.upload-copies"]),
+    ("crates/acacia-light2d/tests/integration/plugin.rs", &["gpu.light2d-plugin"]),
+    ("crates/acacia-light2d/src/tests/render_feature/resources.rs", &["gpu.light-draw-resources"]),
+    ("crates/acacia-material/src/tests/draw/material_bind_groups/texture_lifetime.rs", &["gpu.material-texture-lifetime"]),
+    ("crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs", &["gpu.material-unlit-vertex-override"]),
+    ("crates/acacia-material/src/tests/instance_gpu_buffer/mod.rs", &["gpu.material-instance-upload-dedup"]),
+    ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
+    ("crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs", &["gpu.material-light-upload"]),
+    ("crates/acacia-material/src/tests/skybox_load/gpu.rs", &["gpu.material-sky-cubemap"]),
+    ("crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs", &["gpu.material-camera-renderer"]),
+    ("crates/acacia-material/src/tests/systems/mod.rs", &["gpu.material-lod-mesh"]),
+    ("crates/acacia-render/src/tests/allocator/mod.rs", &["gpu.render-allocator"]),
+    ("crates/acacia-render/src/tests/execute/mod.rs", &["gpu.render-execute"]),
+    ("crates/acacia-render/src/tests/execute/depth_array.rs", &["gpu.render-execute"]),
+    ("crates/acacia-render/src/tests/gpu_profiler/native.rs", &["gpu.render-timestamps"]),
+    ("crates/acacia-render/tests/integration/render_graph_phase_gate.rs", &["gpu.render-phase-gate"]),
+    ("crates/acacia-render/tests/integration/render_graph_phase_gate/part_2.rs", &["gpu.render-phase-gate"]),
+    ("crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs", &["gpu.render3d-mesh-lightmap-uv"]),
+    ("crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs", &["gpu.rhi-ash-library"]),
+    ("crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs", &["gpu.ordered-compute-readback", "gpu-software.ordered-compute-readback"]),
+    ("crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs", &["gpu.wgpu-timestamps", "gpu-software.wgpu-timestamps"]),
+    ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", &["gpu.scripting-ffi-readback"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/gpu_cull.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/immediate.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/light2d.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/line.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/material.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/post.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/terrain.rs", &["gpu.frame-streaming"]),
+    ("crates/acacia-shader-aot/tests/integration/frame_streaming/vfx.rs", &["gpu.frame-streaming"]),
     (
         "crates/acacia-shader-aot/tests/integration/lighting/direct/area.rs",
         &["gpu.lighting-direct"],
@@ -851,10 +452,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/lighting/indirect/sky.rs",
         &["gpu.lighting-indirect"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/camera_effects.rs",
         &["gpu.mixed-camera-jobs"],
@@ -863,10 +461,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/decals.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/depth_precision.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/depth_precision.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/emissive.rs",
         &["gpu.mixed-camera-jobs"],
@@ -879,10 +474,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/lighting.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/output_preparation.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/output_preparation.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/multisampling.rs",
         &["gpu.mixed-camera-jobs"],
@@ -891,10 +483,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/contact_shadows.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/contact_shadows.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings.rs",
         &["gpu.mixed-camera-jobs"],
@@ -903,18 +492,12 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/target_settings/environment_effects.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/terrain_shadows.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/rendering_path/terrain_shadows.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain/lighting.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain/lighting.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/terrain/views.rs",
         &["gpu.mixed-camera-jobs"],
@@ -923,10 +506,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/viewports.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs",
-        &["gpu.mixed-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/vfx_depth.rs", &["gpu.mixed-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/world_sprites.rs",
         &["gpu.mixed-camera-jobs"],
@@ -935,54 +515,18 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/mixed_camera_jobs/zones.rs",
         &["gpu.mixed-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs",
-        &["gpu.mixed-camera-ui"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/mixed_camera_ui/formats.rs",
-        &["gpu.mixed-camera-ui"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_blur.rs",
-        &["gpu.motion-blur"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors/cut.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors/skinned.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors/sprites.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors/teleport.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/motion_vectors/water.rs",
-        &["gpu.motion-vectors"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/temporal_aa.rs",
-        &["gpu.temporal-aa"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/msaa_depth.rs",
-        &["gpu.msaa-depth"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs",
-        &["gpu.render2d-camera-jobs"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui.rs", &["gpu.mixed-camera-ui"]),
+    ("crates/acacia-shader-aot/tests/integration/mixed_camera_ui/formats.rs", &["gpu.mixed-camera-ui"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_blur.rs", &["gpu.motion-blur"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors/cut.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors/skinned.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors/sprites.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors/teleport.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/motion_vectors/water.rs", &["gpu.motion-vectors"]),
+    ("crates/acacia-shader-aot/tests/integration/temporal_aa.rs", &["gpu.temporal-aa"]),
+    ("crates/acacia-shader-aot/tests/integration/msaa_depth.rs", &["gpu.msaa-depth"]),
+    ("crates/acacia-shader-aot/tests/integration/render2d_camera_jobs.rs", &["gpu.render2d-camera-jobs"]),
     (
         "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs/lighting.rs",
         &["gpu.render2d-camera-jobs"],
@@ -995,156 +539,42 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-shader-aot/tests/integration/render2d_camera_jobs/vfx.rs",
         &["gpu.render2d-camera-jobs"],
     ),
-    (
-        "crates/acacia-shader-aot/tests/integration/render2d_frame.rs",
-        &["gpu.render2d-frame"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/render3d_bindings.rs",
-        &["gpu.render3d-bindings"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/render3d_lights.rs",
-        &["gpu.render3d-lights"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/terrain2d.rs",
-        &["gpu.terrain2d"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/atlas_growth.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/backdrop.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/canvas_lifecycle.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/canvas_scale.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/colors.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/gallery.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/glyph_alpha.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/gradients.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/glyph_snapping.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/image_mips.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/resize.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/retained_collections.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/shadows.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/small_images.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/streaming.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/target_formats.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/texture_sources.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/world_entries.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/ui_pixels/world_text.rs",
-        &["gpu.ui-pixels"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/vfx_particles.rs",
-        &["gpu.particle-parity"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs",
-        &["gpu.particle-parity"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/vfx_particles/draw.rs",
-        &["gpu.particle-parity"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/vfx_particles_2d.rs",
-        &["gpu.particle-parity"],
-    ),
-    (
-        "crates/acacia-shader-aot/tests/integration/vfx_depth_collision.rs",
-        &["gpu.vfx-depth-collision"],
-    ),
-    (
-        "crates/acacia-shader/src/tests/variant_cache/mod.rs",
-        &["gpu.shader-variant-cache"],
-    ),
-    (
-        "crates/acacia-tilemap/src/tests/gpu_frame/mod.rs",
-        &["gpu.tilemap-frame-upload"],
-    ),
-    (
-        "crates/acacia-ui-paint/src/tests/gpu_buffers/mod.rs",
-        &["gpu.ui-view-slots"],
-    ),
-    (
-        "crates/acacia-ui-paint/tests/integration/layer_graph.rs",
-        &["gpu.ui-layer-graph"],
-    ),
-    (
-        "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
-        &["gpu.vfx-buffer-pool"],
-    ),
-    (
-        "crates/acacia-video-vulkan/src/tests/backend.rs",
-        &["gpu.video-vulkan-decode"],
-    ),
-    (
-        "crates/acacia-video-vulkan/src/tests/conformance.rs",
-        &["gpu.video-vulkan-decode"],
-    ),
-    (
-        "crates/acacia-water/src/tests/gpu_cascades.rs",
-        &["gpu.water-cascades"],
-    ),
-    (
-        "crates/acacia-winit/src/tests/capture/mod.rs",
-        &["gpu.window-frame-capture"],
-    ),
+    ("crates/acacia-shader-aot/tests/integration/render2d_frame.rs", &["gpu.render2d-frame"]),
+    ("crates/acacia-shader-aot/tests/integration/render3d_bindings.rs", &["gpu.render3d-bindings"]),
+    ("crates/acacia-shader-aot/tests/integration/render3d_lights.rs", &["gpu.render3d-lights"]),
+    ("crates/acacia-shader-aot/tests/integration/terrain2d.rs", &["gpu.terrain2d"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/atlas_growth.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/backdrop.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/canvas_lifecycle.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/canvas_scale.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/colors.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/gallery.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/glyph_alpha.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/gradients.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/glyph_snapping.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/image_mips.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/resize.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/retained_collections.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/shadows.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/small_images.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/streaming.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/target_formats.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/texture_sources.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/world_entries.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/ui_pixels/world_text.rs", &["gpu.ui-pixels"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_particles.rs", &["gpu.particle-parity"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_particles/conformance.rs", &["gpu.particle-parity"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_particles/draw.rs", &["gpu.particle-parity"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_particles_2d.rs", &["gpu.particle-parity"]),
+    ("crates/acacia-shader-aot/tests/integration/vfx_depth_collision.rs", &["gpu.vfx-depth-collision"]),
+    ("crates/acacia-shader/src/tests/variant_cache/mod.rs", &["gpu.shader-variant-cache"]),
+    ("crates/acacia-tilemap/src/tests/gpu_frame/mod.rs", &["gpu.tilemap-frame-upload"]),
+    ("crates/acacia-ui-paint/src/tests/gpu_buffers/mod.rs", &["gpu.ui-view-slots"]),
+    ("crates/acacia-ui-paint/tests/integration/layer_graph.rs", &["gpu.ui-layer-graph"]),
+    ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", &["gpu.vfx-buffer-pool"]),
+    ("crates/acacia-video-vulkan/src/tests/backend.rs", &["gpu.video-vulkan-decode"]),
+    ("crates/acacia-video-vulkan/src/tests/conformance.rs", &["gpu.video-vulkan-decode"]),
+    ("crates/acacia-water/src/tests/gpu_cascades.rs", &["gpu.water-cascades"]),
+    ("crates/acacia-winit/src/tests/capture/mod.rs", &["gpu.window-frame-capture"]),
 ];

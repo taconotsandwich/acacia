@@ -94,10 +94,10 @@ impl DocumentBuilder<'_> {
             }
             panels.push(key);
         }
-        if let Some(initial) = value(element) {
-            if !keys.contains(&initial) {
-                return Some(format!("initial value '{initial}' names no tab"));
-            }
+        if let Some(initial) = value(element)
+            && !keys.contains(&initial)
+        {
+            return Some(format!("initial value '{initial}' names no tab"));
         }
         None
     }

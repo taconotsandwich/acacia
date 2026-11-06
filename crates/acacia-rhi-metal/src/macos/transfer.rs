@@ -61,26 +61,24 @@ impl MetalDevice {
                 query_set,
                 query_index,
             } = command
+                && self.stage_timestamps()
             {
-                if self.stage_timestamps() {
-                    if let Some(encoder) = encoder.take() {
-                        encoder.endEncoding();
-                    }
-                    timestamp_ordering.before_sampling(&self.native, command_buffer)?;
-                    self.encode_stage_timestamp(command_buffer, *query_set, *query_index)?;
-                    continue;
+                if let Some(encoder) = encoder.take() {
+                    encoder.endEncoding();
                 }
+                timestamp_ordering.before_sampling(&self.native, command_buffer)?;
+                self.encode_stage_timestamp(command_buffer, *query_set, *query_index)?;
+                continue;
             }
-            if let TransferCommand::ResolveQuerySet { query_set, .. } = command {
-                if self.stage_timestamps()
-                    && self.query_sets.lock().get(*query_set)?.descriptor.ty
-                        == acacia_rhi::QueryType::Timestamp
-                {
-                    if let Some(encoder) = encoder.take() {
-                        encoder.endEncoding();
-                    }
-                    timestamp_ordering.before_resolve(&self.native, command_buffer)?;
+            if let TransferCommand::ResolveQuerySet { query_set, .. } = command
+                && self.stage_timestamps()
+                && self.query_sets.lock().get(*query_set)?.descriptor.ty
+                    == acacia_rhi::QueryType::Timestamp
+            {
+                if let Some(encoder) = encoder.take() {
+                    encoder.endEncoding();
                 }
+                timestamp_ordering.before_resolve(&self.native, command_buffer)?;
             }
             if encoder.is_none() {
                 let next =

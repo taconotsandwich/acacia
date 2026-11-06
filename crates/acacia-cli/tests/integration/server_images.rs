@@ -220,13 +220,13 @@ fn server_images() {
             .map(|result| String::from_utf8_lossy(&result.stdout).trim().to_owned());
         output(&workspace, engine, &["tag", image_id, &tag]);
         receipt["tag"] = json!(tag);
-        if let Some(previous) = previous {
-            if previous.trim_start_matches("sha256:") != image_id.trim_start_matches("sha256:") {
-                // Never force removal: another tag or running container may still own it.
-                let _ = Command::new(engine)
-                    .args(["image", "rm", &previous])
-                    .output();
-            }
+        if let Some(previous) = previous
+            && previous.trim_start_matches("sha256:") != image_id.trim_start_matches("sha256:")
+        {
+            // Never force removal: another tag or running container may still own it.
+            let _ = Command::new(engine)
+                .args(["image", "rm", &previous])
+                .output();
         }
     }
     fs::write(

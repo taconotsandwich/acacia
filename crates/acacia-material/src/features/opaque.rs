@@ -35,10 +35,8 @@ impl OpaqueUnlitFeature {
         attempt: Option<&acacia_post::ssr_temporal::SsrAttempt>,
         encoded: bool,
     ) {
-        if encoded {
-            if let Some(attempt) = attempt {
-                attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
-            }
+        if encoded && let Some(attempt) = attempt {
+            attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
         }
     }
 }

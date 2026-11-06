@@ -95,12 +95,12 @@ pub(super) fn report(
     primary: &Primary,
 ) {
     let pointer = &primary.frame;
-    if let Some(current) = primary.bound() {
-        if pointer.delta != [0.0, 0.0] {
-            let facts = pointer_facts(pointer, UiPointerButton::None, pointer.delta);
-            let kind = UiActionKind::PointerMove;
-            push_pointer(state, stream.as_deref_mut(), routed, current, kind, facts);
-        }
+    if let Some(current) = primary.bound()
+        && pointer.delta != [0.0, 0.0]
+    {
+        let facts = pointer_facts(pointer, UiPointerButton::None, pointer.delta);
+        let kind = UiActionKind::PointerMove;
+        push_pointer(state, stream.as_deref_mut(), routed, current, kind, facts);
     }
     if primary.over_disabled(state.view()) {
         return;
@@ -137,35 +137,34 @@ pub(super) fn press(
         // A modal scope keeps focus, so a press that lands outside one
         // moves focus nowhere.
         let target = target.filter(|&node| !covered && focus::may_take(state.view(), Some(node)));
-        if let Some(target) = target {
-            if let Some(previous) =
+        if let Some(target) = target
+            && let Some(previous) =
                 reduce::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
-            {
-                focused = true;
-                push_focus_change(
-                    stream.as_deref_mut(),
-                    routed.canvas,
-                    routed.window,
-                    routed.modifiers,
-                    previous.map(|node| UiActionSource::new(state, node)),
-                    Some(UiActionSource::new(state, target)),
-                );
-            }
-        }
-    }
-
-    if pointer.down == Some(UiPointerButton::Primary) {
-        if let (Some(target), Some(position)) = (primary.hovered, primary.position) {
-            field_input::pointer_clear(
-                state,
-                target,
-                position,
-                stream,
+        {
+            focused = true;
+            push_focus_change(
+                stream.as_deref_mut(),
                 routed.canvas,
                 routed.window,
                 routed.modifiers,
+                previous.map(|node| UiActionSource::new(state, node)),
+                Some(UiActionSource::new(state, target)),
             );
         }
+    }
+
+    if pointer.down == Some(UiPointerButton::Primary)
+        && let (Some(target), Some(position)) = (primary.hovered, primary.position)
+    {
+        field_input::pointer_clear(
+            state,
+            target,
+            position,
+            stream,
+            routed.canvas,
+            routed.window,
+            routed.modifiers,
+        );
     }
     focused
 }
@@ -215,22 +214,20 @@ pub(super) fn hold(
     // Slint's slider follows `moved`; a pointer at rest leaves a written value alone.
     let press = pointer.down == Some(UiPointerButton::Primary);
     let moved = pointer.delta != [0.0, 0.0];
-    if (press || moved) && pointer.buttons.contains(UiPointerButtons::PRIMARY) {
-        if let (Some(slider), Some(ControlKind::Slider), Some(position)) =
+    if (press || moved)
+        && pointer.buttons.contains(UiPointerButtons::PRIMARY)
+        && let (Some(slider), Some(ControlKind::Slider), Some(position)) =
             (control, kind, primary.position)
-        {
-            if let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0])
-            {
-                push_number_changed(
-                    stream,
-                    routed.canvas,
-                    UiActionSource::new(state, slider),
-                    routed.window,
-                    routed.modifiers,
-                    value,
-                );
-            }
-        }
+        && let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0])
+    {
+        push_number_changed(
+            stream,
+            routed.canvas,
+            UiActionSource::new(state, slider),
+            routed.window,
+            routed.modifiers,
+            value,
+        );
     }
 
     // Native text caret placement: the press that lands on a field seats
@@ -240,14 +237,13 @@ pub(super) fn hold(
     // shifted press extends instead of collapsing, from the caret the
     // field already had, and the authored `user-select` where the press
     // landed says what the pointer may do to the selection at all.
-    if pointer.any_held {
-        if let (Some(input), Some(ControlKind::TextInput), Some(position)) =
+    if pointer.any_held
+        && let (Some(input), Some(ControlKind::TextInput), Some(position)) =
             (control, kind, primary.position)
-        {
-            let extend = pointer.down.is_none() || extend;
-            let select = state.style(pressed).user_select;
-            text_edit::place_caret(state, input, position, extend, select);
-        }
+    {
+        let extend = pointer.down.is_none() || extend;
+        let select = state.style(pressed).user_select;
+        text_edit::place_caret(state, input, position, extend, select);
     }
 }
 

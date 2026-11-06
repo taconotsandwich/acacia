@@ -44,11 +44,11 @@ impl BufferPool {
             usage: desc.usage,
         };
 
-        if let Some(entries) = self.available.get_mut(&key) {
-            if let Some(entry) = entries.pop() {
-                self.in_use.insert(entry.handle, key);
-                return entry.handle;
-            }
+        if let Some(entries) = self.available.get_mut(&key)
+            && let Some(entry) = entries.pop()
+        {
+            self.in_use.insert(entry.handle, key);
+            return entry.handle;
         }
 
         let handle = buffers.create(gpu, desc);

@@ -163,10 +163,10 @@ fn migrate_or_drop_stale_handles(
     to_remove.clear();
     for (wid, w) in worlds.iter() {
         for e in w.tracked_entities() {
-            if let Some(target) = want.get(&e) {
-                if target != wid {
-                    to_remove.push((*wid, e));
-                }
+            if let Some(target) = want.get(&e)
+                && target != wid
+            {
+                to_remove.push((*wid, e));
             }
         }
     }

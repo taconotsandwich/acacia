@@ -282,10 +282,10 @@ fn current_packaged_desktop_layout() -> PackagedDesktopLayout {
 }
 
 unsafe fn write_path(path: Option<&Path>, out_buf: *mut u8, out_capacity: i32) -> i32 {
-    unsafe {
-        let value = path.map(Path::to_string_lossy).unwrap_or_default();
-        write_utf8(&value, out_buf, out_capacity)
-    }
+    let value = path.map(Path::to_string_lossy).unwrap_or_default();
+    // SAFETY: the caller passes `out_buf` as null or writable for
+    // `out_capacity` bytes, which is what `write_utf8` requires.
+    unsafe { write_utf8(&value, out_buf, out_capacity) }
 }
 
 unsafe fn write_utf8(value: &str, out_buf: *mut u8, out_capacity: i32) -> i32 {

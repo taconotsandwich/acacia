@@ -531,10 +531,11 @@ fn cfg_attr_affects_cfg(list: &MetaList) -> Result<bool, String> {
         if is_ident(attribute.path(), "cfg") {
             return Ok(true);
         }
-        if let Meta::List(nested) = attribute {
-            if is_ident(&nested.path, "cfg_attr") && cfg_attr_affects_cfg(nested)? {
-                return Ok(true);
-            }
+        if let Meta::List(nested) = attribute
+            && is_ident(&nested.path, "cfg_attr")
+            && cfg_attr_affects_cfg(nested)?
+        {
+            return Ok(true);
         }
     }
     Ok(false)

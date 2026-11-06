@@ -363,22 +363,22 @@ struct GpuProbeCallVisitor {
 
 impl<'ast> syn::visit::Visit<'ast> for GpuProbeCallVisitor {
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if let syn::Expr::Path(path) = call.func.as_ref() {
-            if let Some(segment) = path.path.segments.last() {
-                let called = segment.ident.to_string();
-                self.direct_probe |= matches!(
-                    called.as_str(),
-                    "try_init_gpu"
-                        | "linked_gpu"
-                        | "shared_test_gpu"
-                        | "gpu_or_skip"
-                        | "gpu_action_or_skip"
-                        | "gpu_probe_or_skip"
-                        | "gpu_ready_or_skip"
-                        | "skip_if_no_gpu"
-                );
-                self.calls.insert(called);
-            }
+        if let syn::Expr::Path(path) = call.func.as_ref()
+            && let Some(segment) = path.path.segments.last()
+        {
+            let called = segment.ident.to_string();
+            self.direct_probe |= matches!(
+                called.as_str(),
+                "try_init_gpu"
+                    | "linked_gpu"
+                    | "shared_test_gpu"
+                    | "gpu_or_skip"
+                    | "gpu_action_or_skip"
+                    | "gpu_probe_or_skip"
+                    | "gpu_ready_or_skip"
+                    | "skip_if_no_gpu"
+            );
+            self.calls.insert(called);
         }
         syn::visit::visit_expr_call(self, call);
     }

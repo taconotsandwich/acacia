@@ -299,10 +299,9 @@ impl MontageInstance {
     pub fn set_next_section(&mut self, montage: &Montage, from: &str, to: &str) {
         if let (Some(from_idx), Some(to_idx)) =
             (montage.section_index(from), montage.section_index(to))
+            && let Some(link) = self.section_links.get_mut(from_idx as usize)
         {
-            if let Some(link) = self.section_links.get_mut(from_idx as usize) {
-                *link = Some(to_idx);
-            }
+            *link = Some(to_idx);
         }
     }
 

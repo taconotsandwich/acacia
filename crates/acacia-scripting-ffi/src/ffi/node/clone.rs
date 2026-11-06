@@ -92,15 +92,14 @@ pub unsafe extern "C" fn acacia_node_clone(
             if let (Some(child_d), Some(parent_d)) = (
                 acacia_node::node_dimension(world, source),
                 acacia_node::node_dimension(world, parent),
-            ) {
-                if acacia_node::validate_dimension_edge_kinds(child_d, parent_d).is_err() {
-                    set_last_error(&format!(
-                        "cannot attach a cloned {} node under a {} parent",
-                        child_d.as_serialized_key(),
-                        parent_d.as_serialized_key()
-                    ));
-                    return StatusCode::DimensionMismatch;
-                }
+            ) && acacia_node::validate_dimension_edge_kinds(child_d, parent_d).is_err()
+            {
+                set_last_error(&format!(
+                    "cannot attach a cloned {} node under a {} parent",
+                    child_d.as_serialized_key(),
+                    parent_d.as_serialized_key()
+                ));
+                return StatusCode::DimensionMismatch;
             }
         }
 

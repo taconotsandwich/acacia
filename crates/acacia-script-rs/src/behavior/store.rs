@@ -246,16 +246,17 @@ impl Behaviors {
                 && world
                     .world()
                     .is_instance_enabled_by_id(entity, task.owner, 0);
-            if task.active && !task.handle.is_finished() {
-                if let Some(wait) = &mut task.wait {
-                    match wait.advance(tick, delta) {
-                        Ok(true) => {
-                            task.wait = None;
-                            task.ready = true;
-                        }
-                        Ok(false) => {}
-                        Err(fault) => task.handle.fault(fault),
+            if task.active
+                && !task.handle.is_finished()
+                && let Some(wait) = &mut task.wait
+            {
+                match wait.advance(tick, delta) {
+                    Ok(true) => {
+                        task.wait = None;
+                        task.ready = true;
                     }
+                    Ok(false) => {}
+                    Err(fault) => task.handle.fault(fault),
                 }
             }
         }

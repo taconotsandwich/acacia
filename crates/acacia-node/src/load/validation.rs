@@ -234,10 +234,10 @@ fn validate_unique_node_ids(nodes: &[NodeData]) -> Result<(), NodeError> {
 fn validate_parent_refs(nodes: &[NodeData]) -> Result<(), NodeError> {
     let node_ids: HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
     for node in nodes {
-        if let Some(parent_uuid) = node.parent {
-            if !node_ids.contains(&parent_uuid) {
-                return Err(NodeError::MissingParent(parent_uuid));
-            }
+        if let Some(parent_uuid) = node.parent
+            && !node_ids.contains(&parent_uuid)
+        {
+            return Err(NodeError::MissingParent(parent_uuid));
         }
     }
 

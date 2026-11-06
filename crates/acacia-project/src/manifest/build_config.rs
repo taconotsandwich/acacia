@@ -117,12 +117,13 @@ impl<'de> Deserialize<'de> for BuildHostSection {
                     section.profiles.insert(name, profile);
                 }
 
-                if let Some(default) = section.default.as_deref() {
-                    if default != "std" && !section.profiles.contains_key(default) {
-                        return Err(de::Error::custom(format!(
-                            "default host profile '{default}' is not declared"
-                        )));
-                    }
+                if let Some(default) = section.default.as_deref()
+                    && default != "std"
+                    && !section.profiles.contains_key(default)
+                {
+                    return Err(de::Error::custom(format!(
+                        "default host profile '{default}' is not declared"
+                    )));
                 }
 
                 Ok(section)

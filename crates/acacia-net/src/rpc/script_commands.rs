@@ -28,19 +28,18 @@ impl ScriptRpcRequest {
             return Err(ScriptRpcError::PeerNotReady);
         }
         #[cfg(feature = "native-script-replication")]
-        if let Some((script_type, attachment)) = self.native_attachment {
-            if super::dispatch::attachment_identity(world, self.entity, script_type.0)
+        if let Some((script_type, attachment)) = self.native_attachment
+            && (super::dispatch::attachment_identity(world, self.entity, script_type.0)
                 != Some(attachment)
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
-                    .is_none_or(|method| method.script_type != script_type.0)
-            {
-                return Err(ScriptRpcError::UnknownEntity);
-            }
+                    .is_none_or(|method| method.script_type != script_type.0))
+        {
+            return Err(ScriptRpcError::UnknownEntity);
         }
-        if let Some((script_type, attachment)) = self.managed_attachment {
-            if world
+        if let Some((script_type, attachment)) = self.managed_attachment
+            && (world
                 .get_resource::<ManagedScriptStore>()
                 .and_then(|store| {
                     store.get(self.entity, script_type).map(|entry| {
@@ -51,10 +50,9 @@ impl ScriptRpcRequest {
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
-                    .is_none_or(|method| method.script_type != script_type.0)
-            {
-                return Err(ScriptRpcError::UnknownEntity);
-            }
+                    .is_none_or(|method| method.script_type != script_type.0))
+        {
+            return Err(ScriptRpcError::UnknownEntity);
         }
         queue_reserved_rpc(
             world,

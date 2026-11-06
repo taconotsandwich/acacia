@@ -368,11 +368,11 @@ fn collect_attribute_value_spans(
 ) -> Result<(), RewriteError> {
     for node in nodes {
         let attrs = scan_attributes(bytes, &node.open_span)?;
-        if let Some(attr) = written_attribute(&attrs, source, name) {
-            if let Some(range) = attr.value_range.clone() {
-                let value = source[range.clone()].to_string();
-                out.push((range, attr.quote.unwrap_or(b'"'), value));
-            }
+        if let Some(attr) = written_attribute(&attrs, source, name)
+            && let Some(range) = attr.value_range.clone()
+        {
+            let value = source[range.clone()].to_string();
+            out.push((range, attr.quote.unwrap_or(b'"'), value));
         }
         collect_attribute_value_spans(&node.children, source, bytes, name, out)?;
     }

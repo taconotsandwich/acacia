@@ -21,10 +21,10 @@ const CAST_SHADOWS: &str = "acacia.tilemap3d.cast_shadows";
 /// The calling script's pending value under `key` during deferred
 /// dispatch, else `committed`.
 fn observed<T: Clone + 'static>(e: Entity, key: &'static str, committed: T) -> T {
-    if is_deferred() {
-        if let Some(pending) = overlay_get_value(e, key) {
-            return pending;
-        }
+    if is_deferred()
+        && let Some(pending) = overlay_get_value(e, key)
+    {
+        return pending;
     }
     committed
 }

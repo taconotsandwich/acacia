@@ -130,12 +130,12 @@ pub fn ui_css_restyle_system(world: &mut World) {
                             order
                         }
                     };
-                    if state.external_stylesheets[order].is_none() || reloaded_assets.contains(&id)
+                    if (state.external_stylesheets[order].is_none()
+                        || reloaded_assets.contains(&id))
+                        && let Some(sheet) = state.css_handles[i].get()
                     {
-                        if let Some(sheet) = state.css_handles[i].get() {
-                            state.external_stylesheets[order] = Some(sheet.stylesheet.clone());
-                            restyled = true;
-                        }
+                        state.external_stylesheets[order] = Some(sheet.stylesheet.clone());
+                        restyled = true;
                     }
                     // Keep the handle: its shared asset slot is updated by hot
                     // reload, and the event above tells us when to refresh the
@@ -146,15 +146,14 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     let id = state.css_handles[i].id();
                     tracing::debug!(%id, "external stylesheet is unavailable");
                     state.css_handles.swap_remove(i);
-                    if let Some(order) = state.css_asset_orders.remove(&id) {
-                        if state
+                    if let Some(order) = state.css_asset_orders.remove(&id)
+                        && state
                             .external_stylesheets
                             .get(order)
                             .is_some_and(Option::is_some)
-                        {
-                            state.external_stylesheets[order] = None;
-                            restyled = true;
-                        }
+                    {
+                        state.external_stylesheets[order] = None;
+                        restyled = true;
                     }
                 }
                 _ => i += 1,

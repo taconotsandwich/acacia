@@ -219,10 +219,10 @@ impl DockTree {
 
     /// Select tab `index` in the leaf at `path`. No-op on a bad path/index.
     pub fn select_tab(&mut self, path: &[usize], index: usize) {
-        if let Some(DockNode::Leaf { tabs, selected }) = self.node_at_mut(path) {
-            if index < tabs.len() {
-                *selected = index;
-            }
+        if let Some(DockNode::Leaf { tabs, selected }) = self.node_at_mut(path)
+            && index < tabs.len()
+        {
+            *selected = index;
         }
     }
 
@@ -289,16 +289,13 @@ impl DockTree {
     pub fn move_panel(&mut self, panel: &str, target_path: &[usize], position: DropPosition) {
         // Center-dropping a panel onto the leaf that already holds it (and only
         // it) is a no-op; guard so we do not churn the tree pointlessly.
-        if position == DropPosition::Center {
-            if let Some((home, _)) = self.find_panel(panel) {
-                if home == target_path {
-                    if let Some(DockNode::Leaf { tabs, .. }) = self.node_at(target_path) {
-                        if tabs.len() == 1 {
-                            return;
-                        }
-                    }
-                }
-            }
+        if position == DropPosition::Center
+            && let Some((home, _)) = self.find_panel(panel)
+            && home == target_path
+            && let Some(DockNode::Leaf { tabs, .. }) = self.node_at(target_path)
+            && tabs.len() == 1
+        {
+            return;
         }
 
         self.detach_panel(panel);

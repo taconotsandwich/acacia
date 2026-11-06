@@ -107,20 +107,19 @@ struct Part<'a> {
 
 fn parts(cache: &ShapeMeshCache) -> Vec<Part<'_>> {
     let mut parts = Vec::new();
-    if let Some(profile) = cache.profile.as_ref() {
-        if let Some(color) = profile
+    if let Some(profile) = cache.profile.as_ref()
+        && let Some(color) = profile
             .fill
             .texture
             .filter(|_| !cache.mesh.fill_indices.is_empty())
-        {
-            parts.push(Part {
-                vertices: &cache.mesh.fill_vertices,
-                indices: &cache.mesh.fill_indices,
-                color,
-                normal: profile.fill.normal_map,
-                fill: true,
-            });
-        }
+    {
+        parts.push(Part {
+            vertices: &cache.mesh.fill_vertices,
+            indices: &cache.mesh.fill_indices,
+            color,
+            normal: profile.fill.normal_map,
+            fill: true,
+        });
     }
     parts.extend(
         cache
@@ -251,10 +250,10 @@ fn image_handle_texture(
 ) -> Option<TextureHandle> {
     let id = handle.id();
     let image = canonical(server, handle).get()?;
-    if let Some((previous, handle)) = resources.images.get(&(id, normal)) {
-        if Arc::ptr_eq(previous, &image) {
-            return Some(*handle);
-        }
+    if let Some((previous, handle)) = resources.images.get(&(id, normal))
+        && Arc::ptr_eq(previous, &image)
+    {
+        return Some(*handle);
     }
     let handle = if normal {
         acacia_render2d::atlas_upload::upload_normal_image(gpu, textures, &image)

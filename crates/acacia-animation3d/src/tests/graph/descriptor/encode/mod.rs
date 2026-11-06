@@ -394,7 +394,7 @@ fn montage_slot_node(id: u32, mask: Option<BoneMask>) -> AnimationNodeDescriptor
 }
 
 macro_rules! round_trip_node_test {
-    ($name:ident, $node:expr_2021) => {
+    ($name:ident, $node:expr) => {
         #[test]
         fn $name() {
             assert_round_trip(vec![$node]);
@@ -446,7 +446,7 @@ fn montage_slot_round_trips_with_and_without_bone_mask() {
 }
 
 macro_rules! parameter_round_trip_test {
-    ($name:ident, $default:expr_2021) => {
+    ($name:ident, $default:expr) => {
         #[test]
         fn $name() {
             let graph = AnimationGraphDescriptor {

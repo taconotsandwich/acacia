@@ -104,10 +104,8 @@ impl RenderFeature for VfxBillboardFeature {
             });
         let clips_output = self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
         let depth_target = self.depth_target();
-        if clips_output {
-            if let Some(extent) = output_extent {
-                add_vfx_output_depth(graph, depth_format, extent);
-            }
+        if clips_output && let Some(extent) = output_extent {
+            add_vfx_output_depth(graph, depth_format, extent);
         }
         let native = graph.native_output_rect();
         #[cfg(feature = "particles2d")]

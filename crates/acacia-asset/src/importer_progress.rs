@@ -36,10 +36,10 @@ impl ImportProgressUpdate {
         completed: u64,
         total: Option<u64>,
     ) -> Result<Self, ImportProgressUpdateError> {
-        if let Some(total) = total {
-            if completed > total {
-                return Err(ImportProgressUpdateError { completed, total });
-            }
+        if let Some(total) = total
+            && completed > total
+        {
+            return Err(ImportProgressUpdateError { completed, total });
         }
         Ok(Self {
             stage: stage.into(),

@@ -38,8 +38,7 @@ fn deserialize(table: acacia_binary::Table) -> ClothData {
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
         .expect("authored Cloth deserializes");
-    let cloth = world.get_component::<ClothData>(entity).unwrap().clone();
-    cloth
+    world.get_component::<ClothData>(entity).unwrap().clone()
 }
 
 #[test]

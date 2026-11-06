@@ -65,23 +65,23 @@ impl InspectorTarget {
             target.enabled = node.active;
             return target;
         }
-        if let Some(asset) = node_asset_target_asset(snapshot) {
-            if let Ok(nodes) = read_node_asset_nodes(&snapshot.project_path, asset) {
-                let selected = nodes
-                    .iter()
-                    .find(|node| node.id == selected_structure_id)
-                    .or_else(|| preorder_indices(&nodes).first().map(|index| &nodes[*index]));
-                if let Some(node) = selected {
-                    target.has_selection = true;
-                    target.id = node.id.clone();
-                    target.name = node.name.clone();
-                    target.kind = node.dimension.as_serialized_key().into();
-                    target.icon = "node".into();
-                    target.source = format!("Node Asset: {}", asset.name);
-                    target.target_type = "node-asset".into();
-                    target.enabled = node.active;
-                    return target;
-                }
+        if let Some(asset) = node_asset_target_asset(snapshot)
+            && let Ok(nodes) = read_node_asset_nodes(&snapshot.project_path, asset)
+        {
+            let selected = nodes
+                .iter()
+                .find(|node| node.id == selected_structure_id)
+                .or_else(|| preorder_indices(&nodes).first().map(|index| &nodes[*index]));
+            if let Some(node) = selected {
+                target.has_selection = true;
+                target.id = node.id.clone();
+                target.name = node.name.clone();
+                target.kind = node.dimension.as_serialized_key().into();
+                target.icon = "node".into();
+                target.source = format!("Node Asset: {}", asset.name);
+                target.target_type = "node-asset".into();
+                target.enabled = node.active;
+                return target;
             }
         }
         if let Some(asset) = snapshot

@@ -100,10 +100,10 @@ pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
         collect_conditions(key, sheet, &mut facts.conditions);
         for rule in &sheet.rules {
             for state in rule.custom_states() {
-                if let Some(name) = custom_state_name(state) {
-                    if !states.contains(&name) {
-                        states.push(name);
-                    }
+                if let Some(name) = custom_state_name(state)
+                    && !states.contains(&name)
+                {
+                    states.push(name);
                 }
             }
         }

@@ -57,13 +57,13 @@ fn tile_dependencies(tile: &TileDef3D) -> impl Iterator<Item = AssetId> + '_ {
 
 /// Validate a baked tileset, naming the first tile and field at fault.
 pub(super) fn tileset_from_stored(stored: StoredTileset3D) -> Result<Tileset3D, String> {
-    if let Some(type_name) = stored.type_name.as_deref() {
-        if type_name != Tileset3D::TYPE_NAME {
-            return Err(format!(
-                "tileset type is '{type_name}', expected '{}'",
-                Tileset3D::TYPE_NAME
-            ));
-        }
+    if let Some(type_name) = stored.type_name.as_deref()
+        && type_name != Tileset3D::TYPE_NAME
+    {
+        return Err(format!(
+            "tileset type is '{type_name}', expected '{}'",
+            Tileset3D::TYPE_NAME
+        ));
     }
     let tiles = stored
         .tiles

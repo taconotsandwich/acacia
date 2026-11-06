@@ -60,16 +60,16 @@ fn css_declaration_spans(css: &str, body_range: Range<usize>) -> Vec<CssDeclarat
             break;
         };
         let segment = trimmed_range(css, declaration_start..separator);
-        if !segment.is_empty() {
-            if let Some(colon) = find_css_declaration_colon(css, segment.clone()) {
-                let property_range = trimmed_range(css, segment.start..colon);
-                let value_range = trimmed_range(css, colon + 1..segment.end);
-                if !property_range.is_empty() && !value_range.is_empty() {
-                    declarations.push(CssDeclarationSpan {
-                        property_range,
-                        value_range,
-                    });
-                }
+        if !segment.is_empty()
+            && let Some(colon) = find_css_declaration_colon(css, segment.clone())
+        {
+            let property_range = trimmed_range(css, segment.start..colon);
+            let value_range = trimmed_range(css, colon + 1..segment.end);
+            if !property_range.is_empty() && !value_range.is_empty() {
+                declarations.push(CssDeclarationSpan {
+                    property_range,
+                    value_range,
+                });
             }
         }
         declaration_start = next_position;

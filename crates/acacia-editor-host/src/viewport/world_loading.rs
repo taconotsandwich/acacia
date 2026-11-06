@@ -224,10 +224,10 @@ impl ViewportRenderer {
                         snapshot.node_id
                     )),
                 };
-                if let Err(error) = restored {
-                    if self.skipped_runtime_nodes.insert(snapshot.node_id) {
-                        errors.push(error);
-                    }
+                if let Err(error) = restored
+                    && self.skipped_runtime_nodes.insert(snapshot.node_id)
+                {
+                    errors.push(error);
                 }
             }
             reported(errors)

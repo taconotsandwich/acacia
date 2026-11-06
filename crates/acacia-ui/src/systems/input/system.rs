@@ -58,10 +58,10 @@ pub fn ui_input_system(world: &mut World) {
     // Content that moved under a pointer after the frame read what it is over
     // may stay there while the pointer never moves again, so the next frame
     // reads what that pointer is over now.
-    if answers.iter().any(|answer| answer.hover_stale) {
-        if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
-            demand.request_frame();
-        }
+    if answers.iter().any(|answer| answer.hover_stale)
+        && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
+    {
+        demand.request_frame();
     }
 
     for answer in answers {

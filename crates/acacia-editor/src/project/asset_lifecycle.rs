@@ -123,13 +123,13 @@ impl PreparedAssetRegistryRefresh {
             write,
             changed,
         } = self;
-        if changed {
-            if let Err(error) = validate_asset_registry_for_project(service, write.registry()) {
-                return Err(AssetRegistryRefreshFailure {
-                    message: error.to_string(),
-                    lease: Box::new(write.into_commit_lease()),
-                });
-            }
+        if changed
+            && let Err(error) = validate_asset_registry_for_project(service, write.registry())
+        {
+            return Err(AssetRegistryRefreshFailure {
+                message: error.to_string(),
+                lease: Box::new(write.into_commit_lease()),
+            });
         }
         let (store, lease) = if changed || write.base_generation_sha256().is_none() {
             match write.commit_retaining_lease() {

@@ -45,18 +45,18 @@ pub(super) fn run(
     let mut output_error = None;
     let mut failure_emitted = false;
     let outcome = runner.run(&request, |event| {
-        if let TestEvent::RunStarted { run_id } = &event {
-            if cancellation.started(run_id) {
-                runner.cancel(run_id);
-            }
+        if let TestEvent::RunStarted { run_id } = &event
+            && cancellation.started(run_id)
+        {
+            runner.cancel(run_id);
         }
         failure_emitted |= matches!(event, TestEvent::RunFailed { .. });
-        if output_error.is_none() {
-            if let Err(error) = output::event(output, args.format, &event) {
-                output_error = Some(error);
-                if let Some(run_id) = cancellation.interrupt() {
-                    runner.cancel(&run_id);
-                }
+        if output_error.is_none()
+            && let Err(error) = output::event(output, args.format, &event)
+        {
+            output_error = Some(error);
+            if let Some(run_id) = cancellation.interrupt() {
+                runner.cancel(&run_id);
             }
         }
     });

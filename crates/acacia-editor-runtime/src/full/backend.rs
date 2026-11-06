@@ -291,12 +291,11 @@ impl PlayModeBackend for RuntimePlayBackend {
         // A session that presents answers with the frame it drew last, which
         // is the frame the Game View shows.
         #[cfg(feature = "editor-package-acacia-rendering")]
-        if let Some(session) = self.session.as_ref() {
-            if let Some(frame) =
+        if let Some(session) = self.session.as_ref()
+            && let Some(frame) =
                 super::present::save_presented_frame(&session.app.world, width, height, output)?
-            {
-                return Ok(frame);
-            }
+        {
+            return Ok(frame);
         }
         offscreen_render::render_frame(node_file, project_root, width, height, output)
     }

@@ -54,10 +54,10 @@ impl Track {
         if state.storage_identity() != self.storage || state.schema_identity() != self.schema {
             return;
         }
-        if state.interpolate(&latest.values, &latest.values, 1.0, self.owned) == Ok(true) {
-            if let Err(error) = state.apply(world) {
-                tracing::warn!(%error, "could not restore authoritative interpolation state");
-            }
+        if state.interpolate(&latest.values, &latest.values, 1.0, self.owned) == Ok(true)
+            && let Err(error) = state.apply(world)
+        {
+            tracing::warn!(%error, "could not restore authoritative interpolation state");
         }
     }
 

@@ -110,7 +110,7 @@ impl Drop for ScopeGuard {
 /// Usage: `scope!("my_function")` creates a ScopeGuard that times until end of scope.
 #[macro_export]
 macro_rules! scope {
-    ($name:expr_2021) => {
+    ($name:expr) => {
         let _scope_guard = $crate::scope::ScopeGuard::new($name);
     };
 }

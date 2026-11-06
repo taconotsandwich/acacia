@@ -329,27 +329,25 @@ impl ImportPipeline {
                         &mut prerequisites,
                     );
                 }
-                if let Some(entry) = self.registry.lookup(dependency.asset_id()) {
-                    if let Some(source) = project_source_key(entry.key().as_str()) {
-                        if candidate_sources.contains(&source)
-                            || self.manifest.get(&source).is_some()
-                            || !published_graph
-                                .claimed_owners_for_source(&source)
-                                .is_empty()
-                            || self
-                                .registry
-                                .lookup_by_key(&source)
-                                .is_some_and(|entry| entry.importer().is_some())
-                        {
-                            retain_prerequisite_source(
-                                source,
-                                &candidate_sources,
-                                &current_claim_owners,
-                                &published_graph,
-                                &mut prerequisites,
-                            );
-                        }
-                    }
+                if let Some(entry) = self.registry.lookup(dependency.asset_id())
+                    && let Some(source) = project_source_key(entry.key().as_str())
+                    && (candidate_sources.contains(&source)
+                        || self.manifest.get(&source).is_some()
+                        || !published_graph
+                            .claimed_owners_for_source(&source)
+                            .is_empty()
+                        || self
+                            .registry
+                            .lookup_by_key(&source)
+                            .is_some_and(|entry| entry.importer().is_some()))
+                {
+                    retain_prerequisite_source(
+                        source,
+                        &candidate_sources,
+                        &current_claim_owners,
+                        &published_graph,
+                        &mut prerequisites,
+                    );
                 }
                 for reference in dependency.references() {
                     let Some(source) = project_source_key(reference) else {

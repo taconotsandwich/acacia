@@ -92,11 +92,11 @@ fn visit(
             if words.first().map(String::as_str) == Some("cargo") {
                 found.commands.push(words);
             }
-        } else if node.tag_name().name() == "ProjectReference" {
-            if let Some(include) = node.attribute("Include") {
-                let referenced = normalize(&format!("{folder}/{}", include.replace('\\', "/")));
-                visit(root, &referenced, given, seen, found)?;
-            }
+        } else if node.tag_name().name() == "ProjectReference"
+            && let Some(include) = node.attribute("Include")
+        {
+            let referenced = normalize(&format!("{folder}/{}", include.replace('\\', "/")));
+            visit(root, &referenced, given, seen, found)?;
         }
     }
     Ok(())

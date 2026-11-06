@@ -53,12 +53,11 @@ impl AcaciaApp {
         if let Some((window, request, command)) =
             self.native_menu.context_actions.get(&event.id).cloned()
         {
-            if self.windows.contains_key(&window) {
-                if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
-                    if menus.finish_context(window, request, Ok(Some(command))) {
-                        self.request_frame();
-                    }
-                }
+            if self.windows.contains_key(&window)
+                && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+                && menus.finish_context(window, request, Ok(Some(command)))
+            {
+                self.request_frame();
             }
             return;
         }
@@ -66,12 +65,11 @@ impl AcaciaApp {
             return;
         };
         let text_focused = self.window_text_input_enabled(window);
-        if self.windows.contains_key(&window) {
-            if let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>() {
-                if menus.activate(window, &command, text_focused) {
-                    self.request_frame();
-                }
-            }
+        if self.windows.contains_key(&window)
+            && let Some(menus) = self.app.world.get_resource_mut::<WindowMenus>()
+            && menus.activate(window, &command, text_focused)
+        {
+            self.request_frame();
         }
     }
 }

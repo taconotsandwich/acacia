@@ -197,10 +197,10 @@ fn helper_command(role: &str, pid_file: Option<&Path>) -> Command {
 fn wait_for_process_id(path: &Path) -> u32 {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
-        if let Ok(contents) = fs::read_to_string(path) {
-            if let Ok(process_id) = contents.parse::<u32>() {
-                return process_id;
-            }
+        if let Ok(contents) = fs::read_to_string(path)
+            && let Ok(process_id) = contents.parse::<u32>()
+        {
+            return process_id;
         }
         assert!(
             Instant::now() < deadline,

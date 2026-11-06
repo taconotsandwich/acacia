@@ -214,12 +214,11 @@ impl<'a> Scrolling<'a> {
         position: Option<[f32; 2]>,
     ) {
         let hit = self.bars.get(index).copied().flatten();
-        if !pointer.any_held {
-            if let Some(grab) = state.scrollbar_grab.take() {
-                if let (true, Some(hit)) = (grab.pointer == pointer.pointer, hit) {
-                    self.moved.extend(scroll::bar::release(state, grab, hit));
-                }
-            }
+        if !pointer.any_held
+            && let Some(grab) = state.scrollbar_grab.take()
+            && let (true, Some(hit)) = (grab.pointer == pointer.pointer, hit)
+        {
+            self.moved.extend(scroll::bar::release(state, grab, hit));
         }
         let Some(position) = position else {
             return;

@@ -172,20 +172,19 @@ impl FixedUpdate for NativeTestDriver {
 impl OnDestroy for NativeTestDriver {
     fn on_destroy(&mut self, cx: &mut ScriptCtx<'_>) {
         ACTIVE.with(|active| {
-            if let Some(test) = active.borrow_mut().as_mut() {
-                if test.status == TestStatus::Running
-                    && test.owner.is_none_or(|owner| owner == cx.entity())
-                {
-                    test.failures.push(if test.cancel_requested {
-                        TestFailure::new(FailureKind::Canceled, "test canceled")
-                    } else {
-                        TestFailure::new(
-                            FailureKind::Script,
-                            "native test driver was destroyed before completion",
-                        )
-                    });
-                    test.finish(cx);
-                }
+            if let Some(test) = active.borrow_mut().as_mut()
+                && test.status == TestStatus::Running
+                && test.owner.is_none_or(|owner| owner == cx.entity())
+            {
+                test.failures.push(if test.cancel_requested {
+                    TestFailure::new(FailureKind::Canceled, "test canceled")
+                } else {
+                    TestFailure::new(
+                        FailureKind::Script,
+                        "native test driver was destroyed before completion",
+                    )
+                });
+                test.finish(cx);
             }
         });
     }
@@ -251,12 +250,12 @@ fn dispatch(cx: &mut ScriptCtx<'_>, phase: TestPhase) {
             test.finish(cx);
             return;
         }
-        if phase == TestPhase::Update {
-            if let Err(failure) = test.context.input.pump() {
-                test.failures.push(failure);
-                test.finish(cx);
-                return;
-            }
+        if phase == TestPhase::Update
+            && let Err(failure) = test.context.input.pump()
+        {
+            test.failures.push(failure);
+            test.finish(cx);
+            return;
         }
         if !test.started {
             if phase != TestPhase::Update {
@@ -337,13 +336,13 @@ impl ActiveTest {
             self.failures.push(failure);
         }
         self.context.phase = TestPhase::Teardown;
-        if self.started {
-            if let Err(mut failure) = guarded(FailureKind::Teardown, || {
+        if self.started
+            && let Err(mut failure) = guarded(FailureKind::Teardown, || {
                 self.case.after_each(cx, &mut self.context)
-            }) {
-                failure.kind = FailureKind::Teardown;
-                self.failures.push(failure);
-            }
+            })
+        {
+            failure.kind = FailureKind::Teardown;
+            self.failures.push(failure);
         }
         self.failures.extend(super::drain_gameplay_faults());
         if let Err(mut failure) = self.context.input.finish(false) {

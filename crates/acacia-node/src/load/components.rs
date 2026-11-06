@@ -60,15 +60,15 @@ fn deserialize_node_components(
             .is_err()
         {
             #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-            if component_name.contains('.') {
-                if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
-                    if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                        deserialize_authored_component(world, entity, descriptor, value)?;
-                        continue;
-                    }
-                    if let Some(error) = registry.group_error(&descriptor_key) {
-                        return Err(error);
-                    }
+            if component_name.contains('.')
+                && let Ok(descriptor_key) = DescriptorKey::new(component_name.clone())
+            {
+                if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
+                    deserialize_authored_component(world, entity, descriptor, value)?;
+                    continue;
+                }
+                if let Some(error) = registry.group_error(&descriptor_key) {
+                    return Err(error);
                 }
             }
             if let Some(error) = registry

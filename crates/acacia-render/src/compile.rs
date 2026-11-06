@@ -51,10 +51,10 @@ impl RenderGraph {
 
     pub(crate) fn compile_cached(&mut self) -> Result<Arc<CompiledGraph>, RenderGraphError> {
         let signature = self.compile_signature();
-        if let Some(cache) = &self.compiled_cache {
-            if cache.signature == signature {
-                return Ok(cache.compiled.clone());
-            }
+        if let Some(cache) = &self.compiled_cache
+            && cache.signature == signature
+        {
+            return Ok(cache.compiled.clone());
         }
 
         let compiled = Arc::new(self.compile()?);

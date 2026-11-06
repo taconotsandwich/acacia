@@ -67,10 +67,10 @@ impl AudioState {
 
     /// Select the default for subsequent spatial voices. None uses AudioConfig.
     pub fn set_default_spatializer(&mut self, name: Option<&str>) -> Result<(), AudioError> {
-        if let Some(name) = name {
-            if !self.spatializers.contains(name) {
-                return Err(unknown(name));
-            }
+        if let Some(name) = name
+            && !self.spatializers.contains(name)
+        {
+            return Err(unknown(name));
         }
         self.spatializers.default = name.map(str::to_owned);
         Ok(())

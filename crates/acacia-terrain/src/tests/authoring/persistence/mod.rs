@@ -285,12 +285,12 @@ fn second_stroke_overwrites_first_save() {
     // contents should match `second`.
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(2_000);
     loop {
-        if let Ok(bytes) = std::fs::read(&path) {
-            if bytes != first_bytes {
-                let decoded = decode_tile(&bytes).expect("decode");
-                assert_eq!(decoded, second);
-                return;
-            }
+        if let Ok(bytes) = std::fs::read(&path)
+            && bytes != first_bytes
+        {
+            let decoded = decode_tile(&bytes).expect("decode");
+            assert_eq!(decoded, second);
+            return;
         }
         if std::time::Instant::now() >= deadline {
             panic!("second write did not land within 2 s");

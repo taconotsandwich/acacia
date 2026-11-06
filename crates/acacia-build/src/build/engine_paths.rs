@@ -39,14 +39,13 @@ pub(super) fn resolve_engine_paths(
 
     candidates.extend(engine_path_candidates(&workspace_root()));
 
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe
             .parent()
             .and_then(|p| p.parent())
             .map(|p| p.join("lib/dotnet"))
-        {
-            candidates.push(dir);
-        }
+    {
+        candidates.push(dir);
     }
 
     let mut engine_dll = exact_engine_dll;

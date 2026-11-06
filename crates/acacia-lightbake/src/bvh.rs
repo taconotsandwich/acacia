@@ -290,10 +290,11 @@ fn split(items: &mut [Item], depth: u32) -> usize {
     } else {
         2
     };
-    if depth < SAH_DEPTH && extent[axis] > 0.0 {
-        if let Some(middle) = sah_split(items, axis, centroids.min[axis], extent[axis]) {
-            return middle;
-        }
+    if depth < SAH_DEPTH
+        && extent[axis] > 0.0
+        && let Some(middle) = sah_split(items, axis, centroids.min[axis], extent[axis])
+    {
+        return middle;
     }
     let middle = items.len() / 2;
     items.select_nth_unstable_by(middle, |a, b| a.centroid[axis].total_cmp(&b.centroid[axis]));

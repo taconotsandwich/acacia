@@ -87,11 +87,11 @@ pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal)
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(pending) = acacia_scripting_core::script_commands::overlay_get_decal(e) {
-                unsafe { *out = ffi_from_pending_decal(&pending) };
-                return StatusCode::Ok;
-            }
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(pending) = acacia_scripting_core::script_commands::overlay_get_decal(e)
+        {
+            unsafe { *out = ffi_from_pending_decal(&pending) };
+            return StatusCode::Ok;
         }
         match world.get_component::<Decal>(e) {
             Some(decal) => {

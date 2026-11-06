@@ -189,10 +189,10 @@ pub fn render2d_view(world: &World) -> Option<Render2DView> {
     if kind == Some(CameraSourceKind::Camera2D) {
         return current_camera2d_job(world).map(Render2DView::Camera2D);
     }
-    if world.get_resource::<InterleavedCameraJobs>().is_none() {
-        if let Some(camera) = active_render_camera2d(world) {
-            return Some(Render2DView::Camera2D(camera));
-        }
+    if world.get_resource::<InterleavedCameraJobs>().is_none()
+        && let Some(camera) = active_render_camera2d(world)
+    {
+        return Some(Render2DView::Camera2D(camera));
     }
     let current = current.filter(|_| kind == Some(CameraSourceKind::Camera3D))?;
     let view = world.get_resource::<CurrentRenderView>()?;

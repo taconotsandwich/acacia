@@ -21,13 +21,12 @@ pub(super) fn make_ctx(
     cache_dir: &std::path::Path,
 ) -> ImportExecuteRequest {
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    crate::test_support::execute_request(
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         acacia_asset::ImporterSettings::empty(),
-    );
-    ctx
+    )
 }
 
 pub(super) const TMJ_TWO_TILE_LAYERS: &str = r#"{

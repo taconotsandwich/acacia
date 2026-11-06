@@ -182,14 +182,14 @@ impl BundleInstallOptions {
     }
 
     pub(super) fn validate_host_target(&self, host: TargetPlatform) -> Result<(), String> {
-        if let Some(target) = self.target_platform {
-            if target != host {
-                return Err(format!(
-                    "install target '{}' does not match host platform '{}'; development installs must target the host",
-                    target.id(),
-                    host.id()
-                ));
-            }
+        if let Some(target) = self.target_platform
+            && target != host
+        {
+            return Err(format!(
+                "install target '{}' does not match host platform '{}'; development installs must target the host",
+                target.id(),
+                host.id()
+            ));
         }
         Ok(())
     }

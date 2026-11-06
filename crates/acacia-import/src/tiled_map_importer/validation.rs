@@ -31,13 +31,13 @@ pub(super) fn validate_supported_map(map: &TiledMap) -> Result<(), AssetRegistry
                             object.name, object.id, layer.name
                         ));
                     }
-                    if let ObjectShape::Tile { gid } = &object.shape {
-                        if *gid & GID_TRANSFORM_MASK != 0 {
-                            return unsupported(format!(
-                                "tile object '{}' (id={}) in layer '{}' uses transform flags in GID {gid:#010x}",
-                                object.name, object.id, layer.name
-                            ));
-                        }
+                    if let ObjectShape::Tile { gid } = &object.shape
+                        && *gid & GID_TRANSFORM_MASK != 0
+                    {
+                        return unsupported(format!(
+                            "tile object '{}' (id={}) in layer '{}' uses transform flags in GID {gid:#010x}",
+                            object.name, object.id, layer.name
+                        ));
                     }
                 }
             }

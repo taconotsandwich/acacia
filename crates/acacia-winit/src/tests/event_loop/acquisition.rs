@@ -21,10 +21,10 @@ impl FrameSource for HeldSecondary {
     }
 
     fn acquire_one(&mut self, id: AcaciaWindowId) -> Option<AcaciaWindowId> {
-        if id != PRIMARY_WINDOW_ID {
-            if let Some(held) = self.held.take() {
-                held.recv().unwrap();
-            }
+        if id != PRIMARY_WINDOW_ID
+            && let Some(held) = self.held.take()
+        {
+            held.recv().unwrap();
         }
         Some(id)
     }

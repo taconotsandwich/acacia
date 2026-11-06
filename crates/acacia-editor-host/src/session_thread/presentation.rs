@@ -79,26 +79,23 @@ impl super::SessionHandle {
                 if let Some(forward) = forward {
                     presentation.receive(forward);
                 }
-                if !canvases.is_empty() {
-                    if let Some(services) = state.services() {
-                        if let Err(error) = services.present_extension_windows(&canvases) {
-                            tracing::error!(%error, "editor window presentation failed");
-                        }
-                    }
+                if !canvases.is_empty()
+                    && let Some(services) = state.services()
+                    && let Err(error) = services.present_extension_windows(&canvases)
+                {
+                    tracing::error!(%error, "editor window presentation failed");
                 }
-                if !overlays.is_empty() {
-                    if let Some(services) = state.services() {
-                        if let Err(error) = services.present_extension_overlays(&overlays) {
-                            tracing::error!(%error, "editor overlay presentation failed");
-                        }
-                    }
+                if !overlays.is_empty()
+                    && let Some(services) = state.services()
+                    && let Err(error) = services.present_extension_overlays(&overlays)
+                {
+                    tracing::error!(%error, "editor overlay presentation failed");
                 }
-                if let Some((instance, canvas)) = settings_page {
-                    if let Some(services) = state.services() {
-                        if let Err(error) = services.present_extension_settings(instance, canvas) {
-                            tracing::error!(%error, "editor settings page presentation failed");
-                        }
-                    }
+                if let Some((instance, canvas)) = settings_page
+                    && let Some(services) = state.services()
+                    && let Err(error) = services.present_extension_settings(instance, canvas)
+                {
+                    tracing::error!(%error, "editor settings page presentation failed");
                 }
                 let _ = taken.send(presentation.take());
             }
@@ -161,9 +158,9 @@ pub fn forward_presentation(world: &mut acacia_ecs::World) {
     if forward.is_none() && canvases.is_empty() && overlays.is_empty() && settings_page.is_none() {
         return;
     }
-    if let Some(session) = world.get_resource::<super::SessionHandle>() {
-        if let Some(messages) = session.present(forward, canvases, overlays, settings_page) {
-            acacia_ui::script::apply_presentation_messages(world, &messages);
-        }
+    if let Some(session) = world.get_resource::<super::SessionHandle>()
+        && let Some(messages) = session.present(forward, canvases, overlays, settings_page)
+    {
+        acacia_ui::script::apply_presentation_messages(world, &messages);
     }
 }

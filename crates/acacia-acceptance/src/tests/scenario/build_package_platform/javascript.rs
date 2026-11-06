@@ -170,10 +170,9 @@ fn is_function_boundary(node: Node<'_>) -> bool {
 
 fn has_default_keyword(statement: Node<'_>) -> bool {
     let mut cursor = statement.walk();
-    let has_default = statement
+    statement
         .children(&mut cursor)
-        .any(|child| child.kind() == "default");
-    has_default
+        .any(|child| child.kind() == "default")
 }
 
 #[cfg(test)]

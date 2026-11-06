@@ -65,10 +65,10 @@ fn sync_animation_assets(
             continue;
         };
         let rest_pose = skeleton.rest_pose.clone();
-        if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
-            if replace_asset_handle(&mut reference.skeleton, id, skeleton) {
-                loaded += 1;
-            }
+        if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity)
+            && replace_asset_handle(&mut reference.skeleton, id, skeleton)
+        {
+            loaded += 1;
         }
         if let Some(pose) = world.get_component_mut::<PoseOutput>(entity) {
             pose.local_transforms = rest_pose;
@@ -95,10 +95,10 @@ fn sync_animation_assets(
             }
             continue;
         };
-        if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
-            if replace_asset_handle(&mut reference.skin, id, skin) {
-                loaded += 1;
-            }
+        if let Some(reference) = world.get_component_mut::<SkinRef>(entity)
+            && replace_asset_handle(&mut reference.skin, id, skin)
+        {
+            loaded += 1;
         }
     }
 
@@ -119,10 +119,10 @@ fn sync_animation_assets(
             }
             continue;
         };
-        if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity) {
-            if replace_asset_handle(&mut reference.morphs, id, morph) {
-                loaded += 1;
-            }
+        if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity)
+            && replace_asset_handle(&mut reference.morphs, id, morph)
+        {
+            loaded += 1;
         }
     }
 
@@ -144,10 +144,10 @@ fn sync_animation_assets(
                     animator.graph_instance.runtime.clear();
                 }
             }
-            if affected.is_some() {
-                if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
-                    weights.weights.clear();
-                }
+            if affected.is_some()
+                && let Some(weights) = world.get_component_mut::<MorphWeights>(entity)
+            {
+                weights.weights.clear();
             }
             continue;
         };
@@ -166,10 +166,10 @@ fn sync_animation_assets(
             }
             animator.sync_to_graph(&synced_graph);
         }
-        if affected.is_some() {
-            if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
-                weights.weights.clear();
-            }
+        if affected.is_some()
+            && let Some(weights) = world.get_component_mut::<MorphWeights>(entity)
+        {
+            weights.weights.clear();
         }
     }
 

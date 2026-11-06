@@ -359,10 +359,8 @@ impl Drop for ByteColumn {
             }
         }
 
-        if !was_panicking {
-            if let Some(payload) = first_panic {
-                resume_unwind(payload);
-            }
+        if !was_panicking && let Some(payload) = first_panic {
+            resume_unwind(payload);
         }
     }
 }

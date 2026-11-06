@@ -68,10 +68,10 @@ impl EditorServices {
 
     pub(super) fn persist_rust_window_state(&self, provider: ExtensionProvider, capture: &Value) {
         let location = self.rust_window_storage.borrow().location.clone();
-        if let Some(location) = location {
-            if let Err(error) = write_rust_window_state(&location, provider.state_name(), capture) {
-                self.report_window_storage("saved", error);
-            }
+        if let Some(location) = location
+            && let Err(error) = write_rust_window_state(&location, provider.state_name(), capture)
+        {
+            self.report_window_storage("saved", error);
         }
     }
 

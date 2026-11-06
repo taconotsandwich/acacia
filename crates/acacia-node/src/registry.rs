@@ -537,10 +537,10 @@ fn find_field_path_by_id(
         if FieldId::from_component_field(component_key, &path.join(".")) == field_id {
             return Some(path);
         }
-        if let FieldType::Table { fields } = &field.ty {
-            if let Some(found) = find_field_path_by_id(component_key, fields, path, field_id) {
-                return Some(found);
-            }
+        if let FieldType::Table { fields } = &field.ty
+            && let Some(found) = find_field_path_by_id(component_key, fields, path, field_id)
+        {
+            return Some(found);
         }
     }
     None

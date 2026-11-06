@@ -44,22 +44,18 @@ fn replace_bundle_dir<E: From<std::io::Error>>(
     }
 
     let had_previous = destination.exists();
-    if had_previous {
-        if let Err(error) = std::fs::rename(&destination, &backup) {
-            let _ = std::fs::remove_dir_all(&staging);
-            return Err(error.into());
-        }
+    if had_previous && let Err(error) = std::fs::rename(&destination, &backup) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error.into());
     }
     if let Err(error) = std::fs::rename(&staging, &destination) {
-        if had_previous {
-            if let Err(restore_error) = std::fs::rename(&backup, &destination) {
-                return Err(std::io::Error::new(
+        if had_previous && let Err(restore_error) = std::fs::rename(&backup, &destination) {
+            return Err(std::io::Error::new(
                     restore_error.kind(),
                     format!(
                         "failed to install bundle ({error}) and restore the previous bundle: {restore_error}"
                     ),
                 ).into());
-            }
         }
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error.into());

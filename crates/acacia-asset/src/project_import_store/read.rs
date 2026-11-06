@@ -311,24 +311,24 @@ fn validate_root_entries(layout: &StoreLayout) -> Result<(), AssetRegistryError>
         (layout.objects(), "project import objects"),
         (layout.staging(), "project import staging"),
     ] {
-        if let Some(metadata) = optional_metadata(&path)? {
-            if !metadata.file_type().is_dir() {
-                return Err(AssetRegistryError::Import(format!(
-                    "{name} {} is not a regular directory",
-                    path.display()
-                )));
-            }
+        if let Some(metadata) = optional_metadata(&path)?
+            && !metadata.file_type().is_dir()
+        {
+            return Err(AssetRegistryError::Import(format!(
+                "{name} {} is not a regular directory",
+                path.display()
+            )));
         }
     }
     validate_objects_entries(layout)?;
     let lock = layout.lock();
-    if let Some(metadata) = optional_metadata(&lock)? {
-        if !metadata.file_type().is_file() {
-            return Err(AssetRegistryError::Import(format!(
-                "project import writer lock {} is not a regular file",
-                lock.display()
-            )));
-        }
+    if let Some(metadata) = optional_metadata(&lock)?
+        && !metadata.file_type().is_file()
+    {
+        return Err(AssetRegistryError::Import(format!(
+            "project import writer lock {} is not a regular file",
+            lock.display()
+        )));
     }
     Ok(())
 }

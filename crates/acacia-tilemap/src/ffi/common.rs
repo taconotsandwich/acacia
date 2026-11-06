@@ -72,10 +72,10 @@ pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, St
 }
 
 pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: IVec2) -> TileCell {
-    if is_deferred() {
-        if let Some(pending) = overlay_get_tilemap_tile(e, cell.x, cell.y) {
-            return pending.map_or(TileCell::EMPTY, TileCell::new);
-        }
+    if is_deferred()
+        && let Some(pending) = overlay_get_tilemap_tile(e, cell.x, cell.y)
+    {
+        return pending.map_or(TileCell::EMPTY, TileCell::new);
     }
     tilemap.get_tile(cell)
 }

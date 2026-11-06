@@ -292,12 +292,13 @@ impl ComputeShaderRegistry {
             Ok(e) => e,
             Err(_) => return false,
         };
-        if let Some(&(offset, size)) = entry.uniforms.get(name) {
-            if size >= 4 && offset + 4 <= entry.uniform_data.len() {
-                entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-                entry.uniform_dirty = true;
-                return true;
-            }
+        if let Some(&(offset, size)) = entry.uniforms.get(name)
+            && size >= 4
+            && offset + 4 <= entry.uniform_data.len()
+        {
+            entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            entry.uniform_dirty = true;
+            return true;
         }
         false
     }
@@ -308,12 +309,13 @@ impl ComputeShaderRegistry {
             Ok(e) => e,
             Err(_) => return false,
         };
-        if let Some(&(offset, size)) = entry.uniforms.get(name) {
-            if size >= 4 && offset + 4 <= entry.uniform_data.len() {
-                entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-                entry.uniform_dirty = true;
-                return true;
-            }
+        if let Some(&(offset, size)) = entry.uniforms.get(name)
+            && size >= 4
+            && offset + 4 <= entry.uniform_data.len()
+        {
+            entry.uniform_data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            entry.uniform_dirty = true;
+            return true;
         }
         false
     }
@@ -324,15 +326,16 @@ impl ComputeShaderRegistry {
             Ok(e) => e,
             Err(_) => return false,
         };
-        if let Some(&(offset, size)) = entry.uniforms.get(name) {
-            if size >= 16 && offset + 16 <= entry.uniform_data.len() {
-                for (i, &v) in value.iter().enumerate() {
-                    let start = offset + i * 4;
-                    entry.uniform_data[start..start + 4].copy_from_slice(&v.to_le_bytes());
-                }
-                entry.uniform_dirty = true;
-                return true;
+        if let Some(&(offset, size)) = entry.uniforms.get(name)
+            && size >= 16
+            && offset + 16 <= entry.uniform_data.len()
+        {
+            for (i, &v) in value.iter().enumerate() {
+                let start = offset + i * 4;
+                entry.uniform_data[start..start + 4].copy_from_slice(&v.to_le_bytes());
             }
+            entry.uniform_dirty = true;
+            return true;
         }
         false
     }
@@ -370,10 +373,10 @@ impl ComputeShaderRegistry {
             }
             let _ = shader_modules.destroy(module);
         }
-        if let Some(buffer_store) = buffers {
-            if let Some(buffer) = entry.uniform_buffer {
-                let _ = buffer_store.destroy(buffer);
-            }
+        if let Some(buffer_store) = buffers
+            && let Some(buffer) = entry.uniform_buffer
+        {
+            let _ = buffer_store.destroy(buffer);
         }
         if let Some(bind_group_store) = bind_groups {
             for kernel in &entry.kernels {

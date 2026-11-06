@@ -554,11 +554,10 @@ fn enforce_memory_budget(
         if let Some(mut tile) = world
             .get_component::<TerrainTile>(entity)
             .map(|tile| tile.clone())
+            && tile.state.can_transition_to(TileState::Loaded)
         {
-            if tile.state.can_transition_to(TileState::Loaded) {
-                tile.state = TileState::Loaded;
-                world.add_component(entity, tile);
-            }
+            tile.state = TileState::Loaded;
+            world.add_component(entity, tile);
         }
     }
 }

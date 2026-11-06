@@ -34,10 +34,10 @@ impl RenameDetector {
                 continue;
             };
             let full_path = asset_dir.join(source_path);
-            if !full_path.exists() {
-                if let Some(hash) = known_hashes.get(entry.path()) {
-                    missing.insert(hash.clone(), (entry.id(), entry.path().to_owned()));
-                }
+            if !full_path.exists()
+                && let Some(hash) = known_hashes.get(entry.path())
+            {
+                missing.insert(hash.clone(), (entry.id(), entry.path().to_owned()));
             }
         }
         Self { missing }
@@ -73,10 +73,10 @@ impl RenameDetector {
                 .to_string();
             let registry_path = format!("assets/{relative}");
 
-            if let Some((id, old_path)) = self.check_rename(&file_path)? {
-                if old_path != registry_path {
-                    renames.push((id, old_path, file_path));
-                }
+            if let Some((id, old_path)) = self.check_rename(&file_path)?
+                && old_path != registry_path
+            {
+                renames.push((id, old_path, file_path));
             }
         }
 

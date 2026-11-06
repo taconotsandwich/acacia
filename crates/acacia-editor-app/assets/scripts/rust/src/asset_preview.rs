@@ -150,16 +150,15 @@ impl AssetPreview {
                 selectable: self.selectable,
             },
         );
-        if let Some(point) = pick {
-            if let Some(id) = session
+        if let Some(point) = pick
+            && let Some(id) = session
                 .with_services(move |services| services.render().pick_asset_preview_element(point))
                 .flatten()
-            {
-                return session
-                    .command(move |session| session.select_asset_structure_row(&id))
-                    .map(crate::actions::result)
-                    .unwrap_or_else(|| Err("Editor session has stopped.".into()));
-            }
+        {
+            return session
+                .command(move |session| session.select_asset_structure_row(&id))
+                .map(crate::actions::result)
+                .unwrap_or_else(|| Err("Editor session has stopped.".into()));
         }
         Ok(())
     }

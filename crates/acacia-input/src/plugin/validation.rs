@@ -122,14 +122,14 @@ fn validate_action_write(
     {
         validate_custom_value(action_maps, location, *type_id, *schema_hash, bytes)?;
     }
-    if let Some(expected) = action_maps.action_value_type(action_id) {
-        if !action_maps.validate_action_value(expected, value) {
-            return Err(InputPollError::InjectedActionValueTypeMismatch {
-                action_id,
-                expected: expected.clone(),
-                actual: action_value_type(action_maps, value),
-            });
-        }
+    if let Some(expected) = action_maps.action_value_type(action_id)
+        && !action_maps.validate_action_value(expected, value)
+    {
+        return Err(InputPollError::InjectedActionValueTypeMismatch {
+            action_id,
+            expected: expected.clone(),
+            actual: action_value_type(action_maps, value),
+        });
     }
     Ok(())
 }

@@ -54,16 +54,15 @@ fn load_parsed(
     #[cfg(not(feature = "scripting"))]
     let mut warnings: Vec<String> = Vec::new();
 
-    if instance_meta.is_none() {
-        if let Some(instance_path) = node_file
+    if instance_meta.is_none()
+        && let Some(instance_path) = node_file
             .nodes
             .iter()
             .find_map(|node| node.instance.as_ref())
-        {
-            return Err(NodeError::InstanceResolverRequired(
-                instance_path.to_string(),
-            ));
-        }
+    {
+        return Err(NodeError::InstanceResolverRequired(
+            instance_path.to_string(),
+        ));
     }
 
     // First pass: spawn entities and assign UUIDs.

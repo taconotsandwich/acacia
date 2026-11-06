@@ -12,12 +12,11 @@ fn read_state(entity: Entity) -> Result<Option<acacia_ui::TextRenderer>, StatusC
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
-        if is_deferred() {
-            if let Some(pending) =
+        if is_deferred()
+            && let Some(pending) =
                 overlay_get_value::<Option<acacia_ui::TextRenderer>>(entity, OVERLAY)
-            {
-                return Ok(pending);
-            }
+        {
+            return Ok(pending);
         }
         Ok(world
             .get_component::<acacia_ui::TextRenderer>(entity)
@@ -27,11 +26,10 @@ fn read_state(entity: Entity) -> Result<Option<acacia_ui::TextRenderer>, StatusC
 }
 
 pub(crate) fn text_renderer_exists(world: &acacia_ecs::World, entity: Entity) -> bool {
-    if is_deferred() {
-        if let Some(pending) = overlay_get_value::<Option<acacia_ui::TextRenderer>>(entity, OVERLAY)
-        {
-            return pending.is_some();
-        }
+    if is_deferred()
+        && let Some(pending) = overlay_get_value::<Option<acacia_ui::TextRenderer>>(entity, OVERLAY)
+    {
+        return pending.is_some();
     }
     world
         .get_component::<acacia_ui::TextRenderer>(entity)

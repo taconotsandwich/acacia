@@ -303,10 +303,10 @@ fn write_fields(
             let _ = write!(out, " constraint={}", constraint_label(constraint));
         }
         let mut lifetime = lifetime_of(resolved, field.ty);
-        if let Some(element) = field.element {
-            if lifetime_of(resolved, element) == AbiLifetime::Arena {
-                lifetime = AbiLifetime::Arena;
-            }
+        if let Some(element) = field.element
+            && lifetime_of(resolved, element) == AbiLifetime::Arena
+        {
+            lifetime = AbiLifetime::Arena;
         }
         let _ = writeln!(out, " lifetime={}", lifetime.label());
     }

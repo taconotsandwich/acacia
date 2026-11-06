@@ -54,10 +54,10 @@ pub fn graph_view_ui_system(world: &mut World) {
                     return;
                 };
                 graph.state_mut().retain_for_asset(&asset);
-                if surface.interactive() {
-                    if let Some(events) = interactions.get(&entity) {
-                        apply_interactions(graph, &asset, events);
-                    }
+                if surface.interactive()
+                    && let Some(events) = interactions.get(&entity)
+                {
+                    apply_interactions(graph, &asset, events);
                 }
 
                 if canvas.document.id() != surface.document().id() {

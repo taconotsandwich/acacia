@@ -255,22 +255,23 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 // the reloaded document is byte-identical, so unchanged reloads
                 // preserve the shaped-text and geometry caches
                 // (see `replace_canvas_state_document`).
-                if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
-                    if let Some(document) = canvas.document.get() {
-                        let document_key = server.as_deref().map_or_else(
-                            || state.document_key.clone(),
-                            |server| {
-                                server
-                                    .id_to_path(canvas.document.id())
-                                    .or_else(|| state.document_key.clone())
-                            },
-                        );
-                        replace_canvas_state_document_with_key(
-                            state,
-                            &document,
-                            document_key.as_deref(),
-                        );
-                    }
+                if !reloaded_assets.is_empty()
+                    && reloaded_assets.contains(&canvas.document.id())
+                    && let Some(document) = canvas.document.get()
+                {
+                    let document_key = server.as_deref().map_or_else(
+                        || state.document_key.clone(),
+                        |server| {
+                            server
+                                .id_to_path(canvas.document.id())
+                                .or_else(|| state.document_key.clone())
+                        },
+                    );
+                    replace_canvas_state_document_with_key(
+                        state,
+                        &document,
+                        document_key.as_deref(),
+                    );
                 }
                 return;
             }
@@ -285,11 +286,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 None
             };
 
-            if let Some(doc) = cached_document.as_ref() {
-                if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
-                    canvas.document.set_loading();
-                    canvas.document.set_loaded(doc.as_ref().clone());
-                }
+            if let Some(doc) = cached_document.as_ref()
+                && canvas.document.state() == acacia_loader::HandleState::NotLoaded
+            {
+                canvas.document.set_loading();
+                canvas.document.set_loaded(doc.as_ref().clone());
             }
 
             let loaded_document = canvas.document.get();

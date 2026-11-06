@@ -32,10 +32,10 @@ impl Graph {
         }
         let editable = !session.read().snapshot.play_session_state.is_active();
         for entry in &mut menu.entries {
-            if let WindowMenuEntry::Item(item) = entry {
-                if item.id == "duplicate" {
-                    item.enabled = editable;
-                }
+            if let WindowMenuEntry::Item(item) = entry
+                && item.id == "duplicate"
+            {
+                item.enabled = editable;
             }
         }
         for (offset, id, label, key, enabled) in [

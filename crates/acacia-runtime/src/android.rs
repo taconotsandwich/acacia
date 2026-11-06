@@ -55,11 +55,11 @@ pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
             }
         };
         let dest = base.join(rel);
-        if let Some(parent) = dest.parent() {
-            if let Err(err) = std::fs::create_dir_all(parent) {
-                tracing::warn!("failed to create directory for Android asset {rel}: {err}");
-                continue;
-            }
+        if let Some(parent) = dest.parent()
+            && let Err(err) = std::fs::create_dir_all(parent)
+        {
+            tracing::warn!("failed to create directory for Android asset {rel}: {err}");
+            continue;
         }
         if let Err(err) = std::fs::write(&dest, bytes) {
             tracing::warn!("failed to write Android asset {rel}: {err}");

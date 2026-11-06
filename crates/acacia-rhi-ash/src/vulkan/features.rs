@@ -106,41 +106,33 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
         translated |= GraphicsFeatures::DUAL_SOURCE_BLENDING;
     }
 
-    if api_version >= vk::API_VERSION_1_2 {
-        if let Some(vulkan12_features) = vulkan12_features {
-            if runtime_descriptor_array
-                && features_enabled(vulkan12_features.descriptor_binding_partially_bound)
-            {
-                translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-            }
-            if texture_binding_array
-                && storage_buffer_binding_array
-                && features_enabled(
-                    vulkan12_features.shader_sampled_image_array_non_uniform_indexing,
-                )
-                && features_enabled(
-                    vulkan12_features.shader_storage_buffer_array_non_uniform_indexing,
-                )
-            {
-                translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
-            }
-            if buffer_binding_array
-                && storage_image_binding_array
-                && features_enabled(
-                    vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing,
-                )
-                && features_enabled(
-                    vulkan12_features.shader_storage_image_array_non_uniform_indexing,
-                )
-            {
-                translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
-            }
-            if features_enabled(vulkan12_features.shader_float16)
-                && features_enabled(storage16_features.storage_buffer16_bit_access)
-                && features_enabled(storage16_features.uniform_and_storage_buffer16_bit_access)
-            {
-                translated |= GraphicsFeatures::SHADER_F16;
-            }
+    if api_version >= vk::API_VERSION_1_2
+        && let Some(vulkan12_features) = vulkan12_features
+    {
+        if runtime_descriptor_array
+            && features_enabled(vulkan12_features.descriptor_binding_partially_bound)
+        {
+            translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+        }
+        if texture_binding_array
+            && storage_buffer_binding_array
+            && features_enabled(vulkan12_features.shader_sampled_image_array_non_uniform_indexing)
+            && features_enabled(vulkan12_features.shader_storage_buffer_array_non_uniform_indexing)
+        {
+            translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
+        }
+        if buffer_binding_array
+            && storage_image_binding_array
+            && features_enabled(vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing)
+            && features_enabled(vulkan12_features.shader_storage_image_array_non_uniform_indexing)
+        {
+            translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
+        }
+        if features_enabled(vulkan12_features.shader_float16)
+            && features_enabled(storage16_features.storage_buffer16_bit_access)
+            && features_enabled(storage16_features.uniform_and_storage_buffer16_bit_access)
+        {
+            translated |= GraphicsFeatures::SHADER_F16;
         }
     }
 

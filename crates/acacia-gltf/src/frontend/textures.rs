@@ -228,14 +228,13 @@ impl<'a> Builder<'a> {
 
         // A configured texture override binds the project asset instead of
         // embedding the source bytes.
-        if let Some(image) = resolved {
-            if !image.reference.is_empty() {
-                if let Some(id) = self.settings.texture_asset_id(&image.reference) {
-                    return Some(TextureBinding::Texture(
-                        self.doc.intern_resolved(&mut self.texture_by_asset, id),
-                    ));
-                }
-            }
+        if let Some(image) = resolved
+            && !image.reference.is_empty()
+            && let Some(id) = self.settings.texture_asset_id(&image.reference)
+        {
+            return Some(TextureBinding::Texture(
+                self.doc.intern_resolved(&mut self.texture_by_asset, id),
+            ));
         }
 
         let effective = effective_color_space(self.settings, color_space);

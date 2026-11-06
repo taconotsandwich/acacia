@@ -172,15 +172,14 @@ impl ReferenceContract {
                     implementer.full_name, implementer.type_id, expected_type_id
                 ));
             }
-            if let Some(previous) = previous {
-                if dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
+            if let Some(previous) = previous
+                && dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
                     != Ordering::Less
-                {
-                    return Err(format!(
-                        "implementers must be strictly ordered by full_name; '{}' follows '{}'",
-                        implementer.full_name, previous.full_name
-                    ));
-                }
+            {
+                return Err(format!(
+                    "implementers must be strictly ordered by full_name; '{}' follows '{}'",
+                    implementer.full_name, previous.full_name
+                ));
             }
             previous = Some(implementer);
         }
@@ -294,7 +293,7 @@ impl FieldAttribute {
 #[cfg(feature = "authoring")]
 #[macro_export]
 macro_rules! field_descriptor {
-    ($name:expr_2021, $display_name:expr_2021, $ty:expr_2021 $(,)?) => {
+    ($name:expr, $display_name:expr, $ty:expr $(,)?) => {
         $crate::FieldDescriptor::new($name, $ty).with_display_name($display_name)
     };
 }
@@ -302,7 +301,7 @@ macro_rules! field_descriptor {
 #[cfg(feature = "authoring")]
 #[macro_export]
 macro_rules! enum_field_type {
-    ($variants:expr_2021 $(,)?) => {
+    ($variants:expr $(,)?) => {
         $crate::FieldType::Enum {
             variants: $variants,
         }

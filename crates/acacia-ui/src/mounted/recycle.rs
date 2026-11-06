@@ -84,10 +84,10 @@ impl MountedUiInstance {
             self.structural_readers.input_changed(node);
             self.structural_readers.selection_changed(node);
             self.structural_readers.children_changed(node);
-            if self.dom.nodes[node as usize].is_text() {
-                if let Some(parent) = self.dom.nodes[node as usize].parent {
-                    self.structural_readers.children_changed(parent);
-                }
+            if self.dom.nodes[node as usize].is_text()
+                && let Some(parent) = self.dom.nodes[node as usize].parent
+            {
+                self.structural_readers.children_changed(parent);
             }
             self.inline_layout.invalidate_inputs(node);
             let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());

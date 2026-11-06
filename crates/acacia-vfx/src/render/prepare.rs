@@ -5,10 +5,10 @@
 pub fn prepare_vfx_render_resources_system(world: &mut World) {
     let (color_format, depth_format, sample_count) = target_formats(world);
 
-    if let Some(existing) = world.get_resource::<VfxRenderResources>() {
-        if existing.matches(color_format, depth_format, sample_count) {
-            return;
-        }
+    if let Some(existing) = world.get_resource::<VfxRenderResources>()
+        && existing.matches(color_format, depth_format, sample_count)
+    {
+        return;
     }
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
@@ -220,9 +220,9 @@ fn stage_emitter<V: SimVec>(
 /// each with the same names.
 macro_rules! stage_emitters {
     (
-        $world:expr_2021, $scratch:expr_2021, $cache:expr_2021, $component:ty,
+        $world:expr, $scratch:expr, $cache:expr, $component:ty,
         key: $key:path, sub_key: $sub_key:path,
-        camera: $camera:expr_2021, mask: $mask:expr_2021, position: $position:expr_2021 $(,)?
+        camera: $camera:expr, mask: $mask:expr, position: $position:expr $(,)?
     ) => {{
         let world: &World = $world;
         world.query_each::<(Entity, &$component), IncludeInactive, ()>(
@@ -404,15 +404,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .expect("VfxRenderResources confirmed present above");
     #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
-        if !scratch.gpu.is_empty() {
-            if let Some(shaders) = world
+        if !scratch.gpu.is_empty()
+            && let Some(shaders) = world
                 .get_resource::<ShaderVariantCache>()
                 .map(|cache| Arc::clone(cache.library()))
-            {
-                if let Some(state) = world.get_resource::<GpuParticleState>() {
-                    resources.ensure_gpu_pipelines(&gpu, &shaders, state.draw_layout());
-                }
-            }
+            && let Some(state) = world.get_resource::<GpuParticleState>()
+        {
+            resources.ensure_gpu_pipelines(&gpu, &shaders, state.draw_layout());
         }
         resources.set_gpu_draws(&scratch.gpu);
     }

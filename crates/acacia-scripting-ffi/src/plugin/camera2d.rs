@@ -24,17 +24,16 @@ fn camera2d_context(
         .ok_or_else(|| {
             CameraProjectionError2D::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
         })?;
-    if acacia_scripting_core::script_commands::is_deferred() {
-        if let Some(pending) = acacia_scripting_core::script_commands::overlay_get_camera_2d(entity)
-        {
-            camera.zoom = pending.zoom;
-            camera.viewport = [
-                pending.viewport_x,
-                pending.viewport_y,
-                pending.viewport_width,
-                pending.viewport_height,
-            ];
-        }
+    if acacia_scripting_core::script_commands::is_deferred()
+        && let Some(pending) = acacia_scripting_core::script_commands::overlay_get_camera_2d(entity)
+    {
+        camera.zoom = pending.zoom;
+        camera.viewport = [
+            pending.viewport_x,
+            pending.viewport_y,
+            pending.viewport_width,
+            pending.viewport_height,
+        ];
     }
     let position = world
         .get_component::<GlobalTransform2D>(entity)

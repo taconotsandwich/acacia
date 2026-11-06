@@ -191,10 +191,10 @@ impl NetDriver {
                 }
                 NetCommand::Disconnect(conn) => {
                     self.record_stats(|stats| stats.disconnect_commands += 1);
-                    if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
-                        if let Some(transport) = self.transport.as_mut() {
-                            transport.disconnect(tp);
-                        }
+                    if let Some(tp) = self.eng_to_tport.get(&conn).copied()
+                        && let Some(transport) = self.transport.as_mut()
+                    {
+                        transport.disconnect(tp);
                     }
                 }
                 NetCommand::Send {

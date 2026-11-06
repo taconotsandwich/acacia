@@ -341,20 +341,20 @@ impl EvidenceAccumulator {
             .expect("a running scenario must retain its reviewed seed")
             .fixture
             .as_ref();
-        if let Some(expected) = expected {
-            if fixture_name != expected.name || source_kind != expected.source_kind {
-                match ScenarioFailure::fixture_binding(
-                    expected.clone(),
-                    source_kind,
-                    fixture_name,
-                    None,
-                ) {
-                    Ok(failure) => running.failures.push(failure),
-                    Err(error) => self.record_internal_error(
-                        "scenario.fixture.failure-invalid",
-                        format!("construct fixture-binding failure for `{execution_id}`: {error}"),
-                    ),
-                }
+        if let Some(expected) = expected
+            && (fixture_name != expected.name || source_kind != expected.source_kind)
+        {
+            match ScenarioFailure::fixture_binding(
+                expected.clone(),
+                source_kind,
+                fixture_name,
+                None,
+            ) {
+                Ok(failure) => running.failures.push(failure),
+                Err(error) => self.record_internal_error(
+                    "scenario.fixture.failure-invalid",
+                    format!("construct fixture-binding failure for `{execution_id}`: {error}"),
+                ),
             }
         }
     }

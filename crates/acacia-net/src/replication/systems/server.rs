@@ -72,16 +72,16 @@ pub(crate) fn net_sync_server(world: &mut World) {
         return;
     }
 
-    if let Some(session) = world.get_resource::<NetworkSession>() {
-        if session.status().state == SessionState::Stopped {
-            static STOPPED_SESSION_WARN: std::sync::Once = std::sync::Once::new();
-            STOPPED_SESSION_WARN.call_once(|| {
-                tracing::warn!(
-                    "replication server is ticking against a stopped NetworkSession; \
+    if let Some(session) = world.get_resource::<NetworkSession>()
+        && session.status().state == SessionState::Stopped
+    {
+        static STOPPED_SESSION_WARN: std::sync::Once = std::sync::Once::new();
+        STOPPED_SESSION_WARN.call_once(|| {
+            tracing::warn!(
+                "replication server is ticking against a stopped NetworkSession; \
                      call NetworkSession::start_server before running the app"
-                );
-            });
-        }
+            );
+        });
     }
 
     let registered_types: Vec<(
@@ -356,10 +356,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
             // has a registered relevancy set, drop entities that are not
             // in the set. Clients with no registered set receive everything.
             #[cfg(feature = "interest")]
-            if let Some(set) = relevancy {
-                if !set.contains(entity) {
-                    continue;
-                }
+            if let Some(set) = relevancy
+                && !set.contains(entity)
+            {
+                continue;
             }
 
             let key = (*entity, *rust_tid);

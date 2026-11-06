@@ -137,10 +137,11 @@ impl AtmosphereLuts {
     }
 
     fn build_output_tables(&self, graph: &mut RenderGraph) {
-        if self.output_tables && !graph.has_resource(TRANSMITTANCE_LUT) {
-            if let Some(build) = self.output.pending() {
-                build.add_passes(graph);
-            }
+        if self.output_tables
+            && !graph.has_resource(TRANSMITTANCE_LUT)
+            && let Some(build) = self.output.pending()
+        {
+            build.add_passes(graph);
         }
     }
 
@@ -359,12 +360,10 @@ pub(crate) fn prepare_atmosphere_luts(world: &mut World) {
         if let (Some(gpu), Some(shaders)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<ShaderVariantCache>(),
-        ) {
-            if let Err(error) =
-                luts.prepare(&gpu, shaders.library(), &mut textures, scene, capture_scene)
-            {
-                tracing::warn!("Atmosphere lookup tables failed: {error}");
-            }
+        ) && let Err(error) =
+            luts.prepare(&gpu, shaders.library(), &mut textures, scene, capture_scene)
+        {
+            tracing::warn!("Atmosphere lookup tables failed: {error}");
         }
         world.insert_resource(textures);
     }
@@ -417,17 +416,17 @@ pub(crate) fn prepare_sky_view(world: &mut World) {
                     .prepare(&gpu, shaders.library(), &mut textures, medium)
                     .map_err(|error| tracing::warn!("View atmosphere tables failed: {error}"))
                     .is_ok();
-            if prepared {
-                if let (Some(lut), Some(view)) = (
+            if prepared
+                && let (Some(lut), Some(view)) = (
                     luts.current_gpu(),
                     luts.view_scene
                         .as_ref()
                         .and_then(|scene| sky_view::sky_view(world, scene)),
-                ) {
-                    match lut.write_view(&gpu, &view) {
-                        Ok(()) => luts.view = Some(view),
-                        Err(error) => tracing::warn!("Atmosphere sky view failed: {error}"),
-                    }
+                )
+            {
+                match lut.write_view(&gpu, &view) {
+                    Ok(()) => luts.view = Some(view),
+                    Err(error) => tracing::warn!("Atmosphere sky view failed: {error}"),
                 }
             }
         }

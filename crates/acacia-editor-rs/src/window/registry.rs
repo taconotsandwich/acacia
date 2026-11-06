@@ -25,16 +25,16 @@ impl Drop for Entry {
     fn drop(&mut self) {
         self.handle.0.active.set(false);
         self.failures.borrow_mut().extend(self.gui.clear());
-        if let Some(code) = self.code.get_mut().take() {
-            if let Err(error) = catch_callback(|| {
+        if let Some(code) = self.code.get_mut().take()
+            && let Err(error) = catch_callback(|| {
                 drop(code);
                 Ok(())
-            }) {
-                self.failures.borrow_mut().push(format!(
-                    "Dropping Rust editor window '{}' failed: {error}",
-                    self.handle.id()
-                ));
-            }
+            })
+        {
+            self.failures.borrow_mut().push(format!(
+                "Dropping Rust editor window '{}' failed: {error}",
+                self.handle.id()
+            ));
         }
     }
 }
@@ -66,18 +66,18 @@ impl Windows {
             let mut factories = EDITOR_WINDOW_FACTORIES
                 .iter()
                 .filter(|factory| factory.id == descriptor.id && plugins.admits(factory.plugin));
-            if let Some(factory) = factories.next() {
-                if factories.next().is_none() {
-                    registrations.insert(
-                        descriptor.id.clone(),
-                        Registration {
-                            descriptor,
-                            type_id: (factory.type_id)(),
-                            has_update: factory.has_update,
-                            create: Rc::new(factory.create),
-                        },
-                    );
-                }
+            if let Some(factory) = factories.next()
+                && factories.next().is_none()
+            {
+                registrations.insert(
+                    descriptor.id.clone(),
+                    Registration {
+                        descriptor,
+                        type_id: (factory.type_id)(),
+                        has_update: factory.has_update,
+                        create: Rc::new(factory.create),
+                    },
+                );
             }
         }
         Self {
@@ -234,10 +234,8 @@ impl Windows {
     pub(super) fn open(&self, declaration: &str, create_new: bool) -> Result<WindowHandle, String> {
         self.ensure_running()?;
         self.restore_registered();
-        if !create_new {
-            if let Some(open) = self.get(declaration) {
-                return Ok(open.handle.clone());
-            }
+        if !create_new && let Some(open) = self.get(declaration) {
+            return Ok(open.handle.clone());
         }
         let policy = self
             .registrations

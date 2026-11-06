@@ -21,10 +21,9 @@ impl EditorShell {
             && cx
                 .resource::<EditorPlatform>()
                 .is_some_and(|platform| platform.new_project.open && !platform.dialog_open)
+            && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
         {
-            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                commands.clear_focus(event.window());
-            }
+            commands.clear_focus(event.window());
         }
         if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
             if platform.dialog_open {
