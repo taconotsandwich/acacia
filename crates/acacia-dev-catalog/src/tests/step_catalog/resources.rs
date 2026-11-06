@@ -28,7 +28,7 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
         ("ui-session", matches!(probe, "linux-kde-gui" | "macos-gui")),
         (
             "target-device",
-            matches!(probe, "android-device" | "ios-device" | "windows-device"),
+            matches!(probe, "ios-device" | "windows-device") || step.host == "android",
         ),
         ("runtime-wasm", names("target/acacia-dev/runtime-wasm32")),
         ("nostd-host", names("target/acacia-dev/nostd-host")),

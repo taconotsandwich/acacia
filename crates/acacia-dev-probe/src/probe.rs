@@ -15,7 +15,6 @@ use acacia_dev_support::cargo_target::current_host_triple;
 use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
-const ANDROID_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
 const WINDOWS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID";
 const QEMU: &str = "qemu-system-aarch64";
@@ -49,7 +48,6 @@ enum ProbeKind {
     AudioOutputDevice,
     LinuxNetworkIsolation,
     PackedPlayerHost,
-    AndroidDevice,
     IosDevice,
     WindowsDevice,
     LinuxKdeGui,
@@ -59,14 +57,13 @@ enum ProbeKind {
 }
 
 impl ProbeKind {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 12] = [
         Self::GpuAdapter,
         Self::Av1VideoDecodeQueue,
         Self::AppleHardwareAv1Decoder,
         Self::AudioOutputDevice,
         Self::LinuxNetworkIsolation,
         Self::PackedPlayerHost,
-        Self::AndroidDevice,
         Self::IosDevice,
         Self::WindowsDevice,
         Self::LinuxKdeGui,
@@ -83,7 +80,6 @@ impl ProbeKind {
             Self::AudioOutputDevice => "audio-output-device",
             Self::LinuxNetworkIsolation => "linux-network-isolation",
             Self::PackedPlayerHost => "packed-player-host",
-            Self::AndroidDevice => "android-device",
             Self::IosDevice => "ios-device",
             Self::WindowsDevice => "windows-device",
             Self::LinuxKdeGui => "linux-kde-gui",
@@ -126,9 +122,6 @@ impl ProbeKind {
                 classify_network_isolation(cached_network_isolation_probe())
             }
             Self::PackedPlayerHost => packed_player_host_preflight(),
-            Self::AndroidDevice => {
-                preflight_target_device(TargetDevice::Android, &mut std::env::var_os)
-            }
             Self::IosDevice => preflight_target_device(TargetDevice::Ios, &mut std::env::var_os),
             Self::WindowsDevice => {
                 preflight_target_device(TargetDevice::Windows, &mut std::env::var_os)
@@ -179,7 +172,6 @@ fn ui_session_preflight(unavailable: Option<String>) -> CapabilityPreflight {
 
 #[derive(Clone, Copy, Debug)]
 enum TargetDevice {
-    Android,
     Ios,
     Windows,
 }
@@ -189,11 +181,6 @@ fn preflight_target_device(
     environment: &mut impl FnMut(&'static str) -> Option<OsString>,
 ) -> CapabilityPreflight {
     let (variable, setup) = match device {
-        TargetDevice::Android => (
-            ANDROID_DEVICE_ID_ENV,
-            "; boot an Android emulator and export its adb serial (on Linux: \
-             containers/android/run up, then run inside containers/fedora/run)",
-        ),
         TargetDevice::Ios => (
             IOS_DEVICE_ID_ENV,
             "; boot an iOS simulator and export its UDID",

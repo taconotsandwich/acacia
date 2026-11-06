@@ -12,6 +12,9 @@ _test-catalog:
         list("host") - ["any","dev-support-environment"] == []) and
       all($steps[] | select(in_tier("general")); list("host") == ["any"] and .metadata.optional != "true" and .metadata.rows == null) and
       all($steps[] | select(in_tier("dev-support-environment")); list("host") | index("dev-support-environment")) and
-      all($steps[] | select(in_tier("android")); list("probe") | index("android-device")) and
+      all($steps[] | select(in_tier("android")); list("host") - ["android","dev-support-environment"] == []) and
+      all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
+      all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and
+      all($steps[] | select(list("host") | any(IN("windows","android","ios"))); in_tier("host") | not) and
       all($steps[] | select(in_tier("qemu")); list("probe") | index("qemu")) and
       any($steps[]; .metadata.id == "linux.local-ci-tests" and .groups == ["host"] and .metadata.optional != "true")' >/dev/null
