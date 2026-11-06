@@ -1,2 +1,2 @@
-{"id": "rows.after", "command": ["sh", "-c", "cat \"$RUN_STEPS_STATE/row\" > \"$RUN_STEPS_STATE/after\""], "timeout": 30, "tiers": ["rows"], "after": ["rows.env"]}
-{"id": "rows.env", "name": "Row with its own environment", "command": ["sh", "-c", "printf '%s|%s|%s\\n' \"$ROW_VALUE\" \"${RUN_STEPS_GONE-unset}\" \"$(pwd -P)\" > \"$RUN_STEPS_STATE/row\""], "timeout": 0, "tiers": ["rows"], "env": {"ROW_VALUE": "two words"}, "unset": ["RUN_STEPS_GONE"]}
+{"id": "rows.after", "command": ["sh", "-c", "cat \"$RUN_STEPS_STATE/row\" > \"$RUN_STEPS_STATE/after\""], "timeout": 30, "tiers": ["rows"], "host": ["any"], "after": ["rows.env"]}
+{"id": "rows.env", "name": "Row with its own environment", "command": ["sh", "-c", "printf '%s|%s|%s\\n' \"$ROW_VALUE\" \"${RUN_STEPS_GONE-unset}\" \"$(pwd -P)\" > \"$RUN_STEPS_STATE/row\""], "timeout": 0, "tiers": ["rows"], "host": ["any"], "env": {"ROW_VALUE": "two words"}, "unset": ["RUN_STEPS_GONE"]}

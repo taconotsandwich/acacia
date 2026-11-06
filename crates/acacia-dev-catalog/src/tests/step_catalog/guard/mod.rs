@@ -321,7 +321,7 @@ fn named_step_coverage_requires_an_executing_cargo_test_step() {
 
 fn breadth_step(id: &str, package: &str) -> CatalogStep {
     CatalogStep {
-        host: Some("macos-aarch64".to_owned()),
+        host: "macos-aarch64".to_owned(),
         ..catalog_step(
             id,
             Some("libtest"),
@@ -363,7 +363,7 @@ fn breadth_steps_are_mac_scoped_and_package_bound() {
     assert!(error.contains("not a breadth package"), "{error}");
 
     let wrong_host = CatalogStep {
-        host: None,
+        host: "any".to_owned(),
         ..breadth_step("breadth.acacia-core", "acacia-core")
     };
     let error = active(&[wrong_host]).unwrap_err();

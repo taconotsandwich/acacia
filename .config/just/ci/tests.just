@@ -20,7 +20,7 @@ test:
     bash -n "$CI_RECIPES/common.sh"
     record 'every shell recipe parses as Bash'
     ci _test-catalog
-    record 'required baseline recipes match their host selections, general steps are ungated and required, and each platform tier keeps its gate or probe'
+    record 'required baseline recipes match their host selections, general steps run on any host and are required, and each platform tier keeps its gate or probe'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
     ci _test-evidence

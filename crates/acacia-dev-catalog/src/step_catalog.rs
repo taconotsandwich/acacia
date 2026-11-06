@@ -10,7 +10,7 @@ use std::{
 
 use crate::{
     cargo_inventory::CargoInventory,
-    rows::{self, Host, Row},
+    rows::{self, Row},
 };
 
 #[path = "step_catalog/body.rs"]
@@ -35,7 +35,8 @@ pub struct CatalogStep {
     pub id: String,
     /// The tiers that run it: its recipe's groups.
     pub tiers: Vec<String>,
-    pub host: Option<String>,
+    /// Where it runs: the step runner's host gate.
+    pub host: String,
     pub probe: Option<String>,
     /// What it holds while it runs: steps that share a resource never run at
     /// once.
@@ -64,11 +65,16 @@ pub enum EnvValue {
 
 // The gates .config/just/run-steps accepts.
 const HOSTS: &[&str] = &[
+    "any",
     "dev-support-environment",
     "macos",
     "macos-aarch64",
     "linux",
+    "linux-aarch64",
     "linux-x86_64",
+    "windows",
+    "android",
+    "ios",
 ];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 pub const RESOURCES: &[&str] = &[
@@ -99,17 +105,17 @@ impl CatalogStep {
     }
 
     /// The environment its evidence needs: a graphical session its probe
-    /// asks for, else its host, else any host.
+    /// asks for, else its host, headless when that is `any`.
     pub fn required_environment(&self) -> &'static str {
-        match (self.probe.as_deref(), self.host.as_deref()) {
+        match (self.probe.as_deref(), self.host.as_str()) {
             (Some("linux-kde-gui"), _) => "linux-kde-gui",
             (Some("macos-gui"), _) => "macos-gui",
-            (_, Some("linux-x86_64")) => "linux-x86_64",
-            (_, Some("macos-aarch64")) => "macos-aarch64",
-            (_, Some("linux")) => "linux",
-            (_, Some("macos")) => "macos",
-            (_, Some("dev-support-environment")) => "dev-support-environment",
-            _ => "headless",
+            (_, "any") => "headless",
+            (_, host) => HOSTS
+                .iter()
+                .copied()
+                .find(|known| *known == host)
+                .unwrap_or_else(|| panic!("step `{}`: unknown host `{host}`", self.id)),
         }
     }
 
@@ -242,8 +248,12 @@ fn recipe_step(
     if metadata.contains_key("rows") {
         return Err(format!("{what}: a step cannot also be a rows recipe"));
     }
-    let host = metadata.get("host").cloned();
-    if let Some(host) = host.as_deref().filter(|host| !HOSTS.contains(host)) {
+    let Some(host) = metadata.get("host").cloned() else {
+        return Err(format!(
+            "{what}: host must name where the step runs, `any` if anywhere"
+        ));
+    };
+    if !HOSTS.contains(&host.as_str()) {
         return Err(format!("{what}: host `{host}` is not one of {HOSTS:?}"));
     }
     let probe = metadata.get("probe").cloned();
@@ -365,7 +375,7 @@ fn row_step(row: &Row) -> CatalogStep {
     CatalogStep {
         id: row.id.to_owned(),
         tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
-        host: row.host.map(|host| Host::name(host).to_owned()),
+        host: row.host.name().to_owned(),
         probe: row.probe().map(str::to_owned),
         resources: row
             .resources()

@@ -71,10 +71,10 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
     }
 }
 
-/// A step that runs `command` on `host`, or on both hosts.
+/// A step that runs `command` on `host`, or anywhere.
 fn step(id: &str, host: Option<&str>, command: &[&str]) -> CatalogStep {
     let mut step = catalog_step(id, None, command);
-    step.host = host.map(str::to_owned);
+    step.host = host.unwrap_or("any").to_owned();
     step
 }
 

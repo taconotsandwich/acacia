@@ -27,7 +27,7 @@ fn recipe(attributes: Value, body: &[&str]) -> Value {
 
 fn step_recipe(id: &str) -> Value {
     recipe(
-        json!([{ "metadata": [format!("id={id}")] }]),
+        json!([{ "metadata": [format!("id={id}"), "host=any".to_owned()] }]),
         &["cargo build -p fixture"],
     )
 }
@@ -87,7 +87,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
         "consumer": consumer,
         "helper": with(recipe(json!([]), &["echo \"helper\""]), "private", json!(true)),
         "producer": recipe(
-            json!([{ "group": "fast" }, { "metadata": ["id=fixture.producer"] }]),
+            json!([{ "group": "fast" }, { "metadata": ["id=fixture.producer", "host=any"] }]),
             &["cargo build -p fixture"],
         ),
     }))
@@ -98,7 +98,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
             CatalogStep {
                 id: "fixture.consumer".to_owned(),
                 tiers: owned(&["all", "fast"]),
-                host: Some("macos-aarch64".to_owned()),
+                host: "macos-aarch64".to_owned(),
                 probe: Some("macos-gui".to_owned()),
                 resources: owned(&["gpu", "ui-session"]),
                 exclusive: true,
@@ -178,7 +178,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
     };
     let env = |value: Value| {
         recipe(
-            json!([{ "env": ["KEY", value] }, { "metadata": ["id=fixture.step"] }]),
+            json!([{ "env": ["KEY", value] }, { "metadata": ["id=fixture.step", "host=any"] }]),
             &["cargo build"],
         )
     };
@@ -224,27 +224,31 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
             "`Fixture.Step` is not a step id",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "host=windows"]) }),
-            "host `windows` is not one of",
+            json!({ "a": metadata(&["id=fixture.step"]) }),
+            "host must name where the step runs, `any` if anywhere",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "probe=macos-gui,linux-kde-gui"]) }),
+            json!({ "a": metadata(&["id=fixture.step", "host=moon"]) }),
+            "host `moon` is not one of",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=macos-gui,linux-kde-gui"]) }),
             "a step names at most one probe",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "resource=gpu,disk"]) }),
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "resource=gpu,disk"]) }),
             "resource `disk` is not one of",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "resource=gpu,gpu"]) }),
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "resource=gpu,gpu"]) }),
             "resource `gpu` is named twice",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "kind=junit"]) }),
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "kind=junit"]) }),
             "kind `junit` is not one of",
         ),
         (
-            json!({ "a": metadata(&["id=fixture.step", "exclusive=yes"]) }),
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "exclusive=yes"]) }),
             "exclusive `yes` is not `true` or `false`",
         ),
         (
@@ -333,10 +337,11 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
 fn a_step_needs_its_probe_session_else_its_host() {
     let mut step = catalog_step("fixture.step", None, &["cargo", "test"]);
     assert_eq!(step.required_environment(), "headless");
-    for host in HOSTS {
-        step.host = Some((*host).to_owned());
+    for host in HOSTS.iter().filter(|host| **host != "any") {
+        step.host = (*host).to_owned();
         assert_eq!(step.required_environment(), *host);
     }
+    step.host = "linux-x86_64".to_owned();
     step.probe = Some("gpu-adapter-hardware".to_owned());
     assert_eq!(step.required_environment(), "linux-x86_64");
     for probe in ["linux-kde-gui", "macos-gui"] {

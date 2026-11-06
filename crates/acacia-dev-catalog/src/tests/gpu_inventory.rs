@@ -163,7 +163,7 @@ fn every_discovered_gpu_source_has_one_required_step() {
         let here = steps
             .iter()
             .filter(|step| {
-                ids.contains(&step.id.as_str()) && gpu_hosts::gate_holds(step.host.as_deref())
+                ids.contains(&step.id.as_str()) && gpu_hosts::gate_holds(&step.host)
             })
             .count();
         let expected_here = usize::from(gpu_hosts::source_runs_here(source));

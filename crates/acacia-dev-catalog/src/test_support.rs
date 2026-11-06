@@ -78,13 +78,13 @@ pub fn gated_module(name: &str, predicate: FeaturePredicate) -> GatedModule {
     }
 }
 
-/// A step with no tiers, host, probe, environment or producers that runs
-/// `command`.
+/// A step that runs `command` anywhere, with no tiers, probe, environment or
+/// producers.
 pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogStep {
     CatalogStep {
         id: id.to_owned(),
         tiers: Vec::new(),
-        host: None,
+        host: "any".to_owned(),
         probe: None,
         resources: Vec::new(),
         exclusive: false,

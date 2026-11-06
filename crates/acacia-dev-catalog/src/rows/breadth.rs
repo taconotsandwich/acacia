@@ -542,7 +542,7 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         name: first.name,
         args: first.args.clone(),
         timeout: first.timeout,
-        host: Some(Host::MacOsAarch64),
+        host: Host::MacOsAarch64,
         tiers: &["mac"],
         env,
         workspace_env: Vec::new(),

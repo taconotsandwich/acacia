@@ -21,7 +21,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         name: "acacia-alpha breadth tests",
         args: vec!["test", "-p", "acacia-alpha"],
         timeout: 600,
-        host: Some(Host::MacOsAarch64),
+        host: Host::MacOsAarch64,
         tiers: &["mac"],
         env: vec![("ACACIA_REQUIRE_GPU", "1")],
         workspace_env: vec![("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)],
@@ -106,7 +106,7 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
         .filter(|check| check.mode == "each")
         .map(|check| feature_row(package.name, check).host)
         .collect::<Vec<_>>();
-    assert_eq!(hosts, [Some(Host::LinuxX86_64), Some(Host::MacOsAarch64)]);
+    assert_eq!(hosts, [Host::LinuxX86_64, Host::MacOsAarch64]);
 }
 
 #[test]

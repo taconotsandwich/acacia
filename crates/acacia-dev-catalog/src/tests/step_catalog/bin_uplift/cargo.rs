@@ -346,7 +346,7 @@ impl Reader<'_> {
         let step = CatalogStep {
             id: "cargo".to_owned(),
             tiers: Vec::new(),
-            host: None,
+            host: "any".to_owned(),
             probe: None,
             resources: Vec::new(),
             exclusive: false,

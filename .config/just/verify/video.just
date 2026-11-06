@@ -1,18 +1,18 @@
 # video playback core tests
 [group("general")]
-[metadata("id=video.playback-core", "timeout=900", "resource=acacia-video-fixtures-bin", "kind=libtest")]
+[metadata("id=video.playback-core", "timeout=900", "host=any", "resource=acacia-video-fixtures-bin", "kind=libtest")]
 video-playback-core:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video
 
 # video audio synchronization device tests
 [group("general")]
-[metadata("id=video.audio-sync-device", "timeout=900", "probe=audio-output-device", "kind=libtest", "exclusive=true")]
+[metadata("id=video.audio-sync-device", "timeout=900", "host=any", "probe=audio-output-device", "kind=libtest", "exclusive=true")]
 video-audio-sync-device:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video --lib ui::tests::audio_sync_device:: -- --ignored --test-threads=1 --nocapture
 
 # video decode backend conformance
 [group("general")]
-[metadata("id=video.decode-conformance", "timeout=900", "kind=nextest")]
+[metadata("id=video.decode-conformance", "timeout=900", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-decode-conformance:
@@ -20,7 +20,7 @@ video-decode-conformance:
 
 # video importer tests
 [group("general")]
-[metadata("id=video.importer", "timeout=900", "kind=nextest")]
+[metadata("id=video.importer", "timeout=900", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
@@ -28,7 +28,7 @@ video-importer:
 
 # packed video lifecycle (this host)
 [group("packed-player"), group("general")]
-[metadata("id=video.packed-lifecycle", "timeout=3600", "probe=packed-player-host", "kind=libtest")]
+[metadata("id=video.packed-lifecycle", "timeout=3600", "host=any", "probe=packed-player-host", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else { "linux" })]
 video-packed-lifecycle:

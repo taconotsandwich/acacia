@@ -21,7 +21,7 @@ fn no_gpu_source_test_runs_in_two_steps() {
                         .iter()
                         .any(|package| packages.contains(*package))
                 })
-                && gpu_hosts::gate_holds(step.host.as_deref())
+                && gpu_hosts::gate_holds(&step.host)
         })
         .collect::<Vec<_>>();
     let tests = crate::step_catalog::cargo_tests(&inventory, &steps)

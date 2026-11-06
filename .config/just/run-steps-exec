@@ -16,11 +16,15 @@ host_os=$(uname -s)
 host_arch=$(uname -m)
 gate_holds() {
     case "$1" in
-    macos) [ "$host_os" = Darwin ] ;;
+    any) ;;
+    macos | ios) [ "$host_os" = Darwin ] ;;
     macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
     linux) [ "$host_os" = Linux ] ;;
+    linux-aarch64) [ "$host_os" = Linux ] && [ "$host_arch" = aarch64 ] ;;
     linux-x86_64) [ "$host_os" = Linux ] && [ "$host_arch" = x86_64 ] ;;
     dev-support-environment) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
+    windows) case "$host_os" in MINGW* | MSYS* | CYGWIN*) ;; *) return 1 ;; esac ;;
+    android) [ -n "${ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID-}" ] ;;
     *) return 1 ;;
     esac
 }

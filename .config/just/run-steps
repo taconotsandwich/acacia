@@ -8,12 +8,14 @@
 # Several tiers select the steps of any of them, each once. --jobs runs up to
 # that many steps at once, one by default.
 #
-# A step is a public recipe with [metadata("id=<id>", "timeout=<seconds>")].
-# A timeout of 0 waits without a deadline; INT and TERM still stop the step.
-# Its [group("<tier>")] attributes are its tiers and its doc comment is its
-# name. More metadata keys:
-#   host=<gate>[,<gate>]   every gate must hold: dev-support-environment,
-#                          macos-aarch64, macos, linux-x86_64 or linux
+# A step is a public recipe with
+# [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
+# of 0 waits without a deadline; INT and TERM still stop the step. Its host
+# gates say where it runs, and every one must hold: any, dev-support-environment
+# (macos-aarch64 or linux-x86_64), macos, macos-aarch64, linux, linux-aarch64,
+# linux-x86_64, windows, android (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set) or
+# ios (macOS). Its [group("<tier>")] attributes are its tiers and its doc
+# comment is its name. More metadata keys:
 #   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
 #                          here and 77 when it cannot
 #   kind=<runner>          libtest, nextest or dotnet: passing without running
@@ -40,7 +42,8 @@
 set -uo pipefail
 
 IFS= read -r -d '' jq_defs <<'JQ' || true
-def gates: ["dev-support-environment", "macos-aarch64", "macos", "linux-x86_64", "linux"];
+def gates: ["any", "dev-support-environment", "macos", "macos-aarch64", "linux", "linux-aarch64", "linux-x86_64", "windows",
+  "android", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
@@ -82,6 +85,7 @@ def recipe_step($steps):
         (($m | keys) - step_keys | .[] | "\($what): unknown metadata key `\(.)`"),
         (if ($m.timeout // "") | test("^(0|[1-9][0-9]*)$") then empty
          else "\($what): timeout must be a whole number of seconds" end),
+        (if $m.host | list | . == [] then "\($what): host must name where the step runs, `any` if anywhere" else empty end),
         ("optional", "exclusive" | select($m[.] != null and ($m[.] | IN("true", "false") | not))
          | "\($what): \(.) must be true or false"),
         ($deps[] | select($steps[.] == null)
@@ -113,6 +117,7 @@ def row_step($where; $family; $groups):
          else "\($where): env must map variable names to strings" end),
         (if .unset // [] | text_list then (.unset // [] | .[] | select(variable | not) | "\($where): `\(.)` is not a variable name")
          else "\($where): unset must be an array of strings" end),
+        (if .host // [] | . == [] then "\($where): host must name where the step runs, `any` if anywhere" else empty end),
         ("host", "probe", "resource", "after" | select($row[.] != null and ($row[.] | text_list | not))
          | "\($where): \(.) must be an array of strings"),
         (if .kind == null or (.kind | type == "string") then empty else "\($where): kind must be a string" end),
@@ -203,7 +208,7 @@ def plan_text($tiers):
   "\($tiers | tiers_label): \(length) step\(if length == 1 then "" else "s" end)",
   (.[] | "\(.id)  \(.name)  (\([
       (if .timeout == 0 then "no timeout" else "timeout \(.timeout)s" end),
-      (.host | select(. != []) | "host \(join(","))"),
+      (.host - ["any"] | select(. != []) | "host \(join(","))"),
       (.probe | select(. != []) | "probe \(join(","))"),
       (.resource | select(. != []) | "resource \(join(","))"),
       (.kind // empty | "kind \(.)"),
