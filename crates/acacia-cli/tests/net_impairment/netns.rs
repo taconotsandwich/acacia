@@ -184,11 +184,9 @@ fn netem_dropped_packets(statistics: &str) -> Option<u64> {
             in_netem = trimmed.starts_with("qdisc netem 30:");
             continue;
         }
-        if in_netem {
-            if let Some((_, suffix)) = trimmed.split_once("dropped ") {
-                let value = suffix.split(',').next()?;
-                return value.parse::<u64>().ok();
-            }
+        if in_netem && let Some((_, suffix)) = trimmed.split_once("dropped ") {
+            let value = suffix.split(',').next()?;
+            return value.parse::<u64>().ok();
         }
     }
     None

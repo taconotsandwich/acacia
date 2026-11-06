@@ -423,18 +423,18 @@ fn assert_http_restart(port: u16) {
     let deadline = Instant::now() + STARTUP_TIMEOUT;
     let mut saw_new_generation = false;
     while Instant::now() < deadline {
-        if let Some(state) = try_http_request(port, "GET", "/state", b"") {
-            if state.status == 200 {
-                let state = state.json();
-                if state["HttpGeneration"].as_u64().unwrap_or(0) > generation {
-                    saw_new_generation = true;
-                    let ready = http_request(port, "GET", "/health/ready", b"");
-                    assert_eq!(
-                        ready.status, 503,
-                        "restarted HTTP generation opened readiness without an explicit transition"
-                    );
-                    break;
-                }
+        if let Some(state) = try_http_request(port, "GET", "/state", b"")
+            && state.status == 200
+        {
+            let state = state.json();
+            if state["HttpGeneration"].as_u64().unwrap_or(0) > generation {
+                saw_new_generation = true;
+                let ready = http_request(port, "GET", "/health/ready", b"");
+                assert_eq!(
+                    ready.status, 503,
+                    "restarted HTTP generation opened readiness without an explicit transition"
+                );
+                break;
             }
         }
         thread::sleep(Duration::from_millis(25));

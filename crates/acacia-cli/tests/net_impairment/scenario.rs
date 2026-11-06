@@ -444,12 +444,12 @@ fn wait_for_state(
         if let Some(status) = server.try_wait() {
             panic!("server exited with {status}\n{}", server.logs());
         }
-        if let Some(response) = try_http_request(http_port, "GET", "/state", b"") {
-            if response.status == 200 {
-                last = response.json();
-                if reached(&last) {
-                    return last;
-                }
+        if let Some(response) = try_http_request(http_port, "GET", "/state", b"")
+            && response.status == 200
+        {
+            last = response.json();
+            if reached(&last) {
+                return last;
             }
         }
         thread::sleep(Duration::from_millis(25));

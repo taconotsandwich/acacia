@@ -55,15 +55,15 @@ fn wait_for_partition_recovery(
         if let Some(status) = server.try_wait() {
             panic!("server exited with {status}\n{}", server.logs());
         }
-        if let Some(response) = try_http_request(http_port, "GET", "/state", b"") {
-            if response.status == 200 {
-                last = response.json();
-                let active = state_u64(&last, "ActiveConnections");
-                let opened = state_u64(&last, "ConnectionsOpened");
-                let closed = state_u64(&last, "ConnectionsClosed");
-                if opened >= closed && active == expected && opened - closed == expected {
-                    return;
-                }
+        if let Some(response) = try_http_request(http_port, "GET", "/state", b"")
+            && response.status == 200
+        {
+            last = response.json();
+            let active = state_u64(&last, "ActiveConnections");
+            let opened = state_u64(&last, "ConnectionsOpened");
+            let closed = state_u64(&last, "ConnectionsClosed");
+            if opened >= closed && active == expected && opened - closed == expected {
+                return;
             }
         }
         let mut finished = 0;
