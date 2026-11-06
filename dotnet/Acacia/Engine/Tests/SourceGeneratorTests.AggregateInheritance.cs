@@ -132,7 +132,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string manifestSource = Assert.Single(
                 result.GeneratedSources,

@@ -24,7 +24,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
         Task<Exception> attempt = Task.Run(() =>
             Record.Exception(ManagedServiceStartGate.BlockAndWait));
         InvalidOperationException failure = Assert.IsType<InvalidOperationException>(
-            await attempt.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            await attempt.WaitAsync(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken));
 
         Assert.Contains("browser play shutdown", failure.Message, StringComparison.Ordinal);
         Assert.True(ManagedServiceStartGate.IsBlockedForTests);
@@ -47,7 +47,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
                 },
                 () => Interlocked.Increment(ref subsystemStarts))));
         InvalidOperationException failure = Assert.IsType<InvalidOperationException>(
-            await attempt.WaitAsync(TimeSpan.FromMilliseconds(250)));
+            await attempt.WaitAsync(TimeSpan.FromMilliseconds(250), TestContext.Current.CancellationToken));
 
         Assert.Contains("browser play startup", failure.Message, StringComparison.Ordinal);
         Assert.Equal(0, Volatile.Read(ref predicateCalls));
@@ -78,13 +78,13 @@ public sealed class ManagedServiceStartGateTests : IDisposable
 
         try
         {
-            await predicateEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await Task.Run(ManagedServiceStartGate.BlockAndWait)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            await predicateEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await Task.Run(ManagedServiceStartGate.BlockAndWait, TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             releasePredicate.TrySetResult(true);
 
             InvalidOperationException failure = Assert.IsType<InvalidOperationException>(
-                await begin.WaitAsync(TimeSpan.FromSeconds(5)));
+                await begin.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.Contains("superseded", failure.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(0, Volatile.Read(ref subsystemStarts));
             Assert.True(ManagedServiceStartGate.IsBlockedForTests);
@@ -93,7 +93,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
         finally
         {
             releasePredicate.TrySetResult(true);
-            await begin.WaitAsync(TimeSpan.FromSeconds(5));
+            await begin.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         }
     }
 
@@ -112,7 +112,7 @@ public sealed class ManagedServiceStartGateTests : IDisposable
 
         admission.Dispose();
         Assert.IsType<InvalidOperationException>(
-            await rejected.WaitAsync(TimeSpan.FromSeconds(5)));
+            await rejected.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.True(ManagedServiceStartGate.IsBlockedForTests);
 
         ManagedServiceStartGate.BeginGeneration(() => true, static () => { });

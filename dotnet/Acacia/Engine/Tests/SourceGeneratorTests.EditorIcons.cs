@@ -37,7 +37,7 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             code, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Dictionary<string, JsonElement> descriptors = DescriptorComponents(result);
         Assert.Equal(EditorIcons.Camera, descriptors["CameraScript"].GetProperty("icon").GetString());
         Assert.Equal(EditorIcons.Script, descriptors["PlainScript"].GetProperty("icon").GetString());

@@ -102,7 +102,7 @@ extends = "Keyboard"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
 """));
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
     }
 
@@ -127,7 +127,7 @@ controls = [{ name = "Paddle", value = "button" }]
         var (output, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/PlayerControls.acaciadata", GameplayJumpAsset.Replace("Jump", "class")));
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         INamedTypeSymbol actions = Assert.IsAssignableFrom<INamedTypeSymbol>(
             output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
         Assert.Single(actions.GetMembers("class").OfType<IPropertySymbol>());
@@ -149,7 +149,7 @@ maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ co
         else
         {
             Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-            Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
             Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+Game_playActions"));
         }
     }
@@ -170,7 +170,7 @@ type = 'Button'
 bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
 """));
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+Game_playActions"));
         INamedTypeSymbol schemes = Assert.IsAssignableFrom<INamedTypeSymbol>(
             output.GetTypeByMetadataName("Demo.ControlSchemes"));
@@ -184,7 +184,7 @@ bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
             FrameRpcScript.Replace("GameplayFrame", "classFrame"),
             FixedStepAsset.Replace("maps.Gameplay", "maps.class"), out var diagnostics);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ type = "PassThrough"
 value = "class"
 """));
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+class"));
     }
 

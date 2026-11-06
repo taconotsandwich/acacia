@@ -78,7 +78,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorDefaultsTest",
             new[] { tree },
@@ -90,11 +90,12 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
@@ -205,7 +206,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorReferenceDescriptorTest",
             new[] { tree },
@@ -217,11 +218,12 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
@@ -294,7 +296,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorConstructorWriteTest",
             new[] { tree },
@@ -306,7 +308,8 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out _,
-            out var diagnostics);
+            out var diagnostics,
+            TestContext.Current.CancellationToken);
 
         Diagnostic[] writes = diagnostics
             .Where(diagnostic => diagnostic.Id == "ACACIA007")
@@ -343,7 +346,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorWovenStringTest",
@@ -353,10 +356,10 @@ public partial class SourceGeneratorTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
@@ -413,7 +416,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorWovenArrayTest",
@@ -423,10 +426,10 @@ public partial class SourceGeneratorTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
@@ -476,7 +479,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorWovenListTest",
@@ -486,10 +489,10 @@ public partial class SourceGeneratorTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
@@ -554,7 +557,7 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         string descriptorSource = Assert.Single(
                 result.GeneratedSources,
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")

@@ -39,17 +39,17 @@ public sealed partial class NetworkingIntegrationTests {
         backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 2 });
         backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 3 });
 
-        ControlledSend first = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        ControlledSend first = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(3, backend.PendingOutboundSendCount);
         first.Complete();
 
-        ControlledSend second = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        ControlledSend second = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(2, backend.PendingOutboundSendCount);
         second.Complete();
 
-        ControlledSend third = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        ControlledSend third = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(1, backend.PendingOutboundSendCount);
         third.Complete();
@@ -71,8 +71,8 @@ public sealed partial class NetworkingIntegrationTests {
         backend.AttachPeerForTesting(new ClientId(52), secondSocket);
 
         backend.BroadcastBytes(29, ChannelKind.ReliableOrdered, new byte[] { 7, 8, 9 });
-        ControlledSend first = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
-        ControlledSend second = await secondSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        ControlledSend first = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend second = await secondSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Same(first.Buffer, second.Buffer);
         Assert.Equal(2, backend.PendingOutboundSendCount);
@@ -103,7 +103,7 @@ public sealed partial class NetworkingIntegrationTests {
         var peer = new ClientId(59);
         backend.AttachPeerForTesting(peer, socket);
         backend.Disconnect(peer);
-        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         var elapsed = Stopwatch.StartNew();
         backend.Stop();
@@ -141,7 +141,7 @@ public sealed partial class NetworkingIntegrationTests {
             37,
             ChannelKind.ReliableOrdered,
             new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]);
-        _ = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        _ = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         NetException backpressure = Assert.Throws<NetException>(() =>
             backend.SendBytes(
@@ -171,7 +171,7 @@ public sealed partial class NetworkingIntegrationTests {
         var elapsed = Stopwatch.StartNew();
 
         await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => backend.Disconnect(peer))));
-        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
 
         elapsed.Stop();
@@ -197,7 +197,7 @@ public sealed partial class NetworkingIntegrationTests {
         var peer = new ClientId(72);
         backend.AttachPeerForTesting(peer, socket);
         backend.SendBytes(peer, 37, ChannelKind.ReliableOrdered, new byte[] { 1 });
-        _ = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        _ = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         backend.Disconnect(peer);
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
@@ -224,10 +224,10 @@ public sealed partial class NetworkingIntegrationTests {
 
         backend.SendBytes(peer, 43, ChannelKind.ReliableOrdered, new byte[] { 1 });
 
-        await socket.Aborted.WaitAsync(TimeSpan.FromSeconds(2));
+        await socket.Aborted.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         await Assert.ThrowsAsync<WebSocketException>(async () =>
         {
-            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2));
+            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         });
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
         await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
@@ -254,7 +254,7 @@ public sealed partial class NetworkingIntegrationTests {
         backend.AttachPeerForTesting(healthyPeer, healthySocket);
 
         backend.Disconnect(closingPeer);
-        await closingSocket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
+        await closingSocket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         NetException disconnected = Assert.Throws<NetException>(() =>
             backend.SendBytes(
                 closingPeer,
@@ -266,7 +266,7 @@ public sealed partial class NetworkingIntegrationTests {
         backend.BroadcastBytes(41, ChannelKind.ReliableOrdered, new byte[] { 9 });
         ControlledSend healthy = await healthySocket.NextSendAsync()
             .AsTask()
-            .WaitAsync(TimeSpan.FromSeconds(2));
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         healthy.Complete();
         await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
 
@@ -294,7 +294,7 @@ public sealed partial class NetworkingIntegrationTests {
             first.Tick();
             if (first.LocalClientId.IsValid && server.Connections.Count == 1)
                 break;
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         ClientId firstAuthoritative = first.LocalClientId;
@@ -312,7 +312,7 @@ public sealed partial class NetworkingIntegrationTests {
                 NetPump.Tick();
                 if (Network.LocalClientId.IsValid && server.Connections.Count == 2)
                     break;
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
             }
 
             ClientId secondAuthoritative = Network.LocalClientId;
@@ -355,7 +355,7 @@ public sealed partial class NetworkingIntegrationTests {
             client.Tick();
             if (client.LocalClientId.IsValid && server.Connections.Count == 1)
                 break;
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
         ClientId firstIdentity = client.LocalClientId;
         Assert.True(firstIdentity.IsValid);
@@ -364,7 +364,7 @@ public sealed partial class NetworkingIntegrationTests {
         for (int i = 0; i < 100 && server.Connections.Count != 0; i++)
         {
             server.Tick();
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         client.StartClient(options);
@@ -374,7 +374,7 @@ public sealed partial class NetworkingIntegrationTests {
             client.Tick();
             if (client.LocalClientId.IsValid && server.Connections.Count == 1)
                 break;
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
         ClientId restartedIdentity = client.LocalClientId;
         Assert.True(restartedIdentity.IsValid);
@@ -384,7 +384,7 @@ public sealed partial class NetworkingIntegrationTests {
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(client.LocalClientId.IsValid);

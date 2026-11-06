@@ -65,7 +65,7 @@ public partial class SourceGeneratorTests
         else
         {
             string registration = Assert.Single(fixture.Output.SyntaxTrees,
-                tree => tree.FilePath.EndsWith("ScriptRegistration.g.cs", StringComparison.Ordinal)).GetText().ToString();
+                tree => tree.FilePath.EndsWith("ScriptRegistration.g.cs", StringComparison.Ordinal)).GetText(TestContext.Current.CancellationToken).ToString();
             foreach (var (name, order) in new[]
             {
                 ("Game.GrandScript", -20), ("Game.InheritedScript", -10),

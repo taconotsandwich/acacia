@@ -33,7 +33,7 @@ public sealed class TestRegistrationGeneratorTests
         var (compilation, diagnostics) = Generate(source);
         Assert.DoesNotContain(diagnostics, item => item.Severity == DiagnosticSeverity.Error);
         using var stream = new MemoryStream();
-        var emitted = compilation.Emit(stream);
+        var emitted = compilation.Emit(stream, cancellationToken: Xunit.TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
         stream.Position = 0;
         var loadContext = new AssemblyLoadContext("GeneratedTestCases", isCollectible: true);

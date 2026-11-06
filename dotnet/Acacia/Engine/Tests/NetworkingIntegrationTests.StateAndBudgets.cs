@@ -143,12 +143,12 @@ public sealed partial class NetworkingIntegrationTests {
                 {
                     snapshotError = ex;
                 }
-            });
+            }, TestContext.Current.CancellationToken);
             Task disposeTask = Task.Run(() =>
             {
                 start.Wait();
                 identity.Dispose();
-            });
+            }, TestContext.Current.CancellationToken);
 
             start.Set();
             await Task.WhenAll(snapshotTask, disposeTask);
@@ -218,7 +218,7 @@ public sealed partial class NetworkingIntegrationTests {
                 client.Send(in ping, SendTarget.Server, ChannelKind.ReliableOrdered);
                 sent = true;
             }
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(sent);
@@ -260,7 +260,7 @@ public sealed partial class NetworkingIntegrationTests {
                 Assert.Equal((uint)NetError.None, status);
                 sent = true;
             }
-            await Task.Delay(10);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(sent);

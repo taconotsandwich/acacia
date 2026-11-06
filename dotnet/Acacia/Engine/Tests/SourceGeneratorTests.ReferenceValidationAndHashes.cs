@@ -243,7 +243,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error);
 
         string manifestSource = Assert.Single(
@@ -314,7 +314,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error);
 
         string manifestSource = Assert.Single(
@@ -448,7 +448,7 @@ type = "Vector2"
 type = "PassThrough"
 """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }");
+        SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }", cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputGeneratorTest",
@@ -460,10 +460,10 @@ type = "PassThrough"
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new InputActionsGenerator().AsSourceGenerator() },
             additionalTexts: new[] { additionalText });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -501,7 +501,7 @@ type = "PassThrough"
 value = "HandJoint"
 """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }");
+        SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }", cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputGeneratorTest",
@@ -513,10 +513,10 @@ value = "HandJoint"
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new InputActionsGenerator().AsSourceGenerator() },
             additionalTexts: new[] { additionalText });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);

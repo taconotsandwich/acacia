@@ -46,7 +46,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "NetworkingGeneratorTest",
@@ -55,10 +55,10 @@ public partial class SourceGeneratorTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -116,7 +116,7 @@ public partial class SourceGeneratorTests
             out Compilation outputCompilation,
             out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA105");
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACACIA105");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -141,7 +141,7 @@ public partial class SourceGeneratorTests
             out Compilation outputCompilation,
             out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA106");
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACACIA106");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -160,7 +160,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = ProviderReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBootstrapTest",
@@ -183,7 +183,7 @@ public partial class SourceGeneratorTests
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
@@ -236,7 +236,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MyLib",
@@ -257,7 +257,7 @@ public partial class SourceGeneratorTests
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
@@ -294,7 +294,7 @@ public partial class SourceGeneratorTests
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "ReferenceOnlyLib",
-            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            new[] { CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken) },
             PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
@@ -309,7 +309,8 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
@@ -372,7 +373,7 @@ public partial class SourceGeneratorTests
             {
                 public class Player : Acacia.Engine.AcaciaScript { }
             }
-            """);
+            """, cancellationToken: TestContext.Current.CancellationToken);
         List<MetadataReference> references = CoreReferencesWithoutEngine();
         references.Add(engine);
         references.Add(library);
@@ -392,7 +393,7 @@ public partial class SourceGeneratorTests
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA006");
 
@@ -518,7 +519,7 @@ public partial class SourceGeneratorTests
             {
                 public class Player : Acacia.Engine.AcaciaScript { }
             }
-            """);
+            """, cancellationToken: TestContext.Current.CancellationToken);
         List<MetadataReference> references = CoreReferencesWithoutEngine();
         references.Add(engine);
         references.Add(library);
@@ -538,7 +539,7 @@ public partial class SourceGeneratorTests
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
 
         Diagnostic outsideRoot = Assert.Single(diagnostics, d => d.Id == "ACACIA006");
         Assert.Contains("OutsideLib", outsideRoot.GetMessage());
@@ -559,7 +560,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorRuntimeNameTest",
@@ -569,10 +570,10 @@ public partial class SourceGeneratorTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult registration = Assert.Single(

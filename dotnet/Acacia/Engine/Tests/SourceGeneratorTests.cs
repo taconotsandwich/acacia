@@ -48,7 +48,7 @@ public partial class SourceGeneratorTests
 
         CSharpCompilation compilation = CSharpCompilation.Create(
             "FieldlessManifestTest",
-            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            new[] { CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken) },
             PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -56,11 +56,12 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
@@ -120,7 +121,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(
                 result.GeneratedSources,
@@ -172,7 +173,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string source = Assert.Single(
                 result.GeneratedSources,
@@ -238,7 +239,7 @@ public partial class SourceGeneratorTests
             out var diagnostics);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         string serializer = Assert.Single(
@@ -309,7 +310,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         const string canonicalName = "FactoryGame.Container.Payload";
@@ -398,7 +399,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         string source = Assert.Single(

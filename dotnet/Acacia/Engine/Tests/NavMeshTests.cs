@@ -248,7 +248,7 @@ public class NavMeshTests
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.FindPath(Vector3.Zero, Vector3.One, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
-            _ = NavMesh3D.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f));
+            _ = NavMesh3D.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), cancellationToken: TestContext.Current.CancellationToken);
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.SamplePosition(Vector3.Zero, -1f, out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh3D.IsReachable(Vector3.Zero, Vector3.One, -1));
