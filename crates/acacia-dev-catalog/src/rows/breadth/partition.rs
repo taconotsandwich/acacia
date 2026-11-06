@@ -37,6 +37,9 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
     "acacia-test-host",
     "acacia-test-runner",
     "acacia-video",
+    // The crate only builds on Linux and Windows, where gpu.video-vulkan-decode
+    // runs it; on the macOS breadth host it holds no tests.
+    "acacia-video-vulkan",
     "acacia-winit",
 ];
 

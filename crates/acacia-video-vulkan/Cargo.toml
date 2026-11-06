@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[lib]
+# The crate has no doc examples.
+doctest = false
+
 [dependencies]
 acacia-video = { path = "../acacia-video", default-features = false }
 ash = "=0.38.0"
