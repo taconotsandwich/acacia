@@ -127,6 +127,48 @@
 //!   `kill_ends_the_event_when_its_only_voice_loses_its_slot`.
 //! - MISSING, multi-position. R36. `plugin/emitters.rs`, with `dimension-3d`:
 //!   `a_multi_source_component_sounds_like_a_source_at_every_position`.
+//!
+//! # Spatial
+//!
+//! - MISSING, Rooms, Portals, diffraction, transmission and Reflect. R30,
+//!   R31, R32 and R35. `spatial`, with `dimension-3d`: a radio in a hall heard
+//!   from the kitchen through the open door, through the brick wall of a bank
+//!   material once the door shuts, and through the door again once it opens;
+//!   `plugin/rooms.rs`:
+//!   `a_listener_hears_through_an_open_portal_and_closing_it_drops_the_level`,
+//!   `a_corner_sounds_from_the_virtual_position_with_the_curve_applied`;
+//!   `spatial/room_routes.rs`:
+//!   `a_right_angle_gives_ninety_degrees_and_half_obstruction`;
+//!   `plugin/reflections.rs`:
+//!   `reflections_reach_the_mix_and_turning_them_off_takes_them_away`.
+//!   Differs: a room is a sphere or box volume and its wall is one material,
+//!   where Wwise builds rooms from geometry with a material per surface.
+//! - PARTIAL, occlusion. R32. `geometry_transmission.rs`, with a physics
+//!   feature: `two_materials_differ_in_filter`; `plugin/geometry_surfaces.rs`:
+//!   `two_surfaces_accumulate`.
+//! - PARTIAL, Reverb Zones. R30. `plugin/rooms.rs`:
+//!   `a_room_owns_one_reverb_zone_that_follows_it`,
+//!   `a_listener_in_a_room_sends_to_the_room_reverb_bus`. Differs: a room's
+//!   zone is its own volume with no Transition Region Width, and reverb
+//!   follows the room of the listener, not of the emitter.
+//! - PARTIAL, ambisonics. R61. `output_soundfield/playback.rs`:
+//!   `a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size`;
+//!   `output_soundfield.rs`:
+//!   `harmonics_obey_the_addition_theorem_through_fifth_order`.
+//! - EXISTS, HRTF, attenuation, Doppler and 8 listeners.
+//!   `spatial/surround_render.rs`:
+//!   `wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail`;
+//!   `integration/part1.rs`: `spatial_attenuation_and_pan_end_to_end`;
+//!   `spatial/listener_render.rs`:
+//!   `doppler_uses_the_dominant_audible_listener_instead_of_averaging_velocities`;
+//!   `spatial/listeners.rs`:
+//!   `eight_listener_selection_and_gain_evaluation_allocate_nothing`.
+//! - MISSING, Audio Objects and secondary outputs. R62 and R60.
+//!   `output_objects.rs`, with `dimension-3d`:
+//!   `over_budget_voices_fold_through_the_fallback_by_priority_and_then_age`;
+//!   `output_secondary.rs`: `offline_renders_the_main_and_the_secondary_output`,
+//!   `device_loss_on_a_secondary_keeps_the_main_running`. Differs: by Decision
+//!   4 no object reaches an OS endpoint, so only the fallback is proved.
 
 use super::*;
 
@@ -138,6 +180,9 @@ mod game_syncs;
 mod mix;
 #[path = "parity/music.rs"]
 mod music;
+#[cfg(feature = "dimension-3d")]
+#[path = "parity/spatial.rs"]
+mod spatial;
 #[path = "parity/voices.rs"]
 mod voices;
 

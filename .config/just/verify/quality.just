@@ -45,6 +45,12 @@ quality-managed-abi-contract:
 quality-audio-parameters:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
 
+# Wwise parity scenarios against the audio runtime
+[group("quality"), group("general")]
+[metadata("id=quality.audio-parity", "timeout=900", "kind=libtest")]
+quality-audio-parity:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --lib --features dimension-3d -- event::runtime::tests::parity::
+
 # runtime and game package warnings
 [group("quality"), group("host")]
 [metadata("id=quality.warnings-runtime-clean", "timeout=1800", "host=per-host")]
