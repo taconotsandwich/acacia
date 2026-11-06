@@ -61,6 +61,36 @@
 //!   State.
 //! - MISSING, Trigger. R43. Proved under Interactive Music, where a Trigger
 //!   plays a stinger.
+//!
+//! # Interactive Music
+//!
+//! - EXISTS, global grid. `event/runtime.rs`:
+//!   `quantized_event_waits_until_the_beat_sample`.
+//! - MISSING, per-segment tempo. R40. `music`: a 90 bpm segment leaves on its
+//!   own bar and a stinger takes the beat of the 120 bpm one after it;
+//!   `event/runtime/music/tempo.rs`:
+//!   `quantized_transition_lands_on_the_local_beat_sample_at_any_block_size`.
+//! - PARTIAL, cues. R41. `event/runtime/music/jump.rs`:
+//!   `exit_cue_hands_over_on_its_sample_at_any_block_size`;
+//!   `event/runtime/music/switch.rs`:
+//!   `each_rule_fires_on_the_sample_of_its_sync_point`, which also leaves on
+//!   a named cue.
+//! - PARTIAL, transition matrix. R41 and R44. `music`: a rule moves from one
+//!   segment event to another; `event/runtime/music/switch.rs`:
+//!   `each_rule_fires_on_the_sample_of_its_sync_point`,
+//!   `a_move_follows_the_rule_that_wins`; `event/runtime/music/jump_bridge.rs`:
+//!   `a_bridge_plays_the_instrument_from_the_exit_cue_up_to_the_destination`.
+//! - MISSING, Music Playlist, Music Switch Container and stingers. R42, R44
+//!   and R43. `music`: a Music Switch on a global Switch and a stinger played
+//!   by a Trigger; `event/runtime/music/playlist.rs`:
+//!   `sequences_follow_their_loop_counts`,
+//!   `random_groups_pick_by_weight_once_per_pass`;
+//!   `event/runtime/music/trigger.rs`:
+//!   `a_stinger_lands_on_its_sync_at_any_block_size`,
+//!   `a_stinger_will_not_repeat_inside_its_dont_repeat_time`. Differs: a
+//!   Music Switch reads a Switch, global or on a game object, where a Wwise
+//!   score mostly follows a State, and a Trigger is posted to one music event,
+//!   not to a game object.
 
 use super::*;
 
@@ -68,6 +98,8 @@ use super::*;
 mod events;
 #[path = "parity/game_syncs.rs"]
 mod game_syncs;
+#[path = "parity/music.rs"]
+mod music;
 
 const TONE_FRAMES: usize = 480_000;
 
