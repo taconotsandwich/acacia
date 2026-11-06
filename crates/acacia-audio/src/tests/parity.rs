@@ -111,6 +111,22 @@
 //! - MISSING, HDR. R20. `mix`: an explosion moves the window of the SFX bus and
 //!   lowers the ambience under it, which comes back on the release;
 //!   `mixer/hdr.rs`: `hdr_window_reads_the_loudest_voice_and_not_the_sum`.
+//!
+//! # Voices
+//!
+//! - EXISTS, Playback Limit. `event/runtime/concurrency.rs`:
+//!   `oldest_uses_admission_order_and_quietest_refreshes_live_volume`,
+//!   `owner_limits_and_cooldowns_use_the_dsp_clock_even_after_stop_and_release`.
+//! - PARTIAL, virtual voices. R21. `voices`: an RTPC takes a sound under its
+//!   volume threshold, it goes virtual with its event still playing, and it
+//!   comes back from its elapsed time behind a ramp;
+//!   `mixer/virtualization/behaviors.rs`:
+//!   `play_from_beginning_holds_its_position_away_and_returns_to_the_start`,
+//!   `kill_ends_a_voice_under_its_threshold_with_slots_spare`;
+//!   `event/voice_virtualization.rs`:
+//!   `kill_ends_the_event_when_its_only_voice_loses_its_slot`.
+//! - MISSING, multi-position. R36. `plugin/emitters.rs`, with `dimension-3d`:
+//!   `a_multi_source_component_sounds_like_a_source_at_every_position`.
 
 use super::*;
 
@@ -122,6 +138,8 @@ mod game_syncs;
 mod mix;
 #[path = "parity/music.rs"]
 mod music;
+#[path = "parity/voices.rs"]
+mod voices;
 
 const TONE_FRAMES: usize = 480_000;
 
