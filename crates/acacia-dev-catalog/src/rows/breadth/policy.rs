@@ -12,6 +12,13 @@ const POLICY_PATH: &str = "crates/acacia-dev-catalog/src/rows/breadth/policy.tsv
 pub const ROWS_WITHOUT_TESTS: &[&str] = &[
     // The package only builds a native script plugin and defines no tests.
     "breadth.acacia-acceptance-native-script-probe",
+    // Named GPU steps own every current test of the viewport target, so the
+    // row skips them all. It still runs a test that no step owns.
+    "breadth.acacia-editor-app.viewport",
+    // These packages only embed editor assets and define no tests.
+    "breadth.acacia-package-editor-fixture",
+    "breadth.acacia-terrain-editor",
+    "breadth.acacia-tilemap-editor",
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
