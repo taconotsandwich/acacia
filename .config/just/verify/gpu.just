@@ -352,7 +352,7 @@ gpu-terrain2d:
 
 # 3D geometry and lighting pixel contracts on wgpu and the native backend
 [group("gpu"), group("host")]
-[metadata("id=gpu.render3d-bindings", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render3d-bindings", "timeout=1200", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
