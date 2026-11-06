@@ -1,6 +1,9 @@
 timeout_multiplier = 5.0
 minimum_test_timeout = 120
 additional_cargo_args = ["--locked"]
+# Copy the tree by .gitignore. Otherwise the copy takes every branch
+# worktree's build outputs, and their tool-made files it cannot read.
+gitignore = true
 
 exclude_globs = [
     "bindings/output/**",
