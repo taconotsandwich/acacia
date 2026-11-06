@@ -37,7 +37,7 @@ trait GpuEmitterComponent: GpuPlanExchange + acacia_ecs::Component {
 }
 
 macro_rules! impl_gpu_emitter_component {
-    ($name:ty, $vec:ty, $dimension:expr_2021, $transform:ty, |$t:ident| $pose:expr_2021) => {
+    ($name:ty, $vec:ty, $dimension:expr, $transform:ty, |$t:ident| $pose:expr) => {
         impl GpuPlanExchange for $name {
             fn take_plan(&mut self) -> GpuFramePlan {
                 self.take_gpu_plan()

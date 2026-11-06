@@ -24,7 +24,7 @@ pub(super) unsafe fn str_from_raw(ptr: *const u8, len: i32) -> Result<&'static s
 // ---------------------------------------------------------------------------
 
 macro_rules! with_animator {
-    ($entity:expr_2021, |$animator:ident| $body:expr_2021) => {
+    ($entity:expr, |$animator:ident| $body:expr) => {
         acacia_scripting_core::ffi::access::read_component_or_report::<
             acacia_animation3d::components::Animator3D,
             _,
@@ -38,7 +38,7 @@ macro_rules! with_animator {
 }
 
 macro_rules! with_animator_mut {
-    ($entity:expr_2021, |$animator:ident| $body:expr_2021) => {
+    ($entity:expr, |$animator:ident| $body:expr) => {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from($entity);
             if !world.is_alive(e) {

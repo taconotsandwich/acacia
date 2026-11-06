@@ -341,7 +341,7 @@ fn is_absolute_http_url(url: &str) -> bool {
 #[cfg(feature = "authoring")]
 #[macro_export]
 macro_rules! component_descriptor {
-    ($key:expr_2021, $name:expr_2021, $display_name:expr_2021, $category:expr_2021, $classification:expr_2021, $dimension:expr_2021 $(,)?) => {
+    ($key:expr, $name:expr, $display_name:expr, $category:expr, $classification:expr, $dimension:expr $(,)?) => {
         $crate::ComponentDescriptor::new($key, $name, $dimension).with_authoring(
             $display_name,
             $category,

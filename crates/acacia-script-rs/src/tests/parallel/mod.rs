@@ -40,7 +40,7 @@ use crate::test_support::{cid_of, registry_of, script, stage, world_with_columns
 /// declared-access lists (the `record!` harness macro hard-codes empty access).
 /// The four axis arguments are [`AccessList`] values (see the statics below).
 macro_rules! record_decl {
-    ($ty:ty, $name:expr_2021, $cr:expr_2021, $cw:expr_2021, $rr:expr_2021, $rw:expr_2021) => {{
+    ($ty:ty, $name:expr, $cr:expr, $cw:expr, $rr:expr, $rw:expr) => {{
         use crate::__private::*;
         let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),

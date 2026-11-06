@@ -151,7 +151,7 @@ fn maximum_bind_group_count_uses_the_typed_limit() {
 }
 
 macro_rules! layout_limit_tests {
-    ($($test:ident => $limit:ident, $entry:expr_2021;)+) => {
+    ($($test:ident => $limit:ident, $entry:expr;)+) => {
         $(
             #[test]
             fn $test() {

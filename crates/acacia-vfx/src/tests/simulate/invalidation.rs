@@ -2,7 +2,7 @@ use super::*;
 use crate::parameters::{ParameterDecl, ParameterValue};
 
 macro_rules! unresolved_transition {
-    ($test:ident, $cpu:ty, $gpu:ty, $vec:ty, $simulate:ident, $world:expr_2021) => {
+    ($test:ident, $cpu:ty, $gpu:ty, $vec:ty, $simulate:ident, $world:expr) => {
         #[test]
         fn $test() {
             let id = AssetId::new();

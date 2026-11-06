@@ -220,9 +220,9 @@ fn stage_emitter<V: SimVec>(
 /// each with the same names.
 macro_rules! stage_emitters {
     (
-        $world:expr_2021, $scratch:expr_2021, $cache:expr_2021, $component:ty,
+        $world:expr, $scratch:expr, $cache:expr, $component:ty,
         key: $key:path, sub_key: $sub_key:path,
-        camera: $camera:expr_2021, mask: $mask:expr_2021, position: $position:expr_2021 $(,)?
+        camera: $camera:expr, mask: $mask:expr, position: $position:expr $(,)?
     ) => {{
         let world: &World = $world;
         world.query_each::<(Entity, &$component), IncludeInactive, ()>(

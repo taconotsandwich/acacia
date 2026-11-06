@@ -87,7 +87,7 @@ impl Authored {
 
 /// Copy the authored fields of a particle system (any of the four).
 macro_rules! encode_system {
-    ($system:expr_2021) => {
+    ($system:expr) => {
         FfiParticleSystem {
             effect: $system.effect.to_bytes(),
             seed: $system.seed,

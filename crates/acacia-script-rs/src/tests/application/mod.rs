@@ -55,7 +55,7 @@ macro_rules! nofields {
 /// type that would tick through the parallel runner can be built here (the
 /// `record!` harness macro hard-codes empty access).
 macro_rules! record_reading_position {
-    ($ty:ty, $name:expr_2021) => {{
+    ($ty:ty, $name:expr) => {{
         use crate::__private::*;
         let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),

@@ -10,7 +10,7 @@
 /// what the parser matches, what the editor offers, and what the manifest
 /// publishes.
 macro_rules! keywords {
-    ($wrap:path { $($css:literal => $value:expr_2021),+ $(,)? }) => {
+    ($wrap:path { $($css:literal => $value:expr),+ $(,)? }) => {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
@@ -30,7 +30,7 @@ macro_rules! keywords {
             },
         }
     };
-    ({ $($css:literal => $value:expr_2021),+ $(,)? }) => {
+    ({ $($css:literal => $value:expr),+ $(,)? }) => {
         $crate::property::registry::UiGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
@@ -93,7 +93,7 @@ macro_rules! apply_fn {
             }
         }
     };
-    ([$variant:ident, $($field:ident).+] $custom:expr_2021) => {
+    ([$variant:ident, $($field:ident).+] $custom:expr) => {
         $custom
     };
 }
@@ -106,7 +106,7 @@ macro_rules! changed_fn {
             old.$($field).+ != new.$($field).+
         }
     };
-    ([$($field:ident).+] $custom:expr_2021) => {
+    ([$($field:ident).+] $custom:expr) => {
         $custom
     };
 }
@@ -199,14 +199,14 @@ macro_rules! properties {
 
     (@table $(
         $id:literal, $css:literal, $variant:ident -> $($field:ident).+,
-            grammar $grammar:expr_2021,
+            grammar $grammar:expr,
             initial $initial:literal,
             $(inherit $inherit:tt,)?
             $(animate $animate:tt,)?
-            $(apply $apply:expr_2021,)?
-            $(changed $changed:expr_2021,)?
+            $(apply $apply:expr,)?
+            $(changed $changed:expr,)?
             kinds [ $($kind:ident),* ],
-            editor $editor:expr_2021,
+            editor $editor:expr,
             damage $($damage:ident)|+ ;
     )*) => {
         /// Every canonical longhand, ordered by identifier.

@@ -111,7 +111,7 @@ fn complete_descendant_containment_probe<Control: ContainmentControl>(
     };
     let mut control = control();
     macro_rules! require_stage {
-        ($stage:literal, $result:expr_2021) => {
+        ($stage:literal, $result:expr) => {
             if let Err(reason) = $result {
                 return ContainmentProbeResult::Failed {
                     reason: format!("claimed containment {} failed: {reason}", $stage),

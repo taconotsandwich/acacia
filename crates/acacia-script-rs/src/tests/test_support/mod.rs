@@ -22,7 +22,7 @@ use crate::storage::register_script_components;
 /// at a concrete type (inside a generic `fn` every slot would fall back to
 /// `None`).
 macro_rules! record {
-    ($ty:ty, $name:expr_2021) => {{
+    ($ty:ty, $name:expr) => {{
         use crate::__private::*;
         let slots: [crate::registry::records::OptCallbackThunk; 11] = [
             (&Probe::<$ty>(::core::marker::PhantomData)).awake_slot(),

@@ -22,7 +22,7 @@ use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
 macro_rules! enum_field {
-    ($name:expr_2021, $display_name:expr_2021, $variants:expr_2021 $(,)?) => {
+    ($name:expr, $display_name:expr, $variants:expr $(,)?) => {
         field(
             $name,
             $display_name,

@@ -22,14 +22,14 @@ const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]
 macro_rules! criterion_case {
-    ($group:expr_2021, $id:literal, $routine:expr_2021 $(,)?) => {{
+    ($group:expr, $id:literal, $routine:expr $(,)?) => {{
         $group.bench_function($id, $routine);
     }};
 }
 
 #[macro_export]
 macro_rules! criterion_parameterized_cases {
-    ($group:expr_2021, [$(($id:literal, $parameter:expr_2021)),+ $(,)?], $routine:expr_2021 $(,)?) => {{
+    ($group:expr, [$(($id:literal, $parameter:expr)),+ $(,)?], $routine:expr $(,)?) => {{
         $(
             let parameter = $parameter;
             $group.bench_with_input($id, &parameter, $routine);
@@ -40,10 +40,10 @@ macro_rules! criterion_parameterized_cases {
 #[macro_export]
 macro_rules! criterion_parameterized_cases_with_setup {
     (
-        $group:expr_2021,
-        [$(($id:literal, $parameter:expr_2021)),+ $(,)?],
-        $setup:expr_2021,
-        $routine:expr_2021 $(,)?
+        $group:expr,
+        [$(($id:literal, $parameter:expr)),+ $(,)?],
+        $setup:expr,
+        $routine:expr $(,)?
     ) => {{
         $(
             let parameter = $parameter;

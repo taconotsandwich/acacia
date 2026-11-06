@@ -81,8 +81,8 @@ pub use watcher::{LibWatcher, WatchEvent};
 #[macro_export]
 macro_rules! export_lib {
     (
-        name: $name:expr_2021,
-        version: $version:expr_2021,
+        name: $name:expr,
+        version: $version:expr,
         exports: [$($fn_name:ident),* $(,)?],
     ) => {
         // Build a static array of ExportEntry from the listed names.
