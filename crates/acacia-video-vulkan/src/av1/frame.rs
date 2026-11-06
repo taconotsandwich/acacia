@@ -403,14 +403,14 @@ fn parse_show_existing(
             detail: format!("slot {slot} does not contain a showable frame"),
         });
     }
-    if let Some(display_frame_id) = display_frame_id {
-        if display_frame_id != reference.frame_id {
-            return Err(ParseError::ReferenceFrameIdMismatch {
-                slot,
-                expected: display_frame_id,
-                actual: reference.frame_id,
-            });
-        }
+    if let Some(display_frame_id) = display_frame_id
+        && display_frame_id != reference.frame_id
+    {
+        return Err(ParseError::ReferenceFrameIdMismatch {
+            slot,
+            expected: display_frame_id,
+            actual: reference.frame_id,
+        });
     }
     Ok(ParsedHeader::ShowExisting(ShowExisting {
         slot,
@@ -457,13 +457,13 @@ fn consume_frame_presentation_time(
     bits: &mut BitReader<'_>,
     sequence: &SequenceHeader,
 ) -> ParseResult<()> {
-    if let (Some(timing), Some(model)) = (&sequence.timing_info, &sequence.decoder_model_info) {
-        if !timing.equal_picture_interval {
-            bits.bits(
-                model.frame_presentation_time_length,
-                "frame_presentation_time",
-            )?;
-        }
+    if let (Some(timing), Some(model)) = (&sequence.timing_info, &sequence.decoder_model_info)
+        && !timing.equal_picture_interval
+    {
+        bits.bits(
+            model.frame_presentation_time_length,
+            "frame_presentation_time",
+        )?;
     }
     Ok(())
 }
