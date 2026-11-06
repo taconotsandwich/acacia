@@ -1,5 +1,3 @@
-use std::fs::OpenOptions;
-use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
 use acacia_core::AssetId;
@@ -401,6 +399,8 @@ fn staged_source_change_after_prepare_is_rejected() {
 #[cfg(unix)]
 #[test]
 fn published_object_does_not_share_the_importer_staged_inode() {
+    use std::fs::OpenOptions;
+    use std::io::{Seek, SeekFrom, Write};
     use std::os::unix::fs::MetadataExt;
 
     let project = tempfile::tempdir().expect("project");
