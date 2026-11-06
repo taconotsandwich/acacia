@@ -135,8 +135,13 @@ fn load_native_plugins_loads_and_notifies() {
     }
     // With hot reload the registry loads a generation copied beside the
     // source, which leaves the source free for the next build to replace.
+    // The registry publishes canonical paths, and the temp dir may sit behind
+    // a symlink (macOS /var is /private/var).
     #[cfg(feature = "hot-reload")]
     {
+        let plugins_dir = plugins_dir
+            .canonicalize()
+            .expect("plugins dir should canonicalize");
         assert_eq!(
             registered.parent(),
             Some(plugins_dir.as_path()),
