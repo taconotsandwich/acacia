@@ -177,15 +177,10 @@ impl Dispatch<WlSeat, ()> for Keyboard {
             if state.keyboard.is_none() {
                 state.keyboard = Some(seat.get_keyboard(queue, ()));
             }
-        } else {
-            match state.keyboard.take() {
-                Some(keyboard) => {
-                    if keyboard.version() >= 3 {
-                        keyboard.release();
-                    }
-                }
-                _ => {}
-            }
+        } else if let Some(keyboard) = state.keyboard.take()
+            && keyboard.version() >= 3
+        {
+            keyboard.release();
         }
     }
 }

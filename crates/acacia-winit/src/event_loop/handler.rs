@@ -298,10 +298,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     self.keyboard_modifiers.remove(&id);
                 }
                 #[cfg(all(target_os = "linux", feature = "x11"))]
-                if focused {
-                    if let Some(labels) = &self.key_labels {
-                        labels.window_focused(&self.input_queue);
-                    }
+                if focused && let Some(labels) = &self.key_labels {
+                    labels.window_focused(&self.input_queue);
                 }
                 tracing::trace!(target: "acacia_winit::frame", ?id, focused, "window focus");
                 self.report_window_focus(id, focused);

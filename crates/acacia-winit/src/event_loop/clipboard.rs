@@ -145,17 +145,17 @@ mod desktop {
         #[cfg(all(target_os = "linux", feature = "wayland"))]
         {
             use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
-            if let Ok(display) = window.display_handle() {
-                if let RawDisplayHandle::Wayland(display) = display.as_raw() {
-                    // SAFETY: the handle comes from a live winit window. The
-                    // worker retains that window and is joined before shutdown.
-                    let (_, clipboard) = unsafe {
-                        copypasta::wayland_clipboard::create_clipboards_from_external(
-                            display.display.as_ptr(),
-                        )
-                    };
-                    return Some(Box::new(clipboard));
-                }
+            if let Ok(display) = window.display_handle()
+                && let RawDisplayHandle::Wayland(display) = display.as_raw()
+            {
+                // SAFETY: the handle comes from a live winit window. The
+                // worker retains that window and is joined before shutdown.
+                let (_, clipboard) = unsafe {
+                    copypasta::wayland_clipboard::create_clipboards_from_external(
+                        display.display.as_ptr(),
+                    )
+                };
+                return Some(Box::new(clipboard));
             }
         }
         let _ = window;
