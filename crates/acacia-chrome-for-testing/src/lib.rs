@@ -23,6 +23,15 @@ pub const PATH_ENV: &str = "ACACIA_CHROME_FOR_TESTING_PATH";
 /// keyring.
 pub const CREDENTIAL_ISOLATION_ARGS: &[&str] = &["--use-mock-keychain", "--password-store=basic"];
 
+/// The flags every launch of the browser passes, so WebGPU runs on the host's
+/// GPU: without them, headless Chrome on Linux hands WebGPU its SwiftShader
+/// fallback adapter, which a project's default software adapter policy
+/// rejects.
+#[cfg(target_os = "linux")]
+pub const HARDWARE_WEBGPU_ARGS: &[&str] = &["--enable-features=Vulkan", "--use-angle=vulkan"];
+#[cfg(not(target_os = "linux"))]
+pub const HARDWARE_WEBGPU_ARGS: &[&str] = &[];
+
 const PIN_KEY: &str = "chrome-for-testing";
 const PINS: &str = include_str!("../../../.config/dev-tools.toml");
 

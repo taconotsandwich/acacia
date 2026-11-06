@@ -15,6 +15,17 @@ fn the_browser_launches_off_the_keychain() {
 }
 
 #[test]
+fn the_browser_launches_webgpu_on_the_host_gpu() {
+    let arguments = arguments(Path::new("profile"), "http://127.0.0.1:1/".into());
+    for flag in HARDWARE_WEBGPU_ARGS {
+        assert!(
+            arguments.iter().any(|argument| argument == flag),
+            "{flag} is missing from {arguments:?}"
+        );
+    }
+}
+
+#[test]
 fn an_unset_browser_path_is_reported_by_name() {
     let message = browser_executable(None).unwrap_err();
     assert_eq!(message, Missing::NotConfigured.to_string());

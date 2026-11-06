@@ -84,7 +84,8 @@ fn config(chrome: &Path, profile: &Path, launch: &Launch<'_>) -> BrowserConfig {
     for flag in CREDENTIAL_ISOLATION_ARGS {
         config = config.arg(flag_name(flag));
     }
-    for flag in launch.args {
+    // Split, so a flag such as `--enable-features` joins chromiumoxide's own.
+    for flag in HARDWARE_WEBGPU_ARGS.iter().chain(launch.args) {
         let flag = flag_name(flag);
         config = match flag.split_once('=') {
             Some((name, value)) => config.arg((name, value)),

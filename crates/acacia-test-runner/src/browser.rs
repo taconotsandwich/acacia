@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_chrome_for_testing::{CREDENTIAL_ISOLATION_ARGS, PATH_ENV};
+use acacia_chrome_for_testing::{CREDENTIAL_ISOLATION_ARGS, HARDWARE_WEBGPU_ARGS, PATH_ENV};
 use acacia_process_supervisor::ProcessContainment;
 use acacia_test::TestLog;
 
@@ -127,7 +127,8 @@ fn browser_executable(path: Option<OsString>) -> Result<PathBuf, String> {
 }
 
 /// The browser's command line: headless, kept off the host's keychain and
-/// password store, with `profile` as its profile, opening `url`.
+/// password store, with WebGPU on the host's GPU and `profile` as its
+/// profile, opening `url`.
 fn arguments(profile: &Path, url: String) -> Vec<String> {
     let mut arguments = [
         "--headless=new",
@@ -140,6 +141,7 @@ fn arguments(profile: &Path, url: String) -> Vec<String> {
     ]
     .iter()
     .chain(CREDENTIAL_ISOLATION_ARGS)
+    .chain(HARDWARE_WEBGPU_ARGS)
     .map(|flag| (*flag).to_owned())
     .collect::<Vec<_>>();
     arguments.push(format!("--user-data-dir={}", profile.display()));
