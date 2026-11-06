@@ -62,7 +62,14 @@ public partial class PluginErrorTests
         NativeLibraryResolver.RegisterPluginLibrary(StaticPluginName, "@main");
         try
         {
-            Assert.Null(PluginError.GetLastError(StaticPluginName));
+            // The message is thread-local, and on macOS the main program's
+            // lookup also sees exports of plugins other tests loaded globally,
+            // so read on a fresh thread that has recorded nothing.
+            string? message = "unread";
+            var reader = new Thread(() => message = PluginError.GetLastError(StaticPluginName));
+            reader.Start();
+            reader.Join();
+            Assert.Null(message);
         }
         finally
         {
