@@ -240,7 +240,11 @@ fi
 # The Android build SDK.
 check jdk "JAVA_VERSION=\"$ACACIA_IMAGE_JDK" cat "$JAVA_HOME/release"
 check javac "javac $ACACIA_IMAGE_JDK" "$JAVA_HOME/bin/javac" -version
-check jlink "$ACACIA_IMAGE_JDK" "$JAVA_HOME/bin/jlink" --version
+# Temurin's tarball ships no jmods, so jlink links from the run-time image.
+check jlink 'MODULES="java.base"' bash -c \
+    'dir="$(mktemp -d)" && "$1/bin/jlink" --add-modules java.base --output "$dir/image" &&
+        "$dir/image/bin/java" -version && cat "$dir/image/release"
+    status=$?; rm -rf "$dir"; exit "$status"' -- "$JAVA_HOME"
 check cmdline-tools "" sdk_package "cmdline-tools;$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" \
     cmdline-tools/latest "$ACACIA_IMAGE_ANDROID_CMDLINE_TOOLS" "" \
     executable:bin/android executable:bin/avdmanager executable:bin/lint
