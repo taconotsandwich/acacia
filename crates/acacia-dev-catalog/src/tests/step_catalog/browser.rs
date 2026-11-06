@@ -6,7 +6,11 @@ use super::*;
 
 /// The test modules that launch the pinned browser, as the filters steps name
 /// them by.
-const BROWSER_TEST_MODULES: &[&str] = &["audio_web_output::", "managed_web_project::"];
+const BROWSER_TEST_MODULES: &[&str] = &[
+    "audio_web_output::",
+    "managed_web_project::",
+    "server_images::server_images",
+];
 
 fn drives_the_browser(step: &CatalogStep, module: &str) -> bool {
     step.command_words()
@@ -59,14 +63,20 @@ fn a_browser_step_without_the_probe_is_named() {
         &["cargo", "test", "managed_web_project::managed_cases"],
     );
     managed.probe = Some("gpu-adapter-hardware".to_owned());
+    let mut server = catalog_step(
+        "net.server-images",
+        Some("libtest"),
+        &["cargo", "test", "server_images::server_images"],
+    );
+    server.probe = Some("chrome-for-testing".to_owned());
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
-        unprobed(&[audio.clone(), managed, plain.clone()]),
+        unprobed(&[audio.clone(), managed, server.clone(), plain.clone()]),
         ["web.project-tests-managed"]
     );
     assert_eq!(
-        unprobed(&[audio, plain]),
+        unprobed(&[audio, server, plain]),
         ["no step runs managed_web_project::"]
     );
 }

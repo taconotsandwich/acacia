@@ -295,7 +295,7 @@ net-image-publish:
 
 # Rust, CoreCLR, and mixed images with WebAssembly gameplay
 [group("network-extended"), group("linux")]
-[metadata("id=net.server-images", "timeout=0", "host=linux-x86_64", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.server-images", "timeout=0", "host=linux-x86_64", "probe=chrome-for-testing", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-server-images:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_images -- --ignored --exact --test-threads=1 --nocapture
 
