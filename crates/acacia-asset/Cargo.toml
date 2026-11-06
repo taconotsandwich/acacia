@@ -13,6 +13,7 @@ authoring = [
     "acacia-binary/authoring",
     "dep:acacia-file-lock",
     "dep:libc",
+    "dep:same-file",
     "dep:serde_json",
     "dep:serde_with",
     "dep:sha2",
@@ -32,6 +33,9 @@ thiserror = { version = "=2.0.21", default-features = false }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 
+[target.'cfg(windows)'.dependencies]
+same-file = { version = "=1.0.6", optional = true }
+
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-file-lock = { path = "../acacia-file-lock" }
@@ -42,3 +46,6 @@ serde_with.workspace = true
 sha2.workspace = true
 tempfile = { workspace = true }
 toml = { workspace = true, features = ["parse", "display"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+same-file = "=1.0.6"
