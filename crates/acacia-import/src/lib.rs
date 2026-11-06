@@ -75,8 +75,6 @@ mod tileset_importer;
 pub mod tileset_settings;
 #[cfg(feature = "acacia-tilemap")]
 pub mod tileset_slicing;
-#[cfg(feature = "acacia-ui")]
-pub mod ui_authoring;
 #[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
 mod ui_document_importer;
 #[cfg(all(feature = "acacia-video", any(test, feature = "import-worker")))]

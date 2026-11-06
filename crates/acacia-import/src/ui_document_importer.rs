@@ -14,10 +14,9 @@ use std::path::Path;
 use acacia_asset::{
     AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
+use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
 use acacia_ui_core::{COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledUiDocument};
-
-use crate::ui_authoring::ui_authoring_manifest;
 
 pub struct UIDocumentImporter;
 

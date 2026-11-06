@@ -79,7 +79,7 @@ acacia-audio = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui-api",
+    "dep:acacia-ui-authoring",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
     "dep:acacia-ui-text",
@@ -96,7 +96,7 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
-    "acacia-video/authoring",
+    "acacia-ui-authoring/acacia-video",
     "dep:acacia-video-ffmpeg",
 ]
 acacia-physics2d = ["acacia-core"]
@@ -229,8 +229,9 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
-# The UI compiler and the authoring vocabulary it merges: build-time only.
-acacia-ui-api = { path = "../acacia-ui-api", optional = true }
+# The UI compiler and the authoring surface this build selected: build-time
+# only. The package features below pick the fragments.
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 # Writing compiled documents is what an import does, so it takes the writer
 # half of the schema.
