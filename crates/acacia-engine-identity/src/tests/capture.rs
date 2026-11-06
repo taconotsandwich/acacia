@@ -138,7 +138,9 @@ fn command_input_is_stable_only_until_the_next_source_invocation() {
     assert_eq!(supplied(&original), clean);
     assert_eq!(supplied(&invocation(root).1), clean);
 
+    // Only a tracked change makes the source dirty.
     fs::write(root.join("script.rs"), "pub fn authored() {}\n").unwrap();
+    git(root, &["add", "script.rs"]);
     let (dirty, changed) = invocation(root);
     assert_eq!(supplied(&changed), dirty);
     assert_ne!(dirty, clean);
@@ -147,7 +149,6 @@ fn command_input_is_stable_only_until_the_next_source_invocation() {
     assert_eq!(supplied(&original), clean);
     assert!(capture::require_unchanged(root, &clean).is_err());
 
-    git(root, &["add", "script.rs"]);
     git(root, &["commit", "-m", "authored input"]);
     let (committed, rebuilt) = invocation(root);
     assert_eq!(supplied(&rebuilt), committed);
