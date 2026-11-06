@@ -2,6 +2,11 @@
 **/target/
 /mutants.out/
 
+# Branch worktrees (worktree/<branch>). cargo-mutants copies the tree by
+# .gitignore rules alone, and each worktree's .git file ends the root rules'
+# reach, so only a root rule keeps their build outputs out of the copy.
+/worktree/
+
 # Downloaded third-party C++ sources and native setup artifacts.
 /vendor/
 
