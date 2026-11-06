@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::UiAuthoringFragment;
+use acacia_ui_compiler::assemble_authoring_manifest;
 use acacia_ui_style::property::registry::{longhands, shorthand_css_names};
 
 use super::*;
@@ -11,7 +12,7 @@ use crate::docs::{SITE_ROOT, pages};
 // of their own: renaming something in the engine must never fail a docs test.
 
 fn engine_manifest() -> UiAuthoringManifest {
-    super::engine_manifest().unwrap()
+    acacia_ui_authoring::ui_authoring_manifest().unwrap()
 }
 
 /// The manifest with a package no engine crate knows about.

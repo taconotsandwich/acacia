@@ -7,9 +7,8 @@
 
 use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
-    UiAuthoringMergeError, UiAuthoringObligation, UiSelectionMode,
+    UiAuthoringObligation, UiSelectionMode,
 };
-use acacia_ui_compiler::assemble_authoring_manifest;
 use acacia_ui_core::compiled::CompiledBindingSurface;
 use acacia_ui_core::{
     CompiledBindingTarget, UiAuthoredElementRole, authored_element_is_void, authored_element_role,
@@ -20,15 +19,12 @@ use acacia_ui_style::property::registry::{
 
 use super::{Content, Entry, Language, NameList, site_link};
 
+/// The pages for what a document imported by a default build is compiled against:
+/// `acacia-ui-authoring`'s default features select every package with a fragment.
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
-    let manifest = engine_manifest().map_err(|error| format!("UI authoring manifest: {error}"))?;
+    let manifest = acacia_ui_authoring::ui_authoring_manifest()
+        .map_err(|error| format!("UI authoring manifest: {error}"))?;
     Ok(entries_from(&manifest))
-}
-
-/// What a document imported by a default build is compiled against: the engine's
-/// authoring surface and the one package with a fragment of its own.
-fn engine_manifest() -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
-    assemble_authoring_manifest(&[acacia_video::video_authoring_fragment()])
 }
 
 fn entries_from(manifest: &UiAuthoringManifest) -> Vec<Entry> {
