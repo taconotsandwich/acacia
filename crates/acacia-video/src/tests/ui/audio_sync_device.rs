@@ -13,6 +13,10 @@ const RATE_MISMATCH_DURATION: Duration = Duration::from_secs(30);
 const MINIMUM_RATE_MISMATCH_CURSOR_DURATION: Duration = Duration::from_secs(29);
 const PAUSED_OBSERVATION_DURATION: Duration = Duration::from_millis(250);
 const RESUMED_OBSERVATION_DURATION: Duration = Duration::from_secs(1);
+/// The output blocks a paused voice still plays: the output prepares two blocks
+/// ahead of the device besides the one the device is playing, and a pause
+/// reaches only the blocks rendered after it.
+const PAUSE_RUN_OUT_BLOCKS: u32 = 3;
 const MULTI_MINUTE_WALL_DURATION: Duration = Duration::from_secs(125);
 const MINIMUM_LOOPED_CURSOR_DURATION: Duration = Duration::from_secs(120);
 const CURSOR_STABLE_DURATION: Duration = Duration::from_millis(50);
@@ -286,13 +290,17 @@ fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
 #[ignore = "requires the audio-output-device capability"]
 fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-pause-resume", false);
+    let run_out_seconds =
+        f64::from(PAUSE_RUN_OUT_BLOCKS * playback.app.world.resource::<AudioConfig>().buffer_size)
+            / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
+    let maximum_held_drift = MAX_DRIFT_SECONDS + run_out_seconds;
     settings(&mut playback.app, playback.entity).pause();
     acacia_ui::ui_extension_system(&mut playback.app.world);
     let held = wait_for_stable_cursor(&mut playback.app);
 
     let deadline = Instant::now() + PAUSED_OBSERVATION_DURATION;
     let mut maximum_paused_movement = 0_u64;
-    let mut maximum_drift = held.drift_seconds;
+    let mut held_drift = held.drift_seconds;
     let mut observations = 0_usize;
     while Instant::now() < deadline {
         if let Some(observation) = observe_after_tick(&mut playback.app) {
@@ -305,7 +313,7 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
                     .consumed_frames
                     .saturating_sub(held.consumed_frames),
             );
-            maximum_drift = maximum_drift.max(observation.drift_seconds);
+            held_drift = held_drift.max(observation.drift_seconds);
             observations += 1;
         }
         std::thread::sleep(POLL_INTERVAL);
@@ -323,6 +331,18 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         maximum_paused_movement <= 1,
         "paused cursor moved {maximum_paused_movement} frames ({:.3} ms), above the one-frame threshold",
         maximum_paused_movement_seconds * 1_000.0
+    );
+    println!(
+        "pause and resume: maximum held drift {:.3} ms (threshold {:.3} ms, {:.3} ms of it the prepared output)",
+        held_drift * 1_000.0,
+        maximum_held_drift * 1_000.0,
+        run_out_seconds * 1_000.0
+    );
+    assert!(
+        held_drift <= maximum_held_drift,
+        "pause held the video {:.3} ms from the mixer cursor, above the {:.3} ms threshold",
+        held_drift * 1_000.0,
+        maximum_held_drift * 1_000.0
     );
 
     settings(&mut playback.app, playback.entity).play();
@@ -361,18 +381,12 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         MAX_DRIFT_SECONDS * 1_000.0
     );
 
-    let (resumed_drift, _, _, resumed_observations) = observe_drift_for(
+    let (maximum_drift, _, _, resumed_observations) = observe_drift_for(
         &mut playback.app,
         RESUMED_OBSERVATION_DURATION,
         "pause and resume",
     );
-    maximum_drift = maximum_drift.max(resumed_drift);
     assert!(resumed_observations > 0);
-    println!(
-        "pause and resume: maximum observed drift {:.3} ms (threshold {:.3} ms)",
-        maximum_drift * 1_000.0,
-        MAX_DRIFT_SECONDS * 1_000.0
-    );
     assert!(
         maximum_drift <= MAX_DRIFT_SECONDS,
         "pause and resume maximum observed drift was {:.3} ms, above the {:.3} ms threshold",
