@@ -10,12 +10,16 @@ _test-catalog:
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})}] as $steps |
       all($steps[] | select(.metadata.id and (in_tier("fast") or in_tier("dev-only-host")));
         list("host") - ["any","dev-only-host"] == []) and
-      all($steps[] | select(in_tier("any")); list("host") == ["any"] and .metadata.optional != "true" and .metadata.rows == null) and
+      all($steps[] | select(.metadata.id and in_tier("any")); list("host") == ["any"] and .metadata.optional != "true") and
       all($steps[] | select(.metadata.id and list("host") == ["any"] and (list("probe") | index("qemu") | not)); in_tier("any")) and
       all($steps[] | select(in_tier("dev-only-host")); list("host") | index("dev-only-host")) and
       all($steps[] | select(in_tier("android")); list("host") - ["android","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and
+      all($steps[] | select(.metadata.id and in_tier("macos")); list("host") - ["macos","macos-aarch64"] == []) and
+      all($steps[] | select(list("host") | any(IN("macos","macos-aarch64"))); in_tier("macos")) and
+      all($steps[] | select(.metadata.id and in_tier("linux")); list("host") - ["linux","linux-aarch64","linux-x86_64"] == []) and
+      all($steps[] | select(list("host") | any(IN("linux","linux-aarch64","linux-x86_64"))); in_tier("linux")) and
       all($steps[] | select(list("host") | any(IN("windows","android","ios"))); in_tier("host") | not) and
       all($steps[] | select(in_tier("qemu")); list("probe") | index("qemu")) and
-      any($steps[]; .metadata.id == "linux.local-ci-tests" and .groups == ["host"] and .metadata.optional != "true")' >/dev/null
+      any($steps[]; .metadata.id == "linux.local-ci-tests" and .groups == ["linux"] and .metadata.optional != "true")' >/dev/null

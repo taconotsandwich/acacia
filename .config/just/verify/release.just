@@ -15,7 +15,7 @@ release-desktop-bundle-contracts:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-build --lib bundle::tests::test_bundle_
 
 # real macOS signing and DMG verification
-[group("release"), group("host")]
+[group("release"), group("macos")]
 [metadata("id=release.real-macos-signing-dmg", "timeout=900", "host=macos-aarch64", "kind=libtest")]
 [env("RUST_TEST_THREADS", "1")]
 release-real-macos-signing-dmg:

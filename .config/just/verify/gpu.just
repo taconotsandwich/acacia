@@ -93,7 +93,7 @@ gpu-upload-copies:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- upload_copies::
 
 # GPU ordered compute-copy-readback contract
-[group("gpu"), group("gpu-readback"), group("host")]
+[group("gpu"), group("gpu-readback"), group("macos")]
 [metadata("id=gpu.ordered-compute-readback", "timeout=300", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -182,7 +182,7 @@ gpu-render-timestamps:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::native_tests:: --
 
 # wgpu timestamp readback and cleanup
-[group("gpu"), group("host")]
+[group("gpu"), group("macos")]
 [metadata("id=gpu.wgpu-timestamps", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -226,7 +226,7 @@ gpu-tilemap-frame-upload:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-tilemap --lib gpu_frame::tests:: --
 
 # four-storage-buffer downlevel pipeline contract
-[group("gpu"), group("host")]
+[group("gpu"), group("macos")]
 [metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -586,7 +586,7 @@ gpu-shell-viewport-model:
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d::
 
-[group("gpu"), group("host")]
+[group("gpu"), group("linux")]
 [metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -654,7 +654,7 @@ gpu-tilemap3d:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- tilemap3d_frame::
 
 # Native Vulkan RHI tests enumerate both adapter classes themselves.
-[group("gpu"), group("host")]
+[group("gpu"), group("linux")]
 [metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -663,7 +663,7 @@ gpu-rhi-ash-library:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-ash --lib --tests
 
 # Vulkan Video decode or explicit decline on the native Vulkan device.
-[group("gpu"), group("host")]
+[group("gpu"), group("linux")]
 [metadata("id=gpu.video-vulkan-decode", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
