@@ -1,7 +1,7 @@
 //! The authoring surface this build selected.
 //!
 //! An engine package contributes its authoring fragment only when the project
-//! selected it, and the selection is the build's Cargo features. This module
+//! selected it, and the selection is the build's Cargo features. This crate
 //! is where that translation happens; everything downstream reads the merged
 //! manifest and never asks which packages exist.
 
@@ -31,5 +31,5 @@ fn video_fragment() -> Option<UiAuthoringFragment> {
 }
 
 #[cfg(test)]
-#[path = "tests/ui_authoring/mod.rs"]
+#[path = "tests/lib/mod.rs"]
 mod tests;

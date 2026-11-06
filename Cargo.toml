@@ -118,6 +118,7 @@ members = [
     "crates/acacia-target-device-runner",
     "crates/acacia-benchmark-support",
     "crates/acacia-ui-api",
+    "crates/acacia-ui-authoring",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",
     "crates/acacia-ui-text",

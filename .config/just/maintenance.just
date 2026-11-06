@@ -201,6 +201,7 @@ warnings-runtime:
         -p acacia-ufbx \
         -p acacia-ui \
         -p acacia-ui-api \
+        -p acacia-ui-authoring \
         -p acacia-ui-compiler \
         -p acacia-ui-controls \
         -p acacia-ui-core \

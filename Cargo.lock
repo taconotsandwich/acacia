@@ -832,6 +832,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-api",
+ "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-controls",
  "acacia-ui-style",
@@ -1545,7 +1546,7 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain-import",
  "acacia-tilemap",
- "acacia-ui-api",
+ "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-text",
@@ -3124,6 +3125,15 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "acacia-ui-authoring"
+version = "0.1.0"
+dependencies = [
+ "acacia-ui-api",
+ "acacia-ui-compiler",
+ "acacia-video",
 ]
 
 [[package]]

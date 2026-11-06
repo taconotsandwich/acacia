@@ -70,6 +70,7 @@ editor-package-acacia-import-aseprite = [
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-window",
+    "dep:acacia-ui-authoring",
     "acacia-import/acacia-ui",
 ]
 editor-package-acacia-audio = ["acacia-import/acacia-audio"]
@@ -217,6 +218,9 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }
+# The authoring surface the project's import compiles against; the package
+# features select its fragments through `acacia-import`.
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }

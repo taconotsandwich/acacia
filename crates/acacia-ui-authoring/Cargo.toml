@@ -1,0 +1,17 @@
+[package]
+name = "acacia-ui-authoring"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# One feature per engine package with an authoring fragment. The default is
+# every one of them, the same selection as a default `acacia-import` build;
+# the importer and the editor turn them on from their own package features.
+[features]
+default = ["acacia-video"]
+acacia-video = ["dep:acacia-video", "acacia-video/authoring"]
+
+[dependencies]
+acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-video = { path = "../acacia-video", default-features = false, optional = true }
