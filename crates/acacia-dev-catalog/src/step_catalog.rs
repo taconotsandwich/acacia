@@ -66,7 +66,7 @@ pub enum EnvValue {
 // The gates .config/just/run-steps accepts.
 const HOSTS: &[&str] = &[
     "any",
-    "dev-support-environment",
+    "dev-only-host",
     "macos",
     "macos-aarch64",
     "linux",

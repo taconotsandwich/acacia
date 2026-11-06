@@ -8,11 +8,11 @@ _test-catalog:
       def in_tier($tier): .groups | index($tier);
       [recipes | {groups:[.attributes[]? | objects | .group? // empty],
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})}] as $steps |
-      all($steps[] | select(.metadata.id and (in_tier("fast") or in_tier("dev-support-environment")));
-        list("host") - ["any","dev-support-environment"] == []) and
+      all($steps[] | select(.metadata.id and (in_tier("fast") or in_tier("dev-only-host")));
+        list("host") - ["any","dev-only-host"] == []) and
       all($steps[] | select(in_tier("general")); list("host") == ["any"] and .metadata.optional != "true" and .metadata.rows == null) and
-      all($steps[] | select(in_tier("dev-support-environment")); list("host") | index("dev-support-environment")) and
-      all($steps[] | select(in_tier("android")); list("host") - ["android","dev-support-environment"] == []) and
+      all($steps[] | select(in_tier("dev-only-host")); list("host") | index("dev-only-host")) and
+      all($steps[] | select(in_tier("android")); list("host") - ["android","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and
       all($steps[] | select(list("host") | any(IN("windows","android","ios"))); in_tier("host") | not) and

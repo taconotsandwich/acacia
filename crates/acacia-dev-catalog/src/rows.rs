@@ -128,7 +128,7 @@ impl Host {
     pub fn admits(self, gate: &str) -> bool {
         match gate {
             "any" => true,
-            "dev-support-environment" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
+            "dev-only-host" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
             "linux" | "linux-x86_64" => self == Self::LinuxX86_64,
             "windows" => self == Self::Windows,

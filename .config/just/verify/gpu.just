@@ -1,6 +1,6 @@
 # project test live renderer frame evidence
-[group("test-framework"), group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.project-tests-capture", "timeout=1800", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("test-framework"), group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.project-tests-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -8,8 +8,8 @@ gpu-project-tests-capture:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::testing::tests::rendering_tests --features project-tests,import-worker-fixtures
 
 # project test authoring mutation, undo, and scoped viewport capture
-[group("test-framework"), group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("test-framework"), group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -18,8 +18,8 @@ gpu-project-tests-editor-capture: import-fixture-worker
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::testing::editor_rendering_tests --features project-tests,import-worker-fixtures
 
 # viewport capture freshness and failed readback rejection
-[group("test-framework"), group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.project-tests-viewport-capture", "timeout=1800", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("test-framework"), group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.project-tests-viewport-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -27,8 +27,8 @@ gpu-project-tests-viewport-capture:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-host --lib viewport::tests::capture
 
 # runtime offscreen render tests
-[group("gpu"), group("gpu-runtime"), group("dev-support-environment")]
-[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -37,8 +37,8 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
 
 # Play against the CLI-built player of a whole project, frame for frame
-[group("gpu"), group("gpu-runtime"), group("dev-support-environment")]
-[metadata("id=gpu.project-frames", "timeout=3600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[metadata("id=gpu.project-frames", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -49,16 +49,16 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --
 
-[group("gpu"), group("gpu-runtime"), group("dev-support-environment")]
-[metadata("id=gpu.runtime-packages", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[metadata("id=gpu.runtime-packages", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-packages:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::tests::package_parity:: -- --test-threads=1
 
-[group("gpu"), group("gpu-runtime"), group("dev-support-environment")]
-[metadata("id=gpu.runtime-present", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -75,8 +75,8 @@ gpu-texture-readback:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
 
 # GPU transfer statistics
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.transfer-statistics", "timeout=450", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.transfer-statistics", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -84,8 +84,8 @@ gpu-transfer-statistics:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
 
 # GPU texture uploads copy their bytes once
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.upload-copies", "timeout=450", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.upload-copies", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -101,8 +101,8 @@ gpu-ordered-compute-readback:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-wgpu --lib headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control -- --exact --nocapture
 
 # video surface presentation readback
-[group("gpu"), group("gpu-readback"), group("dev-support-environment")]
-[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-readback"), group("dev-only-host")]
+[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -234,8 +234,8 @@ gpu-downlevel-storage-buffer-contract:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
 
 # Engine passes drawing still frames write no per-frame data
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.frame-streaming", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.frame-streaming", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -243,8 +243,8 @@ gpu-frame-streaming:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- frame_streaming::
 
 # Camera2D and Camera3D jobs sharing one frame
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.mixed-camera-jobs", "timeout=5400", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.mixed-camera-jobs", "timeout=5400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -252,8 +252,8 @@ gpu-mixed-camera-jobs:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_jobs::
 
 # UI canvases drawn in the jobs of the cameras that show them
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.mixed-camera-ui", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.mixed-camera-ui", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -261,8 +261,8 @@ gpu-mixed-camera-ui:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- mixed_camera_ui::
 
 # Passes sampling the depth a multisampled pass drew
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.msaa-depth", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.msaa-depth", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -270,8 +270,8 @@ gpu-msaa-depth:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- msaa_depth::
 
 # The motion of the objects that moved, written for the passes that sample it
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.motion-vectors", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.motion-vectors", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -279,8 +279,8 @@ gpu-motion-vectors:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- motion_vectors::
 
 # Each 3D view's scene colour resolved over its jittered frames
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.temporal-aa", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.temporal-aa", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -324,8 +324,8 @@ gpu-volumetric-fog-builds:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- volumetric_fog::builds:: --ignored --test-threads=1
 
 # per-Camera2D job pixel contracts
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -360,8 +360,8 @@ gpu-render3d-bindings:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_bindings::
 
 # 3D scene lights uploaded with and without shadows
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.render3d-lights", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.render3d-lights", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -405,8 +405,8 @@ gpu-ui-layer-graph:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
 
 # UI view slot upload cache contract
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.ui-view-slots", "timeout=300", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.ui-view-slots", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -450,16 +450,16 @@ gpu-animation-morph-target:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-animation3d --features runtime-render,acacia-loader/authoring --lib systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer -- --exact
 
 # material texture instance ownership and reload contract
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.material-texture-lifetime", "timeout=300", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.material-texture-lifetime", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-material-texture-lifetime:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib draw::material_bind_groups::tests::texture_lifetime::material_slots_keep_distinct_instances_of_the_same_texture_alive -- --exact
 
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.material-sky-cubemap", "timeout=300", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.material-sky-cubemap", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -467,8 +467,8 @@ gpu-material-sky-cubemap:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib skybox_load::tests::gpu::
 
 # cloud noise volume upload contract
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.environment-cloud-noise", "timeout=900", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.environment-cloud-noise", "timeout=900", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -476,8 +476,8 @@ gpu-environment-cloud-noise:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-environment --features runtime-render --lib cloud_noise_upload::tests::
 
 # atmosphere tables and the physical sky against the CPU model
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.environment-luts", "timeout=900", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.environment-luts", "timeout=900", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -494,8 +494,8 @@ gpu-material-light-upload:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-material --lib lit_plugin::tests::prepare_lights_ --
 
 # per-camera renderer choice contract
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.material-camera-renderer", "timeout=300", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.material-camera-renderer", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -548,8 +548,8 @@ gpu-light2d-plugin:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --test integration plugin::light2d_plugin_bootstraps_gpu_resources_when_device_present -- --exact
 
 # editor host model-thumbnail GPU contracts
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -566,8 +566,8 @@ gpu-scripting-ffi-readback:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer -- --exact
 
 # shell viewport model tests
-[group("gpu"), group("gpu-shell"), group("dev-support-environment")]
-[metadata("id=gpu.shell-viewport-model", "timeout=1800", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-shell"), group("dev-only-host")]
+[metadata("id=gpu.shell-viewport-model", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -576,8 +576,8 @@ gpu-shell-viewport-model:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
 
 # host viewport model tests
-[group("gpu"), group("gpu-shell"), group("dev-support-environment")]
-[metadata("id=gpu.host-viewport-model", "timeout=1410", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-shell"), group("dev-only-host")]
+[metadata("id=gpu.host-viewport-model", "timeout=1410", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -672,8 +672,8 @@ gpu-video-vulkan-decode:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
 
 # editor UI frame cost harness on an offscreen target
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.editor-perf", "timeout=1200", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.editor-perf", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -681,8 +681,8 @@ gpu-video-vulkan-decode:
 gpu-editor-perf:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-ui --test editor_perf
 
-[group("gpu"), group("gpu-runtime"), group("dev-support-environment")]
-[metadata("id=gpu.render-frame-outcomes", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[metadata("id=gpu.render-frame-outcomes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -707,24 +707,24 @@ gpu-water-cascades:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
 
 # Terrain2D imported profile in the editor viewport
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d-viewport:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib -- viewport::tests::terrain2d::
 
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.runtime-camera2d-jobs", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.runtime-camera2d-jobs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-camera2d-jobs:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-runtime --lib --no-default-features --features acacia-rendering2d -- tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d --exact
 
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.motion-blur", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.motion-blur", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -732,8 +732,8 @@ gpu-motion-blur:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- motion_blur::
 
 
-[group("gpu"), group("dev-support-environment")]
-[metadata("id=gpu.render-pass-scenes", "timeout=600", "host=dev-support-environment", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.render-pass-scenes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

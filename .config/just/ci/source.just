@@ -51,7 +51,7 @@ _capture *args:
     trap 'rm -rf -- "$directory"' EXIT
     mkdir "$directory/input" "$directory/results"
     source=$(ci _snapshot "$root" "$directory/input/source.tar" "$mode" "$revision")
-    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=["general","dev-support-environment"] else . end' <<<"$spec")
+    spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=["general","dev-only-host"] else . end' <<<"$spec")
     cp -a "$CI_RECIPES" "$directory/input/recipes"
     cp "$CI_RECIPES/../../../containers/fedora/worker" "$directory/input/bootstrap"
     printf '%s\n' "$spec" | atomic "$directory/input/spec.json"

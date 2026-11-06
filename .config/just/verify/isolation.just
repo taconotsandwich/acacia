@@ -17,14 +17,14 @@ isolation-import-default-check:
     cargo check --all-targets -p acacia-import
 
 # editor default-feature all-target check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-default-check", "timeout=600", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-default-check", "timeout=600", "host=dev-only-host")]
 isolation-editor-default-check:
     cargo check --all-targets -p acacia-editor
 
 # editor shell default-feature all-target check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host")]
 isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app
 
@@ -119,32 +119,32 @@ isolation-scripting-ffi-3d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics3d
 
 # editor-runtime 2D-only physics check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-2d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics2d
 
 # editor-runtime 3D-only physics check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-3d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics3d
 
 # editor-runtime render-only check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-render-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # editor-runtime editor-only lint
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-runtime-editor-only-lint:
     cargo clippy --no-deps -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor -- -D warnings
 
 # editor-shell render-only check
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=dev-only-host")]
 isolation-editor-shell-render-check:
     cargo check -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
@@ -342,14 +342,14 @@ isolation-audio-wasm-lint:
     cargo clippy --no-deps -p acacia-audio --target wasm32-unknown-unknown -- -D warnings
 
 # editor host lint with the editor CLI's features
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-cli-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor -- -D warnings
 
 # editor host lint with the features the editor UI's scripts and their tests give it
-[group("feature-isolation"), group("dev-support-environment")]
-[metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=dev-support-environment")]
+[group("feature-isolation"), group("dev-only-host")]
+[metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-ui-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support -- -D warnings
 
@@ -367,7 +367,7 @@ isolation-loader-no-default-lint:
 
 # runtime Android target lint
 [group("feature-isolation"), group("android")]
-[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=dev-support-environment")]
+[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=dev-only-host")]
 isolation-runtime-android-lint:
     .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings -A clippy::missing_const_for_thread_local
 
