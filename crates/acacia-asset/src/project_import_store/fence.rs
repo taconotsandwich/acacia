@@ -278,7 +278,7 @@ fn validate_open_lock_identity(path: &Path, file: &File) -> Result<(), AssetRegi
             path.display()
         )));
     }
-    if !same_file_identity(&opened, &named) {
+    if !same_file_identity(file, &opened, path, &named) {
         return Err(AssetRegistryError::Import(format!(
             "project import write fence {} changed while it was opened",
             path.display()
@@ -288,31 +288,49 @@ fn validate_open_lock_identity(path: &Path, file: &File) -> Result<(), AssetRegi
 }
 
 #[cfg(unix)]
-fn same_file_identity(opened: &std::fs::Metadata, named: &std::fs::Metadata) -> bool {
+fn same_file_identity(
+    _file: &File,
+    opened: &std::fs::Metadata,
+    _path: &Path,
+    named: &std::fs::Metadata,
+) -> bool {
     use std::os::unix::fs::MetadataExt;
 
     opened.dev() == named.dev() && opened.ino() == named.ino()
 }
 
+// Stable Rust exposes no file ID in Windows metadata, so this compares
+// handles. The path is reopened the way symlink_metadata opens it, without
+// following a reparse point.
 #[cfg(windows)]
-fn same_file_identity(opened: &std::fs::Metadata, named: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
+fn same_file_identity(
+    file: &File,
+    _opened: &std::fs::Metadata,
+    path: &Path,
+    _named: &std::fs::Metadata,
+) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
 
-    match (
-        opened.volume_serial_number(),
-        opened.file_index(),
-        named.volume_serial_number(),
-        named.file_index(),
-    ) {
-        (Some(opened_volume), Some(opened_index), Some(named_volume), Some(named_index)) => {
-            opened_volume == named_volume && opened_index == named_index
-        }
+    let named = OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path);
+    let handle = |file: std::io::Result<File>| file.and_then(same_file::Handle::from_file);
+    match (handle(file.try_clone()), handle(named)) {
+        (Ok(opened), Ok(named)) => opened == named,
         _ => false,
     }
 }
 
 #[cfg(not(any(unix, windows)))]
-fn same_file_identity(_opened: &std::fs::Metadata, _named: &std::fs::Metadata) -> bool {
+fn same_file_identity(
+    _file: &File,
+    _opened: &std::fs::Metadata,
+    _path: &Path,
+    _named: &std::fs::Metadata,
+) -> bool {
     false
 }
 

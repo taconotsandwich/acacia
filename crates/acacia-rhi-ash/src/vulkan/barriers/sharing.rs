@@ -72,6 +72,7 @@ fn colour_range() -> vk::ImageSubresourceRange {
 
 /// Brings a new shared image, whose contents are undefined, to its resting layout. Record it with
 /// source stage `TOP_OF_PIPE` and destination stage `ALL_COMMANDS`, before its first release.
+#[cfg(unix)]
 pub(in super::super) fn initial_barrier(
     image: vk::Image,
     shared: SharedImage,

@@ -54,6 +54,6 @@ impl GpuDevice {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "tests/shared_texture/mod.rs"]
 mod tests;

@@ -140,7 +140,7 @@ fn spawn_failure_resets_signal_state() {
         Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "tests::spawn_failure_resets_signal_state",
+                "process::tests::spawn_failure_resets_signal_state",
                 "--nocapture",
             ])
             .env(SPAWN_FAILURE_HELPER_ENV, "1")
@@ -224,7 +224,7 @@ fn signal_during_spawn_is_cleaned_after_registration() {
         Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "tests::signal_during_spawn_is_cleaned_after_registration",
+                "process::tests::signal_during_spawn_is_cleaned_after_registration",
                 "--nocapture",
             ])
             .env(SPAWN_WINDOW_HELPER_ENV, "1")
@@ -281,7 +281,7 @@ fn termination_signal_cleans_captured_helper_descendants() {
         Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "tests::termination_signal_cleans_captured_helper_descendants",
+                "process::tests::termination_signal_cleans_captured_helper_descendants",
                 "--nocapture",
             ])
             .env(CAPTURE_SIGNAL_HELPER_ENV, "1")
@@ -361,7 +361,7 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
         Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "tests::termination_signal_cleans_all_concurrent_process_groups",
+                "process::tests::termination_signal_cleans_all_concurrent_process_groups",
                 "--nocapture",
             ])
             .env(MULTI_SIGNAL_HELPER_ENV, "1")
@@ -399,7 +399,7 @@ fn capture_output_test_command(mode: &str) -> Command {
     command
         .args([
             "--exact",
-            "tests::captured_output_is_bounded_and_drains_both_streams",
+            "process::tests::captured_output_is_bounded_and_drains_both_streams",
             "--nocapture",
         ])
         .env(CAPTURE_OUTPUT_MODE_ENV, mode);

@@ -45,7 +45,7 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
     );
     assert!(
         project_src.contains(
-            "pub use asset_import::{\n    apply_background_import_outcome, import_project_asset, import_project_asset_with_options,"
+            "pub use asset_import::{\n    ProjectImportOptions, apply_background_import_outcome, import_project_asset,\n    import_project_asset_with_options,"
         ),
         "project facade must re-export asset import API without owning its implementation"
     );
