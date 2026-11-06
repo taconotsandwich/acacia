@@ -106,7 +106,16 @@ fn check_curved_ground(child: bool) {
         .expect("edit the existing ground into a curve");
 
     let ball = app.world.spawn();
-    app.world.add_component(ball, Rigidbody2D::default());
+    // A ball rolling without slipping loses almost no energy, so undamped it
+    // keeps rocking across the bowl's minimum instead of coming to rest.
+    app.world.add_component(
+        ball,
+        Rigidbody2D {
+            linear_damping: 2.0,
+            angular_damping: 2.0,
+            ..Rigidbody2D::default()
+        },
+    );
     app.world.add_component(ball, Collider2D::circle(0.3));
     app.world.add_component(ball, ColliderProps2D::default());
     insert_transform(&mut app.world, ball, Vec2::new(0.0, 5.0));
