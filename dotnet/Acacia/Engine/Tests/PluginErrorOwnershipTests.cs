@@ -61,23 +61,23 @@ public sealed class PluginErrorOwnershipTests
             {
                 retiring.SetResult();
                 NativeLibraryResolver.UnregisterPluginLibrary(fixture.Name);
-            });
-            await retiring.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Task.Delay(100);
+            }, TestContext.Current.CancellationToken);
+            await retiring.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await Task.Delay(100, TestContext.Current.CancellationToken);
             Assert.False(retirement.IsCompleted);
             Assert.Equal(0, fixture.UnloadCount);
 
             File.WriteAllText(fixture.ReleasePath, string.Empty);
-            Assert.Equal("ownership fixture error", await reading.WaitAsync(TimeSpan.FromSeconds(10)));
-            await retirement.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal("ownership fixture error", await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            await retirement.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.Equal(1, fixture.UnloadCount);
         }
         finally
         {
             File.WriteAllText(fixture.ReleasePath, string.Empty);
-            await reading.WaitAsync(TimeSpan.FromSeconds(10));
+            await reading.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             if (retirement is not null)
-                await retirement.WaitAsync(TimeSpan.FromSeconds(10));
+                await retirement.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         }
     }
 

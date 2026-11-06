@@ -103,7 +103,7 @@ public class TweenSequenceTests : IDisposable
         var task = TweenSequence.Create()
             .Append(a)
             .Append(b)
-            .PlayAsync()
+            .PlayAsync(TestContext.Current.CancellationToken)
             .AsTask();
 
         // Tick 1: A still alive (3 -> 2), sequence holds.
@@ -139,7 +139,7 @@ public class TweenSequenceTests : IDisposable
         var task = TweenSequence.Create()
             .Append(a)
             .Join(b)
-            .PlayAsync()
+            .PlayAsync(TestContext.Current.CancellationToken)
             .AsTask();
 
         // Ticks 1-2: both alive simultaneously.
@@ -175,7 +175,7 @@ public class TweenSequenceTests : IDisposable
             .Append(a)
             .AppendInterval(0.5f)
             .Append(b)
-            .PlayAsync()
+            .PlayAsync(TestContext.Current.CancellationToken)
             .AsTask();
 
         // Tick 1: A dies; runner advances past A's group into the interval.
@@ -206,7 +206,7 @@ public class TweenSequenceTests : IDisposable
     [Fact]
     public async Task Empty_Sequence_Completes_Immediately()
     {
-        var vt = TweenSequence.Create().PlayAsync();
+        var vt = TweenSequence.Create().PlayAsync(TestContext.Current.CancellationToken);
         Assert.True(vt.IsCompleted);
         await vt;
     }
@@ -222,7 +222,7 @@ public class TweenSequenceTests : IDisposable
         var seq = TweenSequence.Create()
             .Append(a)
             .Append(b);
-        var task = seq.PlayAsync().AsTask();
+        var task = seq.PlayAsync(TestContext.Current.CancellationToken).AsTask();
 
         Tick(Dt, a);
         Assert.False(task.IsCompleted);

@@ -166,14 +166,14 @@ public sealed class HttpNativeWireTests
         Task<bool> cancel = Task.Run(() => cancellations.Cancel(3, 5));
         try
         {
-            await callbackEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(2)));
+            await callbackEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            Assert.True(await cancel.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.False(lease.TryBeginCompletion());
         }
         finally
         {
             releaseCallback.TrySetResult();
-            await cancel.WaitAsync(TimeSpan.FromSeconds(2));
+            await cancel.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         }
     }
 
@@ -217,8 +217,8 @@ public sealed class HttpNativeWireTests
             {
                 gate.Exit();
             }
-        });
-        Assert.True(pumpEntered.Wait(TimeSpan.FromSeconds(2)));
+        }, TestContext.Current.CancellationToken);
+        Assert.True(pumpEntered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.False(gate.TryEnter());
 
         Task stop = Task.Run(() =>
@@ -226,12 +226,12 @@ public sealed class HttpNativeWireTests
             stopWaiting.Set();
             Assert.True(gate.Enter(TimeSpan.FromSeconds(2), CancellationToken.None));
             gate.Exit();
-        });
-        Assert.True(stopWaiting.Wait(TimeSpan.FromSeconds(2)));
+        }, TestContext.Current.CancellationToken);
+        Assert.True(stopWaiting.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         Assert.False(stop.IsCompleted);
 
         releasePump.Set();
-        await Task.WhenAll(pump, stop).WaitAsync(TimeSpan.FromSeconds(2));
+        await Task.WhenAll(pump, stop).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -39,7 +39,7 @@ public sealed partial class NetworkingIntegrationTests
             || browserClient.Connections.Count != 1 || nativeClient.Connections.Count != 1); i++)
         {
             NetPump.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Assert.Equal(2, server.Connections.Count);
         Assert.Equal(new[] { true, true }, authenticated.ToArray());
@@ -51,7 +51,7 @@ public sealed partial class NetworkingIntegrationTests
         for (int i = 0; i < 400 && (nativeReplies.IsEmpty || browserReplies.IsEmpty); i++)
         {
             NetPump.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Assert.Equal(new uint[] { 11 }, nativeReplies.ToArray());
         Assert.Equal(new uint[] { 22 }, browserReplies.ToArray());

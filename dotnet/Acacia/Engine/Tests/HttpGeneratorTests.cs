@@ -24,7 +24,7 @@ internal partial class GameJsonContext : JsonSerializerContext
 }
 """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "HttpGeneratorTest",
             new[] { tree },
@@ -34,7 +34,8 @@ internal partial class GameJsonContext : JsonSerializerContext
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out _,
-            out var diagnostics);
+            out var diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);

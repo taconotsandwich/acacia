@@ -42,7 +42,7 @@ sampler = "main_sampler"
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
         ulong signature = XxHash64.Hash(Encoding.UTF8.GetBytes(

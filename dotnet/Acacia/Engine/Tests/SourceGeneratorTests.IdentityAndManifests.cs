@@ -105,7 +105,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         string behaviorSource = Assert.Single(
@@ -227,7 +227,7 @@ public partial class SourceGeneratorTests
             spoofedDiagnostics,
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            spoofedOutput.GetDiagnostics(),
+            spoofedOutput.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         string spoofedManifestSource = Assert.Single(
@@ -272,7 +272,7 @@ public partial class SourceGeneratorTests
             exactDiagnostics,
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            exactOutput.GetDiagnostics(),
+            exactOutput.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         string exactRegistration = Assert.Single(
                 exactResult.GeneratedSources,
@@ -302,7 +302,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBehaviorManifestTest",
@@ -312,10 +312,10 @@ public partial class SourceGeneratorTests
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult manifest = Assert.Single(
@@ -373,7 +373,7 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
 
         JsonElement health = components["PlayerHealth"];
@@ -445,7 +445,7 @@ public partial class SourceGeneratorTests
         Assert.Contains("cannot also carry an [AddComponentMenu] path", hidden.GetMessage());
         Assert.Equal(
             "HideInAddComponentMenu",
-            hidden.Location.SourceTree!.GetText().ToString(hidden.Location.SourceSpan));
+            hidden.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(hidden.Location.SourceSpan));
         Assert.Contains(
             "every '/'-separated segment must be nonempty",
             Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.EmptySegment'")).GetMessage());
@@ -476,7 +476,7 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         JsonElement health = components["Health"];
         Assert.Equal("https://docs.example.com/health#top", health.GetProperty("helpUrl").GetString());
@@ -509,7 +509,7 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         Assert.True(components["Cart"].GetProperty("selectionBase").GetBoolean());
         Assert.False(components["Plain"].TryGetProperty("selectionBase", out _));
@@ -554,7 +554,7 @@ public partial class SourceGeneratorTests
         Diagnostic outside = Assert.Single(errors, error => error.GetMessage().Contains("'MyGame.OutsideAssets'"));
         Assert.Equal(
             "Icon(\"icons/health.png\")",
-            outside.Location.SourceTree!.GetText().ToString(outside.Location.SourceSpan));
+            outside.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(outside.Location.SourceSpan));
         // A rejected icon is left out, so the descriptor stays well formed.
         Dictionary<string, JsonElement> components = DescriptorComponents(result);
         Assert.Equal(EditorIcons.Script, components["OutsideAssets"].GetProperty("icon").GetString());

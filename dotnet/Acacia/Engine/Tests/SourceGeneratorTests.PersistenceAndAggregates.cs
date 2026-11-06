@@ -30,7 +30,7 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST001");
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST001");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -57,7 +57,7 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST003");
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST003");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -79,7 +79,7 @@ public partial class SourceGeneratorTests
 
         GeneratorRunResult result = RunPersistenceGenerator(userCode, out Compilation outputCompilation, out var diagnostics);
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACAPERSIST002");
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACAPERSIST002");
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -109,7 +109,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             d => d.Severity == DiagnosticSeverity.Error);
         Assert.Empty(result.GeneratedSources);
     }
@@ -154,7 +154,7 @@ public partial class SourceGeneratorTests
             out var diagnostics);
 
         ImmutableArray<Diagnostic> allDiagnostics =
-            diagnostics.Concat(outputCompilation.GetDiagnostics()).ToImmutableArray();
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)).ToImmutableArray();
         Assert.Contains(allDiagnostics, d =>
             d.Id == "ACAPERSIST003" && d.GetMessage().Contains("Nested", StringComparison.Ordinal));
         Assert.Contains(allDiagnostics, d =>
@@ -195,7 +195,7 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
         MetadataReference[] references = PlatformReferences()
             .Append(foreignPersistence)
             .ToArray();
@@ -208,11 +208,12 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics,
+            TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             d => d.Severity == DiagnosticSeverity.Error);
         Assert.Empty(Assert.Single(driver.GetRunResult().Results).GeneratedSources);
     }
@@ -250,7 +251,7 @@ public partial class SourceGeneratorTests
             out var diagnostics);
 
         Assert.DoesNotContain(
-            diagnostics.Concat(outputCompilation.GetDiagnostics()),
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
             d => d.Id == "ACAPERSIST001");
         Assert.Single(result.GeneratedSources);
     }
@@ -399,7 +400,7 @@ public partial class SourceGeneratorTests
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
 
         string manifestSource = Assert.Single(

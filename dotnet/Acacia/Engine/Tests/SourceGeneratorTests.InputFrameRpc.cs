@@ -50,7 +50,7 @@ namespace Game
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA104");
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
         // The tick, then the frame's members by name: Fixed, Jump, Move, Throttle.
         var writer = new PostcardWriter(64);

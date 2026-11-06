@@ -24,7 +24,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
         Assert.Equal("Acacia.Engine.InputDeviceLayout", Assert.Single(controls.GetMembers("Layout").OfType<IPropertySymbol>()).Type.ToDisplayString());
         Assert.Null(output.GetTypeByMetadataName("Demo.GamepadControls"));
         Assert.Null(output.GetTypeByMetadataName("Demo.ForeignControls"));
-        Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     {
         var output = GenerateProviderLayoutAssembly(out _);
         using var image = new MemoryStream();
-        var emitted = output.Emit(image);
+        var emitted = output.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
         image.Position = 0;
         var load = new AssemblyLoadContext("ProviderLayouts", isCollectible: true);
@@ -95,7 +95,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.MSBuildProjectDirectory"] = "/provider",
             }));
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
         var error = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA802");
         Assert.Contains(detail, error.GetMessage());
         Assert.Equal("/provider/layouts/Pad.acaciadata", error.Location.GetLineSpan().Path);
@@ -110,7 +110,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
         Serialization.ScriptSerializer.ClearGeneratedBindings();
         var output = GenerateProviderLayoutAssembly(out _, entry: true);
         using var image = new MemoryStream();
-        var emitted = output.Emit(image);
+        var emitted = output.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
         image.Position = 0;
         var load = new AssemblyLoadContext("EarlyProviderLayout", isCollectible: true);

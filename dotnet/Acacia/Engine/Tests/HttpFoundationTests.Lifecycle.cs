@@ -16,15 +16,15 @@ public sealed partial class HttpFoundationTests
         var backend = new FakeHttpServerBackend(9201, stopFailures: 1);
         await using var server = new HttpServer(() => backend);
         server.MapGet("/ready", _ => HttpResults.Ok());
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<TimeoutException>(() => server.StopAsync().AsTask());
+        await Assert.ThrowsAsync<TimeoutException>(() => server.StopAsync(TestContext.Current.CancellationToken).AsTask());
         Assert.Equal(HttpServerState.Stopping, server.State);
         Assert.NotNull(server.Status.Binding);
         Assert.False(backend.Stopped);
         Assert.Equal(1, backend.StopCalls);
 
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
         Assert.Equal(HttpServerState.Stopped, server.State);
         Assert.True(backend.Stopped);
         Assert.Equal(2, backend.StopCalls);
@@ -36,13 +36,13 @@ public sealed partial class HttpFoundationTests
         var backend = new BlockingStopHttpServerBackend();
         var server = new HttpServer(() => backend);
         server.MapGet("/ready", _ => HttpResults.Ok());
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Task firstDispose = server.DisposeAsync().AsTask();
-        await backend.StopEntered.WaitAsync(TimeSpan.FromSeconds(5));
+        await backend.StopEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Task secondDispose = server.DisposeAsync().AsTask();
-        Task restart = server.StartAsync().AsTask();
+        Task restart = server.StartAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask();
         Assert.Throws<ObjectDisposedException>(() => server.MapGet("/late", _ => HttpResults.Ok()));
 
         backend.AllowStop();
@@ -63,7 +63,7 @@ public sealed partial class HttpFoundationTests
         HttpRouteGroup retiredRoot = server.Routes;
         HttpRoute retiredRoute = server.MapGet("/ready", _ => HttpResults.Ok());
         Assert.True(HttpServer.IsTrackedForPlayExitForTests(server));
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         await server.DisposeAsync();
 
@@ -80,10 +80,10 @@ public sealed partial class HttpFoundationTests
         var backend = new BlockingStopHttpServerBackend();
         await using var server = new HttpServer(() => backend);
         server.MapGet("/ready", _ => HttpResults.Ok());
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        Task stop = server.StopAsync().AsTask();
-        await backend.StopEntered.WaitAsync(TimeSpan.FromSeconds(5));
+        Task stop = server.StopAsync(TestContext.Current.CancellationToken).AsTask();
+        await backend.StopEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(server.ResetForPlayExit());
         Assert.Equal(0, backend.AbandonCalls);
@@ -98,7 +98,7 @@ public sealed partial class HttpFoundationTests
         var backend = new FakeHttpServerBackend(9202, stopFailures: 1);
         var server = new HttpServer(() => backend);
         server.MapGet("/ready", _ => HttpResults.Ok());
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<TimeoutException>(() => server.DisposeAsync().AsTask());
         Assert.Equal(HttpServerState.Stopping, server.State);
@@ -110,7 +110,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(HttpServerState.Stopped, server.State);
         Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.Equal(2, backend.StopCalls);
-        await Assert.ThrowsAsync<ObjectDisposedException>(() => server.StartAsync().AsTask());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => server.StartAsync(cancellationToken: TestContext.Current.CancellationToken).AsTask());
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Ok();
         });
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         Assert.Equal(200, (await backend.SendAsync("GET", "/service-stop")).StatusCode);
 
@@ -146,7 +146,7 @@ public sealed partial class HttpFoundationTests
         Assert.IsType<InvalidOperationException>(worldFailure);
         Assert.Equal(HttpServerState.Running, server.State);
         Assert.False(backend.Stopped);
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
         Assert.Equal(HttpServerState.Stopped, server.State);
     }
 
@@ -157,11 +157,11 @@ public sealed partial class HttpFoundationTests
         await using var server = CreateServer(backends);
         server.MapGet("/fatal", _ => throw new ScriptDispatchFatalException("fatal dispatch"));
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<ScriptDispatchFatalException>(
             () => backends[0].SendAsync("GET", "/fatal").AsTask());
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Text("ready");
         });
 
-        await server.StartAsync(new HttpServerOptions { Port = 0 });
+        await server.StartAsync(new HttpServerOptions { Port = 0 }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpServerState.Running, server.State);
         Assert.Equal((ushort)9101, server.Status.Binding?.Port);
         Assert.False(server.IsReady);
@@ -192,9 +192,9 @@ public sealed partial class HttpFoundationTests
             }));
         Assert.Equal(200, (await backends[0].SendAsync("GET", "/health")).StatusCode);
 
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
         Assert.Equal(HttpServerState.Stopped, server.State);
-        await server.StartAsync(new HttpServerOptions { Port = 0 });
+        await server.StartAsync(new HttpServerOptions { Port = 0 }, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, backends.Count);
         Assert.True(backends[0].Stopped);
@@ -202,7 +202,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(200, (await backends[1].SendAsync("GET", "/health")).StatusCode);
         Assert.Equal(405, (await backends[1].SendAsync("POST", "/health")).StatusCode);
         Assert.Equal(404, (await backends[1].SendAsync("GET", "/missing")).StatusCode);
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed partial class HttpFoundationTests
         HttpRoute retiredRoute = server.MapGet("/generation", _ => HttpResults.Text("old"));
         HttpRouteGroup retiredGroup = server.Group("/old");
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         await server.StopAndResetGameplayRoutesAsync();
 
         Assert.True(backends[0].Stopped);
@@ -221,12 +221,12 @@ public sealed partial class HttpFoundationTests
         Assert.Throws<InvalidOperationException>(() => retiredGroup.MapGet("/late", _ => HttpResults.Ok()));
 
         server.MapGet("/generation", _ => HttpResults.Text("new"));
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         HttpBackendResponse response = await backends[1].SendAsync("GET", "/generation");
 
         Assert.Equal(200, response.StatusCode);
         Assert.Equal("new", Encoding.UTF8.GetString(response.Body.Span));
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed partial class HttpFoundationTests
         await using var server = CreateServer(backends);
         HttpRoute retiredRoute = server.MapGet("/generation", _ => HttpResults.Text("old"));
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(server.ResetForPlayExit());
         Assert.Equal(HttpServerState.Stopped, server.State);
@@ -246,12 +246,12 @@ public sealed partial class HttpFoundationTests
         Assert.Throws<InvalidOperationException>(() => retiredRoute.Use((context, next) => next(context)));
 
         server.MapGet("/generation", _ => HttpResults.Text("new"));
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         HttpBackendResponse response = await backends[1].SendAsync("GET", "/generation");
 
         Assert.Equal(200, response.StatusCode);
         Assert.Equal("new", Encoding.UTF8.GetString(response.Body.Span));
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed partial class HttpFoundationTests
         var backends = new List<FakeHttpServerBackend>();
         await using var customServer = CreateServer(backends);
         HttpRoute retiredRoute = customServer.MapGet("/custom", _ => HttpResults.Ok());
-        await customServer.StartAsync();
+        await customServer.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(HttpServer.ResetAllForPlayExit());
 
@@ -288,9 +288,9 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Ok();
         });
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         ValueTask<HttpBackendResponse> pending = backends[0].SendAsync("GET", "/hold");
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(server.ResetForPlayExit());
         Assert.Equal(HttpServerState.Stopping, server.State);
@@ -304,7 +304,7 @@ public sealed partial class HttpFoundationTests
         {
             reset = server.ResetForPlayExit();
             if (!reset)
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(reset);
@@ -339,15 +339,15 @@ public sealed partial class HttpFoundationTests
             return result;
         });
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         ValueTask<HttpBackendResponse> response = backends[0].SendAsync(
             "GET",
             "/hold",
             execution: HttpBackendExecution.World);
-        await enqueued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await enqueued.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.False(server.ResetForPlayExit());
-        await continuationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await continuationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(0, Volatile.Read(ref handlerCalls));
 
         releaseContinuation.TrySetResult(true);
@@ -358,7 +358,7 @@ public sealed partial class HttpFoundationTests
         {
             reset = server.ResetForPlayExit();
             if (!reset)
-                await Task.Delay(10);
+                await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
         Assert.True(reset);

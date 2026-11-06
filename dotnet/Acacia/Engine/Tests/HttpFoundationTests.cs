@@ -270,7 +270,8 @@ public sealed partial class HttpFoundationTests
         {
             HttpClientResponseDto? response = await AcaciaHttp.PostAsync<HttpClientRequestDto, HttpClientResponseDto>(
                 new Uri("https://service.example/v1/sessions"),
-                new HttpClientRequestDto("player-7"));
+                new HttpClientRequestDto("player-7"),
+                TestContext.Current.CancellationToken);
 
             Assert.NotNull(response);
             Assert.Equal("accepted", response.Message);
@@ -294,7 +295,8 @@ public sealed partial class HttpFoundationTests
         try
         {
             using HttpResponseMessage response = await AcaciaHttp.GetAsync(
-                "https://service.example/v1/status");
+                "https://service.example/v1/status",
+                TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             Assert.Equal(HttpMethod.Get, handler.Method);
@@ -321,7 +323,7 @@ public sealed partial class HttpFoundationTests
             return ValueTask.FromResult(HttpResults.Ok());
         });
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         var completed = new TaskCompletionSource<(int DispatchThreadId, HttpBackendResponse Response)>(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -343,13 +345,13 @@ public sealed partial class HttpFoundationTests
         });
 
         dispatchThread.Start();
-        (int callerThreadId, HttpBackendResponse result) = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        (int callerThreadId, HttpBackendResponse result) = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         dispatchThread.Join();
 
         Assert.Equal(200, result.StatusCode);
         Assert.True(handlerWasThreadPoolThread);
         Assert.NotEqual(callerThreadId, handlerThreadId);
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -365,7 +367,7 @@ public sealed partial class HttpFoundationTests
         await server.StartAsync(new HttpServerOptions
         {
             Services = new SingleServiceProvider(new HttpTestService("accepted:")),
-        });
+        }, TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         IReadOnlyDictionary<string, IReadOnlyList<string>> jsonHeaders = Headers(
             "Content-Type",
@@ -390,7 +392,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal("{\"message\":\"accepted:player-7\"}", Encoding.UTF8.GetString(valid.Body.Span));
         Assert.Equal(415, unsupported.StatusCode);
         Assert.Equal(400, invalid.StatusCode);
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -400,7 +402,7 @@ public sealed partial class HttpFoundationTests
         await using var server = CreateServer(backends);
         server.MapGet("/café/{name}", context => HttpResults.Text(context.RouteValue("name")));
 
-        await server.StartAsync();
+        await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         HttpBackendResponse valid = await backend.SendAsync("GET", "/caf%C3%A9/Jos%c3%a9");
         HttpBackendResponse malformed = await backend.SendAsync("GET", "/caf%C3%A9/%ZZ");
@@ -417,7 +419,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(400, malformedQuery.StatusCode);
         Assert.Equal(400, repeatedSlash.StatusCode);
         Assert.Equal(400, trailingSlash.StatusCode);
-        await server.StopAsync();
+        await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -441,13 +443,15 @@ public sealed partial class HttpFoundationTests
             AcaciaHttpException requestError = await Assert.ThrowsAsync<AcaciaHttpException>(async () =>
                 await AcaciaHttp.PostAsync<HttpClientRequestDto, HttpClientResponseDto>(
                     new Uri("https://service.example/request"),
-                    new HttpClientRequestDto("player-7")));
+                    new HttpClientRequestDto("player-7"),
+                    TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.RequestTooLarge, requestError.Error);
 
             AcaciaHttp.DefaultOptions = AcaciaHttp.DefaultOptions with { MaxRequestBodyBytes = 1024 };
             AcaciaHttpException responseError = await Assert.ThrowsAsync<AcaciaHttpException>(async () =>
                 await AcaciaHttp.GetAsync<HttpClientResponseDto>(
-                    new Uri("https://service.example/response")));
+                    new Uri("https://service.example/response"),
+                    TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.ResponseTooLarge, responseError.Error);
 
             using var timeoutClient = new HttpClient(new WaitingHttpHandler());
@@ -456,7 +460,8 @@ public sealed partial class HttpFoundationTests
                 AcaciaHttp.DefaultOptions with { RequestTimeout = TimeSpan.FromMilliseconds(20) });
             AcaciaHttpException timeoutError = await Assert.ThrowsAsync<AcaciaHttpException>(async () =>
                 await AcaciaHttp.GetAsync<HttpClientResponseDto>(
-                    new Uri("https://service.example/timeout")));
+                    new Uri("https://service.example/timeout"),
+                    TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.Timeout, timeoutError.Error);
         }
         finally
@@ -488,7 +493,7 @@ public sealed partial class HttpFoundationTests
             };
 
             AcaciaHttpException requestError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(oversizedRequest));
+                () => AcaciaHttp.SendAsync(oversizedRequest, TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.RequestTooLarge, requestError.Error);
             Assert.Equal(0, recordingHandler.SendCalls);
 
@@ -502,7 +507,7 @@ public sealed partial class HttpFoundationTests
                 HttpMethod.Get,
                 "https://service.example/response");
             AcaciaHttpException responseError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(responseRequest));
+                () => AcaciaHttp.SendAsync(responseRequest, TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.ResponseTooLarge, responseError.Error);
 
             using var timeoutClient = new HttpClient(new WaitingHttpHandler());
@@ -513,7 +518,7 @@ public sealed partial class HttpFoundationTests
                 HttpMethod.Get,
                 "https://service.example/timeout");
             AcaciaHttpException timeoutError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(timeoutRequest));
+                () => AcaciaHttp.SendAsync(timeoutRequest, TestContext.Current.CancellationToken));
             Assert.Equal(AcaciaHttpError.Timeout, timeoutError.Error);
         }
         finally
@@ -544,8 +549,8 @@ public sealed partial class HttpFoundationTests
             using var request = new HttpRequestMessage(
                 HttpMethod.Get,
                 "https://service.example/snapshot");
-            Task<HttpResponseMessage> pending = AcaciaHttp.SendAsync(request);
-            await gatedHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5));
+            Task<HttpResponseMessage> pending = AcaciaHttp.SendAsync(request, TestContext.Current.CancellationToken);
+            await gatedHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             AcaciaHttp.Configure(replacementClient, new AcaciaHttpOptions
             {
@@ -555,8 +560,8 @@ public sealed partial class HttpFoundationTests
             });
             gatedHandler.AllowSend();
 
-            using HttpResponseMessage response = await pending.WaitAsync(TimeSpan.FromSeconds(2));
-            Assert.Equal(4, (await response.Content.ReadAsByteArrayAsync()).Length);
+            using HttpResponseMessage response = await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            Assert.Equal(4, (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length);
         }
         finally
         {

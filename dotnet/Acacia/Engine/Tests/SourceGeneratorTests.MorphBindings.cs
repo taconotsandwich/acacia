@@ -71,7 +71,7 @@ name = "vrc.v_ih"
 
         Assert.Empty(result.Diagnostics);
         Assert.DoesNotContain(
-            output.GetDiagnostics(),
+            output.GetDiagnostics(TestContext.Current.CancellationToken),
             diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
     }
 

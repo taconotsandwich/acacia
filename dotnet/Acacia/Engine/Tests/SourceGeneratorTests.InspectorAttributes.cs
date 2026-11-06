@@ -52,7 +52,7 @@ public partial class SourceGeneratorTests
             out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         string descriptorSource = Assert.Single(
                 result.GeneratedSources,
                 source => source.HintName == "GeneratedDescriptorManifest.g.cs")

@@ -41,7 +41,7 @@ public sealed partial class NetworkingIntegrationTests
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         ClientId peer = Assert.Single(server.Connections);
 
@@ -59,14 +59,14 @@ public sealed partial class NetworkingIntegrationTests
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         // Keep pumping so a duplicate disconnect event would surface.
         for (int i = 0; i < 10; i++)
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(server.Connections);

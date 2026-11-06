@@ -37,7 +37,7 @@ public sealed partial class NetworkAuthenticationTests
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.True(identityInsideCallback.IsValid);
@@ -77,7 +77,7 @@ public sealed partial class NetworkAuthenticationTests
         {
             server.Tick();
             rejectedClient.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(DisconnectReason.AuthRejected, rejectedReason);
@@ -97,7 +97,7 @@ public sealed partial class NetworkAuthenticationTests
             {
                 server.Tick();
                 firstClient.Tick();
-                await Task.Delay(5);
+                await Task.Delay(5, TestContext.Current.CancellationToken);
             }
             Assert.Single(firstClient.Connections);
             firstClient.Stop();
@@ -105,7 +105,7 @@ public sealed partial class NetworkAuthenticationTests
         for (int i = 0; i < 100 && server.Connections.Count != 0; i++)
         {
             server.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         using var replayClient = NetSession.Create();
@@ -119,7 +119,7 @@ public sealed partial class NetworkAuthenticationTests
         {
             server.Tick();
             replayClient.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(DisconnectReason.AuthRejected, replayReason);
@@ -244,7 +244,7 @@ public sealed partial class NetworkAuthenticationTests
         serverThread.Start();
         try
         {
-            Assert.True(ready.Wait(TimeSpan.FromSeconds(10)));
+            Assert.True(ready.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
             ThrowThreadFailure(failures);
 
             QuicClientOutcome first = RunQuicClient(
@@ -254,14 +254,14 @@ public sealed partial class NetworkAuthenticationTests
                 failures);
             Assert.True(first.Connected);
             Assert.False(first.Errored);
-            Assert.True(firstAccepted.Wait(TimeSpan.FromSeconds(10)));
+            Assert.True(firstAccepted.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
             JoinTicketIdentity principal = Assert.IsType<JoinTicketIdentity>(acceptedIdentity);
             Assert.Equal(subject, principal.Subject);
             Assert.Equal(claims, principal.Claims.ToArray());
             Assert.Equal(ticket.ExpiresAt, principal.ExpiresAt);
 
             restartRequested.Set();
-            Assert.True(restarted.Wait(TimeSpan.FromSeconds(10)));
+            Assert.True(restarted.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
             ThrowThreadFailure(failures);
             Assert.True(identityClearedOnStop);
 

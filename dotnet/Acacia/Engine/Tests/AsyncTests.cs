@@ -71,9 +71,9 @@ public class AsyncTests : IDisposable
     public void Seconds_Rejects_Invalid_Durations()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => global::Acacia.Engine.Acacia.Seconds(-0.01f));
+            () => global::Acacia.Engine.Acacia.Seconds(-0.01f, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => global::Acacia.Engine.Acacia.Seconds(float.NaN));
+            () => global::Acacia.Engine.Acacia.Seconds(float.NaN, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -120,9 +120,9 @@ public class AsyncTests : IDisposable
     public void Predicate_Awaitables_Reject_Null_Predicates()
     {
         Assert.Throws<ArgumentNullException>(
-            () => global::Acacia.Engine.Acacia.Until(null!));
+            () => global::Acacia.Engine.Acacia.Until(null!, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentNullException>(
-            () => global::Acacia.Engine.Acacia.While(null!));
+            () => global::Acacia.Engine.Acacia.While(null!, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class AsyncTests : IDisposable
     {
         bool resumed = false;
         Acacia.CurrentPhase = Phase.Update;
-        var awaitable = global::Acacia.Engine.Acacia.NextFixedUpdate();
+        var awaitable = global::Acacia.Engine.Acacia.NextFixedUpdate(TestContext.Current.CancellationToken);
         var awaiter = awaitable.GetAwaiter();
         awaiter.OnCompleted(() => resumed = true);
 
@@ -177,7 +177,7 @@ public class AsyncTests : IDisposable
     {
         bool resumed = false;
         Acacia.CurrentPhase = Phase.Update;
-        var awaitable = global::Acacia.Engine.Acacia.EndOfFrame();
+        var awaitable = global::Acacia.Engine.Acacia.EndOfFrame(TestContext.Current.CancellationToken);
         var awaiter = awaitable.GetAwaiter();
         awaiter.OnCompleted(() => resumed = true);
 
@@ -248,7 +248,7 @@ public class AsyncTests : IDisposable
         int result = 0;
         bool resumed = false;
         var continuation = new DeferredValueContinuation<int>(() => 42);
-        ContinuationScheduler.Add(continuation.CreatePending());
+        ContinuationScheduler.Add(continuation.CreatePending(TestContext.Current.CancellationToken));
         var awaitable = new AcaciaAwaitable<int>(continuation);
 
         RunAsync(async () =>

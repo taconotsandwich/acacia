@@ -410,7 +410,7 @@ public sealed partial class NetworkingIntegrationTests {
         for (int i = 0; i < 200 && !sawError; i++)
         {
             session.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.True(sawError);
@@ -437,7 +437,7 @@ public sealed partial class NetworkingIntegrationTests {
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Assert.NotEmpty(client.Connections);
 
@@ -445,7 +445,7 @@ public sealed partial class NetworkingIntegrationTests {
         for (int i = 0; i < 200 && !disconnected; i++)
         {
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.True(disconnected);
@@ -469,7 +469,7 @@ public sealed partial class NetworkingIntegrationTests {
         {
             server.Tick();
             client.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Assert.NotEmpty(server.Connections);
 
@@ -477,7 +477,7 @@ public sealed partial class NetworkingIntegrationTests {
         for (int i = 0; i < 200 && server.Connections.Count != 0; i++)
         {
             server.Tick();
-            await Task.Delay(5);
+            await Task.Delay(5, TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(server.Connections);

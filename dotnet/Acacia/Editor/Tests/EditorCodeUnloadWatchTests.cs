@@ -23,7 +23,7 @@ public sealed class EditorCodeUnloadWatchTests
             (next, var watch) = Reload(warnings.Enqueue);
 
             AppDomain.CurrentDomain.SetData(Gate, null);
-            await watch.WaitAsync(TimeSpan.FromSeconds(30));
+            await watch.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
             var warning = Assert.Single(warnings);
             Assert.StartsWith(Warning, warning);
             Assert.Contains("a static event, a cache, a thread or a timer", warning);
@@ -46,7 +46,7 @@ public sealed class EditorCodeUnloadWatchTests
         {
             (next, var watch) = Reload(warnings.Enqueue);
 
-            await watch.WaitAsync(TimeSpan.FromSeconds(30));
+            await watch.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
             Assert.Empty(warnings);
         }
         finally
