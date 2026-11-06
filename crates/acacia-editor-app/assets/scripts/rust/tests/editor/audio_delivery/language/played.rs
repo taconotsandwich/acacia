@@ -13,8 +13,9 @@ use acacia_audio_editor::event::event_template;
 use acacia_script_rs::editor::AssetId;
 
 use super::*;
+use crate::audio_authoring::audio_event::stage::{parse, wave};
 use crate::audio_authoring::audio_music::playlist::{add_asset, listed};
-use crate::audio_authoring::audio_music::stage::{Stage, parse, wav};
+use crate::audio_authoring::audio_music::stage::Stage;
 
 const ENGLISH: &str = "project://assets/en.wav";
 const GERMAN: &str = "project://assets/de.wav";
@@ -66,7 +67,7 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     let _turn = managed_session_turn();
     let mut editor = Documents::package_window(WINDOW, |_| {});
     for asset in ASSETS {
-        add_asset(&editor, asset, wav(&[0; 64]));
+        add_asset(&editor, asset, wave(&[0; 64]));
     }
     editor.settle("the project lists the lines", |editor| {
         ASSETS.iter().all(|asset| listed(editor, asset))
@@ -87,15 +88,21 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     let stage = &mut Stage::new();
     let mut text = saved;
     for (reference, name, sample) in LINES {
-        let clip = stage.clip_of(name, &wav(&[sample; FRAMES]));
+        let clip = stage.clip_of(name, &wave(&[sample; FRAMES]));
         text = text.replace(reference, &clip);
     }
     let document = parse_valid(&text, AudioLanguageVariants::validate).unwrap();
     let line = {
-        let audio = stage.app.world.resource::<AudioState>();
+        let audio = stage.engine.app.world.resource::<AudioState>();
         let asset = AudioBankAsset::LanguageVariants(AssetId::new(), Arc::new(document));
-        audio.banks().insert(stage.bank, "line", asset).unwrap();
-        audio.banks().asset_reference(stage.bank, "line").unwrap()
+        audio
+            .banks()
+            .insert(stage.engine.bank, "line", asset)
+            .unwrap();
+        audio
+            .banks()
+            .asset_reference(stage.engine.bank, "line")
+            .unwrap()
     };
 
     for (language, sample) in [
@@ -106,10 +113,10 @@ fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
         (Some("ja"), 16_384),
     ] {
         if let Some(language) = language {
-            let audio = stage.app.world.resource_mut::<AudioState>();
+            let audio = stage.engine.app.world.resource_mut::<AudioState>();
             audio.set_language(language).unwrap();
         }
-        let audio = stage.app.world.resource::<AudioState>();
+        let audio = stage.engine.app.world.resource::<AudioState>();
         assert_eq!(audio.language().as_deref(), language);
         drop(audio);
         let output = heard(stage, &line);

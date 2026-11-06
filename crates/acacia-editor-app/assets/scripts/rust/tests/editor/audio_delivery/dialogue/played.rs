@@ -10,7 +10,8 @@ use acacia_audio_editor::audio::{
 };
 
 use super::*;
-use crate::audio_authoring::audio_music::stage::{Stage, parse, wav};
+use crate::audio_authoring::audio_event::stage::{parse, wave};
+use crate::audio_authoring::audio_music::stage::Stage;
 
 const CALM: &str = "project://assets/audio/calm.acaciadata";
 const STERN: &str = "project://assets/audio/stern.acaciadata";
@@ -102,7 +103,7 @@ fn staged(saved: &str) -> (Stage, String, HashMap<&'static str, String>) {
     let mut text = saved.to_owned();
     let mut lines = HashMap::new();
     for (reference, name, sample) in LINES {
-        let clip = stage.clip_of(&format!("{name}_clip"), &wav(&[sample; FRAMES]));
+        let clip = stage.clip_of(&format!("{name}_clip"), &wave(&[sample; FRAMES]));
         let event = event_text(name).replace("project://assets/step.wav", &clip);
         let line = stage.event(name, &event);
         text = text.replace(reference, &line);
@@ -148,7 +149,8 @@ fn lines_typed_here_play_by_their_labels_at_the_weights_the_test_counts() {
     editor.stop();
 
     let (mut stage, text, lines) = staged(&saved);
-    let events = AudioEvents::new(&stage.app.world.resource::<AudioState>(), 512, 7).unwrap();
+    let events =
+        AudioEvents::new(&stage.engine.app.world.resource::<AudioState>(), 512, 7).unwrap();
     *stage.events() = events;
     let root = stage.events().create(Arc::new(parse(&text))).unwrap();
 
@@ -160,7 +162,8 @@ fn lines_typed_here_play_by_their_labels_at_the_weights_the_test_counts() {
     }
 
     // Lines of one path take the turns the panel's test counted, seed for seed.
-    let events = AudioEvents::new(&stage.app.world.resource::<AudioState>(), 512, 7).unwrap();
+    let events =
+        AudioEvents::new(&stage.engine.app.world.resource::<AudioState>(), 512, 7).unwrap();
     *stage.events() = events;
     let root = stage.events().create(Arc::new(parse(&text))).unwrap();
     let mut counts: HashMap<&str, usize> = HashMap::new();
@@ -204,7 +207,7 @@ fn a_clip_typed_as_a_line_stops_at_the_panel_as_it_would_stop_the_game() {
 
     // What the panel spares a game: the saved event, a clip standing for its line.
     let mut stage = Stage::new();
-    let clip = stage.clip_of("step", &wav(&[16_384; FRAMES]));
+    let clip = stage.clip_of("step", &wave(&[16_384; FRAMES]));
     let text = saved.replace(EVENT, &clip);
     let root = stage.events().create(Arc::new(parse(&text))).unwrap();
     let why = say(&mut stage, root, "hero", "calm").unwrap_err();

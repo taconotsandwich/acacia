@@ -2,21 +2,11 @@
 //! refuses, the runtime's answer for a chosen pair, and the very file it saved
 //! played in a real engine, heard moving at the rule's sync point.
 
-use std::f32::consts::FRAC_1_SQRT_2;
-use std::sync::Arc;
-use std::time::Duration;
-
-use acacia_app::App;
 use acacia_audio_editor::audio::event::{MusicRuleMatch, MusicSync, MusicTransitionRule};
-use acacia_audio_editor::audio::stream::source::StreamSource;
-use acacia_audio_editor::audio::{
-    AudioBankAsset, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEventDefinition, AudioEvents, AudioInspection, AudioMixer, AudioPlugin, AudioState,
-    BeatClock, Fade, FadeShape, Instrument, Quantization,
-};
-use acacia_audio_editor::document::parse_valid;
-use acacia_script_rs::editor::AssetId;
+use acacia_audio_editor::audio::{Fade, FadeShape, Instrument};
 
+use super::stage::Stage;
+use crate::audio_authoring::audio_event::stage::parse;
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::managed_session_turn;
 
@@ -98,10 +88,6 @@ const LEAD: usize = 1_000;
 const BLOCK: usize = 256;
 const CLIP_FRAMES: u32 = 32_000;
 
-fn parse(text: &str) -> AudioEventDefinition {
-    parse_valid(text, AudioEventDefinition::validate).unwrap()
-}
-
 fn rules_of(text: &str) -> Vec<MusicTransitionRule> {
     match parse(text).instrument {
         Instrument::MusicSwitch(switch) => switch.rules,
@@ -145,118 +131,31 @@ fn typed_rules(first: &str, second: &str) -> Vec<MusicTransitionRule> {
     ]
 }
 
-/// A mono 16-bit clip whose every sample holds its own frame, so the output says
-/// which frame of the clip played at each sample.
-fn ramp(frames: u32) -> Vec<u8> {
-    let bytes = frames * 2;
-    let mut file = Vec::with_capacity(44 + bytes as usize);
-    file.extend_from_slice(b"RIFF");
-    file.extend_from_slice(&(36 + bytes).to_le_bytes());
-    file.extend_from_slice(b"WAVEfmt ");
-    file.extend_from_slice(&16u32.to_le_bytes());
-    file.extend_from_slice(&1u16.to_le_bytes());
-    file.extend_from_slice(&1u16.to_le_bytes());
-    file.extend_from_slice(&48_000u32.to_le_bytes());
-    file.extend_from_slice(&96_000u32.to_le_bytes());
-    file.extend_from_slice(&2u16.to_le_bytes());
-    file.extend_from_slice(&16u16.to_le_bytes());
-    file.extend_from_slice(b"data");
-    file.extend_from_slice(&bytes.to_le_bytes());
-    for frame in 0..frames {
-        file.extend_from_slice(&(frame as i16).to_le_bytes());
-    }
-    file
-}
-
 /// The clip frame heard at each sample when the file `saved` plays in an engine
 /// of the preview's making, on no device, and its label moves to `label` a little
 /// way into the first beat. Only the references change: to the same event in a
 /// bank, each playing a ramp, because a project file here is no music.
 fn heard_moving_to(saved: &str, label: &str) -> Vec<u32> {
-    let mut app = App::new();
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
-        sample_rate: 48_000,
-        ..Default::default()
-    });
-    app.add_plugin(AudioPlugin::without_output());
-    let files = tempfile::tempdir().unwrap();
-    let file = files.path().join("segment.wav");
-    std::fs::write(&file, ramp(CLIP_FRAMES)).unwrap();
+    let mut stage = Stage::new();
+    let clip = stage.clip("segment", CLIP_FRAMES);
+    let segment = SINGLE.replace("project://assets/step.wav", &clip);
     let mut playable = saved.to_owned();
-    {
-        let state = app.world.resource::<AudioState>();
-        let banks = state.banks();
-        let bank = banks.create("authoring").unwrap();
-        banks
-            .load_clip(
-                bank,
-                "segment",
-                StreamSource::Path(Arc::from(file.as_path())),
-                AudioBankLoadOptions {
-                    codec: AudioCodec::Wav,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: u64::from(CLIP_FRAMES),
-                },
-            )
-            .unwrap();
-        let segment = SINGLE.replace(
-            "project://assets/step.wav",
-            &format!("bank:{}/segment", bank.0),
-        );
-        for (name, reference) in [("grass", GRASS), ("stone", STONE), ("bridge", BRIDGE)] {
-            banks
-                .insert(
-                    bank,
-                    name,
-                    AudioBankAsset::Event(AssetId::new(), Arc::new(parse(&segment))),
-                )
-                .unwrap();
-            playable = playable.replace(reference, &format!("bank:{}/{name}", bank.0));
-        }
+    for (name, reference) in [("grass", GRASS), ("stone", STONE), ("bridge", BRIDGE)] {
+        playable = playable.replace(reference, &stage.event(name, &segment));
     }
-    app.world
-        .resource_mut::<BeatClock>()
-        .set_bpm(480.0)
-        .unwrap();
-    let id = {
-        let events = app.world.resource_mut::<AudioEvents>();
-        let id = events.create(Arc::new(parse(&playable))).unwrap();
-        events.start(id, Quantization::Immediate).unwrap();
-        id
-    };
-    let started = (0..1000).any(|_| {
-        app.update();
-        std::thread::sleep(Duration::from_millis(1));
-        let state = app.world.resource::<AudioState>();
-        let mixer = app.world.resource::<AudioMixer>();
-        AudioInspection::capture(&state, &mixer, None, None)
-            .voices
-            .len()
-            == 1
-    });
-    assert!(started, "the saved event started no voice");
-
-    let mut heard = Vec::new();
-    while heard.len() < BAR + 4_000 {
-        if heard.len() == LEAD.next_multiple_of(BLOCK) {
-            app.world
-                .resource_mut::<AudioEvents>()
+    stage.set_bpm(480.0);
+    let id = stage.play(&playable);
+    while stage.heard.len() < BAR + 4_000 {
+        if stage.heard.len() == LEAD.next_multiple_of(BLOCK) {
+            stage
+                .events()
                 .set_parameter_label(id, "surface", label)
                 .unwrap();
-            app.update();
+            stage.update();
         }
-        let output = app.world.resource::<AudioState>().render(BLOCK).unwrap();
-        heard.extend(
-            output
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|frame| (frame[0] / FRAC_1_SQRT_2 * 32768.0).round() as u32),
-        );
-        app.update();
+        stage.render(BLOCK);
     }
-    heard
+    stage.heard
 }
 
 /// The sample where playback stopped following the clip, and where it went.

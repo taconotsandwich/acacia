@@ -86,6 +86,7 @@ impl Played {
     fn empty() -> Self {
         let mut stage = Stage::new();
         stage
+            .engine
             .app
             .world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");
@@ -93,7 +94,7 @@ impl Played {
     }
 
     fn entity(&mut self, at: Vec3) -> Entity {
-        let world = &mut self.stage.app.world;
+        let world = &mut self.stage.engine.app.world;
         let entity = world.spawn();
         world.add_component(
             entity,
@@ -109,7 +110,7 @@ impl Played {
     /// saved `materials` in the bank their references come to name.
     fn scene(snapshot: &EditorPanelSnapshot, materials: &[(&str, &str)]) -> Self {
         let mut played = Self::empty();
-        let bank = played.stage.bank;
+        let bank = played.stage.engine.bank;
         for (name, saved) in materials {
             let material = parse_valid(saved, AudioSurfaceMaterial::validate).unwrap();
             played
@@ -124,7 +125,7 @@ impl Played {
         }
         for node in &snapshot.nodes {
             let entity = played.entity(node.position);
-            let world = &mut played.stage.app.world;
+            let world = &mut played.stage.engine.app.world;
             if let Some(stored) = node.components.get(ROOM) {
                 let mut room = AudioRoom::decode_component(stored).unwrap();
                 room.wall_material = room
@@ -166,7 +167,12 @@ impl Played {
         let ear = holding(LISTENER);
         let entity = played.entity(ear.position);
         let listener = AudioListener3D::decode_component(&ear.components[LISTENER]).unwrap();
-        played.stage.app.world.add_component(entity, listener);
+        played
+            .stage
+            .engine
+            .app
+            .world
+            .add_component(entity, listener);
         let source = AudioSource3D::decode_component(&holding(SOURCE).components[SOURCE]).unwrap();
         for (at, gain) in sources {
             let entity = played.entity(*at);
@@ -176,6 +182,7 @@ impl Played {
             });
             played
                 .stage
+                .engine
                 .app
                 .world
                 .add_component(entity, AudioSource3D { settings });
@@ -184,7 +191,7 @@ impl Played {
     }
 
     fn audio(&self) -> impl std::ops::Deref<Target = AudioState> + '_ {
-        self.stage.app.world.resource::<AudioState>()
+        self.stage.engine.app.world.resource::<AudioState>()
     }
 
     /// The steady level of each channel of the output.

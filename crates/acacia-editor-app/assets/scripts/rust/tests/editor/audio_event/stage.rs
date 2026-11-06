@@ -34,7 +34,7 @@ pub(in crate::audio_authoring) fn parse(text: &str) -> AudioEventDefinition {
 }
 
 /// A mono 16-bit file of these samples.
-fn wave(samples: &[i16]) -> Vec<u8> {
+pub(in crate::audio_authoring) fn wave(samples: &[i16]) -> Vec<u8> {
     let bytes = samples.len() as u32 * 2;
     let mut file = Vec::with_capacity(44 + bytes as usize);
     file.extend_from_slice(b"RIFF");
@@ -92,7 +92,7 @@ clip = "{clip}"
 
 pub(in crate::audio_authoring) struct Stage {
     pub(in crate::audio_authoring) app: App,
-    bank: AudioBankId,
+    pub(in crate::audio_authoring) bank: AudioBankId,
 }
 
 impl Stage {
