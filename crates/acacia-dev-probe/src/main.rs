@@ -10,6 +10,8 @@ use std::{
 #[cfg(test)]
 use acacia_dev_support::workspace_root;
 #[cfg(test)]
+use acacia_paths::install::{Bundle, Tool};
+#[cfg(test)]
 use wait_timeout::ChildExt;
 
 mod probe;

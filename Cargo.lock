@@ -737,6 +737,7 @@ dependencies = [
  "acacia-chrome-for-testing",
  "acacia-dev-support",
  "acacia-gpu",
+ "acacia-paths",
  "serde_json",
  "tempfile",
  "wait-timeout",

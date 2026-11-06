@@ -11,6 +11,7 @@ acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-gpu = { path = "../acacia-gpu" }
 
 [dev-dependencies]
+acacia-paths = { path = "../acacia-paths" }
 serde_json.workspace = true
 tempfile.workspace = true
 wait-timeout = "=0.2.1"
