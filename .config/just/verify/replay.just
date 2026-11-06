@@ -5,7 +5,7 @@ replay-protocol-unit:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor protocol::tests::
 
 # editor route registry contract tests
-[group("replay"), group("general")]
+[group("replay"), group("any")]
 [metadata("id=replay.route-registry-contract", "timeout=180", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -13,7 +13,7 @@ replay-route-registry-contract:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-editor-protocol --test integration -- registry_contract::
 
 # editor route registry architecture tests
-[group("replay"), group("general")]
+[group("replay"), group("any")]
 [metadata("id=replay.route-registry-architecture", "timeout=180", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]

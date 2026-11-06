@@ -1,5 +1,5 @@
 # bounded activity, tags, layers and editor proofs
-[group("quality"), group("general")]
+[group("quality"), group("any")]
 [metadata("id=kani.classification", "timeout=14400", "host=any")]
 kani-classification:
     rm -f target/verification/kani/classification.json

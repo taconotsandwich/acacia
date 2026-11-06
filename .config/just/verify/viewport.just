@@ -1,5 +1,5 @@
 # UI canvas viewport pointer mapping
-[group("viewport"), group("general")]
+[group("viewport"), group("any")]
 [metadata("id=viewport.canvas-pointer-mapping", "timeout=720", "host=any", "kind=libtest")]
 viewport-canvas-pointer-mapping:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui scaled_overlay_pointer_maps_viewport_position_to_canvas_layout

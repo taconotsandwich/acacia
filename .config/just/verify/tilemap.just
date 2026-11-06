@@ -1,5 +1,5 @@
 # tilemap visible range tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.visible-range", "timeout=660", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -7,7 +7,7 @@ tilemap-visible-range:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib visible_range
 
 # tilemap frame prep tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.frame-prep", "timeout=180", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -15,7 +15,7 @@ tilemap-frame-prep:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib frame_prep
 
 # tilemap isometric picking tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.isometric-picking", "timeout=180", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -23,7 +23,7 @@ tilemap-isometric-picking:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib isometric_cell_from_local_picks_the_containing_diamond
 
 # tilemap end-to-end viewport tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.viewport-end-to-end", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -31,7 +31,7 @@ tilemap-viewport-end-to-end:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features render -- end_to_end::
 
 # tilemap collision integration tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.collision-integration", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -39,7 +39,7 @@ tilemap-collision-integration:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features physics-2d -- collision_integration::
 
 # tilemap collision invalidation tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.collision-invalidation", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -47,7 +47,7 @@ tilemap-collision-invalidation:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features physics-2d -- collision_invalidation::
 
 # tilemap shader parse tests
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.shader-parse", "timeout=180", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -55,7 +55,7 @@ tilemap-shader-parse:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features shader-authoring -- shader_parse::
 
 # Tilemap3D cells, orientations, coordinates and assets
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.tilemap3d", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -63,7 +63,7 @@ tilemap-tilemap3d:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --lib --features render-3d,physics-3d,navigation-3d -- tilemap3d::
 
 # Tilemap3D node files hydrating their cells from the data asset
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.tilemap3d-node", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -71,7 +71,7 @@ tilemap-tilemap3d-node:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features tilemap3d,authoring -- tilemap3d::
 
 # Tilemap3D chunk colliders under rapier
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.tilemap3d-collision", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -79,7 +79,7 @@ tilemap-tilemap3d-collision:
     env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-tilemap --test integration --features physics-3d -- tilemap3d_collision::
 
 # Tilemap3D scripting FFI and the TileData3D codec
-[group("tilemap"), group("general")]
+[group("tilemap"), group("any")]
 [metadata("id=tilemap.tilemap3d-ffi", "timeout=240", "host=any", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]

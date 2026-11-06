@@ -10,7 +10,8 @@ _test-catalog:
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})}] as $steps |
       all($steps[] | select(.metadata.id and (in_tier("fast") or in_tier("dev-only-host")));
         list("host") - ["any","dev-only-host"] == []) and
-      all($steps[] | select(in_tier("general")); list("host") == ["any"] and .metadata.optional != "true" and .metadata.rows == null) and
+      all($steps[] | select(in_tier("any")); list("host") == ["any"] and .metadata.optional != "true" and .metadata.rows == null) and
+      all($steps[] | select(.metadata.id and list("host") == ["any"] and (list("probe") | index("qemu") | not)); in_tier("any")) and
       all($steps[] | select(in_tier("dev-only-host")); list("host") | index("dev-only-host")) and
       all($steps[] | select(in_tier("android")); list("host") - ["android","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and

@@ -17,7 +17,7 @@
 # containers/fedora/run builds this image and runs a command in it, inside that
 # session:
 #
-#   containers/fedora/run just check general dev-only-host host
+#   containers/fedora/run just check any dev-only-host host
 #
 # The build context is the repository root; the .dockerignore there lets in
 # only the files the Containerfiles under containers/ copy. The image is
