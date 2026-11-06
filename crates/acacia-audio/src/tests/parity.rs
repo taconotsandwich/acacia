@@ -91,6 +91,26 @@
 //!   Music Switch reads a Switch, global or on a game object, where a Wwise
 //!   score mostly follows a State, and a Trigger is posted to one music event,
 //!   not to a game object.
+//!
+//! # Mix
+//!
+//! - EXISTS, buses, sends, VCA and loudness. `voice_routing.rs`:
+//!   `voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader`;
+//!   `mixer/graph.rs`: `vca_fade_advances_once_per_frame_across_all_member_buses`;
+//!   `mixer/loudness.rs`: `the_loudness_of_a_playing_voice_reaches_the_game`.
+//! - EXISTS, auto-ducking. `mixer/graph.rs`:
+//!   `sidechain_reads_key_post_fader_rms_before_processing_ducked_bus`;
+//!   `event/runtime/ducking.rs`:
+//!   `age_ducking_compounds_then_recovers_with_independent_sample_ramps`.
+//!   Differs: the ducked bus names its key bus, where a Wwise bus lists the
+//!   buses it ducks.
+//! - PARTIAL, meter to RTPC. R05. `event/sync/bus_meters.rs`:
+//!   `a_known_tone_drives_the_expected_value`,
+//!   `a_binding_follows_the_meter_in_the_same_frame`. Differs: a meter writes a
+//!   global parameter only.
+//! - MISSING, HDR. R20. `mix`: an explosion moves the window of the SFX bus and
+//!   lowers the ambience under it, which comes back on the release;
+//!   `mixer/hdr.rs`: `hdr_window_reads_the_loudest_voice_and_not_the_sum`.
 
 use super::*;
 
@@ -98,6 +118,8 @@ use super::*;
 mod events;
 #[path = "parity/game_syncs.rs"]
 mod game_syncs;
+#[path = "parity/mix.rs"]
+mod mix;
 #[path = "parity/music.rs"]
 mod music;
 
