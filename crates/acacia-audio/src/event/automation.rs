@@ -76,13 +76,13 @@ fn validate_points(points: &[(f32, f32)]) -> Result<(), AudioError> {
                 "points[{index}]: ({x}, {y}) must be finite"
             )));
         }
-        if let Some((previous, _)) = index.checked_sub(1).map(|earlier| points[earlier]) {
-            if *x <= previous {
-                return Err(AudioError::InvalidEvent(format!(
-                    "points[{index}].x: {x} must be greater than the previous x {previous}; \
+        if let Some((previous, _)) = index.checked_sub(1).map(|earlier| points[earlier])
+            && *x <= previous
+        {
+            return Err(AudioError::InvalidEvent(format!(
+                "points[{index}].x: {x} must be greater than the previous x {previous}; \
                      points are sorted by x"
-                )));
-            }
+            )));
         }
     }
     Ok(())

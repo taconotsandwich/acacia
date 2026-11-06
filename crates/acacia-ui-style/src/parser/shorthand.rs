@@ -419,22 +419,22 @@ fn expand_border_image<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, (
     let mut progressed = true;
     while progressed {
         progressed = false;
-        if source.is_none() {
-            if let Ok(s) = input.try_parse(parse_image_url) {
-                source = Some(s);
-                progressed = true;
-                continue;
-            }
+        if source.is_none()
+            && let Ok(s) = input.try_parse(parse_image_url)
+        {
+            source = Some(s);
+            progressed = true;
+            continue;
         }
-        if slice.is_none() {
-            if let Ok((s, w)) = input.try_parse(parse_border_image_slice_group) {
-                slice = Some(s);
-                if w.is_some() {
-                    width = w;
-                }
-                progressed = true;
-                continue;
+        if slice.is_none()
+            && let Ok((s, w)) = input.try_parse(parse_border_image_slice_group)
+        {
+            slice = Some(s);
+            if w.is_some() {
+                width = w;
             }
+            progressed = true;
+            continue;
         }
         if !saw_repeat && input.try_parse(parse_border_image_repeat).is_ok() {
             saw_repeat = true;
@@ -508,29 +508,29 @@ fn expand_text_decoration<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>
     let mut thickness = None;
     let mut style = None;
     while !input.is_exhausted() {
-        if line.is_none() {
-            if let Ok(value) = input.try_parse(parse_text_decoration_line) {
-                line = Some(value);
-                continue;
-            }
+        if line.is_none()
+            && let Ok(value) = input.try_parse(parse_text_decoration_line)
+        {
+            line = Some(value);
+            continue;
         }
-        if style.is_none() {
-            if let Ok(value) = input.try_parse(parse_text_decoration_style) {
-                style = Some(value);
-                continue;
-            }
+        if style.is_none()
+            && let Ok(value) = input.try_parse(parse_text_decoration_style)
+        {
+            style = Some(value);
+            continue;
         }
-        if thickness.is_none() {
-            if let Ok(value) = input.try_parse(parse_text_decoration_thickness) {
-                thickness = Some(value);
-                continue;
-            }
+        if thickness.is_none()
+            && let Ok(value) = input.try_parse(parse_text_decoration_thickness)
+        {
+            thickness = Some(value);
+            continue;
         }
-        if color.is_none() {
-            if let Ok(value) = input.try_parse(parse_color_or_current) {
-                color = Some(value);
-                continue;
-            }
+        if color.is_none()
+            && let Ok(value) = input.try_parse(parse_color_or_current)
+        {
+            color = Some(value);
+            continue;
         }
         return Err(());
     }
@@ -558,23 +558,23 @@ fn expand_outline<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let mut style = None;
     let mut color = None;
     while !input.is_exhausted() {
-        if style.is_none() {
-            if let Ok(value) = input.try_parse(parse_outline_style) {
-                style = Some(value);
-                continue;
-            }
+        if style.is_none()
+            && let Ok(value) = input.try_parse(parse_outline_style)
+        {
+            style = Some(value);
+            continue;
         }
-        if width.is_none() {
-            if let Ok(value) = input.try_parse(parse_outline_width) {
-                width = Some(value);
-                continue;
-            }
+        if width.is_none()
+            && let Ok(value) = input.try_parse(parse_outline_width)
+        {
+            width = Some(value);
+            continue;
         }
-        if color.is_none() {
-            if let Ok(value) = input.try_parse(parse_color_or_current) {
-                color = Some(value);
-                continue;
-            }
+        if color.is_none()
+            && let Ok(value) = input.try_parse(parse_color_or_current)
+        {
+            color = Some(value);
+            continue;
         }
         return Err(());
     }

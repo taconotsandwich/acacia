@@ -98,10 +98,10 @@ impl PlatformBuildState {
         if let Err(error) = self.validate_retained_inputs() {
             failures.push(error);
         }
-        if let Some(ownership) = self.worker_ownership.take() {
-            if let Err(error) = ownership.validate_unchanged() {
-                failures.push(error);
-            }
+        if let Some(ownership) = self.worker_ownership.take()
+            && let Err(error) = ownership.validate_unchanged()
+        {
+            failures.push(error);
         }
         drop((
             self.functional_lease

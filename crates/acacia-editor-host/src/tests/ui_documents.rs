@@ -16,8 +16,6 @@ pub(crate) fn compiled_bytes(markup: &str) -> Vec<u8> {
 pub(crate) fn document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
         .expect("the engine's own authoring surface merges");
-    let compiled =
-        acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
-            .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
-    compiled
+    acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
+        .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"))
 }

@@ -454,14 +454,14 @@ fn build_exclusions(
     let mut exclusions = Vec::with_capacity(rows.len());
     for row in rows {
         let identity = row.identity();
-        if let Some(previous) = previous.as_ref() {
-            if previous >= &identity {
-                return Err(format!(
-                    "custom-build exclusion ledger must be strictly sorted and unique; `{}` follows `{}`",
-                    describe(&identity),
-                    describe(previous)
-                ));
-            }
+        if let Some(previous) = previous.as_ref()
+            && previous >= &identity
+        {
+            return Err(format!(
+                "custom-build exclusion ledger must be strictly sorted and unique; `{}` follows `{}`",
+                describe(&identity),
+                describe(previous)
+            ));
         }
         previous = Some(identity.clone());
         validate_row(row, &identity)?;

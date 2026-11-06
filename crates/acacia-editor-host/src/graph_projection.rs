@@ -304,27 +304,27 @@ impl GraphProjector {
         let mut edges = graph.edges.iter().collect::<Vec<_>>();
         edges.sort_by_key(|edge| edge.id);
         for edge in edges {
-            if let (Some(from), Some(to)) = (edge.from.port, edge.to.port) {
-                if let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to)) {
-                    let path = graph_wire_segment(*start, *end);
-                    wire_views.push(GraphWireProjection {
-                        id: edge.id,
-                        path,
-                        start: *start,
-                        end: *end,
-                        selected: selected.contains(&GraphElementId::Edge(edge.id)),
-                        tint: port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
-                    });
-                    element_rects.insert(
-                        GraphElementId::Edge(edge.id),
-                        GraphRect {
-                            x: start[0].min(end[0]),
-                            y: start[1].min(end[1]),
-                            width: (start[0] - end[0]).abs(),
-                            height: (start[1] - end[1]).abs(),
-                        },
-                    );
-                }
+            if let (Some(from), Some(to)) = (edge.from.port, edge.to.port)
+                && let (Some(start), Some(end)) = (port_anchors.get(&from), port_anchors.get(&to))
+            {
+                let path = graph_wire_segment(*start, *end);
+                wire_views.push(GraphWireProjection {
+                    id: edge.id,
+                    path,
+                    start: *start,
+                    end: *end,
+                    selected: selected.contains(&GraphElementId::Edge(edge.id)),
+                    tint: port_tints.get(&from).copied().unwrap_or(TINT_PALETTE[0]),
+                });
+                element_rects.insert(
+                    GraphElementId::Edge(edge.id),
+                    GraphRect {
+                        x: start[0].min(end[0]),
+                        y: start[1].min(end[1]),
+                        width: (start[0] - end[0]).abs(),
+                        height: (start[1] - end[1]).abs(),
+                    },
+                );
             }
         }
 

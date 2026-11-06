@@ -250,13 +250,13 @@ impl MetalDevice {
     pub(crate) fn mark_timestamp_writes(&self, submission: &OrderedSubmission, id: SubmissionId) {
         let queries = self.query_sets.lock();
         let mark = |handle, indices: &[Option<u32>]| {
-            if let Ok(query) = queries.get(handle) {
-                if let NativeQueryStorage::Timestamp(samples) = &query.storage {
-                    let mut writes = samples.last_writes.lock();
-                    for index in indices.iter().flatten() {
-                        if let Some(slot) = writes.get_mut(*index as usize) {
-                            *slot = Some(id);
-                        }
+            if let Ok(query) = queries.get(handle)
+                && let NativeQueryStorage::Timestamp(samples) = &query.storage
+            {
+                let mut writes = samples.last_writes.lock();
+                for index in indices.iter().flatten() {
+                    if let Some(slot) = writes.get_mut(*index as usize) {
+                        *slot = Some(id);
                     }
                 }
             }

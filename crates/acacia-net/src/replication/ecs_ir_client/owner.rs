@@ -107,8 +107,8 @@ pub(super) fn preflight_owner(
         EntityTarget::Existing(entity) => Some(entity),
         EntityTarget::Spawn { existing, .. } => existing,
     };
-    if let Some(entity) = existing {
-        if !world.is_alive(entity)
+    if let Some(entity) = existing
+        && (!world.is_alive(entity)
             || world
                 .get_component::<NetworkOwner>(entity)
                 .map(|owner| owner.0)
@@ -116,12 +116,11 @@ pub(super) fn preflight_owner(
             || world
                 .get_component::<OwnerLease>(entity)
                 .map(|lease| *lease)
-                != plan.lease
-        {
-            return Err(EcsIrClientApplyError::CommitInvariant(
-                "ownership changed after preparation",
-            ));
-        }
+                != plan.lease)
+    {
+        return Err(EcsIrClientApplyError::CommitInvariant(
+            "ownership changed after preparation",
+        ));
     }
     Ok(())
 }

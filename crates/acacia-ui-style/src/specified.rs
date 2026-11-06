@@ -459,12 +459,11 @@ impl fmt::Display for StyleDiagnostic {
                 self.written_as, self.value
             )?,
         }
-        if let DeclarationTarget::Longhand(property) = &self.target {
-            if let Some(name) = registry::longhand_css_name(*property) {
-                if name != self.written_as {
-                    write!(f, " (sets `{name}`)")?;
-                }
-            }
+        if let DeclarationTarget::Longhand(property) = &self.target
+            && let Some(name) = registry::longhand_css_name(*property)
+            && name != self.written_as
+        {
+            write!(f, " (sets `{name}`)")?;
         }
         write!(f, ", written at {}", self.origin)
     }

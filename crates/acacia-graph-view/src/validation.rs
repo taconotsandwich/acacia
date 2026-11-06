@@ -363,13 +363,13 @@ fn validate_topology(
         }
     }
     for node in nodes {
-        if let Some(parent) = node.parent {
-            if parent == node.id || !node_ids.contains(&parent) {
-                return Err(GraphViewDecodeError::InvalidReference {
-                    field: "node parent",
-                    id: parent.uuid(),
-                });
-            }
+        if let Some(parent) = node.parent
+            && (parent == node.id || !node_ids.contains(&parent))
+        {
+            return Err(GraphViewDecodeError::InvalidReference {
+                field: "node parent",
+                id: parent.uuid(),
+            });
         }
     }
 
@@ -446,13 +446,13 @@ fn validate_endpoint(
             id: endpoint.node.uuid(),
         });
     }
-    if let Some(port) = endpoint.port {
-        if port_owners.get(&port) != Some(&endpoint.node) {
-            return Err(GraphViewDecodeError::InvalidReference {
-                field,
-                id: port.uuid(),
-            });
-        }
+    if let Some(port) = endpoint.port
+        && port_owners.get(&port) != Some(&endpoint.node)
+    {
+        return Err(GraphViewDecodeError::InvalidReference {
+            field,
+            id: port.uuid(),
+        });
     }
     Ok(())
 }

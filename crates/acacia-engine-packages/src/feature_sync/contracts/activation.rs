@@ -112,12 +112,10 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                                 ) {
                                     if let Some((target, Some(feature), false)) =
                                         activated_crate_target(&baseline, package_ids)
+                                        && (target == crate_name || target == actual_crate)
+                                        && Some(feature) != forwarded_feature
                                     {
-                                        if (target == crate_name || target == actual_crate)
-                                            && Some(feature) != forwarded_feature
-                                        {
-                                            baseline_features.insert(feature.to_owned());
-                                        }
+                                        baseline_features.insert(feature.to_owned());
                                     }
                                 }
                             }

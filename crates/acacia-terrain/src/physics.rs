@@ -432,11 +432,10 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             if let Some(mut tile) = world
                 .get_component::<TerrainTile>(action.entity)
                 .map(|tile| tile.clone())
+                && tile.pending_collider_rebuild
             {
-                if tile.pending_collider_rebuild {
-                    tile.pending_collider_rebuild = false;
-                    world.add_component(action.entity, tile);
-                }
+                tile.pending_collider_rebuild = false;
+                world.add_component(action.entity, tile);
             }
         }
         ColliderActionKind::Rebuild(collider) => {

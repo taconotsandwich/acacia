@@ -339,18 +339,18 @@ pub(crate) fn turn(
             .get_mut(at.canvas)
             .is_some_and(|state| intercepts(state, at.node, report(at, swapped)))
     });
-    if let (None, Some(axis)) = (keeper, bar) {
-        if turn.travel[axis] != 0.0 {
-            if let Some(state) = store.get_mut(landed.canvas) {
-                let mut here = Vec::new();
-                jump(state, landed.node, axis, turn.travel[axis], &mut here);
-                moved.extend(
-                    here.into_iter()
-                        .map(|(node, took)| (landed.canvas, node, took)),
-                );
-            }
-            return moved;
+    if let (None, Some(axis)) = (keeper, bar)
+        && turn.travel[axis] != 0.0
+    {
+        if let Some(state) = store.get_mut(landed.canvas) {
+            let mut here = Vec::new();
+            jump(state, landed.node, axis, turn.travel[axis], &mut here);
+            moved.extend(
+                here.into_iter()
+                    .map(|(node, took)| (landed.canvas, node, took)),
+            );
         }
+        return moved;
     }
     let mut travel = swapped;
     for &at in &path[keeper.unwrap_or(0)..] {
@@ -474,12 +474,13 @@ fn offer(
         }
         return false;
     }
-    if !held.captured && phase == WindowWheelPhase::Moved {
-        if let Some(motion) = held.motion.filter(|motion| motion.merges) {
-            for axis in AXES {
-                if let Some(curve) = motion.curves[axis] {
-                    delta[axis] += curve.remaining(now - motion.start);
-                }
+    if !held.captured
+        && phase == WindowWheelPhase::Moved
+        && let Some(motion) = held.motion.filter(|motion| motion.merges)
+    {
+        for axis in AXES {
+            if let Some(curve) = motion.curves[axis] {
+                delta[axis] += curve.remaining(now - motion.start);
             }
         }
     }

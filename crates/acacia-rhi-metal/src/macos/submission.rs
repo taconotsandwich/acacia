@@ -41,10 +41,10 @@ impl MetalDevice {
 
     pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.check_lost()?;
-        if let PollMode::WaitFor(target) = mode {
-            if let Some(command_buffer) = self.poll_wait_command_buffer(target)? {
-                command_buffer.waitUntilCompleted();
-            }
+        if let PollMode::WaitFor(target) = mode
+            && let Some(command_buffer) = self.poll_wait_command_buffer(target)?
+        {
+            command_buffer.waitUntilCompleted();
         }
         self.reap_completed()?;
         let submissions = self.submissions.lock();

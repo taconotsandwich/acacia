@@ -42,10 +42,8 @@ impl ViewportRenderer {
     /// headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
         let view_2d = self.editor_2d_view_active();
-        if view_2d {
-            if let Some(node) = self.pick_node_at_2d(x, y) {
-                return Some(node);
-            }
+        if view_2d && let Some(node) = self.pick_node_at_2d(x, y) {
+            return Some(node);
         }
 
         let (origin, dir) = self.camera_ray(x, y);
@@ -77,18 +75,18 @@ impl ViewportRenderer {
             let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
-            if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform) {
-                if nearest.is_none_or(|(best, _)| t < best) {
-                    nearest = Some((t, entity));
-                }
+            if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform)
+                && nearest.is_none_or(|(best, _)| t < best)
+            {
+                nearest = Some((t, entity));
             }
         }
 
         #[cfg(feature = "editor-package-acacia-tilemap3d")]
-        if let Some((t, entity)) = nearest_tilemap3d_hit(&self.app.world, origin, dir) {
-            if nearest.is_none_or(|(best, _)| t < best) {
-                nearest = Some((t, entity));
-            }
+        if let Some((t, entity)) = nearest_tilemap3d_hit(&self.app.world, origin, dir)
+            && nearest.is_none_or(|(best, _)| t < best)
+        {
+            nearest = Some((t, entity));
         }
 
         #[cfg(feature = "editor-package-acacia-ui")]
@@ -105,20 +103,18 @@ impl ViewportRenderer {
                         return;
                     };
                     if let Some(t) = ray_canvas3d_world(origin, dir, &transform, canvas.world_size)
+                        && nearest.is_none_or(|(best, _)| t < best)
                     {
-                        if nearest.is_none_or(|(best, _)| t < best) {
-                            nearest = Some((t, entity));
-                        }
+                        nearest = Some((t, entity));
                     }
                 });
         }
 
-        if !view_2d {
-            if let Some((t, entity)) = self.pick_sprite_on_plane(origin, dir) {
-                if nearest.is_none_or(|(best, _)| t < best) {
-                    nearest = Some((t, entity));
-                }
-            }
+        if !view_2d
+            && let Some((t, entity)) = self.pick_sprite_on_plane(origin, dir)
+            && nearest.is_none_or(|(best, _)| t < best)
+        {
+            nearest = Some((t, entity));
         }
 
         let (_, entity) = nearest?;

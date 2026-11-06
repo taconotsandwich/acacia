@@ -255,17 +255,15 @@ pub unsafe extern "C" fn acacia_script_register_type(
             return StatusCode::InvalidArgument;
         }
 
-        if !registration_set_active {
-            if let Some(field_map) = world.get_resource::<FieldMapResource>() {
-                if let Err(error) =
-                    field_map.validate_canonical_registration(&name, type_id.0, layout_fingerprint)
-                {
-                    set_last_error(&format!(
-                        "script registration does not match paired metadata: {error}"
-                    ));
-                    return StatusCode::InvalidArgument;
-                }
-            }
+        if !registration_set_active
+            && let Some(field_map) = world.get_resource::<FieldMapResource>()
+            && let Err(error) =
+                field_map.validate_canonical_registration(&name, type_id.0, layout_fingerprint)
+        {
+            set_last_error(&format!(
+                "script registration does not match paired metadata: {error}"
+            ));
+            return StatusCode::InvalidArgument;
         }
 
         world.resource_mut::<ScriptTypeMap>().register(

@@ -130,10 +130,10 @@ fn visit_files(
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
             visit_files(&path, keys, backend)?;
-        } else if file_type.is_file() {
-            if let Some(key) = backend.relative_key(&path) {
-                keys.push(key);
-            }
+        } else if file_type.is_file()
+            && let Some(key) = backend.relative_key(&path)
+        {
+            keys.push(key);
         }
     }
     Ok(())

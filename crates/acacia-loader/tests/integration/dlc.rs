@@ -137,14 +137,14 @@ fn validate_type_consistency(
 ) -> Vec<(AssetId, String, String)> {
     let mut mismatches = Vec::new();
     for dlc_entry in dlc.all_entries() {
-        if let Some(base_entry) = base.resolve_id(dlc_entry.asset_id) {
-            if base_entry.type_name != dlc_entry.type_name {
-                mismatches.push((
-                    dlc_entry.asset_id,
-                    base_entry.type_name.clone(),
-                    dlc_entry.type_name.clone(),
-                ));
-            }
+        if let Some(base_entry) = base.resolve_id(dlc_entry.asset_id)
+            && base_entry.type_name != dlc_entry.type_name
+        {
+            mismatches.push((
+                dlc_entry.asset_id,
+                base_entry.type_name.clone(),
+                dlc_entry.type_name.clone(),
+            ));
         }
     }
     mismatches

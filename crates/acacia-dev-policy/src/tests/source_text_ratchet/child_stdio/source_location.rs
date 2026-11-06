@@ -155,12 +155,12 @@ fn source_tokens(source: &str) -> Vec<SourceToken> {
             line += newlines;
             continue;
         }
-        if bytes[index] == b'\'' {
-            if let Some((next, newlines)) = skip_char_literal(bytes, index) {
-                index = next;
-                line += newlines;
-                continue;
-            }
+        if bytes[index] == b'\''
+            && let Some((next, newlines)) = skip_char_literal(bytes, index)
+        {
+            index = next;
+            line += newlines;
+            continue;
         }
         if bytes[index].is_ascii_alphabetic() || bytes[index] == b'_' {
             let start = index;

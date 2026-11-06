@@ -79,10 +79,10 @@ fn start_morph_target_load(
                 .then(|| server.load::<MorphTargetData>(morph_id))
         })
     });
-    if let Some(handle) = replacement {
-        if let Some(morph_ref) = world.get_component_mut::<MorphTargetRef>(entity) {
-            morph_ref.morphs = handle;
-        }
+    if let Some(handle) = replacement
+        && let Some(morph_ref) = world.get_component_mut::<MorphTargetRef>(entity)
+    {
+        morph_ref.morphs = handle;
     }
 }
 

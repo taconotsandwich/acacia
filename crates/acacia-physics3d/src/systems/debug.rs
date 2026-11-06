@@ -57,83 +57,83 @@ pub fn physics_debug_draw(
         let offset = props.map_or(Vec3::ZERO, |p| p.offset);
         let center = transform.position + offset;
 
-        if flags.contains(PhysicsDebugFlags3D::COLLIDER_SHAPES) {
-            if let Some(collider) = collider {
-                let color = body_color(body_type, is_trigger);
-                match collider {
-                    Collider3D::Sphere { radius } => {
-                        buffer.push(DebugDrawCommand3D::WireSphere {
-                            center,
-                            radius: *radius,
-                            color,
-                        });
-                    }
-                    Collider3D::Box { half_extents } => {
-                        buffer.push(DebugDrawCommand3D::WireCube {
-                            center,
-                            half_extents: *half_extents,
-                            color,
-                        });
-                    }
-                    Collider3D::Capsule {
-                        half_height,
-                        radius,
-                    } => {
-                        buffer.push(DebugDrawCommand3D::WireCapsule {
-                            center,
-                            half_height: *half_height,
-                            radius: *radius,
-                            color,
-                        });
-                    }
-                    Collider3D::Cylinder {
-                        half_height,
-                        radius,
-                    } => {
-                        buffer.push(DebugDrawCommand3D::WireCylinder {
-                            center,
-                            half_height: *half_height,
-                            radius: *radius,
-                            color,
-                        });
-                    }
-                    Collider3D::Cone {
-                        half_height,
-                        radius,
-                    } => {
-                        buffer.push(DebugDrawCommand3D::WireCone {
-                            center,
-                            half_height: *half_height,
-                            radius: *radius,
-                            color,
-                        });
-                    }
-                    _ => {}
+        if flags.contains(PhysicsDebugFlags3D::COLLIDER_SHAPES)
+            && let Some(collider) = collider
+        {
+            let color = body_color(body_type, is_trigger);
+            match collider {
+                Collider3D::Sphere { radius } => {
+                    buffer.push(DebugDrawCommand3D::WireSphere {
+                        center,
+                        radius: *radius,
+                        color,
+                    });
                 }
+                Collider3D::Box { half_extents } => {
+                    buffer.push(DebugDrawCommand3D::WireCube {
+                        center,
+                        half_extents: *half_extents,
+                        color,
+                    });
+                }
+                Collider3D::Capsule {
+                    half_height,
+                    radius,
+                } => {
+                    buffer.push(DebugDrawCommand3D::WireCapsule {
+                        center,
+                        half_height: *half_height,
+                        radius: *radius,
+                        color,
+                    });
+                }
+                Collider3D::Cylinder {
+                    half_height,
+                    radius,
+                } => {
+                    buffer.push(DebugDrawCommand3D::WireCylinder {
+                        center,
+                        half_height: *half_height,
+                        radius: *radius,
+                        color,
+                    });
+                }
+                Collider3D::Cone {
+                    half_height,
+                    radius,
+                } => {
+                    buffer.push(DebugDrawCommand3D::WireCone {
+                        center,
+                        half_height: *half_height,
+                        radius: *radius,
+                        color,
+                    });
+                }
+                _ => {}
             }
         }
 
-        if flags.contains(PhysicsDebugFlags3D::CHARACTER_SHAPE) {
-            if let Some(cc) = character {
-                match &cc.shape {
-                    CharacterShape3D::Capsule {
-                        half_height,
-                        radius,
-                    } => {
-                        buffer.push(DebugDrawCommand3D::WireCapsule {
-                            center: transform.position,
-                            half_height: *half_height,
-                            radius: *radius,
-                            color: COLOR_CHARACTER,
-                        });
-                    }
-                    CharacterShape3D::Box { half_extents } => {
-                        buffer.push(DebugDrawCommand3D::WireCube {
-                            center: transform.position,
-                            half_extents: *half_extents,
-                            color: COLOR_CHARACTER,
-                        });
-                    }
+        if flags.contains(PhysicsDebugFlags3D::CHARACTER_SHAPE)
+            && let Some(cc) = character
+        {
+            match &cc.shape {
+                CharacterShape3D::Capsule {
+                    half_height,
+                    radius,
+                } => {
+                    buffer.push(DebugDrawCommand3D::WireCapsule {
+                        center: transform.position,
+                        half_height: *half_height,
+                        radius: *radius,
+                        color: COLOR_CHARACTER,
+                    });
+                }
+                CharacterShape3D::Box { half_extents } => {
+                    buffer.push(DebugDrawCommand3D::WireCube {
+                        center: transform.position,
+                        half_extents: *half_extents,
+                        color: COLOR_CHARACTER,
+                    });
                 }
             }
         }

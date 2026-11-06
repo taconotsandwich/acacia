@@ -18,9 +18,8 @@ use acacia_window::{
 fn compile_scenario_document(html: &str) -> CompiledUiDocument {
     let manifest =
         assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
-    let compiled = compile_ui_document("scenario.html", html, &manifest)
-        .unwrap_or_else(|errors| panic!("scenario markup must compile:\n{errors}"));
-    compiled
+    compile_ui_document("scenario.html", html, &manifest)
+        .unwrap_or_else(|errors| panic!("scenario markup must compile:\n{errors}"))
 }
 
 pub struct HeadlessCanvas {

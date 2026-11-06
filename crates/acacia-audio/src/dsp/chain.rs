@@ -47,10 +47,8 @@ impl EffectChain {
         rate: u32,
     ) {
         for (slot, bypass) in self.slots.iter_mut().zip(self.bypass) {
-            if !bypass {
-                if let Some(effect) = slot {
-                    effect.process(buffer, frames, channels, rate);
-                }
+            if !bypass && let Some(effect) = slot {
+                effect.process(buffer, frames, channels, rate);
             }
         }
         super::flush_non_finite(buffer);

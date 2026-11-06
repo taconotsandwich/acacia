@@ -398,13 +398,13 @@ impl EditorServices {
         self.deliver_pending_editor_events();
         self.shutdown_extensions();
         let mut session = self.session.borrow_mut();
-        if session.play_session_state().can_stop() || session.play_backend_active() {
-            if let Err(error) = session.exit_play_mode() {
-                session.push_console_entry(ConsoleEntry::error(
-                    format!("Play shutdown failed: {error}"),
-                    "play",
-                ));
-            }
+        if (session.play_session_state().can_stop() || session.play_backend_active())
+            && let Err(error) = session.exit_play_mode()
+        {
+            session.push_console_entry(ConsoleEntry::error(
+                format!("Play shutdown failed: {error}"),
+                "play",
+            ));
         }
         self.render.shutdown();
     }

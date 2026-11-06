@@ -435,11 +435,9 @@ fn cancel_kills_the_whole_process_group_not_just_the_child() {
     let runner = std::thread::spawn(move || {
         let mut sent = false;
         let _ = run_streaming_command(command, &canceller, |line| {
-            if !sent {
-                if let Ok(pid) = line.trim().parse::<i32>() {
-                    let _ = pid_tx.send(pid);
-                    sent = true;
-                }
+            if !sent && let Ok(pid) = line.trim().parse::<i32>() {
+                let _ = pid_tx.send(pid);
+                sent = true;
             }
         });
     });

@@ -36,10 +36,10 @@ impl Node {
                     }
                     _ => return Err("container condition reads a non-size feature"),
                 };
-                if let Some(Bound::Min(value) | Bound::Max(value) | Bound::Exact(value)) = bound {
-                    if !value.is_finite() || *value < 0.0 {
-                        return Err("condition bound must be finite and nonnegative");
-                    }
+                if let Some(Bound::Min(value) | Bound::Max(value) | Bound::Exact(value)) = bound
+                    && (!value.is_finite() || *value < 0.0)
+                {
+                    return Err("condition bound must be finite and nonnegative");
                 }
                 Ok(())
             }

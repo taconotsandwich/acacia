@@ -66,55 +66,56 @@ impl TemporalPass {
         let mut frame = None;
         let mut state = None;
         let mut previous: Option<PreviousCloudFrame> = None;
-        if quality != CloudQuality::Reference && !prepared.capture {
-            if let (Some(history), Some(view)) = (
+        if quality != CloudQuality::Reference
+            && !prepared.capture
+            && let (Some(history), Some(view)) = (
                 world.get_resource::<CurrentViewHistory>(),
                 world.get_resource::<CurrentRenderView>(),
-            ) {
-                let cloud_state = history.state().get_or_default::<CloudHistory>();
-                let mut current = CloudFrame {
-                    compatibility: CloudCompatibility::new(
-                        prepared.physical,
-                        prepared.weather,
-                        prepared.sky,
-                        prepared.wind,
-                        quality,
-                    ),
-                    target,
-                    frame_index: history.frame_index(),
-                    phase: 0,
-                    size: output_size,
-                    view_projection: view.view_projection,
-                    rays: world
-                        .get_resource::<acacia_material::CameraUniformBuffer>()
-                        .filter(|camera| {
-                            world
-                                .get_resource::<acacia_render3d::SceneCameraBuffer>()
-                                .is_some_and(|scene| scene.0 == camera.buffer)
-                        })
-                        .and_then(|camera| camera.published_uniforms())
-                        .filter(|camera| camera.frame_index == history.frame_index() as u32)
-                        .filter(|camera| {
-                            Mat4::from_cols_array_2d(&camera.view_proj) == view.view_projection
-                        })
-                        .and_then(|camera| super::history::CloudRayKey::new(&camera)),
-                    time: prepared.time,
-                    delta: prepared.delta,
-                    pre_exposure: prepared.pre_exposure,
-                };
-                previous = cloud_state.previous(gpu.id(), &history, &current, &prepared.noise);
-                cloud_state.begin_attempt(gpu.id(), &prepared.attempt);
-                if let Some(previous) = previous.as_ref() {
-                    current.phase = previous.frame.phase.saturating_add(1);
-                }
-                let convergence = history.state().get_or_default::<RenderConvergence>();
-                if previous.is_none() {
-                    convergence.invalidate();
-                }
-                convergence_state = Some(convergence);
-                frame = Some(current);
-                state = Some(cloud_state);
+            )
+        {
+            let cloud_state = history.state().get_or_default::<CloudHistory>();
+            let mut current = CloudFrame {
+                compatibility: CloudCompatibility::new(
+                    prepared.physical,
+                    prepared.weather,
+                    prepared.sky,
+                    prepared.wind,
+                    quality,
+                ),
+                target,
+                frame_index: history.frame_index(),
+                phase: 0,
+                size: output_size,
+                view_projection: view.view_projection,
+                rays: world
+                    .get_resource::<acacia_material::CameraUniformBuffer>()
+                    .filter(|camera| {
+                        world
+                            .get_resource::<acacia_render3d::SceneCameraBuffer>()
+                            .is_some_and(|scene| scene.0 == camera.buffer)
+                    })
+                    .and_then(|camera| camera.published_uniforms())
+                    .filter(|camera| camera.frame_index == history.frame_index() as u32)
+                    .filter(|camera| {
+                        Mat4::from_cols_array_2d(&camera.view_proj) == view.view_projection
+                    })
+                    .and_then(|camera| super::history::CloudRayKey::new(&camera)),
+                time: prepared.time,
+                delta: prepared.delta,
+                pre_exposure: prepared.pre_exposure,
+            };
+            previous = cloud_state.previous(gpu.id(), &history, &current, &prepared.noise);
+            cloud_state.begin_attempt(gpu.id(), &prepared.attempt);
+            if let Some(previous) = previous.as_ref() {
+                current.phase = previous.frame.phase.saturating_add(1);
             }
+            let convergence = history.state().get_or_default::<RenderConvergence>();
+            if previous.is_none() {
+                convergence.invalidate();
+            }
+            convergence_state = Some(convergence);
+            frame = Some(current);
+            state = Some(cloud_state);
         }
         let previous_time = previous.as_ref().map(|previous| previous.frame.time);
         let reprojection = previous.as_ref().map(|previous| previous.reprojection);

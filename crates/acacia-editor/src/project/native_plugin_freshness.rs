@@ -97,13 +97,13 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 plugin: plugin.package_name,
             };
         };
-        if plugin.carries_rust_scripts {
-            if let Err(reason) = ProjectPlayImage::load(project_dir) {
-                return NativePluginBuildState::InvalidImage {
-                    plugin: plugin.package_name,
-                    reason,
-                };
-            }
+        if plugin.carries_rust_scripts
+            && let Err(reason) = ProjectPlayImage::load(project_dir)
+        {
+            return NativePluginBuildState::InvalidImage {
+                plugin: plugin.package_name,
+                reason,
+            };
         }
         let workspace_inputs = ["Cargo.toml", "Cargo.lock"].into_iter().filter_map(|name| {
             let path = plugin.workspace_root.join(name);
@@ -113,13 +113,13 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
             .into_iter()
             .chain(workspace_inputs)
             .max_by_key(|(_, modified)| *modified);
-        if let Some((newest_source, source_modified)) = newest_source {
-            if source_modified > built {
-                return NativePluginBuildState::Stale {
-                    plugin: plugin.package_name,
-                    newest_source,
-                };
-            }
+        if let Some((newest_source, source_modified)) = newest_source
+            && source_modified > built
+        {
+            return NativePluginBuildState::Stale {
+                plugin: plugin.package_name,
+                newest_source,
+            };
         }
     }
     NativePluginBuildState::Fresh

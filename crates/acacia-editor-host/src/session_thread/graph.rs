@@ -43,17 +43,15 @@ impl SessionHandle {
                     }
                     if let (Some(panel), Some(preview), Some(snapshot)) =
                         (panel.as_mut(), preview, session.graph_snapshot())
+                        && preview.asset == snapshot.asset_id
+                        && preview.revision == snapshot.revision
                     {
-                        if preview.asset == snapshot.asset_id
-                            && preview.revision == snapshot.revision
-                        {
-                            panel.projection = project_node_preview(
-                                &snapshot,
-                                panel.projection.origin,
-                                &preview.node,
-                                preview.position,
-                            )?;
-                        }
+                        panel.projection = project_node_preview(
+                            &snapshot,
+                            panel.projection.origin,
+                            &preview.node,
+                            preview.position,
+                        )?;
                     }
                     Ok(panel)
                 });

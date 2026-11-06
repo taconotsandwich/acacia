@@ -62,11 +62,11 @@ pub(super) fn remove_link_if_target(
     expected: &Path,
     token: &str,
 ) -> Result<(), String> {
-    if let LinkState::Symlink(target) = read_link_state(path)? {
-        if target == expected {
-            let quarantine = take_expected_symlink(path, expected, token, "remove")?;
-            cleanup_quarantined_link(&quarantine);
-        }
+    if let LinkState::Symlink(target) = read_link_state(path)?
+        && target == expected
+    {
+        let quarantine = take_expected_symlink(path, expected, token, "remove")?;
+        cleanup_quarantined_link(&quarantine);
     }
     Ok(())
 }

@@ -292,11 +292,11 @@ fn push_batches(steps: &mut Vec<UiLayerStep>, range: Range<usize>) {
     if range.start >= range.end {
         return;
     }
-    if let Some(UiLayerStep::Batches(last)) = steps.last_mut() {
-        if last.end == range.start {
-            last.end = range.end;
-            return;
-        }
+    if let Some(UiLayerStep::Batches(last)) = steps.last_mut()
+        && last.end == range.start
+    {
+        last.end = range.end;
+        return;
     }
     steps.push(UiLayerStep::Batches(range));
 }

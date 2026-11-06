@@ -148,10 +148,10 @@ impl ImportFailure {
             return Err(ImportFailureContractError::EmptyMessage);
         }
         validate_context(&context)?;
-        if let ImportFailureContext::Action { action, .. } = &context {
-            if action.target() != &target {
-                return Err(ImportFailureContractError::ActionTargetMismatch);
-            }
+        if let ImportFailureContext::Action { action, .. } = &context
+            && action.target() != &target
+        {
+            return Err(ImportFailureContractError::ActionTargetMismatch);
         }
         Ok(Self {
             phase,
@@ -370,10 +370,10 @@ fn validate_context(context: &ImportFailureContext) -> Result<(), ImportFailureC
             ..
         } => {
             validate_path(source_path, ImportFailureContractError::InvalidSourcePath)?;
-            if let Some(source_key) = source_key {
-                if source_key.scheme() != "project" || source_key.fragment().is_some() {
-                    return Err(ImportFailureContractError::InvalidSourceKey);
-                }
+            if let Some(source_key) = source_key
+                && (source_key.scheme() != "project" || source_key.fragment().is_some())
+            {
+                return Err(ImportFailureContractError::InvalidSourceKey);
             }
             if let Some(importer_id) = importer_id {
                 validate_importer_id(importer_id)?;

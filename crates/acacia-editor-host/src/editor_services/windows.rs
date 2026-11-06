@@ -89,10 +89,8 @@ impl EditorServices {
         let _scope = self.extension_scope();
         match self.update_provider_windows(millis) {
             Ok(updated) => {
-                if updated {
-                    if let Err(error) = self.refresh_managed_windows() {
-                        self.report_window_error(error);
-                    }
+                if updated && let Err(error) = self.refresh_managed_windows() {
+                    self.report_window_error(error);
                 }
                 updated
             }
@@ -267,11 +265,11 @@ impl EditorServices {
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
     pub fn sync_extension_windows(self: &Rc<Self>) -> bool {
         let before = self.dock.borrow().mounted_extension_panels();
-        if self.extension_windows.borrow().managed_open.is_none() {
-            if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
-                self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
-            }
+        if self.extension_windows.borrow().managed_open.is_none()
+            && let Err(error) = self.refresh_managed_windows()
+        {
+            self.report_window_error(error);
+            self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
         }
         let mounted = self.dock.borrow().mounted_extension_panels();
         let removed = self
@@ -323,10 +321,8 @@ impl EditorServices {
                 .attempted
                 .insert(id, result);
         }
-        if invoked {
-            if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
-            }
+        if invoked && let Err(error) = self.refresh_managed_windows() {
+            self.report_window_error(error);
         }
         let visible = self.visible_windows(&self.extension_windows.borrow());
         if self.extension_windows.borrow().visible != visible {

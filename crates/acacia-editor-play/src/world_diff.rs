@@ -125,11 +125,11 @@ impl PlayWorldTracker {
             }
             alive
         });
-        if let Some(canvases) = ui_canvases {
-            if self.ui_canvases.as_ref() != Some(&canvases) {
-                self.ui_canvases = Some(canvases.clone());
-                diff.ui_canvases = Some(canvases);
-            }
+        if let Some(canvases) = ui_canvases
+            && self.ui_canvases.as_ref() != Some(&canvases)
+        {
+            self.ui_canvases = Some(canvases.clone());
+            diff.ui_canvases = Some(canvases);
         }
         if !diff.is_empty() {
             self.revision += 1;

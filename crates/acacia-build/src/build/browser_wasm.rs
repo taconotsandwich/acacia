@@ -19,13 +19,13 @@ pub(super) fn clean_browser_wasm_publish_cache(
 ) -> Result<(), CliError> {
     let cache_dir = script_build_cache_dir(ctx);
     for directory in ["bin", "obj"] {
-        if ctx.test_host.is_none() {
-            if let Some(script_project_dir) = csproj.parent() {
-                remove_browser_wasm_dirs_for_configuration(
-                    &script_project_dir.join(directory),
-                    configuration,
-                )?;
-            }
+        if ctx.test_host.is_none()
+            && let Some(script_project_dir) = csproj.parent()
+        {
+            remove_browser_wasm_dirs_for_configuration(
+                &script_project_dir.join(directory),
+                configuration,
+            )?;
         }
         remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
     }

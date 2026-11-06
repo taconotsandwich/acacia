@@ -5,10 +5,10 @@
 pub fn prepare_vfx_render_resources_system(world: &mut World) {
     let (color_format, depth_format, sample_count) = target_formats(world);
 
-    if let Some(existing) = world.get_resource::<VfxRenderResources>() {
-        if existing.matches(color_format, depth_format, sample_count) {
-            return;
-        }
+    if let Some(existing) = world.get_resource::<VfxRenderResources>()
+        && existing.matches(color_format, depth_format, sample_count)
+    {
+        return;
     }
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
@@ -404,15 +404,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .expect("VfxRenderResources confirmed present above");
     #[cfg(any(feature = "particles2d", feature = "particles3d"))]
     {
-        if !scratch.gpu.is_empty() {
-            if let Some(shaders) = world
+        if !scratch.gpu.is_empty()
+            && let Some(shaders) = world
                 .get_resource::<ShaderVariantCache>()
                 .map(|cache| Arc::clone(cache.library()))
-            {
-                if let Some(state) = world.get_resource::<GpuParticleState>() {
-                    resources.ensure_gpu_pipelines(&gpu, &shaders, state.draw_layout());
-                }
-            }
+            && let Some(state) = world.get_resource::<GpuParticleState>()
+        {
+            resources.ensure_gpu_pipelines(&gpu, &shaders, state.draw_layout());
         }
         resources.set_gpu_draws(&scratch.gpu);
     }

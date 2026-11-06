@@ -259,13 +259,12 @@ fn dijkstra(graph: &[GraphNode], start: usize) -> Vec<Option<f32>> {
         let mut current: Option<usize> = None;
         let mut current_d = f32::INFINITY;
         for (i, d) in dist.iter().enumerate() {
-            if !visited[i] {
-                if let Some(d) = d {
-                    if *d < current_d {
-                        current_d = *d;
-                        current = Some(i);
-                    }
-                }
+            if !visited[i]
+                && let Some(d) = d
+                && *d < current_d
+            {
+                current_d = *d;
+                current = Some(i);
             }
         }
         let i = match current {

@@ -155,10 +155,10 @@ fn canonical_insert_index_in_context(
     context: RendererContext,
 ) -> usize {
     for (index, id) in existing_ids.iter().enumerate() {
-        if let Some(rank) = canonical_feature_rank_in_context(id, context) {
-            if rank > new_rank {
-                return index;
-            }
+        if let Some(rank) = canonical_feature_rank_in_context(id, context)
+            && rank > new_rank
+        {
+            return index;
         }
     }
     existing_ids.len()

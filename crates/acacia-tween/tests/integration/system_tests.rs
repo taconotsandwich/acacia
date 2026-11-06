@@ -67,11 +67,10 @@ fn completed_count(world: &mut World) -> usize {
     // send_event writes to the back buffer; swap to make it visible to
     // read_events, then swap back to leave the world in its pre-call state.
     world.swap_events();
-    let count = world
+    world
         .read_events::<TweenCompleted>()
         .map(|e| e.len())
-        .unwrap_or(0);
-    count
+        .unwrap_or(0)
 }
 
 #[test]
@@ -175,11 +174,10 @@ fn phase_gate_ping_pong_symmetry() {
             u32::MAX,
         ));
         tween_system_tick(&mut world, 0.5);
-        let position = world
+        world
             .get_component::<LocalTransform3D>(entity)
             .unwrap()
-            .position;
-        position
+            .position
     };
 
     // Reverse sample (iteration 1): force loop_count to 1 by ticking through
@@ -202,11 +200,10 @@ fn phase_gate_ping_pong_symmetry() {
         tween_system_tick(&mut world, 1.0);
         // Now iteration 1; 0.5s in.
         tween_system_tick(&mut world, 0.5);
-        let position = world
+        world
             .get_component::<LocalTransform3D>(entity)
             .unwrap()
-            .position;
-        position
+            .position
     };
 
     assert!(

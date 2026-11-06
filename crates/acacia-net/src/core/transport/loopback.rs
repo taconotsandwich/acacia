@@ -414,13 +414,13 @@ impl Transport for FaultyLoopbackTransport {
 
     fn poll(&mut self, ctx: &mut TransportContext<Self::ConnectionId>) {
         self.poll_count = self.poll_count.saturating_add(1);
-        if let Some((conn, channel, payload)) = self.reorder_slot.take() {
-            if let Err(e) = self.deliver(conn, channel, payload) {
-                tracing::warn!(
-                    target: "acacia_net::loopback",
-                    "dropping unpaired reordered loopback send after transport error: {e}"
-                );
-            }
+        if let Some((conn, channel, payload)) = self.reorder_slot.take()
+            && let Err(e) = self.deliver(conn, channel, payload)
+        {
+            tracing::warn!(
+                target: "acacia_net::loopback",
+                "dropping unpaired reordered loopback send after transport error: {e}"
+            );
         }
         self.flush_delayed();
         self.inner.poll(ctx);

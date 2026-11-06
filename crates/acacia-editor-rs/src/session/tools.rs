@@ -207,13 +207,13 @@ impl Tools {
             (state.active.take(), std::mem::take(&mut state.entries))
         };
         let mut failures = Vec::new();
-        if let Some(active) = active {
-            if let Err(error) = call(&active, |tool| tool.on_will_be_deactivated()) {
-                failures.push(format!(
-                    "Editor tool '{}' failed to deactivate: {error}",
-                    active.id
-                ));
-            }
+        if let Some(active) = active
+            && let Err(error) = call(&active, |tool| tool.on_will_be_deactivated())
+        {
+            failures.push(format!(
+                "Editor tool '{}' failed to deactivate: {error}",
+                active.id
+            ));
         }
         for entry in entries {
             if let Err(error) = call(&entry, |tool| tool.on_disable()) {

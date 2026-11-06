@@ -67,10 +67,10 @@ impl LogStore {
         entry.id = id;
 
         // Evict oldest if at capacity.
-        if self.entries.len() >= self.capacity {
-            if let Some(evicted) = self.entries.pop_front() {
-                self.counts.decrement(evicted.level);
-            }
+        if self.entries.len() >= self.capacity
+            && let Some(evicted) = self.entries.pop_front()
+        {
+            self.counts.decrement(evicted.level);
         }
 
         self.counts.increment(entry.level);

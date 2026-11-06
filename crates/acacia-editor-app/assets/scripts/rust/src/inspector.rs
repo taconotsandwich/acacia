@@ -117,11 +117,11 @@ impl Inspector {
     }
 
     pub fn open_components(&mut self) {
-        if let Some(panel) = &self.panel {
-            if panel.target.target_type == "node" {
-                self.picker = Some(picker::Picker::components(panel.target.stamp.clone(), None));
-                self.reset_picker = true;
-            }
+        if let Some(panel) = &self.panel
+            && panel.target.target_type == "node"
+        {
+            self.picker = Some(picker::Picker::components(panel.target.stamp.clone(), None));
+            self.reset_picker = true;
         }
     }
     pub fn publish(
@@ -464,10 +464,9 @@ impl Inspector {
         if event.kind() == UiActionKind::Cancel && text_field {
             if let Some((source, mut draft)) =
                 self.draft.take_if(|(source, _)| *source == event.source())
+                && let Some(value) = draft.transition(FieldEvent::Cancel).replacement
             {
-                if let Some(value) = draft.transition(FieldEvent::Cancel).replacement {
-                    self.replacements.push((source, value));
-                }
+                self.replacements.push((source, value));
             }
             self.clear_focus = Some(event.window());
             return Some(Ok(()));

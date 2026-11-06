@@ -41,12 +41,11 @@ fn incomplete_video_block(
                 .expect("incomplete element has a declared end");
             return declared_block_payload(bytes, element.data_start, declared_end, video_track);
         }
-        if element.id == BLOCK_GROUP {
-            if let Some(payload) =
+        if element.id == BLOCK_GROUP
+            && let Some(payload) =
                 incomplete_video_block(bytes, element.data_start..available_end, video_track)?
-            {
-                return Ok(Some(payload));
-            }
+        {
+            return Ok(Some(payload));
         }
         if incomplete {
             return Err(format!(

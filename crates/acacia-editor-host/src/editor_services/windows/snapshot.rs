@@ -61,17 +61,16 @@ impl EditorServices {
             &self.managed_editor.borrow(),
         );
         for (id, content) in &open {
-            if id != &content.declaration_id {
-                if let Some(template) = panels
+            if id != &content.declaration_id
+                && let Some(template) = panels
                     .iter()
                     .find(|panel| panel.id == content.declaration_id)
                     .cloned()
-                {
-                    panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
-                        id: id.clone(),
-                        ..template
-                    });
-                }
+            {
+                panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                    id: id.clone(),
+                    ..template
+                });
             }
         }
         dock.set_managed_panels(panels);

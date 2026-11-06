@@ -314,25 +314,24 @@ fn validate_document(state: &ParseState) -> Result<(), AsepriteError> {
     }
     let mut layer_uuids = HashSet::new();
     for (index, layer) in document.layers.iter().enumerate() {
-        if let Some(uuid) = layer.uuid {
-            if !layer_uuids.insert(uuid) {
-                return Err(AsepriteError::invalid(
-                    0,
-                    format!("layer {index} duplicates another layer UUID"),
-                ));
-            }
+        if let Some(uuid) = layer.uuid
+            && !layer_uuids.insert(uuid)
+        {
+            return Err(AsepriteError::invalid(
+                0,
+                format!("layer {index} duplicates another layer UUID"),
+            ));
         }
-        if let LayerKind::Tilemap { tileset_id } = layer.kind {
-            if !document
+        if let LayerKind::Tilemap { tileset_id } = layer.kind
+            && !document
                 .tilesets
                 .iter()
                 .any(|tileset| tileset.id == tileset_id)
-            {
-                return Err(AsepriteError::invalid(
-                    0,
-                    format!("tilemap layer {index} references missing tileset id {tileset_id}"),
-                ));
-            }
+        {
+            return Err(AsepriteError::invalid(
+                0,
+                format!("tilemap layer {index} references missing tileset id {tileset_id}"),
+            ));
         }
         validate_user_data(document, &layer.user_data, "layer")?;
     }

@@ -143,10 +143,10 @@ impl VideoEncoder {
                 Err(ff::Error::Eof) => break,
                 Err(error) => return Err(format!("receive AV1 packet: {error}")),
             }
-            if let Some(pts) = packet.pts() {
-                if let Some(duration) = duration_at(&self.spec.frames, pts) {
-                    packet.set_duration(duration);
-                }
+            if let Some(pts) = packet.pts()
+                && let Some(duration) = duration_at(&self.spec.frames, pts)
+            {
+                packet.set_duration(duration);
             }
             packet.set_stream(self.stream_index);
             packet.rescale_ts(self.encoder_time_base, self.output_time_base);

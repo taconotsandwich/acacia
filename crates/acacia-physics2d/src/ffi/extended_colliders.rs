@@ -40,11 +40,11 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_2d_kind(e) {
-            if kind == COLLIDER_2D_TYPE_CAPSULE {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CAPSULE_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_2D_TYPE_CAPSULE
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CAPSULE_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Capsule");
             return StatusCode::ComponentNotFound;

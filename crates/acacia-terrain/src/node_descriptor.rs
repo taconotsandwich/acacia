@@ -225,10 +225,10 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
 
         // Server resolution starts the asset and its transitive dependencies at node
         // activation; the decoded handle remains the fallback for serverless test fixtures.
-        if terrain.terrain_data.id() != AssetId::NIL {
-            if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
-                terrain.terrain_data = server.load::<TerrainData>(terrain.terrain_data.id());
-            }
+        if terrain.terrain_data.id() != AssetId::NIL
+            && let Some(server) = world.get_resource::<acacia_loader::AssetServer>()
+        {
+            terrain.terrain_data = server.load::<TerrainData>(terrain.terrain_data.id());
         }
 
         world.add_component(entity, terrain);

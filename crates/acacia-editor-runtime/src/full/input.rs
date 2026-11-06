@@ -242,12 +242,12 @@ pub(super) fn queue_composition(
     match step {
         PlayComposition::Started => session.pending_input.queue_composition_started(),
         PlayComposition::Updated { text, selection } => {
-            if let Some((start, end)) = *selection {
-                if start > end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
-                    return Err(PlayError::backend(format!(
-                        "composition selection {start}..{end} is not a range of {text:?}"
-                    )));
-                }
+            if let Some((start, end)) = *selection
+                && (start > end || !text.is_char_boundary(start) || !text.is_char_boundary(end))
+            {
+                return Err(PlayError::backend(format!(
+                    "composition selection {start}..{end} is not a range of {text:?}"
+                )));
             }
             session
                 .pending_input

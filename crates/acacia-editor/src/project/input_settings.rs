@@ -179,10 +179,10 @@ fn edit(
     match key {
         "name" if input.is_empty() => {
             let removed = schemes.remove(name).expect("listed scheme");
-            if is_default(&removed) {
-                if let Some(first) = names.iter().find(|other| *other != name) {
-                    scheme(schemes, first)?.insert("default", toml_edit::value(true));
-                }
+            if is_default(&removed)
+                && let Some(first) = names.iter().find(|other| *other != name)
+            {
+                scheme(schemes, first)?.insert("default", toml_edit::value(true));
             }
             Ok(format!("Remove control scheme {name}"))
         }

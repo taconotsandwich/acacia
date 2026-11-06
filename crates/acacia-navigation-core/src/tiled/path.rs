@@ -123,10 +123,10 @@ fn cross_tile_corridor(
     });
 
     while let Some(current) = open.pop() {
-        if let Some(&best_g) = g_score.get(&current.node) {
-            if current.g > best_g {
-                continue;
-            }
+        if let Some(&best_g) = g_score.get(&current.node)
+            && current.g > best_g
+        {
+            continue;
         }
         if current.node == goal {
             return Some(reconstruct_cross_tile(&came_from, goal, current.g));

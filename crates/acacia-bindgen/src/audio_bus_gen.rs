@@ -255,13 +255,12 @@ fn validate_bus_graph(
             .as_deref()
             .map(str::trim)
             .filter(|replacement| !replacement.is_empty())
+            && !names.contains(replacement)
         {
-            if !names.contains(replacement) {
-                return Err(AudioBusGenError::MissingRetiredBusReplacement {
-                    id: retired.id,
-                    replacement: replacement.to_owned(),
-                });
-            }
+            return Err(AudioBusGenError::MissingRetiredBusReplacement {
+                id: retired.id,
+                replacement: replacement.to_owned(),
+            });
         }
     }
 

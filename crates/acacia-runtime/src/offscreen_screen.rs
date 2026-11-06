@@ -273,9 +273,9 @@ fn hold_pointer(
     {
         state.record_pointer_command(command);
     }
-    if id == PRIMARY_WINDOW_ID {
-        if let Some(state) = world.get_resource_mut::<WindowState>() {
-            state.record_pointer_command(command);
-        }
+    if id == PRIMARY_WINDOW_ID
+        && let Some(state) = world.get_resource_mut::<WindowState>()
+    {
+        state.record_pointer_command(command);
     }
 }

@@ -442,10 +442,10 @@ pub fn component_picker_message(snapshot: &EditorPanelSnapshot) -> String {
     // real script-discovery error behind the generic fallback forever. Gate on
     // `script_behaviors` instead, which is legitimately empty until a script
     // build succeeds.
-    if snapshot.script_behaviors.is_empty() {
-        if let Some(error) = &snapshot.script_behavior_discovery_error {
-            return error.clone();
-        }
+    if snapshot.script_behaviors.is_empty()
+        && let Some(error) = &snapshot.script_behavior_discovery_error
+    {
+        return error.clone();
     }
     "No attachable components".to_string()
 }

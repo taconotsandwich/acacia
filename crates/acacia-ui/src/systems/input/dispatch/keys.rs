@@ -93,17 +93,15 @@ pub(super) fn route(
     if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
         let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider)
             && !state.is_disabled(focused);
-        if is_slider {
-            if let Some(value) = controls::step_slider_value(state, focused, op) {
-                push_number_changed(
-                    stream.as_deref_mut(),
-                    entity,
-                    UiActionSource::new(state, focused),
-                    window,
-                    modifiers,
-                    value,
-                );
-            }
+        if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
+            push_number_changed(
+                stream.as_deref_mut(),
+                entity,
+                UiActionSource::new(state, focused),
+                window,
+                modifiers,
+                value,
+            );
         }
     }
 
@@ -146,9 +144,10 @@ fn command(
         keys.commanding.filter(|&(canvas, _, _)| canvas == entity)
     {
         invoke(state, stream, entity, window, command_modifiers, target);
-    } else if keys.commanding.is_none() && !keys.claimed {
-        if let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard) {
-            invoke(state, stream, entity, window, key_modifiers, target);
-        }
+    } else if keys.commanding.is_none()
+        && !keys.claimed
+        && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
+    {
+        invoke(state, stream, entity, window, key_modifiers, target);
     }
 }

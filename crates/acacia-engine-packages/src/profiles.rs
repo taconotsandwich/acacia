@@ -94,14 +94,14 @@ pub fn load_editor_build_profile(
         source,
     })?;
     let profile = parse_editor_build_profile(&text, &path.display().to_string())?;
-    if let Some(expected) = path.file_stem().and_then(|stem| stem.to_str()) {
-        if profile.id != expected {
-            return Err(EditorBuildProfileError::FileIdMismatch {
-                path: path.display().to_string(),
-                id: profile.id.clone(),
-                expected: expected.to_string(),
-            });
-        }
+    if let Some(expected) = path.file_stem().and_then(|stem| stem.to_str())
+        && profile.id != expected
+    {
+        return Err(EditorBuildProfileError::FileIdMismatch {
+            path: path.display().to_string(),
+            id: profile.id.clone(),
+            expected: expected.to_string(),
+        });
     }
     Ok(profile)
 }

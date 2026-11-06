@@ -93,13 +93,12 @@ pub fn camera_is_converged(world: &World, camera: Entity) -> bool {
     let Some(store) = world.get_resource::<ViewHistoryStore>() else {
         return true;
     };
-    let converged = store
+    store
         .states()
         .filter(|(key, _)| key.camera == Some(camera))
         .all(|(_, state)| {
             state
                 .get::<RenderConvergence>()
                 .is_none_or(|state| state.is_converged())
-        });
-    converged
+        })
 }

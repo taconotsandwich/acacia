@@ -157,10 +157,10 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             .map(|gpu| gpu.clone())
             .ok_or_else(|| GpuError::Command("cloud shadow preparation requires a GPU".into()))?;
         if state.device != Some(gpu.id()) {
-            if let Some(volume) = &state.volume {
-                if let Some(store) = world.get_resource_mut::<TextureStore>() {
-                    volume.retire(store);
-                }
+            if let Some(volume) = &state.volume
+                && let Some(store) = world.get_resource_mut::<TextureStore>()
+            {
+                volume.retire(store);
             }
             state.device = Some(gpu.id());
             state.gpu = None;
@@ -282,10 +282,10 @@ pub(crate) fn build_frame(graph: &mut RenderGraph, world: &World) {
 
 pub(crate) fn prepare_view(world: &mut World) {
     world.remove_resource::<CloudShadowView>();
-    if let Err(error) = view(world) {
-        if let Some(target) = world.get_resource::<FrameTarget>() {
-            target.record_render_failure(format!("cloud shadow view failed: {error}"));
-        }
+    if let Err(error) = view(world)
+        && let Some(target) = world.get_resource::<FrameTarget>()
+    {
+        target.record_render_failure(format!("cloud shadow view failed: {error}"));
     }
 }
 

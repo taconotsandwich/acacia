@@ -458,42 +458,43 @@ where
         }
         let ray_y = pos.y;
         let above_now = ray_y > terrain_y;
-        if let Some(above_prev) = prev_above {
-            if above_prev && !above_now {
-                // Crossing: interpolate between prev and current
-                // step. The fraction is where ray_y - terrain_y
-                // crosses zero across the segment.
-                let prev_gap = prev_ray_y - prev_terrain_y;
-                let curr_gap = ray_y - terrain_y;
-                let denom = prev_gap - curr_gap;
-                let alpha = if denom.abs() > 1e-6 {
-                    (prev_gap / denom).clamp(0.0, 1.0)
-                } else {
-                    1.0
-                };
-                let hit_t = prev_t + alpha * (t - prev_t);
-                let hit_pos = ray_origin + dir * hit_t;
-                let normal = sample_normal_world_xz(
-                    grid_size,
-                    tile_world_size,
-                    height_range,
-                    (hit_pos.x, hit_pos.z),
-                    &tile_lookup,
-                );
-                // Interpolate the terrain Y between the previous
-                // and current samples using the same alpha as the
-                // ray parameter. Using `terrain_y` directly here
-                // (the current step's sample) would land the hit
-                // up to one step past the true intersection — for
-                // a 0.5m step that's ~0.5m of vertical error which
-                // characters notice as "feet floating".
-                let hit_terrain_y = prev_terrain_y + alpha * (terrain_y - prev_terrain_y);
-                return Some(TerrainRaycastHit {
-                    position: Vec3::new(hit_pos.x, hit_terrain_y, hit_pos.z),
-                    normal,
-                    distance: hit_t,
-                });
-            }
+        if let Some(above_prev) = prev_above
+            && above_prev
+            && !above_now
+        {
+            // Crossing: interpolate between prev and current
+            // step. The fraction is where ray_y - terrain_y
+            // crosses zero across the segment.
+            let prev_gap = prev_ray_y - prev_terrain_y;
+            let curr_gap = ray_y - terrain_y;
+            let denom = prev_gap - curr_gap;
+            let alpha = if denom.abs() > 1e-6 {
+                (prev_gap / denom).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let hit_t = prev_t + alpha * (t - prev_t);
+            let hit_pos = ray_origin + dir * hit_t;
+            let normal = sample_normal_world_xz(
+                grid_size,
+                tile_world_size,
+                height_range,
+                (hit_pos.x, hit_pos.z),
+                &tile_lookup,
+            );
+            // Interpolate the terrain Y between the previous
+            // and current samples using the same alpha as the
+            // ray parameter. Using `terrain_y` directly here
+            // (the current step's sample) would land the hit
+            // up to one step past the true intersection — for
+            // a 0.5m step that's ~0.5m of vertical error which
+            // characters notice as "feet floating".
+            let hit_terrain_y = prev_terrain_y + alpha * (terrain_y - prev_terrain_y);
+            return Some(TerrainRaycastHit {
+                position: Vec3::new(hit_pos.x, hit_terrain_y, hit_pos.z),
+                normal,
+                distance: hit_t,
+            });
         }
         prev_t = t;
         prev_above = Some(above_now);

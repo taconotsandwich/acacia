@@ -177,10 +177,10 @@ impl PhysicalDevices {
                 if path != next {
                     next.clone_into(path);
                 }
-            } else if let Some(control) = layout.usage(usage) {
-                if path.split_once('/') != Some((control.layout, control.control.name.as_str())) {
-                    *path = control.path();
-                }
+            } else if let Some(control) = layout.usage(usage)
+                && path.split_once('/') != Some((control.layout, control.control.name.as_str()))
+            {
+                *path = control.path();
             }
         }
     }
@@ -300,11 +300,11 @@ impl PhysicalDevices {
                 output.mouse.delta[axis] += raw.mouse.delta[axis];
                 output.mouse.scroll_delta[axis] += raw.mouse.scroll_delta[axis];
             }
-            if let Some(sequence) = position_id.and_then(|id| device.sequence.get(&id)) {
-                if *sequence > position_sequence {
-                    position_sequence = *sequence;
-                    output.mouse.position = raw.mouse.position;
-                }
+            if let Some(sequence) = position_id.and_then(|id| device.sequence.get(&id))
+                && *sequence > position_sequence
+            {
+                position_sequence = *sequence;
+                output.mouse.position = raw.mouse.position;
             }
             if device.layouts.contains("TouchScreen") && device.last_event >= touch_sequence {
                 touch_sequence = device.last_event;

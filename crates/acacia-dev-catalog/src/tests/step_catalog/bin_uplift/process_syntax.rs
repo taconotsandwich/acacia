@@ -153,11 +153,11 @@ impl<'ast> Visit<'ast> for Audit<'_> {
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
         for (at, argument) in call.args.iter().enumerate() {
-            if named(argument, self.name) {
-                if let Some(function) = path(&call.func) {
-                    self.uses.calls.push((function, at));
-                    self.uses.handled += 1;
-                }
+            if named(argument, self.name)
+                && let Some(function) = path(&call.func)
+            {
+                self.uses.calls.push((function, at));
+                self.uses.handled += 1;
             }
         }
         visit::visit_expr_call(self, call);

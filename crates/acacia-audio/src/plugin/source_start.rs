@@ -108,16 +108,13 @@ fn update_source(
     if let Some(id) = source
         .sound_id
         .or_else(|| source.sound.as_ref().map(|sound| sound.id()))
-    {
-        if source
+        && source
             .sound
             .as_ref()
             .is_none_or(|sound| sound.id() != id || sound.state() == HandleState::NotLoaded)
-        {
-            if let Some(server) = server {
-                source.sound = Some(server.load::<AudioClip>(id));
-            }
-        }
+        && let Some(server) = server
+    {
+        source.sound = Some(server.load::<AudioClip>(id));
     }
     if !source.play_on_start || starts.finished.contains(&key) {
         return;

@@ -83,10 +83,10 @@ fn check_pages(entries: &[Entry]) -> Result<(), String> {
             (group_page(entry), entry.group.as_str()),
             (entry.page.clone(), entry.path.as_str()),
         ] {
-            if let Some(other) = owners.insert(page.to_lowercase(), owner) {
-                if other != owner {
-                    return Err(format!("`{other}` and `{owner}` both need the page {page}"));
-                }
+            if let Some(other) = owners.insert(page.to_lowercase(), owner)
+                && other != owner
+            {
+                return Err(format!("`{other}` and `{owner}` both need the page {page}"));
             }
         }
     }

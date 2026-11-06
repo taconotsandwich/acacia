@@ -510,15 +510,14 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     let asset_id = AssetId::new();
     let make_ctx = || {
-        let ctx = crate::test_support::execute_request(
+        crate::test_support::execute_request(
             asset_id,
             dir.join("tiles.tilesetimport")
                 .to_string_lossy()
                 .to_string(),
             cache_dir.to_string_lossy().to_string(),
             acacia_asset::ImporterSettings::empty(),
-        );
-        ctx
+        )
     };
 
     let ctx1 = make_ctx();

@@ -140,17 +140,17 @@ impl Layout {
         if receipt.identity != directory_identity(&self.payload)? {
             return Err("installed application does not match its ownership receipt".to_string());
         }
-        if let Some(path) = &self.desktop {
-            if entry_exists(path)? {
-                regular_file(path)?;
-                let contents = fs::read_to_string(path)
-                    .map_err(|err| format!("read {}: {err}", path.display()))?;
-                if receipt.desktop.as_deref() != Some(contents.as_str()) {
-                    return Err(format!(
-                        "refusing to overwrite modified desktop entry {}",
-                        path.display()
-                    ));
-                }
+        if let Some(path) = &self.desktop
+            && entry_exists(path)?
+        {
+            regular_file(path)?;
+            let contents = fs::read_to_string(path)
+                .map_err(|err| format!("read {}: {err}", path.display()))?;
+            if receipt.desktop.as_deref() != Some(contents.as_str()) {
+                return Err(format!(
+                    "refusing to overwrite modified desktop entry {}",
+                    path.display()
+                ));
             }
         }
         Ok(Some(receipt))

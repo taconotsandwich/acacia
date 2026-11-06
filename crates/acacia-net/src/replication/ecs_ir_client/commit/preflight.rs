@@ -27,15 +27,14 @@ pub(in super::super) fn preflight_commit_batch(
     let mut removed_physical_count = 0usize;
     for owner in &plan.owners {
         super::super::owner::preflight_owner(world, owner)?;
-        if let EntityTarget::Existing(entity) = owner.target {
-            if mappings.resolve_inbound(peer, owner.network_id)? != Some(entity)
+        if let EntityTarget::Existing(entity) = owner.target
+            && (mappings.resolve_inbound(peer, owner.network_id)? != Some(entity)
                 || mappings.inbound_state(peer, owner.network_id, InboundEntityDomain::EcsIr)?
-                    != Some(InboundEntityLeaseState::Active)
-            {
-                return Err(EcsIrClientApplyError::CommitInvariant(
-                    "ownership mapping changed after preparation",
-                ));
-            }
+                    != Some(InboundEntityLeaseState::Active))
+        {
+            return Err(EcsIrClientApplyError::CommitInvariant(
+                "ownership mapping changed after preparation",
+            ));
         }
     }
     for despawn in &plan.despawns {

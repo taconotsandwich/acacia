@@ -52,11 +52,11 @@ impl Activity {
     ) {
         if !shown {
             self.shown = false;
-        } else if !self.shown {
-            if let Some(input) = elements.get("console-command") {
-                commands.focus(input);
-                self.shown = true;
-            }
+        } else if !self.shown
+            && let Some(input) = elements.get("console-command")
+        {
+            commands.focus(input);
+            self.shown = true;
         }
     }
 
@@ -106,29 +106,29 @@ impl Activity {
                 );
             }
         }
-        if matches!(id, "log-info" | "log-warn" | "log-error" | "log-collapse") {
-            if let Some(UiActionPayloadData::Value(value)) = event.payload() {
-                let UiValueData::Boolean(value) = value.data().ok()? else {
-                    return None;
-                };
-                let value = value.get();
-                let id = id.to_owned();
-                return Some(
-                    session
-                        .with_session(move |session| {
-                            let mut options = session.snapshot().log_panel.options;
-                            match id.as_str() {
-                                "log-info" => options.show_info = value,
-                                "log-warn" => options.show_warn = value,
-                                "log-error" => options.show_error = value,
-                                "log-collapse" => options.collapse_duplicates = value,
-                                _ => unreachable!(),
-                            }
-                            session.log_view_mut().set_options(options);
-                        })
-                        .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
-                );
-            }
+        if matches!(id, "log-info" | "log-warn" | "log-error" | "log-collapse")
+            && let Some(UiActionPayloadData::Value(value)) = event.payload()
+        {
+            let UiValueData::Boolean(value) = value.data().ok()? else {
+                return None;
+            };
+            let value = value.get();
+            let id = id.to_owned();
+            return Some(
+                session
+                    .with_session(move |session| {
+                        let mut options = session.snapshot().log_panel.options;
+                        match id.as_str() {
+                            "log-info" => options.show_info = value,
+                            "log-warn" => options.show_warn = value,
+                            "log-error" => options.show_error = value,
+                            "log-collapse" => options.collapse_duplicates = value,
+                            _ => unreachable!(),
+                        }
+                        session.log_view_mut().set_options(options);
+                    })
+                    .ok_or_else(|| SESSION_THREAD_CLOSED.to_owned()),
+            );
         }
         if event.kind() != UiActionKind::Command {
             return None;
@@ -241,11 +241,11 @@ impl Activity {
         ] {
             text(commands, document, name, value);
         }
-        if self.clear_command {
-            if let Some(input) = elements.get("console-command") {
-                commands.set_text(input, "");
-                self.clear_command = false;
-            }
+        if self.clear_command
+            && let Some(input) = elements.get("console-command")
+        {
+            commands.set_text(input, "");
+            self.clear_command = false;
         }
         let play =
             acacia_editor::presentation::play::play_chrome_state(snapshot.play_session_state);

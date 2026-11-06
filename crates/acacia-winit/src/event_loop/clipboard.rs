@@ -12,13 +12,13 @@ impl AcaciaApp {
     ) {
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         if self.window_focused(id) {
-            if self.clipboard.is_none() {
-                if let Some(window) = self.windows.get(&id).cloned() {
-                    let proxy = self.event_proxy.clone();
-                    self.clipboard = DesktopClipboard::new(window, move |id, result| {
-                        let _ = proxy.send_event(super::AcaciaEvent::Clipboard(id, result));
-                    });
-                }
+            if self.clipboard.is_none()
+                && let Some(window) = self.windows.get(&id).cloned()
+            {
+                let proxy = self.event_proxy.clone();
+                self.clipboard = DesktopClipboard::new(window, move |id, result| {
+                    let _ = proxy.send_event(super::AcaciaEvent::Clipboard(id, result));
+                });
             }
             if self
                 .clipboard
@@ -133,10 +133,10 @@ mod desktop {
     impl Drop for DesktopClipboard {
         fn drop(&mut self) {
             self.sender.take();
-            if let Some(worker) = self.worker.take() {
-                if worker.join().is_err() {
-                    tracing::warn!("clipboard worker panicked");
-                }
+            if let Some(worker) = self.worker.take()
+                && worker.join().is_err()
+            {
+                tracing::warn!("clipboard worker panicked");
             }
         }
     }

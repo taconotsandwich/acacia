@@ -19,12 +19,12 @@ impl ControlledClock {
             ("frame delta", Some(self.frame_delta_secs)),
             ("fixed delta", self.fixed_delta_secs),
         ] {
-            if let Some(value) = value {
-                if !value.is_finite() || !(1.0e-5..=0.1).contains(&value) {
-                    return Err(format!(
-                        "controlled runtime {name} must be finite and between 0.00001 and 0.1 seconds, found {value}"
-                    ));
-                }
+            if let Some(value) = value
+                && (!value.is_finite() || !(1.0e-5..=0.1).contains(&value))
+            {
+                return Err(format!(
+                    "controlled runtime {name} must be finite and between 0.00001 and 0.1 seconds, found {value}"
+                ));
             }
         }
         Ok(())

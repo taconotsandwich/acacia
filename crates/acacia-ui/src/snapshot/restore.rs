@@ -200,16 +200,16 @@ fn restore_collections(
         {
             return Err(invalid("invalid measured projection geometry"));
         }
-        if let Some((field, _)) = view.sort {
-            if !state.tables.iter().any(|table| {
+        if let Some((field, _)) = view.sort
+            && !state.tables.iter().any(|table| {
                 table.view == element
                     && table
                         .columns
                         .iter()
                         .any(|column| column.field == field && column.sortable)
-            }) {
-                return Err(invalid("invalid table sort field"));
-            }
+            })
+        {
+            return Err(invalid("invalid table sort field"));
         }
         let projection = state
             .collections

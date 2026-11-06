@@ -231,15 +231,14 @@ impl EditorSession {
         match prepared {
             Ok(prepared) => Ok(prepared),
             Err(cause) => {
-                if let Some(project_dir) = created_project_dir {
-                    if project_dir.exists() {
-                        if let Err(cleanup) = std::fs::remove_dir_all(&project_dir) {
-                            return Err(ProjectReplacementError::Rollback {
-                                cause: Box::new(cause),
-                                cleanup: cleanup.to_string(),
-                            });
-                        }
-                    }
+                if let Some(project_dir) = created_project_dir
+                    && project_dir.exists()
+                    && let Err(cleanup) = std::fs::remove_dir_all(&project_dir)
+                {
+                    return Err(ProjectReplacementError::Rollback {
+                        cause: Box::new(cause),
+                        cleanup: cleanup.to_string(),
+                    });
                 }
                 Err(cause)
             }

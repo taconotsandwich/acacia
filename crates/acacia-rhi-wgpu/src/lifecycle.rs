@@ -154,11 +154,11 @@ impl WgpuDevice {
             if let PollMode::WaitFor(requested) = mode {
                 self.completed_submission
                     .fetch_max(requested.get(), Ordering::Release);
-            } else if status.is_queue_empty() {
-                if let Some(latest) = submissions.latest_submitted {
-                    self.completed_submission
-                        .fetch_max(latest.get(), Ordering::Release);
-                }
+            } else if status.is_queue_empty()
+                && let Some(latest) = submissions.latest_submitted
+            {
+                self.completed_submission
+                    .fetch_max(latest.get(), Ordering::Release);
             }
         }
         drop(submissions);

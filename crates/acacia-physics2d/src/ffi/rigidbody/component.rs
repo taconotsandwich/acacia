@@ -68,12 +68,11 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
         .unwrap_or(false);
     if needs_rebuild {
         let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
-        if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-            if let Some(pw) = worlds.get_mut(prev_world) {
-                if pw.has_body(e) {
-                    pw.remove_body(e);
-                }
-            }
+        if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>()
+            && let Some(pw) = worlds.get_mut(prev_world)
+            && pw.has_body(e)
+        {
+            pw.remove_body(e);
         }
     }
     world.add_component(e, new_rb);

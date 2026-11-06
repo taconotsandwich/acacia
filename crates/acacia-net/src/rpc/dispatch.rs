@@ -11,14 +11,13 @@ pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u6
     #[cfg(feature = "native-script-replication")]
     if let Some(native) =
         world.get_resource::<crate::replication::script::NativeScriptReplication>()
+        && let Some(entry) = native.registry.get(ScriptTypeId(script_type))
     {
-        if let Some(entry) = native.registry.get(ScriptTypeId(script_type)) {
-            let cid = entry.component_type_id()?;
-            return world
-                .get_resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?
-                .attachment_identity(entity, cid)
-                .filter(|_| world.has_component_by_id(entity, cid));
-        }
+        let cid = entry.component_type_id()?;
+        return world
+            .get_resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?
+            .attachment_identity(entity, cid)
+            .filter(|_| world.has_component_by_id(entity, cid));
     }
     world
         .get_resource::<ManagedScriptStore>()?
@@ -40,49 +39,48 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
     #[cfg(feature = "native-script-replication")]
     if let Some(native) =
         world.get_resource::<crate::replication::script::NativeScriptReplication>()
+        && let Some(entry) = native.registry.get(script_type)
     {
-        if let Some(entry) = native.registry.get(script_type) {
-            let pending = world
-                .get_component::<PendingScriptFields>(entity)
-                .is_some_and(|pending| pending.scripts.contains_key(entry.name().as_str()));
-            if pending {
-                return Target::Pending;
-            }
-            return if entry
-                .component_type_id()
-                .is_some_and(|cid| world.has_component_by_id(entity, cid))
-            {
-                Target::Native(native.registry.clone())
-            } else {
-                Target::Missing
-            };
+        let pending = world
+            .get_component::<PendingScriptFields>(entity)
+            .is_some_and(|pending| pending.scripts.contains_key(entry.name().as_str()));
+        if pending {
+            return Target::Pending;
         }
+        return if entry
+            .component_type_id()
+            .is_some_and(|cid| world.has_component_by_id(entity, cid))
+        {
+            Target::Native(native.registry.clone())
+        } else {
+            Target::Missing
+        };
     }
-    if let Some(store) = world.get_resource::<ManagedScriptStore>() {
-        if let Some(entry) = store.get(entity, script_type) {
-            if entry.slot().gc_handle == 0 || entry.attachment_identity() == 0 {
-                return Target::Pending;
-            }
-            if world
-                .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
-                .is_none_or(|dispatcher| dispatcher.dispatch_packet.is_none())
-            {
-                return Target::Pending;
-            }
-            if world
-                .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
-                .is_none()
-            {
-                return Target::Pending;
-            }
-            return Target::Managed(DispatchMethodTarget {
-                gc_handle: entry.slot().gc_handle,
-                entity_bits: entry.slot().entity_bits,
-                script_type_id: script_type.0,
-                attachment_identity: entry.attachment_identity(),
-                method_id: invocation.method.id,
-            });
+    if let Some(store) = world.get_resource::<ManagedScriptStore>()
+        && let Some(entry) = store.get(entity, script_type)
+    {
+        if entry.slot().gc_handle == 0 || entry.attachment_identity() == 0 {
+            return Target::Pending;
         }
+        if world
+            .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
+            .is_none_or(|dispatcher| dispatcher.dispatch_packet.is_none())
+        {
+            return Target::Pending;
+        }
+        if world
+            .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
+            .is_none()
+        {
+            return Target::Pending;
+        }
+        return Target::Managed(DispatchMethodTarget {
+            gc_handle: entry.slot().gc_handle,
+            entity_bits: entry.slot().entity_bits,
+            script_type_id: script_type.0,
+            attachment_identity: entry.attachment_identity(),
+            method_id: invocation.method.id,
+        });
     }
     let pending = world
         .get_resource::<ScriptTypeMap>()
@@ -142,10 +140,11 @@ pub(crate) fn dispatch_script_rpcs(world: &mut World) {
             continue;
         }
         let completed = invoke(world, &invocation, target);
-        if completed && invocation.method.predict {
-            if let Err(error) = execution.apply(world) {
-                tracing::debug!(%error, "discarded invalid predicted input acknowledgment");
-            }
+        if completed
+            && invocation.method.predict
+            && let Err(error) = execution.apply(world)
+        {
+            tracing::debug!(%error, "discarded invalid predicted input acknowledgment");
         }
     }
 }

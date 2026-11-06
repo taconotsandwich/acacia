@@ -38,13 +38,12 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
     let material = material_id_from_halves(id_lo, id_hi);
 
     write_world(|world| {
-        if let Some(assets) = world.get_resource::<AuthoredMaterialStore>() {
-            if let Some(asset) = assets.get(material) {
-                if let Err(error) = asset.validate_property(binding_signature, property_key, kind) {
-                    set_last_error(&error);
-                    return StatusCode::InvalidArgument;
-                }
-            }
+        if let Some(assets) = world.get_resource::<AuthoredMaterialStore>()
+            && let Some(asset) = assets.get(material)
+            && let Err(error) = asset.validate_property(binding_signature, property_key, kind)
+        {
+            set_last_error(&error);
+            return StatusCode::InvalidArgument;
         }
         let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
             set_last_error("AuthoredMaterialOverrideStore resource not found");
@@ -93,21 +92,20 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
 
     read_world(|world| {
         let assets = world.get_resource::<AuthoredMaterialStore>();
-        if let Some(asset) = assets.as_ref().and_then(|store| store.get(material)) {
-            if let Err(error) = asset.validate_property(binding_signature, property_key, kind) {
-                set_last_error(&error);
-                return StatusCode::InvalidArgument;
-            }
+        if let Some(asset) = assets.as_ref().and_then(|store| store.get(material))
+            && let Err(error) = asset.validate_property(binding_signature, property_key, kind)
+        {
+            set_last_error(&error);
+            return StatusCode::InvalidArgument;
         }
-        if let Some(store) = world.get_resource::<AuthoredMaterialOverrideStore>() {
-            if let Some(words) = store
+        if let Some(store) = world.get_resource::<AuthoredMaterialOverrideStore>()
+            && let Some(words) = store
                 .get(material)
                 .filter(|set| set.binding_signature() == binding_signature)
                 .and_then(|set| set.uniform(property_key, kind))
-            {
-                unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), out_words, words.len()) };
-                return StatusCode::Ok;
-            }
+        {
+            unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), out_words, words.len()) };
+            return StatusCode::Ok;
         }
         let Some(assets) = assets else {
             set_last_error("AuthoredMaterialStore resource not found");
@@ -156,17 +154,16 @@ pub unsafe extern "C" fn acacia_project_material_set_texture(
     let material = material_id_from_halves(id_lo, id_hi);
 
     write_world(|world| {
-        if let Some(assets) = world.get_resource::<AuthoredMaterialStore>() {
-            if let Some(asset) = assets.get(material) {
-                if let Err(error) = asset.validate_property(
-                    binding_signature,
-                    property_key,
-                    AuthoredMaterialPropertyKind::Texture2d,
-                ) {
-                    set_last_error(&error);
-                    return StatusCode::InvalidArgument;
-                }
-            }
+        if let Some(assets) = world.get_resource::<AuthoredMaterialStore>()
+            && let Some(asset) = assets.get(material)
+            && let Err(error) = asset.validate_property(
+                binding_signature,
+                property_key,
+                AuthoredMaterialPropertyKind::Texture2d,
+            )
+        {
+            set_last_error(&error);
+            return StatusCode::InvalidArgument;
         }
         let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
             set_last_error("AuthoredMaterialOverrideStore resource not found");
@@ -205,15 +202,15 @@ pub unsafe extern "C" fn acacia_project_material_get_texture(
 
     read_world(|world| {
         let assets = world.get_resource::<AuthoredMaterialStore>();
-        if let Some(asset) = assets.as_ref().and_then(|store| store.get(material)) {
-            if let Err(error) = asset.validate_property(
+        if let Some(asset) = assets.as_ref().and_then(|store| store.get(material))
+            && let Err(error) = asset.validate_property(
                 binding_signature,
                 property_key,
                 AuthoredMaterialPropertyKind::Texture2d,
-            ) {
-                set_last_error(&error);
-                return StatusCode::InvalidArgument;
-            }
+            )
+        {
+            set_last_error(&error);
+            return StatusCode::InvalidArgument;
         }
         let override_texture = world
             .get_resource::<AuthoredMaterialOverrideStore>()

@@ -218,14 +218,12 @@ fn csharp_params(
     func.params
         .iter()
         .map(|param| {
-            if emit_out_params {
-                if let Some(out_cs) = out_param_type(&param.ty, &param.name) {
-                    return CSharpParam {
-                        ty: out_cs.to_string(),
-                        name: escape_csharp_keyword(&param.name),
-                        is_out: true,
-                    };
-                }
+            if emit_out_params && let Some(out_cs) = out_param_type(&param.ty, &param.name) {
+                return CSharpParam {
+                    ty: out_cs.to_string(),
+                    name: escape_csharp_keyword(&param.name),
+                    is_out: true,
+                };
             }
             let base_type = rust_type_to_csharp(&param.ty);
             let cs_type = ffi_type_name(base_type, comp_names);

@@ -134,10 +134,10 @@ pub(crate) fn mark_started(world: &mut World, started: &[DispatchAttachmentKey])
         );
     }
     let revisions_after = store.revisions();
-    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
-        if index.accept_state_change(revisions_before, revisions_after) {
-            index.mark_started(started);
-        }
+    if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>()
+        && index.accept_state_change(revisions_before, revisions_after)
+    {
+        index.mark_started(started);
     }
 }
 

@@ -368,10 +368,10 @@ impl PackageManifestRefresh {
                 ));
             }
         };
-        if current_head != self.original_head {
-            if let Err(error) = self.record_candidate_head_file(current_head.as_ref()) {
-                return Err((error, Box::new(import_lease)));
-            }
+        if current_head != self.original_head
+            && let Err(error) = self.record_candidate_head_file(current_head.as_ref())
+        {
+            return Err((error, Box::new(import_lease)));
         }
         let import_lease = match import_lease
             .rollback_published_generation_retaining_lease(self.original_head.as_ref())

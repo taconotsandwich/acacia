@@ -246,10 +246,10 @@ fn transcribe(
                         let (sep, consumed) = repeat_operator(&tokens[i + 2..]);
                         let count = repetitions(group.stream(), repeated);
                         for n in 0..count {
-                            if n > 0 {
-                                if let Some(sep) = &sep {
-                                    out.extend(sep.parse::<TokenStream>().unwrap());
-                                }
+                            if n > 0
+                                && let Some(sep) = &sep
+                            {
+                                out.extend(sep.parse::<TokenStream>().unwrap());
                             }
                             let mut one = single.clone();
                             for (name, values) in repeated {
@@ -284,12 +284,11 @@ fn repetitions(stream: TokenStream, repeated: &HashMap<String, Vec<TokenStream>>
     let mut count = 0;
     let tokens: Vec<TokenTree> = stream.into_iter().collect();
     for pair in tokens.windows(2) {
-        if let (TokenTree::Punct(p), TokenTree::Ident(name)) = (&pair[0], &pair[1]) {
-            if p.as_char() == '$' {
-                if let Some(values) = repeated.get(&name.to_string()) {
-                    count = count.max(values.len());
-                }
-            }
+        if let (TokenTree::Punct(p), TokenTree::Ident(name)) = (&pair[0], &pair[1])
+            && p.as_char() == '$'
+            && let Some(values) = repeated.get(&name.to_string())
+        {
+            count = count.max(values.len());
         }
     }
     for token in tokens {

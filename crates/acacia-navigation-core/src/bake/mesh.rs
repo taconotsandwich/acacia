@@ -105,10 +105,10 @@ pub(crate) fn build_polygon_mesh(
         // Drop consecutive duplicates introduced by the dedup above.
         let mut compact_local: Vec<u32> = Vec::with_capacity(local_to_global.len());
         for &i in &local_to_global {
-            if let Some(&last) = compact_local.last() {
-                if last == i {
-                    continue;
-                }
+            if let Some(&last) = compact_local.last()
+                && last == i
+            {
+                continue;
             }
             compact_local.push(i);
         }
@@ -357,10 +357,10 @@ fn splice_polygons(a: &[u32], b: &[u32], ea: usize, eb: usize) -> Vec<u32> {
     // Dedupe consecutive duplicates introduced at the splice points.
     let mut deduped: Vec<u32> = Vec::with_capacity(out.len());
     for v in out {
-        if let Some(&last) = deduped.last() {
-            if last == v {
-                continue;
-            }
+        if let Some(&last) = deduped.last()
+            && last == v
+        {
+            continue;
         }
         deduped.push(v);
     }

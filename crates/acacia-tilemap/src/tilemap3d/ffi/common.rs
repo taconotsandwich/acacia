@@ -52,10 +52,10 @@ pub(super) fn apply(
 ) -> StatusCode {
     if is_deferred() {
         push_world_command(move |world| {
-            if world.is_alive(e) {
-                if let Some(tilemap) = world.get_component_mut::<Tilemap3D>(e) {
-                    let _ = edit(tilemap);
-                }
+            if world.is_alive(e)
+                && let Some(tilemap) = world.get_component_mut::<Tilemap3D>(e)
+            {
+                let _ = edit(tilemap);
             }
         });
         return StatusCode::Ok;
@@ -174,10 +174,10 @@ pub(super) fn observed_tile(
     tilemap: &Tilemap3D,
     cell: IVec3,
 ) -> TileCell3D {
-    if is_deferred() {
-        if let Some(tile) = pending_tile(e, cell) {
-            return tile;
-        }
+    if is_deferred()
+        && let Some(tile) = pending_tile(e, cell)
+    {
+        return tile;
     }
     tilemap.get_tile(cell)
 }

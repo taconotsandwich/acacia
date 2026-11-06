@@ -23,11 +23,11 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            if kind == COLLIDER_TYPE_CONE {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CONE_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_TYPE_CONE
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CONE_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Cone");
             return StatusCode::ComponentNotFound;

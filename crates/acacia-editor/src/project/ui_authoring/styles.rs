@@ -260,17 +260,17 @@ pub fn set_ui_document_style_property_journaled(
         }
     }
 
-    if let Some((file, before_bytes, after_bytes)) = css_rewrite {
-        if after_bytes != before_bytes {
-            write_project_file_atomically(&file, &after_bytes)?;
-            rewrites.push(AssetFileRewrite {
-                file,
-                reimport_file: source_file.clone(),
-                asset_id: id,
-                before_bytes,
-                after_bytes,
-            });
-        }
+    if let Some((file, before_bytes, after_bytes)) = css_rewrite
+        && after_bytes != before_bytes
+    {
+        write_project_file_atomically(&file, &after_bytes)?;
+        rewrites.push(AssetFileRewrite {
+            file,
+            reimport_file: source_file.clone(),
+            asset_id: id,
+            before_bytes,
+            after_bytes,
+        });
     }
 
     let (transaction_id, after_generation_sha256) = if rewrites.is_empty() {

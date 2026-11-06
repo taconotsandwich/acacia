@@ -73,10 +73,10 @@ impl PendingEvents {
                 Message::Batch(Err(errors)) => batches.push(Err(errors)),
                 Message::Link(paths) => add_link(&mut self.links, paths),
                 Message::Identity(path, id) => {
-                    if let Some(previous) = self.identities.insert(id, path.clone()) {
-                        if previous != path {
-                            add_link(&mut self.links, vec![previous, path]);
-                        }
+                    if let Some(previous) = self.identities.insert(id, path.clone())
+                        && previous != path
+                    {
+                        add_link(&mut self.links, vec![previous, path]);
                     }
                 }
             }

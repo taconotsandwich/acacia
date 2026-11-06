@@ -130,12 +130,12 @@ impl InvocationState {
                 active.request_id
             ));
         }
-        if let Some(last_completed) = state.last_completed {
-            if request_id <= last_completed {
-                return Err(format!(
-                    "request id {request_id} is not greater than previous request id {last_completed}"
-                ));
-            }
+        if let Some(last_completed) = state.last_completed
+            && request_id <= last_completed
+        {
+            return Err(format!(
+                "request id {request_id} is not greater than previous request id {last_completed}"
+            ));
         }
         let cancellation = Arc::new(AtomicBool::new(false));
         state.active = Some(ActiveInvocation {

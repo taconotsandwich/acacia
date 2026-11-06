@@ -170,10 +170,10 @@ fn invoke(
     }
     .for_behavior(owner);
     let step = thunk(value, &mut context, input).map_err(|_| BehaviorFault::Panicked)?;
-    if let BehaviorStep::Wait(WaitCondition::Seconds(seconds)) = step {
-        if !seconds.is_finite() || seconds < 0.0 {
-            return Err(BehaviorFault::InvalidWait);
-        }
+    if let BehaviorStep::Wait(WaitCondition::Seconds(seconds)) = step
+        && (!seconds.is_finite() || seconds < 0.0)
+    {
+        return Err(BehaviorFault::InvalidWait);
     }
     Ok(step)
 }

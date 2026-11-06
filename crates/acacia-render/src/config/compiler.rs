@@ -48,12 +48,12 @@ where
     } else {
         None
     };
-    if let Some(angle) = isometric_angle {
-        if !angle.is_finite() || !(0.0..=90.0).contains(&angle) {
-            return Err(format!(
-                "renderer isometric_angle must be finite and within [0, 90] degrees; got {angle}"
-            ));
-        }
+    if let Some(angle) = isometric_angle
+        && (!angle.is_finite() || !(0.0..=90.0).contains(&angle))
+    {
+        return Err(format!(
+            "renderer isometric_angle must be finite and within [0, 90] degrees; got {angle}"
+        ));
     }
 
     let feature_refs = feature_references(renderer)?;

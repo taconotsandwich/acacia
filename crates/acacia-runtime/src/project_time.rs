@@ -21,26 +21,22 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
     if engine_packages
         .iter()
         .any(|name| name == "acacia-physics2d")
-    {
-        if let Some(physics) = app
+        && let Some(physics) = app
             .world
             .get_resource::<acacia_physics2d::PhysicsConfig2D>()
-        {
-            configured.push(("physics2d", physics.fixed_timestep));
-        }
+    {
+        configured.push(("physics2d", physics.fixed_timestep));
     }
 
     #[cfg(feature = "acacia-physics3d")]
     if engine_packages
         .iter()
         .any(|name| name == "acacia-physics3d")
-    {
-        if let Some(physics) = app
+        && let Some(physics) = app
             .world
             .get_resource::<acacia_physics3d::PhysicsConfig3D>()
-        {
-            configured.push(("physics", physics.fixed_timestep));
-        }
+    {
+        configured.push(("physics", physics.fixed_timestep));
     }
 
     let Some(&(first_name, fixed_delta_secs)) = configured.first() else {

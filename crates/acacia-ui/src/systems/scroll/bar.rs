@@ -333,10 +333,10 @@ pub(crate) fn hover(state: &mut MountedUiInstance, hovered: Option<(u32, BarHove
             mounted.dirty.insert(DirtyFlags::PAINT_DIRTY);
         }
     }
-    if let Some((node, hover)) = hovered {
-        if let Some(mounted) = state.nodes.get_mut(node as usize) {
-            mounted.scrollbar_hover = Some(hover);
-        }
+    if let Some((node, hover)) = hovered
+        && let Some(mounted) = state.nodes.get_mut(node as usize)
+    {
+        mounted.scrollbar_hover = Some(hover);
     }
     state.scrollbar_hover = hovered;
 }

@@ -145,10 +145,10 @@ pub fn set_project_setting_journaled(
             field: base_field_key.clone(),
             message: format!("existing settings file is not valid TOML: {err}"),
         })?;
-    if let Some(type_name) = category_type_name {
-        if document.get("type").is_none() {
-            document["type"] = toml_edit::value(type_name);
-        }
+    if let Some(type_name) = category_type_name
+        && document.get("type").is_none()
+    {
+        document["type"] = toml_edit::value(type_name);
     }
 
     match (slot_index, indexed_len) {

@@ -188,10 +188,10 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
             .is_some_and(|(punct, _)| punct.as_char() == expected)
     };
     while let Some((_, next)) = cursor.token_tree() {
-        if let Some((inside, ..)) = cursor.any_group() {
-            if let Some(hidden) = hidden_wiring_in(inside) {
-                return Some(hidden);
-            }
+        if let Some((inside, ..)) = cursor.any_group()
+            && let Some(hidden) = hidden_wiring_in(inside)
+        {
+            return Some(hidden);
         }
         if let Some((ident, after)) = cursor.ident() {
             if ident.unraw() == "include" && is_punct(after, '!') {
@@ -206,15 +206,13 @@ fn hidden_wiring_in(mut cursor: Cursor<'_>) -> Option<&'static str> {
                 return Some("an out-of-line module");
             }
         }
-        if is_punct(cursor, '#') {
-            if let Some((inside, ..)) = cursor.punct().and_then(|(_, after)| after.any_group()) {
-                if inside
-                    .ident()
-                    .is_some_and(|(ident, _)| ident.unraw() == "path")
-                {
-                    return Some("a #[path] attribute");
-                }
-            }
+        if is_punct(cursor, '#')
+            && let Some((inside, ..)) = cursor.punct().and_then(|(_, after)| after.any_group())
+            && inside
+                .ident()
+                .is_some_and(|(ident, _)| ident.unraw() == "path")
+        {
+            return Some("a #[path] attribute");
         }
         cursor = next;
     }
@@ -240,10 +238,10 @@ fn attributes_in(mut cursor: Cursor<'_>, found: &mut Vec<Meta>) {
                 .punct()
                 .filter(|(punct, _)| punct.as_char() == '!')
                 .map_or(after, |(_, after)| after);
-            if let Some((inside, ..)) = after.any_group() {
-                if let Ok(meta) = syn::parse2::<Meta>(inside.token_stream()) {
-                    found.push(meta);
-                }
+            if let Some((inside, ..)) = after.any_group()
+                && let Ok(meta) = syn::parse2::<Meta>(inside.token_stream())
+            {
+                found.push(meta);
             }
         }
         cursor = next;

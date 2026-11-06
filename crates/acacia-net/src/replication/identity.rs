@@ -181,10 +181,10 @@ pub fn set_network_owner(
     let previous = world
         .get_component::<NetworkOwner>(entity)
         .map(|owner| owner.0);
-    if previous != owner {
-        if let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>() {
-            progress.clear_entity(entity);
-        }
+    if previous != owner
+        && let Some(progress) = world.get_resource_mut::<super::ScriptInputProgress>()
+    {
+        progress.clear_entity(entity);
     }
     if let Some(owner) = owner {
         world.register_component::<NetworkOwner>("NetworkOwner");

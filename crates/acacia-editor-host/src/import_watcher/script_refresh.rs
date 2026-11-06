@@ -129,17 +129,16 @@ fn script_sources(project: &Path) -> Option<BTreeMap<PathBuf, SourceStamp>> {
                 if path
                     .extension()
                     .is_some_and(|extension| extension == "cs" || extension == "csproj")
+                    && let Ok(metadata) = path.metadata()
                 {
-                    if let Ok(metadata) = path.metadata() {
-                        sources.insert(
-                            path.to_path_buf(),
-                            SourceStamp {
-                                modified: metadata.modified().ok(),
-                                length: metadata.len(),
-                                native: false,
-                            },
-                        );
-                    }
+                    sources.insert(
+                        path.to_path_buf(),
+                        SourceStamp {
+                            modified: metadata.modified().ok(),
+                            length: metadata.len(),
+                            native: false,
+                        },
+                    );
                 }
             });
         }
@@ -174,17 +173,17 @@ fn is_cargo_manifest(path: &Path) -> bool {
 }
 
 fn note_native_source(sources: &mut BTreeMap<PathBuf, SourceStamp>, path: &Path) {
-    if let Ok(metadata) = path.metadata() {
-        if metadata.is_file() {
-            sources.insert(
-                path.to_path_buf(),
-                SourceStamp {
-                    modified: metadata.modified().ok(),
-                    length: metadata.len(),
-                    native: true,
-                },
-            );
-        }
+    if let Ok(metadata) = path.metadata()
+        && metadata.is_file()
+    {
+        sources.insert(
+            path.to_path_buf(),
+            SourceStamp {
+                modified: metadata.modified().ok(),
+                length: metadata.len(),
+                native: true,
+            },
+        );
     }
 }
 

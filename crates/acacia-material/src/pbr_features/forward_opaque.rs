@@ -133,12 +133,9 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                         pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
                     }
                 });
-                if encoded {
-                    if let Some(attempt) = &ssr_attempt {
-                        attempt.producer_encoded(
-                            acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr,
-                        );
-                    }
+                if encoded && let Some(attempt) = &ssr_attempt {
+                    attempt
+                        .producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
                 }
             });
         });

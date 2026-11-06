@@ -68,15 +68,15 @@ impl NativeScriptRegistry {
             }
 
             // Rust-vs-foreign (e.g. C#) collision via the seam.
-            if let Some(foreign) = foreign {
-                if let Some(claim) = foreign.claimant(id) {
-                    return Err(RegistryError::ForeignCollision {
-                        id,
-                        rust_name: entry.name().as_str().to_owned(),
-                        foreign_name: claim.name,
-                        foreign_language: claim.language,
-                    });
-                }
+            if let Some(foreign) = foreign
+                && let Some(claim) = foreign.claimant(id)
+            {
+                return Err(RegistryError::ForeignCollision {
+                    id,
+                    rust_name: entry.name().as_str().to_owned(),
+                    foreign_name: claim.name,
+                    foreign_language: claim.language,
+                });
             }
 
             staged.insert(id, entry);

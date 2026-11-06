@@ -57,27 +57,27 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
     } else {
         None
     };
-    if was_active {
-        if let Err(error) = fs::remove_file(&layout.active_path).map_err(|err| {
+    if was_active
+        && let Err(error) = fs::remove_file(&layout.active_path).map_err(|err| {
             format!(
                 "remove active bundle state {}: {err}",
                 layout.active_path.display()
             )
-        }) {
-            return rollback(
-                error,
-                UninstallRollback {
-                    trash: &trash,
-                    slot: &slot,
-                    receipt: &receipt,
-                    layout,
-                    transaction_states: transaction_states.as_deref(),
-                    transition: transition.as_ref(),
-                    restore_active: None,
-                    token: &token,
-                },
-            );
-        }
+        })
+    {
+        return rollback(
+            error,
+            UninstallRollback {
+                trash: &trash,
+                slot: &slot,
+                receipt: &receipt,
+                layout,
+                transaction_states: transaction_states.as_deref(),
+                transition: transition.as_ref(),
+                restore_active: None,
+                token: &token,
+            },
+        );
     }
     if let Err(error) = fs::remove_file(&slot.receipt_path).map_err(|err| {
         format!(
@@ -156,15 +156,15 @@ fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, Stri
         }
     };
     if payload_ready {
-        if let (Some(states), Some(transition)) = (transaction_states, transition) {
-            if let Err(err) = transition.rollback(states, token) {
-                errors.push(err);
-            }
+        if let (Some(states), Some(transition)) = (transaction_states, transition)
+            && let Err(err) = transition.rollback(states, token)
+        {
+            errors.push(err);
         }
-        if let Some(id) = restore_active {
-            if let Err(err) = write_active_atomic(layout, id, token) {
-                errors.push(err);
-            }
+        if let Some(id) = restore_active
+            && let Err(err) = write_active_atomic(layout, id, token)
+        {
+            errors.push(err);
         }
     }
     if errors.is_empty() {

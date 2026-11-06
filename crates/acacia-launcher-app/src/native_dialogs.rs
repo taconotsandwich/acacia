@@ -93,20 +93,19 @@ fn update(world: &mut World) {
     // that shows the answer runs on the frame after this one.
     let demand = world.resource::<FrameDemand>().clone();
     let state = world.resource_mut::<NativeDialog>().0.get_mut().unwrap();
-    if let Some(pending) = state.as_mut() {
-        if let Poll::Ready(answer) = pending
+    if let Some(pending) = state.as_mut()
+        && let Poll::Ready(answer) = pending
             .answer
             .as_mut()
             .poll(&mut Context::from_waker(&demand.waker()))
-        {
-            *state = None;
-            let launcher = world.resource_mut::<LauncherState>();
-            match answer {
-                Answer::Folder(target, path) => launcher.folder_result(target, path),
-                Answer::Delete(request, removal) => launcher.delete_result(request, removal),
-            }
-            demand.request_frame();
+    {
+        *state = None;
+        let launcher = world.resource_mut::<LauncherState>();
+        match answer {
+            Answer::Folder(target, path) => launcher.folder_result(target, path),
+            Answer::Delete(request, removal) => launcher.delete_result(request, removal),
         }
+        demand.request_frame();
     }
 }
 

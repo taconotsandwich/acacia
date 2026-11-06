@@ -160,13 +160,12 @@ fn layout_size_for_screen_match_mode(
 
     ui_layout_system(&mut world);
 
-    let size = world
+    world
         .resource::<UiDocumentStore>()
         .get(entity)
         .expect("canvas should exist")
         .last_layout_size
-        .expect("layout should run");
-    size
+        .expect("layout should run")
 }
 
 #[test]

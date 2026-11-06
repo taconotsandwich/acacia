@@ -227,14 +227,15 @@ impl GameView {
                 self.before_play = Some(focused);
                 commands.focus(frame);
             }
-        } else if let Some(before) = self.before_play.take() {
-            if focused == Some(frame) && before != Some(frame) {
-                // What had the keyboard may be hidden now, behind the Game
-                // View's tab, and then nothing keeps it.
-                commands.clear_focus(window);
-                if let Some(before) = before {
-                    commands.focus(before);
-                }
+        } else if let Some(before) = self.before_play.take()
+            && focused == Some(frame)
+            && before != Some(frame)
+        {
+            // What had the keyboard may be hidden now, behind the Game
+            // View's tab, and then nothing keeps it.
+            commands.clear_focus(window);
+            if let Some(before) = before {
+                commands.focus(before);
             }
         }
     }

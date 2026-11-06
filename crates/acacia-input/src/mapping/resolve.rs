@@ -192,11 +192,11 @@ fn resolve_bindings_impl<'a>(
                 &controls,
                 dt,
             );
-            if let Some(value) = provided {
-                if winning_binding.is_none() || preferred_value(value, &processed) {
-                    processed = value.clone();
-                    winning_binding = None;
-                }
+            if let Some(value) = provided
+                && (winning_binding.is_none() || preferred_value(value, &processed))
+            {
+                processed = value.clone();
+                winning_binding = None;
             }
             if processed.as_bool() {
                 intent_log.set_sample_delta(
@@ -375,17 +375,18 @@ fn resolve_bindings_impl<'a>(
             if !actuated && winning_interaction.is_none() {
                 intent_log.clear_binding_samples(action_id);
             }
-            if actuated && now_active {
-                if let Some((winner, input)) = &winning_binding {
-                    let index = binding_list
-                        .iter()
-                        .position(|binding| std::ptr::eq(binding, *winner))
-                        .expect("winning binding belongs to the action");
-                    intent_log.set_binding_samples(
-                        action_id,
-                        vec![capture_source(index, input, &winner.source, dt)],
-                    );
-                }
+            if actuated
+                && now_active
+                && let Some((winner, input)) = &winning_binding
+            {
+                let index = binding_list
+                    .iter()
+                    .position(|binding| std::ptr::eq(binding, *winner))
+                    .expect("winning binding belongs to the action");
+                intent_log.set_binding_samples(
+                    action_id,
+                    vec![capture_source(index, input, &winner.source, dt)],
+                );
             }
 
             prev_values.insert(action_id, processed);

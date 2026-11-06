@@ -311,19 +311,18 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
             if atlas_id == AssetId::NIL {
                 continue;
             }
-            if atlas_cache_present {
-                if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
-                    if cache.entries.contains_key(&atlas_id) {
-                        upload_sprite_normal_map(
-                            server.as_deref(),
-                            &sprite,
-                            normal_cache_present,
-                            world,
-                            &mut scratch.pending_normals,
-                        );
-                        continue;
-                    }
-                }
+            if atlas_cache_present
+                && let Some(cache) = world.get_resource::<SpriteAtlasTextures>()
+                && cache.entries.contains_key(&atlas_id)
+            {
+                upload_sprite_normal_map(
+                    server.as_deref(),
+                    &sprite,
+                    normal_cache_present,
+                    world,
+                    &mut scratch.pending_normals,
+                );
+                continue;
             }
             let atlas_already_pending = scratch
                 .pending_atlases
@@ -340,14 +339,15 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 );
                 continue;
             };
-            if !atlas_already_pending && atlas.gpu_texture.is_none() {
-                if let Some(texture_handle) = atlas.texture.as_ref() {
-                    let image_id = texture_handle.id();
-                    if image_id != AssetId::NIL {
-                        let image_handle = canonical_handle(server.as_deref(), texture_handle);
-                        if let Some(image) = image_handle.get() {
-                            scratch.pending_atlases.push((atlas_id, image));
-                        }
+            if !atlas_already_pending
+                && atlas.gpu_texture.is_none()
+                && let Some(texture_handle) = atlas.texture.as_ref()
+            {
+                let image_id = texture_handle.id();
+                if image_id != AssetId::NIL {
+                    let image_handle = canonical_handle(server.as_deref(), texture_handle);
+                    if let Some(image) = image_handle.get() {
+                        scratch.pending_atlases.push((atlas_id, image));
                     }
                 }
             }
@@ -424,12 +424,11 @@ fn upload_sprite_normal_map(
     if image_id == AssetId::NIL {
         return;
     }
-    if normal_cache_present {
-        if let Some(cache) = world.get_resource::<SpriteNormalMapBindings>() {
-            if cache.get(image_id).is_some() {
-                return;
-            }
-        }
+    if normal_cache_present
+        && let Some(cache) = world.get_resource::<SpriteNormalMapBindings>()
+        && cache.get(image_id).is_some()
+    {
+        return;
     }
     if pending_normals.iter().any(|(id, _)| *id == image_id) {
         return;

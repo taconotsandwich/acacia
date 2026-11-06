@@ -263,10 +263,10 @@ pub(super) fn collect_project_settings_manifest_paths(
                 if is_authoring_consumed_settings(scope, file_name) {
                     continue;
                 }
-                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
-                    if skipped_settings_provider(ctx, stem).is_some() {
-                        continue;
-                    }
+                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
+                    && skipped_settings_provider(ctx, stem).is_some()
+                {
+                    continue;
                 }
                 paths.push(format!("settings/{}/{file_name}", scope.directory_name()));
             }
@@ -305,27 +305,27 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                 if name_str.is_some_and(|name| is_authoring_consumed_settings(scope, name)) {
                     continue;
                 }
-                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) {
-                    if let Some(row) = skipped_settings_provider(ctx, stem) {
-                        let scope_name = scope.directory_name();
-                        let file = name_str.unwrap_or(stem);
-                        let owners = provider_owner_packages(ctx, row);
-                        if owners.is_empty() {
-                            eprintln!(
-                                "  skipping settings/{scope_name}/{file}: no player registers a \
+                if let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
+                    && let Some(row) = skipped_settings_provider(ctx, stem)
+                {
+                    let scope_name = scope.directory_name();
+                    let file = name_str.unwrap_or(stem);
+                    let owners = provider_owner_packages(ctx, row);
+                    if owners.is_empty() {
+                        eprintln!(
+                            "  skipping settings/{scope_name}/{file}: no player registers a \
                                  settings provider for '{}'",
-                                row.key
-                            );
-                        } else {
-                            eprintln!(
-                                "  skipping settings/{scope_name}/{file}: provider '{}' requires \
+                            row.key
+                        );
+                    } else {
+                        eprintln!(
+                            "  skipping settings/{scope_name}/{file}: provider '{}' requires \
                                  engine package(s) {} not enabled for this build",
-                                row.key,
-                                owners.join(", ")
-                            );
-                        }
-                        continue;
+                            row.key,
+                            owners.join(", ")
+                        );
                     }
+                    continue;
                 }
                 let text = std::fs::read_to_string(&path)?;
                 let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes())

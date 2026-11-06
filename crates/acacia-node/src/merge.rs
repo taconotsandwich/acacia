@@ -313,12 +313,11 @@ fn nodes_by_uuid(tree: &NodeFile) -> BTreeMap<Uuid, acacia_binary::Table> {
     // Key "node" corresponds to `#[serde(rename = "node")]` on NodeFile::nodes.
     if let Some(nodes) = raw.get("node").and_then(|v| v.as_array()) {
         for node_value in nodes {
-            if let Some(table) = node_value.as_table() {
-                if let Some(id_str) = table.get("id").and_then(|v| v.as_str()) {
-                    if let Ok(uuid) = id_str.parse::<Uuid>() {
-                        map.insert(uuid, table.clone());
-                    }
-                }
+            if let Some(table) = node_value.as_table()
+                && let Some(id_str) = table.get("id").and_then(|v| v.as_str())
+                && let Ok(uuid) = id_str.parse::<Uuid>()
+            {
+                map.insert(uuid, table.clone());
             }
         }
     }

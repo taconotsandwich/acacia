@@ -30,10 +30,10 @@ impl SamplerCache {
         desc: &SamplerDescriptor<'_>,
     ) -> SamplerHandle {
         let hash = hash_sampler_desc(desc);
-        if let Some(&handle) = self.cache.get(&hash) {
-            if self.slots.get(handle).is_ok() {
-                return handle;
-            }
+        if let Some(&handle) = self.cache.get(&hash)
+            && self.slots.get(handle).is_ok()
+        {
+            return handle;
         }
         let sampler = gpu
             .create_sampler(desc)

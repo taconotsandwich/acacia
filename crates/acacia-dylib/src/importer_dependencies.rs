@@ -153,13 +153,12 @@ fn validate_elf<Elf: FileHeader>(
         if let Some(entries) = segment
             .dynamic(endian, file.data())
             .map_err(|error| invalid(path, error.to_string()))?
+            && dynamic.replace(entries).is_some()
         {
-            if dynamic.replace(entries).is_some() {
-                return Err(invalid(
-                    path,
-                    "multiple PT_DYNAMIC segments are unsupported",
-                ));
-            }
+            return Err(invalid(
+                path,
+                "multiple PT_DYNAMIC segments are unsupported",
+            ));
         }
     }
     let Some(dynamic) = dynamic else {

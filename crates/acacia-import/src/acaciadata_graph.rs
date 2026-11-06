@@ -480,10 +480,10 @@ fn cleanup_graph_side_files(artifacts: &[PendingGraphArtifact]) {
         if artifact.staged_path.exists() {
             let _ = fs::remove_file(&artifact.staged_path);
         }
-        if let Some(backup) = &artifact.backup_path {
-            if backup.exists() {
-                let _ = fs::remove_file(backup);
-            }
+        if let Some(backup) = &artifact.backup_path
+            && backup.exists()
+        {
+            let _ = fs::remove_file(backup);
         }
     }
 }

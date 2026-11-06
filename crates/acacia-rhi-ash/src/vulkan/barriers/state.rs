@@ -191,11 +191,12 @@ pub(super) fn overlaps(left_start: u64, left_end: u64, right_start: u64, right_e
 fn coalesce_regions(regions: Vec<BufferRegion>) -> Vec<BufferRegion> {
     let mut coalesced: Vec<BufferRegion> = Vec::with_capacity(regions.len());
     for region in regions {
-        if let Some(previous) = coalesced.last_mut() {
-            if previous.end == region.start && previous.access == region.access {
-                previous.end = region.end;
-                continue;
-            }
+        if let Some(previous) = coalesced.last_mut()
+            && previous.end == region.start
+            && previous.access == region.access
+        {
+            previous.end = region.end;
+            continue;
         }
         coalesced.push(region);
     }

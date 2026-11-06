@@ -95,10 +95,10 @@ pub(crate) fn find_corridor(
         // Stale entry: the open set keeps duplicate entries when a node is
         // re-scored with a lower g; skip any whose g no longer matches the
         // canonical value.
-        if let Some(&best_g) = g_score.get(&current.poly) {
-            if current.g > best_g {
-                continue;
-            }
+        if let Some(&best_g) = g_score.get(&current.poly)
+            && current.g > best_g
+        {
+            continue;
         }
 
         if current.poly == goal_poly {

@@ -141,10 +141,11 @@ impl PackageRegistry {
 
         let mut best: Option<(semver::Version, RegistryEntry)> = None;
         for entry in entries {
-            if let Ok(ver) = semver::Version::parse(&entry.vers) {
-                if req.matches(&ver) && best.as_ref().is_none_or(|(v, _)| &ver > v) {
-                    best = Some((ver, entry));
-                }
+            if let Ok(ver) = semver::Version::parse(&entry.vers)
+                && req.matches(&ver)
+                && best.as_ref().is_none_or(|(v, _)| &ver > v)
+            {
+                best = Some((ver, entry));
             }
         }
 

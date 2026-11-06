@@ -87,10 +87,10 @@ where
     let e = acacia_core::Entity::from(entity);
     if is_deferred() {
         push_world_command(move |world| {
-            if world.is_alive(e) {
-                if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
-                    let _ = edit(tilemap);
-                }
+            if world.is_alive(e)
+                && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+            {
+                let _ = edit(tilemap);
             }
         });
         return StatusCode::Ok;
@@ -223,10 +223,10 @@ pub extern "C" fn acacia_tilemap_set_tile(
         let e = acacia_core::Entity::from(entity);
         overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
         push_world_command(move |world| {
-            if world.is_alive(e) {
-                if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
-                    let _ = tilemap.set_tile(cell, tile);
-                }
+            if world.is_alive(e)
+                && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+            {
+                let _ = tilemap.set_tile(cell, tile);
             }
         });
         return StatusCode::Ok;

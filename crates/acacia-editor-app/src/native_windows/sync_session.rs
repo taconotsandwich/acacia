@@ -99,15 +99,13 @@ impl SyncInput {
         }
         let mut dock = services.dock().borrow_mut();
         dock.resolve();
-        if save {
-            if let Err(error) = dock.save() {
-                services.session().borrow_mut().push_console_entry(
-                    acacia_editor::state::ConsoleEntry::error(
-                        format!("Failed to save dock layout: {error}"),
-                        "dock",
-                    ),
-                );
-            }
+        if save && let Err(error) = dock.save() {
+            services.session().borrow_mut().push_console_entry(
+                acacia_editor::state::ConsoleEntry::error(
+                    format!("Failed to save dock layout: {error}"),
+                    "dock",
+                ),
+            );
         }
         let menu = dock.window_menu_entries();
         let main = DockFrame {

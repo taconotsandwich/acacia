@@ -177,10 +177,10 @@ pub fn ui_script_snapshot_system(world: &mut World) {
     // A script reads this snapshot, and the actions raised since this frame's
     // publication, on the next frame. When either holds news, that frame is
     // asked for rather than waiting for input that may never come.
-    if news || has_unread_actions(world) {
-        if let Some(demand) = world.get_resource::<acacia_app::FrameDemand>() {
-            demand.request_frame();
-        }
+    if (news || has_unread_actions(world))
+        && let Some(demand) = world.get_resource::<acacia_app::FrameDemand>()
+    {
+        demand.request_frame();
     }
 }
 

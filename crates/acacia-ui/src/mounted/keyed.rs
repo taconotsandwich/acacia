@@ -98,15 +98,15 @@ impl MountedUiInstance {
         if selection.keys.len() > 1 {
             return Err(UiCommandError::WrongValueKind);
         }
-        if selection.keys.is_empty() {
-            if let Some(index) = selection.index {
-                let index = usize::try_from(index).map_err(|_| UiCommandError::WrongValueKind)?;
-                selection.keys.push(
-                    keys.get(index)
-                        .ok_or(UiCommandError::WrongValueKind)?
-                        .clone(),
-                );
-            }
+        if selection.keys.is_empty()
+            && let Some(index) = selection.index
+        {
+            let index = usize::try_from(index).map_err(|_| UiCommandError::WrongValueKind)?;
+            selection.keys.push(
+                keys.get(index)
+                    .ok_or(UiCommandError::WrongValueKind)?
+                    .clone(),
+            );
         }
         selection.index = selection
             .keys

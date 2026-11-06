@@ -54,10 +54,10 @@ pub fn register_terrain2d_descriptor(registry: &mut NodeComponentRegistry) {
         terrain.validate().map_err(|error| {
             acacia_node::node_component::field_error("Terrain2D", "settings", error.to_string())
         })?;
-        if terrain.profile.id() != acacia_core::AssetId::NIL {
-            if let Some(server) = world.get_resource::<AssetServer>() {
-                terrain.profile = server.load(terrain.profile.id());
-            }
+        if terrain.profile.id() != acacia_core::AssetId::NIL
+            && let Some(server) = world.get_resource::<AssetServer>()
+        {
+            terrain.profile = server.load(terrain.profile.id());
         }
         world.add_component(entity, terrain);
         Ok(())

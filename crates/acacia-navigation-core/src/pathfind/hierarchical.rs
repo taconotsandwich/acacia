@@ -324,10 +324,10 @@ fn restricted_a_star(
     });
 
     while let Some(current) = open.pop() {
-        if let Some(&best_g) = g_score.get(&current.poly) {
-            if current.g > best_g {
-                continue;
-            }
+        if let Some(&best_g) = g_score.get(&current.poly)
+            && current.g > best_g
+        {
+            continue;
         }
         if current.poly == goal_poly {
             return reconstruct_polys(&came_from, current.poly, current.g);

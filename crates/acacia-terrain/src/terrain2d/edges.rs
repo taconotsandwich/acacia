@@ -216,15 +216,15 @@ fn run_line(outline: &FlatOutline, corners: &[Option<PlacedCorner>], run: Run) -
         line.normals[count - 1] = joint;
         return line;
     }
-    if corners[start_point].is_none() {
-        if let Some(previous) = neighbour_side(outline.previous(run.first), true) {
-            line.normals[0] = mitre(previous, line.normals[0]);
-        }
+    if corners[start_point].is_none()
+        && let Some(previous) = neighbour_side(outline.previous(run.first), true)
+    {
+        line.normals[0] = mitre(previous, line.normals[0]);
     }
-    if corners[end_point].is_none() {
-        if let Some(next) = neighbour_side(outline.next(last_segment), false) {
-            line.normals[count - 1] = mitre(line.normals[count - 1], next);
-        }
+    if corners[end_point].is_none()
+        && let Some(next) = neighbour_side(outline.next(last_segment), false)
+    {
+        line.normals[count - 1] = mitre(line.normals[count - 1], next);
     }
     if let Some(corner) = &corners[start_point] {
         trim_start(&mut line, corner, closed);

@@ -32,10 +32,10 @@ impl AssetLoader for MaterialShaderLoader {
         let mut dependencies = HashSet::new();
         add_dependency_once(ctx, &mut dependencies, shader.shader.id());
         for property in &shader.properties {
-            if let crate::MaterialProperty::Texture2d { default, .. } = property {
-                if !default.is_nil() {
-                    add_dependency_once(ctx, &mut dependencies, default.id());
-                }
+            if let crate::MaterialProperty::Texture2d { default, .. } = property
+                && !default.is_nil()
+            {
+                add_dependency_once(ctx, &mut dependencies, default.id());
             }
         }
         Ok(shader)

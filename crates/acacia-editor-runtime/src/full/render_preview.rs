@@ -79,16 +79,14 @@ pub(super) fn inject_placeholder_geometry(world: &mut World) {
         let has_material = world
             .get_resource::<MaterialStore>()
             .is_some_and(|store| store.contains(material));
-        if !has_material {
-            if let Some(store) = world.get_resource_mut::<MaterialStore>() {
-                store.insert(
-                    material,
-                    UnlitMaterial {
-                        base_color: [0.85, 0.45, 0.25, 1.0],
-                        ..Default::default()
-                    },
-                );
-            }
+        if !has_material && let Some(store) = world.get_resource_mut::<MaterialStore>() {
+            store.insert(
+                material,
+                UnlitMaterial {
+                    base_color: [0.85, 0.45, 0.25, 1.0],
+                    ..Default::default()
+                },
+            );
         }
     }
 }

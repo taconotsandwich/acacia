@@ -266,28 +266,28 @@ impl ComponentDescriptor {
 
     #[cfg(feature = "authoring")]
     fn validate_presentation(&self) -> Result<(), DescriptorError> {
-        if let Some(icon) = &self.icon {
-            if let Some(reason) = if crate::EditorIcons::name(icon).is_some() {
+        if let Some(icon) = &self.icon
+            && let Some(reason) = if crate::EditorIcons::name(icon).is_some() {
                 None
             } else if icon.starts_with("editor:") {
                 Some("unknown editor icon")
             } else {
                 project_asset_path_error(icon)
-            } {
-                return Err(DescriptorError::InvalidIcon {
-                    descriptor: self.key.clone(),
-                    icon: icon.clone(),
-                    reason,
-                });
             }
+        {
+            return Err(DescriptorError::InvalidIcon {
+                descriptor: self.key.clone(),
+                icon: icon.clone(),
+                reason,
+            });
         }
-        if let Some(url) = &self.help_url {
-            if !is_absolute_http_url(url) {
-                return Err(DescriptorError::InvalidHelpUrl {
-                    descriptor: self.key.clone(),
-                    url: url.clone(),
-                });
-            }
+        if let Some(url) = &self.help_url
+            && !is_absolute_http_url(url)
+        {
+            return Err(DescriptorError::InvalidHelpUrl {
+                descriptor: self.key.clone(),
+                url: url.clone(),
+            });
         }
         Ok(())
     }

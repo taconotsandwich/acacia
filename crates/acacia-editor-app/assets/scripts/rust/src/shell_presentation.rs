@@ -88,18 +88,18 @@ impl EditorShell {
         {
             // Profiler updates stream in on every tick while it records, and
             // change nothing but the profiler panel.
-            if !self.profiler.current(&profiler) {
-                if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
-                    self.profiler.publish(
-                        &mut commands,
-                        document,
-                        generation,
-                        &profiler,
-                        &session.read().snapshot.presentation.profiler,
-                        &self.elements,
-                        &mut self.collections,
-                    );
-                }
+            if !self.profiler.current(&profiler)
+                && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
+            {
+                self.profiler.publish(
+                    &mut commands,
+                    document,
+                    generation,
+                    &profiler,
+                    &session.read().snapshot.presentation.profiler,
+                    &self.elements,
+                    &mut self.collections,
+                );
             }
             return;
         }

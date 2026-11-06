@@ -84,10 +84,10 @@ impl Options {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let [flag, before, after] = args.as_slice() {
-        if flag == "--compare" {
-            return compare_reports(Path::new(before), Path::new(after));
-        }
+    if let [flag, before, after] = args.as_slice()
+        && flag == "--compare"
+    {
+        return compare_reports(Path::new(before), Path::new(after));
     }
     let options = match Options::parse(args.into_iter()) {
         Ok(options) => options,

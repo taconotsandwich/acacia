@@ -392,14 +392,13 @@ fn replace_uuid_fragments(input: &str, ids: &mut BTreeMap<String, String>) -> St
     let mut cursor = 0;
     while cursor < input.len() {
         let rest = &input[cursor..];
-        if rest.len() >= 36 {
-            if let Some(candidate) = rest.get(..36) {
-                if uuid::Uuid::parse_str(candidate).is_ok() {
-                    output.push_str(&stable_uuid_token(candidate, ids));
-                    cursor += 36;
-                    continue;
-                }
-            }
+        if rest.len() >= 36
+            && let Some(candidate) = rest.get(..36)
+            && uuid::Uuid::parse_str(candidate).is_ok()
+        {
+            output.push_str(&stable_uuid_token(candidate, ids));
+            cursor += 36;
+            continue;
         }
         let ch = rest.chars().next().expect("cursor is within input");
         output.push(ch);

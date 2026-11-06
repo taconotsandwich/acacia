@@ -512,10 +512,10 @@ pub fn collect_draw_lists(
     // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
     // iOS Simulator) skip building it; the draw features fall back to direct
     // draws under the same capability check.
-    if let Some(mut indirect_draws) = indirect_draws {
-        if gpu.supports_multi_draw_indirect() {
-            draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-            let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);
-        }
+    if let Some(mut indirect_draws) = indirect_draws
+        && gpu.supports_multi_draw_indirect()
+    {
+        draw_lists.rebuild_indirect_draws(&mut indirect_draws);
+        let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);
     }
 }

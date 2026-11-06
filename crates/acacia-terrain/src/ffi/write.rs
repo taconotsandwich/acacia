@@ -198,13 +198,12 @@ unsafe fn write_tile_content(
         match mode {
             WriteMode::Create => {
                 let existing = find_tile_child(world, e, coord);
-                if let Some(child) = existing {
-                    if let Some(tile) = world.get_component::<TerrainTile>(child) {
-                        if tile.state != TileState::Unloaded {
-                            set_last_error("terrain cell is already occupied");
-                            return StatusCode::AlreadyExists;
-                        }
-                    }
+                if let Some(child) = existing
+                    && let Some(tile) = world.get_component::<TerrainTile>(child)
+                    && tile.state != TileState::Unloaded
+                {
+                    set_last_error("terrain cell is already occupied");
+                    return StatusCode::AlreadyExists;
                 }
                 let child = match existing {
                     Some(child) => child,

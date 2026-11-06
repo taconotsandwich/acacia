@@ -5,10 +5,10 @@ use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn discover_data_dir() -> Option<std::path::PathBuf> {
-    if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from) {
-        if path.exists() {
-            return Some(path);
-        }
+    if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from)
+        && path.exists()
+    {
+        return Some(path);
     }
 
     let exe = std::env::current_exe().ok();
@@ -30,15 +30,14 @@ pub(crate) fn data_dir_candidates(
 ) -> Vec<std::path::PathBuf> {
     let mut candidates = Vec::new();
     if let Some(parent) = exe.and_then(std::path::Path::parent) {
-        if parent.file_name() == Some(std::ffi::OsStr::new("bin")) {
-            if let Some((prefix, name)) = parent
+        if parent.file_name() == Some(std::ffi::OsStr::new("bin"))
+            && let Some((prefix, name)) = parent
                 .parent()
                 .zip(exe.and_then(std::path::Path::file_name))
-            {
-                // Installed tools can share bin/ while each keeps its authored
-                // application payload in share/<executable>/.
-                candidates.push(prefix.join("share").join(name).join("data"));
-            }
+        {
+            // Installed tools can share bin/ while each keeps its authored
+            // application payload in share/<executable>/.
+            candidates.push(prefix.join("share").join(name).join("data"));
         }
         // Desktop / dev layout and iOS app bundle: assets sit beside the
         // executable. On iOS the bundle is flat: the executable and `data`

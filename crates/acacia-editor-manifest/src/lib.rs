@@ -170,10 +170,10 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
             // value into `FieldDescriptor.default_value` so downstream editor
             // consumers (add-component seeding, inspector display,
             // reset-to-default) read the correct value.
-            if let Some(default_fn) = descriptor.default_fn.as_ref() {
-                if let acacia_binary::Value::Table(table) = default_fn()? {
-                    seed_field_defaults(&mut component, &table);
-                }
+            if let Some(default_fn) = descriptor.default_fn.as_ref()
+                && let acacia_binary::Value::Table(table) = default_fn()?
+            {
+                seed_field_defaults(&mut component, &table);
             }
             Ok(component)
         })
@@ -371,10 +371,9 @@ fn seed_fields(fields: &mut [FieldDescriptor], table: &acacia_binary::Table) {
         if let acacia_api_desc::FieldType::Table {
             fields: nested_fields,
         } = &mut field.ty
+            && let acacia_binary::Value::Table(nested) = value
         {
-            if let acacia_binary::Value::Table(nested) = value {
-                seed_fields(nested_fields, nested);
-            }
+            seed_fields(nested_fields, nested);
         }
         field.default_value = Some(DescriptorValue(value_to_json(value)));
     }

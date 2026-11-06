@@ -106,10 +106,10 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
             if !world.is_alive(e) {
                 return;
             }
-            if let Some(pw) = world.get_resource_mut::<crate::PhysicsWorld3D>() {
-                if pw.has_body(e) {
-                    pw.remove_body(e);
-                }
+            if let Some(pw) = world.get_resource_mut::<crate::PhysicsWorld3D>()
+                && pw.has_body(e)
+            {
+                pw.remove_body(e);
             }
             world.add_component(e, rb);
         });
@@ -122,10 +122,10 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if let Some(pw) = world.get_resource_mut::<crate::PhysicsWorld3D>() {
-            if pw.has_body(e) {
-                pw.remove_body(e);
-            }
+        if let Some(pw) = world.get_resource_mut::<crate::PhysicsWorld3D>()
+            && pw.has_body(e)
+        {
+            pw.remove_body(e);
         }
         world.add_component(e, rb);
         StatusCode::Ok

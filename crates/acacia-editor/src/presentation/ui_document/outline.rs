@@ -48,13 +48,12 @@ pub(super) fn selected_ui_element<'a>(
     requested_element_id: &str,
 ) -> Option<&'a crate::ui_document::UiDocumentOutlineRow> {
     let mut identified = outline.iter().filter(|row| !row.id.is_empty());
-    if requested_asset_id == asset_id {
-        if let Some(row) = identified
+    if requested_asset_id == asset_id
+        && let Some(row) = identified
             .clone()
             .find(|row| row.id == requested_element_id)
-        {
-            return Some(row);
-        }
+    {
+        return Some(row);
     }
     identified.next()
 }

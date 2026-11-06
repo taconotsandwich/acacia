@@ -192,12 +192,14 @@ impl BrushGizmo {
         self.draw_ring(&mut ctx, sink, color, self.radius, centre_y);
 
         // Optional inner falloff ring at half alpha.
-        if let Some(inner) = self.inner_radius {
-            if inner.is_finite() && inner > 0.0 && inner < self.radius {
-                let mut faded = color;
-                faded[3] *= 0.5;
-                self.draw_ring(&mut ctx, sink, faded, inner, centre_y);
-            }
+        if let Some(inner) = self.inner_radius
+            && inner.is_finite()
+            && inner > 0.0
+            && inner < self.radius
+        {
+            let mut faded = color;
+            faded[3] *= 0.5;
+            self.draw_ring(&mut ctx, sink, faded, inner, centre_y);
         }
 
         // `+Y` orientation tick at the brush centre. Drawn last so it

@@ -38,16 +38,14 @@ pub(super) type TimelineSceneTransforms = HashMap<String, TimelineSceneTransform
 /// placeholder slot id.
 pub(super) fn timeline_default_binding_target(state: &EditorState) -> Option<String> {
     let snapshot = state.snapshot();
-    if !snapshot.selected_node_id.is_empty() {
-        if let Some(node) = snapshot
+    if !snapshot.selected_node_id.is_empty()
+        && let Some(node) = snapshot
             .nodes
             .iter()
             .find(|node| node.id == snapshot.selected_node_id)
-        {
-            if node.dimension == NodeDimension::D3 {
-                return Some(node.name.clone());
-            }
-        }
+        && node.dimension == NodeDimension::D3
+    {
+        return Some(node.name.clone());
     }
     snapshot
         .nodes

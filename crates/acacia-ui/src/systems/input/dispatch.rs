@@ -291,23 +291,20 @@ pub(super) fn route_step(
             // takes keyboard steps without opening text input. The topmost such
             // field also names where the platform composes: one window has one
             // candidate window, and it belongs to the field being typed into.
-            if let Some(focused) = state.focused_node {
-                if control_kind(state.view(), focused) == Some(ControlKind::TextInput) {
-                    answer.any_focused_input = true;
-                    answer.candidate_area = answer.candidate_area.or_else(|| {
-                        text_edit::candidate_area(
-                            state,
-                            focused,
-                            scale,
-                            &frame_context.window_sizes,
-                            frame_context.authoring_preview.as_ref(),
-                            screen_camera_viewport_for_state(
-                                state,
-                                &frame_context.camera_viewports,
-                            ),
-                        )
-                    });
-                }
+            if let Some(focused) = state.focused_node
+                && control_kind(state.view(), focused) == Some(ControlKind::TextInput)
+            {
+                answer.any_focused_input = true;
+                answer.candidate_area = answer.candidate_area.or_else(|| {
+                    text_edit::candidate_area(
+                        state,
+                        focused,
+                        scale,
+                        &frame_context.window_sizes,
+                        frame_context.authoring_preview.as_ref(),
+                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
+                    )
+                });
             }
 
             // The element the pointer is bound to states the window's cursor:
@@ -315,11 +312,9 @@ pub(super) fn route_step(
             // drag off its own element, and the one it is over otherwise.
             // Canvases are visited topmost first and the first one holding the
             // pointer answers, the way a deeper hit answers over a shallower.
-            if !cursor_stated {
-                if let Some(bound) = primary.bound() {
-                    answer.cursor = window::cursor_icon(state, bound);
-                    cursor_stated = true;
-                }
+            if !cursor_stated && let Some(bound) = primary.bound() {
+                answer.cursor = window::cursor_icon(state, bound);
+                cursor_stated = true;
             }
         }
 

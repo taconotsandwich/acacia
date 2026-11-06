@@ -394,54 +394,51 @@ impl OpaqueUnlitFeature {
                                 resolve("instance_data"),
                                 resolve("visible_instances"),
                                 resolve("indirect_args"),
+                            ) && let (Some(vb), Some(ib)) = (
+                                res.buffers.get(mb.vertex_buffer).ok(),
+                                res.buffers.get(mb.index_buffer).ok(),
                             ) {
-                                if let (Some(vb), Some(ib)) = (
-                                    res.buffers.get(mb.vertex_buffer).ok(),
-                                    res.buffers.get(mb.index_buffer).ok(),
-                                ) {
-                                    let Ok(draw_group) = res.gpu.create_bind_group(
-                                        &acacia_gpu::api::BindGroupDescriptor {
-                                            label: Some("lit_gpu_driven_instances"),
-                                            layout: &lit_pipeline.gpu_driven_instance_bgl,
-                                            entries: &[
-                                                acacia_gpu::api::BindGroupEntry {
-                                                    binding: 1,
-                                                    resource: instance_data.as_entire_binding(),
-                                                },
-                                                acacia_gpu::api::BindGroupEntry {
-                                                    binding: 2,
-                                                    resource: visible_instances.as_entire_binding(),
-                                                },
-                                            ],
-                                        },
-                                    ) else {
-                                        tracing::warn!(
-                                            "unlit_forward: lit GPU-driven bind group failed"
-                                        );
-                                        return;
-                                    };
-                                    let supports_multi_draw =
-                                        res.gpu.supports_multi_draw_indirect();
-                                    pass.set_pipeline(bindless_pipeline);
-                                    pass.set_bind_group(0, camera_bg, &[]);
-                                    pass.set_bind_group(1, light_bg, &[]);
-                                    pass.set_bind_group(2, &draw_group, &[]);
-                                    pass.set_bind_group(3, bindless_bg, &[]);
-                                    pass.set_vertex_buffer(0, vb.slice(..));
-                                    pass.set_index_buffer(
-                                        ib.slice(..),
-                                        acacia_gpu::api::IndexFormat::Uint32,
+                                let Ok(draw_group) = res.gpu.create_bind_group(
+                                    &acacia_gpu::api::BindGroupDescriptor {
+                                        label: Some("lit_gpu_driven_instances"),
+                                        layout: &lit_pipeline.gpu_driven_instance_bgl,
+                                        entries: &[
+                                            acacia_gpu::api::BindGroupEntry {
+                                                binding: 1,
+                                                resource: instance_data.as_entire_binding(),
+                                            },
+                                            acacia_gpu::api::BindGroupEntry {
+                                                binding: 2,
+                                                resource: visible_instances.as_entire_binding(),
+                                            },
+                                        ],
+                                    },
+                                ) else {
+                                    tracing::warn!(
+                                        "unlit_forward: lit GPU-driven bind group failed"
                                     );
-                                    let mut dispatcher =
-                                        RenderPassDispatcher::new(pass, indirect_buffer);
-                                    dispatch_indirect_draws(
-                                        &mut dispatcher,
-                                        supports_multi_draw,
-                                        0,
-                                        mb.batch_count,
-                                    );
-                                    lit_gpu_encoded = true;
-                                }
+                                    return;
+                                };
+                                let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
+                                pass.set_pipeline(bindless_pipeline);
+                                pass.set_bind_group(0, camera_bg, &[]);
+                                pass.set_bind_group(1, light_bg, &[]);
+                                pass.set_bind_group(2, &draw_group, &[]);
+                                pass.set_bind_group(3, bindless_bg, &[]);
+                                pass.set_vertex_buffer(0, vb.slice(..));
+                                pass.set_index_buffer(
+                                    ib.slice(..),
+                                    acacia_gpu::api::IndexFormat::Uint32,
+                                );
+                                let mut dispatcher =
+                                    RenderPassDispatcher::new(pass, indirect_buffer);
+                                dispatch_indirect_draws(
+                                    &mut dispatcher,
+                                    supports_multi_draw,
+                                    0,
+                                    mb.batch_count,
+                                );
+                                lit_gpu_encoded = true;
                             }
                         }
 

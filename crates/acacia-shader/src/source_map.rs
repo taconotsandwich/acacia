@@ -48,15 +48,15 @@ impl SourceMap {
             if !result.is_empty() {
                 result.push('\n');
             }
-            if let Some(output_line) = extract_line_number(line) {
-                if let Some(mapping) = self.lookup(output_line) {
-                    result.push_str(line);
-                    result.push_str(&format!(
-                        " [{}:{}]",
-                        mapping.source_file, mapping.source_line
-                    ));
-                    continue;
-                }
+            if let Some(output_line) = extract_line_number(line)
+                && let Some(mapping) = self.lookup(output_line)
+            {
+                result.push_str(line);
+                result.push_str(&format!(
+                    " [{}:{}]",
+                    mapping.source_file, mapping.source_line
+                ));
+                continue;
             }
             result.push_str(line);
         }
@@ -78,10 +78,12 @@ fn extract_line_number(line: &str) -> Option<u32> {
             while end < bytes.len() && bytes[end].is_ascii_digit() {
                 end += 1;
             }
-            if end > start && end < bytes.len() && bytes[end] == b':' {
-                if let Ok(n) = line[start..end].parse::<u32>() {
-                    return Some(n);
-                }
+            if end > start
+                && end < bytes.len()
+                && bytes[end] == b':'
+                && let Ok(n) = line[start..end].parse::<u32>()
+            {
+                return Some(n);
             }
         }
     }

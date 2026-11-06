@@ -98,13 +98,12 @@ pub unsafe extern "C" fn acacia_billboard_renderer_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(pending) =
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(pending) =
                 acacia_scripting_core::script_commands::overlay_get_billboard_renderer(e)
-            {
-                unsafe { *out = ffi_from_pending_billboard_renderer(&pending) };
-                return StatusCode::Ok;
-            }
+        {
+            unsafe { *out = ffi_from_pending_billboard_renderer(&pending) };
+            return StatusCode::Ok;
         }
         match world.get_component::<BillboardRenderer>(e) {
             Some(renderer) => {

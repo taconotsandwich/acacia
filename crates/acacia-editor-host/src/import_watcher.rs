@@ -285,14 +285,13 @@ impl ImportWatcher {
                     );
                 }
                 ImportWorkerMessage::Progress { job_id, progress } => {
-                    if let ImportBatchProgress::PlanExpanded { source_paths } = &progress {
-                        if let Some(flight) = self
+                    if let ImportBatchProgress::PlanExpanded { source_paths } = &progress
+                        && let Some(flight) = self
                             .in_flight
                             .as_mut()
                             .filter(|flight| flight.matches(job_id))
-                        {
-                            flight.retain_expanded_sources(source_paths);
-                        }
+                    {
+                        flight.retain_expanded_sources(source_paths);
                     }
                     if !self.owns_flight(job_id)
                         || self.flight_cancelled(job_id)

@@ -212,11 +212,11 @@ fn clear_owned_sky(world: &mut World) {
     state.applied_for = None;
     state.applied_images = None;
     let built = state.built_cubemap.take();
-    if let Some(handle) = built {
-        if let Some(textures) = world.get_resource_mut::<TextureStore>() {
-            // Existing views and encoded draws retain the old GPU texture.
-            let _ = textures.release(handle);
-        }
+    if let Some(handle) = built
+        && let Some(textures) = world.get_resource_mut::<TextureStore>()
+    {
+        // Existing views and encoded draws retain the old GPU texture.
+        let _ = textures.release(handle);
     }
     world.remove_resource::<SkyboxPipelineRes>();
     if world

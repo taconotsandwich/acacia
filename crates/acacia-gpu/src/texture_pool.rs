@@ -68,11 +68,11 @@ impl TexturePool {
             memory,
         };
 
-        if let Some(entries) = self.available.get_mut(&key) {
-            if let Some(entry) = entries.pop() {
-                self.in_use.insert(entry.handle, key);
-                return entry.handle;
-            }
+        if let Some(entries) = self.available.get_mut(&key)
+            && let Some(entry) = entries.pop()
+        {
+            self.in_use.insert(entry.handle, key);
+            return entry.handle;
         }
 
         let handle = textures.create_with_memory(gpu, desc, memory);

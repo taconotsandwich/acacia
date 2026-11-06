@@ -305,17 +305,18 @@ impl ScenarioProcessRegistry {
         let deadline = Instant::now() + CONTAINMENT_DRAIN_TIMEOUT;
         while !self.cleanup_settled() && Instant::now() < deadline {
             for root in &mut self.roots {
-                if root.root_reaped && !root.reap_observation_recorded {
-                    if let Some(status) = root.exit_status {
-                        report.observations.push(ResourceCleanupObservation {
-                            resource: root.name.clone(),
-                            detail: format!(
-                                "reaped root pid {} with previously observed status {status}",
-                                root.pid
-                            ),
-                        });
-                        root.reap_observation_recorded = true;
-                    }
+                if root.root_reaped
+                    && !root.reap_observation_recorded
+                    && let Some(status) = root.exit_status
+                {
+                    report.observations.push(ResourceCleanupObservation {
+                        resource: root.name.clone(),
+                        detail: format!(
+                            "reaped root pid {} with previously observed status {status}",
+                            root.pid
+                        ),
+                    });
+                    root.reap_observation_recorded = true;
                 }
                 if let Some(child) = root.child.as_mut() {
                     match child_has_exited(child) {

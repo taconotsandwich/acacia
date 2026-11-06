@@ -196,22 +196,21 @@ pub fn resolve_motion(
     if controller.snap_to_ground > 0.0
         && motion.y <= 0.0
         && !flags.contains(CollisionFlags3D::BELOW)
-    {
-        if let Some(ground_hit) = physics_world.shapecast(
+        && let Some(ground_hit) = physics_world.shapecast(
             &query_shape,
             position,
             -Vec3::Y,
             controller.snap_to_ground,
             controller.layers,
-        ) {
-            let snap_dist = ground_hit.distance - controller.skin_width;
-            if snap_dist > 0.0 {
-                position -= Vec3::Y * snap_dist;
-            }
-            flags |= CollisionFlags3D::BELOW;
-            ground_entity = Some(ground_hit.entity);
-            ground_normal = ground_hit.normal;
+        )
+    {
+        let snap_dist = ground_hit.distance - controller.skin_width;
+        if snap_dist > 0.0 {
+            position -= Vec3::Y * snap_dist;
         }
+        flags |= CollisionFlags3D::BELOW;
+        ground_entity = Some(ground_hit.entity);
+        ground_normal = ground_hit.normal;
     }
 
     (position, flags, ground_entity, ground_normal)

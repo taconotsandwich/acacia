@@ -283,10 +283,10 @@ fn delayed_destroy_of_a_subtree_is_equivalent() {
 struct Seeker;
 impl Update for Seeker {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        if let Some(beacon) = cx.find_node("beacon", ActivityPolicyKind::Active) {
-            if let Some(p) = cx.get_on_mut::<Position>(beacon) {
-                p.x += 1.0;
-            }
+        if let Some(beacon) = cx.find_node("beacon", ActivityPolicyKind::Active)
+            && let Some(p) = cx.get_on_mut::<Position>(beacon)
+        {
+            p.x += 1.0;
         }
     }
 }
@@ -343,10 +343,10 @@ struct Referencer;
 impl Update for Referencer {
     fn update(&mut self, cx: &mut ScriptCtx) {
         let uuid = RESOLVE_UUID.lock().unwrap().expect("uuid set");
-        if let Some(target) = cx.resolve_node(NodeRef::from_uuid(uuid)) {
-            if let Some(p) = cx.get_on_mut::<Position>(target) {
-                p.x += 2.0;
-            }
+        if let Some(target) = cx.resolve_node(NodeRef::from_uuid(uuid))
+            && let Some(p) = cx.get_on_mut::<Position>(target)
+        {
+            p.x += 2.0;
         }
     }
 }

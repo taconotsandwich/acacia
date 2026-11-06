@@ -306,10 +306,10 @@ impl AcaciaApp {
             not(any(target_os = "ios", target_os = "android")),
             not(target_arch = "wasm32")
         ))]
-        if id != PRIMARY_WINDOW_ID || prepared {
-            if let Some(window) = self.windows.get(&id) {
-                window.set_visible(true);
-            }
+        if (id != PRIMARY_WINDOW_ID || prepared)
+            && let Some(window) = self.windows.get(&id)
+        {
+            window.set_visible(true);
         }
         #[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
         let _ = prepared;
@@ -455,10 +455,10 @@ impl AcaciaApp {
             state.minimized = false;
             state.resized = true;
         });
-        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-            if let Some(surface) = self.surfaces.get_mut(&PRIMARY_WINDOW_ID) {
-                surface.resize(&gpu, width, height);
-            }
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
+            && let Some(surface) = self.surfaces.get_mut(&PRIMARY_WINDOW_ID)
+        {
+            surface.resize(&gpu, width, height);
         }
         self.push_window_event(
             PRIMARY_WINDOW_ID,

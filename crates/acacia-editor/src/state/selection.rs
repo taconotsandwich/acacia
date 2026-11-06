@@ -453,12 +453,12 @@ impl EditorState {
         let Some(tool) = self.tools.get(id).cloned() else {
             return Err(self.refuse_tool(format!("Unknown editor tool {id}")));
         };
-        if let Some(target) = &tool.component_target {
-            if !self.selection_holds(target) {
-                return Err(self.refuse_tool(format!(
-                    "Editor tool '{id}' needs a selected node with {target}"
-                )));
-            }
+        if let Some(target) = &tool.component_target
+            && !self.selection_holds(target)
+        {
+            return Err(self.refuse_tool(format!(
+                "Editor tool '{id}' needs a selected node with {target}"
+            )));
         }
 
         if self.active_tool == tool.id {
@@ -540,14 +540,14 @@ impl EditorState {
         let mut warnings = Vec::new();
         let mut checked = Vec::with_capacity(declared.len());
         for mut entry in declared {
-            if let ToolIcon::Asset(icon) = &entry.icon {
-                if self.project_path.is_empty() || !root.join(icon).is_file() {
-                    warnings.push(format!(
+            if let ToolIcon::Asset(icon) = &entry.icon
+                && (self.project_path.is_empty() || !root.join(icon).is_file())
+            {
+                warnings.push(format!(
                         "Editor tool '{}': icon '{icon}' is not in the project, so the default icon is shown",
                         entry.id.as_str()
                     ));
-                    entry.icon = ToolIcon::Default;
-                }
+                entry.icon = ToolIcon::Default;
             }
             checked.push(entry);
         }

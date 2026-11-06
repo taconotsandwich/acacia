@@ -128,12 +128,11 @@ impl AssetServer {
             return tier;
         }
         // Check if the content group is always_loaded -> Critical.
-        if let Some(entry) = self.catalogs.resolve_id(id) {
-            if let Some(group) = self.catalogs.group_descriptor(entry.content_group) {
-                if group.always_loaded {
-                    return PriorityTier::Critical;
-                }
-            }
+        if let Some(entry) = self.catalogs.resolve_id(id)
+            && let Some(group) = self.catalogs.group_descriptor(entry.content_group)
+            && group.always_loaded
+        {
+            return PriorityTier::Critical;
         }
         PriorityTier::Normal
     }

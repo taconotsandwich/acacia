@@ -42,10 +42,10 @@ impl DecodeBackend for Av1Backend {
         // Only the canonical profile's soundtrack. A clip carrying anything
         // else has to reach a backend that can produce sound from it, so this
         // declines rather than plays it silently.
-        if let Some(audio) = &request.audio {
-            if !audio.is_playable() {
-                return Err(Unsupported::AudioCodec(audio.clone()));
-            }
+        if let Some(audio) = &request.audio
+            && !audio.is_playable()
+        {
+            return Err(Unsupported::AudioCodec(audio.clone()));
         }
         Ok(())
     }

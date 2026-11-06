@@ -418,12 +418,11 @@ impl BackgroundWorkCoordinator {
         if let Some(live) = thumbnail_update.live_keys {
             thumbnails.retain_renders(&live);
         }
-        if let Some(frame) = thumbnail_update.completed {
-            if let Some(image) = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels)
-            {
-                thumbnails.insert_render(&frame.asset_id, &frame.import_action_sha256, image);
-                extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
-            }
+        if let Some(frame) = thumbnail_update.completed
+            && let Some(image) = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels)
+        {
+            thumbnails.insert_render(&frame.asset_id, &frame.import_action_sha256, image);
+            extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Assets]);
         }
         state.project_windows.reap_finished();
         update.imported_assets = asset_changes;

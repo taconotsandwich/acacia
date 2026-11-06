@@ -8,14 +8,13 @@ impl FieldMapResource {
         }
 
         for (type_id, active) in &self.reference_types {
-            if let Some(reloaded) = next.reference_types.get(type_id) {
-                if active.field_blob.layout_fingerprint != reloaded.field_blob.layout_fingerprint {
-                    return Err(format!(
-                        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
-                        active.field_blob.layout_fingerprint,
-                        reloaded.field_blob.layout_fingerprint
-                    ));
-                }
+            if let Some(reloaded) = next.reference_types.get(type_id)
+                && active.field_blob.layout_fingerprint != reloaded.field_blob.layout_fingerprint
+            {
+                return Err(format!(
+                    "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
+                    active.field_blob.layout_fingerprint, reloaded.field_blob.layout_fingerprint
+                ));
             }
         }
 

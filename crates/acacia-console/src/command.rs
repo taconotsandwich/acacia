@@ -236,10 +236,10 @@ impl CommandRegistry {
             Some(val) => {
                 var.current_value = val.clone();
                 // Invoke the setter closure if available and World is provided.
-                if let Some(setter) = &var.setter {
-                    if let Some(w) = world {
-                        setter(w, &val);
-                    }
+                if let Some(setter) = &var.setter
+                    && let Some(w) = world
+                {
+                    setter(w, &val);
                 }
                 CommandResult::Ok(Some(format!("{key} = {}", var.current_value)))
             }

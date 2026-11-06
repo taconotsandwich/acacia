@@ -36,11 +36,10 @@ fn surface_changed(world: &World) -> bool {
     let Some(store) = world.get_resource::<UiDocumentStore>() else {
         return false;
     };
-    let changed = store.iter().any(|(_, state)| {
+    store.iter().any(|(_, state)| {
         state.last_style_environment != Some(media_for_canvas(state, &frame_context, preferences))
             || canvas_size(state, &frame_context).is_some_and(|(width, height)| {
                 layout_size_changed(state.last_layout_size, width, height)
             })
-    });
-    changed
+    })
 }

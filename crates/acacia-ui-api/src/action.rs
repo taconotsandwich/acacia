@@ -176,15 +176,14 @@ crate::abi_record! {
                 payload: <UiActionPayload as AbiType>::ABI_NAME,
             });
         }
-        if this.kind.is_still_pan() {
-            if let UiActionPayloadData::Pan(facts) = this.payload.data()? {
-                if facts.delta_x != 0.0 || facts.delta_y != 0.0 {
-                    return Err(AbiError::OutOfRange {
-                        record: "UiActionEvent",
-                        field: "payload",
-                    });
-                }
-            }
+        if this.kind.is_still_pan()
+            && let UiActionPayloadData::Pan(facts) = this.payload.data()?
+            && (facts.delta_x != 0.0 || facts.delta_y != 0.0)
+        {
+            return Err(AbiError::OutOfRange {
+                record: "UiActionEvent",
+                field: "payload",
+            });
         }
     }
 }

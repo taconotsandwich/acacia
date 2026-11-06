@@ -66,10 +66,10 @@ pub(super) fn pending_origin(
 
 pub(super) fn remove_pending_script(pending: &mut PendingScriptFields, type_name: &str) {
     pending.remove(type_name);
-    if let Some(simple) = type_name.rsplit('.').next() {
-        if simple != type_name {
-            pending.remove(simple);
-        }
+    if let Some(simple) = type_name.rsplit('.').next()
+        && simple != type_name
+    {
+        pending.remove(simple);
     }
 }
 

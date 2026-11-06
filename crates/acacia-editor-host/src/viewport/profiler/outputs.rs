@@ -81,27 +81,26 @@ fn collect(world: &mut World) {
     if matches!(
         view,
         Some(acacia_render2d::camera_selection::Render2DView::Camera2D(_))
-    ) {
-        if let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>() {
-            output.tiles.tilemaps = frame.len();
-            output.tiles.cells = frame
-                .tilemaps
-                .iter()
-                .map(|tilemap| tilemap.visible_cell_count())
-                .sum();
-            output.tiles.nonzero = frame
-                .tilemaps
-                .iter()
-                .flat_map(|tilemap| tilemap.tile_buffer.iter())
-                .filter(|tile| tile[1] != 0)
-                .count();
-            output.tiles.atlases = frame
-                .tilemaps
-                .iter()
-                .filter(|tilemap| tilemap.atlas_texture.is_some())
-                .count();
-            output.prepared_tile_viewable_atlases = super::viewable_tile_atlases(world);
-        }
+    ) && let Some(frame) = world.get_resource::<acacia_tilemap::TilemapPreparedFrame>()
+    {
+        output.tiles.tilemaps = frame.len();
+        output.tiles.cells = frame
+            .tilemaps
+            .iter()
+            .map(|tilemap| tilemap.visible_cell_count())
+            .sum();
+        output.tiles.nonzero = frame
+            .tilemaps
+            .iter()
+            .flat_map(|tilemap| tilemap.tile_buffer.iter())
+            .filter(|tile| tile[1] != 0)
+            .count();
+        output.tiles.atlases = frame
+            .tilemaps
+            .iter()
+            .filter(|tilemap| tilemap.atlas_texture.is_some())
+            .count();
+        output.prepared_tile_viewable_atlases = super::viewable_tile_atlases(world);
     }
     let total = world.resource_mut::<OutputCounters>();
     total.prepared_atlases += output.prepared_atlases;

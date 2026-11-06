@@ -162,21 +162,20 @@ impl LauncherState {
                 }
             }
             "package" => {
-                if let Some(key) = key {
-                    if let Some(row) = self
+                if let Some(key) = key
+                    && let Some(row) = self
                         .controller
                         .wizard()
                         .rows()
                         .iter()
                         .find(|row| row.id == key)
-                    {
-                        let enabled = !row.requested;
-                        self.status = if self.controller.toggle_package(key, enabled) {
-                            format!("{} {key}", if enabled { "Selected" } else { "Removed" })
-                        } else {
-                            "Package cannot be changed".into()
-                        };
-                    }
+                {
+                    let enabled = !row.requested;
+                    self.status = if self.controller.toggle_package(key, enabled) {
+                        format!("{} {key}", if enabled { "Selected" } else { "Removed" })
+                    } else {
+                        "Package cannot be changed".into()
+                    };
                 }
             }
             "apply-root" => self.apply_root(PathBuf::from(&self.project_root_input)),

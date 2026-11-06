@@ -77,10 +77,10 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
         if !node.position.iter().all(|value| value.is_finite()) {
             invalid_number(GraphElementId::Node(node.id), "position", &mut out);
         }
-        if let Some(size) = node.authored_size {
-            if !size.iter().all(|value| value.is_finite() && *value >= 0.0) {
-                invalid_number(GraphElementId::Node(node.id), "authored_size", &mut out);
-            }
+        if let Some(size) = node.authored_size
+            && !size.iter().all(|value| value.is_finite() && *value >= 0.0)
+        {
+            invalid_number(GraphElementId::Node(node.id), "authored_size", &mut out);
         }
         validate_property_values(
             node.properties.values(),
@@ -128,16 +128,16 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
     }
 
     for node in &graph.nodes {
-        if let Some(parent) = node.parent {
-            if parent == node.id || !node_ids.contains(&parent) {
-                out.push(
-                    GraphDiagnostic::error(
-                        "graph.invalid_parent",
-                        format!("node {} references invalid parent {parent}", node.id),
-                    )
-                    .with_element(GraphElementId::Node(node.id)),
-                );
-            }
+        if let Some(parent) = node.parent
+            && (parent == node.id || !node_ids.contains(&parent))
+        {
+            out.push(
+                GraphDiagnostic::error(
+                    "graph.invalid_parent",
+                    format!("node {} references invalid parent {parent}", node.id),
+                )
+                .with_element(GraphElementId::Node(node.id)),
+            );
         }
     }
 
@@ -391,20 +391,20 @@ fn validate_endpoint(
         );
         return false;
     }
-    if let Some(port) = endpoint.port {
-        if port_owner.get(&port) != Some(&endpoint.node) {
-            out.push(
-                GraphDiagnostic::error(
-                    "graph.invalid_endpoint_port",
-                    format!(
-                        "edge {edge} {label} port {port} does not belong to node {}",
-                        endpoint.node
-                    ),
-                )
-                .with_element(GraphElementId::Edge(edge)),
-            );
-            return false;
-        }
+    if let Some(port) = endpoint.port
+        && port_owner.get(&port) != Some(&endpoint.node)
+    {
+        out.push(
+            GraphDiagnostic::error(
+                "graph.invalid_endpoint_port",
+                format!(
+                    "edge {edge} {label} port {port} does not belong to node {}",
+                    endpoint.node
+                ),
+            )
+            .with_element(GraphElementId::Edge(edge)),
+        );
+        return false;
     }
     true
 }

@@ -109,13 +109,13 @@ pub(super) fn prepare_registration_storage(
                 type_id.0
             )));
         };
-        if let Some(active) = script_types.active_info(*type_id) {
-            if active.layout_fingerprint != info.layout_fingerprint {
-                return Err(registration_error(format!(
-                    "script type {:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
-                    type_id.0, active.layout_fingerprint, info.layout_fingerprint
-                )));
-            }
+        if let Some(active) = script_types.active_info(*type_id)
+            && active.layout_fingerprint != info.layout_fingerprint
+        {
+            return Err(registration_error(format!(
+                "script type {:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
+                type_id.0, active.layout_fingerprint, info.layout_fingerprint
+            )));
         }
     }
 

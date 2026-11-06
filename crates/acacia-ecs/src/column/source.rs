@@ -104,10 +104,10 @@ impl ComponentSource for ByteSource<'_> {
         self.staged = Some(staged);
     }
     fn drop_staged(&mut self) {
-        if let Some(mut staged) = self.staged.take() {
-            if !staged.is_empty() {
-                staged.swap_remove(0);
-            }
+        if let Some(mut staged) = self.staged.take()
+            && !staged.is_empty()
+        {
+            staged.swap_remove(0);
         }
     }
 }

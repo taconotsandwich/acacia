@@ -86,11 +86,11 @@ pub(crate) fn run_frame_passes(
             pipeline.build_frame_graph(graph, world, &mut built);
         });
     }
-    if graph.pass_count() > 0 {
-        if let Err(error) = execute_graph(graph, world) {
-            tracing::error!("render graph execution failed: {error}");
-            frame_target.record_render_failure(error);
-        }
+    if graph.pass_count() > 0
+        && let Err(error) = execute_graph(graph, world)
+    {
+        tracing::error!("render graph execution failed: {error}");
+        frame_target.record_render_failure(error);
     }
     world.insert_resource(frame_graph);
 }

@@ -46,10 +46,10 @@ impl AppPhysicsExt2D for acacia_app::App {
         {
             let worlds = self.world.resource_mut::<PhysicsWorlds2D>();
             for entry in entries {
-                if let Some(wid) = routing.get(&entry.entity()) {
-                    if let Some(w) = worlds.get_mut(*wid) {
-                        w.apply_force_entry(&entry);
-                    }
+                if let Some(wid) = routing.get(&entry.entity())
+                    && let Some(w) = worlds.get_mut(*wid)
+                {
+                    w.apply_force_entry(&entry);
                 }
             }
             worlds.step_all(dt);

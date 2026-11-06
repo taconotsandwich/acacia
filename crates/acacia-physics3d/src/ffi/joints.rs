@@ -30,19 +30,19 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if script_commands::is_deferred() {
-            if let Some(joint) = script_commands::overlay_get_joint(e) {
-                return match joint {
-                    Some(joint) => {
-                        unsafe { *out = joint };
-                        StatusCode::Ok
-                    }
-                    None => {
-                        set_last_error("entity has no Joint");
-                        StatusCode::ComponentNotFound
-                    }
-                };
-            }
+        if script_commands::is_deferred()
+            && let Some(joint) = script_commands::overlay_get_joint(e)
+        {
+            return match joint {
+                Some(joint) => {
+                    unsafe { *out = joint };
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no Joint");
+                    StatusCode::ComponentNotFound
+                }
+            };
         }
         match world.get_component::<crate::Joint3D>(e) {
             Some(joint) => {

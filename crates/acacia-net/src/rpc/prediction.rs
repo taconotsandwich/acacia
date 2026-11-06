@@ -61,14 +61,12 @@ impl Attachment {
     }
 
     fn cancel(&self, world: &mut World, restore: bool) {
-        if restore {
-            if let Ok(mut current) = ScriptState::capture(world, self.entity, self.script) {
-                if current.keep_predicted(&self.authoritative).is_ok() {
-                    if let Err(error) = current.apply(world) {
-                        tracing::warn!(%error, "could not restore cancelled prediction");
-                    }
-                }
-            }
+        if restore
+            && let Ok(mut current) = ScriptState::capture(world, self.entity, self.script)
+            && current.keep_predicted(&self.authoritative).is_ok()
+            && let Err(error) = current.apply(world)
+        {
+            tracing::warn!(%error, "could not restore cancelled prediction");
         }
         for frame in self.inputs.iter() {
             frame.input.cancelled.store(true, Ordering::Release);

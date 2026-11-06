@@ -130,10 +130,10 @@ impl AssetServer {
     /// Returns an existing handle if this ID is already loading/loaded.
     pub fn load<T: Asset>(&self, id: AssetId) -> Handle<T> {
         let catalog_entry = self.catalogs.resolve_id(id).cloned();
-        if let Some(entry) = catalog_entry.as_ref() {
-            if let Err(err) = self.ensure_catalog_type_matches::<T>(entry) {
-                return self.failed_handle::<T>(id, err);
-            }
+        if let Some(entry) = catalog_entry.as_ref()
+            && let Err(err) = self.ensure_catalog_type_matches::<T>(entry)
+        {
+            return self.failed_handle::<T>(id, err);
         }
 
         // Claim the id under one lock: `created` is set only on the branch
@@ -214,10 +214,10 @@ impl AssetServer {
     /// Load an asset synchronously from bytes. Bypasses catalogs/providers.
     pub fn load_from_bytes<T: Asset>(&self, id: AssetId, bytes: &[u8]) -> Handle<T> {
         let catalog_entry = self.catalogs.resolve_id(id).cloned();
-        if let Some(entry) = catalog_entry.as_ref() {
-            if let Err(err) = self.ensure_catalog_type_matches::<T>(entry) {
-                return self.failed_handle::<T>(id, err);
-            }
+        if let Some(entry) = catalog_entry.as_ref()
+            && let Err(err) = self.ensure_catalog_type_matches::<T>(entry)
+        {
+            return self.failed_handle::<T>(id, err);
         }
 
         // Claim the id under one lock: `created` is set only on the branch

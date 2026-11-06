@@ -351,14 +351,13 @@ impl EditorSession {
             .iter()
             .map(|edit| (edit.path.as_str(), edit.value.as_str()))
             .collect::<Vec<_>>();
-        if !edits.is_empty() {
-            if let Err(error) =
+        if !edits.is_empty()
+            && let Err(error) =
                 self.workspace
                     .state
                     .edit_held_script(held, &change.node_id, &change.script, &edits)
-            {
-                self.report_component_editor_error(&change.script, hook, &error.to_string());
-            }
+        {
+            self.report_component_editor_error(&change.script, hook, &error.to_string());
         }
         outcome.refusal
     }

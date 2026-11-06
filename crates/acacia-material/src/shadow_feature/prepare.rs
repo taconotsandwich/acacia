@@ -74,15 +74,15 @@ pub(crate) fn prepare_shadows(
     if let Some((_, (_, _, transform))) = csm_light {
         state.light_direction = (transform.rotation * Vec3::Z).normalize();
     }
-    if cascade_count > 0 {
-        if let Some((light_index, (sun, _, _))) = csm_light {
-            state.light_slots.push(LightShadowSlots {
-                light: sun,
-                light_index: light_index as u32,
-                start: 0,
-                count: shadow_cascade_count,
-            });
-        }
+    if cascade_count > 0
+        && let Some((light_index, (sun, _, _))) = csm_light
+    {
+        state.light_slots.push(LightShadowSlots {
+            light: sun,
+            light_index: light_index as u32,
+            start: 0,
+            count: shadow_cascade_count,
+        });
     }
 
     // Keep slot indices aligned with prepare_lights' directional/point/spot/rect/disc order.

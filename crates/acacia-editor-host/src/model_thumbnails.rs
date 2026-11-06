@@ -62,12 +62,12 @@ impl ThumbnailQueue {
         self.failed.retain(|key| live.contains(key));
         self.queued.retain(|key| live.contains(key));
         self.pending.retain(|target| live.contains(&target.key()));
-        if let Some(in_flight) = &self.in_flight {
-            if !live.contains(&in_flight.target.key()) {
-                // The in-flight model vanished or was reimported: abandon it so a
-                // fresh capture (new key) can start.
-                self.in_flight = None;
-            }
+        if let Some(in_flight) = &self.in_flight
+            && !live.contains(&in_flight.target.key())
+        {
+            // The in-flight model vanished or was reimported: abandon it so a
+            // fresh capture (new key) can start.
+            self.in_flight = None;
         }
         for target in targets {
             let key = target.key();

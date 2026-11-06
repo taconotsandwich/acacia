@@ -130,10 +130,10 @@ fn build_upload_plan(world: &mut World) -> UploadPlan {
             TileState::Loaded | TileState::Loading | TileState::Unloaded => {
                 // Tile is no longer eligible to occupy a GPU slot —
                 // schedule a release if it still has one.
-                if let Some(storage) = world.get_component::<TerrainGpuStorage>(terrain_entity) {
-                    if storage.slot_for(tile.coord).is_some() {
-                        plan.releases.push((terrain_entity, tile.coord));
-                    }
+                if let Some(storage) = world.get_component::<TerrainGpuStorage>(terrain_entity)
+                    && storage.slot_for(tile.coord).is_some()
+                {
+                    plan.releases.push((terrain_entity, tile.coord));
                 }
             }
         }
@@ -277,10 +277,10 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         terrains_with_uploads.insert(job.terrain_entity);
     }
     for terrain_entity in &terrains_with_uploads {
-        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {
-            if let Err(error) = storage.ensure_hole_mask_buffer(&gpu) {
-                tracing::warn!(%error, "failed to allocate terrain hole-mask buffer");
-            }
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity)
+            && let Err(error) = storage.ensure_hole_mask_buffer(&gpu)
+        {
+            tracing::warn!(%error, "failed to allocate terrain hole-mask buffer");
         }
     }
 

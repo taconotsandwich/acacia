@@ -23,11 +23,11 @@ fn encode_dictionary_payload(
                 .get(entry.key.clone())
                 .ok_or(HashCollectionError::MalformedPayload)?,
         );
-        if let Some((replacement_index, replacement)) = replacement {
-            if replacement_index == entry_index {
-                bytes.extend_from_slice(replacement);
-                continue;
-            }
+        if let Some((replacement_index, replacement)) = replacement
+            && replacement_index == entry_index
+        {
+            bytes.extend_from_slice(replacement);
+            continue;
         }
         let value = entry
             .value

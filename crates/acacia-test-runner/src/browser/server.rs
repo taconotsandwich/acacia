@@ -253,10 +253,10 @@ fn read_request(stream: &TcpStream) -> Result<Request, String> {
     let path = first.next().ok_or("missing HTTP path")?.to_owned();
     let mut length = 0;
     for line in lines {
-        if let Some((key, value)) = line.split_once(':') {
-            if key.eq_ignore_ascii_case("content-length") {
-                length = value.trim().parse::<usize>().map_err(error)?;
-            }
+        if let Some((key, value)) = line.split_once(':')
+            && key.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse::<usize>().map_err(error)?;
         }
     }
     if length > MAX_BYTES {

@@ -153,11 +153,12 @@ fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) 
     }
     // A pure-2D pipeline hosting the shared post chain has no other producer of
     // the `hdr` slot tonemap consumes, so the painter pass fills it.
-    if lit_target.is_none() && !has_3d {
-        if let Some(tonemap_index) = pipeline.feature_index("acacia::tonemap") {
-            pipeline.insert_feature(tonemap_index, layer("hdr"));
-            return;
-        }
+    if lit_target.is_none()
+        && !has_3d
+        && let Some(tonemap_index) = pipeline.feature_index("acacia::tonemap")
+    {
+        pipeline.insert_feature(tonemap_index, layer("hdr"));
+        return;
     }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
         let target = lit_target.unwrap_or("ldr");

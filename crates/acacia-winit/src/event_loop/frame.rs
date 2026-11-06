@@ -104,10 +104,10 @@ impl AcaciaApp {
             event_loop.exit();
         } else {
             #[cfg(target_arch = "wasm32")]
-            if self.has_frame_work() {
-                if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
-                    window.request_redraw();
-                }
+            if self.has_frame_work()
+                && let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID)
+            {
+                window.request_redraw();
             }
         }
     }
@@ -206,15 +206,11 @@ impl AcaciaApp {
                     self.update_window_state(id, |state| state.resizable = resizable);
                 }
                 WindowCommand::SetVsync { id, vsync } => {
-                    if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-                        if let Some(surface) = self.surfaces.get_mut(&id) {
-                            if let Err(err) = surface.set_present_mode(&gpu, vsync) {
-                                eprintln!(
-                                    "failed to update present mode for window {}: {err}",
-                                    id.0
-                                );
-                            }
-                        }
+                    if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
+                        && let Some(surface) = self.surfaces.get_mut(&id)
+                        && let Err(err) = surface.set_present_mode(&gpu, vsync)
+                    {
+                        eprintln!("failed to update present mode for window {}: {err}", id.0);
                     }
                     self.update_window_state(id, |state| state.vsync = vsync);
                     self.surface_work.entry(id).or_default().reconfigured();

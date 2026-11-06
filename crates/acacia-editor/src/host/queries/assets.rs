@@ -97,17 +97,17 @@ pub(in crate::host) fn asset_folders(
         Err(response) => return response,
     };
     let mut folders = BTreeMap::<String, (u64, u64)>::new();
-    if let Ok(parent_path) = asset_folder_path_allow_root(snapshot, &folder) {
-        if let Ok(entries) = std::fs::read_dir(parent_path) {
-            for entry in entries.flatten() {
-                if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    let child = join_asset_folder(&folder, &name);
-                    if !is_user_visible_path(&child) {
-                        continue;
-                    }
-                    folders.entry(child).or_default();
+    if let Ok(parent_path) = asset_folder_path_allow_root(snapshot, &folder)
+        && let Ok(entries) = std::fs::read_dir(parent_path)
+    {
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                let name = entry.file_name().to_string_lossy().to_string();
+                let child = join_asset_folder(&folder, &name);
+                if !is_user_visible_path(&child) {
+                    continue;
                 }
+                folders.entry(child).or_default();
             }
         }
     }

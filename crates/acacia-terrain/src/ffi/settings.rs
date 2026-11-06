@@ -175,10 +175,10 @@ pub unsafe extern "C" fn acacia_terrain_set_settings(
     } else {
         with_world_mut(|world| {
             let status = check(world);
-            if status == StatusCode::Ok {
-                if let Some(terrain) = world.get_component_mut::<Terrain3D>(e) {
-                    apply(terrain, settings);
-                }
+            if status == StatusCode::Ok
+                && let Some(terrain) = world.get_component_mut::<Terrain3D>(e)
+            {
+                apply(terrain, settings);
             }
             status
         })

@@ -149,10 +149,10 @@ fn impls_of(
                 module.join("::")
             ),
         }
-        if let Some((trait_path, _)) = &imp.trait_ {
-            if names_private_item(krate, module, trait_path, exported) {
-                continue;
-            }
+        if let Some((trait_path, _)) = &imp.trait_
+            && names_private_item(krate, module, trait_path, exported)
+        {
+            continue;
         }
         let mut imp = imp.clone();
         imp.attrs = kept_attrs(&imp.attrs);

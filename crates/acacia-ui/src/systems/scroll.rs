@@ -340,10 +340,10 @@ fn content_extent(view: ScrollView<'_>, node: u32, viewport: [f32; 2]) -> [f32; 
     while let Some((parent, origin, open)) = stack.pop() {
         #[cfg(test)]
         EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
-        if open[1] {
-            if let Some(height) = view.dom.nodes[parent as usize].virtual_extent {
-                extent[1] = extent[1].max(origin[1] + height);
-            }
+        if open[1]
+            && let Some(height) = view.dom.nodes[parent as usize].virtual_extent
+        {
+            extent[1] = extent[1].max(origin[1] + height);
         }
         for &child in view.dom.children(parent) {
             let Some(child_box) = box_of(view, child) else {

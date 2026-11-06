@@ -37,11 +37,11 @@ pub unsafe extern "C" fn acacia_box_collider_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            if kind == COLLIDER_TYPE_BOX {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_BOX_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_TYPE_BOX
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_BOX_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Box");
             return StatusCode::ComponentNotFound;
@@ -173,11 +173,11 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            if kind == COLLIDER_TYPE_SPHERE {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_SPHERE_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_TYPE_SPHERE
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_SPHERE_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Sphere");
             return StatusCode::ComponentNotFound;
@@ -286,11 +286,11 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            if kind == COLLIDER_TYPE_CAPSULE {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CAPSULE_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_TYPE_CAPSULE
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CAPSULE_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Capsule");
             return StatusCode::ComponentNotFound;
@@ -416,11 +416,11 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            if kind == COLLIDER_TYPE_CYLINDER {
-                if let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CYLINDER_KEY) {
-                    unsafe { *out = data };
-                    return StatusCode::Ok;
-                }
+            if kind == COLLIDER_TYPE_CYLINDER
+                && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_CYLINDER_KEY)
+            {
+                unsafe { *out = data };
+                return StatusCode::Ok;
             }
             set_last_error("collider is not a Cylinder");
             return StatusCode::ComponentNotFound;

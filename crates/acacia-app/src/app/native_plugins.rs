@@ -318,10 +318,8 @@ impl App {
                 }
             }
         }
-        if retry {
-            if let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
-                watcher.0.request_rescan();
-            }
+        if retry && let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() {
+            watcher.0.request_rescan();
         }
     }
 }

@@ -160,10 +160,10 @@ impl RvoSimulation {
     /// Set the preferred velocity for an agent. No-ops if the entity is not
     /// registered.
     pub fn set_preferred_velocity(&mut self, entity: Entity, velocity: Vec2) {
-        if let Some(&index) = self.agent_index.get(&entity) {
-            if let Some(agent) = self.agents.get_mut(index) {
-                agent.preferred_velocity = velocity;
-            }
+        if let Some(&index) = self.agent_index.get(&entity)
+            && let Some(agent) = self.agents.get_mut(index)
+        {
+            agent.preferred_velocity = velocity;
         }
     }
 
@@ -171,10 +171,10 @@ impl RvoSimulation {
     /// `nav_mesh_agent_system`) push the agent transform into the simulation
     /// each tick before invoking [`Self::step`].
     pub fn set_position(&mut self, entity: Entity, position: Vec2) {
-        if let Some(&index) = self.agent_index.get(&entity) {
-            if let Some(agent) = self.agents.get_mut(index) {
-                agent.position = position;
-            }
+        if let Some(&index) = self.agent_index.get(&entity)
+            && let Some(agent) = self.agents.get_mut(index)
+        {
+            agent.position = position;
         }
     }
 

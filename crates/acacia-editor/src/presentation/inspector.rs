@@ -241,16 +241,14 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
         && field.group != "Asset"
         && !field.field_key.starts_with('/')
         && !field.value.is_empty()
-    {
-        if let Some(index) = options
+        && let Some(index) = options
             .assets
             .iter()
             .position(|asset| asset.id == field.value)
-        {
-            raw_value = String::from(field.value.as_str());
-            value = asset_object_label(&options.assets[index]);
-            editor_kind = "asset".to_string();
-        }
+    {
+        raw_value = String::from(field.value.as_str());
+        value = asset_object_label(&options.assets[index]);
+        editor_kind = "asset".to_string();
     }
 
     // A 3D node's Position/Scale rows arrive with the default "text" kind and

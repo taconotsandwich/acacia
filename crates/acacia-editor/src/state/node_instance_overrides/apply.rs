@@ -27,25 +27,23 @@ pub(in crate::state) fn apply_node_asset_overrides_to_node_file(
     if let Some(components) = overrides
         .get("components")
         .and_then(acacia_binary::Value::as_table)
+        && let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id)
     {
-        if let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id) {
-            merge_value_table(&mut root.components, components);
-        }
+        merge_value_table(&mut root.components, components);
     }
     if let Some(scripts) = overrides
         .get("scripts")
         .and_then(acacia_binary::Value::as_table)
+        && let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id)
     {
-        if let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id) {
-            merge_value_table(&mut root.scripts, scripts);
-        }
+        merge_value_table(&mut root.scripts, scripts);
     }
-    if let Some(refs) = overrides.get("refs") {
-        if let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id) {
-            root.refs = acacia_binary::from_value(refs.clone()).map_err(|error| {
-                format!("invalid serialized-reference override for node {root_id}: {error}")
-            })?;
-        }
+    if let Some(refs) = overrides.get("refs")
+        && let Some(root) = node_asset.nodes.iter_mut().find(|node| node.id == *root_id)
+    {
+        root.refs = acacia_binary::from_value(refs.clone()).map_err(|error| {
+            format!("invalid serialized-reference override for node {root_id}: {error}")
+        })?;
     }
 
     if let Some(nodes) = overrides

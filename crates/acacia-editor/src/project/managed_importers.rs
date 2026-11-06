@@ -10,10 +10,10 @@ use acacia_paths::install::InstallLayout;
 use super::EditorProjectError;
 
 pub fn resolve_editor_dotnet_dir() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").map(PathBuf::from) {
-        if is_editor_dotnet_dir(&path) {
-            return Some(path);
-        }
+    if let Some(path) = std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").map(PathBuf::from)
+        && is_editor_dotnet_dir(&path)
+    {
+        return Some(path);
     }
     let candidates = if let Some(bundle) = InstallLayout::current()
         .as_ref()

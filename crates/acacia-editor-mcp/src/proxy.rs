@@ -148,10 +148,10 @@ impl ShellProxy {
                 serving.push((socket, conn));
             }
         }
-        if serving.len() == 1 {
-            if let Some((_, conn)) = serving.pop() {
-                return Ok(conn);
-            }
+        if serving.len() == 1
+            && let Some((_, conn)) = serving.pop()
+        {
+            return Ok(conn);
         }
         if serving.is_empty() {
             return Err(format!(

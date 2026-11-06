@@ -221,21 +221,21 @@ fn reject_local_catalog(
 ) -> bool {
     let message = format!("local script replication catalog is invalid: {error}");
     let bounded_message = truncate_error(&message);
-    if resources.runtime.catalog_usable {
-        if let Err(cleanup_error) = reset_protocol_state(
+    if resources.runtime.catalog_usable
+        && let Err(cleanup_error) = reset_protocol_state(
             world,
             &mut resources.runtime,
             &mut resources.client,
             &mut resources.server,
-        ) {
-            handle_protocol_reset_failure(
-                world,
-                resources,
-                "invalid local catalog rejection",
-                cleanup_error,
-            );
-            return false;
-        }
+        )
+    {
+        handle_protocol_reset_failure(
+            world,
+            resources,
+            "invalid local catalog rejection",
+            cleanup_error,
+        );
+        return false;
     }
     resources.runtime.catalog = None;
     resources.runtime.catalog_source = Some(source);

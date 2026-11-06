@@ -102,15 +102,15 @@ pub fn validate_dlc(dlc_path: &Path, base_path: &Path) -> Result<Vec<ValidationE
         let first_key = entry.keys.first().cloned();
 
         // Check type mismatch: if this asset exists in the base, the types must agree.
-        if let Some(base_entry) = base.resolve_id(entry.asset_id) {
-            if base_entry.type_name != entry.type_name {
-                errors.push(ValidationError::TypeMismatch {
-                    asset_id: entry.asset_id,
-                    key: first_key.clone(),
-                    base_type: base_entry.type_name.clone(),
-                    dlc_type: entry.type_name.clone(),
-                });
-            }
+        if let Some(base_entry) = base.resolve_id(entry.asset_id)
+            && base_entry.type_name != entry.type_name
+        {
+            errors.push(ValidationError::TypeMismatch {
+                asset_id: entry.asset_id,
+                key: first_key.clone(),
+                base_type: base_entry.type_name.clone(),
+                dlc_type: entry.type_name.clone(),
+            });
         }
 
         // Check all dependencies are satisfiable (exist in base or DLC).

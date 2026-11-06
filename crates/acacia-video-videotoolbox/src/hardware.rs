@@ -24,10 +24,10 @@ impl DecodeBackend for VideoToolboxBackend {
         if !demuxable(&request.container) {
             return Err(Unsupported::Container(request.container.clone()));
         }
-        if let Some(audio) = &request.audio {
-            if !audio.is_playable() {
-                return Err(Unsupported::AudioCodec(audio.clone()));
-            }
+        if let Some(audio) = &request.audio
+            && !audio.is_playable()
+        {
+            return Err(Unsupported::AudioCodec(audio.clone()));
         }
 
         #[cfg(all(

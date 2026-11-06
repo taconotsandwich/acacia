@@ -47,15 +47,14 @@ impl AudioEvents {
                 .expect("collected event instance");
             if let Err(error) =
                 self.update_instance(id, &mut instance, audio, mixer, beat, &mut resolve_clip)
-            {
-                if !matches!(
+                && !matches!(
                     error,
                     AudioError::CommandQueueFull | AudioError::NoVoiceSlot
-                ) {
-                    instance.error = Some(error.to_string());
-                    instance.state = EventState::Stopping;
-                    instance.stop_fade = Fade::NONE;
-                }
+                )
+            {
+                instance.error = Some(error.to_string());
+                instance.state = EventState::Stopping;
+                instance.stop_fade = Fade::NONE;
             }
             if !(instance.released && instance.state == EventState::Stopped) {
                 self.instances.insert(id, instance);

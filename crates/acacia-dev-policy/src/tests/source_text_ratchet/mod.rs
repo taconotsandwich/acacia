@@ -384,10 +384,10 @@ fn source_text_inventory(functions: &[FunctionFacts]) -> Vec<(String, String)> {
         let Some(call_site) = function.test_call_site.as_ref() else {
             continue;
         };
-        if reaches_source_text(&function.id, &index, functions, &mut BTreeSet::new()) {
-            if let Some(test) = split_test_call_site(call_site) {
-                inventory.insert(test);
-            }
+        if reaches_source_text(&function.id, &index, functions, &mut BTreeSet::new())
+            && let Some(test) = split_test_call_site(call_site)
+        {
+            inventory.insert(test);
         }
     }
     inventory.into_iter().collect()

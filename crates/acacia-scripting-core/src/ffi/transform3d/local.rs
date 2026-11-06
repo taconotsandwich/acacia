@@ -26,17 +26,17 @@ pub unsafe extern "C" fn acacia_entity_get_transform_3d(
                 // Read-through overlay: during deferred dispatch, return this
                 // script's own pending writes merged field-wise over the live
                 // component so it observes its own writes.
-                if crate::script_commands::is_deferred() {
-                    if let Some(pending) = crate::script_commands::overlay_get(e) {
-                        if let Some(p) = pending.position {
-                            lt.position = p;
-                        }
-                        if let Some(r) = pending.rotation {
-                            lt.rotation = r;
-                        }
-                        if let Some(s) = pending.scale {
-                            lt.scale = s;
-                        }
+                if crate::script_commands::is_deferred()
+                    && let Some(pending) = crate::script_commands::overlay_get(e)
+                {
+                    if let Some(p) = pending.position {
+                        lt.position = p;
+                    }
+                    if let Some(r) = pending.rotation {
+                        lt.rotation = r;
+                    }
+                    if let Some(s) = pending.scale {
+                        lt.scale = s;
                     }
                 }
                 unsafe { *out = FfiTransform3D::from(lt) };
@@ -226,12 +226,11 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d(
                 let mut position = lt.position;
                 // Read-through overlay: return this script's own pending
                 // position write during deferred dispatch.
-                if crate::script_commands::is_deferred() {
-                    if let Some(pending) = crate::script_commands::overlay_get(e) {
-                        if let Some(p) = pending.position {
-                            position = p;
-                        }
-                    }
+                if crate::script_commands::is_deferred()
+                    && let Some(pending) = crate::script_commands::overlay_get(e)
+                    && let Some(p) = pending.position
+                {
+                    position = p;
                 }
                 unsafe { *out = FfiVec3::from(position) };
                 StatusCode::Ok

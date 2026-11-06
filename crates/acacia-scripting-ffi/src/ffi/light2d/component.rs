@@ -173,11 +173,11 @@ pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLigh
         // Read-through overlay: during deferred dispatch, return this script's own
         // pending whole-light write so it observes its own writes within the same
         // callback (even before the deferred command is flushed to the world).
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(light) = acacia_scripting_core::script_commands::overlay_get_light2d(e) {
-                unsafe { *out = light };
-                return StatusCode::Ok;
-            }
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light2d(e)
+        {
+            unsafe { *out = light };
+            return StatusCode::Ok;
         }
         match read_light2d(world, e) {
             Some(light) => {

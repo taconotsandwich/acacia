@@ -478,11 +478,11 @@ impl Menus {
                 })
                 .collect(),
         );
-        if let Some(key) = self.enum_focus.take() {
-            if let Some(popup) = elements.get("graph-enum-popup") {
-                let key = commands.text_key(&key);
-                commands.try_focus_collection_item(popup, key, "graph-enum-option");
-            }
+        if let Some(key) = self.enum_focus.take()
+            && let Some(popup) = elements.get("graph-enum-popup")
+        {
+            let key = commands.text_key(&key);
+            commands.try_focus_collection_item(popup, key, "graph-enum-option");
         }
         let anchor = elements.get("graph-menu-anchor");
         if let Some(anchor) = anchor.filter(|_| self.current.is_some()) {

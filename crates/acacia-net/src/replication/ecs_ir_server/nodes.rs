@@ -72,18 +72,18 @@ pub(super) fn snapshot(
         .get_component::<acacia_ecs::hierarchy::Parent>(entity)
         .and_then(|parent| registry.id_for(parent.0))
         .filter(|parent| visible.contains(parent));
-    if let Some(source) = world.get_component::<NodeInstanceSource>(entity) {
-        if let Some(asset) = source.asset_id {
-            node.source = Some(EcsIrNodeSource {
-                asset,
-                source_node: source.source_node,
-                instance_root: registry.id_for(source.instance_root).ok_or(
-                    EcsIrServerError::MissingNetworkIdentity {
-                        entity: source.instance_root,
-                    },
-                )?,
-            });
-        }
+    if let Some(source) = world.get_component::<NodeInstanceSource>(entity)
+        && let Some(asset) = source.asset_id
+    {
+        node.source = Some(EcsIrNodeSource {
+            asset,
+            source_node: source.source_node,
+            instance_root: registry.id_for(source.instance_root).ok_or(
+                EcsIrServerError::MissingNetworkIdentity {
+                    entity: source.instance_root,
+                },
+            )?,
+        });
     }
     // A parent outside the replicated graph cannot be resolved by the peer.
     // In that case flatten the initial pose into world space.

@@ -112,10 +112,11 @@ pub fn prepare_inline_fragments(
         }
     }
 
-    if let Some((owner, range)) = state.pending {
-        if state.emitted && options.preserve_trailing_space {
-            builders[owner].push(range, " ");
-        }
+    if let Some((owner, range)) = state.pending
+        && state.emitted
+        && options.preserve_trailing_space
+    {
+        builders[owner].push(range, " ");
     }
 
     builders
@@ -167,10 +168,10 @@ impl CollapseState {
     }
 
     fn flush(&mut self, builders: &mut [PreparedTextBuilder]) {
-        if let Some((owner, range)) = self.pending.take() {
-            if self.emitted {
-                builders[owner].push(range, " ");
-            }
+        if let Some((owner, range)) = self.pending.take()
+            && self.emitted
+        {
+            builders[owner].push(range, " ");
         }
     }
 }

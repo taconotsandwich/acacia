@@ -32,36 +32,35 @@ impl ScriptState {
         #[cfg(feature = "native-script-replication")]
         if let Some(native) =
             world.get_resource::<crate::replication::script::NativeScriptReplication>()
+            && let Some(entry) = native.registry.get(ScriptTypeId(script))
         {
-            if let Some(entry) = native.registry.get(ScriptTypeId(script)) {
-                let metadata = native
-                    .field_map
-                    .get_by_id(script)
-                    .ok_or("missing native field metadata")?;
-                let component = entry
-                    .component_type_id()
-                    .ok_or("missing native script column")?;
-                let attachment = world
-                    .component_added_at(entity, component)
-                    .ok_or("script is detached")?
-                    .get();
-                let owner = OwnerKey::script(
-                    ((entity.generation() as u64) << 32) | u64::from(entity.index()),
-                    script,
-                    native.field_map.script_packet_layout_id(script)?,
-                    attachment,
-                )
-                .map_err(|_| "invalid script storage owner")?;
-                return Ok(Self {
-                    entity,
-                    owner,
-                    storage_identity: attachment,
-                    metadata: metadata.clone(),
-                    fields: acacia_script_rs::replication::capture_script_fields(
-                        world, entity, entry, metadata,
-                    )?,
-                });
-            }
+            let metadata = native
+                .field_map
+                .get_by_id(script)
+                .ok_or("missing native field metadata")?;
+            let component = entry
+                .component_type_id()
+                .ok_or("missing native script column")?;
+            let attachment = world
+                .component_added_at(entity, component)
+                .ok_or("script is detached")?
+                .get();
+            let owner = OwnerKey::script(
+                ((entity.generation() as u64) << 32) | u64::from(entity.index()),
+                script,
+                native.field_map.script_packet_layout_id(script)?,
+                attachment,
+            )
+            .map_err(|_| "invalid script storage owner")?;
+            return Ok(Self {
+                entity,
+                owner,
+                storage_identity: attachment,
+                metadata: metadata.clone(),
+                fields: acacia_script_rs::replication::capture_script_fields(
+                    world, entity, entry, metadata,
+                )?,
+            });
         }
         let map = world
             .get_resource::<FieldMapResource>()

@@ -77,10 +77,10 @@ impl<K: Eq + core::hash::Hash + Clone, V> LruCache<K, V> {
             self.touch(&key);
             return;
         }
-        if self.entries.len() >= self.capacity {
-            if let Some(evicted) = self.order.pop_front() {
-                self.entries.remove(&evicted);
-            }
+        if self.entries.len() >= self.capacity
+            && let Some(evicted) = self.order.pop_front()
+        {
+            self.entries.remove(&evicted);
         }
         self.order.push_back(key.clone());
         self.entries.insert(key, value);

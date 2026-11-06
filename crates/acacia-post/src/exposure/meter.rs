@@ -104,10 +104,10 @@ impl LuminanceMeter {
 
     /// The pass measuring into the buffer `index` ran.
     pub(super) fn measured(&self, index: usize) {
-        if let Some(slot) = self.ring().slots.get_mut(index) {
-            if let Stage::Reserved(pre_exposure) = slot.stage {
-                slot.stage = Stage::Measured(pre_exposure);
-            }
+        if let Some(slot) = self.ring().slots.get_mut(index)
+            && let Stage::Reserved(pre_exposure) = slot.stage
+        {
+            slot.stage = Stage::Measured(pre_exposure);
         }
     }
 

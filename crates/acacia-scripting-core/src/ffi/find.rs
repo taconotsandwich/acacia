@@ -30,10 +30,10 @@ pub unsafe extern "C" fn acacia_find_entity_by_name(
 
     with_world(|world| {
         for entity in world.entities() {
-            if let Some(n) = world.get_component::<acacia_ecs::tags::Name>(entity) {
-                if n.0 == name {
-                    return entity_to_ffi(entity);
-                }
+            if let Some(n) = world.get_component::<acacia_ecs::tags::Name>(entity)
+                && n.0 == name
+            {
+                return entity_to_ffi(entity);
             }
         }
         FfiEntity(0)

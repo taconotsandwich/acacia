@@ -50,11 +50,11 @@ pub(super) fn apply_asset_file_moves(
                 file_move.to.display().to_string(),
             ));
         }
-        if let Some(parent) = file_move.to.parent() {
-            if let Err(err) = std::fs::create_dir_all(parent) {
-                rollback_asset_file_moves(&completed);
-                return Err(EditorProjectError::Io(err));
-            }
+        if let Some(parent) = file_move.to.parent()
+            && let Err(err) = std::fs::create_dir_all(parent)
+        {
+            rollback_asset_file_moves(&completed);
+            return Err(EditorProjectError::Io(err));
         }
         if let Err(err) = std::fs::rename(&file_move.from, &file_move.to) {
             rollback_asset_file_moves(&completed);

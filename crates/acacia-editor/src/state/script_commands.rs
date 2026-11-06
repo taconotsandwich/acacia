@@ -60,30 +60,30 @@ impl EditorState {
             .iter()
             .find(|behavior| behavior.full_name == script_name)
             .map(ScriptBehaviorEntry::attach_rule);
-        if let Some(rule) = rule {
-            if !script_attaches_to(rule, node_dim) {
-                let label_name = node.label_for_status();
-                let reason = match rule {
-                    ScriptAttachRule::Requires2D => "this script requires a 2D node",
-                    ScriptAttachRule::Requires3D => "this script requires a 3D node",
-                    // `Anywhere` always passes `script_attaches_to`, so it never
-                    // reaches this branch; keep the match exhaustive.
-                    ScriptAttachRule::Anywhere => "this script cannot attach here",
-                };
-                self.console_entries.push(ConsoleEntry::warn(
-                    format!(
-                        "Cannot attach script {script_name} to {label_name} ({} node): {reason}.",
-                        dimension_label(node_dim)
-                    ),
-                    "inspector",
-                ));
-                return Err(EditorStateError::ScriptDimensionMismatch {
-                    script: script_name.clone(),
-                    node: label_name,
-                    node_dim: dimension_label(node_dim),
-                    reason,
-                });
-            }
+        if let Some(rule) = rule
+            && !script_attaches_to(rule, node_dim)
+        {
+            let label_name = node.label_for_status();
+            let reason = match rule {
+                ScriptAttachRule::Requires2D => "this script requires a 2D node",
+                ScriptAttachRule::Requires3D => "this script requires a 3D node",
+                // `Anywhere` always passes `script_attaches_to`, so it never
+                // reaches this branch; keep the match exhaustive.
+                ScriptAttachRule::Anywhere => "this script cannot attach here",
+            };
+            self.console_entries.push(ConsoleEntry::warn(
+                format!(
+                    "Cannot attach script {script_name} to {label_name} ({} node): {reason}.",
+                    dimension_label(node_dim)
+                ),
+                "inspector",
+            ));
+            return Err(EditorStateError::ScriptDimensionMismatch {
+                script: script_name.clone(),
+                node: label_name,
+                node_dim: dimension_label(node_dim),
+                reason,
+            });
         }
 
         if node.scripts.contains_key(&script_name) {

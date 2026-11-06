@@ -36,26 +36,26 @@ impl EditorSession {
         let Some(asset) = snapshot.assets.iter().find(|asset| asset.id == asset_id) else {
             return self.world_drop_warning("Dropped asset is no longer in the project.");
         };
-        if let WorldAssetTarget::Hierarchy { parent } = target {
-            if asset.kind == "acacia.asset.script" {
-                let Some(parent) = parent.filter(|parent| !parent.is_empty()) else {
-                    return self.world_drop_warning("Drop a script onto a node to attach it.");
-                };
-                let stem = std::path::Path::new(&asset.path)
-                    .file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .unwrap_or_default();
-                let Some(behavior) = snapshot
-                    .script_behaviors
-                    .iter()
-                    .find(|behavior| behavior.simple_name == stem)
-                else {
-                    return self.world_drop_warning(
-                        "Script is not compiled yet; run Build Scripts to attach it.",
-                    );
-                };
-                return self.attach_script_to_node(parent, &behavior.full_name);
-            }
+        if let WorldAssetTarget::Hierarchy { parent } = target
+            && asset.kind == "acacia.asset.script"
+        {
+            let Some(parent) = parent.filter(|parent| !parent.is_empty()) else {
+                return self.world_drop_warning("Drop a script onto a node to attach it.");
+            };
+            let stem = std::path::Path::new(&asset.path)
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .unwrap_or_default();
+            let Some(behavior) = snapshot
+                .script_behaviors
+                .iter()
+                .find(|behavior| behavior.simple_name == stem)
+            else {
+                return self.world_drop_warning(
+                    "Script is not compiled yet; run Build Scripts to attach it.",
+                );
+            };
+            return self.attach_script_to_node(parent, &behavior.full_name);
         }
         match classify_world_asset_drop(&snapshot.assets, asset_id) {
             WorldAssetDrop::InstantiateNode(path) => {

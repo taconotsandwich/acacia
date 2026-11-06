@@ -156,13 +156,13 @@ impl World {
         // Seed the stack with the primary's direct requirements.
         if let Some(info) = self.component_registry.get(primary_type_id) {
             for req in &info.required_components {
-                if let Some(default_fn) = req.default_fn.as_ref() {
-                    if !visited.contains(&req.type_id) {
-                        queue.push_back(ResolvedRequirement {
-                            type_id: req.type_id,
-                            default_fn: Arc::clone(default_fn),
-                        });
-                    }
+                if let Some(default_fn) = req.default_fn.as_ref()
+                    && !visited.contains(&req.type_id)
+                {
+                    queue.push_back(ResolvedRequirement {
+                        type_id: req.type_id,
+                        default_fn: Arc::clone(default_fn),
+                    });
                 }
             }
         }
@@ -176,13 +176,13 @@ impl World {
             // Recursively add this type's requirements.
             if let Some(info) = self.component_registry.get(resolved.type_id) {
                 for req in &info.required_components {
-                    if let Some(default_fn) = req.default_fn.as_ref() {
-                        if !visited.contains(&req.type_id) {
-                            queue.push_back(ResolvedRequirement {
-                                type_id: req.type_id,
-                                default_fn: Arc::clone(default_fn),
-                            });
-                        }
+                    if let Some(default_fn) = req.default_fn.as_ref()
+                        && !visited.contains(&req.type_id)
+                    {
+                        queue.push_back(ResolvedRequirement {
+                            type_id: req.type_id,
+                            default_fn: Arc::clone(default_fn),
+                        });
                     }
                 }
             }

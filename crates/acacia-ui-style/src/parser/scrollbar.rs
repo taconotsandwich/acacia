@@ -72,23 +72,23 @@ fn entry<'i>(input: &mut Parser<'i>) -> Result<(Part, ScrollbarMotion), ()> {
                 duration = Some(seconds);
                 continue;
             }
-        } else if delay.is_none() {
-            if let Ok(seconds) = input.try_parse(crate::dimension::time) {
-                delay = Some(seconds);
-                continue;
-            }
+        } else if delay.is_none()
+            && let Ok(seconds) = input.try_parse(crate::dimension::time)
+        {
+            delay = Some(seconds);
+            continue;
         }
-        if timing.is_none() {
-            if let Ok(function) = input.try_parse(parse_timing_function) {
-                timing = Some(function);
-                continue;
-            }
+        if timing.is_none()
+            && let Ok(function) = input.try_parse(parse_timing_function)
+        {
+            timing = Some(function);
+            continue;
         }
-        if named.is_none() {
-            if let Ok(parsed) = input.try_parse(part) {
-                named = Some(parsed);
-                continue;
-            }
+        if named.is_none()
+            && let Ok(parsed) = input.try_parse(part)
+        {
+            named = Some(parsed);
+            continue;
         }
         break;
     }

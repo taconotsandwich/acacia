@@ -93,10 +93,10 @@ impl LogFollow {
         if let Some(geometry) = self.geometry {
             self.transition(Event::Rows, rows, geometry);
         }
-        if let (Some(offset), Some(logs)) = (self.pending.take(), elements.get("logs")) {
-            if offset != self.offset[1] {
-                commands.set_scroll_offset(logs, [self.offset[0], offset]);
-            }
+        if let (Some(offset), Some(logs)) = (self.pending.take(), elements.get("logs"))
+            && offset != self.offset[1]
+        {
+            commands.set_scroll_offset(logs, [self.offset[0], offset]);
         }
     }
 }

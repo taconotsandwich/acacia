@@ -195,17 +195,16 @@ impl EditorServices {
                 });
                 if !permitted {
                     dock.toggle_panel(&id);
-                } else if id != declaration_id {
-                    if let Some(template) = panels
+                } else if id != declaration_id
+                    && let Some(template) = panels
                         .iter()
                         .find(|panel| panel.id == declaration_id)
                         .cloned()
-                    {
-                        panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
-                            id,
-                            ..template
-                        });
-                    }
+                {
+                    panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                        id,
+                        ..template
+                    });
                 }
             }
             dock.set_managed_panels(panels);
@@ -246,10 +245,10 @@ impl EditorServices {
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
             provider => {
-                if let Some(editor) = self.rust_editor(provider) {
-                    if editor.call("hasCommand", id.into())?.as_bool() == Some(true) {
-                        return Ok(());
-                    }
+                if let Some(editor) = self.rust_editor(provider)
+                    && editor.call("hasCommand", id.into())?.as_bool() == Some(true)
+                {
+                    return Ok(());
                 }
                 Err(format!(
                     "Editor command '{id}' has Rust metadata but no executable Rust command handler."

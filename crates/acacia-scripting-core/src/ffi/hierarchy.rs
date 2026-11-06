@@ -13,10 +13,10 @@ fn get_parent_from_world(world: &acacia_ecs::World, entity: FfiEntity) -> FfiEnt
     if !world.is_alive(e) {
         return FfiEntity(0);
     }
-    if is_deferred() {
-        if let Some(parent) = crate::script_commands::overlay_get_parent(e) {
-            return parent.map_or(FfiEntity(0), entity_to_ffi);
-        }
+    if is_deferred()
+        && let Some(parent) = crate::script_commands::overlay_get_parent(e)
+    {
+        return parent.map_or(FfiEntity(0), entity_to_ffi);
     }
     match world.get_component::<acacia_ecs::hierarchy::Parent>(e) {
         Some(p) => entity_to_ffi(p.0),

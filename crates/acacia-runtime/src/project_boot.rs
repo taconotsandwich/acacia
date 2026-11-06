@@ -208,16 +208,16 @@ pub(crate) fn boot_project(
         StartupFailure::record(app, format!("failed to load startup world: {err}"));
         return;
     }
-    if let Some(prepare) = before_script_attach {
-        if let Err(error) = prepare(app, &info) {
-            StartupFailure::record(app, format!("failed to prepare application: {error}"));
-            #[cfg(any(
-                feature = "project-tests",
-                feature = "scripting",
-                feature = "scripting-rs"
-            ))]
-            return;
-        }
+    if let Some(prepare) = before_script_attach
+        && let Err(error) = prepare(app, &info)
+    {
+        StartupFailure::record(app, format!("failed to prepare application: {error}"));
+        #[cfg(any(
+            feature = "project-tests",
+            feature = "scripting",
+            feature = "scripting-rs"
+        ))]
+        return;
     }
     #[cfg(feature = "project-tests")]
     if options.is_some_and(|options| options.mode == TestAppMode::Discover) {

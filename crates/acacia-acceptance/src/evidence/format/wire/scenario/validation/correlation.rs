@@ -197,13 +197,13 @@ pub(super) fn validate_fixture_failures(
     failures: &[WireScenarioFailure],
 ) -> Result<(), String> {
     for failure in failures {
-        if let WireScenarioFailure::FixtureBinding { expected, .. } = failure {
-            if fixture != Some(expected) {
-                return Err(
-                    "fixture-binding failure expects a missing or different scenario fixture"
-                        .to_owned(),
-                );
-            }
+        if let WireScenarioFailure::FixtureBinding { expected, .. } = failure
+            && fixture != Some(expected)
+        {
+            return Err(
+                "fixture-binding failure expects a missing or different scenario fixture"
+                    .to_owned(),
+            );
         }
     }
     Ok(())

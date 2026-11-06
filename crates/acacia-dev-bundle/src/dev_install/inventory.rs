@@ -76,10 +76,10 @@ pub(super) fn bundle_inventory(
             },
         );
     }
-    if let Some(active) = active {
-        if !installed.contains_key(&active) {
-            return Err(format!("active bundle '{}' is not installed", active));
-        }
+    if let Some(active) = active
+        && !installed.contains_key(&active)
+    {
+        return Err(format!("active bundle '{}' is not installed", active));
     }
     Ok(installed.into_values().collect())
 }

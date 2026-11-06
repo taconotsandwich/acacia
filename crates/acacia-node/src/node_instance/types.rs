@@ -86,15 +86,15 @@ fn validate_owner_sections(table: &acacia_binary::Table, path: &str) -> Result<(
                     "a field table",
                 ));
             };
-            if section_name == "components" && owner.parse::<Uuid>().is_ok() {
-                if let Some(fields) = owner_table.get(COMPONENT_FIELDS_FIELD) {
-                    if !fields.is_table() {
-                        return Err(invalid_override_shape(
-                            format!("{section_path}.{owner}.{COMPONENT_FIELDS_FIELD}"),
-                            "a canonical component field table",
-                        ));
-                    }
-                }
+            if section_name == "components"
+                && owner.parse::<Uuid>().is_ok()
+                && let Some(fields) = owner_table.get(COMPONENT_FIELDS_FIELD)
+                && !fields.is_table()
+            {
+                return Err(invalid_override_shape(
+                    format!("{section_path}.{owner}.{COMPONENT_FIELDS_FIELD}"),
+                    "a canonical component field table",
+                ));
             }
         }
     }
@@ -138,13 +138,12 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             #[cfg(feature = "dimension-2d")]
             if let Some(transform) =
                 table_section(node, "transform_2d", &format!("{node_path}transform_2d"))?
+                && transform.contains_key(crate::COMPONENT_METADATA_TABLE)
             {
-                if transform.contains_key(crate::COMPONENT_METADATA_TABLE) {
-                    return Err(invalid_override_shape(
-                        format!("{node_path}transform_2d.__acacia"),
-                        "transform data without enablement metadata",
-                    ));
-                }
+                return Err(invalid_override_shape(
+                    format!("{node_path}transform_2d.__acacia"),
+                    "transform data without enablement metadata",
+                ));
             }
             #[cfg(not(feature = "dimension-2d"))]
             if node.contains_key("transform_2d") {
@@ -156,13 +155,12 @@ fn validate_override_shape(table: &acacia_binary::Table) -> Result<(), NodeError
             #[cfg(feature = "dimension-3d")]
             if let Some(transform) =
                 table_section(node, "transform_3d", &format!("{node_path}transform_3d"))?
+                && transform.contains_key(crate::COMPONENT_METADATA_TABLE)
             {
-                if transform.contains_key(crate::COMPONENT_METADATA_TABLE) {
-                    return Err(invalid_override_shape(
-                        format!("{node_path}transform_3d.__acacia"),
-                        "transform data without enablement metadata",
-                    ));
-                }
+                return Err(invalid_override_shape(
+                    format!("{node_path}transform_3d.__acacia"),
+                    "transform data without enablement metadata",
+                ));
             }
             #[cfg(not(feature = "dimension-3d"))]
             if node.contains_key("transform_3d") {

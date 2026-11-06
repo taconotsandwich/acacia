@@ -485,10 +485,10 @@ impl BackendRegistry {
         source: Arc<dyn VideoSource>,
         options: DecodeOptions,
     ) -> Result<(Box<dyn VideoDecoder>, Selection), SelectionError> {
-        if let Some(forced) = self.policy.forced() {
-            if !self.backends.iter().any(|backend| backend.id() == forced) {
-                return Err(SelectionError::UnknownForcedBackend(forced));
-            }
+        if let Some(forced) = self.policy.forced()
+            && !self.backends.iter().any(|backend| backend.id() == forced)
+        {
+            return Err(SelectionError::UnknownForcedBackend(forced));
         }
         let mut declined = Vec::new();
         for backend in &self.backends {

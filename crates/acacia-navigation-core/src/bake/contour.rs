@@ -510,10 +510,11 @@ fn perpendicular_distance(p: ContourVertex, a: ContourVertex, b: ContourVertex) 
 fn dedupe_consecutive(verts: &[ContourVertex]) -> Vec<ContourVertex> {
     let mut out: Vec<ContourVertex> = Vec::with_capacity(verts.len());
     for v in verts {
-        if let Some(last) = out.last() {
-            if last[0] == v[0] && last[2] == v[2] {
-                continue;
-            }
+        if let Some(last) = out.last()
+            && last[0] == v[0]
+            && last[2] == v[2]
+        {
+            continue;
         }
         out.push(*v);
     }

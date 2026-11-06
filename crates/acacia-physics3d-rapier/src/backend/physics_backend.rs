@@ -10,10 +10,10 @@ impl PhysicsBackend3D for RapierBackend3D {
         config: &PhysicsConfig3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
-            if let Some(handle) = self.lookup_collider(entity) {
-                if let Some(collider) = self.collider_set.get_mut(handle) {
-                    collider.set_collision_groups(collider_interaction_groups(props));
-                }
+            if let Some(handle) = self.lookup_collider(entity)
+                && let Some(collider) = self.collider_set.get_mut(handle)
+            {
+                collider.set_collision_groups(collider_interaction_groups(props));
             }
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
                 let iso = isometry_to_rapier(global.position, global.rotation);
@@ -315,22 +315,22 @@ impl PhysicsBackend3D for RapierBackend3D {
     }
 
     fn move_position(&mut self, entity: Entity, target: Vec3) {
-        if let Some(body) = self.get_body_mut(entity) {
-            if body.is_kinematic() {
-                let mut pos = *body.next_position();
-                pos.translation = vec3_to_rapier(target);
-                body.set_next_kinematic_position(pos);
-            }
+        if let Some(body) = self.get_body_mut(entity)
+            && body.is_kinematic()
+        {
+            let mut pos = *body.next_position();
+            pos.translation = vec3_to_rapier(target);
+            body.set_next_kinematic_position(pos);
         }
     }
 
     fn move_rotation(&mut self, entity: Entity, target: Quat) {
-        if let Some(body) = self.get_body_mut(entity) {
-            if body.is_kinematic() {
-                let mut pos = *body.next_position();
-                pos.rotation = quat_to_rapier(target);
-                body.set_next_kinematic_position(pos);
-            }
+        if let Some(body) = self.get_body_mut(entity)
+            && body.is_kinematic()
+        {
+            let mut pos = *body.next_position();
+            pos.rotation = quat_to_rapier(target);
+            body.set_next_kinematic_position(pos);
         }
     }
 

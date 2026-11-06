@@ -179,10 +179,10 @@ fn collect_asset_ids_from_table(table: &acacia_binary::Table, dependencies: &mut
 fn collect_asset_ids_from_value(value: &acacia_binary::Value, dependencies: &mut Vec<AssetId>) {
     match value {
         acacia_binary::Value::String(value) => {
-            if let Ok(asset_id) = value.parse::<AssetId>() {
-                if asset_id != AssetId::NIL {
-                    dependencies.push(asset_id);
-                }
+            if let Ok(asset_id) = value.parse::<AssetId>()
+                && asset_id != AssetId::NIL
+            {
+                dependencies.push(asset_id);
             }
         }
         acacia_binary::Value::Array(values) => {

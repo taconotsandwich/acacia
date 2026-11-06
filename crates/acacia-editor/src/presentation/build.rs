@@ -51,10 +51,10 @@ impl BuildPanel {
             }
         };
         let selected = resolve_target(&targets, view.target.as_deref());
-        if let Err(message) = &selected {
-            if error.is_empty() {
-                error = message.clone();
-            }
+        if let Err(message) = &selected
+            && error.is_empty()
+        {
+            error = message.clone();
         }
         let selected = selected.ok();
         Self {

@@ -66,10 +66,10 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
                 fields = Some(members);
             }
             _ => {
-                if let Some((key, value)) = named_argument(&arg) {
-                    if key == "id" {
-                        id = Some(crate::editor::string_value("id", value)?);
-                    }
+                if let Some((key, value)) = named_argument(&arg)
+                    && key == "id"
+                {
+                    id = Some(crate::editor::string_value("id", value)?);
                 }
                 metadata.push(arg);
             }

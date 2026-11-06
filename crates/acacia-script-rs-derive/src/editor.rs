@@ -206,11 +206,12 @@ pub fn draw_gizmo(attr: TokenStream, item: TokenStream) -> TokenStream {
         let (mut selected, mut not_selected) = (false, false);
         let mut component_id = None;
         for arg in args {
-            if let Some((name, value)) = named_argument(&arg) {
-                if name == "component_id" && component_id.is_none() {
-                    component_id = Some(string_value("component_id", value)?);
-                    continue;
-                }
+            if let Some((name, value)) = named_argument(&arg)
+                && name == "component_id"
+                && component_id.is_none()
+            {
+                component_id = Some(string_value("component_id", value)?);
+                continue;
             }
             let state = match &arg {
                 Expr::Path(path) if path.path.is_ident("selected") => &mut selected,

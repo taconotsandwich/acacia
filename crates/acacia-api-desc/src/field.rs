@@ -172,15 +172,14 @@ impl ReferenceContract {
                     implementer.full_name, implementer.type_id, expected_type_id
                 ));
             }
-            if let Some(previous) = previous {
-                if dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
+            if let Some(previous) = previous
+                && dotnet_ordinal_compare(&previous.full_name, &implementer.full_name)
                     != Ordering::Less
-                {
-                    return Err(format!(
-                        "implementers must be strictly ordered by full_name; '{}' follows '{}'",
-                        implementer.full_name, previous.full_name
-                    ));
-                }
+            {
+                return Err(format!(
+                    "implementers must be strictly ordered by full_name; '{}' follows '{}'",
+                    implementer.full_name, previous.full_name
+                ));
             }
             previous = Some(implementer);
         }

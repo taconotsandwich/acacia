@@ -29,17 +29,16 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
             .get_component::<MeshRenderer3D>(e)
             .map(|renderer| renderer.clone())
             .map(FfiMeshRenderer::from);
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(pending) =
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(pending) =
                 acacia_scripting_core::script_commands::overlay_get_mesh_renderer(e)
-            {
-                if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
-                    unsafe { *out = renderer };
-                    return StatusCode::Ok;
-                }
-                set_last_error("entity has no MeshRenderer");
-                return StatusCode::ComponentNotFound;
+        {
+            if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
+                unsafe { *out = renderer };
+                return StatusCode::Ok;
             }
+            set_last_error("entity has no MeshRenderer");
+            return StatusCode::ComponentNotFound;
         }
         match live {
             Some(mr) => {

@@ -114,14 +114,13 @@ impl EditorSession {
             );
         }
         let result = self.save_world();
-        if result.status == EditorCommandStatus::Failed {
-            if let Some(path) = previous_path {
-                if let Err(err) = self.workspace.state.set_world_document_path(path) {
-                    self.workspace
-                        .state
-                        .report_error(format!("Save As rollback failed: {err}"), "project");
-                }
-            }
+        if result.status == EditorCommandStatus::Failed
+            && let Some(path) = previous_path
+            && let Err(err) = self.workspace.state.set_world_document_path(path)
+        {
+            self.workspace
+                .state
+                .report_error(format!("Save As rollback failed: {err}"), "project");
         }
         result
     }

@@ -16,18 +16,17 @@ pub(super) fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRol
     {
         return Some(UiSemanticRole::ColumnHeader);
     }
-    if let Some((view, _)) = state.projected_item(node) {
-        if state
+    if let Some((view, _)) = state.projected_item(node)
+        && state
             .tables
             .iter()
             .any(|table| table.view == state.collection_views[view].element)
-        {
-            return match tag {
-                "table-row" => Some(UiSemanticRole::Row),
-                "table-cell" => Some(UiSemanticRole::Cell),
-                _ => None,
-            };
-        }
+    {
+        return match tag {
+            "table-row" => Some(UiSemanticRole::Row),
+            "table-cell" => Some(UiSemanticRole::Cell),
+            _ => None,
+        };
     }
     None
 }

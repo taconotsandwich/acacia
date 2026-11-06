@@ -137,10 +137,9 @@ impl WireObservationContract {
         if let WireObservationExpectation::MatchesObservation {
             reference_observation_id,
         } = &self.expectation
+            && reference_observation_id == &self.observation_id
         {
-            if reference_observation_id == &self.observation_id {
-                return Err("observation contract is self-referential".to_owned());
-            }
+            return Err("observation contract is self-referential".to_owned());
         }
         if let Some(authority) = &self.authority {
             authority.validate()?;

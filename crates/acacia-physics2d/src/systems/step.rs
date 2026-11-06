@@ -27,10 +27,10 @@ pub fn physics_step_2d(
         .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
     for entry in forces.drain_entries() {
         let entity = entry.entity();
-        if let Some(wid) = routing.body_world.get(&entity) {
-            if let Some(w) = worlds.get_mut(*wid) {
-                w.apply_force_entry(&entry);
-            }
+        if let Some(wid) = routing.body_world.get(&entity)
+            && let Some(w) = worlds.get_mut(*wid)
+        {
+            w.apply_force_entry(&entry);
         }
     }
     worlds.step_all(config.fixed_update_delta(fixed_timestep.as_deref()));

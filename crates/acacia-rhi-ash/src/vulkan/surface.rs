@@ -334,12 +334,11 @@ impl VulkanDevice {
         match unsafe { loader.queue_present(self.owner.queue(), &present_info) } {
             Ok(_suboptimal) => Ok(()),
             Err(error) => {
-                if error == vk::Result::ERROR_OUT_OF_DATE_KHR {
-                    if let Ok(surface) = lock(&self.surfaces).get_mut(frame.surface) {
-                        if let Some(configured) = surface.configuration.as_mut() {
-                            configured.needs_reconfigure = true;
-                        }
-                    }
+                if error == vk::Result::ERROR_OUT_OF_DATE_KHR
+                    && let Ok(surface) = lock(&self.surfaces).get_mut(frame.surface)
+                    && let Some(configured) = surface.configuration.as_mut()
+                {
+                    configured.needs_reconfigure = true;
                 }
                 Err(surface_error(
                     "failed to present a Vulkan surface frame",

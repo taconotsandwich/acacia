@@ -352,16 +352,16 @@ impl AcaciaApp {
             for event in &drained {
                 frames.ingest(event);
             }
-            if self.input_enabled {
-                if let Some(frame) = frames.get(PRIMARY_WINDOW_ID) {
-                    let mut queue = self.input_queue.lock().expect("input queue lock poisoned");
-                    crate::window_input::adapt_gameplay_input(frame, |event| {
-                        queue.push_control(event);
-                    });
-                    crate::window_input::adapt_gameplay_text(frame, gameplay_text, |event| {
-                        queue.push_text(event);
-                    });
-                }
+            if self.input_enabled
+                && let Some(frame) = frames.get(PRIMARY_WINDOW_ID)
+            {
+                let mut queue = self.input_queue.lock().expect("input queue lock poisoned");
+                crate::window_input::adapt_gameplay_input(frame, |event| {
+                    queue.push_control(event);
+                });
+                crate::window_input::adapt_gameplay_text(frame, gameplay_text, |event| {
+                    queue.push_text(event);
+                });
             }
         }
 
@@ -426,10 +426,10 @@ impl AcaciaApp {
         descriptor: &WindowDescriptor,
     ) {
         self.ensure_window_resources();
-        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
-            if !windows.contains(id) {
-                windows.insert(WindowState::from_descriptor_for(id, descriptor));
-            }
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>()
+            && !windows.contains(id)
+        {
+            windows.insert(WindowState::from_descriptor_for(id, descriptor));
         }
         if id == PRIMARY_WINDOW_ID && self.app.world.get_resource::<WindowState>().is_none() {
             self.app

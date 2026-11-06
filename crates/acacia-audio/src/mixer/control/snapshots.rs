@@ -77,10 +77,9 @@ impl AudioMixer {
         for &(bus, slot, index) in self.snapshots.applied_effects.keys() {
             if let std::collections::btree_map::Entry::Vacant(entry) =
                 effective.entry((bus, slot, index))
+                && let Ok(base) = self.snapshot_base_param(BusId(bus), slot, index)
             {
-                if let Ok(base) = self.snapshot_base_param(BusId(bus), slot, index) {
-                    entry.insert(base);
-                }
+                entry.insert(base);
             }
         }
         for (&(bus, slot, index), &value) in &effective {

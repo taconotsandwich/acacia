@@ -504,17 +504,17 @@ impl BehaviorVm {
                 self.graph_revision = self.graph_revision.wrapping_add(1).max(1);
                 self.arena = RuntimeArena::new(&self.graph);
                 self.status = LayerStatus::Running;
-                if let Some(state) = preserve_state {
-                    if let Some(state_id) = self.root_state_id(&state) {
-                        let root = self.arena.root();
-                        let request = self.arena.begin_force(root, state_id)?;
-                        self.operation = Some(Operation {
-                            current: root,
-                            continuations: Vec::new(),
-                            top: TopOperation::SwapForce,
-                        });
-                        return Ok(TopCompletion::Continue(request));
-                    }
+                if let Some(state) = preserve_state
+                    && let Some(state_id) = self.root_state_id(&state)
+                {
+                    let root = self.arena.root();
+                    let request = self.arena.begin_force(root, state_id)?;
+                    self.operation = Some(Operation {
+                        current: root,
+                        continuations: Vec::new(),
+                        top: TopOperation::SwapForce,
+                    });
+                    return Ok(TopCompletion::Continue(request));
                 }
                 Ok(TopCompletion::Yield(VmYield::Complete(self.status)))
             }

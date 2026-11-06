@@ -68,14 +68,14 @@ impl InputResource {
                         && self.users.eligible(event.user, *device)
                 })
                 .collect::<Vec<_>>();
-            if !devices.is_empty() {
-                if let Some(state) = self.users.get_mut(event.user) {
-                    let value = self.action_maps.normalize_action_value(event.value);
-                    state.provider_actions.insert(
-                        event.action,
-                        crate::users::ProvidedAction { value, devices },
-                    );
-                }
+            if !devices.is_empty()
+                && let Some(state) = self.users.get_mut(event.user)
+            {
+                let value = self.action_maps.normalize_action_value(event.value);
+                state.provider_actions.insert(
+                    event.action,
+                    crate::users::ProvidedAction { value, devices },
+                );
             }
         }
         let handles = self.users().collect::<Vec<_>>();

@@ -25,13 +25,13 @@ impl Viewport {
         let mut panning_wheel = false;
         if let Some((View::Game, window, _)) = self.hovered {
             let window = WindowId(window);
-            if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost()) {
-                if frame.modifiers().shift {
-                    let delta = crate::wheel::travel(frame, windows, window);
-                    if delta != [0.0; 2] {
-                        self.game.pan_wheel(session, delta);
-                        panning_wheel = true;
-                    }
+            if let Some(frame) = frames.get(window).filter(|frame| !frame.focus_lost())
+                && frame.modifiers().shift
+            {
+                let delta = crate::wheel::travel(frame, windows, window);
+                if delta != [0.0; 2] {
+                    self.game.pan_wheel(session, delta);
+                    panning_wheel = true;
                 }
             }
         }

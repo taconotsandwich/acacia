@@ -28,10 +28,10 @@ fn visit_aabb<'a, T: Clone>(
         if !slot.alive {
             continue;
         }
-        if slot.aabb.intersects(&query) {
-            if let Some(v) = slot.value.as_ref() {
-                out.push(v);
-            }
+        if slot.aabb.intersects(&query)
+            && let Some(v) = slot.value.as_ref()
+        {
+            out.push(v);
         }
     }
     if let Some(children) = octant.children {
@@ -70,10 +70,10 @@ fn visit_sphere<'a, T: Clone>(
         if !slot.alive {
             continue;
         }
-        if slot.aabb.intersects_sphere(center, radius) {
-            if let Some(v) = slot.value.as_ref() {
-                out.push(v);
-            }
+        if slot.aabb.intersects_sphere(center, radius)
+            && let Some(v) = slot.value.as_ref()
+        {
+            out.push(v);
         }
     }
     if let Some(children) = octant.children {
@@ -107,10 +107,10 @@ fn visit_frustum<'a, T: Clone>(
         if !slot.alive {
             continue;
         }
-        if frustum.intersects_aabb(&slot.aabb) {
-            if let Some(v) = slot.value.as_ref() {
-                out.push(v);
-            }
+        if frustum.intersects_aabb(&slot.aabb)
+            && let Some(v) = slot.value.as_ref()
+        {
+            out.push(v);
         }
     }
     if let Some(children) = octant.children {

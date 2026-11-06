@@ -46,10 +46,10 @@ pub extern "C" fn acacia_tween_set_on_complete(
         // old slot back to the free list before overwriting.
         let prev = tween.completion;
         tween.completion = slot;
-        if prev != u32::MAX {
-            if let Some(table) = world.get_resource_mut::<CompletionTable>() {
-                let _ = table.take(prev);
-            }
+        if prev != u32::MAX
+            && let Some(table) = world.get_resource_mut::<CompletionTable>()
+        {
+            let _ = table.take(prev);
         }
         StatusCode::Ok
     });

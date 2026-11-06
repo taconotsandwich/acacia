@@ -63,14 +63,14 @@ impl AcaciaApp {
         // frame-target sizing can keep reading it.
         #[cfg(target_arch = "wasm32")]
         if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID).cloned() {
-            if self.input_enabled {
-                if let Some(canvas) = self.canvas.clone() {
-                    self.web_input_bridge = Some(WebInputBridge::install(
-                        &canvas,
-                        self.input_queue.clone(),
-                        window.clone(),
-                    ));
-                }
+            if self.input_enabled
+                && let Some(canvas) = self.canvas.clone()
+            {
+                self.web_input_bridge = Some(WebInputBridge::install(
+                    &canvas,
+                    self.input_queue.clone(),
+                    window.clone(),
+                ));
             }
             self.web_frame_pump = Some(WebFramePump::start(
                 window.clone(),
@@ -189,10 +189,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.minimized = false;
                     ws.resized = true;
                 });
-                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-                    if let Some(surface) = self.surfaces.get_mut(&id) {
-                        surface.resize(&gpu, size.width, size.height);
-                    }
+                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
+                    && let Some(surface) = self.surfaces.get_mut(&id)
+                {
+                    surface.resize(&gpu, size.width, size.height);
                 }
                 self.push_window_event(
                     id,
@@ -245,11 +245,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     ws.minimized = false;
                     ws.resized = true;
                 });
-                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-                    if let Some(surface) = self.surfaces.get_mut(&id) {
-                        surface.resize(&gpu, size.width.max(1), size.height.max(1));
-                        self.surface_work.entry(id).or_default().reconfigured();
-                    }
+                if let Some(gpu) = self.app.world.get_resource::<GpuDevice>()
+                    && let Some(surface) = self.surfaces.get_mut(&id)
+                {
+                    surface.resize(&gpu, size.width.max(1), size.height.max(1));
+                    self.surface_work.entry(id).or_default().reconfigured();
                 }
                 self.push_window_event(
                     id,
@@ -323,10 +323,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 // chords must not reach text fields.
                 if event.state == ElementState::Pressed
                     && !is_command_chord(modifiers, ALTGR_REPORTS_CTRL_ALT)
+                    && let Some(text) = event.text.as_deref()
                 {
-                    if let Some(text) = event.text.as_deref() {
-                        self.push_committed_text(id, text);
-                    }
+                    self.push_committed_text(id, text);
                 }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
                     let name = keycode_to_control_name(key_code);
@@ -523,10 +522,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             AcaciaEvent::SurfaceReady(id) => {
                 if let Some(work) = self.surface_work.get_mut(&id) {
                     work.waiting = false;
-                    if work.runnable() {
-                        if let Some(window) = self.windows.get(&id) {
-                            window.request_redraw();
-                        }
+                    if work.runnable()
+                        && let Some(window) = self.windows.get(&id)
+                    {
+                        window.request_redraw();
                     }
                 }
             }
@@ -562,10 +561,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             for (id, work) in &self.surface_work {
-                if work.runnable() {
-                    if let Some(window) = self.windows.get(id) {
-                        window.request_redraw();
-                    }
+                if work.runnable()
+                    && let Some(window) = self.windows.get(id)
+                {
+                    window.request_redraw();
                 }
             }
             let demand = self.app.world.resource::<FrameDemand>();

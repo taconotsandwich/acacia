@@ -195,10 +195,10 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
         return;
     };
 
-    if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
-        if existing.matches(target_format, &view_bgl) {
-            return;
-        }
+    if let Some(existing) = world.get_resource::<TilemapRenderResources>()
+        && existing.matches(target_format, &view_bgl)
+    {
+        return;
     }
 
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
@@ -225,34 +225,33 @@ fn tilemap_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
 ) -> acacia_gpu::api::TextureFormat {
-    if let Some(pipeline) = world.get_resource::<RenderPipeline>() {
-        if let Some(feature) = pipeline
+    if let Some(pipeline) = world.get_resource::<RenderPipeline>()
+        && let Some(feature) = pipeline
             .feature_info()
             .into_iter()
             .find(|feature| feature.id == SPRITES_FEATURE_ID)
+    {
+        if feature
+            .produces
+            .iter()
+            .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "ldr"))
         {
-            if feature
-                .produces
-                .iter()
-                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "ldr"))
-            {
-                return settings.ldr_format;
-            }
-            if feature
-                .produces
-                .iter()
-                .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "hdr"))
-            {
-                return settings.hdr_format;
-            }
-            if feature.produces.iter().any(
-                |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
-            ) {
-                return world
-                    .get_resource::<FrameTarget>()
-                    .map(|ft| ft.format)
-                    .unwrap_or(settings.hdr_format);
-            }
+            return settings.ldr_format;
+        }
+        if feature
+            .produces
+            .iter()
+            .any(|slot| matches!(slot, PipelineSlot::Color(name) if name == "hdr"))
+        {
+            return settings.hdr_format;
+        }
+        if feature.produces.iter().any(
+            |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
+        ) {
+            return world
+                .get_resource::<FrameTarget>()
+                .map(|ft| ft.format)
+                .unwrap_or(settings.hdr_format);
         }
     }
 

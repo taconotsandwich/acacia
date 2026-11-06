@@ -41,10 +41,10 @@ pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulat
             continue;
         }
 
-        if agent.avoidance_enabled {
-            if let Some(velocity) = rvo.get_velocity(entity) {
-                agent.velocity = velocity;
-            }
+        if agent.avoidance_enabled
+            && let Some(velocity) = rvo.get_velocity(entity)
+        {
+            agent.velocity = velocity;
         }
 
         transform.position += agent.velocity * dt;

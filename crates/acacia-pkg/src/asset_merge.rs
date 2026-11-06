@@ -78,10 +78,10 @@ pub fn validate_cross_boundary_refs(
         if reference.is_empty() {
             continue;
         }
-        if let Ok(key) = AssetKey::parse(reference) {
-            if matches!(key.scheme(), "pkg" | "builtin") {
-                continue;
-            }
+        if let Ok(key) = AssetKey::parse(reference)
+            && matches!(key.scheme(), "pkg" | "builtin")
+        {
+            continue;
         }
         violations.push(CrossBoundaryViolation {
             node_name: node_name.clone(),

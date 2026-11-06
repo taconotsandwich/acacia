@@ -53,10 +53,10 @@ impl NetworkSession {
         }
         // Cross-namespace conflict: another registration (typed or raw)
         // already pinned this wire id to a different channel.
-        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
-            if *existing != kind {
-                return Err(NetError::Conflict);
-            }
+        if let Some(existing) = st.by_wire_channel.get(&wire_id)
+            && *existing != kind
+        {
+            return Err(NetError::Conflict);
         }
         match st.by_rust_type.get_mut(&rust_id) {
             Some(existing) => {
@@ -96,10 +96,10 @@ impl NetworkSession {
         kind: ChannelKind,
     ) -> Result<(), NetError> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(existing) = st.by_wire_channel.get(&wire_id) {
-            if *existing != kind {
-                return Err(NetError::Conflict);
-            }
+        if let Some(existing) = st.by_wire_channel.get(&wire_id)
+            && *existing != kind
+        {
+            return Err(NetError::Conflict);
         }
         st.by_wire_channel.insert(wire_id, kind);
         Ok(())

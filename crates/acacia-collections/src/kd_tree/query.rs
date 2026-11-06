@@ -223,11 +223,11 @@ impl BoundedMaxHeap {
         if self.data.len() < self.cap {
             self.data.push((idx, dist_sq));
             self.sift_up(self.data.len() - 1);
-        } else if let Some((_, top)) = self.data.first() {
-            if dist_sq < *top {
-                self.data[0] = (idx, dist_sq);
-                self.sift_down(0);
-            }
+        } else if let Some((_, top)) = self.data.first()
+            && dist_sq < *top
+        {
+            self.data[0] = (idx, dist_sq);
+            self.sift_down(0);
         }
     }
 

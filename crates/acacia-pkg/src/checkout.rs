@@ -40,20 +40,20 @@ impl Checkout {
             return finish_staging(Err(error), staging);
         }
         let previous = staging.path().join("previous");
-        if checkout_dir.exists() {
-            if let Err(error) = std::fs::rename(&checkout_dir, &previous) {
-                return finish_staging(Err(error.into()), staging);
-            }
+        if checkout_dir.exists()
+            && let Err(error) = std::fs::rename(&checkout_dir, &previous)
+        {
+            return finish_staging(Err(error.into()), staging);
         }
         if let Err(error) = std::fs::rename(prepared, &checkout_dir) {
-            if previous.exists() {
-                if let Err(rollback) = std::fs::rename(&previous, &checkout_dir) {
-                    let recovery = staging.keep();
-                    return Err(PkgError::Io(std::io::Error::other(format!(
-                        "publish package: {error}; restore previous checkout: {rollback}; previous package retained at {}",
-                        recovery.join("previous").display(),
-                    ))));
-                }
+            if previous.exists()
+                && let Err(rollback) = std::fs::rename(&previous, &checkout_dir)
+            {
+                let recovery = staging.keep();
+                return Err(PkgError::Io(std::io::Error::other(format!(
+                    "publish package: {error}; restore previous checkout: {rollback}; previous package retained at {}",
+                    recovery.join("previous").display(),
+                ))));
             }
             return finish_staging(Err(error.into()), staging);
         }

@@ -9,10 +9,10 @@ fn get_active_from_world(world: &acacia_ecs::World, entity: FfiEntity) -> FfiBoo
     if !world.is_alive(e) {
         return FfiBool::FALSE;
     }
-    if is_deferred() {
-        if let Some(active) = crate::script_commands::overlay_get_active(e) {
-            return FfiBool::from(active);
-        }
+    if is_deferred()
+        && let Some(active) = crate::script_commands::overlay_get_active(e)
+    {
+        return FfiBool::from(active);
     }
     let disabled = world.get::<acacia_ecs::disable::Disabled>(e).is_some();
     FfiBool::from(!disabled)

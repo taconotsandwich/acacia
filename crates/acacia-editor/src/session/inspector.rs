@@ -215,11 +215,11 @@ impl EditorSession {
                 self.mutate_node_component_array(&panel.target.id, &row.component, path, op)
             }
         };
-        if let Some(edit) = live_edit.filter(|_| result.is_success()) {
-            if let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit) {
-                self.push_console_entry(ConsoleEntry::warn(error, "play"));
-                result.extend_refresh([EditorRefreshHint::Console]);
-            }
+        if let Some(edit) = live_edit.filter(|_| result.is_success())
+            && let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit)
+        {
+            self.push_console_entry(ConsoleEntry::warn(error, "play"));
+            result.extend_refresh([EditorRefreshHint::Console]);
         }
         result
     }
@@ -243,11 +243,11 @@ impl EditorSession {
                 self.set_node_script_reference_type(node, script, field, type_id)
             }
         };
-        if result.is_success() {
-            if let Err(error) = self.apply_live_node_edit(node, &LiveNodeEdit::Scripts) {
-                self.push_console_entry(ConsoleEntry::warn(error, "play"));
-                result.extend_refresh([EditorRefreshHint::Console]);
-            }
+        if result.is_success()
+            && let Err(error) = self.apply_live_node_edit(node, &LiveNodeEdit::Scripts)
+        {
+            self.push_console_entry(ConsoleEntry::warn(error, "play"));
+            result.extend_refresh([EditorRefreshHint::Console]);
         }
         result
     }

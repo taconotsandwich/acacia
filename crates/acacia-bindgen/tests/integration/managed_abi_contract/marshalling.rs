@@ -64,17 +64,16 @@ fn scan_blittable_types(source: &str, types: &mut BTreeSet<String>) {
         }
         let tokens = line.split_whitespace().collect::<Vec<_>>();
         if let Some(index) = tokens.iter().position(|token| *token == "struct") {
-            if sequential {
-                if let Some(name) = tokens.get(index + 1) {
-                    types.insert(declared_name(name));
-                }
+            if sequential && let Some(name) = tokens.get(index + 1) {
+                types.insert(declared_name(name));
             }
         } else if let Some(index) = tokens.iter().position(|token| *token == "enum") {
             let base = tokens.get(index + 3).copied().unwrap_or_default();
-            if tokens.get(index + 2).copied() == Some(":") && INTEGRAL_ENUM_BASES.contains(&base) {
-                if let Some(name) = tokens.get(index + 1) {
-                    types.insert(declared_name(name));
-                }
+            if tokens.get(index + 2).copied() == Some(":")
+                && INTEGRAL_ENUM_BASES.contains(&base)
+                && let Some(name) = tokens.get(index + 1)
+            {
+                types.insert(declared_name(name));
             }
         }
         sequential = false;

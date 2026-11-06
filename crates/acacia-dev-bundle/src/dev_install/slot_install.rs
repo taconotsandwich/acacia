@@ -85,16 +85,16 @@ pub(super) fn install_bundle_slot(
         cleanup_empty_new_slot(old.as_ref(), slot);
         return Err(error);
     }
-    if let Some(backup) = &backup {
-        if let Err(err) = fs::rename(&slot.payload_dir, backup) {
-            let error = format!(
-                "move previous bundle {} to {}: {err}",
-                slot.payload_dir.display(),
-                backup.display()
-            );
-            let _ = remove_owned_directory(&staged, &receipt);
-            return Err(error);
-        }
+    if let Some(backup) = &backup
+        && let Err(err) = fs::rename(&slot.payload_dir, backup)
+    {
+        let error = format!(
+            "move previous bundle {} to {}: {err}",
+            slot.payload_dir.display(),
+            backup.display()
+        );
+        let _ = remove_owned_directory(&staged, &receipt);
+        return Err(error);
     }
     activate_staged(
         &staged,
@@ -104,13 +104,13 @@ pub(super) fn install_bundle_slot(
         slot,
         transition.as_ref(),
     )?;
-    if let (Some(backup), Some(old)) = (backup, old.as_ref()) {
-        if let Err(err) = remove_owned_directory(&backup, old) {
-            eprintln!(
-                "warning: upgraded bundle successfully but could not remove backup {}: {err}",
-                backup.display()
-            );
-        }
+    if let (Some(backup), Some(old)) = (backup, old.as_ref())
+        && let Err(err) = remove_owned_directory(&backup, old)
+    {
+        eprintln!(
+            "warning: upgraded bundle successfully but could not remove backup {}: {err}",
+            backup.display()
+        );
     }
     Ok(slot.payload_dir.clone())
 }

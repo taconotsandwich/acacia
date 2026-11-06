@@ -187,12 +187,12 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
     #[allow(unused_mut)]
     let mut errors: Vec<String> = Vec::new();
     #[cfg(feature = "acacia-networking")]
-    if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>() {
-        if let Err(error) = net.stop_and_wait(std::time::Duration::from_secs(5)) {
-            errors.push(format!(
-                "failed to stop managed play network session: {error}"
-            ));
-        }
+    if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>()
+        && let Err(error) = net.stop_and_wait(std::time::Duration::from_secs(5))
+    {
+        errors.push(format!(
+            "failed to stop managed play network session: {error}"
+        ));
     }
     #[cfg(feature = "acacia-networking")]
     if let Err(error) =

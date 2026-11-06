@@ -162,13 +162,13 @@ impl EditorState {
                 acacia_binary::Value::Table(component_default_table(descriptor)),
             );
         }
-        if let Some((component, field, value)) = field_seed {
-            if let Some(acacia_binary::Value::Table(table)) = node.components.get_mut(component) {
-                table.insert(
-                    field.to_string(),
-                    acacia_binary::Value::String(value.to_string()),
-                );
-            }
+        if let Some((component, field, value)) = field_seed
+            && let Some(acacia_binary::Value::Table(table)) = node.components.get_mut(component)
+        {
+            table.insert(
+                field.to_string(),
+                acacia_binary::Value::String(value.to_string()),
+            );
         }
         node.refresh_inspector_fields();
 

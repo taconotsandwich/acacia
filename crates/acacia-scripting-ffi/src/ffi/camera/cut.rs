@@ -27,10 +27,10 @@ fn cut(entity: Entity) -> StatusCode {
     }
     write_world(|world| {
         let status = validate_camera(world, entity, false);
-        if status == StatusCode::Ok {
-            if let Some(store) = world.get_resource_mut::<ViewHistoryStore>() {
-                store.cut_camera(entity);
-            }
+        if status == StatusCode::Ok
+            && let Some(store) = world.get_resource_mut::<ViewHistoryStore>()
+        {
+            store.cut_camera(entity);
         }
         status
     })

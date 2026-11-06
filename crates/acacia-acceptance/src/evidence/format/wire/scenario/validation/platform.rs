@@ -61,13 +61,11 @@ pub(super) fn validate_capabilities(
             facts: WireCapabilityFacts::TargetDevice { target: actual, .. },
             ..
         } = &value.result
+            && Some(*actual) != target.platform_target
         {
-            if Some(*actual) != target.platform_target {
-                return Err(
-                    "target-device capability facts differ from the scenario subject target"
-                        .to_owned(),
-                );
-            }
+            return Err(
+                "target-device capability facts differ from the scenario subject target".to_owned(),
+            );
         }
     }
     validate_unique_by(

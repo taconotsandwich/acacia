@@ -31,15 +31,15 @@ pub(crate) fn display_source(state: &MountedUiInstance, control: u32) -> String 
 /// Keep numeric value reads in step with a valid editor draft. An unfinished
 /// sign or exponent remains an edit, and does not replace the last number.
 pub(crate) fn accept_number(state: &mut MountedUiInstance, control: u32, text: &str) {
-    if is_numeric(state.view(), control) {
-        if let Some(value) = acacia_ui_controls::parse_value(text) {
-            let (min, max) = super::control_range(state.view(), control);
-            state.set_value_at(
-                control,
-                "value",
-                &acacia_ui_controls::format_canonical(value.clamp(min, max)),
-            );
-        }
+    if is_numeric(state.view(), control)
+        && let Some(value) = acacia_ui_controls::parse_value(text)
+    {
+        let (min, max) = super::control_range(state.view(), control);
+        state.set_value_at(
+            control,
+            "value",
+            &acacia_ui_controls::format_canonical(value.clamp(min, max)),
+        );
     }
 }
 

@@ -135,21 +135,20 @@ impl TimelineView {
         clip: &str,
     ) -> TimelineSelection {
         self.project(snapshot);
-        if let Some(view) = snapshot.timeline_panel.as_ref() {
-            if view.tracks.iter().any(|row| row.id == track)
-                && (clip.is_empty()
-                    || view
-                        .clips
-                        .iter()
-                        .any(|row| row.track_id == track && row.id == clip))
-            {
-                let mut state = self.state.borrow_mut();
-                if state.track != track || state.clip != clip {
-                    state.drag = None;
-                }
-                state.track = track.into();
-                state.clip = clip.into();
+        if let Some(view) = snapshot.timeline_panel.as_ref()
+            && view.tracks.iter().any(|row| row.id == track)
+            && (clip.is_empty()
+                || view
+                    .clips
+                    .iter()
+                    .any(|row| row.track_id == track && row.id == clip))
+        {
+            let mut state = self.state.borrow_mut();
+            if state.track != track || state.clip != clip {
+                state.drag = None;
             }
+            state.track = track.into();
+            state.clip = clip.into();
         }
         self.project(snapshot)
     }
@@ -178,31 +177,30 @@ impl TimelineView {
     ) -> TimelineSelection {
         self.select(snapshot, track, clip);
         self.state.borrow_mut().drag = None;
-        if anchor.is_finite() && scale.is_finite() && scale > 0.0 {
-            if let Some(view) = snapshot
+        if anchor.is_finite()
+            && scale.is_finite()
+            && scale > 0.0
+            && let Some(view) = snapshot
                 .timeline_panel
                 .as_ref()
                 .filter(|view| editable_track(view, track))
-            {
-                if let Some(clip) = view
-                    .clips
-                    .iter()
-                    .find(|row| row.track_id == track && row.id == clip)
-                {
-                    let range = clip_range(clip);
-                    if drag_time_span(range, 0.0, 0.05, mode).is_some() {
-                        self.state.borrow_mut().drag = Some(TimelineDragState {
-                            track: track.into(),
-                            clip: clip.id.clone(),
-                            origin: range,
-                            current: range,
-                            mode,
-                            anchor,
-                            scale,
-                            active: false,
-                        });
-                    }
-                }
+            && let Some(clip) = view
+                .clips
+                .iter()
+                .find(|row| row.track_id == track && row.id == clip)
+        {
+            let range = clip_range(clip);
+            if drag_time_span(range, 0.0, 0.05, mode).is_some() {
+                self.state.borrow_mut().drag = Some(TimelineDragState {
+                    track: track.into(),
+                    clip: clip.id.clone(),
+                    origin: range,
+                    current: range,
+                    mode,
+                    anchor,
+                    scale,
+                    active: false,
+                });
             }
         }
         self.project(snapshot)
@@ -210,19 +208,18 @@ impl TimelineView {
 
     pub fn update_drag(&self, snapshot: &EditorPanelSnapshot, pointer: f32) -> TimelineSelection {
         self.project(snapshot);
-        if pointer.is_finite() {
-            if let Some(drag) = self.state.borrow_mut().drag.as_mut() {
-                let pixels = f64::from(pointer) - f64::from(drag.anchor);
-                if drag.mode != TimeSpanDrag::Move || pixels.abs() > 3.0 {
-                    drag.active = true;
-                }
-                if drag.active {
-                    if let Some(range) =
-                        drag_time_span(drag.origin, pixels / f64::from(drag.scale), 0.05, drag.mode)
-                    {
-                        drag.current = range;
-                    }
-                }
+        if pointer.is_finite()
+            && let Some(drag) = self.state.borrow_mut().drag.as_mut()
+        {
+            let pixels = f64::from(pointer) - f64::from(drag.anchor);
+            if drag.mode != TimeSpanDrag::Move || pixels.abs() > 3.0 {
+                drag.active = true;
+            }
+            if drag.active
+                && let Some(range) =
+                    drag_time_span(drag.origin, pixels / f64::from(drag.scale), 0.05, drag.mode)
+            {
+                drag.current = range;
             }
         }
         self.project(snapshot)

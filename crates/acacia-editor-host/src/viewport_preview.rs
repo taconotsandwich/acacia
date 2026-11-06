@@ -194,14 +194,13 @@ fn asset_preview_target_asset<'a>(
     snapshot: &'a EditorPanelSnapshot,
 ) -> Option<&'a AssetEntry> {
     let structure_asset_id = &selection.asset_id;
-    if !structure_asset_id.is_empty() {
-        if let Some(asset) = snapshot
+    if !structure_asset_id.is_empty()
+        && let Some(asset) = snapshot
             .assets
             .iter()
             .find(|asset| asset.id == *structure_asset_id && is_asset_preview_asset(asset))
-        {
-            return Some(asset);
-        }
+    {
+        return Some(asset);
     }
     selected_asset_preview_asset(snapshot).filter(|asset| is_asset_preview_asset(asset))
 }

@@ -211,10 +211,10 @@ impl Animator3D {
     /// Synchronize state storage and parameters with the loaded graph, carrying
     /// equivalent node state across reloads of the same graph asset.
     pub fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
-        if let Some(previous) = self.last_synced_graph.take() {
-            if !Arc::ptr_eq(&previous, graph) {
-                self.graph_instance = transfer_state(&self.graph_instance, &previous, graph);
-            }
+        if let Some(previous) = self.last_synced_graph.take()
+            && !Arc::ptr_eq(&previous, graph)
+        {
+            self.graph_instance = transfer_state(&self.graph_instance, &previous, graph);
         }
         self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);
@@ -363,42 +363,42 @@ fn remap_parameters(
     let mut remapped = AnimationParameters::new(new_layout);
 
     for (name, &new_index) in &new_layout.float_names {
-        if let Some(old_index) = old_layout.float_index(name) {
-            if let Some(value) = old_params.floats.get(old_index as usize) {
-                remapped.floats[new_index as usize] = *value;
-            }
+        if let Some(old_index) = old_layout.float_index(name)
+            && let Some(value) = old_params.floats.get(old_index as usize)
+        {
+            remapped.floats[new_index as usize] = *value;
         }
     }
 
     for (name, &new_index) in &new_layout.bool_names {
-        if let Some(old_index) = old_layout.bool_index(name) {
-            if let Some(value) = old_params.bools.get(old_index as usize) {
-                remapped.bools[new_index as usize] = *value;
-            }
+        if let Some(old_index) = old_layout.bool_index(name)
+            && let Some(value) = old_params.bools.get(old_index as usize)
+        {
+            remapped.bools[new_index as usize] = *value;
         }
     }
 
     for (name, &new_index) in &new_layout.int_names {
-        if let Some(old_index) = old_layout.int_index(name) {
-            if let Some(value) = old_params.ints.get(old_index as usize) {
-                remapped.ints[new_index as usize] = *value;
-            }
+        if let Some(old_index) = old_layout.int_index(name)
+            && let Some(value) = old_params.ints.get(old_index as usize)
+        {
+            remapped.ints[new_index as usize] = *value;
         }
     }
 
     for (name, &new_index) in &new_layout.trigger_names {
-        if let Some(old_index) = old_layout.trigger_index(name) {
-            if let Some(value) = old_params.triggers.get(old_index as usize) {
-                remapped.triggers[new_index as usize] = *value;
-            }
+        if let Some(old_index) = old_layout.trigger_index(name)
+            && let Some(value) = old_params.triggers.get(old_index as usize)
+        {
+            remapped.triggers[new_index as usize] = *value;
         }
     }
 
     for (name, &new_index) in &new_layout.vec3_names {
-        if let Some(old_index) = old_layout.vec3_index(name) {
-            if let Some(value) = old_params.vec3s.get(old_index as usize) {
-                remapped.vec3s[new_index as usize] = *value;
-            }
+        if let Some(old_index) = old_layout.vec3_index(name)
+            && let Some(value) = old_params.vec3s.get(old_index as usize)
+        {
+            remapped.vec3s[new_index as usize] = *value;
         }
     }
 

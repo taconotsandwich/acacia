@@ -426,13 +426,13 @@ fn live_request(api: &'static str, arguments: Value) -> Result<EditorHostRequest
 /// Replace the (large) base64 PNG payload in a render_frame value with a marker so
 /// the text content stays small; the image block already carries the bytes.
 fn strip_png_payload(mut value: Value) -> Value {
-    if let Some(object) = value.as_object_mut() {
-        if object.contains_key("pngBase64") {
-            object.insert(
-                "pngBase64".to_string(),
-                json!("<returned as image content>"),
-            );
-        }
+    if let Some(object) = value.as_object_mut()
+        && object.contains_key("pngBase64")
+    {
+        object.insert(
+            "pngBase64".to_string(),
+            json!("<returned as image content>"),
+        );
     }
     value
 }

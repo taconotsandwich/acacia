@@ -68,12 +68,12 @@ fn complete_entity(
                     items.push(staged_default(entity, entry));
                     unvisited.push(entry.type_id());
                 }
-            } else if !engine_component_present(world, entity, required) {
-                if let Err(detail) = add_engine_component(world, entity, required) {
-                    failed
-                        .entry(dependent.name().as_str().into())
-                        .or_insert(detail);
-                }
+            } else if !engine_component_present(world, entity, required)
+                && let Err(detail) = add_engine_component(world, entity, required)
+            {
+                failed
+                    .entry(dependent.name().as_str().into())
+                    .or_insert(detail);
             }
         }
     }

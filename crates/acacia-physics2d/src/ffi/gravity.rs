@@ -20,19 +20,19 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
     }
     match with_world(|world| {
         let id = WorldId2D(world_id);
-        if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() {
-            if let Some(pw) = worlds.get(id) {
-                unsafe { *out_gravity = vec2_to_ffi(pw.gravity) };
-                return StatusCode::Ok;
-            }
+        if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
+            && let Some(pw) = worlds.get(id)
+        {
+            unsafe { *out_gravity = vec2_to_ffi(pw.gravity) };
+            return StatusCode::Ok;
         }
         // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
         // exists yet.
-        if world_id == 0 {
-            if let Some(cfg) = world.get_resource::<PhysicsConfig2D>() {
-                unsafe { *out_gravity = vec2_to_ffi(cfg.gravity) };
-                return StatusCode::Ok;
-            }
+        if world_id == 0
+            && let Some(cfg) = world.get_resource::<PhysicsConfig2D>()
+        {
+            unsafe { *out_gravity = vec2_to_ffi(cfg.gravity) };
+            return StatusCode::Ok;
         }
         set_last_error("physics world not initialized for the given world id");
         StatusCode::ComponentNotFound
@@ -66,10 +66,10 @@ pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
         Err(status) => return status,
     };
     match with_world_mut(|world| {
-        if world_id == 0 {
-            if let Some(cfg) = world.get_resource_mut::<PhysicsConfig2D>() {
-                cfg.gravity = new_gravity;
-            }
+        if world_id == 0
+            && let Some(cfg) = world.get_resource_mut::<PhysicsConfig2D>()
+        {
+            cfg.gravity = new_gravity;
         }
         let id = WorldId2D(world_id);
         let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {

@@ -152,10 +152,10 @@ fn info_from_document(slot_index: u32, document: &SaveDocument) -> SaveSlotInfo 
 }
 
 fn playtime_seconds(document: &SaveDocument) -> Option<f64> {
-    if let Some(value) = document.metadata.get("playtime_seconds") {
-        if let Ok(parsed) = value.parse::<f64>() {
-            return Some(parsed);
-        }
+    if let Some(value) = document.metadata.get("playtime_seconds")
+        && let Ok(parsed) = value.parse::<f64>()
+    {
+        return Some(parsed);
     }
 
     match document.data.get("playtime_seconds") {

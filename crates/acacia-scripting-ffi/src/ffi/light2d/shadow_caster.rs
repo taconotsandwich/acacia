@@ -30,25 +30,24 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
             set_last_error("entity is not alive");
             return usize::MAX;
         }
-        if acacia_scripting_core::script_commands::is_deferred() {
-            if let Some(shape) =
+        if acacia_scripting_core::script_commands::is_deferred()
+            && let Some(shape) =
                 acacia_scripting_core::script_commands::overlay_get_shadow_caster2d(e)
-            {
-                let count = shape.len();
-                if buf.is_null() || cap == 0 {
-                    return count;
-                }
-                let to_write = count.min(cap);
-                for (i, vertex) in shape.iter().take(to_write).enumerate() {
-                    unsafe {
-                        *buf.add(i) = FfiVec2 {
-                            x: vertex.x,
-                            y: vertex.y,
-                        };
-                    }
-                }
-                return to_write;
+        {
+            let count = shape.len();
+            if buf.is_null() || cap == 0 {
+                return count;
             }
+            let to_write = count.min(cap);
+            for (i, vertex) in shape.iter().take(to_write).enumerate() {
+                unsafe {
+                    *buf.add(i) = FfiVec2 {
+                        x: vertex.x,
+                        y: vertex.y,
+                    };
+                }
+            }
+            return to_write;
         }
         let Some(sc) = world.get_component::<ShadowCaster2D>(e) else {
             set_last_error("entity has no ShadowCaster2D component");

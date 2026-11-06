@@ -134,15 +134,15 @@ impl Evaluation<'_, '_, '_, '_> {
                         .entry(*state_offset)
                         .or_insert_with(|| InertializeRuntimeState::new(ctx.skeleton.bone_count));
                     entry.ensure_bone_count(ctx.skeleton.bone_count);
-                    if let Some(previous_target) = &entry.previous_target {
-                        if should_start_inertialization(previous_target, &input_pose) {
-                            entry.inertialization.onset(
-                                previous_target,
-                                &input_pose,
-                                duration.max(0.0),
-                                ctx.delta_time,
-                            );
-                        }
+                    if let Some(previous_target) = &entry.previous_target
+                        && should_start_inertialization(previous_target, &input_pose)
+                    {
+                        entry.inertialization.onset(
+                            previous_target,
+                            &input_pose,
+                            duration.max(0.0),
+                            ctx.delta_time,
+                        );
                     }
                     entry.previous_target = Some(input_pose);
                     entry.inertialization.apply(arena.slot_mut(*out));

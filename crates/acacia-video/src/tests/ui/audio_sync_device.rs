@@ -329,10 +329,10 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     acacia_ui::ui_extension_system(&mut playback.app.world);
     let resume_deadline = Instant::now() + Duration::from_secs(5);
     let resumed = loop {
-        if let Some(observation) = observe_after_tick(&mut playback.app) {
-            if observation.consumed_frames > held.consumed_frames {
-                break observation;
-            }
+        if let Some(observation) = observe_after_tick(&mut playback.app)
+            && observation.consumed_frames > held.consumed_frames
+        {
+            break observation;
         }
         assert!(
             Instant::now() < resume_deadline,
@@ -407,11 +407,11 @@ fn repeated_seek_lands_video_on_mixer_voice_cursor() {
 
         let deadline = Instant::now() + Duration::from_secs(5);
         let landed = loop {
-            if let Some(observation) = observe_after_tick(&mut playback.app) {
-                if observation.generation != previous_generation && observation.consumed_frames > 0
-                {
-                    break observation;
-                }
+            if let Some(observation) = observe_after_tick(&mut playback.app)
+                && observation.generation != previous_generation
+                && observation.consumed_frames > 0
+            {
+                break observation;
             }
             assert!(
                 Instant::now() < deadline,

@@ -383,10 +383,10 @@ impl HeadlessAppOwner {
 #[cfg(not(target_arch = "wasm32"))]
 impl Drop for HeadlessAppOwner {
     fn drop(&mut self) {
-        if let Some(mut app) = self.0.take() {
-            if let Err(error) = app.shutdown() {
-                tracing::error!("headless app shutdown failed during drop: {error}");
-            }
+        if let Some(mut app) = self.0.take()
+            && let Err(error) = app.shutdown()
+        {
+            tracing::error!("headless app shutdown failed during drop: {error}");
         }
     }
 }

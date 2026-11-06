@@ -128,10 +128,10 @@ fn discover_image(
         backend
             .abort()
             .map_err(|error| TestFailure::new(FailureKind::Teardown, error))?;
-        if let Err(failure) = response {
-            if failure.kind != FailureKind::Infrastructure {
-                return Err(failure);
-            }
+        if let Err(failure) = response
+            && failure.kind != FailureKind::Infrastructure
+        {
+            return Err(failure);
         }
         return Err(discovery_canceled());
     }

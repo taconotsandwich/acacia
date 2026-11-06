@@ -64,10 +64,10 @@ fn build_random_tree(
             },
         );
 
-        if let Some(&speed) = speeds.get(i) {
-            if speed > 0.0 {
-                world.add_component(e, TestSpeed { value: speed });
-            }
+        if let Some(&speed) = speeds.get(i)
+            && speed > 0.0
+        {
+            world.add_component(e, TestSpeed { value: speed });
         }
 
         entities.push(e);

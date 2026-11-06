@@ -49,10 +49,10 @@ impl Crate {
         let mut rules = HashMap::new();
         for items in self.modules.values() {
             for item in items {
-                if let Item::Macro(mac) = item {
-                    if let Some(name) = &mac.ident {
-                        rules.insert(name.to_string(), MacroRules::parse(mac.mac.tokens.clone()));
-                    }
+                if let Item::Macro(mac) = item
+                    && let Some(name) = &mac.ident
+                {
+                    rules.insert(name.to_string(), MacroRules::parse(mac.mac.tokens.clone()));
                 }
             }
         }
@@ -109,10 +109,10 @@ impl Crate {
                     found = Some(leaf.to_vec());
                 }
             });
-            if let Some(target) = found {
-                if let Some(resolved) = self.resolve_in(module, &target, depth + 1) {
-                    return Some(resolved);
-                }
+            if let Some(target) = found
+                && let Some(resolved) = self.resolve_in(module, &target, depth + 1)
+            {
+                return Some(resolved);
             }
         }
         for item in items {

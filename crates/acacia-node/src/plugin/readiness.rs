@@ -187,10 +187,10 @@ impl SceneAssets {
                     Some(id) => server.load_by_id_untyped(id),
                     None => server.load_by_key_untyped(&reference),
                 };
-                if let Some(id) = id {
-                    if !self.ids.contains(&id) {
-                        self.ids.push(id);
-                    }
+                if let Some(id) = id
+                    && !self.ids.contains(&id)
+                {
+                    self.ids.push(id);
                 }
                 match result {
                     Ok(handle) => {
