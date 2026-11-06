@@ -46,7 +46,7 @@ const SHUTDOWN_FAILURE_LINE: &[u8] = b"acacia-qemu: shutdown failed\n";
 const TICK_LIMIT_LINE: &[u8] = b"acacia-qemu: tick limit reached\n";
 
 #[global_allocator]
-#[cfg_attr(target_os = "none", link_section = ".bss.heap")]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".bss.heap"))]
 static HEAP: ArenaAllocator<{ 8 * 1024 * 1024 }> = ArenaAllocator::new();
 
 // QEMU's ELF loader zero-fills PT_LOAD memory past p_filesz, including .bss, before entry.
