@@ -114,17 +114,15 @@ unsafe extern "C" fn test_load_fn(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> i32 {
-    unsafe {
-        let id = std::str::from_utf8(std::slice::from_raw_parts(
-            asset_id_ptr,
-            asset_id_len as usize,
-        ))
-        .unwrap()
-        .to_owned();
-        let payload = std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec();
-        LOAD_CALLS.lock().unwrap().push((id, payload));
-        0
-    }
+    // SAFETY: the data asset loader passes `asset_id_ptr` readable for
+    // `asset_id_len` bytes.
+    let id_bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, asset_id_len as usize) };
+    let id = std::str::from_utf8(id_bytes).unwrap().to_owned();
+    // SAFETY: the data asset loader passes `payload_ptr` readable for
+    // `payload_len` bytes.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) }.to_vec();
+    LOAD_CALLS.lock().unwrap().push((id, payload));
+    0
 }
 
 unsafe extern "C" fn failing_load_fn(

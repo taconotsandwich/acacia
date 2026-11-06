@@ -19,29 +19,29 @@ use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> u64 {
-    unsafe {
-        if asset_id_ptr.is_null() {
-            set_last_error("null node asset id pointer");
-            return 0;
+    if asset_id_ptr.is_null() {
+        set_last_error("null node asset id pointer");
+        return 0;
+    }
+
+    // SAFETY: the caller guarantees `asset_id_ptr` points to 16 UUID bytes;
+    // null returned above.
+    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
+    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+
+    match read_resource_optional::<AssetServer, _>(|server| {
+        let handle = server.load::<acacia_node::NodeAsset>(id);
+        let untyped = UntypedHandle::from_typed(&handle);
+        acacia_scripting_core::assets::alloc_asset_handle(untyped)
+    }) {
+        Some(Some(handle)) => handle,
+        Some(None) => {
+            set_last_error("AssetServer not found");
+            0
         }
-
-        let bytes = std::slice::from_raw_parts(asset_id_ptr, 16);
-        let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
-
-        match read_resource_optional::<AssetServer, _>(|server| {
-            let handle = server.load::<acacia_node::NodeAsset>(id);
-            let untyped = UntypedHandle::from_typed(&handle);
-            acacia_scripting_core::assets::alloc_asset_handle(untyped)
-        }) {
-            Some(Some(handle)) => handle,
-            Some(None) => {
-                set_last_error("AssetServer not found");
-                0
-            }
-            None => {
-                set_last_error("no world pointer set");
-                0
-            }
+        None => {
+            set_last_error("no world pointer set");
+            0
         }
     }
 }
