@@ -12,23 +12,6 @@
 # timed out or was interrupted is not kept. A ready probe's last line, such as
 # the GPU adapter it found, ends the reason of a step that fails or times out.
 
-host_os=$(uname -s)
-host_arch=$(uname -m)
-gate_holds() {
-    case "$1" in
-    any) ;;
-    macos | ios) [ "$host_os" = Darwin ] ;;
-    macos-aarch64) [ "$host_os" = Darwin ] && [ "$host_arch" = arm64 ] ;;
-    linux) [ "$host_os" = Linux ] ;;
-    linux-aarch64) [ "$host_os" = Linux ] && [ "$host_arch" = aarch64 ] ;;
-    linux-x86_64) [ "$host_os" = Linux ] && [ "$host_arch" = x86_64 ] ;;
-    dev-support-environment) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
-    windows) case "$host_os" in MINGW* | MSYS* | CYGWIN*) ;; *) return 1 ;; esac ;;
-    android) [ -n "${ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID-}" ] ;;
-    *) return 1 ;;
-    esac
-}
-
 size() {
     wc -c <"$log" | tr -d ' '
 }
@@ -201,13 +184,7 @@ finish() {
 }
 
 run_step() {
-    local gate producer kind offset message cache entry ran=0 unpassed=0 notes=
-    for gate in ${hosts[$1]}; do
-        gate_holds "$gate" || {
-            finish unavailable "host gate \`$gate\` does not hold on $host_os $host_arch"
-            return
-        }
-    done
+    local producer kind offset message cache entry ran=0 unpassed=0 notes=
     for producer in ${producers[$1]}; do
         [ "${results[producer]}" = passed ] || {
             finish failed "producer \`${ids[producer]}\` did not pass"
@@ -443,7 +420,7 @@ while [ "$running" -gt 0 ]; do
     fi
     [ -n "$stopping$interrupted" ] || admit
 done
-printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run\n' \
-    "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))"
+printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run, %s left out for other hosts\n' \
+    "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))" "$left_out"
 [ -z "$interrupted" ] || exit "$interrupted"
 exit "$failing"

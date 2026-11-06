@@ -168,7 +168,10 @@ fn check_runs_each_step_with_a_token_and_fails_the_tier_on_a_failure() {
     );
     assert!(stdout.starts_with(&header), "{stdout}");
     assert!(
-        stdout.ends_with("run-steps: 1 passed, 1 failed, 0 timed out, 0 unavailable, 0 not run\n"),
+        stdout.ends_with(
+            "run-steps: 1 passed, 1 failed, 0 timed out, 0 unavailable, 0 not run, \
+             0 left out for other hosts\n"
+        ),
         "{stdout}"
     );
     let line = finished(&output, "basic.fail");
@@ -305,7 +308,7 @@ fn keep_going_runs_the_steps_after_a_failure() {
     assert_step(&stopped, "keep.first", "failed", "exit 1)");
     assert_eq!(ran(&stopped), ["keep.first"]);
     assert!(
-        stdout(&stopped).ends_with(", 1 not run\n"),
+        stdout(&stopped).ends_with(", 1 not run, 0 left out for other hosts\n"),
         "{}",
         stdout(&stopped)
     );
@@ -395,21 +398,25 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "gates", "--keep-going"]);
     assert_exit(&output, 1);
-    let (here, elsewhere, reason) = if cfg!(target_os = "macos") {
-        (
-            "gates.macos",
-            "gates.linux",
-            "host gate `linux` does not hold on Darwin",
-        )
+    let (here, elsewhere, gate) = if cfg!(target_os = "macos") {
+        ("gates.macos", "gates.linux", "linux")
     } else {
-        (
-            "gates.linux",
-            "gates.macos",
-            "host gate `macos` does not hold on Linux",
-        )
+        ("gates.linux", "gates.macos", "macos")
     };
     assert_step(&output, here, "passed", "");
-    assert_step(&output, elsewhere, "unavailable", reason);
+    let ran = ran(&output);
+    assert!(
+        !ran.iter().any(|id| id == elsewhere || id == "gates.both"),
+        "{ran:?}"
+    );
+    assert!(
+        stdout(&output).ends_with(
+            "run-steps: 2 passed, 1 failed, 0 timed out, 1 unavailable, 0 not run, \
+             2 left out for other hosts\n"
+        ),
+        "{}",
+        stdout(&output)
+    );
     assert_step(&output, "gates.ready", "passed", "");
     assert_step(
         &output,
@@ -423,6 +430,28 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
         "gates.broken",
         "failed",
         "probe `broken` failed with exit 3: widget driver crashed)",
+    );
+
+    let plan = catalog.run(&["plan", "gates"]);
+    assert_exit(&plan, 0);
+    assert!(
+        stdout(&plan).ends_with(&format!(
+            "left out for other hosts: 2 steps\n\
+             {elsewhere}  (host {gate})\n\
+             gates.both  (after {elsewhere})\n"
+        )),
+        "{}",
+        stdout(&plan)
+    );
+
+    // The step here runs only as the producer of gates.both, so it is not run.
+    let nowhere = catalog.run(&["check", "gates", "--only", "both"]);
+    assert_exit(&nowhere, 2);
+    let error = stderr(&nowhere);
+    assert!(
+        error.starts_with("run-steps: no selected step runs on ")
+            && error.ends_with(&format!("; they need host {gate}\n")),
+        "{error}"
     );
 }
 
@@ -508,6 +537,7 @@ fn plan_lists_the_selected_steps_in_the_order_they_run() {
     let plan: Value = serde_json::from_slice(&json.stdout).unwrap();
     assert_eq!(plan["tiers"], json!(["rows"]));
     assert_eq!(plan["only"], json!([]));
+    assert_eq!(plan["left_out"], json!([]));
     let steps = plan["steps"].as_array().unwrap();
     let ids = steps.iter().map(|step| &step["id"]).collect::<Vec<_>>();
     assert_eq!(ids, ["rows.env", "rows.after"]);

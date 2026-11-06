@@ -160,6 +160,11 @@ gates-missing:
 [metadata("id=gates.broken", "timeout=30", "host=any", "probe=broken")]
 gates-broken:
 
+# Needs both host steps, so one of them is always left out
+[group("gates")]
+[metadata("id=gates.both", "timeout=30", "host=any")]
+gates-both: gates-linux gates-macos
+
 # Shares a probe with the step after it
 [group("probes")]
 [metadata("id=probes.first", "timeout=30", "host=any", "probe=counted")]
