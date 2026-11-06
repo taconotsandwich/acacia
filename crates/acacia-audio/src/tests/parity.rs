@@ -35,11 +35,39 @@
 //! - MISSING, nesting. R11. `event/runtime/container/nesting.rs`:
 //!   `random_over_sequence_over_blend_renders`; a Switch over Random
 //!   Containers over sounds in `events`.
+//!
+//! # Game Syncs
+//!
+//! - PARTIAL, RTPC. R01 local override of a global, R03 curve shapes, R04
+//!   bus automation. `game_syncs`: a game object RTPC on an S-curve that one
+//!   object overrides and the other takes from the global value, and a global
+//!   RTPC on the bus volume. `event/sync/curve_shapes.rs`:
+//!   `an_event_renders_gain_along_its_shape`; `event/sync/bus_bindings.rs`:
+//!   `rendered_gain_follows_the_parameter_with_no_event_playing`. Differs: a
+//!   bus RTPC reads a global value only, never a game object's.
+//! - MISSING, game object scope. R01. `game_syncs`: two game objects play one
+//!   event and keep their own Switch and RTPC, and a released object falls
+//!   back to the global values. Differs: events and the bus table declare the
+//!   game syncs, so a game object takes a value for a name once an event that
+//!   declares it has been created, where Wwise knows every game sync of the
+//!   project up front.
+//! - MISSING, Switch. R10 with R01. `game_syncs`: a game object Switch moves
+//!   that object's Switch Container alone. Differs: a Switch is a labeled
+//!   parameter.
+//! - PARTIAL, State. R02. `event/sync/state_groups.rs`:
+//!   `only_the_requested_state_stays_active`,
+//!   `rendered_pcm_follows_the_transition`. Differs: a State sets the mix
+//!   through a snapshot, not voice properties, and no Switch Container reads a
+//!   State.
+//! - MISSING, Trigger. R43. Proved under Interactive Music, where a Trigger
+//!   plays a stinger.
 
 use super::*;
 
 #[path = "parity/events.rs"]
 mod events;
+#[path = "parity/game_syncs.rs"]
+mod game_syncs;
 
 const TONE_FRAMES: usize = 480_000;
 
