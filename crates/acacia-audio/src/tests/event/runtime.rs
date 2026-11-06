@@ -42,6 +42,8 @@ mod music;
 mod musical_starts;
 #[path = "runtime/nested.rs"]
 mod nested;
+#[path = "../parity.rs"]
+mod parity;
 #[path = "runtime/registered_effects.rs"]
 mod registered_effects;
 #[path = "runtime/routing.rs"]

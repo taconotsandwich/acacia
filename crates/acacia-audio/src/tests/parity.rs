@@ -1,0 +1,156 @@
+//! Wwise parity: a proof for each verdict of the gap study, as a Wwise project
+//! would use the feature, played through the runtime API a game calls and
+//! checked on rendered PCM and state.
+//!
+//! Each line gives the verdict, the plan item that answered it, and its proof:
+//! a scenario in this module, or an existing test, by its file under
+//! `src/tests`, that already plays that scenario at that level. "Differs" says
+//! where Acacia still does something other than Wwise, and what covers the use
+//! case instead.
+//!
+//! # Events and containers
+//!
+//! - PARTIAL, event actions. No plan item, so still partial. `events`: a Set
+//!   Switch action and a delayed Set Game Parameter action. Differs:
+//!   `EventCommand` has no Set State, Post Trigger, Seek or music action, so
+//!   game code calls `set_audio_state` and `post_trigger`; Set Switch reaches
+//!   the instances of one event asset, not a game object.
+//! - EXISTS, playing ID control. `event/runtime.rs`:
+//!   `pause_freezes_timeline_and_resume_continues_from_it`;
+//!   `event/runtime/modulation.rs`:
+//!   `key_off_releases_from_the_current_level_and_replacement_keeps_the_gate_closed`.
+//! - EXISTS, Random Container. `event/selection.rs`; `event/runtime.rs`:
+//!   `sequential_multi_keeps_selection_between_instances`; the Random
+//!   Containers over events in `events`.
+//! - PARTIAL, Sequence Container. R12. `event/runtime/container/sequence.rs`:
+//!   `a_continuous_sequence_starts_each_entry_on_its_exact_sample_for_each_pass`,
+//!   `step_mode_plays_the_next_entry_on_each_start_and_wraps_at_the_end`,
+//!   `an_item_crossfade_overlaps_on_exact_samples`.
+//! - PARTIAL, Blend Container. R13. `event/runtime/container/blend.rs`:
+//!   `a_parameter_sweep_gives_the_expected_layer_gain_ratios`.
+//! - MISSING, Switch Container. R10. `event/runtime/container/switch.rs`:
+//!   `the_label_selects_the_child`,
+//!   `a_reselect_crossfades_old_and_new_child_on_one_timeline`; the footstep
+//!   Switch in `events`.
+//! - MISSING, nesting. R11. `event/runtime/container/nesting.rs`:
+//!   `random_over_sequence_over_blend_renders`; a Switch over Random
+//!   Containers over sounds in `events`.
+
+use super::*;
+
+#[path = "parity/events.rs"]
+mod events;
+
+const TONE_FRAMES: usize = 480_000;
+
+/// A constant tone whose level tells it apart in rendered PCM.
+fn tone(h: &mut Harness, path: &str, amplitude: f32) {
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(AudioClip::buffered(
+        vec![amplitude; TONE_FRAMES].into(),
+        48_000,
+        1,
+        TONE_FRAMES as u64,
+        TONE_FRAMES as f64 / 48_000.0,
+    ));
+    h.clips.insert(path.into(), handle);
+}
+
+fn named(name: &str, instrument: Instrument) -> AudioEventDefinition {
+    let mut data = definition(instrument);
+    data.name = name.into();
+    data
+}
+
+/// Store `data` as the event asset `path`, and hand back what an instance of
+/// that asset is created from.
+fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEventDefinition> {
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(data);
+    let data = handle.get().unwrap();
+    h.definitions.insert(path.into(), handle);
+    data
+}
+
+/// An event asset `path` playing a tone of the same name.
+fn leaf(h: &mut Harness, path: &str, amplitude: f32) {
+    tone(h, path, amplitude);
+    asset(
+        h,
+        path,
+        named(path, Instrument::Single { clip: path.into() }),
+    );
+}
+
+fn begin(h: &mut Harness, data: Arc<AudioEventDefinition>) -> AudioEventId {
+    let id = h.events.create(data).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    id
+}
+
+/// One channel of the stereo pan a centred voice of this amplitude renders.
+fn gain(amplitude: f32) -> f32 {
+    amplitude * std::f32::consts::FRAC_1_SQRT_2
+}
+
+/// Every sample of `output` sits at `expected`.
+fn level(output: &[f32], expected: f32) {
+    for (index, sample) in output.iter().enumerate() {
+        assert!(
+            (sample - expected).abs() < 1e-5,
+            "sample {index}: {sample} != {expected}"
+        );
+    }
+}
+
+fn continuous(name: &str, flags: ParameterFlags) -> ParameterDefinition {
+    ParameterDefinition {
+        name: name.into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+        },
+        flags,
+    }
+}
+
+/// A global RTPC, `intensity`, on the SFX bus volume.
+fn intensity_on_sfx(h: &mut Harness) {
+    let volume = AutomationTarget::BusVolume { bus: "SFX".into() };
+    let curve = Automation::new("intensity", volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap();
+    h.events
+        .set_audio_bus_bindings(AudioBusBindings {
+            parameters: vec![continuous("intensity", ParameterFlags::GLOBAL)],
+            bindings: vec![curve],
+            ..Default::default()
+        })
+        .unwrap();
+}
+
+/// One game frame: game syncs, the event update, then the snapshot blend.
+fn frame(h: &mut Harness) {
+    h.events.update_game_syncs(&h.audio, &mut h.mixer, |path| {
+        h.snapshots
+            .get(path)
+            .cloned()
+            .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+    });
+    h.tick();
+    h.mixer.update_snapshots().unwrap();
+}
+
+/// Render `frames` in blocks of `block`, with a game frame after each block.
+fn play(h: &mut Harness, frames: usize, block: usize) -> Vec<f32> {
+    let mut output = Vec::with_capacity(frames * 2);
+    let mut rendered = 0;
+    while rendered < frames {
+        let next = block.min(frames - rendered);
+        output.extend(h.render(next));
+        frame(h);
+        rendered += next;
+    }
+    output
+}
