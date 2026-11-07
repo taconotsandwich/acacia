@@ -244,6 +244,7 @@ impl Reader<'_> {
         };
         let read = match program.as_str() {
             "rm" => return self.rm(args, effects),
+            "cp" => return self.cp(args, effects),
             "cargo" => {
                 self.cargo(args, &env, effects, depth);
                 true
@@ -309,6 +310,33 @@ impl Reader<'_> {
                         .writes
                         .insert((slot, Build::Opaque(format!("`{program}` names it"))));
                 }
+            }
+        }
+    }
+
+    /// `cp`: it reads each source, which a build beside it can replace
+    /// mid-copy as it can a bin it runs, and writes only its destination, or
+    /// with a trailing `/` the source's name in that folder.
+    fn cp(&self, args: &[String], effects: &mut Effects) {
+        let paths = args
+            .iter()
+            .filter(|arg| !arg.starts_with('-'))
+            .collect::<Vec<_>>();
+        let Some((destination, sources)) = paths.split_last() else {
+            return;
+        };
+        for source in sources {
+            if let Some(slot) = slot_path(source, self.analysis) {
+                effects.uses(slot, Via::Exec);
+            }
+            let copy = match destination.strip_suffix('/') {
+                Some(folder) => format!("{folder}/{}", source.rsplit('/').next().unwrap_or(source)),
+                None => (*destination).clone(),
+            };
+            if let Some(slot) = slot_path(&copy, self.analysis) {
+                effects
+                    .writes
+                    .insert((slot, Build::Opaque("`cp` copies onto it".to_owned())));
             }
         }
     }

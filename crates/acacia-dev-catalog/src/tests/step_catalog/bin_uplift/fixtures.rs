@@ -623,3 +623,6 @@ mod method_arguments;
 
 #[path = "feature_context.rs"]
 mod feature_context;
+
+#[path = "copies.rs"]
+mod copies;
