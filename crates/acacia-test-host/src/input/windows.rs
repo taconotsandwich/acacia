@@ -1,8 +1,9 @@
 use super::{PendingInput, TestCommand, queue_pending, window_id};
 use acacia_ecs::{Resource, World};
+use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames,
-    Windows, injection::window_events,
+    WindowPointerId, Windows, injection::window_events,
 };
 use std::collections::BTreeMap;
 
@@ -24,14 +25,42 @@ impl WindowInput {
     }
 
     fn release(&mut self, primary: &mut PendingInput, id: WindowId) {
-        if id.is_primary() {
-            primary.release_all();
-            self.primary(primary);
+        let (start, pending) = if id.is_primary() {
+            (self.primary_reported, primary)
         } else if let Some(pending) = self.pending.get_mut(&id) {
-            let start = pending.events().len();
-            pending.release_all();
+            (pending.events().len(), pending)
+        } else {
+            return;
+        };
+        pending.release_all();
+        let released: Vec<WindowEvent> = window_events(id, &pending.events()[start..]).collect();
+        let position = pending.pointer_position();
+        if id.is_primary() {
+            self.primary_reported = pending.events().len();
+        }
+        // A window keeps a press held through focus loss, so a plain release
+        // would land on what the pointer is over and finish its click. The
+        // press ends outside instead, as the window ends one the platform may
+        // never release, and the pointer then reports where it still is.
+        let ends_press = released.iter().any(|event| {
+            matches!(
+                event.kind,
+                WindowEventKind::PointerButton { pressed: false, .. }
+            )
+        });
+        if ends_press {
+            self.events.push(WindowEvent {
+                id,
+                kind: WindowEventKind::PointerLeft {
+                    pointer: WindowPointerId::MOUSE,
+                    ends_press,
+                },
+            });
+        }
+        self.events.extend(released);
+        if let Some(position) = position.filter(|_| ends_press) {
             self.events
-                .extend(window_events(id, &pending.events()[start..]));
+                .extend(window_events(id, &[PendingInputEvent::Pointer(position)]));
         }
     }
 }
