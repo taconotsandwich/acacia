@@ -23,6 +23,9 @@ acacia-file-lock = { path = "../acacia-file-lock" }
 tempfile.workspace = true
 wait-timeout = "=0.2.1"
 
+[lib]
+doctest = false
+
 [[bin]]
 name = "acacia-runtime-linkcheck"
 path = "src/bin/acacia-runtime-linkcheck.rs"

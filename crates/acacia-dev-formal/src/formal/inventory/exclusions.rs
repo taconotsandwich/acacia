@@ -234,6 +234,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-boot-linkcheck binary `acacia-runtime-qemu` is excluded from source-level correctness mapping because it is a firmware entry target; the qemu_boot integration tests boot that exact ELF with real and corrupt content images and assert serial and exit status behavior.",
     },
     ExclusionRow {
+        package: "acacia-boot-linkcheck",
+        target: "acacia_boot_linkcheck",
+        target_kind: "lib",
+        target_class: "library",
+        rationale: "acacia-boot-linkcheck library `acacia_boot_linkcheck` unit tests are excluded from correctness evidence because the library has none; the no-std tier's bare_link, qemu_boot and desktop_probe integration tests build and run its firmware artifacts.",
+    },
+    ExclusionRow {
         package: "acacia-ecs",
         target: "ecs_bench",
         target_kind: "bench",
