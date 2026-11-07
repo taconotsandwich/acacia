@@ -41,7 +41,7 @@ fn capture(renderer: &mut ViewportRenderer) {
     renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
 }

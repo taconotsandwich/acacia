@@ -25,7 +25,7 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert_eq!(pixels.len(), 16 * 16 * 4);
@@ -83,7 +83,7 @@ fn default_3d_temporal_aa_yields_to_an_authored_aa_choice() {
         renderer
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         if mode.is_none() {
@@ -114,7 +114,7 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
         renderer
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         assert_eq!(stable_frames(&renderer), 0);
@@ -122,7 +122,7 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
         renderer
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         assert!(

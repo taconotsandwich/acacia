@@ -47,7 +47,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     let error = renderer
         .capture_frame(
             acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
     assert!(error.contains("ui_documents=1"), "{error}");
@@ -62,7 +62,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     let pixels = renderer
         .capture_frame(
             acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert_eq!(pixels.len(), 64 * 64 * 4);
@@ -159,7 +159,7 @@ FaceCamera = false
         let pixels = renderer
             .capture_frame(
                 acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         assert_eq!(pixels.len(), 64 * 64 * 4);
@@ -229,7 +229,7 @@ FaceCamera = false
         renderer
             .capture_frame(
                 acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT
             )
             .is_err()
     );

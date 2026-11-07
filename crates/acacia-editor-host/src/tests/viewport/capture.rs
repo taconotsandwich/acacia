@@ -33,7 +33,7 @@ fn gpu_target_rendering_does_not_start_cpu_readback() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert_eq!(pixels.len(), 64 * 32 * 4);
@@ -71,7 +71,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let green = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert_eq!(green.len(), 64 * 64 * 4);
@@ -94,7 +94,7 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
     let blue = renderer
         .capture_frame(
             ViewportSurfaceKind::RuntimeGameView,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert!(
@@ -128,7 +128,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
     let error = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
     assert!(error.contains("engine failure"));
@@ -138,7 +138,7 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
         let error = renderer
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap_err();
         assert!(error.contains("GPU device"));
@@ -197,7 +197,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     let error = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
     assert!(
@@ -219,7 +219,7 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     let error = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
     assert!(error.contains("sprites=1"), "{error}");
@@ -255,7 +255,7 @@ fn editor_frame_renders_only_the_editor_camera() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
 

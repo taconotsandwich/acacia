@@ -28,13 +28,6 @@ pub fn shared_test_gpu() -> Option<GpuDevice> {
     acacia_gpu_test_support::linked_gpu()
 }
 
-/// How long a test's capture may take before it fails as hung. Every test in
-/// the process draws on the one shared device, so a capture's readback also
-/// waits behind the work other running tests submitted; this bounds a hang,
-/// not the cost of a frame.
-#[cfg(test)]
-pub const TEST_CAPTURE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
-
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     let mut app = App::new();
     if let Some(gpu) = gpu {

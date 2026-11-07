@@ -378,7 +378,7 @@ mod gpu_tests {
         for _ in 0..THUMBNAIL_SETTLE_FRAMES {
             renderer.render_runtime();
             frame = renderer
-                .wait_for_pending_readback(crate::viewport_world::TEST_CAPTURE_TIMEOUT)
+                .wait_for_pending_readback(crate::render_coordinator::TEST_CAPTURE_TIMEOUT)
                 .expect("headless readback should complete within the timeout");
         }
 
@@ -498,7 +498,7 @@ mod gpu_tests {
         for _ in 0..THUMBNAIL_SETTLE_FRAMES {
             renderer.render_runtime();
             frame = renderer
-                .wait_for_pending_readback(crate::viewport_world::TEST_CAPTURE_TIMEOUT)
+                .wait_for_pending_readback(crate::render_coordinator::TEST_CAPTURE_TIMEOUT)
                 .expect("headless readback should complete within the timeout");
         }
 

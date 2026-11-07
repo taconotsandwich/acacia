@@ -47,7 +47,7 @@ fn square_navmesh() -> NavMesh3D {
 fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
     let fallback = renderer.render();
     renderer
-        .wait_for_pending_readback(crate::viewport_world::TEST_CAPTURE_TIMEOUT)
+        .wait_for_pending_readback(crate::render_coordinator::TEST_CAPTURE_TIMEOUT)
         .unwrap_or(fallback)
 }
 

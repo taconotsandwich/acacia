@@ -434,14 +434,14 @@ fn the_scene_view_draws_with_the_authored_renderer() {
             .game_view
             .capture_frame(
                 ViewportSurfaceKind::RuntimeGameView,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap_or_else(|error| panic!("the Game View draws on path {path}: {error}"));
         let pixels = renderers
             .viewport
             .capture_frame(
                 ViewportSurfaceKind::EditorWorld,
-                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         let (pixels, _) = pixels.as_chunks::<4>();

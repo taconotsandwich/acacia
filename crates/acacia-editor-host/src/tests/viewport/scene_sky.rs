@@ -28,7 +28,7 @@ fn face(r: &ViewportRenderer, rgba: [u8; 4]) -> AssetId {
 fn render_settled(r: &mut ViewportRenderer) -> Vec<u8> {
     r.capture_frame(
         ViewportSurfaceKind::EditorWorld,
-        crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
     )
     .expect("capture a current viewport frame")
 }

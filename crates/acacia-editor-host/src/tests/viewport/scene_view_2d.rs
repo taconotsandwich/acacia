@@ -121,7 +121,7 @@ fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
 
@@ -155,7 +155,7 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
 
@@ -221,7 +221,7 @@ fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     let pixel = |x: usize, y: usize| pixels.as_chunks::<4>().0[y * 64 + x];
@@ -298,7 +298,7 @@ fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile)> {
 
 fn capture_scene(renderer: &mut ViewportRenderer, surface: ViewportSurfaceKind) -> Vec<u8> {
     renderer
-        .capture_frame(surface, crate::viewport_world::TEST_CAPTURE_TIMEOUT)
+        .capture_frame(surface, crate::render_coordinator::TEST_CAPTURE_TIMEOUT)
         .unwrap()
 }
 

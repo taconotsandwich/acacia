@@ -66,7 +66,7 @@ fn viewport_world_draws_a_terrain2d() {
     let pixels = renderer
         .capture_frame(
             ViewportSurfaceKind::EditorWorld,
-            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     let pixel = pixels.as_chunks::<4>().0[24 * 64 + 40];

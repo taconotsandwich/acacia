@@ -21,7 +21,14 @@ use crate::viewport_preview_key::ViewportPreviewKey;
 #[cfg(not(test))]
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(test)]
-const CAPTURE_TIMEOUT: Duration = crate::viewport_world::TEST_CAPTURE_TIMEOUT;
+const CAPTURE_TIMEOUT: Duration = TEST_CAPTURE_TIMEOUT;
+
+/// How long a test's capture may take before it fails as hung. Every test in
+/// the process draws on the one shared device, so a capture's readback also
+/// waits behind the work other running tests submitted; this bounds a hang,
+/// not the cost of a frame.
+#[cfg(test)]
+pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct VisibleRenderers {
     pub viewport: ViewportRenderer,

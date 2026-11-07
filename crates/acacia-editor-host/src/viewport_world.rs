@@ -41,8 +41,6 @@ pub use acacia_world_hydrate::{
 #[cfg(feature = "editor-package-acacia-animation3d")]
 pub use acacia_world_hydrate::{hydrate_animation_assets, refresh_animation_assets};
 #[cfg(test)]
-pub use app::TEST_CAPTURE_TIMEOUT;
-#[cfg(test)]
 pub use app::build_editor_viewport_app;
 pub use app::build_editor_viewport_app_with_gpu;
 #[cfg(any(test, feature = "test-support"))]
