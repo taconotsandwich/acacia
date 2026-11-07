@@ -1,7 +1,15 @@
+# video fixture generator, built before the playback core tests: their
+# large-fixture test runs it with `cargo run` under a 120 second limit while
+# the rest of the suite decodes, so that run must only find it fresh
+[group("host")]
+[metadata("id=video.fixture-generator", "timeout=900", "host=per-host")]
+video-fixture-generator:
+    env -u CARGO_BUILD_TARGET cargo build --locked -p acacia-video-fixtures
+
 # video playback core tests
 [group("host")]
 [metadata("id=video.playback-core", "timeout=900", "host=per-host", "resource=acacia-video-fixtures-bin", "kind=libtest")]
-video-playback-core:
+video-playback-core: video-fixture-generator
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video
 
 # video audio synchronization device tests
