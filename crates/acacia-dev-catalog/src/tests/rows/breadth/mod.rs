@@ -378,12 +378,11 @@ fn rows_carry_fixture_and_capability_wiring() {
             .env
             .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware"))
     );
-    assert!(
-        !gpu[0]
-            .env
-            .iter()
-            .any(|(key, _)| *key == "RUST_TEST_THREADS")
-    );
+    // Rows run their tests in parallel; a test that shares process state
+    // with its siblings takes a lock for it.
+    for row in [&acceptance[0], &sibling[0], &gpu[0]] {
+        assert!(!row.env.iter().any(|(key, _)| *key == "RUST_TEST_THREADS"));
+    }
     assert_eq!(Capability::GpuAdapter.probe(), Some("gpu-adapter-hardware"));
     assert_eq!(Capability::MetalToolchain.probe(), None);
 }

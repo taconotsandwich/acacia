@@ -55,7 +55,7 @@ gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acac
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-packages:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::tests::package_parity:: -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::tests::package_parity::
 
 [group("gpu"), group("gpu-runtime"), group("dev-only-host")]
 [metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -63,7 +63,7 @@ gpu-runtime-packages:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-present:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present::
 
 # GPU texture readback tests
 [group("gpu"), group("gpu-readback"), group("host")]
@@ -321,7 +321,7 @@ gpu-volumetric-fog:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-volumetric-fog-builds:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- volumetric_fog::builds:: --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- volumetric_fog::builds:: --ignored
 
 # per-Camera2D job pixel contracts
 [group("gpu"), group("dev-only-host")]
@@ -571,7 +571,6 @@ gpu-scripting-ffi-readback:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
 gpu-shell-viewport-model:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
 
@@ -581,7 +580,6 @@ gpu-shell-viewport-model:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d::
@@ -593,7 +591,7 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-play-cpu: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture
 
 
 [group("gpu"), group("host")]
@@ -677,7 +675,6 @@ gpu-video-vulkan-decode:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
 gpu-editor-perf:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-ui --test editor_perf
 
@@ -687,7 +684,7 @@ gpu-editor-perf:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render-frame-outcomes:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::offscreen_render::tests::render_errors:: -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-editor-runtime --lib full::offscreen_render::tests::render_errors::
 
 [group("gpu"), group("host")]
 [metadata("id=gpu.light-draw-resources", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -695,7 +692,7 @@ gpu-render-frame-outcomes:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-light-draw-resources:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources:: -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --lib render_feature::tests::resources::
 
 # Water Stockham FFT cascades
 [group("gpu"), group("host")]
@@ -738,4 +735,4 @@ gpu-motion-blur:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render-pass-scenes:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- render_pass_scenes:: --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-shader-aot --features gpu-timings --test integration -- render_pass_scenes::

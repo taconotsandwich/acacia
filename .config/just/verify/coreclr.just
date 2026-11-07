@@ -31,24 +31,22 @@ coreclr-scripted-play-compile:
 # CoreCLR scripted play
 [group("coreclr"), group("dev-only-host")]
 [metadata("id=coreclr.scripted-play", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform -- --ignored --exact
 
 # CoreCLR and linked Rust scripts in one project child
 [group("coreclr"), group("dev-only-host")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact
 
 # CoreCLR input injection
 [group("coreclr"), group("dev-only-host")]
 [metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api -- --ignored --exact
 
 # CoreCLR reload preserves native field state
 [group("coreclr"), group("dev-only-host")]
@@ -71,21 +69,20 @@ coreclr-runtime-api-probe-compile:
 # CoreCLR runtime API probe
 [group("dogfood-runtime"), group("dev-only-host")]
 [metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis -- --ignored --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis -- --ignored --exact
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("dev-only-host")]
 [metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("dev-only-host")]
 [metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed-editor:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored

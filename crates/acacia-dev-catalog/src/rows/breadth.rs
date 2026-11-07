@@ -541,8 +541,6 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
     if first.capability == Capability::GpuAdapter {
         env.push(("ACACIA_REQUIRE_GPU", "1"));
         env.push(("ACACIA_GPU_TEST_ADAPTER", "hardware"));
-    } else {
-        env.push(("RUST_TEST_THREADS", "1"));
     }
     let mut row = Row {
         id: first.step_id,

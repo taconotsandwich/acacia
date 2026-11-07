@@ -38,7 +38,7 @@ isolation-node-featureless-tests:
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn:: -- --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
 
 # node-file users checked in one build with acacia-node's default features
 [group("feature-isolation"), group("host")]

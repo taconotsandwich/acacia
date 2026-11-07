@@ -17,16 +17,14 @@ release-desktop-bundle-contracts:
 # real macOS signing and DMG verification
 [group("release"), group("macos")]
 [metadata("id=release.real-macos-signing-dmg", "timeout=900", "host=macos-aarch64", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 release-real-macos-signing-dmg:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg -- --exact
 
 # real Unix tarball production and verification
 [group("release"), group("dev-only-host")]
 [metadata("id=release.real-unix-tarball", "timeout=300", "host=dev-only-host", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 release-real-unix-tarball:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bundle --lib dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks -- --exact
 
 # editor build route streaming tests
 [group("release"), group("dev-only-host")]

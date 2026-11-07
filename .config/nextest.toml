@@ -3,9 +3,6 @@ nextest-version = "0.9.151"
 [profile.acacia]
 retries = 0
 fail-fast = false
-# The verifier schedules independent steps concurrently. Keep each invocation
-# bounded so nested fixture builds do not multiply that concurrency.
-test-threads = 1
 
 [profile.acacia.junit]
 path = "junit.xml"

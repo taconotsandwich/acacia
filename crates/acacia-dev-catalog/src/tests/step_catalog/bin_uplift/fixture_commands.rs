@@ -250,10 +250,6 @@ fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
             "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug".to_owned()
         ))
     );
-    assert_eq!(
-        ui.env.get("RUST_TEST_THREADS"),
-        Some(&EnvValue::Literal("1".to_owned()))
-    );
     // The declarations step removes the output these tests load while it
     // rebuilds it, and the tests start dotnet builds of their own.
     assert!(

@@ -8,7 +8,7 @@ video-playback-core:
 [group("host")]
 [metadata("id=video.audio-sync-device", "timeout=900", "host=per-host", "probe=audio-output-device", "kind=libtest", "exclusive=true")]
 video-audio-sync-device:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-video --lib ui::tests::audio_sync_device:: -- --ignored --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video --lib ui::tests::audio_sync_device:: -- --ignored --nocapture
 
 # video decode backend conformance
 [group("any")]
@@ -29,7 +29,6 @@ video-importer:
 # packed video lifecycle (this host)
 [group("packed-player"), group("host")]
 [metadata("id=video.packed-lifecycle", "timeout=3600", "host=per-host", "probe=packed-player-host", "kind=libtest")]
-[env("RUST_TEST_THREADS", "1")]
 [env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else { "linux" })]
 video-packed-lifecycle:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --test-threads=1 --nocapture
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --nocapture

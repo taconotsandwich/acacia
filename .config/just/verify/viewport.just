@@ -26,9 +26,8 @@ viewport-command-surface:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
 viewport-render-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration reload_world_preserves_editor_camera -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration reload_world_preserves_editor_camera -- --exact
 
 # editor viewport resize readback
 [group("viewport"), group("dev-only-host")]
@@ -36,6 +35,5 @@ viewport-render-readback:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("RUST_TEST_THREADS", "1")]
 viewport-resize-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration play_overlay::resize_changes_readback_dimensions -- --exact --test-threads=1
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --test integration play_overlay::resize_changes_readback_dimensions -- --exact
