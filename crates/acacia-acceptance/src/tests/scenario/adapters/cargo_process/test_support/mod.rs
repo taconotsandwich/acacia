@@ -16,6 +16,7 @@ pub(super) struct TestRoot {
     pub(super) cargo_home: PathBuf,
     pub(super) cargo_target_root: PathBuf,
     pub(super) cargo: PathBuf,
+    pub(super) nasm: PathBuf,
     pub(super) pkg_config: PathBuf,
     pub(super) rustc: PathBuf,
     pub(super) scenario_root: PathBuf,
@@ -31,12 +32,14 @@ impl TestRoot {
         ));
         let tools = root.join("tools");
         let pkg_tools = root.join("pkg-tools");
+        let asm_tools = root.join("asm-tools");
         let cargo_home = root.join("cargo-home");
         let cargo_target_root = root.join("cargo-target");
         let scenario_root = root.join("scenario");
         let workspace_root = scenario_root.join("project");
         fs::create_dir_all(&tools).unwrap();
         fs::create_dir_all(&pkg_tools).unwrap();
+        fs::create_dir_all(&asm_tools).unwrap();
         fs::create_dir_all(&cargo_home).unwrap();
         fs::create_dir_all(&cargo_target_root).unwrap();
         fs::create_dir_all(&workspace_root).unwrap();
@@ -46,10 +49,12 @@ impl TestRoot {
         )
         .unwrap();
         let cargo = tools.join(format!("cargo{}", std::env::consts::EXE_SUFFIX));
+        let nasm = asm_tools.join(format!("nasm{}", std::env::consts::EXE_SUFFIX));
         let pkg_config = pkg_tools.join(format!("pkg-config{}", std::env::consts::EXE_SUFFIX));
         let rustc = tools.join(format!("rustc{}", std::env::consts::EXE_SUFFIX));
         for (path, bytes) in [
             (&cargo, b"retained Cargo".as_slice()),
+            (&nasm, b"retained nasm".as_slice()),
             (&pkg_config, b"retained pkg-config".as_slice()),
             (&rustc, b"retained rustc".as_slice()),
         ] {
@@ -68,6 +73,7 @@ impl TestRoot {
             cargo_home: cargo_home.canonicalize().unwrap(),
             cargo_target_root: cargo_target_root.canonicalize().unwrap(),
             cargo: cargo.canonicalize().unwrap(),
+            nasm: nasm.canonicalize().unwrap(),
             pkg_config: pkg_config.canonicalize().unwrap(),
             rustc: rustc.canonicalize().unwrap(),
             scenario_root: scenario_root.canonicalize().unwrap(),
@@ -107,6 +113,7 @@ pub(super) fn install(
         fixture.cargo.clone(),
         fixture.rustc.clone(),
         fixture.pkg_config.clone(),
+        Some(fixture.nasm.clone()),
     )
     .unwrap()
 }
@@ -132,6 +139,7 @@ pub(super) fn assert_credential_files_rejected(
             fixture.cargo.clone(),
             fixture.rustc.clone(),
             fixture.pkg_config.clone(),
+            Some(fixture.nasm.clone()),
         )
         .unwrap_err();
         assert!(error.contains("ambient Cargo credentials"), "{error}");
