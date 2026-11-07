@@ -1,8 +1,7 @@
 use crate::{PRIMARY_WINDOW_ID, WindowCommand, WindowState};
 use acacia_app::{App, CursorLockMode};
-use acacia_ecs::Phase;
-use acacia_input::InputResource;
 use acacia_input::provider::PendingInputProviders;
+use acacia_input::{InputPlugin, InputResource};
 
 #[test]
 fn window_cursor_report_reaches_raw_mouse_on_the_next_poll() {
@@ -12,7 +11,9 @@ fn window_cursor_report_reaches_raw_mouse_on_the_next_poll() {
     app.add_resource(PendingInputProviders::default());
     app.add_resource(acacia_input_core::CursorState::new());
     app.add_resource(WindowState::default());
-    app.add_system(Phase::EarlyUpdate, acacia_input::plugin::input_poll);
+    // The plugin registers the device events the poll writes; the resources
+    // above stay, so it creates no gamepad provider.
+    app.add_plugin(InputPlugin);
     for (mode, visible, locked) in [
         (CursorLockMode::Locked, false, true),
         (CursorLockMode::Confined, true, true),
