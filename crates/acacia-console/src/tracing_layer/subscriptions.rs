@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use crate::{LogCollectorSender, LogEntry};
 
@@ -7,34 +7,46 @@ use crate::{LogCollectorSender, LogEntry};
 pub struct ConsoleLogSubscriptions(Arc<Mutex<Vec<Weak<LogCollectorSender>>>>);
 
 /// Keeps one destination registered until its owning application is dropped.
+/// Dropping it waits for a delivery in flight on another thread, so the
+/// destination receives nothing afterwards and its channel has closed by the
+/// time the drop returns.
 pub struct ConsoleLogSubscription {
-    _sender: Arc<LogCollectorSender>,
+    sender: Arc<LogCollectorSender>,
+    subscriptions: ConsoleLogSubscriptions,
 }
 
 impl acacia_core::Resource for ConsoleLogSubscription {}
 
 impl ConsoleLogSubscriptions {
-    pub fn subscribe(&self, sender: LogCollectorSender) -> ConsoleLogSubscription {
-        let sender = Arc::new(sender);
-        self.0
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .push(Arc::downgrade(&sender));
-        ConsoleLogSubscription { _sender: sender }
+    fn lock(&self) -> MutexGuard<'_, Vec<Weak<LogCollectorSender>>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
     }
 
+    pub fn subscribe(&self, sender: LogCollectorSender) -> ConsoleLogSubscription {
+        let sender = Arc::new(sender);
+        self.lock().push(Arc::downgrade(&sender));
+        ConsoleLogSubscription {
+            sender,
+            subscriptions: self.clone(),
+        }
+    }
+
+    /// Delivers under the lock, so no sender this upgrades outlives it.
     pub(super) fn send(&self, entry: LogEntry) {
-        let senders = {
-            let mut subscriptions = self.0.lock().unwrap_or_else(|error| error.into_inner());
-            subscriptions.retain(|sender| sender.strong_count() > 0);
-            subscriptions
-                .iter()
-                .filter_map(Weak::upgrade)
-                .collect::<Vec<_>>()
-        };
-        for sender in senders {
+        for sender in self.lock().iter().filter_map(Weak::upgrade) {
             sender.send(entry.clone());
         }
+    }
+}
+
+impl Drop for ConsoleLogSubscription {
+    fn drop(&mut self) {
+        let own = Arc::downgrade(&self.sender);
+        self.subscriptions
+            .lock()
+            .retain(|sender| !sender.ptr_eq(&own));
+        // `self.sender` is now the only strong reference, and nothing can
+        // upgrade the removed entry, so the channel closes when it drops.
     }
 }
 

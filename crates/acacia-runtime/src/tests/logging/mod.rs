@@ -24,5 +24,8 @@ fn application_console_joins_the_boot_subscriber() {
             .any(|entry| entry.message == "application console subscription test")
     );
     drop(app);
+    // The boot subscriber is process-wide, so tests on other threads may have
+    // logged into this channel before the drop closed it.
+    receiver.drain(usize::MAX);
     assert!(receiver.is_disconnected());
 }
