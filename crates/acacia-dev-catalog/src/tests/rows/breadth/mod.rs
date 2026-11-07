@@ -368,6 +368,8 @@ fn rows_carry_fixture_and_capability_wiring() {
             "acceptance.fixture-editor-ui-driver"
         ]
     );
+    assert!(acceptance[0].env.contains(&(FIXTURE_DEBUGINFO_ENV, "0")));
+    assert!(!sibling[0].env.contains(&(FIXTURE_DEBUGINFO_ENV, "0")));
 
     let gpu = build_rows(&[fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
     assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));

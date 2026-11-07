@@ -4,7 +4,9 @@ use std::{
 };
 
 use acacia_dev_fixtures::{
-    fixtures::{ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, PLAY_CHILD},
+    fixtures::{
+        ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, FIXTURE_DEBUGINFO_ENV, PLAY_CHILD,
+    },
     import_artifacts::IMPORT_FIXTURE_WORKER,
 };
 use acacia_dev_support::cargo_target::CargoTestTarget;
@@ -579,6 +581,9 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
             }
         }
         Fixture::AcceptanceExecutables => {
+            // Its tests capture their own executable under the acceptance size
+            // cap, which measures a binary without the dev profile's debuginfo.
+            row.env.push((FIXTURE_DEBUGINFO_ENV, "0"));
             with_executable(
                 &mut row,
                 "ACACIA_ACCEPTANCE_ACACIA_PATH",
