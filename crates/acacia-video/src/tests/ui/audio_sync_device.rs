@@ -1,5 +1,6 @@
 use super::*;
 
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
@@ -22,14 +23,23 @@ const MINIMUM_LOOPED_CURSOR_DURATION: Duration = Duration::from_secs(120);
 const CURSOR_STABLE_DURATION: Duration = Duration::from_millis(50);
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 
+// A process opens one audio output: each app that adds `AudioPlugin` takes
+// over its mixer, and the mismatch test reopens the device at another rate.
+// These tests therefore play one at a time.
+static DEVICE_LOCK: Mutex<()> = Mutex::new(());
+
 struct DevicePlayback {
     app: acacia_app::App,
     entity: acacia_core::Entity,
     path: std::path::PathBuf,
+    // Declared last so the app releases the output before the next test opens it.
+    _device: MutexGuard<'static, ()>,
 }
 
 impl DevicePlayback {
     fn new(tag: &str, mismatch: bool) -> Self {
+        // A failed test poisons the lock; recovering keeps it from failing the rest.
+        let device = DEVICE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         let path = write_temp_video(tag);
         let markup = format!(
             "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
@@ -56,7 +66,12 @@ impl DevicePlayback {
         }
         println!("{tag}: actual output rate {output_rate} Hz");
 
-        let mut playback = Self { app, entity, path };
+        let mut playback = Self {
+            app,
+            entity,
+            path,
+            _device: device,
+        };
         wait_for_cursor_advance(&mut playback.app);
         playback
     }
