@@ -6,7 +6,8 @@ use acacia_project::scaffold::ScaffoldOptions;
 use crate::error::CliError;
 
 pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
-    let engine_paths = resolve_engine_paths();
+    let engine_paths =
+        resolve_engine_paths(std::env::var("ACACIA_ENGINE_DIR").ok().map(PathBuf::from));
     let project_dir = Path::new(name);
     let project_name = project_dir
         .file_name()
@@ -33,19 +34,17 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
 /// Resolve paths to engine DLLs (Acacia.Engine.dll, Acacia.SourceGenerator.dll).
 ///
 /// Resolution order for engine DLL:
-/// 1. `ACACIA_ENGINE_DIR` environment variable
+/// 1. `engine_dir`, which `acacia new` takes from `ACACIA_ENGINE_DIR`
 /// 2. The install's own `lib/dotnet` when the CLI runs from one, otherwise
 ///    the workspace debug build of the source checkout it was built from
 ///
 /// Source generator is searched in the same directories plus an `analyzers/` subdirectory.
-pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EnginePaths> {
+pub(crate) fn resolve_engine_paths(
+    engine_dir: Option<PathBuf>,
+) -> Option<acacia_project::scaffold::EnginePaths> {
     use acacia_project::scaffold::EnginePaths;
 
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
-    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
-        candidates.push(PathBuf::from(dir));
-    }
+    let mut candidates: Vec<PathBuf> = engine_dir.into_iter().collect();
 
     let layout = InstallLayout::current();
     let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

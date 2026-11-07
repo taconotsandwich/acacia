@@ -190,22 +190,14 @@ fn template_id_is_case_sensitive() {
 }
 
 #[test]
-fn env_var_resolution() {
+fn engine_dir_resolution() {
     let dir = tempfile::tempdir().unwrap();
     let lib_dir = dir.path().join("engine-libs");
     std::fs::create_dir_all(&lib_dir).unwrap();
     std::fs::write(lib_dir.join("Acacia.Engine.dll"), b"fake").unwrap();
     std::fs::write(lib_dir.join("Acacia.SourceGenerator.dll"), b"fake-gen").unwrap();
 
-    // Safety: This test does not run in parallel with other tests that read
-    // ACACIA_ENGINE_DIR.
-    unsafe {
-        std::env::set_var("ACACIA_ENGINE_DIR", lib_dir.to_str().unwrap());
-    }
-    let result = resolve_engine_paths();
-    unsafe {
-        std::env::remove_var("ACACIA_ENGINE_DIR");
-    }
+    let result = resolve_engine_paths(Some(lib_dir));
 
     assert!(result.is_some());
     let paths = result.unwrap();
