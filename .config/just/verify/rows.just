@@ -1,5 +1,5 @@
 # The breadth steps, as JSON lines for run-steps.
-[group("macos")]
+[group("any"), group("host"), group("macos")]
 [metadata("rows=breadth")]
 rows-breadth:
     @cargo run --quiet -p acacia-dev-catalog -- breadth

@@ -192,7 +192,7 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
     );
     assert_eq!(beside(host, producer, &before(&steps)), (false, false));
 
-    // Removing this real producer edge restores overlap on their shared host.
+    // Removing this real producer edge restores overlap on both hosts.
     let mut missing = steps.clone();
     let host_at = missing.iter().position(|step| step.id == host.id).unwrap();
     missing[host_at]
@@ -200,7 +200,7 @@ fn host_breadth_waits_for_the_compiled_child_it_executes() {
         .retain(|id| id != &producer.id);
     assert_eq!(
         beside(&missing[host_at], producer, &before(&missing)),
-        (false, true)
+        (true, true)
     );
 }
 

@@ -43,7 +43,8 @@ fn no_gpu_source_test_runs_in_two_steps() {
         .collect::<Vec<_>>();
     let mut runners = std::collections::BTreeMap::<(String, String), Vec<&str>>::new();
     let mut reached = std::collections::BTreeSet::new();
-    for source in crate::gpu_sources::tests(&root, &inventory)
+    let tree = crate::source_modules::workspace_tree(&root).expect("workspace module tree");
+    for source in crate::gpu_sources::tests(&root, &inventory, &tree)
         .expect("registered GPU source tests")
         .into_iter()
         .filter(|source| gpu_hosts::source_runs_here(source.file.to_str().unwrap()))

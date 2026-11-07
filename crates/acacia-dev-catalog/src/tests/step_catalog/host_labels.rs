@@ -76,8 +76,9 @@ fn producer_dependence(step: &CatalogStep, hosts: &BTreeMap<&str, &str>) -> Opti
 
 #[test]
 fn every_any_step_gives_the_same_result_on_every_host() {
-    let cfgs = crate::platform_cfgs::platform_cfgs(&acacia_dev_support::workspace_root().unwrap())
-        .unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let tree = crate::source_modules::workspace_tree(&root).unwrap();
+    let cfgs = crate::platform_cfgs::platform_cfgs(&root, &tree).unwrap();
     let steps = live_catalog_steps();
     let hosts = steps
         .iter()

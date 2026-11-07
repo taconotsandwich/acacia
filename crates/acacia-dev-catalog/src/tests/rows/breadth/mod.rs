@@ -342,7 +342,7 @@ fn rows_carry_fixture_and_capability_wiring() {
         [IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE]
     );
     assert!(sibling[0].workspace_env.is_empty());
-    assert_eq!(sibling[0].host, Host::MacOsAarch64);
+    assert_eq!(sibling[0].host, Host::PerHost);
 
     let acceptance = build_rows(&[fixture_row(
         Fixture::AcceptanceExecutables,

@@ -55,6 +55,14 @@ pub struct ModuleTree {
     pub errors: BTreeSet<String>,
 }
 
+/// The module tree of every workspace member target, read from `root`.
+pub fn workspace_tree(root: &Path) -> Result<ModuleTree, String> {
+    let roots = workspace_roots(root)?;
+    Ok(walk(&roots, |path| {
+        std::fs::read_to_string(root.join(path)).ok()
+    }))
+}
+
 // Every workspace member target's crate root, relative to `root`.
 pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
     let metadata = acacia_dev_support::workspace_metadata(root)?;

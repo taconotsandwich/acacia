@@ -139,7 +139,6 @@ pub(super) fn breadth_steps<'a>(
         .filter(|step| step.id.starts_with("breadth."))
         .map(|step| BreadthStep {
             id: &step.id,
-            mac_scoped: step.required_environment() == "macos-aarch64",
             libtest: tests.get(step.id.as_str()).is_some_and(|test| !test.custom),
             packages: command_selection(&step.args()).map(|selection| {
                 selection
@@ -179,16 +178,14 @@ fn validate_named_step_execution(
 /// What the breadth check reads of a `breadth.` step.
 pub(super) struct BreadthStep<'a> {
     id: &'a str,
-    /// Whether it runs only on Apple Silicon macOS.
-    mac_scoped: bool,
     /// Whether it runs libtest suites.
     libtest: bool,
     /// The packages its Cargo selection names, or why it cannot be parsed.
     packages: Result<Vec<String>, String>,
 }
 
-/// Every breadth step runs one breadth package's libtest suites on Apple
-/// Silicon macOS, and every breadth package has one.
+/// Every breadth step runs one breadth package's libtest suites, and every
+/// breadth package has one.
 fn validate_breadth_steps(
     breadth_packages: &BTreeSet<String>,
     steps: &[BreadthStep<'_>],
@@ -213,11 +210,6 @@ pub(super) fn active_breadth_packages(
     let mut active = BTreeSet::new();
     for step in steps {
         let id = step.id;
-        if !step.mac_scoped {
-            return Err(format!(
-                "breadth step `{id}` must be scoped to Apple Silicon macOS"
-            ));
-        }
         if !step.libtest {
             return Err(format!(
                 "breadth step `{id}` must use existing exact libtest evidence"

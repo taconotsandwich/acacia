@@ -343,7 +343,7 @@ fn breadth_check<R>(steps: &[CatalogStep], check: impl FnOnce(&[BreadthStep<'_>]
 }
 
 #[test]
-fn breadth_steps_are_mac_scoped_and_package_bound() {
+fn breadth_steps_are_package_bound() {
     let packages = BTreeSet::from(["acacia-core".to_owned(), "acacia-render".to_owned()]);
     let active = |steps: &[CatalogStep]| {
         breadth_check(steps, |steps| active_breadth_packages(&packages, steps))
@@ -361,13 +361,6 @@ fn breadth_steps_are_mac_scoped_and_package_bound() {
     let non_breadth = breadth_step("breadth.acacia-pkg", "acacia-pkg");
     let error = active(&[non_breadth]).unwrap_err();
     assert!(error.contains("not a breadth package"), "{error}");
-
-    let wrong_host = CatalogStep {
-        host: "any".to_owned(),
-        ..breadth_step("breadth.acacia-core", "acacia-core")
-    };
-    let error = active(&[wrong_host]).unwrap_err();
-    assert!(error.contains("Apple Silicon macOS"), "{error}");
 }
 
 #[test]

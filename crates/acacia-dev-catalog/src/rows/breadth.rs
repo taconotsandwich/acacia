@@ -16,6 +16,7 @@ use crate::{
 
 use super::{Host, Libtest, Row, RowKind, Suite};
 
+mod labels;
 mod ownership;
 mod partition;
 pub use partition::{EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_packages, coverage_partition};
@@ -43,7 +44,8 @@ impl Capability {
         match self {
             Self::GpuAdapter => Some("gpu-adapter-hardware"),
             Self::AudioOutputDevice => Some("audio-output-device"),
-            // The verifier's preflight passes a Metal toolchain on every host.
+            // The Mac's preflight passes a Metal toolchain, and only the Mac
+            // runs such a row.
             Self::None | Self::DotnetToolchain | Self::MetalToolchain => None,
         }
     }
@@ -132,11 +134,15 @@ impl RowGroup {
 pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
     let catalog = policy::load(root)?;
     let packages = breadth_packages(inventory)?;
-    ownership::partition(
-        root,
-        inventory,
-        generate_rows(inventory, &catalog, &packages)?,
-    )
+    let named = crate::step_catalog::named_steps(root)?;
+    let tree = crate::source_modules::workspace_tree(root)?;
+    let mut rows = generate_rows(inventory, &catalog, &packages)?;
+    labels::label(
+        &mut rows,
+        &crate::platform_cfgs::platform_cfgs(root, &tree)?,
+        &named,
+    )?;
+    ownership::partition(root, inventory, &tree, &named, rows)
 }
 
 fn generate_rows(
@@ -542,8 +548,9 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         name: first.name,
         args: first.args.clone(),
         timeout: first.timeout,
-        host: Host::MacOsAarch64,
-        tiers: &["macos"],
+        // Each host runs a row until `labels` finds where it runs.
+        host: Host::PerHost,
+        tiers: &["host"],
         env,
         workspace_env: Vec::new(),
         waits: first.fixture.waits(),

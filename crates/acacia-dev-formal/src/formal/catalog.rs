@@ -27,7 +27,7 @@ const DOMAINS: &[DomainDefinition] = &[
     },
     DomainDefinition {
         id: "breadth",
-        subject: "Apple Silicon workspace breadth contracts",
+        subject: "workspace breadth contracts",
     },
     DomainDefinition {
         id: "coreclr",

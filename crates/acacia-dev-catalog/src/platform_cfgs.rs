@@ -6,6 +6,8 @@ use std::{collections::BTreeMap, path::Path};
 
 use syn::buffer::{Cursor, TokenBuffer};
 
+use crate::source_modules::ModuleTree;
+
 /// The cfg options whose value depends on the platform a build is for.
 const PLATFORM_CFGS: &[&str] = &[
     "target_os",
@@ -27,8 +29,8 @@ const TARGET_ONLY_CFGS: &[(&str, &str)] = &[
 ];
 
 /// Each workspace package whose own sources test a platform cfg, with the
-/// first such cfg and the file that holds it.
-pub fn platform_cfgs(root: &Path) -> Result<BTreeMap<String, String>, String> {
+/// first such cfg and the file that holds it, given the workspace module tree.
+pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, String>, String> {
     let metadata = acacia_dev_support::workspace_metadata(root)?;
     let mut packages = BTreeMap::new();
     for package in metadata
@@ -45,9 +47,6 @@ pub fn platform_cfgs(root: &Path) -> Result<BTreeMap<String, String>, String> {
             packages.insert(file.to_path_buf(), package.name.to_string());
         }
     }
-    let roots = crate::source_modules::workspace_roots(root)?;
-    let tree =
-        crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
     if !tree.errors.is_empty() {
         return Err(format!("workspace module tree: {:?}", tree.errors));
     }
@@ -75,6 +74,11 @@ pub fn platform_cfgs(root: &Path) -> Result<BTreeMap<String, String>, String> {
 /// The first `cfg(..)`, `cfg!(..)` or `cfg_attr(..)` in `source` whose
 /// predicate names a platform cfg.
 pub fn platform_cfg(source: &str) -> Option<String> {
+    // Tokenizing is the slow part, and a source that never spells a platform
+    // cfg holds none.
+    if !source.contains("cfg") || !PLATFORM_CFGS.iter().any(|name| source.contains(name)) {
+        return None;
+    }
     let tokens = TokenBuffer::new2(source.parse().ok()?);
     first_platform_cfg(tokens.begin())
 }

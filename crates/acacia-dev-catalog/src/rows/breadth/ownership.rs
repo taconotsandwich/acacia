@@ -12,6 +12,7 @@ use crate::{
     },
     gpu_sources::SourceTest,
     rows::{Host, Row, RowKind},
+    source_modules::ModuleTree,
     step_catalog::{CatalogStep, cargo_tests},
 };
 
@@ -20,22 +21,24 @@ use super::leak;
 type Case = (String, ExecutingTarget, String);
 
 /// Keep the original targets, doctests and uncovered CPU tests. Only a
-/// registered GPU name that another owner runs receives an exact skip.
+/// registered GPU name that another owner runs everywhere the row runs
+/// receives an exact skip.
 pub(super) fn partition(
     root: &Path,
     inventory: &CargoInventory,
+    tree: &ModuleTree,
+    named: &[CatalogStep],
     rows: Vec<Row>,
 ) -> Result<Vec<Row>, String> {
-    let sources = crate::gpu_sources::tests(root, inventory)?;
+    let sources = crate::gpu_sources::tests(root, inventory, tree)?;
     let packages = sources
         .iter()
         .map(|source| source.package.as_str())
         .collect::<BTreeSet<_>>();
-    let named = crate::step_catalog::named_steps(root)?
-        .into_iter()
+    let named = named
+        .iter()
         .filter(|step| {
-            Host::MacOsAarch64.admits(&step.host)
-                && step.program() == "cargo"
+            step.program() == "cargo"
                 && command_selection(&step.args()).is_ok_and(|selection| {
                     selection
                         .cargo
@@ -44,6 +47,7 @@ pub(super) fn partition(
                         .any(|package| packages.contains(package))
                 })
         })
+        .cloned()
         .collect::<Vec<_>>();
     let mut owned = named_ownership(inventory, &named, &sources)?;
     let metadata = acacia_dev_support::workspace_metadata(root)?;
@@ -70,7 +74,10 @@ pub(super) fn partition(
                 && runs_test(&selection, &enabled, &source.test)
             {
                 let key = case(source);
-                if owned.contains(&key) {
+                if owned
+                    .get(&key)
+                    .is_some_and(|owners| covered(owners, row.host))
+                {
                     exclusions
                         .entry(source.target.clone())
                         .or_default()
@@ -80,7 +87,14 @@ pub(super) fn partition(
                 }
             }
         }
-        owned.extend(claims);
+        // A GPU test gives the host's adapter's result.
+        if !claims.is_empty() && row.host == Host::Any {
+            row.host = Host::PerHost;
+            row.tiers = super::labels::tiers(row.host);
+        }
+        for key in claims {
+            owned.entry(key).or_default().insert(row.host.name());
+        }
         if exclusions.is_empty() {
             result.push(row);
             continue;
@@ -153,6 +167,18 @@ pub(super) fn partition(
     Ok(result)
 }
 
+/// The hosts that run GPU tests: a hardware adapter is a development host's.
+const GPU_HOSTS: [Host; 2] = [Host::LinuxX86_64, Host::MacOsAarch64];
+
+/// Whether owners on these hosts run a GPU test on every GPU host a row on
+/// `row` runs on.
+fn covered(owners: &BTreeSet<&str>, row: Host) -> bool {
+    GPU_HOSTS
+        .iter()
+        .filter(|host| host.admits(row.name()))
+        .all(|host| owners.iter().any(|owner| host.admits(owner)))
+}
+
 fn case(source: &SourceTest) -> Case {
     (
         source.package.clone(),
@@ -161,13 +187,14 @@ fn case(source: &SourceTest) -> Case {
     )
 }
 
-fn named_ownership(
+/// Each GPU case a named step runs, with the hosts of the steps that run it.
+fn named_ownership<'a>(
     inventory: &CargoInventory,
-    named: &[CatalogStep],
+    named: &'a [CatalogStep],
     sources: &[SourceTest],
-) -> Result<BTreeSet<Case>, String> {
+) -> Result<BTreeMap<Case, BTreeSet<&'a str>>, String> {
     let runs = cargo_tests(inventory, named).map_err(|errors| errors.join("\n"))?;
-    let mut owned = BTreeSet::new();
+    let mut owned = BTreeMap::<Case, BTreeSet<&str>>::new();
     for step in named {
         let Some(run) = runs.get(step.id.as_str()).filter(|run| !run.custom) else {
             continue;
@@ -184,7 +211,7 @@ fn named_ownership(
             .filter(|source| source.package == run.package && run.targets.contains(&source.target))
         {
             if runs_test(&selection, &enabled, &source.test) {
-                owned.insert(case(source));
+                owned.entry(case(source)).or_default().insert(&step.host);
             }
         }
     }

@@ -5,6 +5,7 @@ use std::{collections::BTreeSet, path::Path};
 use crate::{
     cargo_inventory::{CargoInventory, ModuleTest},
     cargo_selection::ExecutingTarget,
+    source_modules::ModuleTree,
 };
 
 #[path = "tests/gpu_inventory/data.rs"]
@@ -24,12 +25,14 @@ pub struct SourceTest {
 }
 
 /// The registered sources' named tests, using the same source placements,
-/// target identities and feature gates as the single-owner guard.
-pub fn tests(root: &Path, inventory: &CargoInventory) -> Result<Vec<SourceTest>, String> {
+/// target identities and feature gates as the single-owner guard, given the
+/// workspace module tree.
+pub fn tests(
+    root: &Path,
+    inventory: &CargoInventory,
+    tree: &ModuleTree,
+) -> Result<Vec<SourceTest>, String> {
     let metadata = acacia_dev_support::workspace_metadata(root)?;
-    let roots = crate::source_modules::workspace_roots(root)?;
-    let tree =
-        crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
     let sources = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
         .map(Path::new)

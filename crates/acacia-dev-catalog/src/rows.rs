@@ -63,6 +63,8 @@ pub struct Row {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Host {
     Any,
+    /// Every host, whose results can differ, so each runs it.
+    PerHost,
     NoStd,
     LinuxX86_64,
     MacOsAarch64,
@@ -124,8 +126,9 @@ fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, St
 }
 
 impl Host {
-    /// Whether a step gated on `gate` runs where this host gate holds. The
-    /// `android` gate depends on a device, not the host, so no host admits it.
+    /// Whether a step gated on `gate` runs everywhere this host gate holds.
+    /// The `android` gate depends on a device, not the host, so no host
+    /// admits it.
     pub fn admits(self, gate: &str) -> bool {
         match gate {
             "any" | "per-host" => true,
@@ -142,6 +145,7 @@ impl Host {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Any => "any",
+            Self::PerHost => "per-host",
             Self::NoStd => "no-std",
             Self::LinuxX86_64 => "linux-x86_64",
             Self::MacOsAarch64 => "macos-aarch64",
