@@ -4,13 +4,14 @@ use super::*;
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
     CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedImportAssertion, ScenarioCaseId,
-    ScenarioCaseMetadata, contract::runner_capability,
+    ScenarioCaseMetadata, contract::runner_capability, executable_artifact::lock_test_environment,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_supported_import_driver_projects_the_exact_hand_authored_scene() {
+    let _environment_lock = lock_test_environment();
     let (mut world, drafts) = reviewed_import_world("import-supported-gltf-001", None);
     world.prepare_reviewed_supported_import().unwrap();
     world.execute_reviewed_supported_import().unwrap();
@@ -56,6 +57,7 @@ fn reviewed_supported_import_driver_projects_the_exact_hand_authored_scene() {
 
 #[test]
 fn reviewed_rejected_import_driver_executes_all_outline_rows() {
+    let _environment_lock = lock_test_environment();
     for (case, input, phase, kind, context) in [
         (
             "unsupported-extension",
@@ -120,6 +122,7 @@ fn reviewed_rejected_import_driver_executes_all_outline_rows() {
 
 #[test]
 fn reviewed_changed_terrain_driver_records_semantic_republication() {
+    let _environment_lock = lock_test_environment();
     let (mut world, drafts) = reviewed_import_world("import-settings-reimport-001", None);
     world.prepare_reviewed_changed_terrain().unwrap();
     world.execute_reviewed_changed_terrain().unwrap();
@@ -162,6 +165,7 @@ fn reviewed_changed_terrain_driver_records_semantic_republication() {
 
 #[test]
 fn reviewed_noop_terrain_driver_records_exact_publication_identity() {
+    let _environment_lock = lock_test_environment();
     let (mut world, drafts) = reviewed_import_world("import-noop-reimport-001", None);
     world.prepare_reviewed_noop_terrain().unwrap();
     world.execute_reviewed_noop_terrain().unwrap();
