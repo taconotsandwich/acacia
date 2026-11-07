@@ -158,6 +158,21 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&OBJECT_MOTION),
         as_sets(&[&[], &["GPU_DRIVEN_INSTANCING"]])
     );
+    // subsurface.rs `SubsurfaceFeature`: a multisampled scene reads its samples.
+    assert_eq!(
+        define_sets_of(&SUBSURFACE),
+        as_sets(&[&[], &["MULTISAMPLED"]])
+    );
+    // decal_feature/codec.rs `build`: encode or decode, single or multisampled.
+    assert_eq!(
+        define_sets_of(&DECAL_CODEC),
+        as_sets(&[
+            &[],
+            &["DECODE"],
+            &["MULTISAMPLED"],
+            &["DECODE", "MULTISAMPLED"]
+        ])
+    );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
         if matches!(
@@ -168,6 +183,8 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "pbr_deferred_lighting"
                 | "stylized_forward"
                 | "object_motion"
+                | "subsurface"
+                | "decal_codec"
         ) {
             continue;
         }
