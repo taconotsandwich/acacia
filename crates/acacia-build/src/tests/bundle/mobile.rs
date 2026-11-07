@@ -150,3 +150,36 @@ fn android_bundles_rewrite_the_vendored_gradle_wrapper() {
         assert_eq!(mode & 0o777, 0o755);
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn adb_names_the_sdk_that_installed_it() {
+    use crate::bundle::android::adb_android_sdk;
+
+    let root = tempfile::tempdir().unwrap();
+    let sdk = root.path().join("tools/android-sdk");
+    std::fs::create_dir_all(sdk.join("platform-tools")).unwrap();
+    std::fs::create_dir_all(sdk.join("licenses")).unwrap();
+    std::fs::write(sdk.join("platform-tools/adb"), "adb").unwrap();
+    let bin = root.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    std::os::unix::fs::symlink(sdk.join("platform-tools/adb"), bin.join("adb")).unwrap();
+    assert_eq!(
+        adb_android_sdk(&bin.join("adb")),
+        Some(sdk.canonicalize().unwrap())
+    );
+
+    let standalone = root.path().join("Caskroom/android-platform-tools/37.0.2");
+    std::fs::create_dir_all(standalone.join("platform-tools")).unwrap();
+    std::fs::write(standalone.join("platform-tools/adb"), "adb").unwrap();
+    assert_eq!(
+        adb_android_sdk(&standalone.join("platform-tools/adb")),
+        None
+    );
+
+    let distribution = root.path().join("usr/bin");
+    std::fs::create_dir_all(&distribution).unwrap();
+    std::fs::create_dir_all(root.path().join("usr/licenses")).unwrap();
+    std::fs::write(distribution.join("adb"), "adb").unwrap();
+    assert_eq!(adb_android_sdk(&distribution.join("adb")), None);
+}

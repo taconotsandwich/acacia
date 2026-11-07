@@ -8,7 +8,8 @@ use super::{
     AndroidToolchainOwner, CapabilityProbeFacts, ConcreteProbeResult,
     toolchain::{
         ANDROID_RUST_TARGET, HostProbeSystem, ProbeIssue, ProbeSystem, canonical_directory,
-        observed_executable_identity, resolve_rust_target, run_required,
+        canonical_file, find_path_tool, observed_executable_identity, resolve_rust_target,
+        run_required,
     },
 };
 use crate::executable_artifact::ExecutableFileIdentity;
@@ -78,14 +79,41 @@ fn resolve_android_sdk(system: &impl ProbeSystem) -> Result<PathBuf, ProbeIssue>
             return configured_directory(system, variable, value, "Android SDK");
         }
     }
-    let candidate = conventional_android_sdk(system)?;
-    if !system.is_dir(&candidate) {
-        return Err(ProbeIssue::unavailable(format!(
-            "Android SDK was not found at {}",
-            candidate.display()
-        )));
+    let conventional = conventional_android_sdk(system);
+    if let Ok(candidate) = &conventional
+        && system.is_dir(candidate)
+    {
+        return canonical_directory(system, candidate, "Android SDK");
     }
-    canonical_directory(system, &candidate, "Android SDK")
+    if let Some(sdk_root) = path_adb_android_sdk(system)? {
+        return Ok(sdk_root);
+    }
+    let candidate = conventional?;
+    Err(ProbeIssue::unavailable(format!(
+        "Android SDK was not found at {} or as the SDK of an `adb` on PATH",
+        candidate.display()
+    )))
+}
+
+/// The SDK that installed the `adb` on PATH as its `platform-tools/adb`,
+/// following links. An `adb` packaged on its own, such as a distribution or
+/// Homebrew package, has no SDK `licenses` beside its `platform-tools` and
+/// names no SDK.
+fn path_adb_android_sdk(system: &impl ProbeSystem) -> Result<Option<PathBuf>, ProbeIssue> {
+    let Some(adb) = find_path_tool(system, "adb")? else {
+        return Ok(None);
+    };
+    let adb = canonical_file(system, &adb, "PATH adb")?;
+    let Some(sdk_root) = adb
+        .parent()
+        .filter(|directory| directory.ends_with("platform-tools"))
+        .and_then(Path::parent)
+    else {
+        return Ok(None);
+    };
+    Ok(system
+        .is_dir(&sdk_root.join("licenses"))
+        .then(|| sdk_root.to_path_buf()))
 }
 
 fn conventional_android_sdk(system: &impl ProbeSystem) -> Result<PathBuf, ProbeIssue> {

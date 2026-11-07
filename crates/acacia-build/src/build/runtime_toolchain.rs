@@ -190,7 +190,7 @@ fn configure_android_runtime_build_env(
 ) -> Result<(), CliError> {
     let ndk = resolve_android_ndk().ok_or_else(|| {
         CliError::Other(
-            "Android build requires the Android NDK. Set ANDROID_NDK_HOME or install an NDK under ANDROID_HOME/ndk.".to_string(),
+            "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
         )
     })?;
     let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
@@ -259,7 +259,7 @@ pub(super) fn nativeaot_toolchain_path_prepends(
 
     let ndk = resolve_android_ndk().ok_or_else(|| {
         CliError::Other(
-            "Android build requires the Android NDK. Set ANDROID_NDK_HOME or install an NDK under ANDROID_HOME/ndk.".to_string(),
+            "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
         )
     })?;
     let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
@@ -279,36 +279,13 @@ fn resolve_android_ndk() -> Option<PathBuf> {
         }
     }
 
-    let mut sdk_roots = Vec::new();
-    if let Some(value) = std::env::var_os("ANDROID_HOME") {
-        sdk_roots.push(PathBuf::from(value));
-    }
-    if let Some(value) = std::env::var_os("ANDROID_SDK_ROOT") {
-        sdk_roots.push(PathBuf::from(value));
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        sdk_roots.push(PathBuf::from(home).join("Library/Android/sdk"));
-    }
-
-    for sdk in sdk_roots {
-        let ndk_dir = sdk.join("ndk");
-        if !ndk_dir.exists() {
-            continue;
-        }
-        let Ok(entries) = std::fs::read_dir(&ndk_dir) else {
-            continue;
-        };
-        let best = entries
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| path.is_dir())
-            .max_by(|a, b| ndk_version_key(a).cmp(&ndk_version_key(b)));
-        if let Some(path) = best {
-            return Some(path);
-        }
-    }
-
-    None
+    let ndk_dir = crate::bundle::resolve_android_sdk()?.join("ndk");
+    std::fs::read_dir(&ndk_dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .max_by(|a, b| ndk_version_key(a).cmp(&ndk_version_key(b)))
 }
 
 /// Sort key for an NDK version directory name like `26.1.10909125`: the dotted

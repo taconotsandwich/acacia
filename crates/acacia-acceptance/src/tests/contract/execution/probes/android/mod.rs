@@ -164,6 +164,32 @@ fn conventional_sdk_root_tracks_the_exact_host_os() {
 }
 
 #[test]
+fn sdk_root_falls_back_to_the_sdk_that_installed_adb_on_path() {
+    let mut system = TestProbeSystem::new("android-sdk-path-adb");
+    let home = system.root().join("home");
+    let sdk = system.root().join("tools/android-sdk");
+    let bin = system.root().join("bin");
+    system.set_var("HOME", home.clone().into_os_string());
+    system.add_path_directory(bin.clone());
+    system.add_file(sdk.join("platform-tools").join(binary("adb")));
+    system.add_link(
+        bin.join(binary("adb")),
+        sdk.join("platform-tools").join(binary("adb")),
+    );
+    let ProbeIssue::Unavailable(reason) = resolve_android_sdk(&system).unwrap_err() else {
+        panic!("an adb with no SDK licenses beside it must not name an SDK");
+    };
+    assert!(reason.contains("`adb` on PATH"));
+
+    system.add_dir(sdk.join("licenses"));
+    assert_eq!(resolve_android_sdk(&system).unwrap(), sdk);
+
+    let conventional = home.join("Android/Sdk");
+    system.add_dir(conventional.clone());
+    assert_eq!(resolve_android_sdk(&system).unwrap(), conventional);
+}
+
+#[test]
 fn ndk_inventory_accepts_only_numeric_versions() {
     assert_eq!(
         ndk_version_key(Path::new("/sdk/ndk/26.1.10909125")),

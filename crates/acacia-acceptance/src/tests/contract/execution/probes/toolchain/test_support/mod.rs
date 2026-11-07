@@ -19,6 +19,7 @@ pub(crate) struct TestProbeSystem {
     path_directories: Vec<PathBuf>,
     directories: BTreeSet<PathBuf>,
     files: BTreeMap<PathBuf, Vec<u8>>,
+    links: BTreeMap<PathBuf, PathBuf>,
     commands: BTreeMap<(PathBuf, Vec<String>), io::Result<ProbeCommandOutput>>,
     target_compilations: BTreeMap<(PathBuf, String), io::Result<RustTargetCompileOutput>>,
 }
@@ -70,6 +71,18 @@ impl TestProbeSystem {
         }
         self.files
             .insert(path, b"reviewed executable bytes".to_vec());
+    }
+
+    /// A link at `link` that resolves to `target`.
+    pub(crate) fn add_link(&mut self, link: PathBuf, target: PathBuf) {
+        if let Some(parent) = link.parent() {
+            self.add_dir(parent.to_path_buf());
+        }
+        self.links.insert(link, target);
+    }
+
+    fn resolve_link<'a>(&'a self, path: &'a Path) -> &'a Path {
+        self.links.get(path).map_or(path, PathBuf::as_path)
     }
 
     pub(crate) fn remove_dir_tree(&mut self, path: &Path) {
@@ -176,6 +189,7 @@ impl ProbeSystem for TestProbeSystem {
     }
 
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        let path = self.resolve_link(path);
         if self.is_dir(path) || self.is_file(path) {
             Ok(path.to_path_buf())
         } else {
@@ -188,12 +202,12 @@ impl ProbeSystem for TestProbeSystem {
     }
 
     fn is_file(&self, path: &Path) -> bool {
-        self.files.contains_key(path)
+        self.files.contains_key(self.resolve_link(path))
     }
 
     fn read_file(&self, path: &Path) -> io::Result<Vec<u8>> {
         self.files
-            .get(path)
+            .get(self.resolve_link(path))
             .cloned()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "not found"))
     }

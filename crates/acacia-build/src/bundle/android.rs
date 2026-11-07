@@ -282,8 +282,9 @@ fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error>
     std::fs::write(assets_dir.join(ANDROID_ASSET_MANIFEST), lines.join("\n"))
 }
 
-/// Locate the Android SDK root from the standard environment variables, falling
-/// back to the conventional macOS install path.
+/// Locate the Android SDK root: `ANDROID_HOME`, then `ANDROID_SDK_ROOT`, then
+/// the directory Android Studio installs to on this host, then the SDK whose
+/// `platform-tools` holds the `adb` on PATH.
 pub fn resolve_android_sdk() -> Option<PathBuf> {
     for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
         if let Some(value) = std::env::var_os(key) {
@@ -293,7 +294,30 @@ pub fn resolve_android_sdk() -> Option<PathBuf> {
             }
         }
     }
-    let home = std::env::var_os("HOME")?;
-    let path = PathBuf::from(home).join("Library/Android/sdk");
-    path.exists().then_some(path)
+    conventional_android_sdk()
+        .filter(|path| path.exists())
+        .or_else(|| acacia_fs::find_executable("adb").and_then(|adb| adb_android_sdk(&adb)))
+}
+
+fn conventional_android_sdk() -> Option<PathBuf> {
+    if cfg!(windows) {
+        let root = std::env::var_os("LOCALAPPDATA")?;
+        return Some(PathBuf::from(root).join("Android/Sdk"));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    if cfg!(target_os = "macos") {
+        Some(home.join("Library/Android/sdk"))
+    } else {
+        Some(home.join("Android/Sdk"))
+    }
+}
+
+/// The SDK that installed `adb` as its `platform-tools/adb`, following links.
+/// An `adb` packaged on its own, such as a distribution or Homebrew package,
+/// has no SDK `licenses` beside its `platform-tools` and names no SDK.
+pub(super) fn adb_android_sdk(adb: &Path) -> Option<PathBuf> {
+    let adb = adb.canonicalize().ok()?;
+    let platform_tools = adb.parent().filter(|dir| dir.ends_with("platform-tools"))?;
+    let sdk = platform_tools.parent()?;
+    sdk.join("licenses").is_dir().then(|| sdk.to_path_buf())
 }
