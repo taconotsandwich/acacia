@@ -202,6 +202,10 @@ fn run_qemu(elf: &Path, image: &Path, image_len: usize) -> Result<Output, String
             "256M",
             "-display",
             "none",
+            // The image uses no network. Without this the machine gets its
+            // default NIC, whose option ROM not every QEMU install ships.
+            "-nic",
+            "none",
             "-semihosting",
             "-serial",
             "stdio",
