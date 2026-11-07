@@ -32,7 +32,6 @@ const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
 const MANAGED_EDITOR_OUTPUT: &str = "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
-    "acacia-build",
     "acacia-editor-cli",
     "acacia-editor-host",
     "acacia-editor-app",

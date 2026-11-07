@@ -60,7 +60,7 @@ default	-	-	acacia-acceptance	-	-	600	acceptance-executables	none
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
 default	-	-	acacia-binary	-	-	300	none	none
-default	-	-	acacia-build	-	-	600	import-worker	none
+default	-	-	acacia-build	-	-	600	sibling-import-worker	none
 default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|runtime	-	600	none	none
 default	-	-	acacia-core	-	-	300	none	none
 default	-	-	acacia-derive	-	-	300	none	none

@@ -138,16 +138,16 @@ fn generated_rows_have_unique_ids_and_run_cargo() {
 #[test]
 fn generated_rows_keep_their_waits() {
     let (breadth, features) = workspace_rows();
-    let nativeaot = breadth
-        .iter()
-        .find(|row| row.id == "breadth.acacia-build.nativeaot")
-        .unwrap();
-    // It waits for the producer of the worker it runs, then for the step that
-    // stages that worker beside acacia-build's libtest hosts.
-    assert_eq!(
-        nativeaot.waits,
-        ["import.fixture-worker", BUILD_IMPORT_WORKER_FIXTURE]
-    );
+    // Each acacia-build row waits for the producer of the worker its tests
+    // run, then for the step that stages that worker beside its libtest hosts.
+    for id in ["breadth.acacia-build", "breadth.acacia-build.nativeaot"] {
+        let row = breadth.iter().find(|row| row.id == id).unwrap();
+        assert_eq!(
+            row.waits,
+            ["import.fixture-worker", BUILD_IMPORT_WORKER_FIXTURE],
+            "{id}"
+        );
+    }
     assert!(features[0].waits.is_empty());
 }
 
