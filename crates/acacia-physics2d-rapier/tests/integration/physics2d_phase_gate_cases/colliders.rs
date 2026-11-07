@@ -274,23 +274,32 @@ fn physics_material_2d_friction_affects_deceleration() {
 // -------------------------------------------------------------------------
 // 14. CCD anti-tunneling — two identical scenarios except one body has
 //     ccd_enabled=true. Both bodies start at x=0 with linvel=(200, 0),
-//     headed for a thin static wall at x=1.0. Without CCD, the body
-//     integrates ≈3.33 units in one tick at dt=1/60 and tunnels straight
-//     through the wall. With CCD, rapier's shape-cast sweep prevents the
-//     overshoot and the body lands on the near side (or stopped on contact).
+//     headed for a thin kinematic wall at x=1.0. Rapier sweeps every fast
+//     body against fixed colliders on its own, so a static wall stops both;
+//     ccd_enabled adds the sweep against bodies that are not fixed. Without
+//     it, the body integrates ≈3.33 units in one tick at dt=1/60 and tunnels
+//     straight through the kinematic wall. With it, rapier's shape-cast sweep
+//     prevents the overshoot and the body lands on the near side (or stopped
+//     on contact).
 // -------------------------------------------------------------------------
 
 #[test]
-fn ccd_prevents_tunneling_through_thin_static_collider() {
-    fn run_scenario(ccd_enabled: bool) -> (f32, bool) {
+fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
+    fn run_scenario(ccd_enabled: bool, wall_type: BodyType2D) -> (f32, bool) {
         let mut app = new_app();
 
-        // Thin static wall: rect of half-extents (0.05, 1.0) centered at
-        // x = 1.0. Total wall thickness = 0.1 along X.
+        // Thin wall: rect of half-extents (0.05, 1.0) centered at x = 1.0.
+        // Total wall thickness = 0.1 along X.
         let wall_x: f32 = 1.0;
         let wall_half_x: f32 = 0.05;
         let wall = app.world.spawn();
-        app.world.insert(wall, make_static());
+        app.world.insert(
+            wall,
+            Rigidbody2D {
+                body_type: wall_type,
+                ..Rigidbody2D::default()
+            },
+        );
         app.world
             .insert(wall, Collider2D::rect(Vec2::new(wall_half_x, 1.0)));
         insert_transform_2d(&mut app.world, wall, Vec2::new(wall_x, 0.0));
@@ -331,13 +340,22 @@ fn ccd_prevents_tunneling_through_thin_static_collider() {
         (pos_x, collided)
     }
 
-    let (pos_no_ccd, _) = run_scenario(false);
-    let (pos_with_ccd, ccd_collided) = run_scenario(true);
+    let (pos_no_ccd, _) = run_scenario(false, BodyType2D::Kinematic);
+    let (pos_with_ccd, ccd_collided) = run_scenario(true, BodyType2D::Kinematic);
+    let (pos_static_wall, _) = run_scenario(false, BodyType2D::Static);
 
     let wall_far_side = 1.0 + 0.05; // wall_x + wall_half_x
 
+    // A fixed wall stops a fast body whether or not it asks for CCD.
+    assert!(
+        pos_static_wall < wall_far_side,
+        "a static wall must stop a fast body without CCD (expected x < {}, got x = {})",
+        wall_far_side,
+        pos_static_wall
+    );
+
     // Without CCD: a single 1/60 s integration step with v = 200 moves the
-    // body ~3.33 units, so it ends up past the wall's far side.
+    // body ~3.33 units, so it ends up past the kinematic wall's far side.
     assert!(
         pos_no_ccd > wall_far_side,
         "without CCD the body should tunnel through the thin wall (expected x > {}, got x = {})",

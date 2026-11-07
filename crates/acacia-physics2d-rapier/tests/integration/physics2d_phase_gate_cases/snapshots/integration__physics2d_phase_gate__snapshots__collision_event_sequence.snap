@@ -4,8 +4,12 @@ expression: sequence
 ---
 [
     (
-        56,
+        55,
         "Enter",
+    ),
+    (
+        56,
+        "Stay",
     ),
     (
         57,
@@ -37,10 +41,6 @@ expression: sequence
     ),
     (
         64,
-        "Stay",
-    ),
-    (
-        65,
         "Stay",
     ),
 ]
