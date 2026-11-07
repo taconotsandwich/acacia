@@ -217,9 +217,14 @@ fn scene_activation_settles_references_before_creating_entities() {
     }
 }
 
-#[derive(Clone)]
-struct Messages(Arc<Mutex<Vec<String>>>);
-impl<S: tracing::Subscriber> Layer<S> for Messages {
+std::thread_local! {
+    static MESSAGES: core::cell::RefCell<Option<Vec<String>>> =
+        const { core::cell::RefCell::new(None) };
+}
+
+/// Records the messages logged on a thread while it captures.
+struct ThreadMessages;
+impl<S: tracing::Subscriber> Layer<S> for ThreadMessages {
     fn on_event(
         &self,
         event: &tracing::Event<'_>,
@@ -237,17 +242,38 @@ impl<S: tracing::Subscriber> Layer<S> for Messages {
                 }
             }
         }
-        event.record(&mut Message(&mut self.0.lock().unwrap()));
+        MESSAGES.with_borrow_mut(|lines| {
+            if let Some(lines) = lines {
+                event.record(&mut Message(lines));
+            }
+        });
     }
+}
+
+/// Messages `action` logs on this thread.
+///
+/// The subscriber is process-wide. Tracing caches whether a log site is
+/// enabled the first time any thread reaches it, and asks that thread's
+/// subscriber. Under a subscriber scoped to this thread, a test on another
+/// thread reaching the site first would disable it here too.
+fn capture_messages(action: impl FnOnce()) -> Vec<String> {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    INSTALL.call_once(|| {
+        tracing::subscriber::set_global_default(
+            tracing_subscriber::registry().with(ThreadMessages),
+        )
+        .expect("scene readiness tests own the process subscriber");
+    });
+    MESSAGES.set(Some(Vec::new()));
+    action();
+    MESSAGES.take().unwrap_or_default()
 }
 
 #[test]
 fn failed_scene_assets_settle_and_report_the_error_once() {
     let (root, child) = (AssetId::new(), AssetId::new());
     let mut app = app(root, child, true);
-    let messages = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::registry().with(Messages(messages.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    let messages = capture_messages(|| {
         for _ in 0..2 {
             let file = scene(&app, root);
             assert_eq!(
@@ -269,12 +295,11 @@ fn failed_scene_assets_settle_and_report_the_error_once() {
     );
     assert_eq!(
         messages
-            .lock()
-            .unwrap()
             .iter()
             .filter(|line| line.contains("readiness fixture asset is missing"))
             .count(),
-        1
+        1,
+        "{messages:?}"
     );
 }
 
@@ -282,15 +307,12 @@ fn failed_scene_assets_settle_and_report_the_error_once() {
 fn an_uncatalogued_reference_settles_and_is_reported_once_when_instantiated() {
     let mut app = app(AssetId::new(), AssetId::new(), false);
     let unknown = AssetId::new();
-    let messages = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::registry().with(Messages(messages.clone()));
-    tracing::subscriber::with_default(subscriber, || {
+    let lines = capture_messages(|| {
         let file = scene(&app, unknown);
         let loaded = load_node_file_into_world(&mut app.world, &file).unwrap();
         assert_eq!(loaded.all_entities.len(), 1);
         app.world.resource::<AssetServer>().drain_events();
     });
-    let lines = messages.lock().unwrap();
     assert_eq!(
         lines
             .iter()
