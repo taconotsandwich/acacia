@@ -4,6 +4,7 @@ pub mod cargo_hack;
 pub mod cargo_inventory;
 pub mod cargo_selection;
 pub mod gpu_sources;
+pub mod platform_cfgs;
 pub mod rows;
 pub mod source_modules;
 pub mod step_catalog;

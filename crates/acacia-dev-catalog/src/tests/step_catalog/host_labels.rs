@@ -10,29 +10,7 @@
 //! by hand: those that run no cargo command, and the acacia-net steps, which
 //! are `per-host` because they use the host's OS sockets.
 
-use syn::buffer::{Cursor, TokenBuffer};
-
 use super::*;
-
-/// The cfg options whose value depends on the platform a build is for.
-const PLATFORM_CFGS: &[&str] = &[
-    "target_os",
-    "target_family",
-    "target_arch",
-    "target_vendor",
-    "target_env",
-    "unix",
-    "windows",
-];
-
-/// The platform cfg atoms that name only targets no host is, so they cannot
-/// tell two hosts apart.
-const TARGET_ONLY_CFGS: &[(&str, &str)] = &[
-    ("target_arch", "wasm32"),
-    ("target_family", "wasm"),
-    ("target_os", "none"),
-    ("target_os", "unknown"),
-];
 
 /// The probes that look for a tool, which behaves the same on every host.
 const TOOL_PROBES: &[&str] = &["qemu"];
@@ -96,122 +74,10 @@ fn producer_dependence(step: &CatalogStep, hosts: &BTreeMap<&str, &str>) -> Opti
     })
 }
 
-/// Each workspace package whose own sources test a platform cfg, with the
-/// first such cfg and the file that holds it.
-fn platform_cfgs(root: &Path) -> BTreeMap<String, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root).unwrap();
-    let packages = metadata
-        .packages
-        .iter()
-        .filter(|package| metadata.workspace_members.contains(&package.id))
-        .flat_map(|package| {
-            package.targets.iter().map(|target| {
-                let file = target.src_path.as_std_path().strip_prefix(root).unwrap();
-                (file.to_path_buf(), package.name.to_string())
-            })
-        })
-        .collect::<BTreeMap<_, _>>();
-    let roots = crate::source_modules::workspace_roots(root).unwrap();
-    let tree =
-        crate::source_modules::walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok());
-    assert!(tree.errors.is_empty(), "{:?}", tree.errors);
-    let file_cfgs = tree
-        .reached
-        .iter()
-        .filter_map(|file| {
-            let source = std::fs::read_to_string(root.join(file)).unwrap();
-            platform_cfg(&source).map(|cfg| (file, cfg))
-        })
-        .collect::<BTreeMap<_, _>>();
-    let mut cfgs = BTreeMap::new();
-    for placement in &tree.placements {
-        if let Some(cfg) = file_cfgs.get(&placement.file) {
-            cfgs.entry(packages[&placement.root].clone())
-                .or_insert_with(|| format!("tests `{cfg}` in {}", placement.file.display()));
-        }
-    }
-    cfgs
-}
-
-/// The first `cfg(..)`, `cfg!(..)` or `cfg_attr(..)` in `source` whose
-/// predicate names a platform cfg.
-fn platform_cfg(source: &str) -> Option<String> {
-    let tokens = TokenBuffer::new2(source.parse().ok()?);
-    first_platform_cfg(tokens.begin())
-}
-
-fn first_platform_cfg(mut cursor: Cursor<'_>) -> Option<String> {
-    while let Some((_, next)) = cursor.token_tree() {
-        if let Some((ident, after)) = cursor.ident()
-            && (ident == "cfg" || ident == "cfg_attr")
-        {
-            let after = after
-                .punct()
-                .filter(|(punct, _)| punct.as_char() == '!')
-                .map_or(after, |(_, after)| after);
-            if let Some((inside, ..)) = after.any_group()
-                && names_platform(inside, ident == "cfg_attr")
-            {
-                return Some(format!("{ident}({})", inside.token_stream()));
-            }
-        }
-        if let Some((inside, ..)) = cursor.any_group()
-            && let Some(found) = first_platform_cfg(inside)
-        {
-            return Some(found);
-        }
-        cursor = next;
-    }
-    None
-}
-
-/// Whether a predicate names a platform cfg other than a target-only atom. A
-/// `cfg_attr` predicate ends at its first comma, before the attributes it adds.
-fn names_platform(mut cursor: Cursor<'_>, cfg_attr: bool) -> bool {
-    while let Some((_, next)) = cursor.token_tree() {
-        if cfg_attr
-            && cursor
-                .punct()
-                .is_some_and(|(punct, _)| punct.as_char() == ',')
-        {
-            return false;
-        }
-        if let Some((ident, after)) = cursor.ident()
-            && PLATFORM_CFGS.iter().any(|name| ident == name)
-        {
-            match after_target_only(&ident.to_string(), after) {
-                Some(after) => {
-                    cursor = after;
-                    continue;
-                }
-                None => return true,
-            }
-        }
-        if let Some((inside, ..)) = cursor.any_group()
-            && names_platform(inside, false)
-        {
-            return true;
-        }
-        cursor = next;
-    }
-    false
-}
-
-/// The cursor past `= "<value>"` when that value makes `name` a target-only
-/// atom.
-fn after_target_only<'a>(name: &str, cursor: Cursor<'a>) -> Option<Cursor<'a>> {
-    let (_, cursor) = cursor.punct().filter(|(punct, _)| punct.as_char() == '=')?;
-    let (value, cursor) = cursor.literal()?;
-    let value = value.to_string();
-    TARGET_ONLY_CFGS
-        .iter()
-        .any(|(option, target)| *option == name && value == format!("\"{target}\""))
-        .then_some(cursor)
-}
-
 #[test]
 fn every_any_step_gives_the_same_result_on_every_host() {
-    let cfgs = platform_cfgs(&acacia_dev_support::workspace_root().unwrap());
+    let cfgs = crate::platform_cfgs::platform_cfgs(&acacia_dev_support::workspace_root().unwrap())
+        .unwrap();
     let steps = live_catalog_steps();
     let hosts = steps
         .iter()
@@ -343,32 +209,4 @@ fn a_web_or_no_std_target_pin_takes_its_own_label() {
         host_dependence(&step, &cfgs).as_deref(),
         Some("pins `--target aarch64-unknown-none`, a `no-std` target")
     );
-}
-
-#[test]
-fn only_a_platform_predicate_counts() {
-    assert!(
-        platform_cfg("#[cfg(any(test, target_os = \"macos\"))] mod mac;")
-            .is_some_and(|cfg| cfg.starts_with("cfg(") && cfg.contains("target_os"))
-    );
-    assert!(platform_cfg("fn f() -> bool { cfg!(windows) }").is_some());
-    assert!(platform_cfg("#[cfg_attr(unix, path = \"unix.rs\")] mod sys;").is_some());
-    assert!(platform_cfg("macro_rules! m { () => { #[cfg(unix)] fn f() {} } }").is_some());
-    for source in [
-        "#[cfg(any(target_arch = \"wasm32\", unix))] mod web;",
-        "#[cfg(not(target_arch = \"aarch64\"))] mod native;",
-        "#[cfg(target_family = \"unix\")] mod unix;",
-    ] {
-        assert!(platform_cfg(source).is_some(), "{source}");
-    }
-    for source in [
-        "#[cfg(all(feature = \"parallel\", not(target_arch = \"wasm32\")))] mod parallel;",
-        "#[cfg(any(target_family = \"wasm\", target_os = \"none\", target_os = \"unknown\"))] mod bare;",
-        "#[cfg(test)] mod tests;",
-        "#[cfg(feature = \"windows\")] mod feature;",
-        "#[cfg_attr(test, allow(unix))] fn f() {}",
-        "// cfg(unix)\nconst DOC: &str = \"cfg(windows)\";",
-    ] {
-        assert_eq!(platform_cfg(source), None, "{source}");
-    }
 }
