@@ -54,3 +54,16 @@ fn canonical_selection_union_keeps_gpu_owner_and_uncovered_cpu_cases() {
         assert!(!(selects_test(&named, name) && selects_test(&after, name)));
     }
 }
+
+#[test]
+fn an_owner_covers_a_source_only_on_the_hosts_where_it_runs() {
+    let linux = BTreeSet::from(["linux-x86_64"]);
+    assert!(covered(&linux, Host::PerHost, "linux-x86_64"));
+    assert!(covered(&linux, Host::MacOsAarch64, "linux-x86_64"));
+    assert!(!covered(&linux, Host::PerHost, "any"));
+    assert!(covered(
+        &BTreeSet::from(["linux-x86_64", "macos-aarch64"]),
+        Host::PerHost,
+        "any"
+    ));
+}

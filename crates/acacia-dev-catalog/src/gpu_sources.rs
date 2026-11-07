@@ -14,6 +14,30 @@ pub(crate) use data::GPU_PROBE_TEST_SOURCE_INVENTORY;
 #[cfg(test)]
 pub(crate) use data::GPU_SOURCE_BINDINGS;
 
+// Backend sources whose live tests require a particular platform.
+const SOURCE_HOSTS: &[(&str, &str)] = &[
+    (
+        "crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs",
+        "linux-x86_64",
+    ),
+    (
+        "crates/acacia-video-vulkan/src/tests/backend.rs",
+        "linux-x86_64",
+    ),
+    (
+        "crates/acacia-video-vulkan/src/tests/conformance.rs",
+        "linux-x86_64",
+    ),
+];
+
+/// The host gate under which a registered source's tests run live.
+pub fn source_host(source: &str) -> &'static str {
+    SOURCE_HOSTS
+        .iter()
+        .find_map(|(path, host)| (*path == source).then_some(*host))
+        .unwrap_or("any")
+}
+
 pub struct SourceTest {
     #[cfg(test)]
     pub file: PathBuf,
@@ -22,6 +46,7 @@ pub struct SourceTest {
     pub package: String,
     pub target: ExecutingTarget,
     pub test: ModuleTest,
+    pub host: &'static str,
 }
 
 /// The registered sources' named tests, using the same source placements,
@@ -76,6 +101,7 @@ pub fn tests(
         let Some(executing) = crate::cargo_selection::target_identity(built) else {
             continue;
         };
+        let host = placement.file.to_str().map_or("any", source_host);
         for (path, ignored) in gpu_source_tests(&root.join(&placement.file))? {
             let name = placement
                 .module
@@ -103,6 +129,7 @@ pub fn tests(
                     gate,
                     ignored,
                 },
+                host,
             });
         }
     }

@@ -76,7 +76,7 @@ pub(super) fn partition(
                 let key = case(source);
                 if owned
                     .get(&key)
-                    .is_some_and(|owners| covered(owners, row.host))
+                    .is_some_and(|owners| covered(owners, row.host, source.host))
                 {
                     exclusions
                         .entry(source.target.clone())
@@ -170,12 +170,12 @@ pub(super) fn partition(
 /// The hosts that run GPU tests: a hardware adapter is a development host's.
 const GPU_HOSTS: [Host; 2] = [Host::LinuxX86_64, Host::MacOsAarch64];
 
-/// Whether owners on these hosts run a GPU test on every GPU host a row on
-/// `row` runs on.
-fn covered(owners: &BTreeSet<&str>, row: Host) -> bool {
+/// Whether owners on these hosts run a GPU test on every GPU host where both
+/// a row on `row` and the test's `source` run.
+fn covered(owners: &BTreeSet<&str>, row: Host, source: &str) -> bool {
     GPU_HOSTS
         .iter()
-        .filter(|host| host.admits(row.name()))
+        .filter(|host| host.admits(row.name()) && host.admits(source))
         .all(|host| owners.iter().any(|owner| host.admits(owner)))
 }
 
