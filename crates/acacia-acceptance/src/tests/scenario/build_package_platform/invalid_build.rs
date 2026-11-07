@@ -54,6 +54,7 @@ fn assert_rejected_build(
     expected_class: &str,
     expected_message: &str,
 ) {
+    let _environment = crate::executable_artifact::lock_test_environment();
     let rejected = typed_rejection(target, profile)
         .expect("invalid build error must retain the reviewed typed identity");
     assert_eq!(

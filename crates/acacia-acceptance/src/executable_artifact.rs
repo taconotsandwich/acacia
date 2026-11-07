@@ -36,6 +36,18 @@ pub(crate) fn lock_test_environment() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Fail a test that reads the executable environment without
+/// [`lock_test_environment`]. A free lock proves the omission, so a serial run
+/// catches every such test; a lock another test holds proves nothing.
+#[cfg(test)]
+fn assert_test_environment_locked(variable: &str) {
+    let held = matches!(
+        TEST_EXECUTABLE_ENVIRONMENT_LOCK.try_lock(),
+        Err(std::sync::TryLockError::WouldBlock)
+    );
+    assert!(held, "test read {variable} without lock_test_environment()");
+}
+
 impl std::error::Error for ExecutableArtifactError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -303,6 +315,8 @@ pub(crate) struct RequiredExecutableArtifact {
 impl RequiredExecutableArtifact {
     pub(crate) fn from_environment(role: ExecutableRole) -> Result<Self, ExecutableArtifactError> {
         let variable = role.environment_variable();
+        #[cfg(test)]
+        assert_test_environment_locked(variable);
         let value = std::env::var_os(variable)
             .ok_or(ExecutableArtifactError::EnvironmentMissing { role, variable })?;
         Self::capture(role, PathBuf::from(value))

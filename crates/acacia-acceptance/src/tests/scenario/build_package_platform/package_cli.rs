@@ -174,6 +174,7 @@ fn exact_cli_registry_cycle_reports_closed_path_without_project_publication() {
 }
 
 fn execute(case: PackageCliCase) -> Result<PackageCliObservation, String> {
+    let _environment = crate::executable_artifact::lock_test_environment();
     let mut scenario = PackageCliScenario::new(case)?;
     let run = scenario.run(case);
     let finish = scenario.finish();
