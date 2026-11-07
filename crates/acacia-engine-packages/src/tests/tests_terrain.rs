@@ -108,9 +108,11 @@ fn isolated_runtime_graph(
     .unwrap();
     std::fs::copy(root.join("Cargo.lock"), dir.join("Cargo.lock")).unwrap();
     // Development and build dependencies are not linked into the executable.
+    // Other targets' crates may be absent from this host's cache, so Cargo may
+    // download them.
     let output =
         std::process::Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-            .args(["tree", "--offline", "--edges", "normal", "--prefix", "none"])
+            .args(["tree", "--edges", "normal", "--prefix", "none"])
             .args(["--format", "{p}\t{f}", "--target", "all", "--manifest-path"])
             .arg(dir.join("Cargo.toml"))
             .output();

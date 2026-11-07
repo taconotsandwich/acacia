@@ -10,8 +10,10 @@ const RUNTIME_ROOTS: &[&str] = &["acacia-runtime", "acacia-engine-packages"];
 
 #[test]
 fn absent_from_shipped_runtime_graph() {
+    // The graph spans every target, whose crates may be absent from this
+    // host's cache, so Cargo may download them.
     let output = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version", "1", "--offline"])
+        .args(["metadata", "--format-version", "1", "--locked"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .expect("failed to spawn cargo metadata");
