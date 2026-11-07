@@ -2,31 +2,31 @@
   "frames": 40,
   "scenarios": {
     "hierarchy": {
-      "style.match_attempts": 623414,
+      "style.match_attempts": 631430,
       "ui.children": 38,
       "ui.inline_key": 13820,
       "ui.layout": 39,
       "ui.placement": 43083,
       "ui.shape": 817,
-      "ui.structural_probe": 9731,
+      "ui.structural_probe": 9739,
       "ui.structure": 38,
       "ui.style": 8606
     },
     "idle": {},
     "inspector": {
-      "style.match_attempts": 650759,
+      "style.match_attempts": 652511,
       "ui.children": 18,
       "ui.inline_key": 65892,
       "ui.layout": 81,
-      "ui.placement": 187536,
-      "ui.shape": 1868,
-      "ui.structural_probe": 12228,
+      "ui.placement": 188267,
+      "ui.shape": 1870,
+      "ui.structural_probe": 12252,
       "ui.structure": 18,
-      "ui.style": 8217
+      "ui.style": 8249
     },
     "orbit": {
-      "style.match_attempts": 30240,
-      "ui.structural_probe": 3378
+      "style.match_attempts": 30456,
+      "ui.structural_probe": 3402
     },
     "profiler": {
       "style.match_attempts": 76867,
