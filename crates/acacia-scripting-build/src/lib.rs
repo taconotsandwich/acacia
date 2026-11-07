@@ -12,3 +12,7 @@ pub use nativeaot::{NativeAotBuilder, NativeAotError};
 
 mod runtime_config;
 pub use runtime_config::retain_coreclr_runtime_config;
+
+#[cfg(all(test, unix))]
+#[path = "tests/executable.rs"]
+mod test_executable;

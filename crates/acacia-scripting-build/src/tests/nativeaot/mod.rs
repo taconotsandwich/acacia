@@ -101,7 +101,6 @@ fn canceled_incremental_build_does_not_report_a_cached_success() {
 #[test]
 fn source_generator_build_obeys_cancellation_after_it_starts() {
     use std::{
-        os::unix::fs::PermissionsExt,
         sync::{
             Arc,
             atomic::{AtomicBool, Ordering},
@@ -117,12 +116,10 @@ fn source_generator_build_obeys_cancellation_after_it_starts() {
     )
     .unwrap();
     let executable = directory.path().join("dotnet");
-    std::fs::write(
+    crate::test_executable::write_executable(
         &executable,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > started\nexec sleep 30\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     let sdk = DotnetSdk::from_install(
         directory.path().to_owned(),
         executable,

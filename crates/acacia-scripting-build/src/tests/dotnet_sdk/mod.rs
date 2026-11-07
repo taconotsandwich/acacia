@@ -356,8 +356,6 @@ fn seed_complete_install(
     manifest: &ResolvedManifest,
     reported_version: &str,
 ) -> (PathBuf, PathBuf) {
-    use std::os::unix::fs::PermissionsExt;
-
     let identity = cache_root
         .join(&manifest.version)
         .join(manifest.host.as_str())
@@ -368,14 +366,12 @@ fn seed_complete_install(
     std::fs::create_dir_all(root.join("host/fxr/10.0.10")).unwrap();
     std::fs::create_dir_all(&cli_home).unwrap();
     let executable = root.join("dotnet");
-    std::fs::write(
+    crate::test_executable::write_executable(
         &executable,
-        format!(
+        &format!(
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\nprintf '%s\\n' '{reported_version}'\nexit 0\nfi\nprintf '%s\\n' \"$@\" >> \"$DOTNET_ROOT/workload-invocations\"\nif [ -f \"$DOTNET_ROOT/fail-workload\" ]; then\nexit 42\nfi\n"
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
     std::fs::write(root.join("sdk/10.0.403/dotnet.dll"), b"fixture sdk").unwrap();
     std::fs::write(
         root.join("host/fxr/10.0.10/libhostfxr.so"),
