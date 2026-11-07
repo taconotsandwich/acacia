@@ -180,6 +180,12 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
         snapshot.finish(true).unwrap();
         assert!(!disposable.exists());
         assert!(private_target.exists());
+        assert_eq!(
+            fs::read_dir(private_target.join("build/debug/incremental"))
+                .unwrap()
+                .count(),
+            0
+        );
         assert!(!root.path().join("target/debug").exists());
         assert_eq!(
             fs::read_to_string(root.path().join("target/ordinary-job")).unwrap(),

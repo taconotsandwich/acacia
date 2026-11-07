@@ -224,10 +224,14 @@ impl SourceSnapshot {
     }
 
     pub(crate) fn configure(&self, command: &mut Command) {
+        // Cargo keeps an incremental cache per crate and feature set. Across
+        // every feature set of the workspace they outgrow the build artifacts
+        // many times over, so these checks recheck a changed crate whole.
         command
             .current_dir(&self.source)
             .env_remove("CARGO_BUILD_TARGET")
             .env_remove(ENGINE_IDENTITY_ENV)
+            .env("CARGO_INCREMENTAL", "0")
             .env("CARGO_TARGET_DIR", &self.target)
             .env("CARGO_BUILD_BUILD_DIR", self.target.join("build"));
         if let Some(identity) = &self.identity {
