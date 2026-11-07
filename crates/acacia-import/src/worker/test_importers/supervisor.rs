@@ -154,13 +154,13 @@ impl Importer for SupervisorProbeImporter {
             }
             SupervisorCommand::Abort => {
                 append_attempt_marker(request.source_path())?;
-                std::process::abort();
+                abort_without_core_dump();
             }
             SupervisorCommand::AbortAfter { milliseconds } => {
                 write_entered_marker(request.source_path())?;
                 std::thread::sleep(Duration::from_millis(milliseconds));
                 append_attempt_marker(request.source_path())?;
-                std::process::abort();
+                abort_without_core_dump();
             }
         }
 
@@ -246,4 +246,17 @@ fn append_attempt_marker(source_path: &str) -> Result<(), AssetRegistryError> {
     marker.write_all(b"attempt\n")?;
     marker.sync_all()?;
     Ok(())
+}
+
+/// Crash as an aborting importer does, but leave no core dump. Where Linux
+/// pipes dumps to a collector such as systemd-coredump, the process stays
+/// alive until its core is written, and under load that outlasts the
+/// supervisor's request timeout.
+fn abort_without_core_dump() -> ! {
+    // SAFETY: PR_SET_DUMPABLE reads no memory and changes only this process.
+    #[cfg(target_os = "linux")]
+    unsafe {
+        libc::prctl(libc::PR_SET_DUMPABLE, 0);
+    }
+    std::process::abort()
 }

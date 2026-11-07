@@ -62,7 +62,7 @@ import-worker = [
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
 ]
-import-worker-fixtures = ["import-worker"]
+import-worker-fixtures = ["import-worker", "dep:libc"]
 acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
@@ -273,6 +273,9 @@ serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { version = "=0.2.191", optional = true }
 
 [dev-dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
