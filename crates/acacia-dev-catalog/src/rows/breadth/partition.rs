@@ -10,6 +10,8 @@ use super::policy::valid_package;
 /// step with exact libtest or custom-harness evidence, so the list cannot decay
 /// into an unverified allowlist.
 pub const NAMED_STEP_PACKAGES: &[&str] = &[
+    // The no-std tier's isolation steps run all its tests, QEMU boots included.
+    "acacia-boot-linkcheck",
     "acacia-dev-bench",
     "acacia-dev-catalog",
     "acacia-dev-check",
