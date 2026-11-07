@@ -25,12 +25,23 @@ fn explicit_missing_and_relative_data_paths_fail_before_preparation() {
     }
 }
 
+/// Engine packages the boot needs before scripts are wired. Every native
+/// script fixture linked into this binary is wired, and the physics one
+/// declares access to `Rigidbody3D`, which only the physics package registers.
+#[cfg(not(feature = "native-plugin-embedded"))]
+const FIXTURE_PACKAGES: &[&str] =
+    if cfg!(all(feature = "scripting-rs", feature = "acacia-physics3d")) {
+        &["acacia-physics3d"]
+    } else {
+        &[]
+    };
+
 #[cfg(not(feature = "native-plugin-embedded"))]
 fn fixture() -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
         directory.path().join("runtime.bin"),
-        crate::project_boot::encode_minimal_runtime_manifest(),
+        crate::project_boot::encode_runtime_manifest_with_packages(FIXTURE_PACKAGES),
     )
     .unwrap();
     std::fs::write(

@@ -317,6 +317,11 @@ fn validate_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
 
 #[cfg(test)]
 pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
+    encode_runtime_manifest_with_packages(&[])
+}
+
+#[cfg(test)]
+pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8> {
     use acacia_loader::{
         GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest,
         SoftwareAdapterPolicy,
@@ -326,7 +331,10 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
         project_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
-        engine_packages: Vec::new(),
+        engine_packages: packages
+            .iter()
+            .map(|package| (*package).to_string())
+            .collect(),
         project_settings: Vec::new(),
         graphics: GraphicsManifest {
             device_preference: GraphicsPreference::Auto,
