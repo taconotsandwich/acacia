@@ -153,7 +153,7 @@ _fixture directory:
     [group("pilot")]
     [metadata("id=pilot.test", "timeout=120", "host=any", "kind=libtest")]
     test: build
-        cargo test --offline --locked --test smoke -- --test-threads=1
+        cargo test --offline --locked --test smoke
     JUST
     cp "$CI_RECIPES/../run-steps" "$CI_RECIPES/../run-steps-exec" "$directory/.config/just/"
     git init --quiet --template= "$directory"
