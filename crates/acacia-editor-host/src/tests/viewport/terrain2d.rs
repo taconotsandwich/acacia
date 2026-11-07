@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_terrain::terrain2d::{ShapeProfile, StoredShapeFill, StoredShapeProfile};
 
@@ -66,7 +64,10 @@ fn viewport_world_draws_a_terrain2d() {
     assert!(renderer.has_2d_editor_surface());
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     let pixel = pixels.as_chunks::<4>().0[24 * 64 + 40];
     assert!(

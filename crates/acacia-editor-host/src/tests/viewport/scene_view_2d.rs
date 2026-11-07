@@ -1,8 +1,6 @@
 //! The scene view shows 2D content in its 3D mode, and 3D content in its 2D
 //! mode.
 
-use std::time::Duration;
-
 use acacia_editor::viewport::ViewportSurfaceKind;
 
 use super::first_frame::{camera_and_sprite_world, publish_green_sprite};
@@ -121,7 +119,10 @@ fn the_3d_view_draws_the_sprites_it_sees_while_a_camera2d_is_active() {
         .unwrap();
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
 
     // The editor camera looks at the origin, where the square fills much of
@@ -152,7 +153,10 @@ fn the_2d_view_draws_the_3d_world_under_the_2d_layer() {
     spawn_red_cube(&mut renderer, 0.32);
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
 
     // At zoom 1 and 100 pixels per unit the view spans 0.64 units: the cube
@@ -215,7 +219,10 @@ fn square_and_background(packages: &[&str]) -> Option<([u8; 4], [u8; 4])> {
     renderer.set_view_mode(ViewportViewMode::D2);
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     let pixel = |x: usize, y: usize| pixels.as_chunks::<4>().0[y * 64 + x];
     // The square spans x 40..56 and rows 8..24.
@@ -291,7 +298,7 @@ fn no_post_scene() -> Option<(std::path::PathBuf, ViewportRenderer, NodeFile)> {
 
 fn capture_scene(renderer: &mut ViewportRenderer, surface: ViewportSurfaceKind) -> Vec<u8> {
     renderer
-        .capture_frame(surface, Duration::from_secs(5))
+        .capture_frame(surface, crate::viewport_world::TEST_CAPTURE_TIMEOUT)
         .unwrap()
 }
 

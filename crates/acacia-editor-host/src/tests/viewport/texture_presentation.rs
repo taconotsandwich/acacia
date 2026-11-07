@@ -27,7 +27,7 @@ pub(super) fn read_back(gpu: &GpuDevice, frames: &TextureConsumer) -> (ExchangeF
             .expect("read the presented texture back"),
     );
     let mut pixels = Vec::new();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + crate::viewport_world::TEST_CAPTURE_TIMEOUT;
     while !poll_readback(&mut pending, &mut pixels, gpu) {
         assert!(
             pending.is_some(),
@@ -82,7 +82,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
                 .add_component(camera, GlobalTransform3D::default());
         }
         renderer
-            .capture_frame(surface, Duration::from_secs(2))
+            .capture_frame(surface, crate::viewport_world::TEST_CAPTURE_TIMEOUT)
             .expect("a first capture warms the renderer up");
 
         let published = presented(&mut renderer, surface);
@@ -90,7 +90,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
         assert_eq!((frame.width, frame.height), (64, 48));
         assert_eq!(frame.device, gpu.id());
         let captured = renderer
-            .capture_frame(surface, Duration::from_secs(2))
+            .capture_frame(surface, crate::viewport_world::TEST_CAPTURE_TIMEOUT)
             .expect("capture the same frame");
 
         assert!(

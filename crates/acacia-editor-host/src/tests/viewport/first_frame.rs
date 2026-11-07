@@ -232,7 +232,7 @@ fn the_asset_preview_frames_a_2d_prefab_only_once_its_size_is_known() {
     // with the sprite in it arrives.
     let gpu = crate::viewport_world::shared_test_gpu().expect("the renderers run on a GPU");
     let measured = Some(RenderBufferMetrics::new(64, 64, 1.0));
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + crate::viewport_world::TEST_CAPTURE_TIMEOUT;
     let mut pixels = Vec::new();
     while Instant::now() < deadline {
         let update = tick(&render, &mut session, &dock, None, measured);

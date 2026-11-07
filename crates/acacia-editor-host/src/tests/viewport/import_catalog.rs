@@ -4,7 +4,6 @@ use acacia_core::Asset;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use std::path::Path;
-use std::time::Duration;
 
 pub(super) fn publish<T: Asset>(root: &Path, id: AssetId, bytes: &[u8]) {
     record_import_output(root, id, bytes, T::TYPE_NAME);
@@ -48,7 +47,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     let error = renderer
         .capture_frame(
             acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-            Duration::from_secs(5),
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
     assert!(error.contains("ui_documents=1"), "{error}");
@@ -63,7 +62,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
     let pixels = renderer
         .capture_frame(
             acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-            Duration::from_secs(5),
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap();
     assert_eq!(pixels.len(), 64 * 64 * 4);
@@ -160,7 +159,7 @@ FaceCamera = false
         let pixels = renderer
             .capture_frame(
                 acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-                Duration::from_secs(5),
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
             )
             .unwrap();
         assert_eq!(pixels.len(), 64 * 64 * 4);
@@ -230,7 +229,7 @@ FaceCamera = false
         renderer
             .capture_frame(
                 acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
-                Duration::from_secs(5)
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT
             )
             .is_err()
     );

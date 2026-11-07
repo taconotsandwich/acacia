@@ -17,6 +17,12 @@ use crate::viewport_contract::{
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::viewport_preview_key::ViewportPreviewKey;
 
+/// How long a capture request waits for its assets, frame and readback.
+#[cfg(not(test))]
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
+#[cfg(test)]
+const CAPTURE_TIMEOUT: Duration = crate::viewport_world::TEST_CAPTURE_TIMEOUT;
+
 pub struct VisibleRenderers {
     pub viewport: ViewportRenderer,
     pub asset_preview: ViewportRenderer,
@@ -494,7 +500,7 @@ impl RenderCoordinator {
         state.timeline_scrub.begin();
         let capture = state
             .viewport
-            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2));
+            .capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT);
         let width = state.viewport.width();
         let height = state.viewport.height();
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
@@ -525,8 +531,7 @@ impl RenderCoordinator {
         } else {
             renderer.clear_screen_camera_preview_target();
         }
-        let capture =
-            renderer.capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2));
+        let capture = renderer.capture_frame(ViewportSurfaceKind::EditorWorld, CAPTURE_TIMEOUT);
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);
@@ -591,8 +596,7 @@ impl RenderCoordinator {
             }
             return Err(error);
         }
-        let capture =
-            renderer.capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2));
+        let capture = renderer.capture_frame(ViewportSurfaceKind::RuntimeGameView, CAPTURE_TIMEOUT);
         let captured_size = (renderer.width(), renderer.height());
         if resized_for_capture {
             renderer.resize_display(original_size.0, original_size.1, original_scale);

@@ -86,7 +86,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             "missing_fixture_input"
         };
         let error = renderer
-            .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+            .capture_frame(
+                ViewportSurfaceKind::RuntimeGameView,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .expect_err("capture must report a graph failure instead of cached pixels");
         assert!(
             error.contains(expected),
@@ -107,7 +110,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .unwrap()
             .renderer = Default::default();
         let pixels = renderer
-            .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+            .capture_frame(
+                ViewportSurfaceKind::RuntimeGameView,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .expect("the next valid frame must recover without poisoning the renderer");
         assert_eq!(pixels.len(), 16 * 16 * 4);
     }

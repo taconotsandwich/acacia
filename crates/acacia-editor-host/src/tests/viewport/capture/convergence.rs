@@ -23,7 +23,10 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
         })),
     );
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(30))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     assert_eq!(pixels.len(), 16 * 16 * 4);
     assert!(
@@ -78,7 +81,10 @@ fn default_3d_temporal_aa_yields_to_an_authored_aa_choice() {
         let mut renderer = ViewportRenderer::new_with_gpu(16, 16, gpu.clone());
         renderer.apply_authored_renderer(&aa_config(mode)).unwrap();
         renderer
-            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(30))
+            .capture_frame(
+                ViewportSurfaceKind::EditorWorld,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .unwrap();
         if mode.is_none() {
             assert!(
@@ -106,12 +112,18 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
             .apply_authored_renderer(&aa_config(Some(mode)))
             .unwrap();
         renderer
-            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(30))
+            .capture_frame(
+                ViewportSurfaceKind::EditorWorld,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .unwrap();
         assert_eq!(stable_frames(&renderer), 0);
         renderer.apply_authored_renderer(&aa_config(None)).unwrap();
         renderer
-            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(30))
+            .capture_frame(
+                ViewportSurfaceKind::EditorWorld,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .unwrap();
         assert!(
             stable_frames(&renderer) >= 7,

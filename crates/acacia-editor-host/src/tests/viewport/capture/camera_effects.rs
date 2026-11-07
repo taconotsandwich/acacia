@@ -39,7 +39,10 @@ fn game_camera(renderer: &mut ViewportRenderer, focus: f32) -> Entity {
 
 fn capture(renderer: &mut ViewportRenderer) {
     renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(30))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
 }
 

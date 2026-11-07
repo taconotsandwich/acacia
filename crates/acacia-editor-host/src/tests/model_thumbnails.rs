@@ -131,7 +131,6 @@ mod gpu_tests {
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
     use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
-    use std::time::Duration;
     use uuid::Uuid;
 
     fn default_unlit_material() -> Vec<u8> {
@@ -379,7 +378,7 @@ mod gpu_tests {
         for _ in 0..THUMBNAIL_SETTLE_FRAMES {
             renderer.render_runtime();
             frame = renderer
-                .wait_for_pending_readback(Duration::from_secs(5))
+                .wait_for_pending_readback(crate::viewport_world::TEST_CAPTURE_TIMEOUT)
                 .expect("headless readback should complete within the timeout");
         }
 
@@ -499,7 +498,7 @@ mod gpu_tests {
         for _ in 0..THUMBNAIL_SETTLE_FRAMES {
             renderer.render_runtime();
             frame = renderer
-                .wait_for_pending_readback(Duration::from_secs(5))
+                .wait_for_pending_readback(crate::viewport_world::TEST_CAPTURE_TIMEOUT)
                 .expect("headless readback should complete within the timeout");
         }
 

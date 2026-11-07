@@ -1,7 +1,5 @@
 //! The scene view draws the sky the scene authors.
 
-use std::time::Duration;
-
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_environment::SkyCubemap;
 use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat, Texture};
@@ -28,8 +26,11 @@ fn face(r: &ViewportRenderer, rgba: [u8; 4]) -> AssetId {
 }
 
 fn render_settled(r: &mut ViewportRenderer) -> Vec<u8> {
-    r.capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(5))
-        .expect("capture a current viewport frame")
+    r.capture_frame(
+        ViewportSurfaceKind::EditorWorld,
+        crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+    )
+    .expect("capture a current viewport frame")
 }
 
 fn green_pixels(frame: &[u8]) -> usize {

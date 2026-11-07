@@ -31,7 +31,10 @@ fn gpu_target_rendering_does_not_start_cpu_readback() {
     assert_eq!(renderer.completed_readbacks, 0);
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::RuntimeGameView,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     assert_eq!(pixels.len(), 64 * 32 * 4);
     assert_eq!(renderer.completed_readbacks, 1);
@@ -66,7 +69,10 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .unwrap()
         .clear_color = [0.0, 1.0, 0.0, 1.0];
     let green = renderer
-        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::RuntimeGameView,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     assert_eq!(green.len(), 64 * 64 * 4);
     assert!(
@@ -86,7 +92,10 @@ fn explicit_capture_drains_the_previous_frame_before_reading_current_pixels() {
         .unwrap()
         .clear_color = [0.0, 0.0, 1.0, 1.0];
     let blue = renderer
-        .capture_frame(ViewportSurfaceKind::RuntimeGameView, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::RuntimeGameView,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
     assert!(
         blue.as_chunks::<4>()
@@ -117,14 +126,20 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
     renderer.last_frame = vec![123; 8 * 8 * 4];
     renderer.poisoned = true;
     let error = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap_err();
     assert!(error.contains("engine failure"));
     renderer.poisoned = false;
     for state in [ViewportGpuState::Unavailable, ViewportGpuState::Lost] {
         renderer.gpu_state = state;
         let error = renderer
-            .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+            .capture_frame(
+                ViewportSurfaceKind::EditorWorld,
+                crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+            )
             .unwrap_err();
         assert!(error.contains("GPU device"));
         assert_eq!(renderer.completed_readbacks, 0);
@@ -180,7 +195,10 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
     assert_eq!(stats.asset_preload_sprites, 1);
     assert_eq!(stats.asset_failed, 1);
     let error = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap_err();
     assert!(
         error.contains("unresolved runtime asset dependencies"),
@@ -199,7 +217,10 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
         .remove_resource::<acacia_loader::AssetServer>();
     renderer.reload_world(&world).unwrap();
     let error = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap_err();
     assert!(error.contains("sprites=1"), "{error}");
     assert!(error.contains("missing=1"), "{error}");
@@ -232,7 +253,10 @@ fn editor_frame_renders_only_the_editor_camera() {
         .add_component(camera, GlobalTransform3D::default());
 
     let pixels = renderer
-        .capture_frame(ViewportSurfaceKind::EditorWorld, Duration::from_secs(2))
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::viewport_world::TEST_CAPTURE_TIMEOUT,
+        )
         .unwrap();
 
     assert!(
