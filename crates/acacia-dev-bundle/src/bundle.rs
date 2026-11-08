@@ -1,20 +1,25 @@
-pub fn cmd_bundle(mut args: Vec<String>) -> Result<(), String> {
+/// Run a bundle command; the player builds take `overrides`, the user
+/// overrides the entry point read.
+pub fn cmd_bundle(
+    mut args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), String> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
     let Some(command) = args.first().cloned() else {
-        return crate::cmd_build_bundle(args);
+        return crate::cmd_build_bundle(args, overrides);
     };
     if command.starts_with('-') && !matches!(command.as_str(), "-h" | "--help") {
-        return crate::cmd_build_bundle(args);
+        return crate::cmd_build_bundle(args, overrides);
     }
     args.remove(0);
     match command.as_str() {
-        "build" => crate::cmd_build_bundle(args),
-        "install" => crate::app_install::install(args, false),
-        "reinstall" => crate::app_install::install(args, true),
+        "build" => crate::cmd_build_bundle(args, overrides),
+        "install" => crate::app_install::install(args, false, overrides),
+        "reinstall" => crate::app_install::install(args, true, overrides),
         "uninstall" => crate::app_install::uninstall(args),
-        "dev" => crate::dev_install::cmd_dev_bundle(args),
+        "dev" => crate::dev_install::cmd_dev_bundle(args, overrides),
         "help" | "-h" | "--help" => {
             print_help();
             Ok(())

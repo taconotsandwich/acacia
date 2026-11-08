@@ -16,6 +16,7 @@ fn macos_bundle_cancellation_stops_before_reading_inputs() {
         &directory.path().join("absent"),
         None,
         None,
+        None,
         &|| true,
     )
     .unwrap_err();
@@ -25,6 +26,21 @@ fn macos_bundle_cancellation_stops_before_reading_inputs() {
     assert_eq!(error.kind, ProcessRunErrorKind::Canceled);
     assert!(error.cleanup_complete);
     assert!(!output.exists());
+}
+
+#[test]
+fn a_configured_signing_identity_is_used_without_a_keychain_lookup() {
+    // The lookup is canceled, so only a configured identity can succeed.
+    let identity = |configured| {
+        crate::bundle::desktop::macos::macos_signing_identity(configured, None, &|| true)
+    };
+    assert_eq!(identity(Some(" Developer ID ")).unwrap(), "Developer ID");
+    for unset in [None, Some(""), Some("  ")] {
+        let Err(crate::BuildError::Process(error)) = identity(unset) else {
+            panic!("{unset:?} skipped the keychain lookup");
+        };
+        assert_eq!(error.kind, ProcessRunErrorKind::Canceled);
+    }
 }
 
 #[test]
@@ -43,11 +59,6 @@ fn stalled_signing_tools_preserve_the_previous_bundle_and_leave_no_descendants()
             .env("ACACIA_SIGNING_CONTROL_TOOL", tool)
             .env("ACACIA_SIGNING_CONTROL_DIR", directory.path())
             .env("PATH", std::env::join_paths(paths).unwrap());
-        if tool == "codesign" {
-            command.env("ACACIA_CODESIGN_IDENTITY", "-");
-        } else {
-            command.env_remove("ACACIA_CODESIGN_IDENTITY");
-        }
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "qualify contained signing tool",
@@ -100,6 +111,8 @@ fn signing_control_child() {
         "TestGame",
         &executable,
         None,
+        // An identity skips the keychain lookup, so the stalled tool is codesign.
+        (tool == "codesign").then_some("-"),
         Some(deadline),
         &|| {
             // The first exec of a new script can stall past the deadline under

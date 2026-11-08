@@ -39,7 +39,11 @@ fn parse_prefix(value: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(value))
 }
 
-pub(crate) fn install(args: Vec<String>, reinstall: bool) -> Result<(), String> {
+pub(crate) fn install(
+    args: Vec<String>,
+    reinstall: bool,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), String> {
     let command = if reinstall { "reinstall" } else { "install" };
     let args = prepare_clap_args(&args, &["--prefix", "--signing-identity"]);
     let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args)?;
@@ -56,7 +60,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool) -> Result<(), String> 
     if layout.installed()?.is_none() && reinstall {
         return Err("Acacia is not installed; run just bundle install first".to_string());
     }
-    let output = build_bundle(vec!["--release".to_string()])?;
+    let output = build_bundle(vec!["--release".to_string()], overrides)?;
     let root = crate::dev_bundle::workspace_root()?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         if platform.is_macos() {

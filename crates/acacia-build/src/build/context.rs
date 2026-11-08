@@ -24,6 +24,8 @@ pub struct BuildContext {
     pub process_deadline: Option<std::time::Instant>,
     pub process_cancellation: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub import_worker: Option<PathBuf>,
+    /// The identity macOS bundles are signed with; `None` looks one up.
+    pub codesign_identity: Option<String>,
     pub engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub project_dir: PathBuf,
     pub manifest: ProjectManifest,
@@ -209,6 +211,7 @@ impl BuildContext {
             process_deadline: None,
             process_cancellation: None,
             import_worker: None,
+            codesign_identity: None,
             engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
                 .map_err(CliError::Other)?,
             project_dir: project_dir.to_path_buf(),

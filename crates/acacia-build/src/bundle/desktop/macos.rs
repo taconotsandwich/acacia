@@ -15,9 +15,6 @@ const REQUIRED_INFO_PLIST_KEYS: [&str; 4] = [
     "CFBundleVersion",
 ];
 
-#[cfg(target_os = "macos")]
-const CODESIGN_IDENTITY_ENV: &str = "ACACIA_CODESIGN_IDENTITY";
-
 pub(super) fn merge_coreclr_entitlements(
     declared: Option<&Path>,
 ) -> Result<tempfile::NamedTempFile, std::io::Error> {
@@ -103,6 +100,7 @@ pub(super) fn sign_macos_bundle(
     app_dir: &Path,
     executable: &Path,
     entitlements: Option<&Path>,
+    configured_identity: Option<&str>,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
@@ -111,7 +109,7 @@ pub(super) fn sign_macos_bundle(
         return Ok(());
     }
 
-    let identity = macos_signing_identity(deadline, canceled)?;
+    let identity = macos_signing_identity(configured_identity, deadline, canceled)?;
     let mut nested_machos = Vec::new();
     for path in walk_files(app_dir, WalkOptions::default().missing_dir_empty())? {
         acacia_process_supervisor::check_cancellation(
@@ -141,6 +139,7 @@ pub(super) fn sign_macos_bundle(
     _app_dir: &Path,
     _executable: &Path,
     _entitlements: Option<&Path>,
+    _configured_identity: Option<&str>,
     _deadline: Option<std::time::Instant>,
     _canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
@@ -148,15 +147,13 @@ pub(super) fn sign_macos_bundle(
 }
 
 #[cfg(target_os = "macos")]
-fn macos_signing_identity(
+pub(super) fn macos_signing_identity(
+    configured: Option<&str>,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<String, crate::BuildError> {
-    if let Ok(configured) = std::env::var(CODESIGN_IDENTITY_ENV) {
-        let configured = configured.trim();
-        if !configured.is_empty() {
-            return Ok(configured.to_string());
-        }
+    if let Some(configured) = configured.map(str::trim).filter(|value| !value.is_empty()) {
+        return Ok(configured.to_string());
     }
 
     let output = acacia_process_supervisor::run_captured(

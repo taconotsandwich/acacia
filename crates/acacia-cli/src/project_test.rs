@@ -17,8 +17,9 @@ pub use args::{BuildArgs, ListArgs, OutputFormat, RunArgs, Selection, TestAction
 
 pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
     let timeout = action.build_timeout();
+    let overrides = acacia_test_runner::EnvOverrides::read(|name| std::env::var_os(name));
     let runner = Arc::new(
-        TestRunner::new()
+        TestRunner::new(overrides.clone())
             .with_build_timeout(timeout)
             .map_err(|failure| CliError::Other(failure.to_string()))?,
     );
@@ -39,6 +40,7 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
                             runtime: args.runtime,
                             timeout,
                         },
+                        &overrides,
                         &canceled,
                     )
                 });

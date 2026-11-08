@@ -19,6 +19,7 @@ use acacia_test::{FailureKind, TestFailure, TestHost};
 pub fn project_image(
     project: &Path,
     request: TestBuildRequest,
+    overrides: &acacia_build::EnvOverrides,
     canceled: &Arc<AtomicBool>,
 ) -> Result<TestImage, TestFailure> {
     let deadline = request.deadline()?;
@@ -61,6 +62,7 @@ pub fn project_image(
                 profile,
                 options: BuildOptions {
                     managed_mode,
+                    overrides: overrides.clone(),
                     ..Default::default()
                 },
             },
