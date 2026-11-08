@@ -23,6 +23,8 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use super::*;
 use crate::systems::index::{ScriptDispatchIndex, ensure_dispatch_index};
 
+mod reentry;
+
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x98ef_6c84_043d_8621;
 const ROOT_FATAL_MESSAGE: &str = "despawn teardown root fatal";
 

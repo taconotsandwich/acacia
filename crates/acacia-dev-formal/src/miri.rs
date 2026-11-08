@@ -11,9 +11,6 @@ use std::{
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
-/// The crate under interpretation.
-const PACKAGE: &str = "acacia-script-rs";
-
 /// Miri's flags.
 ///
 /// `-Zmiri-disable-isolation` lets the suites read the host clock and
@@ -24,24 +21,48 @@ const PACKAGE: &str = "acacia-script-rs";
 /// dozens of `memory leaked` errors.
 const MIRIFLAGS: &str = "-Zmiri-disable-isolation -Zmiri-ignore-leaks";
 
-/// The libtest filters naming the suites Miri interprets. Sorted, and no entry
-/// may name `parallel::`; see the module note for the exclusions and why they
-/// are exclusions.
-const SUITES: &[&str] = &[
-    "access::",
-    "application::",
-    "attach::",
-    "callbacks::",
-    "ctx::",
-    "fields::",
-    "identity::",
-    "mask::",
-    "registry::",
-    "runners::",
-    "schedule::",
-    "soundness::",
-    "storage::",
-    "teardown::",
+/// A crate under interpretation: its package, the features its suites need,
+/// and the libtest filters naming those suites.
+struct Package {
+    name: &'static str,
+    features: &'static [&'static str],
+    suites: &'static [&'static str],
+}
+
+/// The crates Miri interprets. Each suite list is sorted, and no entry may name
+/// `parallel::`; see the module note for the exclusions and why they are
+/// exclusions.
+const PACKAGES: &[Package] = &[
+    Package {
+        name: "acacia-script-rs",
+        features: &[],
+        suites: &[
+            "access::",
+            "application::",
+            "attach::",
+            "callbacks::",
+            "ctx::",
+            "fields::",
+            "identity::",
+            "mask::",
+            "registry::",
+            "runners::",
+            "schedule::",
+            "soundness::",
+            "storage::",
+            "teardown::",
+        ],
+    },
+    Package {
+        name: "acacia-scripting-core",
+        features: &["managed"],
+        suites: &["ffi::world_ptr::", "script_commands::"],
+    },
+    Package {
+        name: "acacia-scripting-ffi",
+        features: &[],
+        suites: &["systems::teardown::"],
+    },
 ];
 
 /// The header Miri opens every undefined-behaviour report with.
@@ -107,11 +128,17 @@ fn interpret(root: &Path) -> Result<Report, String> {
         ));
     }
     let (runner, cargo_miri) = runner(&String::from_utf8_lossy(&host.stdout))?;
-    let run = command("cargo", root, &test_args())
-        .env(runner, cargo_miri)
-        .output()
-        .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
-    Ok(read(&combined(&run), run.status.success()))
+    let mut output = String::new();
+    let mut success = true;
+    for package in PACKAGES {
+        let run = command("cargo", root, &test_args(package))
+            .env(&runner, &cargo_miri)
+            .output()
+            .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
+        output.push_str(&combined(&run));
+        success &= run.status.success();
+    }
+    Ok(read(&output, success))
 }
 
 fn read(output: &str, success: bool) -> Report {
@@ -208,12 +235,16 @@ fn runner(host: &str) -> Result<(String, String), String> {
     Ok((variable, format!("{} runner", cargo_miri.display())))
 }
 
-fn test_args() -> Vec<String> {
+fn test_args(package: &Package) -> Vec<String> {
     let mut args = vec![toolchain()];
+    args.extend(["miri", "test", "-p", package.name].map(str::to_owned));
+    for &feature in package.features {
+        args.extend(["--features", feature].map(str::to_owned));
+    }
     args.extend(
-        ["miri", "test", "-p", PACKAGE, "--lib", "--"]
+        ["--lib", "--"]
             .into_iter()
-            .chain(SUITES.iter().copied())
+            .chain(package.suites.iter().copied())
             .map(str::to_owned),
     );
     args

@@ -5,6 +5,8 @@ use acacia_ecs::world::World;
 
 use super::*;
 
+mod reentry;
+
 #[test]
 fn with_world_none_when_not_set() {
     clear_world_ptr();

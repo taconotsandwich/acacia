@@ -58,7 +58,7 @@ fn miri_runs_without_a_compiler_wrapper() {
 
 #[test]
 fn miri_builds_without_the_dev_opt_level() {
-    let command = command("cargo", Path::new("/workspace"), &test_args());
+    let command = command("cargo", Path::new("/workspace"), &test_args(&PACKAGES[0]));
     let envs = command.get_envs().collect::<Vec<_>>();
     assert!(envs.contains(&(
         OsStr::new("CARGO_PROFILE_DEV_OPT_LEVEL"),
