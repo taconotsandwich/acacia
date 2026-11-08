@@ -222,7 +222,10 @@ impl MetalBuffer {
             .didModifyRange(NSRange::new(range.start, range.len()));
     }
 
-    /// The buffer as an argument to an encoder or descriptor setter.
+    /// The buffer as an argument to an encoder command or a pass-descriptor setter, the only
+    /// calls that may take it. The buffer's own setters, such as `setLabel` and
+    /// `setPurgeableState`, are never called through it; nothing but convention enforces this,
+    /// as objc2-metal's setters need the protocol object itself.
     pub(crate) fn argument(&self) -> &ProtocolObject<dyn MTLBuffer> {
         &self.0
     }
@@ -256,7 +259,10 @@ impl MetalTexture {
         Self(value)
     }
 
-    /// The texture as an argument to an encoder or descriptor setter.
+    /// The texture as an argument to an encoder command or a pass-descriptor setter, the only
+    /// calls that may take it besides creating a view of it. The texture's own setters, such as
+    /// `setLabel` and `setPurgeableState`, are never called through it; nothing but convention
+    /// enforces this, as objc2-metal's setters need the protocol object itself.
     pub(crate) fn argument(&self) -> &ProtocolObject<dyn MTLTexture> {
         &self.0
     }
