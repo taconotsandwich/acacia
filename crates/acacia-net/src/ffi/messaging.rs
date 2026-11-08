@@ -256,13 +256,11 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
     };
 
     match with_net(|net| {
-        let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
-            Some(q) => q,
-            None => {
-                // No inbox registered = no messages to drain. Set
-                // counts to zero and succeed.
-                return Ok(0u32);
-            }
+        let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
+            // No inbox registered means no messages to drain.
+            out_count.write(0);
+            out_payload_used.write(0);
+            return Ok(0u32);
         };
         // Pop while we have room in both buffers.
         let mut q = queue.lock().map_err(|_| {

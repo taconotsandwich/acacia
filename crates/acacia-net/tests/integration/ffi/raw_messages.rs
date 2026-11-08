@@ -106,6 +106,37 @@ fn register_recv_rejects_channel_conflict_even_when_inbox_exists() {
     acacia_clear_error();
 }
 
+#[test]
+fn inbox_drain_without_a_registered_inbox_reports_an_empty_drain() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2091, &fabric);
+    enter_world(&mut app.world, |_| {
+        let mut records = [FfiRawIncoming {
+            from: 0,
+            channel: 0,
+            _pad: [0; 3],
+            payload_offset: 0,
+            payload_len: 0,
+            _reserved: 0,
+        }; 2];
+        let mut payload_buf = [0u8; 16];
+        let mut count: i32 = -1;
+        let mut payload_used: i32 = -1;
+        let st = call_inbox_drain(
+            0xDEAD_F00D_u64,
+            &mut records,
+            &mut payload_buf,
+            &mut count,
+            &mut payload_used,
+        );
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert_eq!(count, 0);
+        assert_eq!(payload_used, 0);
+    })
+    .expect("no world is bound");
+    acacia_clear_error();
+}
+
 // ---------------------------------------------------------------------------
 // 3. Connections flow.
 // ---------------------------------------------------------------------------
