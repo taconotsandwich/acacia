@@ -2,11 +2,13 @@ use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
     WindowSafeArea, WindowState, Windows,
 };
+use std::mem::MaybeUninit;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -80,11 +82,13 @@ fn window_title_uses_buffer_contract() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
+    // SAFETY: a null buffer with capacity zero is a length query.
     let required =
         unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null_mut(), 0) };
     assert_eq!(required, -7);
 
     let mut bytes = [0_u8; 7];
+    // SAFETY: `bytes` holds `bytes.len()` writable bytes.
     let written = unsafe {
         acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, bytes.as_mut_ptr(), bytes.len() as i32)
     };
@@ -101,6 +105,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
 
     let title = b"Game";
     assert_eq!(
+        // SAFETY: `title` holds `title.len()` readable bytes.
         unsafe {
             acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, title.as_ptr(), title.len() as i32)
         },
@@ -180,12 +185,15 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
         cursor_visible: 1,
         cursor_lock_mode: 0,
     };
-    let mut window_id = 0_u64;
+    let mut window_id = MaybeUninit::<u64>::uninit();
 
     assert_eq!(
-        unsafe { acacia_window_create(&descriptor, &mut window_id) },
+        // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
+        unsafe { acacia_window_create(Some(&descriptor), Some(&mut window_id)) },
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let window_id = unsafe { window_id.assume_init() };
 
     assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
     assert_eq!(acacia_window_exists(window_id), 1);
@@ -200,9 +208,11 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
     assert!(created.fit_primary_monitor);
     assert!(created.always_on_top);
 
+    // SAFETY: a null buffer with capacity zero is a count query.
     let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
     assert_eq!(required, -2);
     let mut ids = [0_u64; 2];
+    // SAFETY: `ids` holds `ids.len()` writable ids.
     let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
     assert_eq!(written, 2);
     assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
@@ -275,20 +285,109 @@ fn invalid_window_values_return_errors() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: a null pointer with length zero is an empty title.
         unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null(), 0) },
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "window title must not be empty");
     let blank = b"   ";
     assert_eq!(
+        // SAFETY: `blank` holds `blank.len()` readable bytes.
         unsafe {
             acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, blank.as_ptr(), blank.len() as i32)
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the negative length is rejected before `blank` is read.
         unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, blank.as_ptr(), -1) },
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "ptr: negative length -1");
+    assert_eq!(
+        // SAFETY: the null pointer is rejected before it is read.
+        unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null(), 4) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "ptr: null pointer with length 4");
+}
+
+#[test]
+fn window_buffers_name_rejected_arguments() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let mut bytes = [0_u8; 7];
+
+    // A negative capacity still answers with the negated title length.
+    assert_eq!(
+        // SAFETY: the negative capacity is rejected before `bytes` is written.
+        unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, bytes.as_mut_ptr(), -1) },
+        -7
+    );
+    assert_eq!(peek_last_error(), "out_buf: negative length -1");
+    assert_eq!(bytes, [0; 7]);
+
+    let mut ids = [0_u64; 1];
+    assert_eq!(
+        // SAFETY: the negative capacity is rejected before `ids` is written.
+        unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), -1) },
+        i32::MIN
+    );
+    assert_eq!(peek_last_error(), "out_ids: negative length -1");
+
+    let mut descriptor = tool_descriptor(b"Tool");
+    descriptor.title_ptr = std::ptr::null();
+    let mut window_id = MaybeUninit::<u64>::uninit();
+    assert_eq!(
+        // SAFETY: the null title is rejected before it is read.
+        unsafe { acacia_window_create(Some(&descriptor), Some(&mut window_id)) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        peek_last_error(),
+        "descriptor.title_ptr: null pointer with length 4"
+    );
+    assert_eq!(world.resource::<WindowCommands>().queue.len(), 0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn window_create_names_a_null_argument() {
+    let descriptor = tool_descriptor(b"Tool");
+    let mut window_id = MaybeUninit::<u64>::uninit();
+
+    assert_eq!(
+        // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
+        unsafe { acacia_window_create(Some(&descriptor), None) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_window_id: null pointer");
+    assert_eq!(
+        // SAFETY: there is no descriptor to read.
+        unsafe { acacia_window_create(None, Some(&mut window_id)) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "descriptor: null pointer");
+}
+
+fn tool_descriptor(title: &'static [u8]) -> FfiWindowDescriptor {
+    FfiWindowDescriptor {
+        title_ptr: title.as_ptr(),
+        title_len: title.len() as i32,
+        width: 320,
+        height: 240,
+        resizable: 1,
+        transparent: 0,
+        decorations: 1,
+        click_through: 0,
+        fit_primary_monitor: 0,
+        always_on_top: 0,
+        mode: 0,
+        vsync: 1,
+        cursor_visible: 1,
+        cursor_lock_mode: 0,
+    }
 }
 
 mod pointer;

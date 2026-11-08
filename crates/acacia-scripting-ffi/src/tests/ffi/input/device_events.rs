@@ -28,7 +28,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .unwrap()
         .to_vec();
     set_world_ptr(&mut app.world);
-    let mut required = 0;
+    let mut required = MaybeUninit::new(0);
     let mut records = [acacia_scripting_core::FfiInputDeviceEvent {
         device_id: 0,
         layout_id: 0,
@@ -45,7 +45,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             0,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     let short = unsafe {
@@ -54,7 +54,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             1,
             text.as_mut_ptr(),
             16,
-            &mut required,
+            Some(&mut required),
         )
     };
     let copied = unsafe {
@@ -63,7 +63,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             2,
             text.as_mut_ptr(),
             16,
-            &mut required,
+            Some(&mut required),
         )
     };
     let repeated = unsafe {
@@ -72,7 +72,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             0,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     clear_world_ptr();
@@ -109,7 +109,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             2,
             text.as_mut_ptr(),
             16,
-            &mut required,
+            Some(&mut required),
         )
     };
     clear_world_ptr();
@@ -154,7 +154,7 @@ fn scheme_events_reach_both_consumers_once() {
         current_len: 0,
     }; 2];
     let mut text = [0u8; 64];
-    let mut required = 0;
+    let mut required = MaybeUninit::new(0);
     set_world_ptr(&mut app.world);
     let copied = unsafe {
         acacia_input_drain_scheme_changes(
@@ -163,7 +163,7 @@ fn scheme_events_reach_both_consumers_once() {
             2,
             text.as_mut_ptr(),
             64,
-            &mut required,
+            Some(&mut required),
         )
     };
     clear_world_ptr();

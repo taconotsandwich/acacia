@@ -402,3 +402,81 @@ fn a_positional_surface_reports_that_its_token_will_move() {
 
     clear_world_ptr();
 }
+
+/// A bad buffer is refused with the same return as before, and the last error
+/// names the parameter it came in.
+#[test]
+fn bad_buffers_name_the_parameter() {
+    let last_error = acacia_scripting_core::error_buffer::peek_last_error;
+
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let null = unsafe { acacia_video_events_read(VIDEO_ABI_V1, std::ptr::null_mut(), 2) };
+    assert_eq!(null, -1);
+    assert_eq!(last_error(), "out_events: null pointer with length 2");
+    let mut out = [blank_event()];
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let negative = unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), -1) };
+    assert_eq!(negative, -1);
+    assert_eq!(last_error(), "out_events: negative length -1");
+    let mut words = [0u64; 5];
+    let misaligned = words
+        .as_mut_ptr()
+        .cast::<u8>()
+        .wrapping_add(1)
+        .cast::<FfiVideoEvent>();
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, misaligned, 1) },
+        -1
+    );
+    assert_eq!(
+        last_error(),
+        "out_events: misaligned pointer for alignment 8"
+    );
+    assert_eq!(words, [0; 5], "a refused buffer is not written");
+
+    let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source("bad")));
+    set_world_ptr(&mut world);
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+        1
+    );
+    clear_world_ptr();
+    let mut buf = [0xABu8; 8];
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let required = unsafe { acacia_video_event_message(0, buf.as_mut_ptr(), -1) };
+    assert_eq!(
+        required,
+        "bad".len() as i32 + 1,
+        "a negative length still answers the size"
+    );
+    assert_eq!(last_error(), "buf: negative length -1");
+    assert_eq!(buf, [0xAB; 8]);
+
+    let entity = FfiEntity::from(acacia_core::Entity::new(7, 1)).0;
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, std::ptr::null(), 4) },
+        0
+    );
+    assert_eq!(last_error(), "id: null pointer with length 4");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, b"x".as_ptr(), -1) },
+        0
+    );
+    assert_eq!(last_error(), "id: negative length -1");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, [0xFFu8].as_ptr(), 1) },
+        0
+    );
+    assert_eq!(last_error(), "id: invalid UTF-8 at byte 0");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    assert_eq!(
+        unsafe { acacia_video_surface_token(entity, std::ptr::null(), 0) },
+        0
+    );
+    assert_eq!(last_error(), "video surface id is empty");
+}

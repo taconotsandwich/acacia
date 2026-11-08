@@ -1,12 +1,10 @@
 //! A `Zone3D`'s authored fields across the scripting boundary.
 
-use acacia_scripting_core::{FfiEntity, FfiZone3D, FfiZoneShape3D, StatusCode};
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::{FfiEntity, FfiZone3D, FfiZoneShape3D, StatusCode, report};
 use acacia_zone::{Zone3D, ZoneShape3D};
 
-use super::{
-    check_common, invalid, is_length, null_pointer, profile_bytes, profile_id, read_zone,
-    write_zone,
-};
+use super::{check_common, invalid, is_length, profile_bytes, profile_id, read_zone, write_zone};
 
 const MISSING: &str = "entity has no Zone3D";
 
@@ -46,30 +44,19 @@ fn encode(zone: &Zone3D) -> FfiZone3D {
 }
 
 /// Read a 3D zone's authored fields.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiZone3D`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone3d_get(entity: FfiEntity, out: *mut FfiZone3D) -> StatusCode {
-    unsafe { read_zone::<Zone3D, _>(entity, out, MISSING, encode) }
+pub extern "C" fn acacia_zone3d_get(entity: FfiEntity, out: Out<'_, FfiZone3D>) -> StatusCode {
+    read_zone::<Zone3D, _>(entity, out, MISSING, encode)
 }
 
 /// Update a 3D zone's authored fields in place. Never inserts the
 /// component: a missing zone is reported.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiZone3D`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_zone3d_set(
-    entity: FfiEntity,
-    data: *const FfiZone3D,
-) -> StatusCode {
-    if data.is_null() {
-        return null_pointer();
-    }
-    let data = unsafe { *data };
+pub extern "C" fn acacia_zone3d_set(entity: FfiEntity, data: In<'_, FfiZone3D>) -> StatusCode {
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     let shape = match decode(&data) {
         Ok(shape) => shape,
         Err(status) => return status,

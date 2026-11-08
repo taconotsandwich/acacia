@@ -43,7 +43,7 @@ fn drain_events_reports_actuated_after_phase_changes() {
         unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
         1
     );
-    let mut required = -1;
+    let mut required = MaybeUninit::new(-1);
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
@@ -52,12 +52,13 @@ fn drain_events_reports_actuated_after_phase_changes() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                &mut required,
+                Some(&mut required),
             )
         },
         1
     );
-    assert_eq!(required, 0);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 0);
     clear_world_ptr();
 }
 
@@ -94,7 +95,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
         unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
         1
     );
-    let mut required = -1;
+    let mut required = MaybeUninit::new(-1);
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
@@ -103,12 +104,13 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                &mut required,
+                Some(&mut required),
             )
         },
         1
     );
-    assert_eq!(required, 4);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 4);
     let mut events: [FfiActionEvent; 1] = unsafe { std::mem::zeroed() };
     let mut payload = [0; 4];
     assert_eq!(
@@ -119,7 +121,7 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
                 1,
                 payload.as_mut_ptr(),
                 4,
-                &mut required,
+                Some(&mut required),
             )
         },
         1
@@ -154,7 +156,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
         });
     input.poll_tick(0.125).unwrap();
     set_world_ptr(&mut world as *mut World);
-    let mut required = 0;
+    let mut required = MaybeUninit::new(0);
     assert_eq!(
         unsafe {
             acacia_input_drain_events_with_payloads(
@@ -163,12 +165,13 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                &mut required,
+                Some(&mut required),
             )
         },
         2
     );
-    assert_eq!(required, 8);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 8);
     let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 2];
     let mut payload = vec![0; 8];
     assert_eq!(
@@ -179,7 +182,7 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
                 2,
                 payload.as_mut_ptr(),
                 8,
-                &mut required,
+                Some(&mut required),
             )
         },
         2

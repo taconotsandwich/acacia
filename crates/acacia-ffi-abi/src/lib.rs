@@ -10,6 +10,7 @@
 //! - buffers: [`slice`], [`slice_mut`], [`out_slice`] and [`utf8`] check a
 //!   pointer and length pair and return a slice or an [`ArgError`], and
 //!   [`query_out_slice`] also treats a null output pointer as a size query;
+//! - NUL-terminated strings: [`c_str`] checks the pointer and the UTF-8;
 //! - results: [`copy_truncating`] and [`copy_exact`] fill an output buffer
 //!   without `unsafe`.
 #![no_std]
@@ -27,7 +28,7 @@ use core::mem::MaybeUninit;
 
 pub use error::ArgError;
 pub use len::Len;
-pub use read::{out_slice, query_out_slice, slice, slice_mut, utf8};
+pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};
 pub use write::{Copied, copy_exact, copy_truncating};
 
 /// A single-value input parameter, ABI-identical to `*const T`.

@@ -9,6 +9,7 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_zone::ZoneProfile;
 use glam::Vec3;
+use std::mem::MaybeUninit;
 
 fn zone_world() -> World {
     let mut world = World::new();
@@ -49,15 +50,16 @@ fn defaults() -> FfiZone3D {
 }
 
 fn get(entity: FfiEntity) -> Result<FfiZone3D, StatusCode> {
-    let mut out = defaults();
-    match unsafe { acacia_zone3d_get(entity, &mut out) } {
-        StatusCode::Ok => Ok(out),
+    let mut out = MaybeUninit::uninit();
+    match acacia_zone3d_get(entity, Some(&mut out)) {
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
         status => Err(status),
     }
 }
 
 fn set(entity: FfiEntity, data: FfiZone3D) -> StatusCode {
-    unsafe { acacia_zone3d_set(entity, &data) }
+    acacia_zone3d_set(entity, Some(&data))
 }
 
 fn profile_of(entity: FfiEntity) -> (AssetId, HandleState) {
@@ -234,11 +236,12 @@ fn null_pointers_are_refused() {
     let _context = enter_world_ptr(&mut world).unwrap();
     let entity = create_zone();
 
-    let status = unsafe { acacia_zone3d_get(entity, std::ptr::null_mut()) };
+    let status = acacia_zone3d_get(entity, None);
     assert_eq!(status, StatusCode::InvalidArgument);
-    let status = unsafe { acacia_zone3d_set(entity, std::ptr::null()) };
+    assert_eq!(peek_last_error(), "out: null pointer");
+    let status = acacia_zone3d_set(entity, None);
     assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "null pointer argument");
+    assert_eq!(peek_last_error(), "data: null pointer");
 }
 
 #[test]

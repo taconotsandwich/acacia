@@ -1,5 +1,7 @@
 use acacia_input::DeviceId;
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 use acacia_scripting_core::ffi::access::read_resource;
+use acacia_scripting_core::report;
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 
@@ -39,13 +41,21 @@ impl HapticLog {
 }
 
 /// # Safety
-/// `out_ptr` points to `capacity` writable bytes or is null.
+/// `out_ptr` is null or points to `capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capacity: i32) -> i32 {
+    // SAFETY: C# passes `out_ptr` as `capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     read_resource::<HapticLog, _>(|log| {
         let text = serde_json::to_string(&*log.0.lock().expect("haptics log lock"))
             .expect("finite test rumble values");
-        unsafe { super::helpers::write_str_to_buffer(&text, out_ptr, capacity) }
+        copy_truncating(out, text.as_bytes()).required as i32
     })
     .unwrap_or(0)
 }

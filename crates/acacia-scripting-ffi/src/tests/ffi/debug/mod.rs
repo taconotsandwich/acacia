@@ -1,6 +1,8 @@
 use acacia_ecs::world::World;
 
-use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
+use acacia_scripting_core::error_buffer::{
+    acacia_clear_error, acacia_get_last_error, peek_last_error,
+};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
@@ -82,6 +84,28 @@ fn debug_log_negative_len_does_not_panic() {
             0,
         );
     }
+    assert_eq!(peek_last_error(), "msg_ptr: negative length -1");
+}
+
+#[test]
+fn debug_log_null_category_with_length_names_the_pointer() {
+    unsafe {
+        acacia_debug_log(
+            0,
+            b"test".as_ptr(),
+            4,
+            std::ptr::null(),
+            3,
+            std::ptr::null(),
+            0,
+            0,
+            0,
+        );
+    }
+    assert_eq!(
+        peek_last_error(),
+        "category_ptr: null pointer with length 3"
+    );
 }
 
 #[test]
@@ -117,6 +141,7 @@ fn debug_log_invalid_utf8_does_not_panic() {
             0,
         );
     }
+    assert_eq!(peek_last_error(), "msg_ptr: invalid UTF-8 at byte 0");
 }
 
 #[test]

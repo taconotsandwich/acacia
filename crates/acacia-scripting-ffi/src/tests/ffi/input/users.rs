@@ -20,12 +20,13 @@ fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
     assert_eq!(acacia_input_is_pressed(0, action), FfiBool::TRUE);
     assert_eq!(acacia_input_is_pressed(secondary, action), FfiBool::FALSE);
     for invalid in [-1, 99] {
-        let mut value = 12.0;
+        let mut value = MaybeUninit::new(12.0);
         assert_eq!(
-            unsafe { acacia_input_get_value(invalid, action, &mut value) },
+            acacia_input_get_value(invalid, action, Some(&mut value)),
             StatusCode::InvalidHandle
         );
-        assert_eq!(value, 0.0);
+        // SAFETY: the slot starts initialized and the export only stores whole values.
+        assert_eq!(unsafe { value.assume_init() }, 0.0);
         assert_eq!(acacia_input_is_pressed(invalid, action), FfiBool::FALSE);
         assert_eq!(acacia_input_action_value_kind(invalid, action), 0);
         assert_eq!(
@@ -34,12 +35,13 @@ fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
         );
     }
     assert_eq!(acacia_input_remove_user(secondary), StatusCode::Ok);
-    let mut value = 12.0;
+    let mut value = MaybeUninit::new(12.0);
     assert_eq!(
-        unsafe { acacia_input_get_value(secondary, action, &mut value) },
+        acacia_input_get_value(secondary, action, Some(&mut value)),
         StatusCode::InvalidHandle
     );
-    assert_eq!(value, 0.0);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { value.assume_init() }, 0.0);
     assert_eq!(acacia_input_user_is_valid(secondary), FfiBool::FALSE);
     assert_eq!(acacia_input_is_pressed(0, action), FfiBool::TRUE);
     clear_world_ptr();

@@ -1,6 +1,8 @@
 use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
+use acacia_scripting_core::{StatusCode, report};
 
 fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<T> {
     match domain {
@@ -21,20 +23,20 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` bytes of valid UTF-8.
+/// `name_ptr` must point to `name_len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_by_name(
     domain: u8,
     name_ptr: *const u8,
     name_len: i32,
 ) -> i32 {
-    if name_ptr.is_null() || name_len < 0 {
-        return -1;
-    }
-    let Ok(name) =
-        std::str::from_utf8(unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) })
-    else {
-        return -1;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => {
+            report("name_ptr", err);
+            return -1;
+        }
     };
     with_layer_names(domain, |names| {
         names.index_of(name).map(i32::from).unwrap_or(-1)
@@ -48,8 +50,9 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(
 /// Get the name of a layer by index.
 ///
 /// Returns the number of UTF-8 bytes written on success. Returns 0 if the
-/// layer has no name or the index is out of range. If `out_buf` is null or
-/// too small, returns the negated required byte length.
+/// layer has no name, the index is out of range or `buf_len` is negative. If
+/// `out_buf` is null or too small, returns the negated required byte length
+/// and writes nothing.
 ///
 /// # Safety
 ///
@@ -61,21 +64,28 @@ pub unsafe extern "C" fn acacia_layer_get_name(
     out_buf: *mut u8,
     buf_len: i32,
 ) -> i32 {
-    if !(0..32).contains(&layer) || buf_len < 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+    // query the length.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if !(0..32).contains(&layer) {
         return 0;
     }
     with_layer_names(domain, |names| {
         let Some(name) = names.get(layer as u8) else {
             return 0;
         };
-        let bytes = name.as_bytes();
-        if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-            return -(bytes.len() as i32);
+        let len = name.len() as i32;
+        if copy_exact(out, name.as_bytes()).is_complete() {
+            len
+        } else {
+            -len
         }
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-        }
-        bytes.len() as i32
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -89,23 +99,26 @@ mod tests;
 
 /// Resolve a named collision preset into its concrete collider filter.
 /// # Safety
-/// The input must cover `len` bytes and both outputs must point to writable u32s.
+/// `ptr` must point to `len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collision_preset_get(
     ptr: *const u8,
     len: i32,
-    membership: *mut u32,
-    mask: *mut u32,
-) -> acacia_scripting_core::StatusCode {
-    use acacia_scripting_core::StatusCode;
-    if ptr.is_null() || len < 0 || membership.is_null() || mask.is_null() {
-        set_last_error("invalid collision preset input");
-        return StatusCode::InvalidArgument;
-    }
-    let Ok(name) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
-    else {
-        set_last_error("invalid preset UTF-8");
-        return StatusCode::InvalidArgument;
+    membership: Out<'_, u32>,
+    mask: Out<'_, u32>,
+) -> StatusCode {
+    // SAFETY: C# passes `ptr` as `len` readable bytes.
+    let name = match unsafe { utf8(ptr, len) } {
+        Ok(name) => name,
+        Err(err) => return report("ptr", err),
+    };
+    let membership = match required(membership) {
+        Ok(out) => out,
+        Err(err) => return report("membership", err),
+    };
+    let mask = match required(mask) {
+        Ok(out) => out,
+        Err(err) => return report("mask", err),
     };
     acacia_scripting_core::ffi::access::read_world(|world| {
         let settings = world.get_resource::<acacia_app::CollisionSettings>();
@@ -116,10 +129,8 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
             set_last_error("unknown collision preset");
             return StatusCode::InvalidArgument;
         };
-        unsafe {
-            *membership = filter.membership;
-            *mask = filter.mask;
-        }
+        membership.write(filter.membership);
+        mask.write(filter.mask);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

@@ -1,11 +1,4 @@
 #[test]
-fn push_context_null_name_returns_max() {
-    let id =
-        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
-    assert_eq!(id, u32::MAX);
-}
-
-#[test]
 fn push_context_no_world_returns_max() {
     clear_world_ptr();
     let name = b"test";
@@ -220,7 +213,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
     set_world_ptr(&mut world as *mut World);
     let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
-    let mut payload_required = 0;
+    let mut payload_required = MaybeUninit::new(0);
     let count = unsafe {
         acacia_input_drain_events_with_payloads(
             0,
@@ -228,11 +221,12 @@ fn drain_events_with_payloads_copies_custom_payload() {
             0,
             std::ptr::null_mut(),
             0,
-            &mut payload_required,
+            Some(&mut payload_required),
         )
     };
     assert_eq!(count, 1);
-    assert_eq!(payload_required, 4);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { payload_required.assume_init() }, 4);
 
     let mut event = FfiActionEvent {
         is_actuated: 0,
@@ -262,7 +256,7 @@ fn drain_events_with_payloads_copies_custom_payload() {
             1,
             payload.as_mut_ptr(),
             payload.len() as i32,
-            &mut payload_required,
+            Some(&mut payload_required),
         )
     };
     assert_eq!(count, 1);
@@ -304,7 +298,7 @@ fn set_test_scheme(name: &str) -> StatusCode {
 }
 
 fn read_scheme_batch() -> Vec<(String, String)> {
-    let mut required = 0;
+    let mut required = MaybeUninit::new(0);
     let count = unsafe {
         acacia_input_drain_scheme_changes(
             0,
@@ -312,7 +306,7 @@ fn read_scheme_batch() -> Vec<(String, String)> {
             0,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     if count == 0 {
@@ -327,15 +321,17 @@ fn read_scheme_batch() -> Vec<(String, String)> {
         };
         count as usize
     ];
-    let mut utf8 = vec![0; required as usize];
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    let utf8_len = unsafe { required.assume_init() };
+    let mut utf8 = vec![0; utf8_len as usize];
     let written = unsafe {
         acacia_input_drain_scheme_changes(
             0,
             records.as_mut_ptr(),
             count,
             utf8.as_mut_ptr(),
-            required,
-            &mut required,
+            utf8_len,
+            Some(&mut required),
         )
     };
     assert_eq!(written, count);
@@ -473,7 +469,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
         .resource_mut::<InputResource>()
         .resolve_current_raw_state(0.125);
     set_world_ptr(&mut world);
-    let mut required = 0;
+    let mut required = MaybeUninit::new(0);
     let queried = unsafe {
         acacia_input_drain_scheme_changes(
             0,
@@ -481,7 +477,7 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
             0,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     let mut records = [acacia_scripting_core::FfiSchemeChange {
@@ -490,15 +486,17 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
         current_offset: 0,
         current_len: 0,
     }; 2];
-    let mut bytes = vec![0; required as usize];
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    let utf8_len = unsafe { required.assume_init() };
+    let mut bytes = vec![0; utf8_len as usize];
     let too_few_records = unsafe {
         acacia_input_drain_scheme_changes(
             0,
             records.as_mut_ptr(),
             1,
             bytes.as_mut_ptr(),
-            required,
-            &mut required,
+            utf8_len,
+            Some(&mut required),
         )
     };
     let too_few_bytes = unsafe {
@@ -507,8 +505,8 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
             records.as_mut_ptr(),
             2,
             bytes.as_mut_ptr(),
-            required - 1,
-            &mut required,
+            utf8_len - 1,
+            Some(&mut required),
         )
     };
     let batch = read_scheme_batch();
@@ -597,7 +595,7 @@ fn drain_scheme_changes_without_input_resource_is_empty() {
             0,
             std::ptr::null_mut(),
             0,
-            std::ptr::null_mut(),
+            None,
         )
     };
     assert_eq!(count, 0);

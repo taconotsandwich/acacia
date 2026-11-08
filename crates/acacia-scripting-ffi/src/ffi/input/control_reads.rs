@@ -1,14 +1,13 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
-use super::helpers::decode_str;
 use acacia_input::{ActionValue, InputResource};
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiControlValue, StatusCode};
+use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 /// # Safety
-/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`, or be null.
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
-/// `out_required` must point to writable storage.
+/// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0, and
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control_custom(
     path_ptr: *const u8,
@@ -17,16 +16,24 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
     schema_hash: u64,
     out_ptr: *mut u8,
     out_capacity: i32,
-    out_required: *mut i32,
+    out_required: Out<'_, i32>,
 ) -> StatusCode {
-    if out_required.is_null() || out_capacity < 0 {
-        set_last_error("invalid custom control output argument");
-        return StatusCode::InvalidArgument;
-    }
-    unsafe { *out_required = 0 };
-    let Some(path) = (unsafe { decode_str(path_ptr, path_len) }) else {
-        set_last_error("invalid control path string");
-        return StatusCode::InvalidArgument;
+    let out_required = match required(out_required) {
+        Ok(out) => out,
+        Err(err) => return report("out_required", err),
+    };
+    // A null buffer is a size query; a non-null one must hold the whole payload.
+    let size_query = out_ptr.is_null();
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the size.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_ptr", err),
+    };
+    out_required.write(0);
+    // SAFETY: C# passes `path_ptr` as `path_len` readable UTF-8 bytes.
+    let path = match unsafe { utf8(path_ptr, path_len) } {
+        Ok(path) => path,
+        Err(err) => return report("path_ptr", err),
     };
 
     match with_world(|world| {
@@ -60,16 +67,10 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
             set_last_error("custom control payload is too large for FFI");
             return StatusCode::InternalError;
         };
-        unsafe { *out_required = required };
-        if !out_ptr.is_null() {
-            if out_capacity as usize >= bytes.len() {
-                if !bytes.is_empty() {
-                    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len()) };
-                }
-            } else {
-                set_last_error("custom control output buffer is too small");
-                return StatusCode::InvalidArgument;
-            }
+        out_required.write(required);
+        if !size_query && !copy_exact(out, &bytes).is_complete() {
+            set_last_error("custom control output buffer is too small");
+            return StatusCode::InvalidArgument;
         }
         StatusCode::Ok
     }) {
@@ -82,20 +83,21 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
 }
 
 /// # Safety
-/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`, and
-/// `out_value` must point to writable storage.
+/// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control(
     path_ptr: *const u8,
     path_len: i32,
-    out_value: *mut FfiControlValue,
+    out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let Some(path) = (unsafe { decode_str(path_ptr, path_len) }) else {
-        set_last_error("invalid control path string");
-        return StatusCode::InvalidArgument;
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => return report("out_value", err),
+    };
+    // SAFETY: C# passes `path_ptr` as `path_len` readable UTF-8 bytes.
+    let path = match unsafe { utf8(path_ptr, path_len) } {
+        Ok(path) => path,
+        Err(err) => return report("path_ptr", err),
     };
 
     match with_world(|world| {
@@ -106,12 +108,12 @@ pub unsafe extern "C" fn acacia_input_read_control(
             &input.interner,
         );
         let value = validated_control_value(&input, value);
-        unsafe { *out_value = action_value_to_ffi_control_value(&value) };
+        out_value.write(action_value_to_ffi_control_value(&value));
         StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
-            unsafe { *out_value = action_value_to_ffi_control_value(&ActionValue::default()) };
+            out_value.write(action_value_to_ffi_control_value(&ActionValue::default()));
             StatusCode::Ok
         }
     }

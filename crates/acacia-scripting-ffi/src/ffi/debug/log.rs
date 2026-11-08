@@ -1,4 +1,6 @@
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 
 /// Log a message at the given level with category, source location, and
 /// optional context entity.
@@ -10,8 +12,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 ///
 /// # Safety
 ///
-/// All pointer+length pairs must point to valid UTF-8 bytes, or be null
-/// with length 0.
+/// Each pointer must cover its length in bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_debug_log(
     level: u8,
@@ -28,16 +29,25 @@ pub unsafe extern "C" fn acacia_debug_log(
         set_last_error("debug log level must be in range 0..4");
         return;
     }
-    // SAFETY: the caller passes `msg_ptr` as valid UTF-8 bytes of `msg_len`,
-    // or null with length 0.
-    let Some(msg) = (unsafe { read_str(msg_ptr, msg_len, "message") }) else {
-        return;
+    // SAFETY: C# passes `msg_ptr` as `msg_len` readable bytes.
+    let msg = match unsafe { utf8(msg_ptr, msg_len) } {
+        Ok(msg) => msg,
+        Err(err) => {
+            report("msg_ptr", err);
+            return;
+        }
     };
-    // SAFETY: the caller passes `category_ptr` as valid UTF-8 bytes of
-    // `category_len`, or null with length 0.
-    let Some(category) = (unsafe { read_str(category_ptr, category_len, "category") }) else {
-        return;
+    // SAFETY: C# passes `category_ptr` as `category_len` readable bytes.
+    let category = match unsafe { utf8(category_ptr, category_len) } {
+        Ok(category) => category,
+        Err(err) => {
+            report("category_ptr", err);
+            return;
+        }
     };
+    // SAFETY: C# passes `file_ptr` as `file_len` readable bytes. Only the log
+    // collector uses the file, so its error is reported there.
+    let file = unsafe { utf8(file_ptr, file_len) };
 
     // Push to the log collector if one is registered.
     let sender = LOG_COLLECTOR_SENDER
@@ -45,10 +55,12 @@ pub unsafe extern "C" fn acacia_debug_log(
         .ok()
         .and_then(|guard| guard.clone());
     if let Some(sender) = sender {
-        // SAFETY: the caller passes `file_ptr` as valid UTF-8 bytes of
-        // `file_len`, or null with length 0.
-        let Some(file) = (unsafe { read_str(file_ptr, file_len, "file") }) else {
-            return;
+        let file = match file {
+            Ok(file) => file,
+            Err(err) => {
+                report("file_ptr", err);
+                return;
+            }
         };
         let source = if file.is_empty() {
             acacia_console::LogSource::Engine
@@ -104,34 +116,6 @@ pub unsafe extern "C" fn acacia_debug_log(
         3 => tracing::trace!(category = category, "[{category}] {msg}"),
         4 => tracing::error!(category = category, "[Assert] {msg}"),
         _ => unreachable!("validated debug log level"),
-    }
-}
-
-/// Read a UTF-8 string from a pointer+length pair. Null with length 0 is empty.
-unsafe fn read_str<'a>(ptr: *const u8, len: i32, label: &str) -> Option<&'a str> {
-    if len < 0 {
-        set_last_error(&format!("{label} length must be non-negative"));
-        return None;
-    }
-    if ptr.is_null() {
-        if len == 0 {
-            return Some("");
-        }
-        set_last_error(&format!(
-            "{label} pointer must not be null when length is non-zero"
-        ));
-        return None;
-    }
-    if len == 0 {
-        return Some("");
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    match std::str::from_utf8(bytes) {
-        Ok(value) => Some(value),
-        Err(_) => {
-            set_last_error(&format!("{label} must be valid UTF-8"));
-            None
-        }
     }
 }
 

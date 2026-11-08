@@ -36,8 +36,8 @@ pub(super) fn retain_exports() {
             as unsafe extern "C" fn(
                 *const u8,
                 i32,
-                *mut *mut u8,
-                *mut i32,
+                acacia_scripting_core::abi::Out<'_, *mut u8>,
+                acacia_scripting_core::abi::Out<'_, i32>,
             ) -> acacia_script_cs::StatusCode,
     );
     std::hint::black_box(

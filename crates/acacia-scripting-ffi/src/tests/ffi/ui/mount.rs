@@ -12,8 +12,7 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
     let host = world.spawn();
     let child = world.spawn();
     for entity in [host, child] {
-        let status =
-            unsafe { acacia_ui_canvas_add(FfiEntity::from(entity), &default_ffi_canvas()) };
+        let status = acacia_ui_canvas_add(FfiEntity::from(entity), Some(&default_ffi_canvas()));
         assert_eq!(status, StatusCode::Ok);
     }
     (host, child)
@@ -22,12 +21,15 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
 /// What the FFI reports `entity` is mounted at, as host bits, slot and
 /// generation.
 fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
-    let mut out = FfiUiCanvasMount {
+    let mut out = MaybeUninit::new(FfiUiCanvasMount {
         host: u64::MAX,
         element_slot: u64::MAX,
         element_generation: u32::MAX,
-    };
-    let status = unsafe { acacia_ui_canvas_mount_get(FfiEntity::from(entity), &mut out) };
+    });
+    let status = acacia_ui_canvas_mount_get(FfiEntity::from(entity), Some(&mut out));
+    // SAFETY: the slot was initialized above, and the export only ever
+    // writes a whole mount into it.
+    let out = unsafe { out.assume_init() };
     (status, (out.host, out.element_slot, out.element_generation))
 }
 
@@ -37,7 +39,7 @@ fn mount_at(entity: acacia_core::Entity, host: u64, slot: u64, generation: u32) 
         element_slot: slot,
         element_generation: generation,
     };
-    unsafe { acacia_ui_canvas_mount_set(FfiEntity::from(entity), &data) }
+    acacia_ui_canvas_mount_set(FfiEntity::from(entity), Some(&data))
 }
 
 #[test]
@@ -86,7 +88,7 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
     );
 
     assert_eq!(
-        unsafe { acacia_ui_canvas_remove(FfiEntity::from(child)) },
+        acacia_ui_canvas_remove(FfiEntity::from(child)),
         StatusCode::Ok
     );
     assert!(
@@ -94,7 +96,7 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
             .get_component::<acacia_ui::UICanvasMount>(child)
             .is_none()
     );
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(child), &default_ffi_canvas()) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(child), Some(&default_ffi_canvas()));
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
         mount_of(child),
@@ -140,11 +142,11 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
     assert_eq!(mount_at(gone, host_bits, 1, 1), StatusCode::EntityDead);
     assert_eq!(mount_of(plain).0, StatusCode::ComponentNotFound);
     assert_eq!(
-        unsafe { acacia_ui_canvas_mount_set(FfiEntity::from(child), std::ptr::null()) },
+        acacia_ui_canvas_mount_set(FfiEntity::from(child), None),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_ui_canvas_mount_get(FfiEntity::from(child), std::ptr::null_mut()) },
+        acacia_ui_canvas_mount_get(FfiEntity::from(child), None),
         StatusCode::InvalidArgument
     );
 
@@ -157,7 +159,7 @@ fn canvas_mount_set_refuses_to_draw_a_canvas_inside_itself() {
     set_world_ptr(&mut world as *mut World);
     let (host, child) = canvases(&mut world);
     let inner = world.spawn();
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(inner), &default_ffi_canvas()) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(inner), Some(&default_ffi_canvas()));
     assert_eq!(status, StatusCode::Ok);
     let host_bits = FfiEntity::from(host).0;
     let child_bits = FfiEntity::from(child).0;

@@ -9,6 +9,8 @@
 //! generic `T: unmanaged` by reinterpreting the caller-owned buffers as
 //! contiguous `u64` slots; that work lives in the managed wrapper.
 
+use std::mem::MaybeUninit;
+
 use acacia_collections::Aabb3D;
 use acacia_scripting_core::FfiAabb3D;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -48,6 +50,17 @@ pub(super) fn validate_non_negative_radius(radius: f32) -> bool {
         return false;
     }
     true
+}
+
+/// Writes `items` into the front of `out` until either runs out and returns
+/// how many it wrote.
+pub(super) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
+    let mut written = 0;
+    for (slot, item) in out.iter_mut().zip(items) {
+        slot.write(item);
+        written += 1;
+    }
+    written
 }
 
 mod spatial_map;

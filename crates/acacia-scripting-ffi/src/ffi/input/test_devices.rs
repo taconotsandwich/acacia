@@ -1,11 +1,11 @@
-use super::helpers::decode_str;
 use acacia_input::InputProvider;
 use acacia_input::layout::{LayoutFile, LayoutTable};
 use acacia_input::provider::{ControlInfo, DeviceInfo, MockProvider, PlatformUserId};
 use acacia_input::{ActionValue, ControlBindingKind, DeviceId, InputResource, QueuedInputEvent};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_scripting_core::{StatusCode, report};
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -74,14 +74,16 @@ struct TestEvent {
 }
 
 /// # Safety
-/// `json_ptr` points to `json_len` UTF-8 bytes.
+/// `json_ptr` points to `json_len` readable bytes, or `json_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_device_frame(
     json_ptr: *const u8,
     json_len: i32,
 ) -> StatusCode {
-    let Some(json) = (unsafe { decode_str(json_ptr, json_len) }) else {
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
+    let json = match unsafe { utf8(json_ptr, json_len) } {
+        Ok(json) => json,
+        Err(err) => return report("json_ptr", err),
     };
     let frame: DeviceFrame = match serde_json::from_str(json) {
         Ok(frame) => frame,

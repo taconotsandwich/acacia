@@ -1,55 +1,58 @@
 use std::ffi::c_void;
 
-use acacia_collections::KdTree;
-use acacia_scripting_core::FfiNearestResult;
+use acacia_collections::{KdTree, NearestResult};
+use acacia_scripting_core::abi::{Out, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiNearestResult, report};
 use glam::Vec3;
 
-use super::{validate_non_negative_radius, vec3_is_finite};
+use super::{fill, validate_non_negative_radius, vec3_is_finite};
+
+fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
+    FfiNearestResult {
+        value: *r.value,
+        position: r.position,
+        distance_sq: r.distance_sq,
+    }
+}
 
 /// Build a `KdTree<u64>` from `count` (point, value) pairs given as parallel
 /// arrays. Returns an opaque handle; dispose with
-/// [`acacia_collections_kd_tree_dispose`]. Returns null when `count <= 0` or
-/// either input pointer is null (in which case an empty tree is *not*
-/// allocated to signal the argument error).
+/// [`acacia_collections_kd_tree_dispose`]. Returns null when `count` is
+/// negative, an input is null or misaligned while `count > 0`, or a point is
+/// not finite; the last error says which.
 ///
 /// # Safety
 ///
-/// `points` must point to a readable array of at least `count` `Vec3`
-/// elements; `values` must point to a readable array of at least `count` `u64`
-/// elements.
+/// `points` is null or points to `count` readable `Vec3` values, and `values`
+/// is null or points to `count` readable `u64` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_build(
     points: *const Vec3,
     values: *const u64,
     count: i32,
 ) -> *mut c_void {
-    if count < 0 {
-        return std::ptr::null_mut();
-    }
-    if count > 0 && (points.is_null() || values.is_null()) {
-        return std::ptr::null_mut();
-    }
-    let len = count as usize;
-    let pts = if len == 0 {
-        &[][..]
-    } else {
-        // SAFETY: caller guarantees `points` is an array of `len` elements;
-        // null returned above.
-        unsafe { std::slice::from_raw_parts(points, len) }
+    // SAFETY: C# passes `points` as `count` readable points.
+    let points = match unsafe { slice(points, count) } {
+        Ok(points) => points,
+        Err(err) => {
+            report("points", err);
+            return std::ptr::null_mut();
+        }
     };
-    let vals = if len == 0 {
-        &[][..]
-    } else {
-        // SAFETY: caller guarantees `values` is an array of `len` elements;
-        // null returned above.
-        unsafe { std::slice::from_raw_parts(values, len) }
+    // SAFETY: C# passes `values` as `count` readable values.
+    let values = match unsafe { slice(values, count) } {
+        Ok(values) => values,
+        Err(err) => {
+            report("values", err);
+            return std::ptr::null_mut();
+        }
     };
-    if pts.iter().any(|p| !vec3_is_finite(*p)) {
+    if points.iter().any(|p| !vec3_is_finite(*p)) {
         set_last_error("kd-tree points must contain only finite values");
         return std::ptr::null_mut();
     }
-    let iter = pts.iter().zip(vals.iter()).map(|(p, v)| (*p, *v));
+    let iter = points.iter().copied().zip(values.iter().copied());
     let tree: Box<KdTree<u64>> = Box::new(KdTree::build(iter));
     Box::into_raw(tree).cast::<c_void>()
 }
@@ -91,17 +94,23 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_len(tree: *const c_void) -> 
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `KdTree<u64>`; `out_result` must point to a
-/// writable `FfiNearestResult`.
+/// `tree` must point to a live `KdTree<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     tree: *const c_void,
     query: Vec3,
-    out_result: *mut FfiNearestResult,
+    out_result: Out<'_, FfiNearestResult>,
 ) -> bool {
-    if tree.is_null() || out_result.is_null() {
+    if tree.is_null() {
         return false;
     }
+    let out_result = match required(out_result) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_result", err);
+            return false;
+        }
+    };
     if !vec3_is_finite(query) {
         set_last_error("kd-tree query must contain only finite values");
         return false;
@@ -110,14 +119,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     let tree = unsafe { &*tree.cast::<KdTree<u64>>() };
     match tree.nearest(query) {
         Some(r) => {
-            // SAFETY: caller guarantees `out_result` is writable.
-            unsafe {
-                *out_result = FfiNearestResult {
-                    value: *r.value,
-                    position: r.position,
-                    distance_sq: r.distance_sq,
-                };
-            }
+            out_result.write(nearest_to_ffi(r));
             true
         }
         None => false,
@@ -126,12 +128,13 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
 
 /// Find the `k` nearest points to `query`, ordered by ascending squared
 /// distance. Writes up to `min(k, buf_len)` results to `out_buf` and returns
-/// the number written.
+/// the number written. Returns `0` with the last error set when `buf_len` or
+/// `k` is negative or `out_buf` is null or misaligned while `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `KdTree<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `FfiNearestResult` elements.
+/// `tree` must point to a live `KdTree<u64>`; `out_buf` is null or points to
+/// `buf_len` writable `FfiNearestResult` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     tree: *const c_void,
@@ -140,10 +143,19 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    if tree.is_null() || out_buf.is_null() || buf_len <= 0 || k <= 0 {
-        if k < 0 {
-            set_last_error("k must be non-negative");
+    // SAFETY: C# passes `out_buf` as `buf_len` writable results.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
         }
+    };
+    if k < 0 {
+        set_last_error("k must be non-negative");
+        return 0;
+    }
+    if tree.is_null() || out.is_empty() || k == 0 {
         return 0;
     }
     if !vec3_is_finite(query) {
@@ -152,30 +164,19 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     }
     // SAFETY: caller guarantees `tree` is a live `KdTree<u64>` pointer.
     let tree = unsafe { &*tree.cast::<KdTree<u64>>() };
-    let cap = (k as usize).min(buf_len as usize);
-    let results = tree.k_nearest(query, cap);
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `FfiNearestResult` elements; `cap <= buf_len`.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let count = results.len().min(cap);
-    for (i, r) in results.into_iter().take(count).enumerate() {
-        slice[i] = FfiNearestResult {
-            value: *r.value,
-            position: r.position,
-            distance_sq: r.distance_sq,
-        };
-    }
-    count as i32
+    let results = tree.k_nearest(query, (k as usize).min(out.len()));
+    fill(out, results.into_iter().map(nearest_to_ffi))
 }
 
 /// Find all points within `radius` of `query`. Writes up to `buf_len` results
-/// to `out_buf` and returns the number written. Returns `0` on null pointers
-/// or non-positive `buf_len`.
+/// to `out_buf` and returns the number written. Returns `0` on a null `tree`
+/// or an empty buffer, and `0` with the last error set when `buf_len` is
+/// negative or `out_buf` is null or misaligned while `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `KdTree<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `FfiNearestResult` elements.
+/// `tree` must point to a live `KdTree<u64>`; `out_buf` is null or points to
+/// `buf_len` writable `FfiNearestResult` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     tree: *const c_void,
@@ -184,7 +185,15 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable results.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if tree.is_null() || out.is_empty() {
         return 0;
     }
     if !vec3_is_finite(query) {
@@ -196,20 +205,5 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     }
     // SAFETY: caller guarantees `tree` is a live `KdTree<u64>` pointer.
     let tree = unsafe { &*tree.cast::<KdTree<u64>>() };
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `FfiNearestResult` elements.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let mut count = 0usize;
-    for r in tree.within_radius(query, radius) {
-        if count >= slice.len() {
-            break;
-        }
-        slice[count] = FfiNearestResult {
-            value: *r.value,
-            position: r.position,
-            distance_sq: r.distance_sq,
-        };
-        count += 1;
-    }
-    count as i32
+    fill(out, tree.within_radius(query, radius).map(nearest_to_ffi))
 }

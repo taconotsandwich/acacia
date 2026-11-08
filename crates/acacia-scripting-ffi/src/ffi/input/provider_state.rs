@@ -113,8 +113,11 @@ impl InputProvider for ManagedDevice {
             if lock(&lease.0).closed {
                 return false;
             }
-            // The context closes before managed code unloads. No world or mutex
-            // borrow crosses the callback, which may end that same context.
+            // SAFETY: `acacia_input_provider_create` requires the callback to
+            // stay callable with any arguments until this context closes, and
+            // the check above saw it open. The context closes before managed
+            // code unloads. No world or mutex borrow crosses the callback,
+            // which may end that same context.
             unsafe {
                 callback(
                     context,

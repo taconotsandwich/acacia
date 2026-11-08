@@ -1,5 +1,6 @@
 use acacia_ecs::World;
 use acacia_paths::AcaciaPaths;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 use super::*;
@@ -150,7 +151,7 @@ fn packaged_macos_paths_refuse_a_nested_helper_app() {
         ),
         None
     );
-    assert_eq!(unsafe { write_path(None, std::ptr::null_mut(), 0) }, 0);
+    assert_eq!(write_path(None, &mut []), 0);
 }
 
 #[test]
@@ -214,10 +215,39 @@ fn dropping_the_session_guard_clears_the_installed_paths() {
     assert_eq!(installed_native_payload_paths(), None);
 }
 
+/// A negative capacity is reported by name and still answers with the negated
+/// required length, as before.
+#[test]
+fn native_directories_name_a_negative_capacity() {
+    let _serialized = native_payload_lock();
+    let temp = tempfile::tempdir().unwrap();
+    let project_root = temp.path().join("Alias");
+    let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
+    let installed =
+        install_editor_play_native_payload_paths(&project_root, Some(&user_paths)).unwrap();
+    let expected = editor_play_native_payload_dir(&user_paths, &project_root);
+    let required = -(expected.to_string_lossy().len() as i32);
+    let mut bytes = [0_u8; 4];
+
+    for reader in [
+        acacia_application_native_library_directory as unsafe extern "C" fn(*mut u8, i32) -> i32,
+        acacia_application_native_resource_directory,
+    ] {
+        // SAFETY: `bytes` is writable; the negative capacity is rejected before any write.
+        assert_eq!(unsafe { reader(bytes.as_mut_ptr(), -1) }, required);
+        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+    }
+    assert_eq!(bytes, [0; 4]);
+
+    drop(installed);
+}
+
 fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> std::path::PathBuf {
+    // SAFETY: a null buffer with capacity zero is a length query.
     let required = unsafe { reader(std::ptr::null_mut(), 0) };
     assert!(required < 0);
     let mut bytes = vec![0_u8; (-required) as usize];
+    // SAFETY: `bytes` holds `bytes.len()` writable bytes.
     let written = unsafe { reader(bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(written as usize, bytes.len());
     std::path::PathBuf::from(std::str::from_utf8(&bytes).unwrap())

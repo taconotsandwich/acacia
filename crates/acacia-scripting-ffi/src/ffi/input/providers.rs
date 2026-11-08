@@ -1,11 +1,11 @@
-use super::helpers::decode_str;
 use super::names::name;
 use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
+use acacia_scripting_core::abi::{Out, required, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
-use acacia_scripting_core::{FfiInputProviderRumble, StatusCode};
+use acacia_scripting_core::{FfiInputProviderRumble, StatusCode, report};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,19 +29,18 @@ pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
 }
 
 /// # Safety
-/// A non-null callback has the PanelCallback signature and remains callable
-/// until this context closes. It is invoked only outside world borrows.
+/// A `panel` callback must remain callable with any context and user
+/// arguments until this context closes. It is invoked only outside world
+/// borrows.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *const u8) -> u64 {
+pub unsafe extern "C" fn acacia_input_provider_create(
+    resolution: u8,
+    panel: Option<PanelCallback>,
+) -> u64 {
     let resolution = match resolution {
         0 => acacia_input::InputResolution::Bindings,
         1 => acacia_input::InputResolution::Actions,
         _ => return 0,
-    };
-    let panel = if panel.is_null() {
-        None
-    } else {
-        Some(unsafe { std::mem::transmute::<*const u8, PanelCallback>(panel) })
     };
     write_world(|world| {
         if world.get_resource::<InputResource>().is_none() {
@@ -98,7 +97,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
 }
 
 /// # Safety
-/// `name_ptr` points to `name_len` valid UTF-8 bytes; `out_device` is writable.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_add_device(
     context: u64,
@@ -106,14 +105,17 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     name_ptr: *const u8,
     name_len: i32,
     platform_user: u64,
-    out_device: *mut u32,
+    out_device: Out<'_, u32>,
 ) -> StatusCode {
-    let Some(display_name) = (unsafe { decode_str(name_ptr, name_len) }) else {
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let display_name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if out_device.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+    let out_device = match required(out_device) {
+        Ok(out) => out,
+        Err(err) => return report("out_device", err),
+    };
     write_world(|world| {
         if !world
             .get_resource::<Providers>()
@@ -180,9 +182,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
             .expect("validated provider")
             .devices
             .insert(device, shared);
-        unsafe {
-            out_device.write(device);
-        }
+        out_device.write(device);
         StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)
@@ -212,26 +212,26 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// # Safety
-/// `out_rumble` is writable when non-null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_take_rumble(
+pub extern "C" fn acacia_input_provider_take_rumble(
     context: u64,
     device: u32,
-    out_rumble: *mut FfiInputProviderRumble,
+    out_rumble: Out<'_, FfiInputProviderRumble>,
 ) -> u8 {
-    if out_rumble.is_null() {
-        return 0;
-    }
+    let out_rumble = match required(out_rumble) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_rumble", err);
+            return 0;
+        }
+    };
     let Some(shared) = stream(context, device) else {
         return 0;
     };
     let Some(rumble) = lock(&shared).rumbles.pop_front() else {
         return 0;
     };
-    unsafe {
-        out_rumble.write(rumble);
-    }
+    out_rumble.write(rumble);
     1
 }
 

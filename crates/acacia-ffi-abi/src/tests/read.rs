@@ -1,6 +1,6 @@
 use core::ptr;
 
-use crate::{ArgError, copy_truncating, out_slice, query_out_slice, slice, slice_mut, utf8};
+use crate::{ArgError, c_str, copy_truncating, out_slice, query_out_slice, slice, slice_mut, utf8};
 
 /// A `u32` pointer one byte past the start of `buf`.
 fn misaligned(buf: &mut [u32; 2]) -> *mut u32 {
@@ -191,4 +191,35 @@ fn a_non_null_query_buffer_is_checked_like_an_output_buffer() {
     let out = unsafe { query_out_slice(bytes.as_mut_ptr(), 4i32) }.expect("a valid buffer");
     assert_eq!(copy_truncating(out, b"acacia").written, 4);
     assert_eq!(&bytes, b"acac");
+}
+
+#[test]
+fn c_str_borrows_the_text_before_the_nul() {
+    // SAFETY: The literal is NUL-terminated and lives for the whole program.
+    assert_eq!(unsafe { c_str(c"h\u{e9}llo".as_ptr()) }, Ok("h\u{e9}llo"));
+    // SAFETY: As above.
+    assert_eq!(unsafe { c_str(c"".as_ptr()) }, Ok(""));
+    let bytes = *b"ab\0cd\0";
+    // SAFETY: `bytes` is a live, immutable buffer whose first NUL is at index 2.
+    assert_eq!(unsafe { c_str(bytes.as_ptr().cast()) }, Ok("ab"));
+}
+
+/// Under Miri this pins that the scan stops at the terminator in the last
+/// byte of its allocation and reads nothing past it.
+#[test]
+fn c_str_reads_a_terminator_at_the_end_of_its_allocation() {
+    let bytes = *b"acacia\0";
+    // SAFETY: `bytes` is a live, immutable buffer ending in its only NUL.
+    assert_eq!(unsafe { c_str(bytes.as_ptr().cast()) }, Ok("acacia"));
+}
+
+#[test]
+fn c_str_rejects_a_null_pointer_and_invalid_utf8() {
+    // SAFETY: The reader rejects the null pointer before reading it.
+    let null = unsafe { c_str(ptr::null()) };
+    assert_eq!(null, Err(ArgError::Null { len: None }));
+    let bytes = *b"ab\xffc\0";
+    // SAFETY: `bytes` is a live, immutable buffer ending in its only NUL.
+    let invalid = unsafe { c_str(bytes.as_ptr().cast()) };
+    assert_eq!(invalid, Err(ArgError::InvalidUtf8 { valid_up_to: 2 }));
 }

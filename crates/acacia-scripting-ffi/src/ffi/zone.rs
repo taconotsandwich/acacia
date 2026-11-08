@@ -18,20 +18,16 @@ pub use zone3d::{acacia_zone3d_get, acacia_zone3d_set};
 
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world, write_component_or_report,
 };
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use acacia_zone::ZoneProfile;
 
 fn invalid(message: &str) -> StatusCode {
     set_last_error(message);
-    StatusCode::InvalidArgument
-}
-
-fn null_pointer() -> StatusCode {
-    set_last_error("null pointer argument");
     StatusCode::InvalidArgument
 }
 
@@ -59,21 +55,18 @@ fn profile_id(bytes: [u8; 16]) -> AssetId {
 }
 
 /// Encode the entity's zone of type `Z` into `out`.
-///
-/// # Safety
-///
-/// `out` must be null or point to a valid, writable `F`.
-unsafe fn read_zone<Z: 'static, F>(
+fn read_zone<Z: 'static, F>(
     entity: FfiEntity,
-    out: *mut F,
+    out: Out<'_, F>,
     missing: &str,
     encode: impl FnOnce(&Z) -> F,
 ) -> StatusCode {
-    if out.is_null() {
-        return null_pointer();
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     read_component_or_report::<Z, _>(Entity::from(entity), missing, |zone| {
-        unsafe { *out = encode(zone) };
+        out.write(encode(zone));
         StatusCode::Ok
     })
     .unwrap_or_else(|status| status)
