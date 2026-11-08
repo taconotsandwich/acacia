@@ -167,14 +167,12 @@
                     })
                 };
                 assert_eq!(
-                    // SAFETY: the argument is a live, readable `FfiTransform3D`.
-                    unsafe { acacia_entity_set_transform_3d(camera.into(), &transform(1.0)) },
+                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(1.0))),
                     StatusCode::Ok
                 );
                 assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
                 assert_eq!(
-                    // SAFETY: the argument is a live, readable `FfiTransform3D`.
-                    unsafe { acacia_entity_set_transform_3d(camera.into(), &transform(42.0)) },
+                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(42.0))),
                     StatusCode::Ok
                 );
                 scope.with_mut(|world| {

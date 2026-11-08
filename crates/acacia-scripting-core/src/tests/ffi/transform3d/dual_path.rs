@@ -58,7 +58,7 @@ mod dual_path_tests {
         let entity = with_transform(&mut world);
         enter_world(&mut world, |_| {
 
-            let status = unsafe { acacia_entity_set_position_3d(entity, std::ptr::null()) };
+            let status = acacia_entity_set_position_3d(entity, None);
             assert_eq!(status, StatusCode::InvalidArgument);
 
         })
@@ -71,7 +71,7 @@ mod dual_path_tests {
         let entity = with_transform(&mut world);
         enter_world(&mut world, |_| {
 
-            let status = unsafe { acacia_entity_get_position_3d(entity, std::ptr::null_mut()) };
+            let status = acacia_entity_get_position_3d(entity, None);
             assert_eq!(status, StatusCode::InvalidArgument);
 
         })
@@ -84,12 +84,8 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
 
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+        let mut out = MaybeUninit::uninit();
+        let status = acacia_entity_get_position_3d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -100,12 +96,8 @@ mod dual_path_tests {
         world.despawn(acacia_core::Entity::from(entity));
         enter_world(&mut world, |_| {
 
-            let mut out = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+            let mut out = MaybeUninit::uninit();
+            let status = acacia_entity_get_position_3d(entity, Some(&mut out));
             assert_eq!(status, StatusCode::EntityDead);
 
         })
@@ -118,12 +110,8 @@ mod dual_path_tests {
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
 
-            let mut out = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+            let mut out = MaybeUninit::uninit();
+            let status = acacia_entity_get_position_3d(entity, Some(&mut out));
             assert_eq!(status, StatusCode::ComponentNotFound);
 
         })
@@ -141,7 +129,7 @@ mod dual_path_tests {
                 y: 2.0,
                 z: 3.0,
             };
-            let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+            let status = acacia_entity_set_position_3d(entity, Some(&pos));
             assert_eq!(status, StatusCode::ComponentNotFound);
             assert!(
                 take_commands().is_empty(),
@@ -168,7 +156,7 @@ mod dual_path_tests {
                 y: 2.0,
                 z: 3.0,
             };
-            let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+            let status = acacia_entity_set_position_3d(entity, Some(&pos));
             assert_eq!(status, StatusCode::Ok);
             assert!(
                 !take_commands().is_empty(),
@@ -189,7 +177,7 @@ mod dual_path_tests {
         let entity = FfiEntity::from(e);
         enter_world(&mut world, |_| {
             let status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::Ok);
 
         })
@@ -237,7 +225,7 @@ mod dual_path_tests {
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
         enter_world(&mut world, |_| {
             let status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
 
         })
@@ -259,7 +247,7 @@ mod dual_path_tests {
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
         enter_world(&mut world, |_| {
             let status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
 
         })
@@ -277,7 +265,7 @@ mod dual_path_tests {
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
         enter_world(&mut world, |_| {
             let status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::Ok);
 
         })
@@ -299,7 +287,7 @@ mod dual_path_tests {
             begin_script_overlay();
 
             let status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(status, StatusCode::DimensionMismatch);
 
             end_script_overlay();
@@ -324,28 +312,11 @@ mod dual_path_tests {
             begin_script_overlay();
 
             let set_status =
-                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+                acacia_entity_set_transform_3d(entity, Some(&identity_ffi_transform()));
             assert_eq!(set_status, StatusCode::Ok);
 
-            let mut out = FfiTransform3D {
-                position: FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
-                rotation: FfiQuat {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                    w: 1.0,
-                },
-                scale: FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
-                },
-            };
-            let get_status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
+            let mut out = MaybeUninit::uninit();
+            let get_status = acacia_entity_get_transform_3d(entity, Some(&mut out));
             assert_eq!(get_status, StatusCode::ComponentNotFound);
 
             end_script_overlay();
@@ -370,9 +341,7 @@ mod dual_path_tests {
                         begin_script_overlay();
                     }
                     assert_eq!(
-                        unsafe {
-                            acacia_entity_teleport_transform_3d(entity, &identity_ffi_transform())
-                        },
+                        acacia_entity_teleport_transform_3d(entity, Some(&identity_ffi_transform())),
                         StatusCode::DimensionMismatch
                     );
                     end_script_overlay();

@@ -1,4 +1,5 @@
 use super::*;
+use std::mem::MaybeUninit;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -27,52 +28,42 @@ fn setup() -> (World, FfiEntity) {
 }
 
 fn get_position(entity: FfiEntity) -> FfiVec2 {
-    let mut out = FfiVec2 {
-        x: f32::NAN,
-        y: f32::NAN,
-    };
-    let status = unsafe { acacia_entity_get_position_2d(entity, &mut out) };
+    let mut out = MaybeUninit::uninit();
+    let status = acacia_entity_get_position_2d(entity, Some(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 fn get_rotation(entity: FfiEntity) -> f32 {
-    let mut out = f32::NAN;
-    let status = unsafe { acacia_entity_get_rotation_2d(entity, &mut out) };
+    let mut out = MaybeUninit::uninit();
+    let status = acacia_entity_get_rotation_2d(entity, Some(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 fn get_transform(entity: FfiEntity) -> FfiTransform2D {
-    let mut out = FfiTransform2D {
-        position: FfiVec2 {
-            x: f32::NAN,
-            y: f32::NAN,
-        },
-        rotation: f32::NAN,
-        scale: FfiVec2 {
-            x: f32::NAN,
-            y: f32::NAN,
-        },
-    };
-    let status = unsafe { acacia_entity_get_transform_2d(entity, &mut out) };
+    let mut out = MaybeUninit::uninit();
+    let status = acacia_entity_get_transform_2d(entity, Some(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 fn set_position(entity: FfiEntity, x: f32, y: f32) {
     let pos = FfiVec2 { x, y };
-    let status = unsafe { acacia_entity_set_position_2d(entity, &pos) };
+    let status = acacia_entity_set_position_2d(entity, Some(&pos));
     assert_eq!(status, StatusCode::Ok);
 }
 
 fn set_rotation(entity: FfiEntity, rot: f32) {
-    let status = unsafe { acacia_entity_set_rotation_2d(entity, &rot) };
+    let status = acacia_entity_set_rotation_2d(entity, Some(&rot));
     assert_eq!(status, StatusCode::Ok);
 }
 
 fn set_transform(entity: FfiEntity, t: FfiTransform2D) {
-    let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+    let status = acacia_entity_set_transform_2d(entity, Some(&t));
     assert_eq!(status, StatusCode::Ok);
 }
 

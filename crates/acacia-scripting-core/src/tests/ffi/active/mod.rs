@@ -174,6 +174,7 @@ fn active_batches_read_write_and_report_statuses() {
         let entities = [parent, other];
         let active_values = [FfiBool::FALSE, FfiBool::TRUE];
         let mut statuses = [StatusCode::InternalError; 2];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_set_active_batch(
                 entities.as_ptr(),
@@ -187,6 +188,7 @@ fn active_batches_read_write_and_report_statuses() {
 
         let read_entities = [parent, child, other];
         let mut active_out = [FfiBool::FALSE; 3];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_active_batch(
                 read_entities.as_ptr(),
@@ -198,6 +200,7 @@ fn active_batches_read_write_and_report_statuses() {
         assert_eq!(active_out, [FfiBool::FALSE, FfiBool::TRUE, FfiBool::TRUE]);
 
         let mut hierarchy_out = [FfiBool::TRUE; 3];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_active_in_hierarchy_batch(
                 read_entities.as_ptr(),
@@ -225,6 +228,7 @@ fn set_active_batch_reports_partial_failures() {
         let entities = [alive, dead];
         let active_values = [FfiBool::TRUE, FfiBool::TRUE];
         let mut statuses = [StatusCode::Ok; 2];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_set_active_batch(
                 entities.as_ptr(),
@@ -248,6 +252,7 @@ fn active_batch_null_pointers_return_invalid_argument() {
     let mut statuses = [StatusCode::Ok];
 
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_active_batch(
                 std::ptr::null(),
@@ -258,12 +263,14 @@ fn active_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_active_batch(entities.as_ptr(), std::ptr::null_mut(), entities.len())
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_set_active_batch(
                 std::ptr::null(),
@@ -275,6 +282,7 @@ fn active_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_set_active_batch(
                 entities.as_ptr(),
@@ -286,6 +294,7 @@ fn active_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_active_in_hierarchy_batch(
                 std::ptr::null(),
@@ -296,6 +305,7 @@ fn active_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_active_in_hierarchy_batch(
                 entities.as_ptr(),
@@ -307,6 +317,7 @@ fn active_batch_null_pointers_return_invalid_argument() {
     );
 
     assert_eq!(
+        // SAFETY: null buffers with a zero length are empty and never read.
         unsafe { acacia_entity_get_active_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
         StatusCode::Ok
     );

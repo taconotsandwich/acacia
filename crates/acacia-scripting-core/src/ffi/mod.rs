@@ -1,5 +1,6 @@
 pub mod access;
 pub mod active;
+pub(crate) mod batch;
 #[cfg(feature = "dimension-2d")]
 pub mod camera_2d;
 pub mod component;

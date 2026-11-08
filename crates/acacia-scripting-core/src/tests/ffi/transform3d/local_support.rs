@@ -1,4 +1,5 @@
 use super::*;
+use std::mem::MaybeUninit;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -28,43 +29,24 @@ fn setup() -> (World, FfiEntity) {
 }
 
 fn get_position(entity: FfiEntity) -> FfiVec3 {
-    let mut out = FfiVec3 {
-        x: f32::NAN,
-        y: f32::NAN,
-        z: f32::NAN,
-    };
-    let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+    let mut out = MaybeUninit::uninit();
+    let status = acacia_entity_get_position_3d(entity, Some(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 fn get_transform(entity: FfiEntity) -> FfiTransform3D {
-    let mut out = FfiTransform3D {
-        position: FfiVec3 {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-        },
-        rotation: FfiQuat {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-            w: f32::NAN,
-        },
-        scale: FfiVec3 {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-        },
-    };
-    let status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
+    let mut out = MaybeUninit::uninit();
+    let status = acacia_entity_get_transform_3d(entity, Some(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
     let pos = FfiVec3 { x, y, z };
-    let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+    let status = acacia_entity_set_position_3d(entity, Some(&pos));
     assert_eq!(status, StatusCode::Ok);
 }
 

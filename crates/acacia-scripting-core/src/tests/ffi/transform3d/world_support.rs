@@ -39,59 +39,39 @@
 
     fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
         let pos = FfiVec3 { x, y, z };
-        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+        let status = acacia_entity_set_position_3d(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn set_transform(entity: FfiEntity, t: FfiTransform3D) {
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &t) };
+        let status = acacia_entity_set_transform_3d(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec3 {
-        let mut out = FfiVec3 {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-        };
-        let status = unsafe { acacia_entity_get_global_position_3d(entity, &mut out) };
+        let mut out = MaybeUninit::uninit();
+        let status = acacia_entity_get_global_position_3d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let out = unsafe { out.assume_init() };
         Vec3::new(out.x, out.y, out.z)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> Quat {
-        let mut out = FfiQuat {
-            x: f32::NAN,
-            y: f32::NAN,
-            z: f32::NAN,
-            w: f32::NAN,
-        };
-        let status = unsafe { acacia_entity_get_global_rotation_3d(entity, &mut out) };
+        let mut out = MaybeUninit::uninit();
+        let status = acacia_entity_get_global_rotation_3d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let out = unsafe { out.assume_init() };
         Quat::from_xyzw(out.x, out.y, out.z, out.w)
     }
 
     fn get_global_transform(entity: FfiEntity) -> (Vec3, Quat, Vec3) {
-        let mut out = FfiTransform3D {
-            position: FfiVec3 {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-            },
-            rotation: FfiQuat {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-                w: f32::NAN,
-            },
-            scale: FfiVec3 {
-                x: f32::NAN,
-                y: f32::NAN,
-                z: f32::NAN,
-            },
-        };
-        let status = unsafe { acacia_entity_get_global_transform_3d(entity, &mut out) };
+        let mut out = MaybeUninit::uninit();
+        let status = acacia_entity_get_global_transform_3d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let out = unsafe { out.assume_init() };
         (
             Vec3::new(out.position.x, out.position.y, out.position.z),
             Quat::from_xyzw(

@@ -23,7 +23,7 @@ mod teleport_tests {
                 set_position(entity, 1.0, 0.0, 0.0);
                 let destination = sample_transform(10.0, 0.0, 0.0);
                 assert_eq!(
-                    unsafe { acacia_entity_teleport_transform_3d(entity, &destination) },
+                    acacia_entity_teleport_transform_3d(entity, Some(&destination)),
                     StatusCode::Ok
                 );
                 assert_eq!(get_transform(entity), destination);
@@ -77,7 +77,7 @@ mod teleport_tests {
                     begin_script_overlay();
                 }
                 assert_eq!(
-                    unsafe { acacia_entity_teleport_transform_3d(entity, &destination) },
+                    acacia_entity_teleport_transform_3d(entity, Some(&destination)),
                     StatusCode::Ok
                 );
                 end_script_overlay();
@@ -106,7 +106,7 @@ mod teleport_tests {
         let (mut world, entity) = teleport_world();
         enter_world(&mut world, |_| {
             assert_eq!(
-                unsafe { acacia_entity_teleport_transform_3d(entity, std::ptr::null()) },
+                acacia_entity_teleport_transform_3d(entity, None),
                 StatusCode::InvalidArgument
             );
             assert_eq!(get_position(entity).x, 0.0);
@@ -117,9 +117,7 @@ mod teleport_tests {
         world.despawn(acacia_core::Entity::from(entity));
         enter_world(&mut world, |_| {
             assert_eq!(
-                unsafe {
-                    acacia_entity_teleport_transform_3d(entity, &sample_transform(10.0, 0.0, 0.0))
-                },
+                acacia_entity_teleport_transform_3d(entity, Some(&sample_transform(10.0, 0.0, 0.0))),
                 StatusCode::EntityDead
             );
         })
@@ -142,12 +140,9 @@ mod teleport_tests {
                     begin_script_overlay();
                 }
                 assert_eq!(
-                    unsafe {
-                        acacia_entity_teleport_transform_3d(
+                    acacia_entity_teleport_transform_3d(
                             entity,
-                            &sample_transform(10.0, 0.0, 0.0),
-                        )
-                    },
+                            Some(&sample_transform(10.0, 0.0, 0.0)),),
                     StatusCode::NotReady,
                 );
                 assert_eq!(get_transform(entity), FfiTransform3D::from(original_local));
@@ -206,9 +201,7 @@ mod teleport_tests {
             enter_deferred();
             begin_script_overlay();
             assert_eq!(
-                unsafe {
-                    acacia_entity_teleport_transform_3d(entity, &sample_transform(10.0, 0.0, 0.0))
-                },
+                acacia_entity_teleport_transform_3d(entity, Some(&sample_transform(10.0, 0.0, 0.0))),
                 StatusCode::Ok,
             );
             assert_eq!(get_position(entity).x, 10.0);

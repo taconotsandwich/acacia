@@ -16,6 +16,7 @@ fn parent_batches_deferred_read_through_and_flush() {
         enter_deferred();
         begin_script_overlay();
 
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_set_parent_batch(
                 children.as_ptr(),
@@ -28,6 +29,7 @@ fn parent_batches_deferred_read_through_and_flush() {
         assert_eq!(statuses, [StatusCode::Ok]);
 
         let mut parent_out = [FfiEntity(0)];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_parent_batch(
                 children.as_ptr(),
@@ -74,6 +76,7 @@ fn set_parent_batch_reports_partial_failures() {
         let children = [child, parent, child];
         let parents = [parent, parent, dead_parent];
         let mut statuses = [StatusCode::Ok; 3];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_set_parent_batch(
                 children.as_ptr(),
@@ -112,6 +115,7 @@ fn deferred_set_parent_batch_rejects_pending_cycle() {
 
         enter_deferred();
         begin_script_overlay();
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_set_parent_batch(
                 children.as_ptr(),
@@ -154,6 +158,7 @@ fn remove_parent_batch_reports_statuses() {
 
         let children = [child_a, child_b];
         let mut statuses = [StatusCode::InternalError; 2];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_remove_parent_batch(
                 children.as_ptr(),
@@ -165,6 +170,7 @@ fn remove_parent_batch_reports_statuses() {
         assert_eq!(statuses, [StatusCode::Ok, StatusCode::Ok]);
 
         let mut parents = [parent; 2];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_parent_batch(children.as_ptr(), parents.as_mut_ptr(), children.len())
         };
@@ -187,6 +193,7 @@ fn child_lookup_batches_return_counts_and_indexed_children() {
 
         let count_entities = [parent, empty];
         let mut counts = [-1; 2];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_child_count_batch(
                 count_entities.as_ptr(),
@@ -200,6 +207,7 @@ fn child_lookup_batches_return_counts_and_indexed_children() {
         let child_entities = [parent, parent, parent, parent, empty];
         let indices = [0, 1, 2, -1, 0];
         let mut children = [parent; 5];
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_child_batch(
                 child_entities.as_ptr(),
@@ -233,6 +241,7 @@ fn children_batch_enumerates_fixed_stride_slots() {
         let mut children = [sentinel; 4];
         let mut counts = [-1; 2];
 
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_children_batch(
                 parents.as_ptr(),
@@ -264,6 +273,7 @@ fn children_batch_truncates_to_stride_capacity() {
         let mut children = [FfiEntity(0); 1];
         let mut counts = [-1; 1];
 
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
             acacia_entity_get_children_batch(
                 parents.as_ptr(),
@@ -287,6 +297,7 @@ fn children_batch_no_world_returns_internal_error() {
     let mut children = [FfiEntity(u64::MAX); 2];
     let mut counts = [-1; 1];
 
+    // SAFETY: each pointer is a live local buffer of the length passed with it.
     let status = unsafe {
         acacia_entity_get_children_batch(&parent, children.as_mut_ptr(), counts.as_mut_ptr(), 2, 1)
     };
@@ -306,6 +317,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
     let mut statuses = [StatusCode::Ok];
 
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_parent_batch(
                 std::ptr::null(),
@@ -316,12 +328,14 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_parent_batch(entities.as_ptr(), std::ptr::null_mut(), entities.len())
         },
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_set_parent_batch(
                 std::ptr::null(),
@@ -333,6 +347,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_set_parent_batch(
                 entities.as_ptr(),
@@ -344,6 +359,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_remove_parent_batch(
                 std::ptr::null(),
@@ -354,6 +370,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_child_count_batch(
                 std::ptr::null(),
@@ -364,6 +381,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_child_count_batch(
                 entities.as_ptr(),
@@ -374,6 +392,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_child_batch(
                 std::ptr::null(),
@@ -385,6 +404,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_child_batch(
                 entities.as_ptr(),
@@ -396,6 +416,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_child_batch(
                 entities.as_ptr(),
@@ -407,6 +428,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_children_batch(
                 std::ptr::null(),
@@ -419,6 +441,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_children_batch(
                 entities.as_ptr(),
@@ -431,6 +454,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: the null pointer is rejected unread; the others are live local buffers.
         unsafe {
             acacia_entity_get_children_batch(
                 entities.as_ptr(),
@@ -443,6 +467,7 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: each pointer is a live local buffer of the length passed with it.
         unsafe {
             acacia_entity_get_children_batch(
                 entities.as_ptr(),
@@ -455,10 +480,12 @@ fn hierarchy_batch_null_pointers_return_invalid_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: null buffers with a zero length are empty and never read.
         unsafe { acacia_entity_get_parent_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
         StatusCode::Ok
     );
     assert_eq!(
+        // SAFETY: null buffers with a zero length are empty and never read.
         unsafe {
             acacia_entity_get_children_batch(
                 std::ptr::null(),

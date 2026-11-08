@@ -1,4 +1,6 @@
 use acacia_ffi_abi::ArgError;
+#[cfg(feature = "managed")]
+use acacia_ffi_abi::{copy_exact, query_out_slice};
 use alloc::string::String;
 use core::cell::RefCell;
 
@@ -67,20 +69,18 @@ pub fn peek_last_error() -> String {
 #[cfg(feature = "managed")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i32 {
+    // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
+    // A rejected pair writes nothing and is not reported: reporting it would
+    // replace the message being read.
+    let out = unsafe { query_out_slice(buf, buf_len) }.unwrap_or_default();
     with_last_error(|e| {
         let error = e.borrow();
-        let required = error.len() as i32 + 1; // +1 for null terminator
-
-        if buf.is_null() || buf_len < required {
-            return required;
+        let required = error.len() + 1; // +1 for null terminator
+        if out.len() >= required {
+            let copied = copy_exact(out, error.as_bytes());
+            out[copied.written].write(0);
         }
-
-        unsafe {
-            core::ptr::copy_nonoverlapping(error.as_ptr(), buf, error.len());
-            *buf.add(error.len()) = 0; // null terminator
-        }
-
-        required
+        required as i32
     })
 }
 

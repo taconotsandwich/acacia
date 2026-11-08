@@ -53,7 +53,7 @@ mod world_space_read_your_writes_tests_2d {
 
     fn set_position(entity: FfiEntity, x: f32, y: f32) {
         let pos = FfiVec2 { x, y };
-        let status = unsafe { acacia_entity_set_position_2d(entity, &pos) };
+        let status = acacia_entity_set_position_2d(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -69,7 +69,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: scale.y,
             },
         };
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -84,36 +84,28 @@ mod world_space_read_your_writes_tests_2d {
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec2 {
-        let mut out = FfiVec2 {
-            x: f32::NAN,
-            y: f32::NAN,
-        };
-        let status = unsafe { acacia_entity_get_global_position_2d(entity, &mut out) };
+        let mut out = std::mem::MaybeUninit::uninit();
+        let status = acacia_entity_get_global_position_2d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let out: FfiVec2 = unsafe { out.assume_init() };
         Vec2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
-        let mut out = f32::NAN;
-        let status = unsafe { acacia_entity_get_global_rotation_2d(entity, &mut out) };
+        let mut out = std::mem::MaybeUninit::uninit();
+        let status = acacia_entity_get_global_rotation_2d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        out
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        unsafe { out.assume_init() }
     }
 
     fn get_global_transform(entity: FfiEntity) -> (Vec2, f32, Vec2) {
-        let mut out = FfiTransform2D {
-            position: FfiVec2 {
-                x: f32::NAN,
-                y: f32::NAN,
-            },
-            rotation: f32::NAN,
-            scale: FfiVec2 {
-                x: f32::NAN,
-                y: f32::NAN,
-            },
-        };
-        let status = unsafe { acacia_entity_get_global_transform_2d(entity, &mut out) };
+        let mut out = std::mem::MaybeUninit::uninit();
+        let status = acacia_entity_get_global_transform_2d(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let out: FfiTransform2D = unsafe { out.assume_init() };
         (
             Vec2::new(out.position.x, out.position.y),
             out.rotation,
