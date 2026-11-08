@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Rgba8 {
     pub red: u8,

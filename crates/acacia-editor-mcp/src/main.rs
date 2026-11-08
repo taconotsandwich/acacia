@@ -24,6 +24,8 @@
 //! must carry; it is taken from the environment only, so it never shows in a
 //! process listing.
 
+#![forbid(unsafe_code)]
+
 mod http;
 mod proxy;
 mod server;

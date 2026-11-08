@@ -3,6 +3,8 @@
 //! SSAO, SSR, volumetrics, depth of field, the exposure meter and temporal
 //! anti-aliasing sit behind the `post3d` feature.
 
+#![forbid(unsafe_code)]
+
 pub mod anti_aliasing;
 #[cfg(feature = "post3d")]
 pub mod atmosphere_apply;

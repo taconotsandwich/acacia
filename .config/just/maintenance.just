@@ -41,14 +41,42 @@ lockfiles:
 lockfile-changes base="HEAD" revision="":
     @uv run --offline --no-cache --no-project python -I {{ quote(justfile_directory() / ".config/just/lockfile-changes.py") }} {{ quote(base) }} {{ quote(revision) }}
 
-# Keep `unsafe` out of the crates that forbid it: each crate root carries
-# #![forbid(unsafe_code)], and no non-test source spells the keyword, not even
-# in a comment or a string. Test sources sit in a `tests` folder or are named
-# `tests.rs` or `*_tests.rs`; the crate-level forbid covers them.
+# Keep `unsafe` out of the crates that do not need it. Every library, binary
+# and proc-macro root of a workspace crate whose src/ never spells `unsafe`
+# carries #![forbid(unsafe_code)], so new unsafe there has to lift the forbid
+# in review. A crate that declares a linkme slice is exempt: its own
+# elements expand, through the slice's local macro, to
+# #[unsafe(link_section)], which the forbid rejects. acacia-ecs and
+# acacia-script-rs go further: they forbid unsafe and no non-test source
+# spells the keyword, not even in a comment or a string. Test sources sit in
+# a `tests` folder or are named `tests.rs` or `*_tests.rs`; the crate-level
+# forbid covers them.
 unsafe-budget:
     #!/bin/bash
     set -euo pipefail
     status=0
+    forbidding=0
+    while IFS=$'\t' read -r package src root; do
+        if git grep -q -w unsafe -- "$src" || git grep -q -F 'distributed_slice]' -- "$src"; then
+            continue
+        fi
+        if grep -qxF '#![forbid(unsafe_code)]' "$root"; then
+            forbidding=$((forbidding + 1))
+        else
+            echo "$root: $package spells \`unsafe\` nowhere in $src, so this crate root must carry #![forbid(unsafe_code)]" >&2
+            status=1
+        fi
+    done < <(cargo metadata --no-deps --format-version 1 | jq -r '
+        (.workspace_root + "/") as $workspace
+        | .packages[]
+        | .name as $package
+        | (.manifest_path | ltrimstr($workspace) | rtrimstr("Cargo.toml")) as $dir
+        | .targets[]
+        | select(any(.kind[]; . == "lib" or . == "rlib" or . == "dylib" or . == "cdylib"
+            or . == "staticlib" or . == "proc-macro" or . == "bin"))
+        | [$package, $dir + "src", (.src_path | ltrimstr($workspace))]
+        | @tsv')
+    echo "unsafe budget: $forbidding crate roots without \`unsafe\` forbid it"
     for package in acacia-ecs acacia-script-rs; do
         src=crates/$package/src
         if ! grep -qxF '#![forbid(unsafe_code)]' "$src/lib.rs"; then

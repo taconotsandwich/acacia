@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod obj_importer;
 
 pub use obj_importer::{

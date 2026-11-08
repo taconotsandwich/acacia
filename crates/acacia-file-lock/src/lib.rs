@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use std::{error, fmt, fs, fs::File, io};
 
 /// An advisory lock on a file that is released when the guard drops.

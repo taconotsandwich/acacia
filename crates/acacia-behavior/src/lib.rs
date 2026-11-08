@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod bt;
 mod ecs;
 mod fsm;

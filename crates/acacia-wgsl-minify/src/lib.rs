@@ -20,6 +20,8 @@
 //! shader tree into `OUT_DIR`; the source `.wgsl` files are never modified. The
 //! `include_str!` sites are then repointed at the `OUT_DIR` copies.
 
+#![forbid(unsafe_code)]
+
 mod build_support;
 mod minify;
 

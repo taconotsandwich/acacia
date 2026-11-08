@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 extern crate acacia_launcher_ui;
 
 use acacia_app::{App, FrameDemand};

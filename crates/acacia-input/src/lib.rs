@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // `#[controls]` expands to `::acacia_input::` paths, which this crate's own
 // tests use too.
 extern crate self as acacia_input;

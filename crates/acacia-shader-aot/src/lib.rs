@@ -21,6 +21,8 @@
 //! dependency graph; `tests/integration/runtime_graph.rs` pins that
 //! invariant.
 
+#![forbid(unsafe_code)]
+
 mod emit;
 mod material_instance;
 mod material_shader;

@@ -11,6 +11,8 @@
 //! through this crate, so what a screenshot shows matches what the viewport
 //! draws.
 
+#![forbid(unsafe_code)]
+
 #[cfg(feature = "animation3d")]
 mod animation;
 mod material;

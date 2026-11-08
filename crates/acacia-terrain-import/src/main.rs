@@ -22,6 +22,8 @@
 //! library half of this crate) so editor plugins and integration
 //! tests share the same code path as the CLI.
 
+#![forbid(unsafe_code)]
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 

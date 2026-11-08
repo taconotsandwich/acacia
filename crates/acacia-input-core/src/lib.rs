@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod control_path;
 pub mod cursor;
 pub mod hash;

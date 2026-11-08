@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};

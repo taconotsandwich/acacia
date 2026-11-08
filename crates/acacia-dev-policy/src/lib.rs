@@ -1,6 +1,8 @@
 //! The workspace's policy tests: source text ratchets, dependency contracts,
 //! warning settings and the step runner. The crate has no code of its own.
 
+#![forbid(unsafe_code)]
+
 #[cfg(test)]
 #[path = "tests/backend_features/mod.rs"]
 mod backend_features;

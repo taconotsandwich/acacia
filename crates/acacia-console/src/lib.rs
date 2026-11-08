@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod builtin;
 pub mod collector;
 pub mod command;

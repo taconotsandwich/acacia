@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod acceptance_summary;
 mod assessment;
 mod catalog;
