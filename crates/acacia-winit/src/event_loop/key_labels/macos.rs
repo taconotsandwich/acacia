@@ -3,9 +3,11 @@
 //! `UCKeyTranslate`, read again each time the user selects another source.
 
 use std::ffi::{c_ulong, c_void};
+use std::ptr::{self, NonNull};
 use std::sync::{Arc, Mutex};
 
 use acacia_input_core::key_labels::KeyLabels;
+use objc2_core_foundation::{CFData, CFNotificationCenter, CFRetained, CFString, CFType};
 use winit::keyboard::KeyCode;
 use winit::platform::scancode::PhysicalKeyExtScancode;
 
@@ -13,9 +15,6 @@ use super::super::input::{SharedInputQueue, WinitInputQueue};
 use super::labels_from;
 
 type CFTypeRef = *const c_void;
-
-/// A Text Input Sources input source, a Core Foundation object.
-type InputSourceRef = *const c_void;
 
 /// The `uchr` key layout data of an input source.
 #[repr(C)]
@@ -32,10 +31,12 @@ const DELIVER_IMMEDIATELY: isize = 4;
 
 #[link(name = "Carbon", kind = "framework")]
 unsafe extern "C" {
-    static kTISPropertyUnicodeKeyLayoutData: CFTypeRef;
-    static kTISNotifySelectedKeyboardInputSourceChanged: CFTypeRef;
-    fn TISCopyCurrentKeyboardLayoutInputSource() -> InputSourceRef;
-    fn TISGetInputSourceProperty(source: InputSourceRef, key: CFTypeRef) -> CFTypeRef;
+    static kTISPropertyUnicodeKeyLayoutData: &'static CFString;
+    static kTISNotifySelectedKeyboardInputSourceChanged: &'static CFString;
+    /// A new reference to the selected input source, or null.
+    fn TISCopyCurrentKeyboardLayoutInputSource() -> Option<NonNull<CFType>>;
+    /// The `source`'s own `key` property, or null.
+    fn TISGetInputSourceProperty(source: &CFType, key: &CFString) -> Option<NonNull<CFType>>;
     fn LMGetKbdType() -> u8;
     fn UCKeyTranslate(
         layout: *const KeyboardLayout,
@@ -53,35 +54,18 @@ unsafe extern "C" {
 
 type NotificationCallback = extern "C" fn(CFTypeRef, *mut c_void, CFTypeRef, CFTypeRef, CFTypeRef);
 
+// Bound here rather than through objc2-core-foundation, whose callback type unwinds: a panic in
+// the callback aborts instead of unwinding through Core Foundation.
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
-    fn CFRelease(object: CFTypeRef);
-    fn CFDataGetBytePtr(data: CFTypeRef) -> *const u8;
-    fn CFNotificationCenterGetDistributedCenter() -> CFTypeRef;
     fn CFNotificationCenterAddObserver(
-        center: CFTypeRef,
+        center: &CFNotificationCenter,
         observer: *const c_void,
         callback: NotificationCallback,
-        name: CFTypeRef,
+        name: &CFString,
         object: CFTypeRef,
         suspension: isize,
     );
-}
-
-/// One reference to a Core Foundation object, released when dropped.
-struct Owned(CFTypeRef);
-
-impl Owned {
-    fn new(object: CFTypeRef) -> Option<Self> {
-        (!object.is_null()).then_some(Self(object))
-    }
-}
-
-impl Drop for Owned {
-    fn drop(&mut self) {
-        // SAFETY: the value owns one reference to the object.
-        unsafe { CFRelease(self.0) };
-    }
 }
 
 /// Installs the selected layout's labels in `queue`, and installs them
@@ -89,17 +73,20 @@ impl Drop for Owned {
 /// main thread, whose run loop delivers the notification.
 pub(in crate::event_loop) fn watch(queue: &SharedInputQueue) {
     install_selected(queue);
+    let Some(center) = CFNotificationCenter::distributed_center() else {
+        return;
+    };
     // The observer lives as long as the process, as the event loop does.
     let observer = Arc::into_raw(Arc::clone(queue)).cast::<c_void>();
     // SAFETY: the callback has the notification callback's signature, the
     // name is the framework's constant, and the observer is never freed.
     unsafe {
         CFNotificationCenterAddObserver(
-            CFNotificationCenterGetDistributedCenter(),
+            &center,
             observer,
             selected_source_changed,
             kTISNotifySelectedKeyboardInputSourceChanged,
-            std::ptr::null(),
+            ptr::null(),
             DELIVER_IMMEDIATELY,
         );
     }
@@ -120,9 +107,11 @@ extern "C" fn selected_source_changed(
 /// On the main thread, which `LMGetKbdType` requires.
 fn install_selected(queue: &Mutex<WinitInputQueue>) {
     // SAFETY: the copy returns a new reference or null.
-    let Some(source) = Owned::new(unsafe { TISCopyCurrentKeyboardLayoutInputSource() }) else {
+    let Some(source) = (unsafe { TISCopyCurrentKeyboardLayoutInputSource() }) else {
         return;
     };
+    // SAFETY: the copy's one reference passes to `source`.
+    let source = unsafe { CFRetained::from_raw(source) };
     // SAFETY: called on the main thread.
     let keyboard_type = u32::from(unsafe { LMGetKbdType() });
     if let Some(labels) = source_labels(&source, keyboard_type) {
@@ -135,14 +124,14 @@ fn install_selected(queue: &Mutex<WinitInputQueue>) {
 
 /// The labels of `source`'s key layout for `keyboard_type`, or None for a
 /// source with no Unicode key layout.
-fn source_labels(source: &Owned, keyboard_type: u32) -> Option<KeyLabels> {
-    // SAFETY: the source is live; the property is a CFData it owns, or null.
-    let data = unsafe { TISGetInputSourceProperty(source.0, kTISPropertyUnicodeKeyLayoutData) };
-    if data.is_null() {
-        return None;
-    }
-    // SAFETY: the data is live while the source is.
-    let layout = unsafe { CFDataGetBytePtr(data) }.cast::<KeyboardLayout>();
+fn source_labels(source: &CFType, keyboard_type: u32) -> Option<KeyLabels> {
+    // SAFETY: the source is live, and the property it returns, if any, lives as long as it.
+    let data =
+        unsafe { TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)?.as_ref() };
+    let layout = data
+        .downcast_ref::<CFData>()?
+        .byte_ptr()
+        .cast::<KeyboardLayout>();
     // SAFETY: the layout data lives as long as the source.
     Some(labels_from(|code| unsafe {
         key_text(layout, keyboard_type, code)

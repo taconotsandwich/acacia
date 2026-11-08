@@ -50,7 +50,8 @@ fn a_sampled_attachment_texture_is_private_and_hazard_tracked() {
     let native = &textures
         .get(texture)
         .expect("the texture remains registered")
-        .value;
+        .value
+        .argument();
     eprintln!(
         "sampled attachment: storage {:?}, hazard tracking {:?}",
         native.storageMode(),

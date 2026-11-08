@@ -127,7 +127,8 @@ fn a_texture_another_device_imports_shows_the_same_pixels() {
         let texture = &textures
             .get(exported)
             .expect("the export is registered")
-            .value;
+            .value
+            .argument();
         // SAFETY: the bytes hold the whole region at `row` bytes per row.
         unsafe {
             texture.replaceRegion_mipmapLevel_withBytes_bytesPerRow(
@@ -144,7 +145,8 @@ fn a_texture_another_device_imports_shows_the_same_pixels() {
         let texture = &textures
             .get(imported)
             .expect("the import is registered")
-            .value;
+            .value
+            .argument();
         // SAFETY: the buffer holds the whole region at `row` bytes per row.
         unsafe {
             texture.getBytes_bytesPerRow_fromRegion_mipmapLevel(

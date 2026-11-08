@@ -1,11 +1,12 @@
-use std::ffi::{c_char, c_void};
+use std::ffi::c_void;
+
+use objc2_core_foundation::CFString;
 
 pub type Boolean = u8;
 pub type CFIndex = isize;
 pub type CFTypeRef = *const c_void;
 pub type CFStringRef = *const c_void;
 pub type CFDictionaryRef = *const c_void;
-pub type CFArrayRef = *const c_void;
 pub type CFAllocatorRef = *const c_void;
 pub type CMBlockBufferRef = *mut c_void;
 pub type CMFormatDescriptionRef = *mut c_void;
@@ -37,95 +38,6 @@ pub type OutputCallback =
 pub struct VTDecompressionOutputCallbackRecord {
     pub callback: Option<OutputCallback>,
     pub refcon: *mut c_void,
-}
-
-pub type DictionaryRetainCallback =
-    unsafe extern "C" fn(CFAllocatorRef, *const c_void) -> *const c_void;
-pub type DictionaryReleaseCallback = unsafe extern "C" fn(CFAllocatorRef, *const c_void);
-pub type DictionaryDescriptionCallback = unsafe extern "C" fn(*const c_void) -> CFStringRef;
-pub type DictionaryEqualCallback = unsafe extern "C" fn(*const c_void, *const c_void) -> Boolean;
-pub type DictionaryHashCallback = unsafe extern "C" fn(*const c_void) -> usize;
-
-#[repr(C)]
-pub struct CFDictionaryKeyCallBacks {
-    pub version: CFIndex,
-    pub retain: Option<DictionaryRetainCallback>,
-    pub release: Option<DictionaryReleaseCallback>,
-    pub copy_description: Option<DictionaryDescriptionCallback>,
-    pub equal: Option<DictionaryEqualCallback>,
-    pub hash: Option<DictionaryHashCallback>,
-}
-
-/// The CFArray callback vector.
-///
-/// Shares its four function slots with the dictionary value callbacks by
-/// coincidence of layout, not by relation, so it is declared separately rather
-/// than aliased -- the two vectors are free to diverge upstream.
-#[repr(C)]
-pub struct CFArrayCallBacks {
-    pub version: CFIndex,
-    pub retain: Option<DictionaryRetainCallback>,
-    pub release: Option<DictionaryReleaseCallback>,
-    pub copy_description: Option<DictionaryDescriptionCallback>,
-    pub equal: Option<DictionaryEqualCallback>,
-}
-
-#[repr(C)]
-pub struct CFDictionaryValueCallBacks {
-    pub version: CFIndex,
-    pub retain: Option<DictionaryRetainCallback>,
-    pub release: Option<DictionaryReleaseCallback>,
-    pub copy_description: Option<DictionaryDescriptionCallback>,
-    pub equal: Option<DictionaryEqualCallback>,
-}
-
-#[link(name = "CoreFoundation", kind = "framework")]
-unsafe extern "C" {
-    #[link_name = "CFRelease"]
-    pub fn cf_release(value: CFTypeRef);
-    #[link_name = "CFStringCreateWithCString"]
-    pub fn cf_string_create_with_c_string(
-        allocator: CFAllocatorRef,
-        string: *const c_char,
-        encoding: u32,
-    ) -> CFStringRef;
-    #[link_name = "CFDataCreate"]
-    pub fn cf_data_create(
-        allocator: CFAllocatorRef,
-        bytes: *const u8,
-        length: CFIndex,
-    ) -> CFTypeRef;
-    #[link_name = "CFNumberCreate"]
-    pub fn cf_number_create(
-        allocator: CFAllocatorRef,
-        number_type: CFIndex,
-        value: *const c_void,
-    ) -> CFTypeRef;
-    #[link_name = "CFArrayCreate"]
-    pub fn cf_array_create(
-        allocator: CFAllocatorRef,
-        values: *const *const c_void,
-        count: CFIndex,
-        callbacks: *const CFArrayCallBacks,
-    ) -> CFArrayRef;
-    #[link_name = "CFDictionaryCreate"]
-    pub fn cf_dictionary_create(
-        allocator: CFAllocatorRef,
-        keys: *const *const c_void,
-        values: *const *const c_void,
-        count: CFIndex,
-        key_callbacks: *const CFDictionaryKeyCallBacks,
-        value_callbacks: *const CFDictionaryValueCallBacks,
-    ) -> CFDictionaryRef;
-
-    #[link_name = "kCFBooleanTrue"]
-    pub static CF_BOOLEAN_TRUE: CFTypeRef;
-    #[link_name = "kCFTypeArrayCallBacks"]
-    pub static CF_TYPE_ARRAY_CALLBACKS: CFArrayCallBacks;
-    #[link_name = "kCFTypeDictionaryKeyCallBacks"]
-    pub static CF_TYPE_DICTIONARY_KEY_CALLBACKS: CFDictionaryKeyCallBacks;
-    #[link_name = "kCFTypeDictionaryValueCallBacks"]
-    pub static CF_TYPE_DICTIONARY_VALUE_CALLBACKS: CFDictionaryValueCallBacks;
 }
 
 #[link(name = "CoreMedia", kind = "framework")]
@@ -172,7 +84,7 @@ unsafe extern "C" {
     ) -> OSStatus;
 
     #[link_name = "kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms"]
-    pub static CM_EXTENSION_SAMPLE_DESCRIPTION_ATOMS: CFStringRef;
+    pub static CM_EXTENSION_SAMPLE_DESCRIPTION_ATOMS: &'static CFString;
 }
 
 #[link(name = "CoreVideo", kind = "framework")]
@@ -217,9 +129,9 @@ unsafe extern "C" {
     pub fn cv_transfer_function_code_point(value: CFStringRef) -> i32;
 
     #[link_name = "kCVPixelBufferPixelFormatTypeKey"]
-    pub static CV_PIXEL_BUFFER_PIXEL_FORMAT_TYPE_KEY: CFStringRef;
+    pub static CV_PIXEL_BUFFER_PIXEL_FORMAT_TYPE_KEY: &'static CFString;
     #[link_name = "kCVPixelBufferIOSurfacePropertiesKey"]
-    pub static CV_PIXEL_BUFFER_IO_SURFACE_PROPERTIES_KEY: CFStringRef;
+    pub static CV_PIXEL_BUFFER_IO_SURFACE_PROPERTIES_KEY: &'static CFString;
     #[link_name = "kCVImageBufferYCbCrMatrixKey"]
     pub static CV_IMAGE_BUFFER_YCBCR_MATRIX_KEY: CFStringRef;
     #[link_name = "kCVImageBufferColorPrimariesKey"]

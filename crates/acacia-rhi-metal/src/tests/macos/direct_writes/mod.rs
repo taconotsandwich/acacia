@@ -8,7 +8,7 @@ use acacia_rhi::{
     MemoryIntent, OrderedSubmission, PollMode, RhiDevice, SubmissionId, TransferCommand,
     TransferPacket, TransferStatistics,
 };
-use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLResource, MTLStorageMode};
+use objc2_metal::{MTLCopyAllDevices, MTLDevice, MTLStorageMode};
 
 use crate::macos::{capabilities::adapter_info, device::MetalDevice};
 
@@ -70,7 +70,7 @@ fn host_visible(device: &MetalDevice, buffer: BufferHandle) -> bool {
             .get(buffer)
             .unwrap()
             .value
-            .storageMode(),
+            .storage_mode(),
         MTLStorageMode::Shared | MTLStorageMode::Managed
     )
 }

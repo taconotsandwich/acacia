@@ -62,15 +62,18 @@ pub(crate) fn bind_render_resources(
         ) {
             (NativeBindingResource::Buffer { value, offset, .. }, Some(slot), None, None) => {
                 let offset = group.buffer_offset(mapping.binding, *offset) as usize;
+                // SAFETY: bind group creation and submission validation keep the offset inside the
+                // buffer, and the slot comes from the pipeline's validated ABI, whose compiled
+                // function takes a buffer at that index.
                 unsafe {
                     match abi.stage {
                         ShaderStage::Vertex => encoder.setVertexBuffer_offset_atIndex(
-                            Some(value),
+                            Some(value.argument()),
                             offset,
                             slot as usize,
                         ),
                         ShaderStage::Fragment => encoder.setFragmentBuffer_offset_atIndex(
-                            Some(value),
+                            Some(value.argument()),
                             offset,
                             slot as usize,
                         ),
@@ -78,17 +81,21 @@ pub(crate) fn bind_render_resources(
                     }
                 }
             }
+            // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
+            // takes a texture at that index.
             (NativeBindingResource::Texture(value), None, Some(slot), None) => unsafe {
                 match abi.stage {
                     ShaderStage::Vertex => {
-                        encoder.setVertexTexture_atIndex(Some(value), slot as usize)
+                        encoder.setVertexTexture_atIndex(Some(value.argument()), slot as usize)
                     }
                     ShaderStage::Fragment => {
-                        encoder.setFragmentTexture_atIndex(Some(value), slot as usize)
+                        encoder.setFragmentTexture_atIndex(Some(value.argument()), slot as usize)
                     }
                     ShaderStage::Compute => unreachable!(),
                 }
             },
+            // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
+            // takes a sampler at that index.
             (NativeBindingResource::Sampler(value), None, None, Some(slot)) => unsafe {
                 match abi.stage {
                     ShaderStage::Vertex => {
@@ -108,6 +115,8 @@ pub(crate) fn bind_render_resources(
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
+        // SAFETY: the pointer covers `sizes`, `sizes.len() * 4` bytes that Metal copies before the
+        // call returns, at the ABI's sizes-buffer slot.
         unsafe {
             match abi.stage {
                 ShaderStage::Vertex => {
@@ -146,6 +155,8 @@ fn bind_render_immediates(
     let pointer = NonNull::new(data.as_ptr().cast_mut())
         .expect("immediate ABI is nonzero")
         .cast::<c_void>();
+    // SAFETY: the pointer covers `data`, `data.len()` bytes that Metal copies before the call
+    // returns, at the ABI's immediates slot.
     unsafe {
         match abi.stage {
             ShaderStage::Vertex => {
@@ -181,16 +192,23 @@ pub(crate) fn bind_compute_resources(
             mapping.texture,
             mapping.sampler,
         ) {
+            // SAFETY: bind group creation and submission validation keep the offset inside the
+            // buffer, and the slot comes from the pipeline's validated ABI, whose compiled function
+            // takes a buffer at that index.
             (NativeBindingResource::Buffer { value, offset, .. }, Some(slot), None, None) => unsafe {
                 encoder.setBuffer_offset_atIndex(
-                    Some(value),
+                    Some(value.argument()),
                     group.buffer_offset(mapping.binding, *offset) as usize,
                     slot as usize,
                 );
             },
+            // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
+            // takes a texture at that index.
             (NativeBindingResource::Texture(value), None, Some(slot), None) => unsafe {
-                encoder.setTexture_atIndex(Some(value), slot as usize);
+                encoder.setTexture_atIndex(Some(value.argument()), slot as usize);
             },
+            // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
+            // takes a sampler at that index.
             (NativeBindingResource::Sampler(value), None, None, Some(slot)) => unsafe {
                 encoder.setSamplerState_atIndex(Some(value), slot as usize);
             },
@@ -202,6 +220,8 @@ pub(crate) fn bind_compute_resources(
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
+        // SAFETY: the pointer covers `sizes`, `sizes.len() * 4` bytes that Metal copies before the
+        // call returns, at the ABI's sizes-buffer slot.
         unsafe {
             encoder.setBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize);
         }
@@ -218,6 +238,8 @@ pub(crate) fn bind_compute_resources(
         let pointer = NonNull::new(immediate_data.as_ptr().cast_mut())
             .expect("immediate ABI is nonzero")
             .cast::<c_void>();
+        // SAFETY: the pointer covers `immediate_data`, whose length Metal copies before the call
+        // returns, at the ABI's immediates slot.
         unsafe {
             encoder.setBytes_length_atIndex(pointer, immediate_data.len(), slot as usize);
         }
@@ -231,6 +253,8 @@ pub(crate) fn bind_compute_resources(
         .copied()
         .enumerate()
     {
+        // SAFETY: ABI validation keeps the entries at most 31 and their total within the entry's
+        // threadgroup memory size.
         unsafe {
             encoder.setThreadgroupMemoryLength_atIndex(length as usize, index);
         }

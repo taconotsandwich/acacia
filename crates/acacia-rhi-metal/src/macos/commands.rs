@@ -7,7 +7,7 @@ use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
 
 use super::{
     device::{InflightSubmission, MetalDevice},
-    resources::NativeBuffer,
+    resources::{CommittedCommandBuffer, NativeBuffer},
     timestamps::TimestampOrdering,
 };
 
@@ -97,7 +97,7 @@ impl MetalDevice {
                 let frame = frames.get_mut(*token)?;
                 let drawable =
                     objc2::runtime::ProtocolObject::<dyn objc2_metal::MTLDrawable>::from_ref(
-                        &*frame.drawable,
+                        &*frame.drawable.0,
                     );
                 command_buffer.presentDrawable(drawable);
                 frame.presentation_scheduled = true;
@@ -109,7 +109,7 @@ impl MetalDevice {
             debug_assert_eq!(SubmissionId::new(submissions.next_id), Some(id));
             submissions.next_id = submissions.next_id.checked_add(1).unwrap_or(0);
             submissions.latest_submitted = Some(id);
-            command_buffer.commit();
+            let command_buffer = CommittedCommandBuffer::commit(command_buffer);
             self.mark_buffers_used(&plan, id);
             self.mark_timestamp_writes(&submission, id);
             submissions.inflight.push_back(InflightSubmission {

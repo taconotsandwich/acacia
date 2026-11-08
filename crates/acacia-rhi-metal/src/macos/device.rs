@@ -12,19 +12,19 @@ use acacia_rhi::{
     TransferCounters, VideoDecodeProfile, table::Table,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
-use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
+use objc2_metal::{MTLCommandQueue, MTLDevice};
 use parking_lot::Mutex;
 
 use super::resources::{
-    DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeComputePipeline,
-    NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
-    NativeSurfaceFrame, NativeTexture, NativeTextureView,
+    CommittedCommandBuffer, DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer,
+    NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader,
+    NativeSurface, NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
 use super::timestamps::{TIMESTAMP_FEATURES, TimestampSupport};
 
 pub(crate) struct InflightSubmission {
     pub(crate) id: SubmissionId,
-    pub(crate) command_buffer: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
+    pub(crate) command_buffer: CommittedCommandBuffer,
     pub(crate) staging: Vec<NativeBuffer>,
     // The retained-reference command buffer also owns its encoded event. Keep an
     // explicit owner through retirement, matching the staging lifetime.
@@ -39,6 +39,9 @@ pub(crate) struct SubmissionState {
 }
 
 pub(crate) struct MetalDevice {
+    /// Held through every RhiDevice call except while poll or map_buffer waits for the GPU, and
+    /// while map_buffer shows a private buffer's readback copy, which only that call holds. The
+    /// native wrappers in `resources` rely on it to keep their calls on one thread.
     api_gate: Mutex<()>,
     pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
     pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
@@ -64,14 +67,6 @@ pub(crate) struct MetalDevice {
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) lost: Mutex<Option<String>>,
 }
-
-// Metal objects are designed to be retained and submitted across threads. The
-// backend never exposes them, and the API gate serializes cross-table API
-// sequences (for example, submit/poll ordering and surface-frame lifecycle) while
-// each object table is protected by its own mutex. The API gate is never held
-// across blocking GPU waits such as `poll(WaitFor)` or readback `waitUntilCompleted`.
-unsafe impl Send for MetalDevice {}
-unsafe impl Sync for MetalDevice {}
 
 impl MetalDevice {
     pub(crate) fn new(
@@ -234,7 +229,7 @@ impl RhiDevice for MetalDevice {
             PollMode::WaitFor(target) => {
                 let command_buffer = self.serialized(|| self.poll_wait_command_buffer(target))?;
                 if let Some(command_buffer) = command_buffer {
-                    command_buffer.waitUntilCompleted();
+                    command_buffer.wait_until_completed();
                 }
                 self.serialized(|| self.poll_impl(PollMode::Poll))
             }
@@ -294,3 +289,7 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.finish_surface_frame(frame, false))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/macos/device/mod.rs"]
+mod tests;
