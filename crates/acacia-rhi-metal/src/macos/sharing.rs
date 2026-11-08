@@ -5,15 +5,20 @@
 //! from that right. Each process orders its own use of the texture; Metal needs no transfer of
 //! ownership between them.
 
-use std::{ffi::c_void, sync::Arc};
+use std::sync::Arc;
 
 use acacia_rhi::{
     AddressSpace, MachSendRight, RhiError, RhiResult, SharedMemoryHandle, SharedTextureMemory,
     TextureAspect, TextureDescriptor, TextureHandle, validate_shared_texture_descriptor,
     validation::validate_texture_descriptor,
 };
-use objc2::{Encoding, RefEncode, msg_send, rc::Retained, runtime::ProtocolObject};
+use objc2::{rc::Retained, runtime::ProtocolObject};
+use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained};
 use objc2_foundation::NSString;
+use objc2_io_surface::{
+    IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow, kIOSurfaceHeight,
+    kIOSurfaceWidth,
+};
 use objc2_metal::{MTLDevice, MTLResource, MTLStorageMode, MTLTexture, MTLTextureDescriptor};
 
 use super::{
@@ -96,145 +101,39 @@ fn invalid(reason: &str) -> RhiError {
     }
 }
 
-#[repr(C)]
-struct IOSurfaceOpaque {
-    _private: [u8; 0],
+/// A new IOSurface of one plane with the given layout, or None when IOSurface refuses it.
+fn create_surface(
+    width: u32,
+    height: u32,
+    bytes_per_element: u32,
+    bytes_per_row: u64,
+) -> Option<CFRetained<IOSurfaceRef>> {
+    let values = [
+        CFNumber::new_i64(i64::from(width)),
+        CFNumber::new_i64(i64::from(height)),
+        CFNumber::new_i64(i64::from(bytes_per_element)),
+        CFNumber::new_i64(i64::try_from(bytes_per_row).ok()?),
+    ];
+    // SAFETY: the keys are IOSurface's own constant strings, which the framework defines before
+    // any code of this process runs and never writes.
+    let keys = unsafe {
+        [
+            kIOSurfaceWidth,
+            kIOSurfaceHeight,
+            kIOSurfaceBytesPerElement,
+            kIOSurfaceBytesPerRow,
+        ]
+    };
+    let properties = CFDictionary::from_slices(&keys, &values.each_ref().map(|value| &**value));
+    // SAFETY: every key is an IOSurface property key, and every value the CFNumber that key takes.
+    unsafe { IOSurfaceRef::new(properties.as_ref()) }
 }
 
-// SAFETY: IOSurfaceRef is a pointer to the opaque `__IOSurface` struct, which is how Metal's
-// `newTextureWithDescriptor:iosurface:plane:` declares its argument.
-unsafe impl RefEncode for IOSurfaceOpaque {
-    const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("__IOSurface", &[]));
-}
-
-type IOSurfaceRef = *mut IOSurfaceOpaque;
-type CFTypeRef = *const c_void;
-
-#[repr(C)]
-struct CFDictionaryCallBacks {
-    _private: [u8; 0],
-}
-
-const CF_NUMBER_SINT64_TYPE: isize = 4;
-
-#[link(name = "IOSurface", kind = "framework")]
-unsafe extern "C" {
-    static kIOSurfaceWidth: CFTypeRef;
-    static kIOSurfaceHeight: CFTypeRef;
-    static kIOSurfaceBytesPerElement: CFTypeRef;
-    static kIOSurfaceBytesPerRow: CFTypeRef;
-    fn IOSurfaceCreate(properties: CFTypeRef) -> IOSurfaceRef;
-    fn IOSurfaceCreateMachPort(buffer: IOSurfaceRef) -> u32;
-    fn IOSurfaceLookupFromMachPort(port: u32) -> IOSurfaceRef;
-    fn IOSurfaceGetWidth(buffer: IOSurfaceRef) -> usize;
-    fn IOSurfaceGetHeight(buffer: IOSurfaceRef) -> usize;
-}
-
-#[link(name = "CoreFoundation", kind = "framework")]
-unsafe extern "C" {
-    static kCFTypeDictionaryKeyCallBacks: CFDictionaryCallBacks;
-    static kCFTypeDictionaryValueCallBacks: CFDictionaryCallBacks;
-    fn CFNumberCreate(allocator: CFTypeRef, the_type: isize, value: *const c_void) -> CFTypeRef;
-    fn CFDictionaryCreate(
-        allocator: CFTypeRef,
-        keys: *const CFTypeRef,
-        values: *const CFTypeRef,
-        count: isize,
-        key_callbacks: *const CFDictionaryCallBacks,
-        value_callbacks: *const CFDictionaryCallBacks,
-    ) -> CFTypeRef;
-    fn CFRelease(object: CFTypeRef);
-}
-
-/// One reference to a Core Foundation object, released when dropped.
-struct Owned(CFTypeRef);
-
-impl Owned {
-    fn new(object: CFTypeRef) -> Option<Self> {
-        (!object.is_null()).then_some(Self(object))
-    }
-
-    fn number(value: i64) -> Option<Self> {
-        // SAFETY: CFNumberCreate reads one i64 from a live local and returns a new reference or
-        // null.
-        Self::new(unsafe {
-            CFNumberCreate(
-                std::ptr::null(),
-                CF_NUMBER_SINT64_TYPE,
-                std::ptr::from_ref(&value).cast(),
-            )
-        })
-    }
-}
-
-impl Drop for Owned {
-    fn drop(&mut self) {
-        // SAFETY: the value owns one reference to the object.
-        unsafe { CFRelease(self.0) };
-    }
-}
-
-/// One reference to an IOSurface, released when dropped.
-struct Surface(IOSurfaceRef);
-
-impl Surface {
-    fn create(width: u32, height: u32, bytes_per_element: u32, bytes_per_row: u64) -> Option<Self> {
-        let values = [
-            Owned::number(i64::from(width))?,
-            Owned::number(i64::from(height))?,
-            Owned::number(i64::from(bytes_per_element))?,
-            Owned::number(i64::try_from(bytes_per_row).ok()?)?,
-        ];
-        let values = values.each_ref().map(|value| value.0);
-        // SAFETY: the keys are IOSurface's own property keys and the values live numbers; the
-        // dictionary retains both.
-        let properties = Owned::new(unsafe {
-            let keys = [
-                kIOSurfaceWidth,
-                kIOSurfaceHeight,
-                kIOSurfaceBytesPerElement,
-                kIOSurfaceBytesPerRow,
-            ];
-            CFDictionaryCreate(
-                std::ptr::null(),
-                keys.as_ptr(),
-                values.as_ptr(),
-                keys.len() as isize,
-                &kCFTypeDictionaryKeyCallBacks,
-                &kCFTypeDictionaryValueCallBacks,
-            )
-        })?;
-        // SAFETY: the properties are a live dictionary; the call returns a new reference or null.
-        let surface = unsafe { IOSurfaceCreate(properties.0) };
-        (!surface.is_null()).then_some(Self(surface))
-    }
-
-    fn lookup(port: &MachSendRight) -> Option<Self> {
-        // SAFETY: the send right is alive for the call; the lookup returns a new reference or
-        // null and leaves the right with the caller.
-        let surface = unsafe { IOSurfaceLookupFromMachPort(port.as_raw()) };
-        (!surface.is_null()).then_some(Self(surface))
-    }
-
-    fn mach_port(&self) -> Option<MachSendRight> {
-        // SAFETY: the surface is alive; the call returns a new send right this task owns, or
-        // MACH_PORT_NULL.
-        let port = unsafe { IOSurfaceCreateMachPort(self.0) };
-        // SAFETY: a non-null name is a send right whose one reference the caller now holds.
-        (port != 0).then(|| unsafe { MachSendRight::from_raw(port) })
-    }
-
-    fn size(&self) -> (usize, usize) {
-        // SAFETY: the surface is alive.
-        unsafe { (IOSurfaceGetWidth(self.0), IOSurfaceGetHeight(self.0)) }
-    }
-}
-
-impl Drop for Surface {
-    fn drop(&mut self) {
-        // SAFETY: the value owns one reference to the surface.
-        unsafe { CFRelease(self.0.cast_const().cast()) };
-    }
+/// A new send right to `surface`, or None when IOSurface gives none.
+fn mach_port(surface: &IOSurfaceRef) -> Option<MachSendRight> {
+    let port = surface.create_mach_port();
+    // SAFETY: a non-null name is a new send right whose one reference the caller now holds.
+    (port != 0).then(|| unsafe { MachSendRight::from_raw(port) })
 }
 
 impl MetalDevice {
@@ -256,7 +155,7 @@ impl MetalDevice {
         let bytes_per_row = (u64::from(descriptor.size.width) * u64::from(bytes_per_element))
             .div_ceil(alignment)
             * alignment;
-        let surface = Surface::create(
+        let surface = create_surface(
             descriptor.size.width,
             descriptor.size.height,
             bytes_per_element,
@@ -268,7 +167,7 @@ impl MetalDevice {
                 descriptor.size.width, descriptor.size.height
             ),
         })?;
-        let port = surface.mach_port().ok_or(RhiError::Unsupported {
+        let port = mach_port(&surface).ok_or(RhiError::Unsupported {
             operation: "handing an IOSurface to another process",
         })?;
         let value = self.texture_on_surface(descriptor, &surface)?;
@@ -295,14 +194,14 @@ impl MetalDevice {
             .handle
             .into_mach_port()
             .map_err(|_| invalid("a Metal device imports shared memory only as a Mach port"))?;
-        let surface =
-            Surface::lookup(&port).ok_or_else(|| invalid("the Mach port names no IOSurface"))?;
+        let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
+            .ok_or_else(|| invalid("the Mach port names no IOSurface"))?;
         drop(port);
         let size = (
             descriptor.size.width as usize,
             descriptor.size.height as usize,
         );
-        if surface.size() != size {
+        if (surface.width(), surface.height()) != size {
             return Err(invalid("the IOSurface differs in size from the descriptor"));
         }
         let value = self.texture_on_surface(descriptor, &surface)?;
@@ -312,7 +211,7 @@ impl MetalDevice {
     fn texture_on_surface(
         &self,
         descriptor: &TextureDescriptor,
-        surface: &Surface,
+        surface: &IOSurfaceRef,
     ) -> RhiResult<Retained<ProtocolObject<dyn MTLTexture>>> {
         let native = MTLTextureDescriptor::new();
         native.setPixelFormat(metal_pixel_format(descriptor.format));
@@ -328,19 +227,13 @@ impl MetalDevice {
             _ => MTLStorageMode::Shared,
         });
         native.setUsage(texture_usage(descriptor));
-        // SAFETY: the descriptor describes one 2D plane matching the surface, and the texture
-        // retains the surface for as long as it lives.
-        let value: Option<Retained<ProtocolObject<dyn MTLTexture>>> = unsafe {
-            msg_send![
-                &*self.native,
-                newTextureWithDescriptor: &*native,
-                iosurface: surface.0,
-                plane: 0usize
-            ]
-        };
-        let value = value.ok_or(RhiError::Unsupported {
-            operation: "shared textures of this format and usage",
-        })?;
+        // The texture retains the surface for as long as it lives.
+        let value = self
+            .native
+            .newTextureWithDescriptor_iosurface_plane(&native, surface, 0)
+            .ok_or(RhiError::Unsupported {
+                operation: "shared textures of this format and usage",
+            })?;
         if let Some(label) = descriptor.label.as_deref() {
             value.setLabel(Some(&NSString::from_str(label)));
         }
