@@ -1,12 +1,14 @@
 use super::*;
 
 fn write(lo: u64, hi: u64, slot: u8, words: &[u32]) -> StatusCode {
+    // SAFETY: `words` is a live slice of `words.len()` values.
     unsafe { acacia_material_set_pbr_slot(lo, hi, slot, words.as_ptr(), words.len()) }
 }
 
 fn read(lo: u64, hi: u64, slot: u8, count: usize) -> Vec<u32> {
     let mut words = vec![0; count];
     assert_eq!(
+        // SAFETY: `words` is a live, unaliased buffer of `count` values.
         unsafe { acacia_material_get_pbr_slot(lo, hi, slot, words.as_mut_ptr(), count) },
         StatusCode::Ok
     );
@@ -19,7 +21,7 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
     enter_world(&mut world, |scope| {
         let (lo, hi) = (91, 17);
         assert_eq!(
-            unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) },
+            acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5),
             StatusCode::Ok
         );
         assert_eq!(read(lo, hi, 16, 1), [0]);
@@ -113,7 +115,7 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
             );
         });
         assert_eq!(
-            unsafe { acacia_material_set_alpha_mode(lo, hi, 2, 0.0) },
+            acacia_material_set_alpha_mode(lo, hi, 2, 0.0),
             StatusCode::Ok
         );
         assert_eq!(read(lo, hi, 16, 1), [3]);
@@ -126,7 +128,7 @@ fn core_slots_and_texture_clearing_round_trip() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (lo, hi) = (92, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         for (slot, count) in [
             (0, 1),
             (1, 1),
@@ -157,18 +159,20 @@ fn invalid_slot_width_and_read_only_writes_leave_material_unchanged() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (lo, hi) = (93, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         let before = read(lo, hi, 11, 10);
         assert_eq!(write(lo, hi, 11, &[1; 9]), StatusCode::InvalidArgument);
         assert_eq!(write(lo, hi, 255, &[1]), StatusCode::InvalidArgument);
         assert_eq!(write(lo, hi, 16, &[1]), StatusCode::InvalidArgument);
         assert_eq!(write(lo, hi, 10, &[2]), StatusCode::InvalidArgument);
         assert_eq!(
+            // SAFETY: a null pointer is rejected before anything is read.
             unsafe { acacia_material_set_pbr_slot(lo, hi, 0, std::ptr::null(), 1) },
             StatusCode::InvalidArgument
         );
         let mut output = [0xdeadbeef; 11];
         assert_eq!(
+            // SAFETY: `output` is a live, unaliased buffer of 11 values.
             unsafe { acacia_material_get_pbr_slot(lo, hi, 11, output.as_mut_ptr(), 11) },
             StatusCode::InvalidArgument
         );
@@ -184,7 +188,7 @@ fn sampler_array_and_explicit_lobe_flags_round_trip_without_partial_writes() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (lo, hi) = (94, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         let words: Vec<u32> = (0..10).flat_map(|_| [2, 1, 1, 0, 1]).collect();
         assert_eq!(write(lo, hi, 17, &words), StatusCode::Ok);
         assert_eq!(read(lo, hi, 17, 50), words);
@@ -205,7 +209,7 @@ fn the_hair_model_round_trips_and_keeps_hair_in_the_g_buffer() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (lo, hi) = (95, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         assert_eq!(read(lo, hi, 19, 1), [0]);
         assert_eq!(
             read(lo, hi, 20, 3),
@@ -232,7 +236,7 @@ fn the_eye_model_round_trips_and_keeps_the_eye_in_the_g_buffer() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let (lo, hi) = (96, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         assert_eq!(read(lo, hi, 21, 2), [1.376_f32.to_bits(), 0]);
         let eye = [1.4_f32, 0.3].map(f32::to_bits);
         assert_eq!(write(lo, hi, 21, &eye), StatusCode::Ok);
@@ -260,7 +264,7 @@ fn subsurface_profile_round_trips_and_invalid_edits_are_atomic() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let (lo, hi) = (97, 17);
-        unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         let default = [0, 0, 0, 0, 1_f32.to_bits(), 1_f32.to_bits(), 0, 0, 0, 0];
         assert_eq!(read(lo, hi, 22, 10), default);
         let profile = [

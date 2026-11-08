@@ -1,6 +1,7 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{IdIn, IdOut, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::{StatusCode, report};
 
 use acacia_material::{MaterialStore, PbrMaterial};
 
@@ -8,8 +9,8 @@ use acacia_material::{MaterialStore, PbrMaterial};
 mod helpers;
 
 use helpers::{
-    asset_id_from_ptr, material_base_runtime_texture, material_base_texture,
-    material_id_from_halves, material_offset, material_tiling, set_material_base_runtime_texture,
+    material_base_runtime_texture, material_base_texture, material_id_from_halves, material_offset,
+    material_tiling, optional_asset_id, set_material_base_runtime_texture,
     set_material_base_texture, set_material_offset, set_material_tiling, set_stylized_color_slot,
     set_stylized_scalar_slot, set_stylized_texture_slot, stylized_color_slot,
     stylized_color_slot_from_u8, stylized_scalar_slot, stylized_scalar_slot_from_u8,

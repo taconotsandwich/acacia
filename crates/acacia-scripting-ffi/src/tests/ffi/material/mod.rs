@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+
 use acacia_ecs::world::World;
 
 use super::*;
@@ -9,6 +11,33 @@ fn setup_world() -> World {
     world
 }
 
+/// Calls a getter with one out slot and returns the value it wrote.
+fn read_out<T>(get: impl FnOnce(Out<'_, T>) -> StatusCode) -> T {
+    let mut slot = MaybeUninit::uninit();
+    assert_eq!(get(Some(&mut slot)), StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { slot.assume_init() }
+}
+
+/// Calls a getter with two out slots and returns the values it wrote.
+fn read_out2<A, B>(get: impl FnOnce(Out<'_, A>, Out<'_, B>) -> StatusCode) -> (A, B) {
+    let mut a = MaybeUninit::uninit();
+    let mut b = MaybeUninit::uninit();
+    assert_eq!(get(Some(&mut a), Some(&mut b)), StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote both slots.
+    unsafe { (a.assume_init(), b.assume_init()) }
+}
+
+fn color(lo: u64, hi: u64) -> [f32; 4] {
+    let mut out = [MaybeUninit::uninit(); 4];
+    let [r, g, b, a] = &mut out;
+    let status = acacia_material_get_color(lo, hi, Some(r), Some(g), Some(b), Some(a));
+    assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote every slot.
+    unsafe { out.map(|slot| slot.assume_init()) }
+}
+
+mod args;
 mod pbr_slots;
 mod project;
 
@@ -20,19 +49,10 @@ fn create_and_get_color() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        let status = unsafe { acacia_material_create_unlit(lo, hi, 1.0, 0.0, 0.0, 1.0) };
+        let status = acacia_material_create_unlit(lo, hi, 1.0, 0.0, 0.0, 1.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut r = 0.0f32;
-        let mut g = 0.0f32;
-        let mut b = 0.0f32;
-        let mut a = 0.0f32;
-        let status = unsafe { acacia_material_get_color(lo, hi, &mut r, &mut g, &mut b, &mut a) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(r, 1.0);
-        assert_eq!(g, 0.0);
-        assert_eq!(b, 0.0);
-        assert_eq!(a, 1.0);
+        assert_eq!(color(lo, hi), [1.0, 0.0, 0.0, 1.0]);
     })
     .expect("no world is bound");
 }
@@ -45,15 +65,11 @@ fn set_color() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
-        let status = unsafe { acacia_material_set_color(lo, hi, 0.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
+        let status = acacia_material_set_color(lo, hi, 0.0, 1.0, 0.0, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut r = 0.0f32;
-        let mut g = 0.0f32;
-        let mut b = 0.0f32;
-        let mut a = 0.0f32;
-        unsafe { acacia_material_get_color(lo, hi, &mut r, &mut g, &mut b, &mut a) };
+        let [_, g, _, a] = color(lo, hi);
         assert_eq!(g, 1.0);
         assert_eq!(a, 0.5);
     })
@@ -69,21 +85,16 @@ fn base_texture_round_trip_and_clear() {
         let hi = (uuid.as_u128() >> 64) as u64;
         let texture_id = uuid::Uuid::new_v4();
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
-        let status =
-            unsafe { acacia_material_set_base_texture(lo, hi, texture_id.as_bytes().as_ptr()) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
+        let status = acacia_material_set_base_texture(lo, hi, Some(texture_id.as_bytes()));
         assert_eq!(status, StatusCode::Ok);
-
-        let mut out = [0u8; 16];
-        let status = unsafe { acacia_material_get_base_texture(lo, hi, out.as_mut_ptr()) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = read_out(|out| acacia_material_get_base_texture(lo, hi, out));
         assert_eq!(out, *texture_id.as_bytes());
 
         let empty = [0u8; 16];
-        let status = unsafe { acacia_material_set_base_texture(lo, hi, empty.as_ptr()) };
+        let status = acacia_material_set_base_texture(lo, hi, Some(&empty));
         assert_eq!(status, StatusCode::Ok);
-        let status = unsafe { acacia_material_get_base_texture(lo, hi, out.as_mut_ptr()) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = read_out(|out| acacia_material_get_base_texture(lo, hi, out));
         assert_eq!(out, empty);
     })
     .expect("no world is bound");
@@ -97,23 +108,17 @@ fn stylized_effect_mask_slots_round_trip() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
         assert_eq!(
-            unsafe { acacia_material_create_stylized(lo, hi, 1.0, 1.0, 1.0, 1.0) },
+            acacia_material_create_stylized(lo, hi, 1.0, 1.0, 1.0, 1.0),
             StatusCode::Ok
         );
 
         for slot in [5, 6] {
             let texture = uuid::Uuid::new_v4();
             assert_eq!(
-                unsafe {
-                    acacia_material_set_stylized_texture(lo, hi, slot, texture.as_bytes().as_ptr())
-                },
+                acacia_material_set_stylized_texture(lo, hi, slot, Some(texture.as_bytes())),
                 StatusCode::Ok
             );
-            let mut out = [0u8; 16];
-            assert_eq!(
-                unsafe { acacia_material_get_stylized_texture(lo, hi, slot, out.as_mut_ptr()) },
-                StatusCode::Ok
-            );
+            let out = read_out(|out| acacia_material_get_stylized_texture(lo, hi, slot, out));
             assert_eq!(out, *texture.as_bytes());
         }
     })
@@ -128,17 +133,13 @@ fn alpha_mode_round_trip() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let status = unsafe { acacia_material_set_alpha_mode(lo, hi, 1, 0.5) };
+        let status = acacia_material_set_alpha_mode(lo, hi, 1, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut mode = 0u8;
-        let mut cutoff = 0.0f32;
-        let status = unsafe { acacia_material_get_alpha_mode(lo, hi, &mut mode, &mut cutoff) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(mode, 1);
-        assert_eq!(cutoff, 0.5);
+        let alpha = read_out2(|mode, cutoff| acacia_material_get_alpha_mode(lo, hi, mode, cutoff));
+        assert_eq!(alpha, (1, 0.5));
     })
     .expect("no world is bound");
 }
@@ -151,29 +152,19 @@ fn pbr_material_uses_common_color_and_alpha_api() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        let status = unsafe { acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        let status = acacia_material_create_pbr(lo, hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let status = unsafe { acacia_material_set_color(lo, hi, 0.2, 0.4, 0.6, 0.8) };
+        let status = acacia_material_set_color(lo, hi, 0.2, 0.4, 0.6, 0.8);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut r = 0.0f32;
-        let mut g = 0.0f32;
-        let mut b = 0.0f32;
-        let mut a = 0.0f32;
-        let status = unsafe { acacia_material_get_color(lo, hi, &mut r, &mut g, &mut b, &mut a) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!((r, g, b, a), (0.2, 0.4, 0.6, 0.8));
+        assert_eq!(color(lo, hi), [0.2, 0.4, 0.6, 0.8]);
 
-        let status = unsafe { acacia_material_set_alpha_mode(lo, hi, 1, 0.35) };
+        let status = acacia_material_set_alpha_mode(lo, hi, 1, 0.35);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut mode = 0u8;
-        let mut cutoff = 0.0f32;
-        let status = unsafe { acacia_material_get_alpha_mode(lo, hi, &mut mode, &mut cutoff) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(mode, 1);
-        assert_eq!(cutoff, 0.35);
+        let alpha = read_out2(|mode, cutoff| acacia_material_get_alpha_mode(lo, hi, mode, cutoff));
+        assert_eq!(alpha, (1, 0.35));
     })
     .expect("no world is bound");
 }
@@ -186,47 +177,32 @@ fn lit_material_uses_common_api_and_shininess() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        let status = unsafe { acacia_material_create_lit(lo, hi, 1.0, 0.5, 0.25, 1.0, 16.0) };
+        let status = acacia_material_create_lit(lo, hi, 1.0, 0.5, 0.25, 1.0, 16.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut kind = 255u8;
-        let status = unsafe { acacia_material_get_pipeline_kind(lo, hi, &mut kind) };
-        assert_eq!(status, StatusCode::Ok);
+        let kind = read_out(|out| acacia_material_get_pipeline_kind(lo, hi, out));
         assert_eq!(kind, 1);
 
-        let status = unsafe { acacia_material_set_color(lo, hi, 0.2, 0.4, 0.6, 0.8) };
+        let status = acacia_material_set_color(lo, hi, 0.2, 0.4, 0.6, 0.8);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut r = 0.0f32;
-        let mut g = 0.0f32;
-        let mut b = 0.0f32;
-        let mut a = 0.0f32;
-        let status = unsafe { acacia_material_get_color(lo, hi, &mut r, &mut g, &mut b, &mut a) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!((r, g, b, a), (0.2, 0.4, 0.6, 0.8));
+        assert_eq!(color(lo, hi), [0.2, 0.4, 0.6, 0.8]);
 
-        let status = unsafe { acacia_material_set_tiling(lo, hi, 2.0, 3.0) };
+        let status = acacia_material_set_tiling(lo, hi, 2.0, 3.0);
         assert_eq!(status, StatusCode::Ok);
-        let status = unsafe { acacia_material_set_offset(lo, hi, 0.25, 0.5) };
+        let status = acacia_material_set_offset(lo, hi, 0.25, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let status = unsafe { acacia_material_get_tiling(lo, hi, &mut x, &mut y) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!((x, y), (2.0, 3.0));
-        let status = unsafe { acacia_material_get_offset(lo, hi, &mut x, &mut y) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!((x, y), (0.25, 0.5));
+        let tiling = read_out2(|x, y| acacia_material_get_tiling(lo, hi, x, y));
+        assert_eq!(tiling, (2.0, 3.0));
+        let offset = read_out2(|x, y| acacia_material_get_offset(lo, hi, x, y));
+        assert_eq!(offset, (0.25, 0.5));
 
-        let mut shininess = 0.0f32;
-        let status = unsafe { acacia_material_get_shininess(lo, hi, &mut shininess) };
-        assert_eq!(status, StatusCode::Ok);
+        let shininess = read_out(|out| acacia_material_get_shininess(lo, hi, out));
         assert_eq!(shininess, 16.0);
-        let status = unsafe { acacia_material_set_shininess(lo, hi, 48.0) };
+        let status = acacia_material_set_shininess(lo, hi, 48.0);
         assert_eq!(status, StatusCode::Ok);
-        let status = unsafe { acacia_material_get_shininess(lo, hi, &mut shininess) };
-        assert_eq!(status, StatusCode::Ok);
+        let shininess = read_out(|out| acacia_material_get_shininess(lo, hi, out));
         assert_eq!(shininess, 48.0);
     })
     .expect("no world is bound");
@@ -239,22 +215,17 @@ fn material_pipeline_kind_reports_native_kind() {
         let unlit_uuid = uuid::Uuid::new_v4();
         let unlit_lo = unlit_uuid.as_u128() as u64;
         let unlit_hi = (unlit_uuid.as_u128() >> 64) as u64;
-        unsafe { acacia_material_create_unlit(unlit_lo, unlit_hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(unlit_lo, unlit_hi, 1.0, 1.0, 1.0, 1.0);
 
         let pbr_uuid = uuid::Uuid::new_v4();
         let pbr_lo = pbr_uuid.as_u128() as u64;
         let pbr_hi = (pbr_uuid.as_u128() >> 64) as u64;
-        unsafe { acacia_material_create_pbr(pbr_lo, pbr_hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5) };
+        acacia_material_create_pbr(pbr_lo, pbr_hi, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5);
 
-        let mut unlit_kind = 255u8;
-        let status =
-            unsafe { acacia_material_get_pipeline_kind(unlit_lo, unlit_hi, &mut unlit_kind) };
-        assert_eq!(status, StatusCode::Ok);
+        let unlit_kind = read_out(|out| acacia_material_get_pipeline_kind(unlit_lo, unlit_hi, out));
         assert_eq!(unlit_kind, 0);
 
-        let mut pbr_kind = 255u8;
-        let status = unsafe { acacia_material_get_pipeline_kind(pbr_lo, pbr_hi, &mut pbr_kind) };
-        assert_eq!(status, StatusCode::Ok);
+        let pbr_kind = read_out(|out| acacia_material_get_pipeline_kind(pbr_lo, pbr_hi, out));
         assert_eq!(pbr_kind, 2);
     })
     .expect("no world is bound");
@@ -269,10 +240,10 @@ fn exists_and_destroy() {
         let hi = (uuid.as_u128() >> 64) as u64;
 
         assert_eq!(acacia_material_exists(lo, hi), 0);
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
         assert_eq!(acacia_material_exists(lo, hi), 1);
 
-        let status = unsafe { acacia_material_destroy(lo, hi) };
+        let status = acacia_material_destroy(lo, hi);
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_material_exists(lo, hi), 0);
     })
@@ -287,41 +258,20 @@ fn create_duplicate_fails() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        let status = unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        let status = acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let status = unsafe { acacia_material_create_unlit(lo, hi, 0.0, 0.0, 0.0, 1.0) };
+        let status = acacia_material_create_unlit(lo, hi, 0.0, 0.0, 0.0, 1.0);
         assert_eq!(status, StatusCode::AlreadyExists);
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn get_color_null_ptr() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let status = unsafe {
-            acacia_material_get_color(
-                0,
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
-        assert_eq!(status, StatusCode::InvalidArgument);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
 fn get_color_no_world() {
-    let mut r = 0.0f32;
-    let mut g = 0.0f32;
-    let mut b = 0.0f32;
-    let mut a = 0.0f32;
-    let status = unsafe { acacia_material_get_color(0, 0, &mut r, &mut g, &mut b, &mut a) };
+    let mut out = [MaybeUninit::uninit(); 4];
+    let [r, g, b, a] = &mut out;
+    let status = acacia_material_get_color(0, 0, Some(r), Some(g), Some(b), Some(a));
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -333,8 +283,8 @@ fn invalid_alpha_mode() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
-        let status = unsafe { acacia_material_set_alpha_mode(lo, hi, 99, 0.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
+        let status = acacia_material_set_alpha_mode(lo, hi, 99, 0.0);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -348,17 +298,13 @@ fn tiling_round_trip() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let status = unsafe { acacia_material_set_tiling(lo, hi, 2.0, 3.0) };
+        let status = acacia_material_set_tiling(lo, hi, 2.0, 3.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let status = unsafe { acacia_material_get_tiling(lo, hi, &mut x, &mut y) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 2.0);
-        assert_eq!(y, 3.0);
+        let tiling = read_out2(|x, y| acacia_material_get_tiling(lo, hi, x, y));
+        assert_eq!(tiling, (2.0, 3.0));
     })
     .expect("no world is bound");
 }
@@ -371,17 +317,13 @@ fn offset_round_trip() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let status = unsafe { acacia_material_set_offset(lo, hi, 0.25, 0.5) };
+        let status = acacia_material_set_offset(lo, hi, 0.25, 0.5);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let status = unsafe { acacia_material_get_offset(lo, hi, &mut x, &mut y) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 0.25);
-        assert_eq!(y, 0.5);
+        let offset = read_out2(|x, y| acacia_material_get_offset(lo, hi, x, y));
+        assert_eq!(offset, (0.25, 0.5));
     })
     .expect("no world is bound");
 }
@@ -394,14 +336,10 @@ fn tiling_defaults_to_one_one() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let status = unsafe { acacia_material_get_tiling(lo, hi, &mut x, &mut y) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 1.0);
-        assert_eq!(y, 1.0);
+        let tiling = read_out2(|x, y| acacia_material_get_tiling(lo, hi, x, y));
+        assert_eq!(tiling, (1.0, 1.0));
     })
     .expect("no world is bound");
 }
@@ -414,14 +352,14 @@ fn offset_defaults_to_zero_zero() {
         let lo = uuid.as_u128() as u64;
         let hi = (uuid.as_u128() >> 64) as u64;
 
-        unsafe { acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0) };
+        acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let mut x = 1.0f32;
-        let mut y = 1.0f32;
-        let status = unsafe { acacia_material_get_offset(lo, hi, &mut x, &mut y) };
+        let mut x = MaybeUninit::new(1.0);
+        let mut y = MaybeUninit::new(1.0);
+        let status = acacia_material_get_offset(lo, hi, Some(&mut x), Some(&mut y));
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 0.0);
-        assert_eq!(y, 0.0);
+        // SAFETY: the slots start initialized and the export only stores whole values.
+        assert_eq!(unsafe { (x.assume_init(), y.assume_init()) }, (0.0, 0.0));
     })
     .expect("no world is bound");
 }

@@ -1,29 +1,28 @@
 use super::*;
 
-/// # Safety
-///
-/// `out_x` and `out_y` must be valid writable pointers. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_tiling(
+pub extern "C" fn acacia_material_get_tiling(
     id_lo: u64,
     id_hi: u64,
-    out_x: *mut f32,
-    out_y: *mut f32,
+    out_x: Out<'_, f32>,
+    out_y: Out<'_, f32>,
 ) -> StatusCode {
-    if out_x.is_null() || out_y.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_x = match required(out_x) {
+        Ok(out) => out,
+        Err(err) => return report("out_x", err),
+    };
+    let out_y = match required(out_y) {
+        Ok(out) => out,
+        Err(err) => return report("out_y", err),
+    };
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(tiling) = material_tiling(store, mat_id) else {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_x = tiling[0];
-            *out_y = tiling[1];
-        }
+        out_x.write(tiling[0]);
+        out_y.write(tiling[1]);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -38,16 +37,8 @@ pub unsafe extern "C" fn acacia_material_get_tiling(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_tiling(
-    id_lo: u64,
-    id_hi: u64,
-    x: f32,
-    y: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_tiling(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_material_tiling(store, mat_id, [x, y]) {
@@ -68,30 +59,29 @@ pub unsafe extern "C" fn acacia_material_set_tiling(
     }
 }
 
-/// # Safety
-///
-/// `out_x` and `out_y` must be valid writable pointers. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_offset(
+pub extern "C" fn acacia_material_get_offset(
     id_lo: u64,
     id_hi: u64,
-    out_x: *mut f32,
-    out_y: *mut f32,
+    out_x: Out<'_, f32>,
+    out_y: Out<'_, f32>,
 ) -> StatusCode {
-    if out_x.is_null() || out_y.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_x = match required(out_x) {
+        Ok(out) => out,
+        Err(err) => return report("out_x", err),
+    };
+    let out_y = match required(out_y) {
+        Ok(out) => out,
+        Err(err) => return report("out_y", err),
+    };
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(offset) = material_offset(store, mat_id) else {
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_x = offset[0];
-            *out_y = offset[1];
-        }
+        out_x.write(offset[0]);
+        out_y.write(offset[1]);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -106,16 +96,8 @@ pub unsafe extern "C" fn acacia_material_get_offset(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_offset(
-    id_lo: u64,
-    id_hi: u64,
-    x: f32,
-    y: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_material_set_offset(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match write_resource_optional::<MaterialStore, _>(|store| {
         if !set_material_offset(store, mat_id, [x, y]) {
@@ -136,19 +118,16 @@ pub unsafe extern "C" fn acacia_material_set_offset(
     }
 }
 
-/// # Safety
-///
-/// `out_handle` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_base_runtime_texture(
+pub extern "C" fn acacia_material_get_base_runtime_texture(
     id_lo: u64,
     id_hi: u64,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
@@ -156,9 +135,7 @@ pub unsafe extern "C" fn acacia_material_get_base_runtime_texture(
             set_last_error("material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_handle = texture.unwrap_or(0);
-        }
+        out_handle.write(texture.unwrap_or(0));
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -173,11 +150,9 @@ pub unsafe extern "C" fn acacia_material_get_base_runtime_texture(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set. Passing zero clears the runtime texture.
+/// Passing zero clears the runtime texture.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_base_runtime_texture(
+pub extern "C" fn acacia_material_set_base_runtime_texture(
     id_lo: u64,
     id_hi: u64,
     handle: u64,

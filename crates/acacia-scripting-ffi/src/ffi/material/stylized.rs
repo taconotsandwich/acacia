@@ -2,20 +2,17 @@ use acacia_material::StylizedMaterial;
 
 use super::*;
 
-/// # Safety
-///
-/// `out_asset_id` must point to 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_stylized_texture(
+pub extern "C" fn acacia_material_get_stylized_texture(
     id_lo: u64,
     id_hi: u64,
     slot: u8,
-    out_asset_id: *mut u8,
+    out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_asset_id = match required(out_asset_id) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id", err),
+    };
     let Some(slot) = stylized_texture_slot_from_u8(slot) else {
         set_last_error("invalid stylized texture slot");
         return StatusCode::InvalidArgument;
@@ -30,9 +27,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_texture(
         let bytes = stylized_texture_slot(store, mat_id, slot)
             .map(|id| *id.uuid().as_bytes())
             .unwrap_or([0u8; 16]);
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_asset_id, 16);
-        }
+        out_asset_id.write(bytes);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -47,26 +42,21 @@ pub unsafe extern "C" fn acacia_material_get_stylized_texture(
     }
 }
 
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 bytes. All-zero clears the texture.
+/// An all-zero `asset_id_ptr` clears the texture.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_set_stylized_texture(
+pub extern "C" fn acacia_material_set_stylized_texture(
     id_lo: u64,
     id_hi: u64,
     slot: u8,
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
     let Some(slot) = stylized_texture_slot_from_u8(slot) else {
         set_last_error("invalid stylized texture slot");
         return StatusCode::InvalidArgument;
     };
-    let texture = match unsafe { asset_id_from_ptr(asset_id_ptr) } {
-        Ok(texture) => texture,
-        Err(status) => {
-            set_last_error("null asset id pointer");
-            return status;
-        }
+    let texture = match required(asset_id_ptr) {
+        Ok(bytes) => optional_asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
     };
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -89,23 +79,32 @@ pub unsafe extern "C" fn acacia_material_set_stylized_texture(
     }
 }
 
-/// # Safety
-///
-/// All output pointers must be valid and writable. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_stylized_color(
+pub extern "C" fn acacia_material_get_stylized_color(
     id_lo: u64,
     id_hi: u64,
     slot: u8,
-    out_r: *mut f32,
-    out_g: *mut f32,
-    out_b: *mut f32,
-    out_a: *mut f32,
+    out_r: Out<'_, f32>,
+    out_g: Out<'_, f32>,
+    out_b: Out<'_, f32>,
+    out_a: Out<'_, f32>,
 ) -> StatusCode {
-    if out_r.is_null() || out_g.is_null() || out_b.is_null() || out_a.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_r = match required(out_r) {
+        Ok(out) => out,
+        Err(err) => return report("out_r", err),
+    };
+    let out_g = match required(out_g) {
+        Ok(out) => out,
+        Err(err) => return report("out_g", err),
+    };
+    let out_b = match required(out_b) {
+        Ok(out) => out,
+        Err(err) => return report("out_b", err),
+    };
+    let out_a = match required(out_a) {
+        Ok(out) => out,
+        Err(err) => return report("out_a", err),
+    };
     let Some(slot) = stylized_color_slot_from_u8(slot) else {
         set_last_error("invalid stylized color slot");
         return StatusCode::InvalidArgument;
@@ -117,12 +116,10 @@ pub unsafe extern "C" fn acacia_material_get_stylized_color(
             set_last_error("Stylized material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_r = color[0];
-            *out_g = color[1];
-            *out_b = color[2];
-            *out_a = color[3];
-        }
+        out_r.write(color[0]);
+        out_g.write(color[1]);
+        out_b.write(color[2]);
+        out_a.write(color[3]);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -172,20 +169,17 @@ pub extern "C" fn acacia_material_set_stylized_color(
     }
 }
 
-/// # Safety
-///
-/// `out_value` must be a valid writable pointer. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_stylized_scalar(
+pub extern "C" fn acacia_material_get_stylized_scalar(
     id_lo: u64,
     id_hi: u64,
     slot: u8,
-    out_value: *mut f32,
+    out_value: Out<'_, f32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => return report("out_value", err),
+    };
     let Some(slot) = stylized_scalar_slot_from_u8(slot) else {
         set_last_error("invalid stylized scalar slot");
         return StatusCode::InvalidArgument;
@@ -197,9 +191,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_scalar(
             set_last_error("Stylized material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_value = value;
-        }
+        out_value.write(value);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -246,19 +238,16 @@ pub extern "C" fn acacia_material_set_stylized_scalar(
     }
 }
 
-/// # Safety
-///
-/// `out_value` must be a valid writable pointer. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_material_get_stylized_double_sided(
+pub extern "C" fn acacia_material_get_stylized_double_sided(
     id_lo: u64,
     id_hi: u64,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => return report("out_value", err),
+    };
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
@@ -266,9 +255,7 @@ pub unsafe extern "C" fn acacia_material_get_stylized_double_sided(
             set_last_error("Stylized material not found in store");
             return StatusCode::InternalError;
         };
-        unsafe {
-            *out_value = u8::from(mat.double_sided);
-        }
+        out_value.write(u8::from(mat.double_sided));
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,

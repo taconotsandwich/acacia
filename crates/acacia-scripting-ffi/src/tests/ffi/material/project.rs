@@ -15,6 +15,7 @@ fn project_material_pending_uniform_override_round_trips_and_clears() {
         let value = [0.625f32.to_bits()];
 
         assert_eq!(
+            // SAFETY: `value` is a live slice of `value.len()` values.
             unsafe {
                 acacia_project_material_set_uniform(
                     lo,
@@ -31,6 +32,7 @@ fn project_material_pending_uniform_override_round_trips_and_clears() {
 
         let mut output = [0u32; 1];
         assert_eq!(
+            // SAFETY: `output` is a live, unaliased buffer of `output.len()` values.
             unsafe {
                 acacia_project_material_get_uniform(
                     lo,

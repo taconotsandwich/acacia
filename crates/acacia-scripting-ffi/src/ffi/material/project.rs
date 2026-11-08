@@ -3,15 +3,16 @@ use acacia_image::Texture;
 use acacia_material::{
     AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::{StatusCode, report};
 
-use super::{asset_id_from_ptr, material_id_from_halves};
+use super::{material_id_from_halves, optional_asset_id};
 
 /// # Safety
 ///
-/// `words` must point to `word_count` readable `u32` values when `word_count` is nonzero.
+/// `words` points to `word_count` readable `u32` values, or `word_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_set_uniform(
     id_lo: u64,
@@ -30,11 +31,15 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
         set_last_error("texture properties must use the texture override API");
         return StatusCode::InvalidArgument;
     };
-    if word_count != expected_words || (word_count > 0 && words.is_null()) {
+    // SAFETY: C# passes `words` as `word_count` readable u32 values.
+    let words = match unsafe { slice(words, word_count) } {
+        Ok(words) => words,
+        Err(err) => return report("words", err),
+    };
+    if words.len() != expected_words {
         set_last_error("authored material uniform word count does not match its value kind");
         return StatusCode::InvalidArgument;
     }
-    let words = unsafe { std::slice::from_raw_parts(words, word_count) };
     let material = material_id_from_halves(id_lo, id_hi);
 
     write_world(|world| {
@@ -65,7 +70,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
 
 /// # Safety
 ///
-/// `out_words` must point to `word_count` writable `u32` values when `word_count` is nonzero.
+/// `out_words` points to `word_count` writable `u32` slots, or `word_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_get_uniform(
     id_lo: u64,
@@ -84,7 +89,12 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
         set_last_error("texture properties must use the texture override API");
         return StatusCode::InvalidArgument;
     };
-    if word_count != expected_words || (word_count > 0 && out_words.is_null()) {
+    // SAFETY: C# passes `out_words` as `word_count` writable u32 slots.
+    let out_words = match unsafe { out_slice(out_words, word_count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_words", err),
+    };
+    if out_words.len() != expected_words {
         set_last_error("authored material uniform word count does not match its value kind");
         return StatusCode::InvalidArgument;
     }
@@ -104,7 +114,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
                 .filter(|set| set.binding_signature() == binding_signature)
                 .and_then(|set| set.uniform(property_key, kind))
         {
-            unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), out_words, words.len()) };
+            let _ = copy_truncating(out_words, words);
             return StatusCode::Ok;
         }
         let Some(assets) = assets else {
@@ -117,7 +127,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
         };
         match asset.uniform(binding_signature, property_key, kind) {
             Ok(words) => {
-                unsafe { std::ptr::copy_nonoverlapping(words.as_ptr(), out_words, words.len()) };
+                let _ = copy_truncating(out_words, words);
                 StatusCode::Ok
             }
             Err(error) => {
@@ -132,24 +142,19 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
     })
 }
 
-/// # Safety
-///
-/// `asset_id` must point to a readable 16-byte UUID. An all-zero UUID clears the texture.
+/// An all-zero `asset_id` clears the texture.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_project_material_set_texture(
+pub extern "C" fn acacia_project_material_set_texture(
     id_lo: u64,
     id_hi: u64,
     binding_signature: u64,
     property_key: u64,
-    asset_id: *const u8,
+    asset_id: IdIn<'_>,
 ) -> StatusCode {
-    let texture = match unsafe { asset_id_from_ptr(asset_id) } {
+    let texture = match required(asset_id).map(optional_asset_id) {
         Ok(Some(id)) => AssetRef::<Texture>::new(id),
         Ok(None) => AssetRef::nil(),
-        Err(status) => {
-            set_last_error("null texture asset ID pointer");
-            return status;
-        }
+        Err(err) => return report("asset_id", err),
     };
     let material = material_id_from_halves(id_lo, id_hi);
 
@@ -183,21 +188,18 @@ pub unsafe extern "C" fn acacia_project_material_set_texture(
     })
 }
 
-/// # Safety
-///
-/// `out_asset_id` must point to 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_project_material_get_texture(
+pub extern "C" fn acacia_project_material_get_texture(
     id_lo: u64,
     id_hi: u64,
     binding_signature: u64,
     property_key: u64,
-    out_asset_id: *mut u8,
+    out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id.is_null() {
-        set_last_error("null texture asset ID output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_asset_id = match required(out_asset_id) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id", err),
+    };
     let material = material_id_from_halves(id_lo, id_hi);
 
     read_world(|world| {
@@ -239,8 +241,7 @@ pub unsafe extern "C" fn acacia_project_material_get_texture(
                 }
             }
         };
-        let bytes = texture.to_bytes();
-        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_asset_id, bytes.len()) };
+        out_asset_id.write(texture.to_bytes());
         StatusCode::Ok
     })
     .unwrap_or_else(|| {
