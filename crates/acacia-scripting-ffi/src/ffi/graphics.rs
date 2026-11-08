@@ -2,9 +2,12 @@ use acacia_gpu::{
     AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, GraphicsRuntimeInfo,
     LinkedBackend, MemoryHeapInfo, QueueInfo, SelectionOutcome,
 };
+use acacia_scripting_core::abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
+use acacia_scripting_core::report;
 use serde::Serialize;
+use std::mem::MaybeUninit;
 
 #[derive(Serialize)]
 struct GraphicsSnapshot<'a> {
@@ -239,28 +242,37 @@ fn encode_snapshot(info: &GraphicsRuntimeInfo) -> Result<Vec<u8>, serde_json::Er
     serde_json::to_vec(&GraphicsSnapshot::new(info))
 }
 
-fn copy_snapshot(bytes: &[u8], out_buf: *mut u8, buf_len: i32) -> i32 {
+fn copy_snapshot(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> i32 {
     let Ok(required) = i32::try_from(bytes.len()) else {
         set_last_error("graphics snapshot exceeds the FFI size limit");
         return i32::MIN;
     };
-    if buf_len < 0 {
-        set_last_error("graphics snapshot buffer length cannot be negative");
-        return i32::MIN;
+    if copy_exact(out, bytes).is_complete() {
+        required
+    } else {
+        -required
     }
-    if out_buf.is_null() || buf_len < required {
-        return -required;
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-    }
-    required
 }
 
+/// Copy the graphics snapshot JSON into `out_buf`.
+///
+/// Returns the byte length on success, the negated length when `out_buf` is
+/// null or too small, and `i32::MIN` on failure.
+///
+/// # Safety
+/// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return i32::MIN;
+        }
+    };
     match access::read_resource::<GraphicsRuntimeInfo, _>(encode_snapshot) {
-        Ok(Ok(bytes)) => copy_snapshot(&bytes, out_buf, buf_len),
+        Ok(Ok(bytes)) => copy_snapshot(&bytes, out),
         Ok(Err(error)) => {
             set_last_error(&format!("failed to encode graphics snapshot: {error}"));
             i32::MIN
