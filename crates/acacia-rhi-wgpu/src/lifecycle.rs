@@ -218,6 +218,10 @@ impl WgpuDevice {
                         timeout: None,
                     })
                     .map_err(poll_error)?;
+                // WebGPU resolves the mapping on the browser's event loop, so nothing waits
+                // on the native submission there.
+                #[cfg(target_arch = "wasm32")]
+                let _ = native_submission;
                 Ok::<(), RhiError>(())
             })?;
             poll_fn(|context| {
