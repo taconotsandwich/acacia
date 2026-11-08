@@ -97,6 +97,8 @@ pub mod script_slot;
 pub mod script_teardown;
 #[cfg(feature = "managed-data")]
 pub mod script_type_map;
+#[cfg(feature = "managed")]
+pub mod scripted_component;
 pub mod status;
 pub mod time;
 #[cfg(feature = "managed")]

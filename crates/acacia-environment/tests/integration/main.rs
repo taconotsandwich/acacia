@@ -7,6 +7,7 @@
 //! FFI contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
+use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::{AssetId, Entity};
@@ -18,6 +19,7 @@ use acacia_environment::ffi::{
 };
 use acacia_environment::{Atmosphere, SkyCubemap};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -33,15 +35,16 @@ fn world_with_atmosphere() -> (World, Entity) {
 }
 
 fn get(entity: Entity) -> Result<FfiAtmosphere, StatusCode> {
-    let mut data = FfiAtmosphere::from(&Atmosphere::default());
-    match unsafe { acacia_environment_atmosphere_get(FfiEntity::from(entity), &mut data) } {
-        StatusCode::Ok => Ok(data),
+    let mut data = MaybeUninit::uninit();
+    match acacia_environment_atmosphere_get(FfiEntity::from(entity), Some(&mut data)) {
+        // SAFETY: the getter wrote `data` before it returned `Ok`.
+        StatusCode::Ok => Ok(unsafe { data.assume_init() }),
         status => Err(status),
     }
 }
 
 fn set(entity: Entity, data: FfiAtmosphere) -> StatusCode {
-    unsafe { acacia_environment_atmosphere_set(FfiEntity::from(entity), &data) }
+    acacia_environment_atmosphere_set(FfiEntity::from(entity), Some(&data))
 }
 
 fn hazy() -> FfiAtmosphere {
@@ -65,17 +68,19 @@ fn atmosphere_ffi_rejects_invalid_values_before_world_access() {
     };
 
     assert_eq!(
-        unsafe { acacia_environment_atmosphere_set(entity, &invalid) },
+        acacia_environment_atmosphere_set(entity, Some(&invalid)),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_environment_atmosphere_set(entity, std::ptr::null()) },
+        acacia_environment_atmosphere_set(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        unsafe { acacia_environment_atmosphere_get(entity, std::ptr::null_mut()) },
+        acacia_environment_atmosphere_get(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
 }
 
 #[test]
@@ -195,16 +200,17 @@ fn world_with_sky() -> (World, Entity) {
 }
 
 fn get_sky(entity: Entity) -> Result<SkyCubemap, StatusCode> {
-    let mut data = FfiSkyCubemap::from(&SkyCubemap::default());
-    match unsafe { acacia_environment_sky_cubemap_get(FfiEntity::from(entity), &mut data) } {
-        StatusCode::Ok => Ok(SkyCubemap::from(data)),
+    let mut data = MaybeUninit::<FfiSkyCubemap>::uninit();
+    match acacia_environment_sky_cubemap_get(FfiEntity::from(entity), Some(&mut data)) {
+        // SAFETY: the getter wrote `data` before it returned `Ok`.
+        StatusCode::Ok => Ok(SkyCubemap::from(unsafe { data.assume_init() })),
         status => Err(status),
     }
 }
 
 fn set_sky(entity: Entity, sky: &SkyCubemap) -> StatusCode {
     let data = FfiSkyCubemap::from(sky);
-    unsafe { acacia_environment_sky_cubemap_set(FfiEntity::from(entity), &data) }
+    acacia_environment_sky_cubemap_set(FfiEntity::from(entity), Some(&data))
 }
 
 #[test]
@@ -224,17 +230,19 @@ fn sky_cubemap_ffi_rejects_invalid_values_before_world_access() {
     };
 
     assert_eq!(
-        unsafe { acacia_environment_sky_cubemap_set(entity, &negative) },
+        acacia_environment_sky_cubemap_set(entity, Some(&negative)),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_environment_sky_cubemap_set(entity, std::ptr::null()) },
+        acacia_environment_sky_cubemap_set(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        unsafe { acacia_environment_sky_cubemap_get(entity, std::ptr::null_mut()) },
+        acacia_environment_sky_cubemap_get(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
 }
 
 #[test]
