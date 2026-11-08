@@ -1,6 +1,28 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use std::mem::MaybeUninit;
+
+/// Resolve `name` through the export; the outputs keep their values when it fails.
+fn preset(name: &[u8], membership: &mut u32, mask: &mut u32) -> StatusCode {
+    let mut membership_slot = MaybeUninit::new(*membership);
+    let mut mask_slot = MaybeUninit::new(*mask);
+    // SAFETY: `name` is `name.len()` readable bytes.
+    let status = unsafe {
+        acacia_collision_preset_get(
+            name.as_ptr(),
+            name.len() as i32,
+            Some(&mut membership_slot),
+            Some(&mut mask_slot),
+        )
+    };
+    // SAFETY: both slots start initialized and the export only writes whole u32s.
+    unsafe {
+        *membership = membership_slot.assume_init();
+        *mask = mask_slot.assume_init();
+    }
+    status
+}
 
 #[test]
 fn default_layer_name_round_trip() {
@@ -60,14 +82,11 @@ fn namespaces_and_collision_presets_resolve_independently() {
         1
     );
     let (mut membership, mut mask) = (0, 0);
-    assert_eq!(
-        unsafe { acacia_collision_preset_get(b"Actor".as_ptr(), 5, &mut membership, &mut mask) },
-        acacia_scripting_core::StatusCode::Ok
-    );
+    assert_eq!(preset(b"Actor", &mut membership, &mut mask), StatusCode::Ok);
     assert_eq!((membership, mask), (0x80000002, 0x80000004));
     assert_eq!(
-        unsafe { acacia_collision_preset_get(b"Unknown".as_ptr(), 7, &mut membership, &mut mask) },
-        acacia_scripting_core::StatusCode::InvalidArgument
+        preset(b"Unknown", &mut membership, &mut mask),
+        StatusCode::InvalidArgument
     );
     assert_eq!((membership, mask), (0x80000002, 0x80000004));
     clear_world_ptr();

@@ -1,6 +1,8 @@
 use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
+use acacia_scripting_core::{StatusCode, report};
 
 fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<T> {
     match domain {
@@ -89,19 +91,26 @@ mod tests;
 
 /// Resolve a named collision preset into its concrete collider filter.
 /// # Safety
-/// The input must cover `len` bytes and both outputs must point to writable u32s.
+/// The input must cover `len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collision_preset_get(
     ptr: *const u8,
     len: i32,
-    membership: *mut u32,
-    mask: *mut u32,
-) -> acacia_scripting_core::StatusCode {
-    use acacia_scripting_core::StatusCode;
-    if ptr.is_null() || len < 0 || membership.is_null() || mask.is_null() {
+    membership: Out<'_, u32>,
+    mask: Out<'_, u32>,
+) -> StatusCode {
+    if ptr.is_null() || len < 0 {
         set_last_error("invalid collision preset input");
         return StatusCode::InvalidArgument;
     }
+    let membership = match required(membership) {
+        Ok(out) => out,
+        Err(err) => return report("membership", err),
+    };
+    let mask = match required(mask) {
+        Ok(out) => out,
+        Err(err) => return report("mask", err),
+    };
     let Ok(name) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
     else {
         set_last_error("invalid preset UTF-8");
@@ -116,10 +125,8 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
             set_last_error("unknown collision preset");
             return StatusCode::InvalidArgument;
         };
-        unsafe {
-            *membership = filter.membership;
-            *mask = filter.mask;
-        }
+        membership.write(filter.membership);
+        mask.write(filter.mask);
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

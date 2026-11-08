@@ -67,7 +67,11 @@ pub(super) fn retain_exports() {
     // reads and writes.
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
-            as unsafe extern "C" fn(FfiEntity, u32, *mut FfiBool) -> StatusCode,
+            as extern "C" fn(
+                FfiEntity,
+                u32,
+                acacia_scripting_core::abi::Out<'_, FfiBool>,
+            ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_set_enabled

@@ -2,6 +2,27 @@ use super::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::script_commands::{self, DeferredCommandScope};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
+use std::mem::MaybeUninit;
+
+/// Read the enable bit through the export; `output` keeps its value when the
+/// export fails.
+fn get_enabled(entity: FfiEntity, kind: u32, output: &mut FfiBool) -> StatusCode {
+    let mut slot = MaybeUninit::new(*output);
+    let status = acacia_component_get_enabled(entity, kind, Some(&mut slot));
+    // SAFETY: `slot` starts initialized and the export only writes a whole FfiBool.
+    *output = unsafe { slot.assume_init() };
+    status
+}
+
+/// Read the first kind in `category`; `output` keeps its value on failure.
+#[cfg(any(feature = "acacia-terrain3d", feature = "acacia-tilemap3d"))]
+fn component_first(entity: FfiEntity, category: u32, output: &mut u32) -> StatusCode {
+    let mut slot = MaybeUninit::new(*output);
+    let status = acacia_component_first(entity, category, Some(&mut slot));
+    // SAFETY: `slot` starts initialized and the export only writes a whole u32.
+    *output = unsafe { slot.assume_init() };
+    status
+}
 
 #[test]
 fn transform_enablement_is_rejected_immediately_and_when_deferred() {
@@ -17,7 +38,7 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
         for enabled in [FfiBool::FALSE, FfiBool::TRUE] {
             let mut output = FfiBool::TRUE;
             assert_eq!(
-                unsafe { acacia_component_get_enabled(ffi, TRANSFORM_3D_KIND, &mut output) },
+                get_enabled(ffi, TRANSFORM_3D_KIND, &mut output),
                 StatusCode::InvalidArgument
             );
             assert!(bool::from(output));
@@ -76,10 +97,7 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
             StatusCode::Ok
         );
         let mut output = FfiBool::FALSE;
-        assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), 12, &mut output) },
-            StatusCode::Ok
-        );
+        assert_eq!(get_enabled(entity.into(), 12, &mut output), StatusCode::Ok);
         assert_eq!(bool::from(output), enabled);
         assert!(world.is_component_enabled::<Camera3D>(entity));
     }
@@ -108,7 +126,7 @@ fn line_and_trail_enable_use_the_common_component_api() {
     for kind in [16, 17] {
         let mut enabled = FfiBool::FALSE;
         assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            get_enabled(entity.into(), kind, &mut enabled),
             StatusCode::Ok
         );
         assert!(bool::from(enabled));
@@ -117,7 +135,7 @@ fn line_and_trail_enable_use_the_common_component_api() {
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+            get_enabled(entity.into(), kind, &mut enabled),
             StatusCode::Ok
         );
         assert!(!bool::from(enabled));
@@ -143,7 +161,7 @@ where
 
     let mut enabled = FfiBool::FALSE;
     assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+        get_enabled(entity.into(), kind, &mut enabled),
         StatusCode::Ok
     );
     assert!(bool::from(enabled));
@@ -152,7 +170,7 @@ where
         StatusCode::Ok
     );
     assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+        get_enabled(entity.into(), kind, &mut enabled),
         StatusCode::Ok
     );
     assert!(!bool::from(enabled));
@@ -208,7 +226,7 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
         );
         let mut output = FfiBool::from(!enabled);
         assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output) },
+            get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output),
             StatusCode::Ok
         );
         assert_eq!(bool::from(output), enabled);
@@ -236,7 +254,7 @@ fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
     );
     let mut first = u32::MAX;
     assert_eq!(
-        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
+        component_first(entity.into(), COMPONENT_CATEGORY, &mut first),
         StatusCode::Ok
     );
     assert_eq!(
@@ -250,9 +268,7 @@ fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
         );
         let mut output = FfiBool::from(!enabled);
         assert_eq!(
-            unsafe {
-                acacia_component_get_enabled(entity.into(), STREAMING_SOURCE_KIND, &mut output)
-            },
+            get_enabled(entity.into(), STREAMING_SOURCE_KIND, &mut output),
             StatusCode::Ok
         );
         assert_eq!(bool::from(output), enabled);
@@ -283,7 +299,7 @@ fn tilemap3d_is_a_listed_enableable_managed_kind() {
     );
     let mut first = u32::MAX;
     assert_eq!(
-        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
+        component_first(entity.into(), COMPONENT_CATEGORY, &mut first),
         StatusCode::Ok
     );
     assert_eq!(
@@ -297,10 +313,36 @@ fn tilemap3d_is_a_listed_enableable_managed_kind() {
         );
         let mut output = FfiBool::from(!enabled);
         assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output) },
+            get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output),
             StatusCode::Ok
         );
         assert_eq!(bool::from(output), enabled);
         assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);
     }
+}
+
+#[test]
+fn null_outputs_name_the_argument() {
+    use acacia_scripting_core::error_buffer::peek_last_error;
+    let entity = FfiEntity::from(World::new().spawn());
+    assert_eq!(
+        acacia_component_get_enabled(entity, 12, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_enabled: null pointer");
+    assert_eq!(
+        acacia_component_first(entity, COMPONENT_CATEGORY, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_kind: null pointer");
+    assert_eq!(
+        acacia_component_count(entity, COMPONENT_CATEGORY, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_count: null pointer");
+    assert_eq!(
+        acacia_component_at(entity, COMPONENT_CATEGORY, 0, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_kind: null pointer");
 }
