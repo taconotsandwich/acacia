@@ -49,12 +49,17 @@ unsafe extern "C" fn pending_destroy_free(ptr: *mut u8) {
     }
 }
 
+/// # Safety
+///
+/// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
+/// request packet.
 unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use acacia_scripting_core::script_packet::{
         DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketView, ScriptDispatchControl,
     };
     use std::sync::atomic::Ordering;
 
+    // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = {
         let view = PacketView::decode_request(packet).expect("valid pending-destroy dispatch");
@@ -103,7 +108,7 @@ unsafe extern "C" fn pending_destroy_dispatch_packet(packet_ptr: *mut u8, packet
         }
         request
     };
-    write_managed_test_dispatch_response(
+    crate::managed_scripts::test_support::write_test_dispatch_response(
         packet,
         request,
         acacia_scripting_core::script_packet::PacketStatus::Ok,

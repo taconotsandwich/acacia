@@ -81,7 +81,7 @@ unsafe extern "C" fn attach_batch_free(ptr: *mut u8) {
     }
 }
 
-unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
+extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
     use std::sync::atomic::Ordering;
 
     let collected = acacia_script_cs::ffi::access::write_world(|world| {
@@ -107,10 +107,15 @@ unsafe extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
     ATTACH_BATCH_EARLY_COUNT.store(count, Ordering::SeqCst);
 }
 
+/// # Safety
+///
+/// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
+/// request packet.
 unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     use std::sync::atomic::Ordering;
 
     ATTACH_BATCH_DISPATCH_CALLS.fetch_add(1, Ordering::SeqCst);
+    // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let (request, reject) = {
         use acacia_scripting_core::script_packet::{
@@ -140,7 +145,7 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
                         )
                         .expect("attach-batch awake entries");
                     for entry in entries {
-                        unsafe { attach_batch_awake(entry.gc_handle, entry.entity_bits) };
+                        attach_batch_awake(entry.gc_handle, entry.entity_bits);
                     }
                 }
                 ScriptDispatchControl::RetireReferences => {
@@ -167,7 +172,7 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
     };
 
     if reject {
-        write_test_dispatch_response(
+        crate::managed_scripts::test_support::write_test_dispatch_response(
             packet,
             request,
             acacia_scripting_core::script_packet::PacketStatus::FatalManaged,
@@ -175,7 +180,7 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
             "attach-batch retirement rejection",
         )
     } else {
-        write_test_dispatch_response(
+        crate::managed_scripts::test_support::write_test_dispatch_response(
             packet,
             request,
             acacia_scripting_core::script_packet::PacketStatus::Ok,
@@ -183,47 +188,6 @@ unsafe extern "C" fn attach_batch_dispatch_packet(packet_ptr: *mut u8, packet_le
             "",
         )
     }
-}
-
-fn write_test_dispatch_response(
-    packet: &mut [u8],
-    request: acacia_scripting_core::script_packet::PacketHeader,
-    status: acacia_scripting_core::script_packet::PacketStatus,
-    fatal: bool,
-    detail: &str,
-) -> u32 {
-    use acacia_scripting_core::script_packet::{
-        PACKET_FLAG_FATAL, PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader,
-    };
-
-    packet.fill(0);
-    let detail_bytes = detail.as_bytes();
-    if !detail_bytes.is_empty() {
-        packet[PACKET_HEADER_BYTES..PACKET_HEADER_BYTES + detail_bytes.len()]
-            .copy_from_slice(detail_bytes);
-    }
-    let used_bytes = u32::try_from(PACKET_HEADER_BYTES + detail_bytes.len()).unwrap();
-    PacketHeader {
-        opcode: request.opcode,
-        flags: PACKET_FLAG_RESPONSE | if fatal { PACKET_FLAG_FATAL } else { 0 },
-        status,
-        used_bytes,
-        required_bytes: used_bytes,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: if detail_bytes.is_empty() {
-            0
-        } else {
-            PACKET_HEADER_BYTES as u32
-        },
-        payload_length: detail_bytes.len() as u32,
-        request_id: request.request_id,
-        transaction_id: 0,
-        storage_epoch: request.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(status)
 }
 
 fn attach_batch_field_blob(type_id: u64) -> acacia_scripting_core::field_map::FieldBlobEntry {

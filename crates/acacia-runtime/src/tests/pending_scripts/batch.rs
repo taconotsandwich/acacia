@@ -3,9 +3,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use acacia_scripting_core::managed_dispatch::ManagedDispatchState;
 use acacia_scripting_core::script_packet::{
-    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode,
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-    ScriptDispatchControl,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PacketStatus,
+    PacketView, ScriptDispatchControl,
 };
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptDispatcher, ScriptSlot,
@@ -85,7 +84,12 @@ unsafe extern "C" fn free_two_script_response(ptr: *mut u8) {
     *FREED_HANDLES.lock().unwrap() = handles;
 }
 
+/// # Safety
+///
+/// `packet_ptr` must point to `packet_len` writable bytes that hold a valid
+/// request packet.
 unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: the caller passes `packet_len` writable bytes at `packet_ptr`.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet).unwrap();
     assert_eq!(request.header().opcode, Opcode::DispatchControl);
@@ -135,32 +139,18 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
     }
     drop(observed);
 
-    packet.fill(0);
-    PacketHeader {
-        opcode: request_header.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: if fail {
-            PacketStatus::FatalManaged
-        } else {
-            PacketStatus::Ok
-        },
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request_header.request_id,
-        transaction_id: 0,
-        storage_epoch: request_header.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(if fail {
+    let status = if fail {
         PacketStatus::FatalManaged
     } else {
         PacketStatus::Ok
-    })
+    };
+    crate::managed_scripts::test_support::write_test_dispatch_response(
+        packet,
+        request_header,
+        status,
+        false,
+        "",
+    )
 }
 
 fn test_world() -> acacia_ecs::World {
