@@ -12,16 +12,34 @@ use acacia_audio::{
     AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
 };
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
-use acacia_scripting_core::{FfiAudioSource, StatusCode};
+use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
 use glam::{Vec2, Vec3};
 
 use super::support::{
-    make_audio_handle, reset_dispatch_state, source_world, source_world_with_queue_capacity,
+    kept, make_audio_handle, reset_dispatch_state, source_world, source_world_with_queue_capacity,
+    written,
 };
+
+/// The voice the entity's 3D source starts for `asset`.
+fn play3d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
+    written(|out| {
+        // SAFETY: null options carry no pointer to read.
+        unsafe { acacia_audio_source3d_play(entity, asset, None, out) }
+    })
+}
+
+/// The voice the entity's 2D source starts for `asset`.
+fn play2d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
+    written(|out| {
+        // SAFETY: null options carry no pointer to read.
+        unsafe { acacia_audio_source2d_play(entity, asset, None, out) }
+    })
+}
 
 fn ffi_source_data() -> FfiAudioSource {
     FfiAudioSource {
@@ -94,13 +112,23 @@ fn source_set_missing_component_returns_not_found_for_both_domains() {
         let data = ffi_source_data();
 
         assert_eq!(
-            unsafe { acacia_audio_source3d_set(entity, &data as *const FfiAudioSource) },
+            acacia_audio_source3d_set(entity, Some(&data)),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            unsafe { acacia_audio_source2d_set(entity, &data as *const FfiAudioSource) },
+            acacia_audio_source2d_set(entity, Some(&data)),
             StatusCode::ComponentNotFound
         );
+        assert_eq!(
+            acacia_audio_source3d_set(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "data: null pointer");
+        assert_eq!(
+            acacia_audio_source2d_get(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("no world is bound");
 }
@@ -126,15 +154,14 @@ fn deferred_source3d_set_reads_through_and_flushes() {
 
         let data = ffi_source_data();
         assert_eq!(
-            unsafe { acacia_audio_source3d_set(entity, &data as *const FfiAudioSource) },
+            acacia_audio_source3d_set(entity, Some(&data)),
             StatusCode::Ok
         );
 
-        let mut out = blank_source_data();
-        assert_eq!(
-            unsafe { acacia_audio_source3d_get(entity, &mut out as *mut FfiAudioSource) },
-            StatusCode::Ok
-        );
+        let (status, out) = kept(blank_source_data(), |out| {
+            acacia_audio_source3d_get(entity, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         scope.with_mut(|world| {
             assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2)
@@ -176,15 +203,14 @@ fn deferred_source2d_set_reads_through_and_flushes() {
 
         let data = ffi_source_data();
         assert_eq!(
-            unsafe { acacia_audio_source2d_set(entity, &data as *const FfiAudioSource) },
+            acacia_audio_source2d_set(entity, Some(&data)),
             StatusCode::Ok
         );
 
-        let mut out = blank_source_data();
-        assert_eq!(
-            unsafe { acacia_audio_source2d_get(entity, &mut out as *mut FfiAudioSource) },
-            StatusCode::Ok
-        );
+        let (status, out) = kept(blank_source_data(), |out| {
+            acacia_audio_source2d_get(entity, out)
+        });
+        assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.volume, 0.8);
         scope.with_mut(|world| {
             assert_eq!(
@@ -242,10 +268,7 @@ fn source3d_play_tracks_domain_and_world_position() {
         });
 
         let handle = make_audio_handle();
-        let mut voice_id: u32 = 0;
-        let status =
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::Ok);
+        let voice_id = play3d(entity, handle).unwrap();
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource3D>(e).unwrap();
@@ -321,10 +344,7 @@ fn source2d_play_tracks_domain_and_projects_world_position() {
         });
 
         let handle = make_audio_handle();
-        let mut voice_id: u32 = 0;
-        let status =
-            unsafe { acacia_audio_source2d_play(entity, handle, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::Ok);
+        let voice_id = play2d(entity, handle).unwrap();
 
         scope.with_mut(|world| {
             let source = world.get_component::<AudioSource2D>(e).unwrap();
@@ -394,16 +414,8 @@ fn source_stop_all_only_clears_matching_domain() {
         });
 
         let handle = make_audio_handle();
-        let mut voice3d: u32 = 0;
-        let mut voice2d: u32 = 0;
-        assert_eq!(
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut voice3d) },
-            StatusCode::Ok
-        );
-        assert_eq!(
-            unsafe { acacia_audio_source2d_play(entity, handle, std::ptr::null(), &mut voice2d) },
-            StatusCode::Ok
-        );
+        let voice3d = play3d(entity, handle).unwrap();
+        assert!(play2d(entity, handle).is_ok());
 
         while rx.try_recv().is_ok() {}
 
@@ -460,17 +472,9 @@ fn source_bulk_pause_and_resume_retries_skip_completed_voices() {
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| world.add_component(e, AudioSource3D::default()));
         let handle = make_audio_handle();
-        let mut first = 0;
-        let mut second = 0;
-        assert_eq!(
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut first) },
-            StatusCode::Ok
-        );
+        let first = play3d(entity, handle).unwrap();
         rx.try_recv().expect("drain the first play command");
-        assert_eq!(
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut second) },
-            StatusCode::Ok
-        );
+        let second = play3d(entity, handle).unwrap();
         rx.try_recv().expect("drain the second play command");
 
         assert_eq!(
@@ -522,17 +526,9 @@ fn source_stop_all_commits_successful_prefix_before_queue_full_retry() {
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| world.add_component(e, AudioSource3D::default()));
         let handle = make_audio_handle();
-        let mut first = 0;
-        let mut second = 0;
-        assert_eq!(
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut first) },
-            StatusCode::Ok
-        );
+        let first = play3d(entity, handle).unwrap();
         rx.try_recv().expect("drain the first play command");
-        assert_eq!(
-            unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut second) },
-            StatusCode::Ok
-        );
+        let second = play3d(entity, handle).unwrap();
         rx.try_recv().expect("drain the second play command");
 
         assert_eq!(
@@ -591,17 +587,17 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
         scope.with_mut(|world| assert!(world.set_component_enabled::<AudioSource2D>(e2d, false)));
 
         let handle = make_audio_handle();
-        let mut voice_id = u32::MAX;
-        let status3d = unsafe {
-            acacia_audio_source3d_play(entity3d, handle, std::ptr::null(), &mut voice_id)
-        };
-        let status2d = unsafe {
-            acacia_audio_source2d_play(entity2d, handle, std::ptr::null(), &mut voice_id)
-        };
+        let played3d = kept(u32::MAX, |out| {
+            // SAFETY: null options carry no pointer to read.
+            unsafe { acacia_audio_source3d_play(entity3d, handle, None, out) }
+        });
+        let played2d = kept(u32::MAX, |out| {
+            // SAFETY: null options carry no pointer to read.
+            unsafe { acacia_audio_source2d_play(entity2d, handle, None, out) }
+        });
 
-        assert_eq!(status3d, StatusCode::InvalidArgument);
-        assert_eq!(status2d, StatusCode::InvalidArgument);
-        assert_eq!(voice_id, u32::MAX);
+        assert_eq!(played3d, (StatusCode::InvalidArgument, u32::MAX));
+        assert_eq!(played2d, (StatusCode::InvalidArgument, u32::MAX));
         scope.with_mut(|world| {
             assert!(
                 world

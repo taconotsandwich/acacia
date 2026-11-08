@@ -3,13 +3,13 @@
 use acacia_audio::AudioCommand;
 use acacia_audio::ffi::{
     FFI_ERROR_BOOL, acacia_audio_get_dsp_time, acacia_audio_get_master_volume,
-    acacia_audio_get_paused, acacia_audio_get_speed_of_sound, acacia_audio_play,
-    acacia_audio_set_master_volume, acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
+    acacia_audio_get_paused, acacia_audio_get_speed_of_sound, acacia_audio_set_master_volume,
+    acacia_audio_set_paused, acacia_audio_set_speed_of_sound,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-use super::support::{audio_world, make_audio_handle};
+use super::support::{audio_world, make_audio_handle, play};
 
 #[test]
 fn master_volume_default() {
@@ -127,9 +127,7 @@ fn disconnected_queue_returns_pool_full() {
         assert_eq!(status, StatusCode::PoolFull);
 
         let handle = make_audio_handle();
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::PoolFull);
+        assert_eq!(play(handle, None), Err(StatusCode::PoolFull));
     })
     .expect("no world is bound");
 }

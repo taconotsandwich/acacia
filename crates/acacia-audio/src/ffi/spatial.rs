@@ -1,5 +1,6 @@
 use super::voice::with_audio_state_mut;
 use crate::{DirectionalCone, OcclusionParams, VoiceId};
+use acacia_scripting_core::abi::In;
 use acacia_scripting_core::{FfiAudioCone, StatusCode};
 
 pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
@@ -11,14 +12,13 @@ pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
     }
 }
 
-/// # Safety
-/// `value` must be null (to clear the cone) or point to a readable cone value.
+/// A null `value` clears the cone.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_voice_set_cone(
+pub extern "C" fn acacia_audio_voice_set_cone(
     voice: u32,
-    value: *const FfiAudioCone,
+    value: In<'_, FfiAudioCone>,
 ) -> StatusCode {
-    let value = unsafe { value.as_ref() }.copied().map(cone);
+    let value = value.copied().map(cone);
     with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
 }
 

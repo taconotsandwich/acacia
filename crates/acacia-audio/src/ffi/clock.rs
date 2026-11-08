@@ -1,6 +1,8 @@
 use crate::{BeatClock, Quantization};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
-use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
 pub(super) fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> {
     match kind {
@@ -83,18 +85,21 @@ pub extern "C" fn acacia_audio_clock_get_bar() -> u32 {
     read(BeatClock::bar).unwrap_or(0)
 }
 
-/// # Safety
-/// Both output pointers must be null or point to writable values of their types.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_clock_quantize(
+pub extern "C" fn acacia_audio_clock_quantize(
     kind: u8,
     multiple: u8,
-    sample: *mut u64,
-    seconds: *mut f64,
+    sample: Out<'_, u64>,
+    seconds: Out<'_, f64>,
 ) -> StatusCode {
-    if sample.is_null() || seconds.is_null() {
-        return super::value::invalid("quantized start output pointer is null");
-    }
+    let sample = match required(sample) {
+        Ok(sample) => sample,
+        Err(err) => return report("sample", err),
+    };
+    let seconds = match required(seconds) {
+        Ok(seconds) => seconds,
+        Err(err) => return report("seconds", err),
+    };
     let quantization = match quantization(kind, multiple) {
         Ok(value) => value,
         Err(status) => return status,
@@ -104,10 +109,8 @@ pub unsafe extern "C" fn acacia_audio_clock_quantize(
         (sample, sample as f64 / f64::from(clock.sample_rate()))
     }) {
         Ok((at, time)) => {
-            unsafe {
-                sample.write(at);
-                seconds.write(time);
-            }
+            sample.write(at);
+            seconds.write(time);
             StatusCode::Ok
         }
         Err(status) => status,

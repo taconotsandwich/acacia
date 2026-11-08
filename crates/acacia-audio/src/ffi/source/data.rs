@@ -1,6 +1,7 @@
 use super::core::AudioSourceFfiDomain;
 use crate::{AttenuationModel, AudioSourceComponent, AudioSourceSettings};
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode, script_commands};
 
@@ -41,12 +42,12 @@ fn attenuation_model_from_ffi(value: u8, existing: &AttenuationModel) -> Attenua
 
 pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    out: *mut FfiAudioSource,
+    out: Out<'_, FfiAudioSource>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -55,31 +56,29 @@ pub(super) fn audio_source_get<D: AudioSourceFfiDomain>(
             return StatusCode::EntityDead;
         }
         if let Some(component) = script_commands::overlay_get_value(e, D::OVERLAY_KEY) {
-            unsafe { *out = component };
+            out.write(component);
             return StatusCode::Ok;
         }
         match world.get_component::<D::Component>(e) {
             Some(component) => {
                 let source = component.settings();
-                unsafe {
-                    *out = FfiAudioSource {
-                        cone_enabled: u8::from(source.cone.is_some()),
-                        cone_inner_angle: source.cone.unwrap_or_default().inner_angle,
-                        cone_outer_angle: source.cone.unwrap_or_default().outer_angle,
-                        cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
-                        occlusion: source.occlusion.occlusion,
-                        obstruction: source.occlusion.obstruction,
-                        bus_id: source.bus.0,
-                        volume: source.volume,
-                        pitch: source.pitch,
-                        pan: source.pan,
-                        min_distance: source.min_distance,
-                        max_distance: source.max_distance,
-                        falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
-                        loop_enabled: if source.loop_enabled { 1 } else { 0 },
-                        is_playing: if !source.instances.is_empty() { 1 } else { 0 },
-                    }
-                };
+                out.write(FfiAudioSource {
+                    cone_enabled: u8::from(source.cone.is_some()),
+                    cone_inner_angle: source.cone.unwrap_or_default().inner_angle,
+                    cone_outer_angle: source.cone.unwrap_or_default().outer_angle,
+                    cone_outer_gain: source.cone.unwrap_or_default().outer_gain,
+                    occlusion: source.occlusion.occlusion,
+                    obstruction: source.occlusion.obstruction,
+                    bus_id: source.bus.0,
+                    volume: source.volume,
+                    pitch: source.pitch,
+                    pan: source.pan,
+                    min_distance: source.min_distance,
+                    max_distance: source.max_distance,
+                    falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
+                    loop_enabled: if source.loop_enabled { 1 } else { 0 },
+                    is_playing: if !source.instances.is_empty() { 1 } else { 0 },
+                });
                 StatusCode::Ok
             }
             None => {
@@ -115,13 +114,12 @@ pub(super) fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudio
 
 pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    data: *const FfiAudioSource,
+    data: In<'_, FfiAudioSource>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let data = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if data.cone_enabled > 1 {
         return crate::ffi::value::invalid("source cone_enabled must be 0 or 1");
     }

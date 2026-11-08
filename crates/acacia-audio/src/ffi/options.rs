@@ -1,4 +1,5 @@
 use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
+use acacia_scripting_core::abi::{self, In};
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -43,8 +44,15 @@ pub struct FfiAudioPlayOptions {
     pub spatializer_length: u32,
 }
 
+/// Resolves the play options a script passed over `defaults`.
+///
+/// # Safety
+///
+/// The C# caller's contract: when `options` sets the spatializer flag and a
+/// non-null `spatializer_name`, it points to `spatializer_length` readable
+/// bytes.
 pub(crate) unsafe fn resolve_play_options(
-    options: *const FfiAudioPlayOptions,
+    options: In<'_, FfiAudioPlayOptions>,
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
 ) -> Result<PlayOptions, crate::AudioError> {
@@ -70,13 +78,9 @@ pub(crate) unsafe fn resolve_play_options(
         });
     }
 
-    if options.is_null() {
+    let Some(&ffi) = options else {
         return Ok(resolved);
-    }
-
-    // SAFETY: the caller passes `options` as null or pointing to a readable
-    // `FfiAudioPlayOptions`; null returned above.
-    let ffi = unsafe { *options };
+    };
     if ffi.flags & PLAY_OPT_BUS != 0 {
         resolved.bus = crate::BusId(ffi.bus_id);
     }
@@ -145,16 +149,14 @@ pub(crate) unsafe fn resolve_play_options(
             name: "spatializer",
             reason: "must be a non-empty UTF-8 name of at most 256 bytes",
         };
-        if ffi.spatializer_name.is_null() || !(1..=256).contains(&ffi.spatializer_length) {
+        if !(1..=256).contains(&ffi.spatializer_length) {
             return Err(invalid());
         }
-        // SAFETY: the caller passes `spatializer_name` readable for
-        // `spatializer_length` bytes when the spatializer flag is set; null
-        // and out-of-range lengths returned above.
-        let bytes = unsafe {
-            std::slice::from_raw_parts(ffi.spatializer_name, ffi.spatializer_length as usize)
-        };
-        let name = std::str::from_utf8(bytes).map_err(|_| invalid())?;
+        // SAFETY: the caller passes `spatializer_name` as null or readable for
+        // `spatializer_length` bytes when the spatializer flag is set, as this
+        // function's contract states.
+        let name = unsafe { abi::utf8(ffi.spatializer_name, ffi.spatializer_length) }
+            .map_err(|_| invalid())?;
         if name.trim().is_empty() {
             return Err(invalid());
         }

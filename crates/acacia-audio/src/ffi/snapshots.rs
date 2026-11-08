@@ -1,6 +1,7 @@
 use super::{mixer, options, value};
 use crate::SnapshotData;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi;
 use acacia_scripting_core::assets::loaded_asset;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_activate(
     name: *const u8,
@@ -27,7 +28,9 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
     fade_ms: u32,
     shape: u8,
 ) -> StatusCode {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
@@ -37,7 +40,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
     name: *const u8,
@@ -45,7 +48,9 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
     fade_ms: u32,
     shape: u8,
 ) -> StatusCode {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
@@ -55,10 +60,12 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i32) -> u8 {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(_) => return super::FFI_ERROR_BOOL,
     };
@@ -74,7 +81,12 @@ pub unsafe extern "C" fn acacia_audio_snapshot_get_name(
     capacity: i32,
 ) -> i32 {
     snapshot(asset)
-        .map(|data| unsafe { value::copy_text(&data.name, out, capacity) })
+        .map(|data| {
+            // SAFETY: the caller passes `out` as null or writable for
+            // `capacity` bytes, as this export's contract states.
+            let out = unsafe { abi::query_out_slice(out, capacity) };
+            value::copy_text(&data.name, out)
+        })
         .unwrap_or(-1)
 }
 

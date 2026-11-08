@@ -1,5 +1,7 @@
-use super::{mixer, value};
+use super::mixer;
 use crate::{AudioError, BusId, SendTap, Sidechain};
+use acacia_scripting_core::abi::{In, required};
+use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioSidechain, StatusCode};
 
 fn tap(value: u8) -> Result<SendTap, AudioError> {
@@ -48,18 +50,16 @@ pub extern "C" fn acacia_audio_bus_remove_send(
     mixer::mutate(|mixer| mixer.remove_send(BusId(source), BusId(target), tap(pre_fader)?))
 }
 
-/// # Safety
-/// `settings` must be null or point to a readable sidechain value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_bus_set_sidechain(
+pub extern "C" fn acacia_audio_bus_set_sidechain(
     bus: u32,
     key: u32,
-    settings: *const FfiAudioSidechain,
+    settings: In<'_, FfiAudioSidechain>,
 ) -> StatusCode {
-    if settings.is_null() {
-        return value::invalid("sidechain settings pointer is null");
-    }
-    let settings = unsafe { *settings };
+    let settings = match required(settings) {
+        Ok(settings) => *settings,
+        Err(err) => return report("settings", err),
+    };
     mixer::mutate(|mixer| {
         mixer.set_sidechain(
             BusId(bus),

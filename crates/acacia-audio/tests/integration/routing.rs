@@ -1,6 +1,7 @@
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, BusConfig};
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioSidechain, StatusCode};
 
@@ -86,47 +87,46 @@ fn sidechain_converts_seconds_and_preserves_control_on_rejected_changes() {
             attack_seconds: 0.01,
             release_seconds: 0.1,
         };
-        unsafe {
-            assert_eq!(
-                acacia_audio_bus_set_sidechain(701, 42, std::ptr::null()),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_audio_bus_set_sidechain(701, 42, &settings),
-                StatusCode::Ok
-            );
-            assert_eq!(acacia_audio_bus_clear_sidechain(701), StatusCode::PoolFull);
-            let AudioCommand::SetBusSidechain {
-                bus,
-                sidechain: Some(duck),
-            } = rx.recv().unwrap()
-            else {
-                panic!("sidechain command")
-            };
-            assert_eq!((bus.0, duck.key_bus.0), (701, 42));
-            assert_eq!((duck.attack_ms, duck.release_ms), (10.0, 100.0));
-            assert_eq!(
-                acacia_audio_bus_set_send(701, 42, 0.5, 0),
-                StatusCode::InvalidArgument
-            );
-            settings.ratio = 0.5;
-            assert_eq!(
-                acacia_audio_bus_set_sidechain(701, 42, &settings),
-                StatusCode::InvalidArgument
-            );
-            settings.ratio = 4.0;
-            settings.attack_seconds = f32::MAX;
-            assert_eq!(
-                acacia_audio_bus_set_sidechain(701, 42, &settings),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(acacia_audio_bus_clear_sidechain(701), StatusCode::Ok);
-            let AudioCommand::SetBusSidechain { sidechain, .. } = rx.recv().unwrap() else {
-                panic!("clear command")
-            };
-            assert!(sidechain.is_none());
-            assert_eq!(acacia_audio_bus_set_send(701, 42, 0.5, 0), StatusCode::Ok);
-        }
+        assert_eq!(
+            acacia_audio_bus_set_sidechain(701, 42, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "settings: null pointer");
+        assert_eq!(
+            acacia_audio_bus_set_sidechain(701, 42, Some(&settings)),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_audio_bus_clear_sidechain(701), StatusCode::PoolFull);
+        let AudioCommand::SetBusSidechain {
+            bus,
+            sidechain: Some(duck),
+        } = rx.recv().unwrap()
+        else {
+            panic!("sidechain command")
+        };
+        assert_eq!((bus.0, duck.key_bus.0), (701, 42));
+        assert_eq!((duck.attack_ms, duck.release_ms), (10.0, 100.0));
+        assert_eq!(
+            acacia_audio_bus_set_send(701, 42, 0.5, 0),
+            StatusCode::InvalidArgument
+        );
+        settings.ratio = 0.5;
+        assert_eq!(
+            acacia_audio_bus_set_sidechain(701, 42, Some(&settings)),
+            StatusCode::InvalidArgument
+        );
+        settings.ratio = 4.0;
+        settings.attack_seconds = f32::MAX;
+        assert_eq!(
+            acacia_audio_bus_set_sidechain(701, 42, Some(&settings)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_audio_bus_clear_sidechain(701), StatusCode::Ok);
+        let AudioCommand::SetBusSidechain { sidechain, .. } = rx.recv().unwrap() else {
+            panic!("clear command")
+        };
+        assert!(sidechain.is_none());
+        assert_eq!(acacia_audio_bus_set_send(701, 42, 0.5, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
 }

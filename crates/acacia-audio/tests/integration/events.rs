@@ -1,4 +1,4 @@
-use super::support::{audio_world, make_audio_handle};
+use super::support::{audio_world, kept, make_audio_handle, written};
 use acacia_audio::event::{ParameterDefinition, ParameterFlags, ParameterKind, Timeline};
 use acacia_audio::ffi::*;
 use acacia_audio::*;
@@ -6,6 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 
@@ -51,11 +52,7 @@ fn asset() -> u64 {
 }
 
 fn create(asset: u64) -> u32 {
-    let mut id = 0;
-    assert_eq!(
-        unsafe { acacia_audio_event_create(asset, &mut id) },
-        StatusCode::Ok
-    );
+    let id = written(|out| acacia_audio_event_create(asset, out)).unwrap();
     assert_ne!(id, 0);
     id
 }
@@ -80,9 +77,10 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
     let id = enter_world(&mut world, |scope| {
         let definition = asset();
         assert_eq!(
-            unsafe { acacia_audio_event_create(definition, std::ptr::null_mut()) },
+            acacia_audio_event_create(definition, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "out: null pointer");
         let id = create(definition);
         release_asset_handle(definition).unwrap();
         assert_eq!(acacia_audio_event_get_state(id), EventState::Created as u8);
@@ -161,6 +159,8 @@ fn ffi_event_parameters_share_globals_validate_labels_and_keep_values_on_failed_
         let first = create(definition);
         let second = create(definition);
         release_asset_handle(definition).unwrap();
+        // SAFETY: each name and label points at its own bytes for the length
+        // passed with it, and the null name comes with length 0.
         unsafe {
             assert_eq!(
                 acacia_audio_event_set_parameter_label(
@@ -351,12 +351,10 @@ fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
         let released = asset();
         release_asset_handle(released).unwrap();
         for handle in [0, wrong, unloaded, released, u64::MAX] {
-            let mut id = 123;
             assert_eq!(
-                unsafe { acacia_audio_event_create(handle, &mut id) },
-                StatusCode::InvalidArgument
+                kept(123, |out| acacia_audio_event_create(handle, out)),
+                (StatusCode::InvalidArgument, 123)
             );
-            assert_eq!(id, 123);
         }
         release_asset_handle(wrong).unwrap();
         release_asset_handle(unloaded).unwrap();

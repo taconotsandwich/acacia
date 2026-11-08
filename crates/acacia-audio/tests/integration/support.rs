@@ -7,12 +7,14 @@
 //! needs `AudioMixer`, and only the global and playback surface reaches for
 //! the config and the DSP clock.
 
+use std::mem::MaybeUninit;
 #[cfg(feature = "wav")]
 use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(feature = "wav")]
 use acacia_audio::AudioCodec;
+use acacia_audio::ffi::{FfiAudioPlayOptions, acacia_audio_play};
 use acacia_audio::{
     AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D,
     AudioState, DspClock,
@@ -21,6 +23,8 @@ use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use crossbeam_channel::Receiver;
@@ -83,6 +87,35 @@ pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Aud
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     (world, rx)
+}
+
+/// What `export` wrote to a fresh output, or the status it failed with.
+pub fn written<T>(export: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
+    let mut out = MaybeUninit::uninit();
+    match export(Some(&mut out)) {
+        // SAFETY: every audio export writes its output before it returns `Ok`.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+        status => Err(status),
+    }
+}
+
+/// The status `export` returned and the output it left, starting from `before`.
+pub fn kept<T>(before: T, export: impl FnOnce(Out<'_, T>) -> StatusCode) -> (StatusCode, T) {
+    let mut out = MaybeUninit::new(before);
+    let status = export(Some(&mut out));
+    // SAFETY: `out` started initialized, and an export only writes whole values.
+    (status, unsafe { out.assume_init() })
+}
+
+/// The voice `acacia_audio_play` starts for `asset`, or the status it failed
+/// with.
+pub fn play(asset: u64, options: Option<&FfiAudioPlayOptions>) -> Result<u32, StatusCode> {
+    assert!(options.is_none_or(|options| options.spatializer_name.is_null()));
+    written(|out| {
+        // SAFETY: `options` is null or names no spatializer, so the export
+        // reads no further pointer.
+        unsafe { acacia_audio_play(asset, options, out) }
+    })
 }
 
 /// Drop any deferred-dispatch state a previous test left behind.

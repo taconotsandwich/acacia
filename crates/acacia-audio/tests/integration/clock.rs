@@ -1,8 +1,22 @@
-use super::support::{audio_world, make_audio_handle};
+use super::support::{audio_world, make_audio_handle, play};
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioClock, AudioCommand, BeatClock};
+use std::mem::MaybeUninit;
+
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+/// The sample and seconds the clock quantizes `kind` and `multiple` to.
+fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
+    let mut sample = MaybeUninit::uninit();
+    let mut seconds = MaybeUninit::uninit();
+    match acacia_audio_clock_quantize(kind, multiple, Some(&mut sample), Some(&mut seconds)) {
+        // SAFETY: the export writes both outputs before it returns `Ok`.
+        StatusCode::Ok => Ok(unsafe { (sample.assume_init(), seconds.assume_init()) }),
+        status => Err(status),
+    }
+}
 
 #[test]
 fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_samples() {
@@ -19,44 +33,31 @@ fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_sample
         assert_eq!(acacia_audio_clock_get_beat(), 1.0);
         dsp.advance(12_000);
         assert_eq!(acacia_audio_clock_get_beat(), 1.25);
-        let mut sample = 0;
-        let mut seconds = 0.0;
-        unsafe {
-            for (kind, multiple, expected) in [
-                (0, 1, 36_000),
-                (1, 1, 72_000),
-                (2, 1, 48_000),
-                (3, 1, 168_000),
-                (4, 3, 120_000),
-            ] {
-                assert_eq!(
-                    acacia_audio_clock_quantize(kind, multiple, &mut sample, &mut seconds),
-                    StatusCode::Ok
-                );
-                assert_eq!(sample, expected);
-                assert_eq!(seconds, expected as f64 / 48_000.0);
-            }
-            assert_eq!(acacia_audio_clock_set_signature(3, 8), StatusCode::Ok);
-            assert_eq!(acacia_audio_clock_get_signature(), 0x0803);
+        for (kind, multiple, expected) in [
+            (0, 1, 36_000),
+            (1, 1, 72_000),
+            (2, 1, 48_000),
+            (3, 1, 168_000),
+            (4, 3, 120_000),
+        ] {
             assert_eq!(
-                acacia_audio_clock_quantize(3, 1, &mut sample, &mut seconds),
-                StatusCode::Ok
+                quantize(kind, multiple),
+                Ok((expected, expected as f64 / 48_000.0))
             );
-            assert_eq!(sample, 120_000);
-            assert_eq!(
-                acacia_audio_clock_quantize(255, 1, &mut sample, &mut seconds),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_audio_clock_quantize(4, 0, &mut sample, &mut seconds),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_audio_clock_quantize(0, 1, std::ptr::null_mut(), &mut seconds),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(sample, 120_000);
         }
+        assert_eq!(acacia_audio_clock_set_signature(3, 8), StatusCode::Ok);
+        assert_eq!(acacia_audio_clock_get_signature(), 0x0803);
+        assert_eq!(quantize(3, 1).map(|(sample, _)| sample), Ok(120_000));
+        assert_eq!(quantize(255, 1), Err(StatusCode::InvalidArgument));
+        assert_eq!(quantize(4, 0), Err(StatusCode::InvalidArgument));
+        let mut seconds = MaybeUninit::new(-1.0);
+        assert_eq!(
+            acacia_audio_clock_quantize(0, 1, None, Some(&mut seconds)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "sample: null pointer");
+        // SAFETY: `seconds` started initialized.
+        assert_eq!(unsafe { seconds.assume_init() }, -1.0);
         for bpm in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MAX] {
             assert_eq!(acacia_audio_clock_set_bpm(bpm), StatusCode::InvalidArgument);
         }
@@ -84,11 +85,7 @@ fn explicit_start_sample_crosses_ffi_without_truncation_or_confusion_with_absenc
                 start_sample: at,
                 ..Default::default()
             };
-            let mut voice = 0;
-            assert_eq!(
-                unsafe { acacia_audio_play(asset, &options, &mut voice) },
-                StatusCode::Ok
-            );
+            assert!(play(asset, Some(&options)).is_ok());
             let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
                 panic!("scheduled play")
             };
@@ -98,11 +95,7 @@ fn explicit_start_sample_crosses_ffi_without_truncation_or_confusion_with_absenc
             start_sample: 100,
             ..Default::default()
         };
-        let mut voice = 0;
-        assert_eq!(
-            unsafe { acacia_audio_play(asset, &options, &mut voice) },
-            StatusCode::Ok
-        );
+        assert!(play(asset, Some(&options)).is_ok());
         let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
             panic!("immediate play")
         };
