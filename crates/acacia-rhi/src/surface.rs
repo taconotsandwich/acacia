@@ -1,6 +1,8 @@
 use std::{fmt, sync::Arc};
 
-use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+use raw_window_handle::{
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{SurfaceFrameHandle, SurfaceHandle, TextureFormat, TextureHandle, TextureUsages};
@@ -24,6 +26,18 @@ impl SharedSurfaceTarget {
     #[must_use]
     pub fn get(&self) -> &(dyn WindowSurfaceTarget + 'static) {
         self.0.as_ref()
+    }
+}
+
+impl HasWindowHandle for SharedSurfaceTarget {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        self.0.window_handle()
+    }
+}
+
+impl HasDisplayHandle for SharedSurfaceTarget {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        self.0.display_handle()
     }
 }
 
