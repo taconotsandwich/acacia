@@ -101,3 +101,45 @@ fn the_interop_hands_out_the_device_it_was_taken_from() {
     // SAFETY: the clone retains the RHI device that owns this logical device.
     unsafe { clone.device().device_wait_idle() }.expect("the retained device is live");
 }
+
+/// The profile fact answers true only after the same capability query
+/// succeeded, so every adapter it accepts must report usable AV1 limits. Every
+/// other adapter is asked too: the extension guard must answer for it without
+/// calling into a driver that lacks the extensions.
+#[test]
+fn every_adapter_that_decodes_av1_reports_its_decode_capabilities() {
+    for (index, live) in gpu_or_skip().into_iter().enumerate() {
+        let Some(device) = live.open(GraphicsFeatures::empty()) else {
+            continue;
+        };
+        let owner: Arc<dyn RhiDevice> = Arc::new(device);
+        let decodes = owner
+            .video_decode_profile_support(VideoDecodeProfile::Av1Main8Bit420)
+            .unwrap_or_else(|error| panic!("adapter {index} profile query failed: {error}"))
+            == Fact::exact(true);
+        let interop = VulkanInterop::from_rhi(owner).expect("an ash device");
+        let answer = interop.av1_decode_capabilities();
+        if !decodes {
+            eprintln!(
+                "adapter {index}: AV1 capabilities without decode support: {:?}",
+                answer.err()
+            );
+            continue;
+        }
+        let capabilities =
+            answer.unwrap_or_else(|result| panic!("adapter {index} capability query: {result:?}"));
+        assert!(capabilities.max_dpb_slots > 0, "adapter {index}");
+        assert!(
+            capabilities.max_coded_extent.width >= capabilities.min_coded_extent.width
+                && capabilities.max_coded_extent.height >= capabilities.min_coded_extent.height,
+            "adapter {index} coded extents"
+        );
+        assert!(
+            capabilities.decode_flags.intersects(
+                vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_COINCIDE
+                    | vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_DISTINCT
+            ),
+            "adapter {index} reports a decode output mode"
+        );
+    }
+}

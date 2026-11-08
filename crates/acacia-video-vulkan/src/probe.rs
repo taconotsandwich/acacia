@@ -151,7 +151,7 @@ pub(crate) fn probe_vulkan(interop: Option<&VulkanInterop>) -> Result<ProbeSuppo
             ))
         })?;
     require_instance_proc(interop, c"vkGetPhysicalDeviceVideoCapabilitiesKHR")?;
-    let (capabilities, decode_flags, dpb_layout) = query_capabilities(interop, physical_device)?;
+    let (capabilities, decode_flags, dpb_layout) = query_capabilities(interop)?;
     require_synchronization2(interop, physical_device)?;
 
     let logical_missing = REQUIRED_DEVICE_EXTENSIONS
@@ -374,7 +374,6 @@ fn require_synchronization2(
 
 fn query_capabilities(
     interop: &VulkanInterop,
-    physical_device: vk::PhysicalDevice,
 ) -> Result<
     (
         VideoCapabilities,
@@ -383,50 +382,25 @@ fn query_capabilities(
     ),
     Unsupported,
 > {
-    let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
-        .std_profile(StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
-        .film_grain_support(false);
-    let profile = vk::VideoProfileInfoKHR::default()
-        .video_codec_operation(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        .chroma_subsampling(vk::VideoChromaSubsamplingFlagsKHR::TYPE_420)
-        .luma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .chroma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .push_next(&mut av1_profile);
-    let mut decode_capabilities = vk::VideoDecodeCapabilitiesKHR::default();
-    let mut av1_capabilities = vk::VideoDecodeAV1CapabilitiesKHR {
-        p_next: (&mut decode_capabilities as *mut vk::VideoDecodeCapabilitiesKHR<'_>).cast(),
-        ..Default::default()
-    };
-    let mut capabilities = vk::VideoCapabilitiesKHR {
-        p_next: (&mut av1_capabilities as *mut vk::VideoDecodeAV1CapabilitiesKHR<'_>).cast(),
-        ..Default::default()
-    };
-    let loader = ash::khr::video_queue::Instance::new(interop.entry(), interop.instance());
-    // SAFETY: the profile pNext chain and writable capability chain remain
-    // alive for the call, and the proc address was checked before loading.
-    let result = unsafe {
-        (loader.fp().get_physical_device_video_capabilities_khr)(
-            physical_device,
-            &profile,
-            &mut capabilities,
-        )
-    };
-    if result != vk::Result::SUCCESS {
-        return Err(unsupported(format!(
+    let capabilities = interop.av1_decode_capabilities().map_err(|result| {
+        unsupported(format!(
             "physical device rejected AV1 Main 8-bit 4:2:0 in vkGetPhysicalDeviceVideoCapabilitiesKHR: {result:?}"
-        )));
-    }
-    let dpb_layout = DpbLayout::from_capabilities(capabilities.flags);
+        ))
+    })?;
     let copied = VideoCapabilities {
         min_bitstream_size_alignment: capabilities.min_bitstream_buffer_size_alignment.max(1),
         min_coded_extent: capabilities.min_coded_extent,
         max_coded_extent: capabilities.max_coded_extent,
         max_dpb_slots: capabilities.max_dpb_slots,
         max_active_reference_pictures: capabilities.max_active_reference_pictures,
-        max_level: av1_capabilities.max_level,
+        max_level: capabilities.max_level,
         std_header_version: capabilities.std_header_version,
     };
-    Ok((copied, decode_capabilities.flags, dpb_layout))
+    Ok((
+        copied,
+        capabilities.decode_flags,
+        DpbLayout::from_capabilities(capabilities.flags),
+    ))
 }
 
 fn require_instance_proc(interop: &VulkanInterop, name: &CStr) -> Result<(), Unsupported> {

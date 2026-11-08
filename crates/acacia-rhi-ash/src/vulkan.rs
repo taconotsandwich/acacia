@@ -63,4 +63,4 @@ pub use interop::VulkanInterop;
 #[cfg(all(test, target_os = "linux"))]
 #[path = "tests/vulkan/presentation/mod.rs"]
 mod presentation_tests;
-pub use video_capabilities::video_decode_profile_support;
+pub use video_capabilities::{Av1DecodeCapabilities, video_decode_profile_support};
