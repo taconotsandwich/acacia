@@ -1,5 +1,6 @@
+use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::ClothSkinningCoefficient;
 use crate::generate::apply_pinning;
@@ -9,15 +10,8 @@ use super::common::{
 };
 
 /// Set the stretch stiffness of the cloth (0..1).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_stretch_stiffness(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("stretch stiffness", value) {
         return StatusCode::InvalidArgument;
     }
@@ -28,15 +22,8 @@ pub unsafe extern "C" fn acacia_cloth_set_stretch_stiffness(
 }
 
 /// Set the bend stiffness of the cloth (0..1).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_bend_stiffness(
-    entity: FfiEntity,
-    value: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("bend stiffness", value) {
         return StatusCode::InvalidArgument;
     }
@@ -47,12 +34,8 @@ pub unsafe extern "C" fn acacia_cloth_set_bend_stiffness(
 }
 
 /// Set the damping factor of the cloth (0..1).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("damping", value) {
         return StatusCode::InvalidArgument;
     }
@@ -63,12 +46,8 @@ pub unsafe extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32)
 }
 
 /// Set the external acceleration vector applied to the cloth.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_external_acceleration(
+pub extern "C" fn acacia_cloth_set_external_acceleration(
     entity: FfiEntity,
     x: f32,
     y: f32,
@@ -84,15 +63,8 @@ pub unsafe extern "C" fn acacia_cloth_set_external_acceleration(
 }
 
 /// Set whether gravity is applied to the cloth.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_use_gravity(
-    entity: FfiEntity,
-    use_gravity: u8,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u8) -> StatusCode {
     with_cloth_mut(entity, |cloth| {
         cloth.use_gravity = use_gravity != 0;
         StatusCode::Ok
@@ -100,12 +72,8 @@ pub unsafe extern "C" fn acacia_cloth_set_use_gravity(
 }
 
 /// Set the friction coefficient of the cloth (0..1).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("friction", value) {
         return StatusCode::InvalidArgument;
     }
@@ -116,12 +84,8 @@ pub unsafe extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32
 }
 
 /// Set the self-collision distance. 0 disables self-collision.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_self_collision_distance(
+pub extern "C" fn acacia_cloth_set_self_collision_distance(
     entity: FfiEntity,
     value: f32,
 ) -> StatusCode {
@@ -135,12 +99,8 @@ pub unsafe extern "C" fn acacia_cloth_set_self_collision_distance(
 }
 
 /// Set the world collision skin thickness.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_world_collision_distance(
+pub extern "C" fn acacia_cloth_set_world_collision_distance(
     entity: FfiEntity,
     value: f32,
 ) -> StatusCode {
@@ -154,15 +114,8 @@ pub unsafe extern "C" fn acacia_cloth_set_world_collision_distance(
 }
 
 /// Set the solver frequency (number of substeps per simulation tick).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_cloth_set_solver_frequency(
-    entity: FfiEntity,
-    freq: u32,
-) -> StatusCode {
+pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32) -> StatusCode {
     if freq == 0 {
         set_last_error("solver frequency must be > 0");
         return StatusCode::InvalidArgument;
@@ -182,51 +135,42 @@ pub unsafe extern "C" fn acacia_cloth_set_solver_frequency(
 ///
 /// # Safety
 ///
-/// `data_ptr` must point to a valid array of at least `count * 2` f32 values.
-/// Must not be null unless `count` is zero.
+/// Unless `count` is zero, `data_ptr` must point to `count * 2` readable f32
+/// values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_coefficients(
     entity: FfiEntity,
     data_ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    if count < 0 {
-        set_last_error("count must be >= 0");
-        return StatusCode::InvalidArgument;
-    }
-    let count = count as usize;
-    let data = if count == 0 {
-        &[][..]
-    } else {
-        if data_ptr.is_null() {
-            set_last_error("null data pointer");
-            return StatusCode::InvalidArgument;
-        }
-        let Some(float_count) = count.checked_mul(2) else {
-            set_last_error("coefficient count overflow");
-            return StatusCode::InvalidArgument;
-        };
-        unsafe { std::slice::from_raw_parts(data_ptr, float_count) }
+    // SAFETY: C# passes `data_ptr` as `count` `(max_distance,
+    // collision_sphere_distance)` pairs of f32, which is the layout of
+    // `[f32; 2]`.
+    let data = match unsafe { slice(data_ptr.cast::<[f32; 2]>(), count) } {
+        Ok(data) => data,
+        Err(err) => return report("data_ptr", err),
     };
 
-    for i in 0..count {
-        if !require_non_negative("max distance", data[i * 2]) {
+    for &[max_distance, collision_sphere_distance] in data {
+        if !require_non_negative("max distance", max_distance) {
             return StatusCode::InvalidArgument;
         }
-        if !require_non_negative("collision sphere distance", data[i * 2 + 1]) {
+        if !require_non_negative("collision sphere distance", collision_sphere_distance) {
             return StatusCode::InvalidArgument;
         }
     }
 
     with_cloth_mut(entity, |cloth| {
         cloth.coefficients.clear();
-        cloth.coefficients.reserve(count);
-        for i in 0..count {
-            cloth.coefficients.push(ClothSkinningCoefficient {
-                max_distance: data[i * 2],
-                collision_sphere_distance: data[i * 2 + 1],
-            });
-        }
+        cloth.coefficients.extend(
+            data.iter()
+                .map(
+                    |&[max_distance, collision_sphere_distance]| ClothSkinningCoefficient {
+                        max_distance,
+                        collision_sphere_distance,
+                    },
+                ),
+        );
         apply_pinning(cloth);
         StatusCode::Ok
     })
