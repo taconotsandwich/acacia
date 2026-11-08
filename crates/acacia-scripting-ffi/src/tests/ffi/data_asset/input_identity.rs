@@ -7,6 +7,8 @@ unsafe extern "C" fn test_reload_input(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> i32 {
+    // SAFETY: the reload bridge passes the same readable id and payload
+    // buffers that `test_load_fn` reads.
     unsafe { test_load_fn(asset_id_ptr, asset_id_len, 0, payload_ptr, payload_len) }
 }
 
@@ -31,6 +33,7 @@ fn dispatch_input_asset(
     payload: &[u8],
     reload: bool,
 ) -> StatusCode {
+    // SAFETY: `id` and `payload` are live for their whole lengths.
     acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| unsafe {
         if reload {
             acacia_data_reload(
@@ -220,6 +223,7 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
         dispatch_input_asset(&mut world, "second", &second, false),
         StatusCode::Ok
     );
+    // SAFETY: `b"first"` is 5 readable UTF-8 bytes.
     let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
         acacia_data_evict(b"first".as_ptr(), 5)
     })
@@ -258,6 +262,7 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
         StatusCode::Ok
     );
     world.resource_mut::<DataDispatcher>().evict = Some(failing_evict_input);
+    // SAFETY: `b"first"` is 5 readable UTF-8 bytes.
     let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
         acacia_data_evict(b"first".as_ptr(), 5)
     })

@@ -127,7 +127,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_load_ref
-            as unsafe extern "C" fn(*const u8) -> StatusCode,
+            as extern "C" fn(acacia_scripting_core::abi::IdIn<'_>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref

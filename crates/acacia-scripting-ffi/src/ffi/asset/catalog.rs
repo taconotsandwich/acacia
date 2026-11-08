@@ -3,16 +3,19 @@ use acacia_core::Asset;
 use acacia_loader::binary_catalog::BinaryCatalog;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{
+    IdIn, IdOut, copy_truncating, query_out_slice, required, slice, utf8,
+};
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
     id_for_key, resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 
 use super::{
-    FFI_ERROR_I32, asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status,
-    copy_utf8, required_str,
+    FFI_ERROR_I32, asset_op, asset_op_mut, asset_sentinel, asset_status, non_blank,
+    required_asset_id,
 };
 
 /// The one request that is not a catalog id.
@@ -89,26 +92,28 @@ fn material_request_matches(_catalog_type: &str) -> bool {
 ///
 /// # Safety
 ///
-/// `key_ptr` must point to `key_len` valid UTF-8 bytes.
-/// `out_asset_id_ptr` must point to 16 writable UUID bytes in RFC 4122 order.
+/// `key_ptr` points to `key_len` readable UTF-8 bytes, or `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resolve_key(
     key_ptr: *const u8,
     key_len: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if key_ptr.is_null() || key_len < 0 || out_asset_id_ptr.is_null() {
-        set_last_error("invalid asset key lookup arguments");
-        return StatusCode::InvalidArgument;
-    }
-    let Some(key) = (unsafe { required_str(key_ptr, key_len, "asset key") }) else {
+    // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
+    let key = match unsafe { utf8(key_ptr, key_len) } {
+        Ok(key) => key,
+        Err(err) => return report("key_ptr", err),
+    };
+    let out_asset_id_ptr = match required(out_asset_id_ptr) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id_ptr", err),
+    };
+    let Some(key) = non_blank(key, "asset key") else {
         return StatusCode::InvalidArgument;
     };
     match asset_op(|world| id_for_key(world, key)) {
         Ok(id) => {
-            unsafe {
-                std::ptr::copy_nonoverlapping(id.uuid().as_bytes().as_ptr(), out_asset_id_ptr, 16);
-            }
+            out_asset_id_ptr.write(*id.uuid().as_bytes());
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
@@ -123,24 +128,28 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
 ///
 /// # Safety
 ///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_name_ref(
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return FFI_ERROR_I32;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return FFI_ERROR_I32;
+        }
+    };
 
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
 
     match asset_op(|world| type_name_for_id(world, id)) {
-        Ok(type_name) => unsafe { copy_utf8(&type_name, out_ptr, out_len) },
+        Ok(type_name) => copy_truncating(out, type_name.as_bytes()).required as i32,
         Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
@@ -152,22 +161,23 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
 ///
 /// # Safety
 ///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-/// `type_name_ptr` must point to valid UTF-8 bytes of length `type_name_len`.
+/// `type_name_ptr` points to `type_name_len` readable UTF-8 bytes, or
+/// `type_name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
     type_name_ptr: *const u8,
     type_name_len: i32,
 ) -> i32 {
-    if type_name_ptr.is_null() || type_name_len < 0 {
-        set_last_error("invalid arguments");
-        return -1;
-    }
-
-    let Some(requested_type) =
-        (unsafe { required_str(type_name_ptr, type_name_len, "requested asset type") })
-    else {
+    // SAFETY: C# passes `type_name_ptr` as `type_name_len` readable UTF-8 bytes.
+    let requested_type = match unsafe { utf8(type_name_ptr, type_name_len) } {
+        Ok(text) => text,
+        Err(err) => {
+            report("type_name_ptr", err);
+            return -1;
+        }
+    };
+    let Some(requested_type) = non_blank(requested_type, "requested asset type") else {
         return -1;
     };
     if !is_known_requested_type(requested_type) {
@@ -175,7 +185,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         return -1;
     }
 
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
 
@@ -198,20 +208,22 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 ///
 /// # Safety
 ///
-/// `type_name_ptr` must point to valid UTF-8 bytes of length `type_name_len`.
+/// `type_name_ptr` points to `type_name_len` readable UTF-8 bytes, or
+/// `type_name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resident_count(
     type_name_ptr: *const u8,
     type_name_len: i32,
 ) -> i32 {
-    if type_name_ptr.is_null() || type_name_len < 0 {
-        set_last_error("invalid arguments");
-        return -1;
-    }
-
-    let Some(requested_type) =
-        (unsafe { required_str(type_name_ptr, type_name_len, "requested asset type") })
-    else {
+    // SAFETY: C# passes `type_name_ptr` as `type_name_len` readable UTF-8 bytes.
+    let requested_type = match unsafe { utf8(type_name_ptr, type_name_len) } {
+        Ok(text) => text,
+        Err(err) => {
+            report("type_name_ptr", err);
+            return -1;
+        }
+    };
+    let Some(requested_type) = non_blank(requested_type, "requested asset type") else {
         return -1;
     };
 
@@ -229,35 +241,35 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
 ///
 /// # Safety
 ///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_path_ref(
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return FFI_ERROR_I32;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return FFI_ERROR_I32;
+        }
+    };
 
     match asset_op(|world| asset_path(world, id)) {
-        Ok(path) => unsafe { copy_utf8(&path, out_ptr, out_len) },
+        Ok(path) => copy_truncating(out, path.as_bytes()).required as i32,
         Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
 
 /// Return the number of catalog dependencies declared for an asset ID.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const u8) -> i32 {
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+pub extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
 
@@ -268,34 +280,27 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
 }
 
 /// Copy one catalog dependency asset ID into a 16-byte UUID buffer.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_dependency_ref(
-    asset_id_ptr: *const u8,
+pub extern "C" fn acacia_asset_dependency_ref(
+    asset_id_ptr: IdIn<'_>,
     index: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id_ptr.is_null() || index < 0 {
+    let out_asset_id_ptr = match required(out_asset_id_ptr) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id_ptr", err),
+    };
+    if index < 0 {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
     }
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return StatusCode::InvalidArgument;
     };
 
     match asset_op(|world| dependency_at(world, id, index as usize)) {
         Ok(dependency) => {
-            unsafe {
-                std::ptr::copy_nonoverlapping(
-                    dependency.uuid().as_bytes().as_ptr(),
-                    out_asset_id_ptr,
-                    16,
-                );
-            }
+            out_asset_id_ptr.write(*dependency.uuid().as_bytes());
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
@@ -303,13 +308,9 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
 }
 
 /// Return the number of catalog assets that depend on an asset ID.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u8) -> i32 {
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+pub extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return FFI_ERROR_I32;
     };
 
@@ -320,34 +321,27 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
 }
 
 /// Copy one dependent asset ID into a 16-byte UUID buffer.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_dependent_ref(
-    asset_id_ptr: *const u8,
+pub extern "C" fn acacia_asset_dependent_ref(
+    asset_id_ptr: IdIn<'_>,
     index: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id_ptr.is_null() || index < 0 {
+    let out_asset_id_ptr = match required(out_asset_id_ptr) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id_ptr", err),
+    };
+    if index < 0 {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
     }
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+    let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return StatusCode::InvalidArgument;
     };
 
     match asset_op(|world| dependent_at(world, id, index as usize)) {
         Ok(dependent) => {
-            unsafe {
-                std::ptr::copy_nonoverlapping(
-                    dependent.uuid().as_bytes().as_ptr(),
-                    out_asset_id_ptr,
-                    16,
-                );
-            }
+            out_asset_id_ptr.write(*dependent.uuid().as_bytes());
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
@@ -358,21 +352,23 @@ pub unsafe extern "C" fn acacia_asset_dependent_ref(
 ///
 /// # Safety
 ///
-/// `data_ptr` must point to valid bytes of length `data_len`.
-/// `data_len` must be non-negative.
+/// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_add_catalog(
     data_ptr: *const u8,
     data_len: i32,
 ) -> StatusCode {
-    if data_ptr.is_null() || data_len <= 0 {
+    // SAFETY: C# passes `data_ptr` as `data_len` readable catalog bytes.
+    let data = match unsafe { slice(data_ptr, data_len) } {
+        Ok(data) => data,
+        Err(err) => return report("data_ptr", err),
+    };
+    if data.is_empty() {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
     }
 
-    let data_slice = unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) };
-
-    let catalog = match BinaryCatalog::from_bytes(data_slice) {
+    let catalog = match BinaryCatalog::from_bytes(data) {
         Ok(c) => c,
         Err(e) => {
             set_last_error(&format!("failed to deserialize catalog: {e}"));
@@ -391,16 +387,18 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
 ///
 /// # Safety
 ///
-/// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
-/// `label_len` must be non-negative.
+/// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_len: i32) -> i32 {
-    if label_ptr.is_null() || label_len < 0 {
-        set_last_error("invalid arguments");
-        return -1;
-    }
-
-    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
+    // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
+    let label = match unsafe { utf8(label_ptr, label_len) } {
+        Ok(label) => label,
+        Err(err) => {
+            report("label_ptr", err);
+            return -1;
+        }
+    };
+    let Some(label) = non_blank(label, "label") else {
         return -1;
     };
 

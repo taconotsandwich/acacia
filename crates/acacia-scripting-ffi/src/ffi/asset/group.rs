@@ -1,13 +1,13 @@
 use acacia_loader::catalog::GroupId;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{IdOut, Out, copy_truncating, query_out_slice, required, utf8};
 use acacia_scripting_core::assets::{
     AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count,
     group_has_failed, group_is_complete, group_loaded_count, group_total_count, load_group,
     load_label, preload_label,
 };
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 
-use super::{asset_op, asset_sentinel, asset_status, required_str};
+use super::{asset_op, asset_sentinel, asset_status, non_blank};
 
 /// Answer a group question that reports its failure as -1.
 fn group_count(count: Result<usize, AssetOpError>) -> i32 {
@@ -30,27 +30,29 @@ fn error_at(handle: u64, index: i32) -> Result<(acacia_core::AssetId, String), A
 ///
 /// # Safety
 ///
-/// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
-/// `label_len` must be non-negative.
-/// `out_handle` must point to a writable `u64`.
+/// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load_label(
     label_ptr: *const u8,
     label_len: i32,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if label_ptr.is_null() || label_len < 0 || out_handle.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
-    }
-
-    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
+    // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
+    let label = match unsafe { utf8(label_ptr, label_len) } {
+        Ok(label) => label,
+        Err(err) => return report("label_ptr", err),
+    };
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
+    let Some(label) = non_blank(label, "label") else {
         return StatusCode::InvalidArgument;
     };
 
     match asset_op(|world| load_label(world, label)) {
         Ok(handle) => {
-            unsafe { *out_handle = handle };
+            out_handle.write(handle);
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
@@ -94,29 +96,23 @@ pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
 }
 
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
-///
-/// # Safety
-///
-/// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_group_error_id(
+pub extern "C" fn acacia_group_error_id(
     handle: u64,
     index: i32,
-    out_asset_id_ptr: *mut u8,
+    out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id_ptr.is_null() {
-        set_last_error("null group error asset id output");
-        return StatusCode::InvalidArgument;
-    }
+    let out_asset_id_ptr = match required(out_asset_id_ptr) {
+        Ok(out) => out,
+        Err(err) => return report("out_asset_id_ptr", err),
+    };
 
     let (id, _) = match error_at(handle, index) {
         Ok(error) => error,
         Err(error) => return asset_status(error.into()),
     };
 
-    unsafe {
-        std::ptr::copy_nonoverlapping(id.uuid().as_bytes().as_ptr(), out_asset_id_ptr, 16);
-    }
+    out_asset_id_ptr.write(*id.uuid().as_bytes());
     StatusCode::Ok
 }
 
@@ -128,7 +124,7 @@ pub unsafe extern "C" fn acacia_group_error_id(
 ///
 /// # Safety
 ///
-/// When non-null, `out_ptr` must point to at least `out_len` writable bytes.
+/// `out_ptr` is null or points to `out_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_group_error_message(
     handle: u64,
@@ -136,26 +132,21 @@ pub unsafe extern "C" fn acacia_group_error_message(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
 
     let (_, message) = match error_at(handle, index) {
         Ok(error) => error,
         Err(error) => return asset_sentinel(error.into(), -1),
     };
 
-    let bytes = message.as_bytes();
-    if out_ptr.is_null() || out_len == 0 {
-        return bytes.len() as i32;
-    }
-
-    let copy_len = bytes.len().min(out_len as usize);
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, copy_len);
-    }
-    bytes.len() as i32
+    copy_truncating(out, message.as_bytes()).required as i32
 }
 
 /// Dispose a group handle, releasing all asset references.
@@ -172,27 +163,29 @@ pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
 ///
 /// # Safety
 ///
-/// `label_ptr` must point to valid UTF-8 bytes of length `label_len`.
-/// `label_len` must be non-negative.
-/// `out_handle` must point to a writable `u64`.
+/// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_preload(
     label_ptr: *const u8,
     label_len: i32,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if label_ptr.is_null() || label_len < 0 || out_handle.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
-    }
-
-    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
+    // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
+    let label = match unsafe { utf8(label_ptr, label_len) } {
+        Ok(label) => label,
+        Err(err) => return report("label_ptr", err),
+    };
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
+    let Some(label) = non_blank(label, "label") else {
         return StatusCode::InvalidArgument;
     };
 
     match asset_op(|world| preload_label(world, label)) {
         Ok(handle) => {
-            unsafe { *out_handle = handle };
+            out_handle.write(handle);
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
@@ -201,23 +194,16 @@ pub unsafe extern "C" fn acacia_asset_preload(
 
 /// Load all assets in a content group by group ID.
 /// Returns a group handle via `out_handle`.
-///
-/// # Safety
-///
-/// `out_handle` must point to a writable `u64`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_asset_load_group(
-    group_id: u32,
-    out_handle: *mut u64,
-) -> StatusCode {
-    if out_handle.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_asset_load_group(group_id: u32, out_handle: Out<'_, u64>) -> StatusCode {
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
 
     match asset_op(|world| load_group(world, GroupId(group_id))) {
         Ok(handle) => {
-            unsafe { *out_handle = handle };
+            out_handle.write(handle);
             StatusCode::Ok
         }
         Err(error) => asset_status(error),
