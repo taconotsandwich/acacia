@@ -80,12 +80,10 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     }
 
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
-    let mut features = vk::PhysicalDeviceFeatures2 {
-        p_next: std::ptr::from_mut(&mut synchronization2).cast(),
-        ..Default::default()
-    };
+    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut synchronization2);
     // SAFETY: the feature-query procedure was checked above, the physical
-    // device belongs to this instance, and the writable pNext chain is stable.
+    // device belongs to this instance, and the borrowed pNext node stays
+    // writable until the query returns.
     unsafe { instance.get_physical_device_features2(physical_device, &mut features) };
     if synchronization2.synchronization2 == 0 {
         return None;
@@ -104,78 +102,55 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         )
     };
     let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count as usize];
-    let mut queues = vec![vk::QueueFamilyProperties2::default(); count as usize];
-    for (queue, video) in queues.iter_mut().zip(&mut video) {
-        queue.p_next = std::ptr::from_mut(video).cast();
-    }
-    let capacity = count;
-    // SAFETY: both output vectors contain `capacity` initialized writable
-    // entries, and each pNext points to its matching stable video entry.
-    unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
-            physical_device,
-            &mut count,
-            queues.as_mut_ptr(),
-        )
+    let families = {
+        let mut queues = video
+            .iter_mut()
+            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
+            .collect::<Vec<_>>();
+        let capacity = count;
+        // SAFETY: the output vector holds `capacity` initialized writable roots,
+        // each borrowing its own initialized video entry as pNext until the
+        // query returns.
+        unsafe {
+            (instance
+                .fp_v1_1()
+                .get_physical_device_queue_family_properties2)(
+                physical_device,
+                &mut count,
+                queues.as_mut_ptr(),
+            )
+        };
+        queues
+            .iter()
+            .take(count.min(capacity) as usize)
+            .map(|queue| queue.queue_family_properties)
+            .collect::<Vec<_>>()
     };
-    let queue_support = queues
-        .iter()
-        .zip(&video)
-        .take(count.min(capacity) as usize)
-        .any(|(queue, video)| {
-            queue.queue_family_properties.queue_count > 0
-                && queue
-                    .queue_family_properties
-                    .queue_flags
-                    .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
-                && video
-                    .video_codec_operations
-                    .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        });
+    let queue_support = families.iter().zip(&video).any(|(queue, video)| {
+        queue.queue_count > 0
+            && queue
+                .queue_flags
+                .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
+            && video
+                .video_codec_operations
+                .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
+    });
     if !queue_support {
         return None;
     }
 
-    let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
-        .std_profile(StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
-        .film_grain_support(false);
-    let profile = vk::VideoProfileInfoKHR::default()
-        .video_codec_operation(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        .chroma_subsampling(vk::VideoChromaSubsamplingFlagsKHR::TYPE_420)
-        .luma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .chroma_bit_depth(vk::VideoComponentBitDepthFlagsKHR::TYPE_8)
-        .push_next(&mut av1_profile);
-    let mut decode = vk::VideoDecodeCapabilitiesKHR::default();
-    let mut av1 = vk::VideoDecodeAV1CapabilitiesKHR {
-        p_next: std::ptr::from_mut(&mut decode).cast(),
-        ..Default::default()
+    let Ok(capabilities) = interop.av1_decode_capabilities() else {
+        return None;
     };
-    let mut capabilities = vk::VideoCapabilitiesKHR {
-        p_next: std::ptr::from_mut(&mut av1).cast(),
-        ..Default::default()
-    };
-    let loader = ash::khr::video_queue::Instance::new(interop.entry(), instance);
-    // SAFETY: the profile and writable capability chains remain alive for this
-    // checked instance call and contain the required AV1/decode structures.
-    let result = unsafe {
-        (loader.fp().get_physical_device_video_capabilities_khr)(
-            physical_device,
-            &profile,
-            &mut capabilities,
-        )
-    };
-    if result != vk::Result::SUCCESS
-        || capabilities.max_dpb_slots < DPB_SLOT_COUNT as u32
+    if capabilities.max_dpb_slots < DPB_SLOT_COUNT as u32
         || capabilities.max_active_reference_pictures < ACTIVE_REFERENCE_PICTURE_COUNT
     {
         return None;
     }
     let dpb_layout = DpbLayout::from_capabilities(capabilities.flags);
 
-    let distinct = decode
-        .flags
+    let distinct = capabilities
+        .decode_flags
         .contains(vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_DISTINCT)
         && physical_profile_has_format(
             &interop,
@@ -185,8 +160,8 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
             &interop,
             vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
         );
-    let coincide = decode
-        .flags
+    let coincide = capabilities
+        .decode_flags
         .contains(vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_COINCIDE)
         && physical_profile_has_format(
             &interop,

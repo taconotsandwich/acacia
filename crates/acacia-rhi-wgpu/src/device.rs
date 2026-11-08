@@ -100,7 +100,7 @@ pub(crate) struct NativeComputePipeline {
 }
 
 pub(crate) struct NativeSurface {
-    pub(crate) owned: crate::surface::OwnedSurface,
+    pub(crate) surface: wgpu::Surface<'static>,
     pub(crate) configuration: Mutex<Option<SurfaceConfiguration>>,
 }
 
