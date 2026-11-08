@@ -226,12 +226,11 @@ fn physical_extensions(
                 "could not enumerate extensions for physical device: {result:?}"
             ))
         })?;
+    // A name without a terminating NUL cannot equal any required extension.
     Ok(properties
         .iter()
-        .map(|property| {
-            // SAFETY: Vulkan extension names are fixed NUL-terminated arrays.
-            unsafe { CStr::from_ptr(property.extension_name.as_ptr()) }.to_owned()
-        })
+        .filter_map(|property| property.extension_name_as_c_str().ok())
+        .map(CStr::to_owned)
         .collect())
 }
 
