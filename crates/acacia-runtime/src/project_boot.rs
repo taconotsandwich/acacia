@@ -23,8 +23,12 @@ use crate::{absorb_unroutable_scripts, install_pending_script_attach_pass, route
 pub(crate) fn load_project(
     app: &mut App,
     data_dir: Option<std::path::PathBuf>,
+    overrides: &crate::EnvOverrides,
 ) -> Option<(std::path::PathBuf, RuntimeConfig)> {
-    load_discovered_project(app, data_dir.or_else(discover_data_dir))
+    load_discovered_project(
+        app,
+        data_dir.or_else(|| discover_data_dir(overrides.data_dir.as_deref())),
+    )
 }
 
 fn load_discovered_project(

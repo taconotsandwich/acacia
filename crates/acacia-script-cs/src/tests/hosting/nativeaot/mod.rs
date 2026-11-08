@@ -4,20 +4,22 @@ unsafe extern "C" fn mock_dispatch_packet(_packet: *mut u8, _len: u32) -> u32 {
     0
 }
 
+/// Behavior change 8: the managed bootstrap reports its failure through the
+/// export, and the host reads it from the slot instead of the environment.
 #[test]
 fn bootstrap_failure_reports_managed_exception_text_once() {
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
+    acacia_scripting_core::bootstrap_error::take();
     assert!(matches!(
         managed_bootstrap_error(-1),
         ScriptingError::LoadFailed(-1)
     ));
 
-    // FIXME: Audit that the environment access only happens in single-threaded code.
+    let message = "  System.TypeInitializationException: registration failed\n   at Register()  ";
+    // SAFETY: `message` is a live UTF-8 buffer of its length.
     unsafe {
-        std::env::set_var(
-            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
-            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        acacia_scripting_core::bootstrap_error::acacia_managed_report_bootstrap_error(
+            message.as_ptr(),
+            message.len() as i32,
         )
     };
     assert!(matches!(
@@ -25,7 +27,10 @@ fn bootstrap_failure_reports_managed_exception_text_once() {
         ScriptingError::ManagedLoadFailed(detail)
             if detail == "System.TypeInitializationException: registration failed\n   at Register()"
     ));
-    assert!(std::env::var_os("ACACIA_MANAGED_BOOTSTRAP_ERROR").is_none());
+    assert!(matches!(
+        managed_bootstrap_error(-1),
+        ScriptingError::LoadFailed(-1)
+    ));
 }
 
 #[test]

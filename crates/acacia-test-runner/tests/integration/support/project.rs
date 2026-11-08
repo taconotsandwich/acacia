@@ -9,7 +9,7 @@ pub fn build_timeout() -> Duration {
 }
 
 pub fn runner() -> TestRunner {
-    TestRunner::new()
+    TestRunner::new(Default::default())
         .with_build_timeout(build_timeout())
         .expect("build timeout must be positive and fit the platform clock")
 }

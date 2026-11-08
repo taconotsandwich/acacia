@@ -23,12 +23,15 @@ struct ProjectBundleDeclarations {
     manifest: ProjectManifest,
 }
 
-/// Bundle a game build into a macOS .app bundle.
+/// Bundle a game build into a macOS .app bundle, signed with
+/// `codesign_identity`; `None` or a blank identity signs with the first
+/// keychain identity, or ad hoc when there is none.
 pub fn bundle_macos(
     output_dir: &Path,
     app_name: &str,
     executable: &Path,
     managed_host_mode: Option<ManagedHostMode>,
+    codesign_identity: Option<&str>,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<(), crate::BuildError> {
@@ -95,6 +98,7 @@ pub fn bundle_macos(
             app_dir,
             &executable_destination,
             entitlements,
+            codesign_identity,
             deadline,
             canceled,
         )?;

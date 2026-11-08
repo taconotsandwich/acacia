@@ -21,13 +21,20 @@ public static partial class EditorPluginBootstrap
     }
 
     [ThreadStatic]
-    private static nint startupHostCallback;
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupHost))]
-    public static void BindStartupHost(nint callback) => startupHostCallback = callback;
+    public static unsafe void BindStartupHost(
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback) =>
+        startupHostCallback = callback;
+
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> StartupHostCallback() =>
+        startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
-    public static void BindStartupReports(nint callback) => EditorReports.Bind(callback);
+    public static unsafe void BindStartupReports(
+        delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
+        EditorReports.Bind(callback);
 
     [ThreadStatic]
     private static byte[]? windowSnapshot;

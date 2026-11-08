@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 
 use acacia_asset::{ImporterRequest, ImporterResponse};
 
-use crate::{CoordinatorFrame, WorkerFrame, WorkerHello};
+use crate::{CoordinatorFrame, SessionToken, WorkerFrame, WorkerHello};
 
 pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
@@ -21,6 +21,20 @@ pub enum FrameError {
     Encode(serde_json::Error),
     #[error("could not decode import protocol frame: {0}")]
     Decode(serde_json::Error),
+}
+
+/// The coordinator's first frame on the worker's stdin: the session token the
+/// worker echoes in its hello. It travels on the pipe only the coordinator
+/// holds, so it is never in the worker's environment or command line.
+pub fn write_session_token(
+    writer: &mut impl Write,
+    token: &SessionToken,
+) -> Result<(), FrameError> {
+    write_json_frame(writer, token)
+}
+
+pub fn read_session_token(reader: &mut impl Read) -> Result<SessionToken, FrameError> {
+    read_json_frame(reader)
 }
 
 pub fn write_worker_hello(writer: &mut impl Write, hello: &WorkerHello) -> Result<(), FrameError> {

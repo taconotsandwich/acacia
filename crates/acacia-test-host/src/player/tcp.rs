@@ -1,16 +1,35 @@
+use acacia_runtime::EnvOverrides;
 use std::{
     io::BufReader,
     net::TcpListener,
+    path::PathBuf,
     time::{Duration, Instant},
 };
 
-pub fn run_packaged_player_tcp(port: u16) -> Result<(), String> {
+/// Serve one Player test session on `port`. `data_dir` is the packed project
+/// data the platform resolved, or `None` to discover it beside the executable
+/// with the user `overrides` the entry point read.
+pub fn run_packaged_player_tcp(
+    port: u16,
+    data_dir: Option<PathBuf>,
+    overrides: EnvOverrides,
+) -> Result<(), String> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
         .map_err(|error| format!("bind Player test transport: {error}"))?;
-    serve_listener(listener, Instant::now() + Duration::from_secs(15))
+    serve_listener(
+        listener,
+        Instant::now() + Duration::from_secs(15),
+        data_dir,
+        overrides,
+    )
 }
 
-fn serve_listener(listener: TcpListener, deadline: Instant) -> Result<(), String> {
+fn serve_listener(
+    listener: TcpListener,
+    deadline: Instant,
+    data_dir: Option<PathBuf>,
+    overrides: EnvOverrides,
+) -> Result<(), String> {
     listener
         .set_nonblocking(true)
         .map_err(|error| error.to_string())?;
@@ -42,7 +61,7 @@ fn serve_listener(listener: TcpListener, deadline: Instant) -> Result<(), String
     crate::worker::serve(
         BufReader::new(reader),
         stream,
-        &mut super::PlayerWorker::remote().map_err(|error| error.to_string())?,
+        &mut super::PlayerWorker::remote(data_dir, overrides).map_err(|error| error.to_string())?,
     )
     .map_err(|error| format!("serve Player test transport: {error}"))
 }

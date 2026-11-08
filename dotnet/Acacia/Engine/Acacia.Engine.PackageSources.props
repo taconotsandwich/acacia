@@ -101,6 +101,7 @@
     <Compile Include="RenderLayerSettings.cs" />
     <Compile Include="CollisionSettings.cs" />
     <Compile Include="ManagedAbi.cs" />
+    <Compile Include="ManagedBootstrapError.cs" />
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
@@ -121,7 +122,6 @@
     <Compile Include="NativeLibraryResolver.cs" />
     <Compile Include="NativeMethods.cs" />
     <Compile Include="NativeMethods.g.cs" />
-    <Compile Include="NativeProcessEnvironment.cs" />
     <Compile Include="Node.Hierarchy.cs" />
     <Compile Include="Node.cs" />
     <Compile Include="NodeAsset.cs" />

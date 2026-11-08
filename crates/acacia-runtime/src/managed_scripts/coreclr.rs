@@ -117,18 +117,7 @@ pub(super) fn load_coreclr_scripts(
 fn managed_bootstrap_detail(
     fallback: acacia_script_cs::hosting::runtime::ScriptingError,
 ) -> String {
-    let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
-        .ok()
-        .map(|detail| detail.trim().to_owned())
-        .filter(|detail| !detail.is_empty());
-    match detail {
-        Some(detail) => {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
-            detail
-        }
-        None => fallback.to_string(),
-    }
+    acacia_script_cs::bootstrap_error::take().unwrap_or_else(|| fallback.to_string())
 }
 
 fn rollback_coreclr_load(world: &mut acacia_ecs::World, error: String) -> String {

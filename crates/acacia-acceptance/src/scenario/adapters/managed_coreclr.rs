@@ -21,6 +21,7 @@ use crate::{
         reviewed_managed::{
             MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
             RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
+            worker_clr_environment,
         },
     },
 };
@@ -145,9 +146,10 @@ impl ManagedCoreclrAdapter {
             dotnet_root.join(ExecutableRole::Dotnet.file_name()),
         )
         .map_err(|error| format!("capture exact dotnet muxer: {error}"))?;
-        let retained_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::AcceptanceTest)
-                .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
+        let retained_worker = resources
+            .executables()
+            .capture(ExecutableRole::AcceptanceTest)
+            .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
         let hosted_worker = retained_worker
             .copy_into(scenario_root)
             .map_err(|error| format!("host exact acceptance-test worker: {error}"))?;
@@ -260,6 +262,7 @@ impl ManagedCoreclrAdapter {
             .env(WORKER_ROOT_ENV, &self.filesystem_root)
             .env(WORKER_RESULT_ENV, &result_path)
             .env(MANAGED_CLOCK_ENV, clock.environment_value())
+            .envs(worker_clr_environment(&self.filesystem_root))
             .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
             .env("DOTNET_NOLOGO", "1")
             .env("MSBUILDDISABLENODEREUSE", "1")

@@ -1,17 +1,80 @@
-use std::env;
+use std::{
+    env,
+    ffi::OsString,
+    path::Path,
+    process::{self, Command},
+};
 
 /// `cargo run` hands a binary its own package environment, `CARGO` and
 /// `OUT_DIR`, and every child cargo would inherit them. Build scripts that
 /// watch those names, such as ring's and acacia-acceptance's, would then
-/// rerun and rebuild their dependents. Call this first in `main`, before any
-/// thread starts.
+/// rerun and rebuild their dependents. Call this first in `main`: when any of
+/// those names is set, the binary runs itself again without them, with the
+/// same arguments, and never returns. The process environment is never
+/// changed in place.
+///
+/// On Unix the binary replaces itself, so the process id stays the same. On
+/// Windows, which has no `exec`, it waits for the second run and exits with
+/// its status.
 pub fn drop_cargo_run_environment() {
-    for (name, _) in env::vars_os() {
-        if name.to_str().is_some_and(is_cargo_package_variable) {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { env::remove_var(name) };
-        }
+    let names = cargo_run_variables(env::vars_os().map(|(name, _)| name));
+    if names.is_empty() {
+        return;
     }
+    let executable = match env::current_exe() {
+        Ok(executable) => executable,
+        Err(error) => fail(format!("could not locate the running binary: {error}")),
+    };
+    let mut command = relaunch(&executable, env::args_os().skip(1), &names);
+    run_in_place(&mut command);
+}
+
+/// The names in `names` that `cargo run` sets for the binary's package.
+fn cargo_run_variables(names: impl Iterator<Item = OsString>) -> Vec<OsString> {
+    names
+        .filter(|name| name.to_str().is_some_and(is_cargo_package_variable))
+        .collect()
+}
+
+/// This binary again, with the same arguments and without `names`.
+fn relaunch(
+    executable: &Path,
+    arguments: impl Iterator<Item = OsString>,
+    names: &[OsString],
+) -> Command {
+    let mut command = Command::new(executable);
+    command.args(arguments);
+    #[cfg(unix)]
+    if let Some(name) = env::args_os().next() {
+        std::os::unix::process::CommandExt::arg0(&mut command, name);
+    }
+    for name in names {
+        command.env_remove(name);
+    }
+    command
+}
+
+#[cfg(unix)]
+fn run_in_place(command: &mut Command) -> ! {
+    let error = std::os::unix::process::CommandExt::exec(command);
+    fail(format!(
+        "could not run the binary again without the cargo run environment: {error}"
+    ))
+}
+
+#[cfg(not(unix))]
+fn run_in_place(command: &mut Command) -> ! {
+    match command.status() {
+        Ok(status) => process::exit(status.code().unwrap_or(1)),
+        Err(error) => fail(format!(
+            "could not run the binary again without the cargo run environment: {error}"
+        )),
+    }
+}
+
+fn fail(message: String) -> ! {
+    eprintln!("just task: {message}");
+    process::exit(1)
 }
 
 /// Without `CARGO`, child builds run `cargo` from PATH, and the rustup proxy

@@ -27,9 +27,13 @@ type ProjectImageBuilder = dyn Fn(&Path, TestBuildRequest, &Arc<AtomicBool>) -> 
     + Sync;
 
 impl TestRunner {
+    /// A runner that builds project images with `overrides`, the user
+    /// overrides the entry point read.
     #[cfg(feature = "build")]
-    pub fn new() -> Self {
-        Self::with_builder(crate::project_image)
+    pub fn new(overrides: crate::EnvOverrides) -> Self {
+        Self::with_builder(move |project, request, canceled| {
+            crate::project_image(project, request, &overrides, canceled)
+        })
     }
 
     pub fn with_builder(
@@ -183,11 +187,4 @@ fn discovery_canceled() -> TestFailure {
 
 fn infrastructure(error: impl std::fmt::Display) -> TestFailure {
     TestFailure::new(FailureKind::Infrastructure, error.to_string())
-}
-
-#[cfg(feature = "build")]
-impl Default for TestRunner {
-    fn default() -> Self {
-        Self::new()
-    }
 }

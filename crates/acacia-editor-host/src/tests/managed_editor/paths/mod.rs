@@ -48,3 +48,42 @@ fn write_editor_app_files(path: &Path) {
     std::fs::write(path.join("Acacia.Editor.runtimeconfig.json"), b"{}")
         .expect("write editor runtime config");
 }
+
+#[test]
+fn a_configured_editor_build_wins_over_discovery() {
+    let temp = tempfile::tempdir().expect("create configured editor fixture");
+    write_editor_app_files(temp.path());
+    std::fs::write(
+        temp.path().join("Acacia.Engine.dll"),
+        managed_engine_test_fixture::editor_managed_engine_fixture(),
+    )
+    .expect("write editor engine fixture");
+
+    assert_eq!(
+        editor_dotnet_dir(Some(temp.path())),
+        Some(temp.path().to_path_buf())
+    );
+}
+
+#[test]
+fn a_configured_directory_without_an_editor_build_is_passed_over() {
+    let temp = tempfile::tempdir().expect("create empty configured directory");
+
+    assert_ne!(
+        editor_dotnet_dir(Some(temp.path())),
+        Some(temp.path().to_path_buf())
+    );
+}
+
+#[test]
+fn env_overrides_read_the_editor_build_through_the_given_lookup() {
+    let overrides = EnvOverrides::read(|name| {
+        (name == EnvOverrides::EDITOR_DOTNET_DIR).then(|| "/editor/dotnet".into())
+    });
+
+    assert_eq!(
+        overrides.editor_dotnet_dir,
+        Some(PathBuf::from("/editor/dotnet"))
+    );
+    assert_eq!(EnvOverrides::read(|_| None), EnvOverrides::default());
+}

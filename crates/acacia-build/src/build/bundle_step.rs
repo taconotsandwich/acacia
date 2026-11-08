@@ -36,6 +36,7 @@ pub(super) fn step_bundle(
                 &product_name,
                 &executable,
                 managed_host_mode,
+                ctx.codesign_identity.as_deref(),
                 ctx.process_deadline,
                 &canceled,
             )?;

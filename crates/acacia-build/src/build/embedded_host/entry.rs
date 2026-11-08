@@ -43,7 +43,8 @@ pub(super) fn test_main(target: TargetPlatform) -> &'static str {
 
 const DESKTOP_TEST_ENTRY: &str = r#"extern crate acacia_test;
 fn main() {
-    if let Err(error) = acacia_test_host::run_packaged_player() {
+    let overrides = acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name));
+    if let Err(error) = acacia_test_host::run_packaged_player(overrides) {
         eprintln!("acacia Player test host failed: {error}");
         std::process::exit(1);
     }
@@ -55,8 +56,9 @@ const ANDROID_TEST_ENTRY: &str = r#"extern crate acacia_test;
 fn android_main(android_app: acacia_runtime::android::AndroidApp) {
     acacia_runtime::init_logging();
     acacia_runtime::android::prepare_temp_dir(&android_app);
-    acacia_runtime::android::prepare_assets(&android_app);
-    let worker = std::thread::spawn(|| acacia_test_host::run_packaged_player_tcp(40123));
+    let overrides = acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name));
+    let data_dir = acacia_runtime::android::prepare_assets(&android_app, &overrides);
+    let worker = std::thread::spawn(move || acacia_test_host::run_packaged_player_tcp(40123, data_dir, overrides));
     while !worker.is_finished() {
         android_app.poll_events(Some(std::time::Duration::from_millis(10)), |_| {});
     }
@@ -78,7 +80,8 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
             Err(std::env::VarError::NotPresent) => 40123,
             Err(error) => return Err(error.to_string()),
         };
-        acacia_test_host::run_packaged_player_tcp(port)
+        let overrides = acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name));
+        acacia_test_host::run_packaged_player_tcp(port, None, overrides)
     });
     match result {
         Ok(Ok(())) => 0,

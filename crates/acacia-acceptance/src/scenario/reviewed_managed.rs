@@ -27,11 +27,14 @@ pub(in crate::scenario) use artifact::{
 pub(in crate::scenario) use artifact::{
     ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
 };
+#[cfg(test)]
+pub(in crate::scenario) use protocol::{
+    EVIDENCE_FILE, PRODUCER_FILES, publish_worker_result, worker_paths,
+};
 pub(in crate::scenario) use protocol::{
     MANAGED_CLOCK_ENV, RESULT_FILE, WORKER_RESULT_ENV, WORKER_ROOT_ENV, read_strict_result,
+    worker_clr_environment,
 };
-#[cfg(test)]
-pub(in crate::scenario) use protocol::{PRODUCER_FILES, publish_worker_result, worker_paths};
 
 const FIXTURE_NAME: &str = "managed_runtime";
 

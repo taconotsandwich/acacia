@@ -1,6 +1,7 @@
 pub mod build;
 pub mod bundle;
 pub mod dlc;
+mod env_overrides;
 pub mod error;
 mod mingw;
 pub mod platform;
@@ -10,6 +11,7 @@ pub use build::{
     cmd_build_with_options,
 };
 pub use dlc::{ValidationError, validate_dlc};
+pub use env_overrides::EnvOverrides;
 pub use error::BuildError;
 pub use platform::{
     BuildProfile, ManagedHostMode, ManagedRuntimeRequest, PlatformError, ResolvedBuildTarget,

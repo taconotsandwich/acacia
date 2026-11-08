@@ -27,6 +27,7 @@ use std::{
 use super::{
     ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport, panic_payload,
 };
+use crate::executable_artifact::ExecutableLocations;
 
 pub use asset_server::AssetServerAdapter;
 pub(in crate::scenario) use cargo_process::CargoProcessAction;
@@ -83,9 +84,15 @@ impl fmt::Debug for AdapterResource {
 /// Registering a close action is not proof that a boundary adapter was
 /// installed. Concrete adapters report their observed controls separately
 /// through [`InstalledAdapterReport`].
-#[derive(Default)]
 pub struct ScenarioAdapterResources {
     resources: Vec<AdapterResource>,
+    executables: ExecutableLocations,
+}
+
+impl Default for ScenarioAdapterResources {
+    fn default() -> Self {
+        Self::with_executables(ExecutableLocations::read(|name| std::env::var_os(name)))
+    }
 }
 
 impl fmt::Debug for ScenarioAdapterResources {
@@ -93,11 +100,23 @@ impl fmt::Debug for ScenarioAdapterResources {
         formatter
             .debug_struct("ScenarioAdapterResources")
             .field("resources", &self.resources)
+            .field("executables", &self.executables)
             .finish()
     }
 }
 
 impl ScenarioAdapterResources {
+    pub(crate) const fn with_executables(executables: ExecutableLocations) -> Self {
+        Self {
+            resources: Vec::new(),
+            executables,
+        }
+    }
+
+    pub(crate) const fn executables(&self) -> &ExecutableLocations {
+        &self.executables
+    }
+
     pub fn register(
         &mut self,
         name: impl Into<String>,

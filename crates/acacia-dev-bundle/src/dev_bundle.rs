@@ -135,13 +135,16 @@ impl BundleStageLock {
     }
 }
 
-pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
+pub fn cmd_build_bundle(
+    args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<(), String> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
         print_build_bundle_help();
         return Ok(());
     }
-    let output = build_bundle_with_options(options, true)?;
+    let output = build_bundle_with_options(options, overrides, true)?;
     println!("bundle: {}", output.bundle_path.display());
     if let Some(package_path) = output.package_path {
         println!("package: {}", package_path.display());
@@ -149,16 +152,22 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-pub fn build_bundle(args: Vec<String>) -> Result<BuildBundleOutput, String> {
+/// Build and stage a bundle; the player builds take `overrides`, the user
+/// overrides the entry point read.
+pub fn build_bundle(
+    args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<BuildBundleOutput, String> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
         return Err("--help is only supported by the public build command".to_string());
     }
-    build_bundle_with_options(options, false)
+    build_bundle_with_options(options, overrides, false)
 }
 
 fn build_bundle_with_options(
     options: BuildBundleOptions,
+    overrides: acacia_build::EnvOverrides,
     report_plan: bool,
 ) -> Result<BuildBundleOutput, String> {
     let root = workspace_root()?;
@@ -242,6 +251,7 @@ fn build_bundle_with_options(
                 },
             )]
             .into(),
+            overrides: overrides.clone(),
             ..Default::default()
         };
         let editor = project::build_application(
@@ -256,7 +266,10 @@ fn build_bundle_with_options(
             "acacia-launcher",
             options.release,
             &import_worker_bin,
-            Default::default(),
+            acacia_build::build::BuildOptions {
+                overrides,
+                ..Default::default()
+            },
         )?;
         acacia_engine_identity::capture::require_unchanged(&root, &engine_identity)?;
         let play_child_bin = cargo_output.tool(Tool::PlayChild);

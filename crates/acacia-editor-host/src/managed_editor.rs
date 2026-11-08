@@ -49,6 +49,7 @@ mod rust_editor;
 mod rust_producer;
 pub use rust_editor::RustEditor;
 
+pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use bootstrap::load_startup_declarations;
 pub use declarations::{
     AssetActionDeclaration, AssetPreviewProviderDeclaration, CommandDeclaration,

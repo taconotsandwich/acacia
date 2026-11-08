@@ -152,10 +152,12 @@ internal static partial class GameplayAssemblyLoader
             throw new InvalidOperationException(
                 "GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged was not found.");
 
+        // A message left by an earlier bootstrap belongs to that failure.
+        ManagedBootstrapError.Take();
         var result = initialize.Invoke(null, null);
         if (result is not int rc || rc != 0)
         {
-            var detail = Environment.GetEnvironmentVariable("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            var detail = ManagedBootstrapError.Take();
             var suffix = string.IsNullOrWhiteSpace(detail) ? "" : Environment.NewLine + detail;
             throw new InvalidOperationException(
                 $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}."

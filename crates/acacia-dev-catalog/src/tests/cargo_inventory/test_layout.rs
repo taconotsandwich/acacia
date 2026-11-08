@@ -22,8 +22,7 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // Native RPC fixtures pin crate-root script names and their linked
     // method registry through CARGO_CRATE_NAME (Player, RpcOnly, Motion).
     ("acacia-net", "native_script_rpc"),
-    // Each starts CoreCLR once per process with its own runtimeconfig;
-    // dotnet_hosting also sets DOTNET_ROOT.
+    // Each starts CoreCLR once per process with its own runtimeconfig.
     ("acacia-script-cs", "dotnet_hosting"),
     ("acacia-script-cs", "script_lifecycle"),
     // Each binary has its own linkme script registry, and data_only names

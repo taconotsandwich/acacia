@@ -201,6 +201,8 @@ pub struct BuildOptions {
     pub startup_node_asset: Option<String>,
     /// Requested AOT state; fixed targets must agree with their runtime.
     pub aot: Option<bool>,
+    /// The user overrides the entry point read from its environment.
+    pub overrides: crate::EnvOverrides,
 }
 
 pub fn cmd_build(
@@ -261,6 +263,7 @@ pub fn build_project(
 
 fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
     ctx.import_worker = options.import_worker.clone();
+    ctx.codesign_identity = options.overrides.codesign_identity.clone();
     let managed_mode = profile_options::apply(&mut ctx, &options)?;
     for (key, features) in &options.native_plugin_features {
         let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {

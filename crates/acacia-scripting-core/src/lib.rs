@@ -24,6 +24,8 @@ pub mod authored_fields;
 
 pub const DOTNET_HOSTFXR_MARKER_FILE: &str = ".acacia-hostfxr-path";
 #[cfg(feature = "managed")]
+pub mod bootstrap_error;
+#[cfg(feature = "managed")]
 pub mod conversions;
 #[cfg(feature = "managed")]
 pub mod data_dispatch;
@@ -65,9 +67,13 @@ pub mod native_script_claims;
 pub mod native_script_fields;
 pub mod node_guard;
 pub mod pending_script_fields;
+#[cfg(feature = "managed")]
+pub mod play_load_error;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
 mod replication_policy;
+#[cfg(feature = "managed")]
+mod report_slot;
 pub mod schedule_sets;
 pub mod script_commands;
 #[cfg(feature = "managed")]

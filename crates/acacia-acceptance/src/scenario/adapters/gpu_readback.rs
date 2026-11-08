@@ -130,9 +130,10 @@ impl GpuReadbackAdapter {
         containment
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
-        let retained_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::AcceptanceTest)
-                .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
+        let retained_worker = resources
+            .executables()
+            .capture(ExecutableRole::AcceptanceTest)
+            .map_err(|error| format!("capture exact acceptance-test worker: {error}"))?;
         let hosted_worker = retained_worker
             .copy_into(scenario_root)
             .map_err(|error| format!("host exact acceptance-test worker: {error}"))?;

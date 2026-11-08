@@ -17,13 +17,14 @@ pub use failure::{
 };
 pub use framing::{
     FrameError, MAX_FRAME_BYTES, decode_importer_request, decode_importer_response,
-    encode_importer_request, encode_importer_response, read_coordinator_frame, read_worker_frame,
-    read_worker_hello, write_coordinator_frame, write_worker_frame, write_worker_hello,
+    encode_importer_request, encode_importer_response, read_coordinator_frame, read_session_token,
+    read_worker_frame, read_worker_hello, write_coordinator_frame, write_session_token,
+    write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
 pub use native::{NativeImporterArtifact, NativeImporterHostRole};
 pub use provenance::WorkerCatalogProvenanceError;
-pub use session::{HelloError, SessionToken, SessionTokenError, WorkerHello};
+pub use session::{HelloError, SessionToken, WorkerHello};
 
 use native::{validate_artifact_roles, validate_sorted_artifacts};
 

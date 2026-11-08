@@ -22,7 +22,7 @@ impl NativeAotRuntime {
         // undefined symbols. They stay `None` -- exactly the state the `dlopen`
         // loader produces when a managed build omits the pair.
         unsafe extern "C" {
-            fn acacia_managed_init() -> i32;
+            fn acacia_managed_init(field_map_ptr: *const u8, field_map_len: i32) -> i32;
             fn acacia_managed_version() -> i32;
             fn managed_script_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32;
             fn managed_data_load(

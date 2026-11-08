@@ -2,8 +2,9 @@
 //! served by the editor's live runtime backend.
 //!
 //! Everything it does lives in the library, so a generated per-project child
-//! image is these same three lines plus the project's script crates.
+//! image is this same `main` plus the project's script crates.
 
 fn main() -> std::process::ExitCode {
-    acacia_play_child::main()
+    // SAFETY: this is the process's `main`, and no thread has started.
+    unsafe { acacia_play_child::main() }
 }

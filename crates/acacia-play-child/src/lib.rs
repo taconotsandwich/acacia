@@ -3,7 +3,7 @@
 //! `PlayModeBackend` trait over a line-framed IPC protocol.
 //!
 //! The crate is a library with a thin binary on top, because a project's child
-//! is generated code: one `fn main() { acacia_play_child::main() }` plus the
+//! is generated code: one `main` that calls `acacia_play_child::main` plus the
 //! project's script crates as dependencies. The scripts then land in the same
 //! image as the registry that renders them, which is what makes the child the
 //! one place a project's manifests are produced - it is the one process where

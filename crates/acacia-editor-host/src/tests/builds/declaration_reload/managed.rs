@@ -12,11 +12,7 @@ fn project(marker: &Path) -> tempfile::TempDir {
     .unwrap();
     let scripts = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
-    let editor = PathBuf::from(
-        std::env::var_os("ACACIA_EDITOR_DOTNET_DIR")
-            .expect("the host declaration gate requires its managed editor fixture"),
-    )
-    .join("Acacia.Editor.dll");
+    let editor = crate::managed_editor::fixture::managed_editor_dir().join("Acacia.Editor.dll");
     let editor = editor
         .to_str()
         .unwrap()

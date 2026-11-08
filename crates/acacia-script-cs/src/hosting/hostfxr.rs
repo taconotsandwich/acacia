@@ -230,46 +230,33 @@ impl Hostfxr {
     }
 }
 
-/// Discover the hostfxr library on the current platform.
+/// Discover the hostfxr library a managed application in `app_dir` hosts
+/// through. `app_dir` is the directory holding the application's
+/// `*.runtimeconfig.json`.
 ///
 /// Resolution order:
 /// 1. A `libhostfxr` bundled in `app_dir` (self-contained publish). A
 ///    self-contained game ships its own CoreCLR — host, runtime, and framework
 ///    assemblies — next to its runtime config, and must host through that
-///    bundled runtime, never a host-installed one. `app_dir` is the directory
-///    holding the game's `*.runtimeconfig.json`.
+///    bundled runtime, never a host-installed one.
 /// 2. The exact Acacia-owned hostfxr path recorded beside a framework-dependent
 ///    runtime config when its managed project was built.
 ///
-/// Tooling probes that have no application directory may pass `None`; only in
-/// that mode, an explicit `DOTNET_ROOT` is consulted. Runtime callers always
-/// pass the runtime-config directory, so they never fall back to process or
-/// machine-wide SDK discovery.
-pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError> {
-    if let Some(dir) = app_dir {
-        let bundled = dir.join(hostfxr_lib_name());
-        if bundled.is_file() {
-            return Ok(bundled);
-        }
-        let marker = dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
-        if marker.is_file() {
-            return read_hostfxr_marker(&marker);
-        }
-        return Err(HostfxrError::NotFound(
-            "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
-                .to_owned(),
-        ));
+/// It never falls back to process or machine-wide SDK discovery. A tooling
+/// probe that has a .NET installation but no application resolves through
+/// [`discover_hostfxr_in`] with that installation's root.
+pub fn discover_hostfxr(app_dir: &Path) -> Result<PathBuf, HostfxrError> {
+    let bundled = app_dir.join(hostfxr_lib_name());
+    if bundled.is_file() {
+        return Ok(bundled);
     }
-
-    if let Some(root) = std::env::var_os("DOTNET_ROOT") {
-        let dotnet_root = PathBuf::from(root);
-        if let Ok(hostfxr) = discover_hostfxr_in(&dotnet_root) {
-            return Ok(hostfxr);
-        }
+    let marker = app_dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
+    if marker.is_file() {
+        return read_hostfxr_marker(&marker);
     }
-
     Err(HostfxrError::NotFound(
-        "no hostfxr was found under the explicit DOTNET_ROOT tooling capability".to_owned(),
+        "no bundled hostfxr or Acacia hostfxr marker was found beside the runtime config"
+            .to_owned(),
     ))
 }
 

@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using Acacia.Engine.Serialization;
 using Xunit;
 
@@ -85,6 +87,70 @@ public sealed class ScriptRuntimeFieldMapTests
         Assert.Null(Environment.GetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH"));
     }
 
+    [Fact]
+    public void HostFieldMapPathFromNativeInitPrecedesAmbientProbes()
+    {
+        var path = TemporaryFieldMapPath();
+
+        ScriptRuntime.ClearFieldMapCandidatePaths();
+        SetHostFieldMapPath(path);
+        try
+        {
+            Assert.Equal(path, GetFieldMapCandidatePaths()[0]);
+        }
+        finally
+        {
+            ScriptRuntime.SetHostFieldMapPath(0, 0);
+        }
+
+        Assert.DoesNotContain(path, GetFieldMapCandidatePaths());
+    }
+
+    [Fact]
+    public void UserFieldMapEnvironmentVariablePrecedesHostFieldMapPath()
+    {
+        var userPath = TemporaryFieldMapPath();
+        var hostPath = TemporaryFieldMapPath();
+
+        ScriptRuntime.ClearFieldMapCandidatePaths();
+        Environment.SetEnvironmentVariable("ACACIA_MANAGED_FIELD_MAP_PATH", userPath);
+        SetHostFieldMapPath(hostPath);
+        try
+        {
+            var candidates = GetFieldMapCandidatePaths();
+            Assert.Equal(userPath, candidates[0]);
+            Assert.Equal(hostPath, candidates[1]);
+        }
+        finally
+        {
+            ScriptRuntime.SetHostFieldMapPath(0, 0);
+            ScriptRuntime.ClearFieldMapCandidatePaths();
+        }
+    }
+
+    [Fact]
+    public void EmptyHostFieldMapPathRecordsNone()
+    {
+        var path = TemporaryFieldMapPath();
+        ScriptRuntime.ClearFieldMapCandidatePaths();
+        SetHostFieldMapPath(path);
+
+        var pointer = Marshal.StringToCoTaskMemUTF8(path);
+        try
+        {
+            ScriptRuntime.SetHostFieldMapPath(pointer, 0);
+            Assert.DoesNotContain(path, GetFieldMapCandidatePaths());
+            SetHostFieldMapPath(path);
+            ScriptRuntime.SetHostFieldMapPath(0, Encoding.UTF8.GetByteCount(path));
+            Assert.DoesNotContain(path, GetFieldMapCandidatePaths());
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(pointer);
+            ScriptRuntime.SetHostFieldMapPath(0, 0);
+        }
+    }
+
 #if ACACIA_EDITOR
     [Fact]
     public void GameplayAssemblyLoaderPinsAcaciaEngineReferencesToHostAssembly()
@@ -113,6 +179,25 @@ public sealed class ScriptRuntimeFieldMapTests
                 typeof(ScriptRuntime).Assembly.GetName()));
     }
 #endif
+
+    private static string TemporaryFieldMapPath() => Path.Combine(
+        Path.GetTempPath(),
+        "acacia-field-map-test",
+        Guid.NewGuid().ToString("N"),
+        "field_map.bin");
+
+    private static void SetHostFieldMapPath(string path)
+    {
+        var pointer = Marshal.StringToCoTaskMemUTF8(path);
+        try
+        {
+            ScriptRuntime.SetHostFieldMapPath(pointer, Encoding.UTF8.GetByteCount(path));
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(pointer);
+        }
+    }
 
     private static string[] GetFieldMapCandidatePaths()
     {

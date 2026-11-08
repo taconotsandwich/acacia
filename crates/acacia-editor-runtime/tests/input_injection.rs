@@ -154,12 +154,12 @@ fn drive_pointer(backend: &mut RuntimePlayBackend, x: f32, y: f32, buttons: &[&s
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn injected_keys_reach_a_script_via_the_keyboard_api() {
-    let Some(engine) = engine_dir() else {
+    // The build finds the engine where engine_dir does: ACACIA_ENGINE_DIR first,
+    // then the workspace's Debug output.
+    if engine_dir().is_none() {
         skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
-    };
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::set_var("ACACIA_ENGINE_DIR", &engine) };
+    }
 
     let project = std::env::temp_dir().join(format!("acacia-input-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);

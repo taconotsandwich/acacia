@@ -6,7 +6,6 @@ use std::{
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
 use crate::{
     CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, GherkinScenarioId,
     ProcessContainmentGuarantee, ScenarioExecutionId, contract::runner_capability,
@@ -84,7 +83,6 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_owns_one_independent_long_lived_editor_process() {
-    let _environment_lock = lock_test_environment();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let identity = identify_fixture_directory_source(
         "editor_authoring",

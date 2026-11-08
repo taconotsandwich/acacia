@@ -190,32 +190,6 @@ fn insert_script_field_metadata(world: &mut World, field_map: FieldMapResource) 
     world.insert_resource(reference_fields);
 }
 
-struct ScopedEnvironmentVariable {
-    name: &'static str,
-    previous: Option<std::ffi::OsString>,
-}
-
-impl ScopedEnvironmentVariable {
-    fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, value) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for ScopedEnvironmentVariable {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(self.name) };
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ScriptStorageSnapshot {
     blob: Vec<u8>,

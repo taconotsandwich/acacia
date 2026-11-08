@@ -116,9 +116,9 @@ fn the_play_child_runs_the_game_on_its_own_loop() {
 #[test]
 fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
     let project = scratch_project("protected-saves");
-    let key_env = format!("ACACIA_TEST_PLAY_CHILD_SAVE_KEY_{}", std::process::id());
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::set_var(&key_env, "play-child-secret") };
+    // Cargo sets CARGO_PKG_NAME for every test process, and the child inherits
+    // it, so the editor and the child see the same key unchanged.
+    let key_env = "CARGO_PKG_NAME";
     std::fs::write(
         project.join("acacia.toml"),
         "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
@@ -135,8 +135,6 @@ fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
     let mut backend = spawn_child();
 
     let entered = backend.enter(&backend_contract::minimal_world(), &project);
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var(&key_env) };
     entered.expect("the child must open save data protected as the player's");
 
     let status = backend

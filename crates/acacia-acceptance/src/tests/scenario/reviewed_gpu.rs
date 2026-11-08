@@ -8,60 +8,19 @@ use std::{
 };
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::{ExecutableLocations, ExecutableRole};
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, AutomationMode, CapabilityPreflightOutcome,
-    CapabilityProbeLease, ExecutionTarget, FeatureCorpusSnapshot, ProcessContainmentGuarantee,
-    ReviewedFeatureCorpus, ReviewedGpuAssertion, ScenarioExecutionId,
-    collect_host_capability_probes, contract::runner_capability,
-    preflight_runner_capability_environment,
+    CapabilityProbeLease, ExecutionTarget, FeatureCorpusSnapshot, GPU_CAPABILITY_ENV,
+    ProcessContainmentGuarantee, ReviewedFeatureCorpus, ReviewedGpuAssertion, ScenarioExecutionId,
+    collect_host_capability_probes,
+    contract::{preflight_runner_capability_values, runner_capability},
 };
-
-struct EnvironmentGuard {
-    previous: Vec<(&'static str, Option<OsString>)>,
-}
-
-impl EnvironmentGuard {
-    fn install(worker: &Path) -> Self {
-        let worker_variable =
-            crate::executable_artifact::ExecutableRole::AcceptanceTest.environment_variable();
-        let variables = [
-            (worker_variable, worker.as_os_str().to_owned()),
-            (crate::GPU_CAPABILITY_ENV, OsString::from("1")),
-        ];
-        let previous = variables
-            .iter()
-            .map(|(name, value)| {
-                let prior = std::env::var_os(name);
-                // FIXME: Audit that the environment access only happens in single-threaded code.
-                unsafe { std::env::set_var(name, value) };
-                (*name, prior)
-            })
-            .collect();
-        Self { previous }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        for (name, previous) in self.previous.iter().rev() {
-            if let Some(previous) = previous {
-                // FIXME: Audit that the environment access only happens in single-threaded code.
-                unsafe { std::env::set_var(name, previous) };
-            } else {
-                // FIXME: Audit that the environment access only happens in single-threaded code.
-                unsafe { std::env::remove_var(name) };
-            }
-        }
-    }
-}
 
 #[test]
 fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
-    let _environment_lock = lock_test_environment();
     let worker_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_root.path());
-    let _environment = EnvironmentGuard::install(&worker);
     let Some(gpu) = available_gpu_lease() else {
         return;
     };
@@ -71,6 +30,7 @@ fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
         &reviewed,
         "gpu-quadrant-readback-001",
         &gpu,
+        &worker,
         &[
             ReviewedGpuAssertion::ReadbackLayout,
             ReviewedGpuAssertion::ActivePixels,
@@ -105,6 +65,7 @@ fn reviewed_gpu_scenarios_record_the_exact_catalog_evidence() {
         &reviewed,
         "gpu-resize-integrity-001",
         &gpu,
+        &worker,
         &[
             ReviewedGpuAssertion::ReplacementIdentity,
             ReviewedGpuAssertion::ReplacementPixels,
@@ -149,9 +110,10 @@ fn execute(
     reviewed: &ReviewedFeatureCorpus,
     scenario_id: &str,
     gpu: &CapabilityProbeLease,
+    worker: &Path,
     assertions: &[ReviewedGpuAssertion],
 ) -> BTreeMap<String, ObservationValue> {
-    let (mut world, drafts) = reviewed_gpu_world(reviewed, scenario_id, gpu);
+    let (mut world, drafts) = reviewed_gpu_world(reviewed, scenario_id, gpu, worker);
     world.prepare_reviewed_gpu_given().unwrap();
     world.execute_reviewed_gpu_when().unwrap();
     for assertion in assertions {
@@ -178,6 +140,7 @@ fn reviewed_gpu_world(
     reviewed: &ReviewedFeatureCorpus,
     scenario_id: &str,
     gpu: &CapabilityProbeLease,
+    worker: &Path,
 ) -> (AcceptanceWorld, Rc<RefCell<Vec<ScenarioCompletionDraft>>>) {
     let metadata = reviewed
         .metadata()
@@ -196,6 +159,9 @@ fn reviewed_gpu_world(
     });
     let plan = ScenarioPlan::new(execution_id, metadata, authority, None, decision, sink).unwrap();
     let mut world = AcceptanceWorld::default();
+    world.scope.cleanup_resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
+    );
     world.scope.install(plan).unwrap();
     (world, drafts)
 }
@@ -230,7 +196,9 @@ fn available_gpu_lease() -> Option<CapabilityProbeLease> {
         ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Gpu),
     )
     .unwrap();
-    let preflight = preflight_runner_capability_environment(&[requirement], &probes);
+    let preflight = preflight_runner_capability_values(&[requirement], &probes, |name| {
+        (name == GPU_CAPABILITY_ENV).then(|| OsString::from("1"))
+    });
     let [outcome] = preflight.outcomes() else {
         panic!("GPU preflight must contain one outcome");
     };
@@ -259,8 +227,7 @@ fn reviewed_corpus() -> ReviewedFeatureCorpus {
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
     let source = std::env::current_exe().unwrap().canonicalize().unwrap();
-    let destination =
-        parent.join(crate::executable_artifact::ExecutableRole::AcceptanceTest.file_name());
+    let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
 }

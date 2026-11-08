@@ -17,37 +17,6 @@ impl SessionToken {
         &self.0
     }
 
-    pub fn to_hex(&self) -> String {
-        const HEX: &[u8; 16] = b"0123456789abcdef";
-
-        let mut encoded = String::with_capacity(64);
-        for byte in self.0 {
-            encoded.push(char::from(HEX[usize::from(byte >> 4)]));
-            encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
-        }
-        encoded
-    }
-
-    pub fn from_hex(encoded: &str) -> Result<Self, SessionTokenError> {
-        let encoded = encoded.as_bytes();
-        if encoded.len() != 64 {
-            return Err(SessionTokenError::Length {
-                actual: encoded.len(),
-            });
-        }
-
-        let mut bytes = [0_u8; 32];
-        for (index, &[high, low]) in encoded.as_chunks::<2>().0.iter().enumerate() {
-            let high = decode_lower_hex(high)
-                .ok_or(SessionTokenError::NonCanonicalHex { index: index * 2 })?;
-            let low = decode_lower_hex(low).ok_or(SessionTokenError::NonCanonicalHex {
-                index: index * 2 + 1,
-            })?;
-            bytes[index] = (high << 4) | low;
-        }
-        Ok(Self(bytes))
-    }
-
     fn matches(&self, other: &Self) -> bool {
         self.0
             .iter()
@@ -57,14 +26,6 @@ impl SessionToken {
             })
             == 0
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum SessionTokenError {
-    #[error("worker session token must contain exactly 64 lowercase hex characters, got {actual}")]
-    Length { actual: usize },
-    #[error("worker session token contains non-lowercase-hex data at byte {index}")]
-    NonCanonicalHex { index: usize },
 }
 
 impl fmt::Debug for SessionToken {
@@ -121,12 +82,4 @@ pub enum HelloError {
     ProcessId { expected: u32, actual: u32 },
     #[error("worker hello has the wrong session token")]
     SessionToken,
-}
-
-fn decode_lower_hex(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        _ => None,
-    }
 }
