@@ -3,7 +3,7 @@
 # drivers, the three that acacia-build sets for an Android runtime build. The
 # NDK names its drivers with the API level, so without these cc-rs looks for
 # GNU-style names the NDK does not ship. The NDK is the `android-ndk` pin in
-# .config/dev-tools.toml beneath $ANDROID_HOME, where the Fedora image installs
+# .config/dev-tools.toml inside the Android SDK, found as acacia-build finds
 # it; without that install the command cannot run here, and this exits 77.
 set -euo pipefail
 
@@ -26,10 +26,42 @@ Darwin) host=darwin-x86_64 ;;
     exit 77
     ;;
 esac
-bin=${ANDROID_HOME:-}/ndk/$pin/toolchains/llvm/prebuilt/$host/bin
+# The Android SDK: $ANDROID_HOME, then $ANDROID_SDK_ROOT, then the directory
+# Android Studio installs to, then the SDK whose platform-tools holds the adb
+# on PATH. The same order as acacia-build's resolve_android_sdk.
+sdk_root() {
+    local candidate adb
+    for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+        if [ -n "$candidate" ] && [ -e "$candidate" ]; then
+            echo "$candidate"
+            return
+        fi
+    done
+    case $(uname -s) in
+    Darwin) candidate=$HOME/Library/Android/sdk ;;
+    *) candidate=$HOME/Android/Sdk ;;
+    esac
+    if [ -e "$candidate" ]; then
+        echo "$candidate"
+        return
+    fi
+    adb=$(command -v adb) || return 0
+    adb=$(readlink -f "$adb")
+    candidate=$(dirname "$(dirname "$adb")")
+    if [ "$(basename "$(dirname "$adb")")" = platform-tools ] && [ -d "$candidate/licenses" ]; then
+        echo "$candidate"
+    fi
+}
+
+sdk=$(sdk_root)
+if [ -z "$sdk" ]; then
+    echo "android-ndk: no Android SDK: set ANDROID_HOME, or put the SDK's adb on PATH" >&2
+    exit 77
+fi
+bin=$sdk/ndk/$pin/toolchains/llvm/prebuilt/$host/bin
 for tool in aarch64-linux-android26-clang aarch64-linux-android26-clang++ llvm-ar; do
-    if [ -z "${ANDROID_HOME:-}" ] || [ ! -x "$bin/$tool" ]; then
-        echo "android-ndk: NDK $pin is not installed under \$ANDROID_HOME (${ANDROID_HOME:-unset})" >&2
+    if [ ! -x "$bin/$tool" ]; then
+        echo "android-ndk: NDK $pin is not installed in the Android SDK at $sdk" >&2
         exit 77
     fi
 done
