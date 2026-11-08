@@ -16,7 +16,8 @@ internal static unsafe class EditorReports
 
     private static nint sink;
 
-    internal static void Bind(nint callback) => Volatile.Write(ref sink, callback);
+    internal static void Bind(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
+        Volatile.Write(ref sink, (nint)callback);
 
     public static void Warn(string message) => Report(WarningLevel, message);
 

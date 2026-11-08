@@ -17,11 +17,12 @@ public sealed class EditorPluginLiveHostTests
     [Fact]
     public unsafe void A_registered_command_uses_the_live_transport_once_and_unbinds_cleanly()
     {
-        delegate* unmanaged<nint, void> bind = &EditorPluginBootstrap.BindStartupHost;
-        delegate* unmanaged[Cdecl]<nint, int, nint, int, int> dispatch = &Dispatch;
+        delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
+            &EditorPluginBootstrap.BindStartupHost;
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
         requests = new List<string>();
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
-        bind((nint)dispatch);
+        bind(dispatch);
         try
         {
             session.Invoke(() =>
@@ -31,25 +32,24 @@ public sealed class EditorPluginLiveHostTests
                 EditorCommands.Execute("test.live");
             });
             Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
-            bind(0);
+            bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
             Assert.Single(requests);
         }
         finally
         {
-            bind(0);
+            bind(null);
             requests = null;
             response = null;
         }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
-    private static int Dispatch(nint input, int length, nint output, int capacity)
+    private static unsafe int Dispatch(byte* input, int length, byte* output, int capacity)
     {
-        if (input != 0)
+        if (input != null)
         {
-            byte[] bytes = new byte[length];
-            Marshal.Copy(input, bytes, 0, length);
+            byte[] bytes = new ReadOnlySpan<byte>(input, length).ToArray();
             using var request = JsonDocument.Parse(bytes);
             requests!.Add(request.RootElement.GetProperty("api").GetString()!);
             response = Encoding.UTF8.GetBytes("""
@@ -57,7 +57,7 @@ public sealed class EditorPluginLiveHostTests
                 """);
         }
         if (response is null) return -1;
-        if (capacity >= response.Length) Marshal.Copy(response, 0, output, response.Length);
+        if (capacity >= response.Length) response.CopyTo(new Span<byte>(output, capacity));
         return response.Length;
     }
 

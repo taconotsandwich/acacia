@@ -39,12 +39,12 @@ public static partial class EditorPluginBootstrap
         private Assembly[] assemblies = Array.Empty<Assembly>();
         private bool started;
 
-        private EditorPluginStartupSession(EditorPluginPaths paths)
+        private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
             stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
             projectIdentity = paths.State?.ProjectIdentity ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
-            host = new NativeEditorHost(new CallbackEditorHostTransport(() => startupHostCallback));
+            host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
             bridge = new EditorHostBridge(host);
             loadContext = new EditorPluginLoadContext(paths.All);
         }

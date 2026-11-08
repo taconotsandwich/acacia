@@ -71,23 +71,30 @@ impl Drop for DetachedHostScope {
     }
 }
 
+/// The host dispatch callback the managed editor host calls.
+type HostDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+/// The report callback the managed editor reports call.
+type HostReportFn = unsafe extern "C" fn(i32, *const u8, i32);
+
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
     assembly: &Path,
 ) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
     let bootstrap = super::bootstrap::BOOTSTRAP_TYPE;
-    // SAFETY: `EditorPluginBootstrap.BindStartupHost` takes the address of
-    // the host dispatch callback as a native integer.
-    let bind: unsafe extern "C" fn(usize) =
+    // SAFETY: `EditorPluginBootstrap.BindStartupHost` takes the host dispatch
+    // callback as a `delegate* unmanaged[Cdecl]` of exactly this signature.
+    let bind: unsafe extern "C" fn(HostDispatchFn) =
         unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupHost") }?;
-    // SAFETY: `dispatch` has the C ABI signature the managed host calls.
-    unsafe { bind(dispatch as *const () as usize) };
-    // SAFETY: `EditorPluginBootstrap.BindStartupReports` takes the address of
-    // the report callback as a native integer.
-    let bind_reports: unsafe extern "C" fn(usize) =
+    // SAFETY: `dispatch` is the callback the managed host calls, with the
+    // signature the binding declares.
+    unsafe { bind(dispatch) };
+    // SAFETY: `EditorPluginBootstrap.BindStartupReports` takes the report
+    // callback as a `delegate* unmanaged[Cdecl]` of exactly this signature.
+    let bind_reports: unsafe extern "C" fn(HostReportFn) =
         unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupReports") }?;
-    // SAFETY: `report` has the C ABI signature the managed reports call.
-    unsafe { bind_reports(report as *const () as usize) };
+    // SAFETY: `report` is the callback the managed reports call, with the
+    // signature the binding declares.
+    unsafe { bind_reports(report) };
     Ok(())
 }
 
