@@ -104,32 +104,6 @@ fn emit_engine_metadata() -> EngineMetadata {
     }
 }
 
-struct ScopedEnvironmentVariable {
-    name: &'static str,
-    previous: Option<std::ffi::OsString>,
-}
-
-impl ScopedEnvironmentVariable {
-    fn set(name: &'static str, value: &std::ffi::OsStr) -> Self {
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, value) };
-        Self { name, previous }
-    }
-}
-
-impl Drop for ScopedEnvironmentVariable {
-    fn drop(&mut self) {
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(self.name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(self.name) };
-        }
-    }
-}
-
 #[test]
 #[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
             acacia-script-cs NativeAOT breadth step"]
@@ -205,17 +179,13 @@ fn retain_native_registration_exports() {
 fn nativeaot_load_and_init() {
     retain_native_registration_exports();
     let metadata = emit_engine_metadata();
-    let _field_map_path = ScopedEnvironmentVariable::set(
-        "ACACIA_MANAGED_FIELD_MAP_PATH",
-        metadata.field_map.as_os_str(),
-    );
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
     let mut world = World::new();
     let world_guard =
         enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
     let (dispatcher, data_dispatcher) = runtime
-        .initialize(ManagedHostKind::Player)
+        .initialize(ManagedHostKind::Player, Some(&metadata.field_map))
         .expect("managed init should succeed");
     drop(world_guard);
     assert!(

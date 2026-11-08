@@ -10,19 +10,9 @@ pub(super) fn load_native_scripts(
     app: &mut App,
     scripts_dir: &std::path::Path,
 ) -> Result<bool, String> {
-    // `acacia_managed_init` loads the paired ECS field map, but the managed
-    // probe list cannot see every staged layout: NativeAOT has no
-    // `Assembly.Location`, and the macOS .app bundle stages scripts in
-    // `Contents/Resources/scripts`, away from `AppContext.BaseDirectory`
-    // (`Contents/MacOS`). The host knows the staged directory exactly, so
-    // export the authoritative path before initialization -- the same
-    // mechanism editor play uses, and the same host-exports-path pattern as
-    // Android's `ACACIA_DATA_DIR`. An existing value stays authoritative.
-    let field_map = scripts_dir.join("field_map.bin");
-    if field_map.exists() && std::env::var_os("ACACIA_MANAGED_FIELD_MAP_PATH").is_none() {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("ACACIA_MANAGED_FIELD_MAP_PATH", &field_map) };
-    }
+    // `acacia_managed_init` loads the paired ECS field map from the path the
+    // host staged it at; a user's `ACACIA_MANAGED_FIELD_MAP_PATH` still wins.
+    let field_map = Some(scripts_dir.join("field_map.bin")).filter(|path| path.exists());
     let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return Ok(false);
     };
@@ -73,7 +63,10 @@ pub(super) fn load_native_scripts(
         .world
         .resource::<ManagedNativeRuntimeResource>()
         .runtime
-        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player);
+        .initialize(
+            acacia_script_cs::hosting::abi::ManagedHostKind::Player,
+            field_map.as_deref(),
+        );
     drop(_world_guard);
     let (dispatcher, data_dispatcher) = match initialization {
         Ok(dispatchers) => dispatchers,

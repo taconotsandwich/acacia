@@ -302,8 +302,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#if !ACACIA_BROWSER");
             // Native AOT FFI exports use named EntryPoints.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_init\")]");
-            sb.AppendLine("        public static int NativeInit()");
+            sb.AppendLine("        public static int NativeInit(nint fieldMapPath, int fieldMapPathLength)");
             sb.AppendLine("        {");
+            sb.AppendLine("            ScriptRuntime.SetHostFieldMapPath(fieldMapPath, fieldMapPathLength);");
             sb.AppendLine("            return InitializeForAcaciaHostManaged();");
             sb.AppendLine("        }");
             sb.AppendLine();

@@ -194,7 +194,7 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
         "native library {lib_name} is {lib_size} B, too small to be the ILC-compiled payload"
     );
     // (4) Runtime metadata staged next to the library so the loader can bind the
-    // ECS field map (field_map.bin is exported as ACACIA_MANAGED_FIELD_MAP_PATH).
+    // ECS field map (the host passes field_map.bin's path to the managed init).
     for required in managed_metadata::RUNTIME_METADATA_ARTIFACTS {
         assert!(
             entries.iter().any(|(name, _)| name == required),

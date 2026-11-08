@@ -50,8 +50,6 @@ fn nativeaot_parity_scenario() {
         "Weaver must emit the paired behavior manifest"
     );
     let _serial = serial();
-    let _field_map_path =
-        ScopedEnvironmentVariable::set("ACACIA_MANAGED_FIELD_MAP_PATH", field_map_path.as_os_str());
 
     let engine_project = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -70,7 +68,10 @@ fn nativeaot_parity_scenario() {
     let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("NativeAOT initialization world context");
     let (dispatcher, data_dispatcher) = nativeaot_runtime
-        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
+        .initialize(
+            acacia_script_cs::hosting::abi::ManagedHostKind::Player,
+            Some(&field_map_path),
+        )
         .expect("NativeAOT initialize must succeed");
     drop(world_guard);
 

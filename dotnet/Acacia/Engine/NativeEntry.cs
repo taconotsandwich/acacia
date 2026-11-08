@@ -12,10 +12,14 @@ public static class NativeEntry
 {
     /// <summary>
     /// Initialize the managed side. Returns 0 on success, non-zero on failure.
+    /// <paramref name="fieldMapPath"/> holds the UTF-8 path of the field map the
+    /// host staged, <paramref name="fieldMapPathLength"/> bytes long; a length of
+    /// zero means the host staged none.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "acacia_managed_init")]
-    public static int Init()
+    public static int Init(nint fieldMapPath, int fieldMapPathLength)
     {
+        ScriptRuntime.SetHostFieldMapPath(fieldMapPath, fieldMapPathLength);
         try
         {
             ScriptRuntime.BeginScriptRegistration();
