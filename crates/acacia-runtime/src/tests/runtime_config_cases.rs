@@ -25,19 +25,17 @@ fn persistence_protection_requires_configured_secret() {
 #[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_accepts_env_secret() {
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret") };
+    // Cargo sets CARGO_PKG_NAME for every test process, so its value is the
+    // secret and the test leaves the environment alone.
     let config = RuntimeConfig {
         persistence_encryption: "aes-256-gcm".to_string(),
         persistence_integrity: "hmac-sha256".to_string(),
-        persistence_secret_key_env: Some("ACACIA_TEST_PRESENT_SAVE_KEY".to_string()),
+        persistence_secret_key_env: Some("CARGO_PKG_NAME".to_string()),
         ..RuntimeConfig::default()
     };
 
     let protection = persistence_protection_from_config(&config).unwrap();
     assert!(protection.is_some());
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY") };
 }
 
 #[cfg(feature = "acacia-persistence")]
