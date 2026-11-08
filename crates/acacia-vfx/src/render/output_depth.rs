@@ -35,10 +35,6 @@ impl OutputDepthShader {
 }
 
 impl Resource for VfxOutputDepthGpu {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for VfxOutputDepthGpu {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for VfxOutputDepthGpu {}
 
 impl VfxOutputDepthGpu {
     fn new(

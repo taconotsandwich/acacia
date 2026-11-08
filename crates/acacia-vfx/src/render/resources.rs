@@ -208,11 +208,6 @@ pub struct VfxRenderResources {
     sample_count: u32,
 }
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for VfxRenderResources {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for VfxRenderResources {}
-
 impl Resource for VfxRenderResources {}
 
 impl VfxRenderResources {

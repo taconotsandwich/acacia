@@ -101,12 +101,6 @@ pub struct SpriteRenderResources {
 
 impl Resource for SpriteRenderResources {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for SpriteRenderResources {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for SpriteRenderResources {}
-
 impl SpriteRenderResources {
     /// Build resources for one output color format and register the neutral
     /// normal-map texture in the supplied texture store.

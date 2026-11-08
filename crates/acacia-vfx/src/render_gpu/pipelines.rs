@@ -168,11 +168,6 @@ pub(crate) struct VfxGpuPipelines {
 
 impl Resource for VfxGpuPipelines {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for VfxGpuPipelines {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for VfxGpuPipelines {}
-
 impl VfxGpuPipelines {
     /// Build every pipeline from the baked shader packages.
     pub(crate) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {

@@ -47,12 +47,6 @@ struct SpriteMotionState {
     gpu: Option<MotionGpu>,
 }
 
-// SAFETY: Like SpriteViewBuffer, this WebGPU state stays on the browser render
-// thread. The supported wasm runtime runs ECS/render work on that thread;
-// this impl only meets ViewState's storage bound. Revisit before worker rendering.
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for SpriteMotionState {}
-
 impl SpriteMotionState {
     fn prepare(
         &mut self,
