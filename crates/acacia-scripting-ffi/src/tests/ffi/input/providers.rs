@@ -20,6 +20,8 @@ fn binding_panel_calls_the_typed_provider_callback() {
         assert_ne!(context, 0);
         let name = b"Pad";
         let mut device = MaybeUninit::uninit();
+        // SAFETY: `name` borrows the static 3-byte literal `Pad` and its exact length is passed as
+        // `name_len`; `device` is a local slot borrowed exclusively for the out parameter.
         let status = unsafe {
             acacia_input_provider_add_device(
                 context,

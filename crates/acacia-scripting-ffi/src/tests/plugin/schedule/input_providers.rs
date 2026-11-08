@@ -28,6 +28,10 @@ impl InputProvider for Provider {
 }
 
 unsafe extern "C" fn dispatch(ptr: *mut u8, len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, which the native
+    // control and phase crossings call with the non-null pointer and exact length of their own
+    // packet Vec, mutably borrowed for the call, so `ptr` addresses `len` initialized, writable
+    // bytes exclusive to this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(ptr, len as usize) };
     let view = PacketView::decode_request(packet).unwrap();
     let header = view.header();

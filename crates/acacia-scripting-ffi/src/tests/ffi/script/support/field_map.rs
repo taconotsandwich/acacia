@@ -124,6 +124,9 @@ pub(crate) fn remove_field_map_pair(path: &std::path::Path) {
 
 pub(crate) fn call_field_map_load(path: &std::path::Path) -> StatusCode {
     let bytes = path.to_string_lossy().as_bytes().to_vec();
+    // SAFETY: `bytes` is an owned Vec holding the UTF-8 (lossy-converted) path and lives until this
+    // function returns, so `path_ptr` points to `path_len` readable UTF-8 bytes for the whole call
+    // as `acacia_field_map_load` requires; a temporary test path is far shorter than i32::MAX.
     unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
 }
 

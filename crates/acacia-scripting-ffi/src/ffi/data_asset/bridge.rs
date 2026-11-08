@@ -167,9 +167,12 @@ pub unsafe extern "C" fn acacia_data_evict(
                 return StatusCode::InternalError;
             }
         };
-        // SAFETY: `evict_fn` is the managed DataBridge evict callback; it reads
-        // `asset_id.len()` bytes from `asset_id`, which stays borrowed for the call.
         if let Some(evict_fn) = world.get_resource::<DataDispatcher>().and_then(|d| d.evict)
+            // SAFETY: `evict_fn` is the managed DataBridge evict export the host installed
+            // in `DataDispatcher` at init, with the `DataEvictFn` signature. It reads
+            // `asset_id.len()` bytes from `asset_id`, a `&str` borrowed from the caller's
+            // buffer for this whole call; that length came from the non-negative i32
+            // `asset_id_len`, so the cast back to i32 is lossless.
             && unsafe { evict_fn(asset_id.as_ptr(), asset_id.len() as i32) } != 0
         {
             set_last_error("managed data eviction failed");

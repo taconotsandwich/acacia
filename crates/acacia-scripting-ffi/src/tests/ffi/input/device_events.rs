@@ -39,6 +39,8 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
     }; 2];
     let mut text = [0u8; 16];
     let (query, short, copied, repeated) = enter_world(&mut app.world, |_| {
+        // SAFETY: Both buffers are null, the size query `acacia_input_drain_device_events`
+        // documents, so only the local `required` slot is written.
         let query = unsafe {
             acacia_input_drain_device_events(
                 std::ptr::null_mut(),
@@ -48,6 +50,9 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 Some(&mut required),
             )
         };
+        // SAFETY: `records` holds two aligned, writable events and only 1 is passed, and `text` is
+        // a 16-byte array passed with 16, so the export writes only inside these locals, which this
+        // closure borrows exclusively.
         let short = unsafe {
             acacia_input_drain_device_events(
                 records.as_mut_ptr(),
@@ -57,6 +62,8 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 Some(&mut required),
             )
         };
+        // SAFETY: `records` holds two events and `text` 16 bytes, exactly the capacities passed,
+        // and the closure holds the only borrows of both.
         let copied = unsafe {
             acacia_input_drain_device_events(
                 records.as_mut_ptr(),
@@ -66,6 +73,8 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
                 Some(&mut required),
             )
         };
+        // SAFETY: Null buffers with capacity 0 make this a size query again, so the export writes
+        // only `required`.
         let repeated = unsafe {
             acacia_input_drain_device_events(
                 std::ptr::null_mut(),
@@ -104,6 +113,8 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .resource_mut::<InputResource>()
         .set_provider(Box::new(MockProvider::with_devices(vec![])));
     app.update();
+    // SAFETY: `records` (two events) and `text` (16 bytes) live in the test frame past this closure
+    // and are passed with exactly their lengths, so the disconnect copy stays in bounds.
     let disconnected_copy = enter_world(&mut app.world, |_| unsafe {
         acacia_input_drain_device_events(
             records.as_mut_ptr(),
@@ -156,6 +167,8 @@ fn scheme_events_reach_both_consumers_once() {
     }; 2];
     let mut text = [0u8; 64];
     let mut required = MaybeUninit::new(0);
+    // SAFETY: `records` holds two `FfiSchemeChange` entries and `text` 64 bytes, exactly the
+    // capacities passed, and both outlive this closure.
     let copied = enter_world(&mut app.world, |_| unsafe {
         acacia_input_drain_scheme_changes(
             0,

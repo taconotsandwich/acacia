@@ -122,8 +122,10 @@ fn batch_destroy_of_a_pending_root_removes_the_whole_asset_at_the_flush() {
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
         let mut status = StatusCode::InvalidArgument;
-        // SAFETY: `root` and `status` are one readable entity and one writable status.
         assert_eq!(
+            // SAFETY: `&root` is one live `FfiEntity` on this frame and `&mut status` one distinct,
+            // writable `StatusCode`, so with `count` 1 both meet `acacia_node_destroy_batch`'s
+            // readable-entities and writable-statuses contract.
             unsafe { acacia_node_destroy_batch(&root, &mut status, 1) },
             StatusCode::Ok
         );
@@ -159,8 +161,9 @@ fn tag_add_on_a_pending_root_applies_at_the_flush() {
     let handle = load_root_with_child(&mut world, "");
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
-        // SAFETY: `TAG` is a live UTF-8 string of `TAG.len()` bytes.
         assert_eq!(
+            // SAFETY: `TAG` is a `&'static str`, so its pointer covers the `TAG.len()` readable
+            // bytes passed for as long as anything could read them.
             unsafe { acacia_node_tags_change(root, TAG.as_ptr(), TAG.len() as i32, 1) },
             StatusCode::Ok
         );

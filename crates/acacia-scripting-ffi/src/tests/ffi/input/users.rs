@@ -59,6 +59,8 @@ fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
         let second = acacia_input_add_user();
         assert_eq!((first, second), (1, 2));
         let name = b"Gameplay";
+        // SAFETY: `name` borrows the static literal `Gameplay`, passed as both the context and map
+        // name with its exact length, so both reads stay in bounds.
         let context = unsafe {
             acacia_input_push_context(
                 first,
@@ -79,16 +81,22 @@ fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
         assert_eq!(acacia_input_pop_context(first, context), StatusCode::Ok);
         assert_eq!(acacia_input_pair_device(first, 0), StatusCode::Ok);
         assert_eq!(
+            // SAFETY: A null `out_ptr` is the count query `acacia_input_paired_devices` documents,
+            // so no device handles are written.
             unsafe { acacia_input_paired_devices(first, std::ptr::null_mut(), 0) },
             1
         );
         assert_eq!(acacia_input_pair_device(second, 0), StatusCode::Ok);
         assert_eq!(
+            // SAFETY: As the contract allows, `out_ptr` is null here, so the export only counts the
+            // devices still paired to `first`.
             unsafe { acacia_input_paired_devices(first, std::ptr::null_mut(), 0) },
             0
         );
         let mut devices = [99];
         assert_eq!(
+            // SAFETY: `devices` is a live one-element `u32` array on this frame and 1 is passed as
+            // the capacity, so the export writes at most that slot.
             unsafe { acacia_input_paired_devices(second, devices.as_mut_ptr(), 1) },
             1
         );
@@ -97,6 +105,8 @@ fn user_ffi_contexts_and_pairing_are_scoped_to_the_requested_user() {
         assert_eq!(acacia_input_remove_user(first), StatusCode::Ok);
         let mut indices = [-1; 3];
         assert_eq!(
+            // SAFETY: `indices` is a live three-element `i32` array and 3 is passed as
+            // `out_capacity`, so `acacia_input_user_indices` writes at most those slots.
             unsafe { acacia_input_user_indices(indices.as_mut_ptr(), 3) },
             2
         );

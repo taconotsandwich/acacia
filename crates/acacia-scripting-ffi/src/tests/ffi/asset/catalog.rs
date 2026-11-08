@@ -70,8 +70,10 @@ fn asset_resident_count_rejects_null_and_empty() {
     let server = AssetServer::new();
     world.insert_resource(server);
     with_bound_world(&mut world, || {
-        // SAFETY: a null pointer with length 0 is the empty buffer.
         assert_eq!(
+            // SAFETY: null with a zero `type_name_len` is the case `acacia_asset_resident_count`
+            // allows (`type_name_len` is 0), so `utf8` reads nothing and the export refuses the
+            // empty name.
             unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
             -1
         );

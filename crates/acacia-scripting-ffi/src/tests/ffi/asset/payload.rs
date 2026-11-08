@@ -150,8 +150,9 @@ fn diffusion_profile_values_copy_every_field_in_order() {
     let status = acacia_material_diffusion_profile_values(handle, Some(&mut values));
 
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
     assert_eq!(
+        // SAFETY: the export returned `Ok`, and its only `Ok` path is `out_ptr.write(values)`,
+        // which initializes all ten `f32`s of this slot.
         unsafe { values.assume_init() },
         [1.0, 0.4, 0.25, 0.004, 0.9, 0.3, 0.2, 1.33, 0.001, 0.01]
     );

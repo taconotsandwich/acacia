@@ -106,6 +106,10 @@ pub unsafe extern "C" fn acacia_script_get_enabled(
         if entry.attachment_identity() != attachment_identity {
             return StatusCode::InvalidHandle;
         }
+        // SAFETY: `out_enabled` was rejected above when null, and the `# Safety` contract makes any
+        // non-null value point to writable `FfiBool` storage owned by the managed caller for this
+        // call. `FfiBool` is a `repr(transparent)` u8, so the store has no alignment requirement
+        // beyond the pointer itself.
         unsafe {
             *out_enabled =
                 acacia_scripting_core::managed_component::is_enabled(world, entity, script_type)

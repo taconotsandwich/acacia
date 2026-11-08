@@ -35,6 +35,10 @@ fn commit_one_quarantined_script(scope: &mut WorldScope, shipped: &str, quaranti
 fn read_name(index: i32, capacity: usize) -> (i32, Vec<u8>) {
     let mut buffer = vec![0u8; capacity];
     let written =
+        // SAFETY: `buffer` is a live Vec of exactly `capacity` zeroed bytes owned by this frame,
+        // and that same `capacity` is passed as `buf_len`, so `out_buf` points to at least
+        // `buf_len` writable bytes as the `# Safety` contract requires; callers pass short
+        // script-name lengths that fit in i32.
         unsafe { acacia_script_quarantine_get_name(index, buffer.as_mut_ptr(), capacity as i32) };
     (written, buffer)
 }
@@ -61,6 +65,8 @@ fn quarantine_name_probe_reports_the_required_length_without_writing() {
         let quarantined = "Game.QuarantinedProbeScript";
         commit_one_quarantined_script(scope, "Game.ShippedProbeScript", quarantined);
 
+        // SAFETY: the `# Safety` contract explicitly allows a null `out_buf`; the export then only
+        // returns the negated required length and writes nothing.
         let required = unsafe { acacia_script_quarantine_get_name(0, std::ptr::null_mut(), 0) };
         assert_eq!(required, -(quarantined.len() as i32));
 

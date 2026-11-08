@@ -391,6 +391,8 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
         let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         let mut enabled = FfiBool::FALSE;
         assert_eq!(
+            // SAFETY: `out_enabled` is `&mut enabled`, a live, writable `FfiBool` local on this
+            // frame, which the `# Safety` contract accepts.
             unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
             StatusCode::Ok
         );
@@ -400,6 +402,8 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
         });
         scope.with_mut(|world| world.set_instance_enabled_by_id(entity.into(), id, 0, false));
         assert_eq!(
+            // SAFETY: `&mut enabled` again names the same live `FfiBool` local, writable for the
+            // whole call, as the `# Safety` contract requires.
             unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
             StatusCode::Ok
         );
@@ -411,6 +415,9 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
             StatusCode::Ok
         );
         assert_eq!(
+            // SAFETY: `&mut enabled` is still the live `FfiBool` local; the stale `identity` is
+            // only compared against the store and never dereferenced, so the output pointer is the
+            // only memory the call may touch.
             unsafe { acacia_script_get_enabled(entity, TYPE_ID, identity, &mut enabled) },
             StatusCode::InvalidHandle
         );
@@ -422,6 +429,8 @@ fn get_enabled_reads_ecs_state_and_rejects_replaced_attachment() {
             scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
         assert_ne!(replacement, identity);
         assert_eq!(
+            // SAFETY: `&mut enabled` is the live, writable `FfiBool` local on this frame, and
+            // `replacement` is a plain identity value, so the call meets the `# Safety` contract.
             unsafe { acacia_script_get_enabled(entity, TYPE_ID, replacement, &mut enabled) },
             StatusCode::Ok
         );

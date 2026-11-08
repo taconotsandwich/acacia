@@ -48,6 +48,9 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
     let statuses = [
         crate::ffi::node::acacia_node_destroy(entity),
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity),
+        // SAFETY: `&entity` is a live `FfiEntity` local, one readable value for `count` 1, and
+        // `entity_batch_status` is a live one-element `StatusCode` array on this frame, the `count`
+        // writable slots the `# Safety` contract requires; neither escapes the call.
         unsafe {
             acacia_scripting_core::ffi::entity::acacia_entity_destroy_batch(
                 &entity,
@@ -56,6 +59,9 @@ fn mock_destroy_reenters_all_destroy_apis(gc: u64, entity_bits: u64) {
             )
         },
         entity_batch_status[0],
+        // SAFETY: `&entity` is a live `FfiEntity` local, one readable value for `count` 1, and
+        // `node_batch_status` is a live one-element `StatusCode` array on this frame, the `count`
+        // writable slots the `# Safety` contract requires; neither escapes the call.
         unsafe {
             crate::ffi::node::acacia_node_destroy_batch(&entity, node_batch_status.as_mut_ptr(), 1)
         },

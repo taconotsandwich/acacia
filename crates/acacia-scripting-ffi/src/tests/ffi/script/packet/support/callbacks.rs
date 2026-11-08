@@ -4,6 +4,11 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
     packet_ptr: *mut u8,
     packet_len: u32,
 ) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, so it is called
+    // by the native control crossing with the non-null pointer and exact length of that crossing's
+    // packet Vec, held by `&mut` for the call. The nested `managed_exchange` calls build their own
+    // buffers, so nothing else reads or writes these bytes while the slice lives; u8 needs no
+    // alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet)
         .expect("valid physics reverse packet")
@@ -120,6 +125,10 @@ pub(crate) unsafe extern "C" fn capture_retirement_dispatch(
     packet_ptr: *mut u8,
     packet_len: u32,
 ) -> u32 {
+    // SAFETY: the handle and fixture tests install this mock only as
+    // `ScriptDispatcher::dispatch_packet`, and the native retirement crossing calls it with the
+    // non-null pointer and exact length of its own mutably borrowed packet Vec, so the slice covers
+    // initialized, writable bytes exclusive to this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = {
         let view = PacketView::decode_request(packet).expect("valid retirement dispatch request");

@@ -19,6 +19,11 @@ const SCRIPT_TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(0x7072_6f64_7563_7469);
 const LAYOUT_FINGERPRINT: u64 = 0xb6f0_2ce1_8325_0b1d;
 
 unsafe extern "C" fn complete_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: this mock is only installed as `ScriptDispatcher::dispatch_packet`, and
+    // `script_update` reaches it through the native phase crossing, which passes the non-null
+    // pointer and exact length of its own packet Vec, mutably borrowed for the call; the slice
+    // therefore covers initialized, writable bytes exclusive to this callback, and u8 needs no
+    // alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketHeader::decode(packet).expect("production invariant request header");
     packet.fill(0);
@@ -57,6 +62,9 @@ fn production_ffi_attachment_adds_one_component_per_instance_and_phase_dispatch_
     let type_name = "ProductionInvariantScript";
     {
         enter_world(&mut world, |_| {
+            // SAFETY: `type_name` is a 25-byte `&str` literal that outlives the call, so `name_ptr`
+            // points to `name_len` valid UTF-8 bytes as `acacia_script_register_type` requires, and
+            // that length is non-negative and fits in i32.
             let status = unsafe {
                 acacia_script_register_type(
                     SCRIPT_TYPE_ID,

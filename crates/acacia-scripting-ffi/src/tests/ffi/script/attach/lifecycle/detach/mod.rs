@@ -39,6 +39,10 @@ struct PostCleanupCommandApplied;
 impl Resource for PostCleanupCommandApplied {}
 
 unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: the detach tests install this mock only as `ScriptDispatcher::dispatch_packet`, and
+    // the native dispatch paths invoke that callback with the non-null pointer and exact length of
+    // their own mutably borrowed packet Vec, so the slice covers initialized, writable bytes no one
+    // else touches until the callback returns; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let view = match PacketView::decode_request(packet) {
         Ok(view) if view.header().opcode == Opcode::DispatchControl => view,

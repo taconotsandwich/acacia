@@ -264,6 +264,13 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     }
     match table_commit {
         TableCommit::Existing(table) => {
+            // SAFETY: this arm only exists when the entry has neither `created_table` nor
+            // `no_table`, which is exactly when `preflight_targets` stored `Some` pointer from
+            // `get_component_mut` for this entity's `ScriptReferenceTable`. Since then the world
+            // has only been read through `get_component` and mutated through resources, which live
+            // outside archetype storage: no component was added or removed and no entity despawned,
+            // so the column element has not moved, is still initialized, and no reference to it is
+            // live while `replace` writes the committed table.
             unsafe {
                 targets
                     .table

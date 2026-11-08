@@ -2,6 +2,8 @@
 
 #[test]
 fn keyboard_is_down_null_returns_false() {
+    // SAFETY: `key_len` is 0, the documented case in which `key_ptr` may be null, so the export
+    // forms an empty key without reading the pointer.
     let result = unsafe { acacia_input_keyboard_is_down(std::ptr::null(), 0) };
     assert_eq!(result, FfiBool::FALSE);
 }
@@ -9,18 +11,24 @@ fn keyboard_is_down_null_returns_false() {
 #[test]
 fn keyboard_is_down_no_world_returns_false() {
     let key = b"Space";
+    // SAFETY: `key` borrows the static literal `Space` and its exact 5-byte length is passed as
+    // `key_len`, so the read stays inside it.
     let result = unsafe { acacia_input_keyboard_is_down(key.as_ptr(), key.len() as i32) };
     assert_eq!(result, FfiBool::FALSE);
 }
 
 #[test]
 fn keyboard_is_held_null_returns_false() {
+    // SAFETY: A zero `key_len` is allowed with any `key_ptr`, null included, so
+    // `acacia_input_keyboard_is_held` reads nothing.
     let result = unsafe { acacia_input_keyboard_is_held(std::ptr::null(), 0) };
     assert_eq!(result, FfiBool::FALSE);
 }
 
 #[test]
 fn keyboard_is_up_null_returns_false() {
+    // SAFETY: `acacia_input_keyboard_is_up` documents `key_len == 0` as needing no readable bytes,
+    // so the null pointer is never read.
     let result = unsafe { acacia_input_keyboard_is_up(std::ptr::null(), 0) };
     assert_eq!(result, FfiBool::FALSE);
 }
@@ -29,6 +37,8 @@ fn keyboard_is_up_null_returns_false() {
 
 #[test]
 fn mouse_is_down_null_returns_false() {
+    // SAFETY: `button_len` is 0, which the contract allows with any pointer, so the null
+    // `button_ptr` is never read.
     let result = unsafe { acacia_input_mouse_is_down(std::ptr::null(), 0) };
     assert_eq!(result, FfiBool::FALSE);
 }
@@ -85,6 +95,8 @@ fn mouse_visible_no_world_returns_true() {
 
 #[test]
 fn active_scheme_no_world_returns_zero() {
+    // SAFETY: A null `out_ptr` is the documented length query, so `acacia_input_active_scheme`
+    // writes no scheme bytes.
     let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
 }
@@ -93,6 +105,8 @@ fn active_scheme_no_world_returns_zero() {
 fn active_scheme_with_world_no_scheme_returns_zero() {
     let mut world = setup_world_with_input();
     enter_world(&mut world, |_| {
+        // SAFETY: With `out_ptr` null, as the contract allows, the export only reports the length
+        // and writes nothing.
         let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
         assert_eq!(len, 0);
     })
@@ -140,12 +154,16 @@ fn device_descriptors_read_provider_devices_and_controls() {
 
         let mut device_type = [0u8; 32];
         let type_len =
+            // SAFETY: `device_type` is a live 32-byte array on this frame and 32 is passed as its
+            // capacity, so the copy stays inside it.
             unsafe { acacia_input_device_type(keyboard_id, device_type.as_mut_ptr(), 32) };
         assert_eq!(&device_type[..type_len as usize], b"Keyboard");
 
         let control_count = acacia_input_device_control_count(keyboard_id);
         assert!(control_count > 0);
         let mut control_name = [0u8; 32];
+        // SAFETY: `control_name` is a live 32-byte array and 32 is passed as `out_capacity`, so the
+        // control name copy is bounded by it.
         let control_len = unsafe {
             acacia_input_device_control_name(keyboard_id, 0, control_name.as_mut_ptr(), 32)
         };
@@ -205,6 +223,8 @@ fn device_descriptor_invalid_indices_return_empty_values() {
 #[test]
 fn read_control_null_out_returns_invalid_argument() {
     let path = b"Keyboard/Space";
+    // SAFETY: `path` borrows the static literal `Keyboard/Space` and its exact length is passed as
+    // `path_len`; the `None` out slot is a safe `Option` the export checks.
     let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, None) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -225,6 +245,8 @@ fn read_control_custom_provider_path_returns_tagged_value() {
     enter_world(&mut world, |_| {
         let path = b"VRController/Left/Trigger";
         let mut value = MaybeUninit::uninit();
+        // SAFETY: `path` borrows a static literal passed with its exact length, and `value` is a
+        // local `MaybeUninit` borrowed exclusively for the out slot.
         let status = unsafe {
             acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
         };
@@ -258,6 +280,8 @@ fn read_control_custom_provider_path_returns_payload() {
     enter_world(&mut world, |_| {
         let path = b"XRController/Left/Joint";
         let mut value = MaybeUninit::uninit();
+        // SAFETY: `path` borrows the static literal `XRController/Left/Joint` with its exact byte
+        // length, and the result goes to the local `value` slot through its exclusive borrow.
         let status = unsafe {
             acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
         };
@@ -272,6 +296,9 @@ fn read_control_custom_provider_path_returns_payload() {
 
         let mut payload = [0u8; 4];
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: `path` is a static literal passed with its exact length, and `payload` is a live
+        // 4-byte array passed with `payload.len()`, so the read and the payload copy stay in
+        // bounds.
         let status = unsafe {
             acacia_input_read_control_custom(
                 path.as_ptr(),
@@ -304,6 +331,8 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     let path = b"XRController/Left/Marker";
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: `path` is a static literal with its exact length, and a null `out_ptr` is the
+        // size query `acacia_input_read_control_custom` documents, so only `required` is written.
         let status = unsafe {
             acacia_input_read_control_custom(
                 path.as_ptr(),
@@ -332,6 +361,8 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     }
     enter_world(&mut world, |_| {
         let mut required = MaybeUninit::new(-1);
+        // SAFETY: `path` still borrows the same static literal with its exact length, and the null
+        // `out_ptr` makes this a size query that writes no payload bytes, only `required`.
         let status = unsafe {
             acacia_input_read_control_custom(
                 path.as_ptr(),
@@ -366,6 +397,8 @@ fn read_control_custom_provider_path_returns_vector3() {
     enter_world(&mut world, |_| {
         let path = b"XRController/Left/Velocity";
         let mut value = MaybeUninit::uninit();
+        // SAFETY: `path` borrows the static literal `XRController/Left/Velocity` with its exact
+        // byte length; the result lands in the local `value` slot.
         let status = unsafe {
             acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
         };
@@ -396,6 +429,8 @@ fn read_control_mouse_scroll_delta_uses_public_control_name() {
     enter_world(&mut world, |_| {
         let path = b"Mouse/ScrollDelta";
         let mut value = MaybeUninit::uninit();
+        // SAFETY: `path` borrows the static literal `Mouse/ScrollDelta` and its exact length is
+        // passed as `path_len`; `value` is an exclusively borrowed local slot.
         let status = unsafe {
             acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
         };

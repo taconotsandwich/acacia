@@ -53,6 +53,10 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
     if packet_ptr.is_null() || packet_len < PACKET_HEADER_BYTES as u32 {
         return u32::from(PacketStatus::InvalidPacket);
     }
+    // SAFETY: the teardown tests install this mock only as `ScriptDispatcher::dispatch_packet`, and
+    // the native teardown control crossing calls it with the pointer and exact length of its own
+    // mutably borrowed packet Vec. With the null check above, the bytes are initialized, writable,
+    // and exclusive to this callback; u8 needs no alignment.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let (request, destroy_entries, entity_destroyed) = {
         let view = match PacketView::decode_request(packet) {
