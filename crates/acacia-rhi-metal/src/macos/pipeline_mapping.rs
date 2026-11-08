@@ -63,6 +63,8 @@ pub(super) fn configure_color_targets(
         let Some(target) = target else {
             continue;
         };
+        // SAFETY: render pipeline validation keeps the targets within max_color_attachments, 8, the
+        // length of Metal's color attachment array.
         let attachment = unsafe { attachments.objectAtIndexedSubscript(index) };
         attachment.setPixelFormat(metal_pixel_format(target.format));
         attachment.setWriteMask(color_write_mask(target.write_mask));
@@ -215,7 +217,10 @@ pub(super) fn make_vertex_descriptor(
                 reason: "vertex stride exceeds Metal's supported range".to_string(),
             });
         }
+        // SAFETY: the slot was drawn from Metal's 31 buffer slots above.
         let native_layout = unsafe { native_layouts.objectAtIndexedSubscript(*slot as usize) };
+        // SAFETY: the stride passed the device's stride limit and is a multiple of 4, and a step
+        // rate of 1 is valid for every step function.
         unsafe {
             native_layout.setStride(layout.array_stride as usize);
             native_layout.setStepRate(1);
@@ -231,10 +236,14 @@ pub(super) fn make_vertex_descriptor(
                     reason: "vertex shader locations must be unique and below 31".to_string(),
                 });
             }
+            // SAFETY: the location was checked to be below 31 just above, the length of Metal's
+            // attribute array.
             let native_attribute = unsafe {
                 native_attributes.objectAtIndexedSubscript(attribute.shader_location as usize)
             };
             native_attribute.setFormat(vertex_format(attribute.format));
+            // SAFETY: render pipeline validation keeps the attribute aligned and inside the
+            // layout's stride, and the buffer index is one of the 31 slots drawn above.
             unsafe {
                 native_attribute.setOffset(attribute.offset as usize);
                 native_attribute.setBufferIndex(*slot as usize);

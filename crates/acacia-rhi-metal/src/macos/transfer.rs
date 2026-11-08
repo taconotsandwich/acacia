@@ -198,6 +198,8 @@ impl MetalDevice {
             } => {
                 let source = self.buffers.lock().get(*source)?.clone();
                 let destination = self.buffers.lock().get(*destination)?.clone();
+                // SAFETY: core validation proved both ranges and their alignment against their
+                // buffers.
                 unsafe {
                     encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                         &source.value,
@@ -450,6 +452,8 @@ fn encode_buffer_to_texture(
 ) -> RhiResult<()> {
     let options = blit_option(texture.descriptor.format, copy.aspect);
     if copy.dimension == TextureDimension::D3 {
+        // SAFETY: texture_copy_layout and core validation bounded the copy against the texture's
+        // subresource and the buffer's length.
         unsafe {
             encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, mtl_size(copy.size), &texture.value, 0, copy.mip_level as usize, mtl_origin(copy.origin), options);
         }
@@ -466,6 +470,8 @@ fn encode_buffer_to_texture(
                 y: copy.origin.y as usize,
                 z: 0,
             };
+            // SAFETY: texture_copy_layout and core validation bounded the copy against the
+            // texture's subresource and the buffer's length.
             unsafe {
                 encoder.copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options(buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, size, &texture.value, (copy.origin.z + layer) as usize, copy.mip_level as usize, origin, options);
             }
@@ -482,12 +488,16 @@ fn encode_texture_to_buffer(
 ) -> RhiResult<()> {
     let options = blit_option(texture.descriptor.format, copy.aspect);
     if copy.dimension == TextureDimension::D3 {
+        // SAFETY: texture_copy_layout and core validation bounded the copy against the texture's
+        // subresource and the buffer's length.
         unsafe {
             encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(&texture.value, 0, copy.mip_level as usize, mtl_origin(copy.origin), mtl_size(copy.size), buffer, copy.layout.offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
         }
     } else {
         for layer in 0..copy.size.depth_or_array_layers {
             let offset = copy.layout.offset + u64::from(layer) * copy.bytes_per_image;
+            // SAFETY: texture_copy_layout and core validation bounded the copy against the
+            // texture's subresource and the buffer's length.
             unsafe {
                 encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options(&texture.value, (copy.origin.z + layer) as usize, copy.mip_level as usize, MTLOrigin { x: copy.origin.x as usize, y: copy.origin.y as usize, z: 0 }, MTLSize { width: copy.size.width as usize, height: copy.size.height as usize, depth: 1 }, buffer, offset as usize, copy.bytes_per_row as usize, copy.bytes_per_image as usize, options);
             }
@@ -505,11 +515,15 @@ fn encode_texture_to_texture(
     size: Extent3d,
 ) {
     if source.descriptor.dimension == TextureDimension::D3 {
+        // SAFETY: core validation bounded both regions against their textures, and
+        // texture_to_texture_extent clamped the size to their logical texels.
         unsafe {
             encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&source.value, 0, source_view.mip_level as usize, mtl_origin(source_view.origin), mtl_size(size), &destination.value, 0, destination_view.mip_level as usize, mtl_origin(destination_view.origin));
         }
     } else {
         for layer in 0..size.depth_or_array_layers {
+            // SAFETY: core validation bounded both regions against their textures, and
+            // texture_to_texture_extent clamped the size to their logical texels.
             unsafe {
                 encoder.copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin(&source.value, (source_view.origin.z + layer) as usize, source_view.mip_level as usize, MTLOrigin { x: source_view.origin.x as usize, y: source_view.origin.y as usize, z: 0 }, MTLSize { width: size.width as usize, height: size.height as usize, depth: 1 }, &destination.value, (destination_view.origin.z + layer) as usize, destination_view.mip_level as usize, MTLOrigin { x: destination_view.origin.x as usize, y: destination_view.origin.y as usize, z: 0 });
             }

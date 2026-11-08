@@ -171,6 +171,8 @@ impl MetalDevice {
                         &vertex_buffers,
                         &immediate_data,
                     )?;
+                    // SAFETY: core validation proved the vertex and instance ranges against the
+                    // bound pipeline and vertex buffers.
                     unsafe {
                         encoder.drawPrimitives_vertexStart_vertexCount_instanceCount_baseInstance(
                             primitive_type(pipeline.descriptor.primitive.topology),
@@ -200,6 +202,8 @@ impl MetalDevice {
                         &vertex_buffers,
                         &immediate_data,
                     )?;
+                    // SAFETY: core validation proved the index range against the bound index buffer
+                    // and the instance range against the pipeline's vertex buffers.
                     unsafe {
                         encoder.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(primitive_type(pipeline.descriptor.primitive.topology), indices.len(), index_type(index.format), &index.buffer.value, offset as usize, instances.len(), *base_vertex as isize, instances.start as usize);
                     }
@@ -216,6 +220,8 @@ impl MetalDevice {
                         &vertex_buffers,
                         &immediate_data,
                     )?;
+                    // SAFETY: core validation proved the indirect buffer's usage and that its 16
+                    // argument bytes lie inside it at this offset.
                     unsafe {
                         encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
                             primitive_type(pipeline.descriptor.primitive.topology),
@@ -253,6 +259,8 @@ impl MetalDevice {
                         &immediate_data,
                     )?;
                     for draw in 0..*count {
+                        // SAFETY: core validation proved the indirect buffer's usage and that
+                        // `count` 16-byte argument records lie inside it from this offset.
                         unsafe {
                             encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
                                 primitive_type(pipeline.descriptor.primitive.topology),
@@ -318,6 +326,8 @@ impl MetalDevice {
                     .expect("core validation requires live resolve attachment views")
                     .clone()
             });
+            // SAFETY: render pass validation keeps the attachments within max_color_attachments, 8,
+            // the length of Metal's color attachment array.
             let native = unsafe { native_colors.objectAtIndexedSubscript(index) };
             native.setTexture(Some(&view.value));
             native.setResolveTexture(resolve.as_ref().map(|value| value.value.as_ref()));
@@ -415,6 +425,8 @@ impl MetalDevice {
             .expect("core validation requires an index buffer for indexed draws");
         let indirect = self.resolve_indirect(indirect_handle);
         bind_draw_state(encoder, pipeline, groups, vertex_buffers, immediate_data)?;
+        // SAFETY: core validation proved the bound index buffer and that the indirect buffer's 20
+        // argument bytes lie inside it at this offset.
         unsafe {
             encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), &index.buffer.value, index.offset as usize, &indirect.value, offset as usize);
         }

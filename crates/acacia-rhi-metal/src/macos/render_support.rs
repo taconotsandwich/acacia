@@ -30,6 +30,8 @@ pub(super) fn bind_draw_state(
         let Some(binding) = vertex_buffers.get(logical_slot).and_then(Option::as_ref) else {
             continue;
         };
+        // SAFETY: submission validation keeps the offset inside the vertex buffer, and the native
+        // slot is one make_vertex_descriptor drew from Metal's 31 buffer slots.
         unsafe {
             encoder.setVertexBuffer_offset_atIndex(
                 Some(&binding.buffer.value),

@@ -65,12 +65,19 @@ pub(crate) struct MetalDevice {
     pub(crate) lost: Mutex<Option<String>>,
 }
 
-// Metal objects are designed to be retained and submitted across threads. The
-// backend never exposes them, and the API gate serializes cross-table API
-// sequences (for example, submit/poll ordering and surface-frame lifecycle) while
-// each object table is protected by its own mutex. The API gate is never held
-// across blocking GPU waits such as `poll(WaitFor)` or readback `waitUntilCompleted`.
+// SAFETY: the device, its queue and the pipeline, sampler, library, event and counter-set
+// objects are Send and Sync upstream. Buffers, textures, counter sample buffers, command buffers
+// and drawables are not marked, as Apple gives them no general guarantee. This device never hands
+// them out: each lives behind its table's mutex, and clones taken out of a table are only encoded
+// into command buffers or have their properties read, which Apple supports from the several
+// threads that may encode command buffers at once. A command buffer is encoded and committed by
+// the one call that creates it, and afterwards only waited on or asked its status, the only
+// calls Apple allows on a committed command buffer. A drawable moves to one thread at a time.
 unsafe impl Send for MetalDevice {}
+// SAFETY: as for Send. Shared references reach the unmarked objects only under the rules above,
+// and api_gate orders the API sequences that span tables (for example, submit and poll ordering
+// and the surface-frame lifecycle); it is never held across a blocking GPU wait such as
+// `poll(WaitFor)` or a readback's `waitUntilCompleted`.
 unsafe impl Sync for MetalDevice {}
 
 impl MetalDevice {

@@ -156,8 +156,8 @@ pub(crate) struct NativeSurface {
 }
 
 pub(crate) struct AcquiredDrawable(pub(crate) Retained<ProtocolObject<dyn CAMetalDrawable>>);
-// Metal drawables are passed from acquisition to the encoding thread. Ownership
-// moves through the mailbox; the worker never uses a published drawable again.
+// SAFETY: a drawable moves from the acquisition worker to the encoding thread through the
+// mailbox, and the worker never uses a published drawable again, so one thread uses it at a time.
 unsafe impl Send for AcquiredDrawable {}
 
 pub(crate) struct NativeSurfaceFrame {

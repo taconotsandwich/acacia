@@ -33,9 +33,9 @@ struct DrawableSource {
     configuration: Option<SurfaceConfiguration>,
 }
 
-// The layer is installed on its AppKit view on the main thread, then all
-// configuration and nextDrawable calls belong exclusively to this worker.
-// The retained window target is never messaged by the worker.
+// SAFETY: the layer is installed on its AppKit view on the main thread before the source moves
+// to the acquisition worker, which then alone configures it and calls nextDrawable. The retained
+// window target is never messaged by the worker.
 unsafe impl Send for DrawableSource {}
 
 impl DrawableSource {
@@ -100,6 +100,8 @@ impl MetalDevice {
             code: "appkit-thread".to_string(),
             message: "surface creation must occur on the AppKit main thread".to_string(),
         })?;
+        // SAFETY: the AppKit handle stays valid while `descriptor.target` lives, which outlives
+        // this call, and its ns_view is the window's live NSView, messaged here on the main thread.
         let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
         let layer = CAMetalLayer::layer();
         layer.setDevice(Some(&self.native));

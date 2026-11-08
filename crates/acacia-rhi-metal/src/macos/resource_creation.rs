@@ -117,6 +117,8 @@ impl MetalDevice {
         let native = MTLTextureDescriptor::new();
         native.setPixelFormat(metal_pixel_format(descriptor.format));
         native.setTextureType(texture_type(descriptor));
+        // SAFETY: texture validation bounded the extent, layer count, mip count and sample count by
+        // the device's limits.
         unsafe {
             native.setWidth(descriptor.size.width as usize);
             native.setHeight(descriptor.size.height as usize);
@@ -156,6 +158,8 @@ impl MetalDevice {
     ) -> RhiResult<TextureViewHandle> {
         let source = self.textures.lock().get(texture)?.clone();
         let validated = validate_texture_view(descriptor, &source.descriptor)?;
+        // SAFETY: validate_texture_view proved the format, dimension and mip and layer ranges
+        // against the source texture.
         let value = unsafe {
             source
                 .value
