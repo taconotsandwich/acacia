@@ -268,6 +268,9 @@ fn live_shared_blocks_map_simultaneously_at_nonzero_offsets() {
     assert!(second.info().offset > 0);
     // SAFETY: none of these buffers have been submitted, and each map guard owns a distinct range.
     let mut left = unsafe { first.map().unwrap() };
+    // SAFETY: `second` has never been submitted to the GPU, so there is no pending device access to
+    // synchronize with, and it is a different allocation at a distinct offset in the shared block,
+    // so `right` never aliases `left`'s mapped range.
     let mut right = unsafe { second.map().unwrap() };
     left.write(0, &[0x19; 513]).unwrap();
     right.write(0, &[0xb7; 513]).unwrap();
@@ -278,8 +281,10 @@ fn live_shared_blocks_map_simultaneously_at_nonzero_offsets() {
     drop(left);
     assert_eq!(right.read(510, 3).unwrap(), vec![0xb7; 3]);
     drop(right);
-    // SAFETY: still no GPU use; remapping after both block references retire must remain valid.
     assert_eq!(
+        // SAFETY: `first` has still never been submitted, so there is no GPU access to
+        // synchronize with, and both earlier guards were dropped, so this maps the block again
+        // after its map count returned to zero.
         unsafe { first.map().unwrap() }.read(0, 513).unwrap(),
         vec![0x19; 513]
     );

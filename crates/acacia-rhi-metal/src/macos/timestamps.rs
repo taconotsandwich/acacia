@@ -117,9 +117,11 @@ fn timestamp_counter_set(
         .ok_or(TimestampRejection::TimestampCounterSetUnavailable)?
         .iter()
         .find(|set| {
-            // SAFETY: Metal exports this immutable NSString for the process lifetime.
-            set.name()
-                .isEqualToString(unsafe { MTLCommonCounterSetTimestamp })
+            set.name().isEqualToString(
+                // SAFETY: reading the extern static Metal exports; it holds an
+                // immutable NSString that lives for the process lifetime.
+                unsafe { MTLCommonCounterSetTimestamp },
+            )
         })
         .ok_or(TimestampRejection::TimestampCounterSetUnavailable)
 }

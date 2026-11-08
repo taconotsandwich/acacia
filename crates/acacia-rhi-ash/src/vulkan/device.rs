@@ -103,10 +103,13 @@ impl VulkanDevice {
                 .get_physical_device_properties(physical_device)
         };
         let api_version = instance.effective_api_version(properties.api_version);
-        // SAFETY: both queries use a physical device advertised by the retained instance and
-        // return fixed-size values with no borrowed Vulkan storage.
+        // SAFETY: the features query uses a physical device advertised by the retained instance
+        // and returns a fixed-size value with no borrowed Vulkan storage.
         let physical_features =
             unsafe { instance.raw().get_physical_device_features(physical_device) };
+        // SAFETY: `physical_device` is the same device the retained `instance` advertised and
+        // queried above, and the call returns an owned, fixed-size `PhysicalDeviceMemoryProperties`
+        // that borrows no Vulkan storage.
         let memory_properties = unsafe {
             instance
                 .raw()

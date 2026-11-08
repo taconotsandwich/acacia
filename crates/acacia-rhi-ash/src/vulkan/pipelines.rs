@@ -118,8 +118,11 @@ impl VulkanDevice {
                 .pop()
                 .expect("one compute create info returns one pipeline"),
             Err((pipelines, error)) => {
-                // SAFETY: Vulkan transfers ownership of partial pipeline handles to the caller.
                 for pipeline in pipelines {
+                    // SAFETY: On failure `vkCreateComputePipelines` hands every returned handle to
+                    // the caller; each was created on `self.owner`'s device, was never stored or
+                    // recorded into a command buffer, and is released only here. Null entries are
+                    // a no-op for `vkDestroyPipeline`.
                     unsafe { self.owner.raw().destroy_pipeline(pipeline, None) };
                 }
                 return Err(shader_error(
