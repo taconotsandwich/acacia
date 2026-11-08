@@ -1,8 +1,7 @@
+use acacia_scripting_core::abi::{In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-
-use super::str_from_raw;
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
 // ===========================================================================
 // Parameter setters
@@ -12,7 +11,7 @@ use super::str_from_raw;
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_float(
     entity: FfiEntity,
@@ -20,9 +19,10 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
     name_len: i32,
     value: f32,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_bool(
     entity: FfiEntity,
@@ -59,9 +59,10 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
     name_len: i32,
     value: u8,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -90,7 +91,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_int(
     entity: FfiEntity,
@@ -98,9 +99,10 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
     name_len: i32,
     value: i32,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -129,16 +131,17 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -166,26 +169,24 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `value` must be a
-/// valid pointer to a `FfiVec3`.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    value: *const FfiVec3,
+    value: In<'_, FfiVec3>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if value.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let v = unsafe { *value };
-    let vec3 = glam::Vec3::new(v.x, v.y, v.z);
+    let value = match required(value) {
+        Ok(value) => value,
+        Err(err) => return report("value", err),
+    };
+    let vec3 = glam::Vec3::new(value.x, value.y, value.z);
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
@@ -217,27 +218,27 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_float(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut f32,
+    out: Out<'_, f32>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.float_index(name) {
-            unsafe { *out = animator.parameters.float(idx) };
+            out.write(animator.parameters.float(idx));
             StatusCode::Ok
         } else {
             set_last_error("unknown float parameter");
@@ -250,27 +251,28 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer. Writes 0 or 1.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0. Writes
+/// 0 or 1 to `out`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_bool(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.bool_index(name) {
-            unsafe { *out = animator.parameters.bool_val(idx) as u8 };
+            out.write(animator.parameters.bool_val(idx) as u8);
             StatusCode::Ok
         } else {
             set_last_error("unknown bool parameter");
@@ -283,27 +285,27 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_int(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut i32,
+    out: Out<'_, i32>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.int_index(name) {
-            unsafe { *out = animator.parameters.int(idx) };
+            out.write(animator.parameters.int(idx));
             StatusCode::Ok
         } else {
             set_last_error("unknown int parameter");
@@ -316,34 +318,27 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_vec3(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let name = match unsafe { str_from_raw(name_ptr, name_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     with_animator!(entity, |animator| {
         if let Some(idx) = animator.parameter_layout.vec3_index(name) {
-            let v = animator.parameters.vec3(idx);
-            unsafe {
-                *out = FfiVec3 {
-                    x: v.x,
-                    y: v.y,
-                    z: v.z,
-                }
-            };
+            out.write(FfiVec3::from(animator.parameters.vec3(idx)));
             StatusCode::Ok
         } else {
             set_last_error("unknown vec3 parameter");
@@ -351,3 +346,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_vec3(
         }
     })
 }
+
+#[cfg(test)]
+#[path = "../../tests/ffi/animation/parameters/mod.rs"]
+mod tests;

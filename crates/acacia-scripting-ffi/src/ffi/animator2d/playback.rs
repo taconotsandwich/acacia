@@ -1,20 +1,10 @@
 use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
+use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-
-unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
-    if asset_id_ptr.is_null() {
-        set_last_error("null AnimationClip2D id pointer");
-        return None;
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
-        bytes.try_into().unwrap(),
-    )))
-}
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 pub(crate) fn write_play(world: &mut acacia_ecs::World, entity: acacia_core::Entity, id: AssetId) {
     let handle = match world.get_resource::<AssetServer>() {
@@ -75,18 +65,13 @@ fn defer_player_command(
 /// The animation id is resolved through the world's [`AssetServer`] so the
 /// new handle is tracked by the same reference graph as everything else
 /// loaded through the catalog. When no `AssetServer` resource is installed
-/// (e.g. unit-test contexts) it falls back to a bare handle.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
+/// (e.g. unit-test contexts) it falls back to a bare handle. `asset_id_ptr`
+/// holds the UUID bytes in RFC 4122 byte order.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator2d_play(
-    entity: FfiEntity,
-    asset_id_ptr: *const u8,
-) -> StatusCode {
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return StatusCode::InvalidArgument;
+pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
+    let id = match required(asset_id_ptr) {
+        Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
+        Err(err) => return report("asset_id_ptr", err),
     };
 
     if acacia_scripting_core::script_commands::is_deferred() {
