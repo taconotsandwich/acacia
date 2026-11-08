@@ -5,6 +5,7 @@ use std::{
     time::Instant,
 };
 
+#[cfg(unix)]
 use super::*;
 
 #[cfg(unix)]
