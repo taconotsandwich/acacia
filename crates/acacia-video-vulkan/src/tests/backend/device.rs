@@ -80,12 +80,10 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     }
 
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
-    let mut features = vk::PhysicalDeviceFeatures2 {
-        p_next: std::ptr::from_mut(&mut synchronization2).cast(),
-        ..Default::default()
-    };
+    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut synchronization2);
     // SAFETY: the feature-query procedure was checked above, the physical
-    // device belongs to this instance, and the writable pNext chain is stable.
+    // device belongs to this instance, and the borrowed pNext node stays
+    // writable until the query returns.
     unsafe { instance.get_physical_device_features2(physical_device, &mut features) };
     if synchronization2.synchronization2 == 0 {
         return None;
@@ -104,36 +102,39 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         )
     };
     let mut video = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count as usize];
-    let mut queues = vec![vk::QueueFamilyProperties2::default(); count as usize];
-    for (queue, video) in queues.iter_mut().zip(&mut video) {
-        queue.p_next = std::ptr::from_mut(video).cast();
-    }
-    let capacity = count;
-    // SAFETY: both output vectors contain `capacity` initialized writable
-    // entries, and each pNext points to its matching stable video entry.
-    unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
-            physical_device,
-            &mut count,
-            queues.as_mut_ptr(),
-        )
+    let families = {
+        let mut queues = video
+            .iter_mut()
+            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
+            .collect::<Vec<_>>();
+        let capacity = count;
+        // SAFETY: the output vector holds `capacity` initialized writable roots,
+        // each borrowing its own initialized video entry as pNext until the
+        // query returns.
+        unsafe {
+            (instance
+                .fp_v1_1()
+                .get_physical_device_queue_family_properties2)(
+                physical_device,
+                &mut count,
+                queues.as_mut_ptr(),
+            )
+        };
+        queues
+            .iter()
+            .take(count.min(capacity) as usize)
+            .map(|queue| queue.queue_family_properties)
+            .collect::<Vec<_>>()
     };
-    let queue_support = queues
-        .iter()
-        .zip(&video)
-        .take(count.min(capacity) as usize)
-        .any(|(queue, video)| {
-            queue.queue_family_properties.queue_count > 0
-                && queue
-                    .queue_family_properties
-                    .queue_flags
-                    .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
-                && video
-                    .video_codec_operations
-                    .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
-        });
+    let queue_support = families.iter().zip(&video).any(|(queue, video)| {
+        queue.queue_count > 0
+            && queue
+                .queue_flags
+                .contains(vk::QueueFlags::VIDEO_DECODE_KHR | vk::QueueFlags::TRANSFER)
+            && video
+                .video_codec_operations
+                .contains(vk::VideoCodecOperationFlagsKHR::DECODE_AV1)
+    });
     if !queue_support {
         return None;
     }

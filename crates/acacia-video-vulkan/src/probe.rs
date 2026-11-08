@@ -277,30 +277,37 @@ fn queue_family_properties(
         )
     };
     let mut video_properties = vec![vk::QueueFamilyVideoPropertiesKHR::default(); count as usize];
-    let mut properties = vec![vk::QueueFamilyProperties2::default(); count as usize];
-    for (properties, video) in properties.iter_mut().zip(&mut video_properties) {
-        properties.p_next = std::ptr::from_mut(video).cast();
-    }
-    let capacity = count;
-    // SAFETY: both writable arrays have `capacity` initialized elements and
-    // every root points to its stable, initialized video-properties element.
-    unsafe {
-        (instance
-            .fp_v1_1()
-            .get_physical_device_queue_family_properties2)(
-            physical_device,
-            &mut count,
-            properties.as_mut_ptr(),
-        )
+    let families = {
+        let mut properties = video_properties
+            .iter_mut()
+            .map(|video| vk::QueueFamilyProperties2::default().push_next(video))
+            .collect::<Vec<_>>();
+        let capacity = count;
+        // SAFETY: the writable root array has `capacity` initialized elements,
+        // and each root's pNext is its own initialized video-properties element,
+        // which stays borrowed and alive until this synchronous query returns.
+        unsafe {
+            (instance
+                .fp_v1_1()
+                .get_physical_device_queue_family_properties2)(
+                physical_device,
+                &mut count,
+                properties.as_mut_ptr(),
+            )
+        };
+        let written = usize::try_from(count.min(capacity)).unwrap_or(properties.len());
+        properties
+            .iter()
+            .take(written)
+            .map(|properties| properties.queue_family_properties)
+            .collect::<Vec<_>>()
     };
-    let written = usize::try_from(count.min(capacity)).unwrap_or(properties.len());
-    properties
+    families
         .into_iter()
         .zip(video_properties)
-        .take(written)
-        .map(|(properties, video)| QueueFamilyCapabilities {
-            queue_flags: properties.queue_family_properties.queue_flags,
-            queue_count: properties.queue_family_properties.queue_count,
+        .map(|(family, video)| QueueFamilyCapabilities {
+            queue_flags: family.queue_flags,
+            queue_count: family.queue_count,
             codec_operations: video.video_codec_operations,
         })
         .collect()
@@ -353,12 +360,10 @@ fn require_synchronization2(
     }
     require_instance_proc(interop, c"vkGetPhysicalDeviceFeatures2")?;
     let mut synchronization2 = vk::PhysicalDeviceSynchronization2Features::default();
-    let mut features = vk::PhysicalDeviceFeatures2 {
-        p_next: std::ptr::from_mut(&mut synchronization2).cast(),
-        ..Default::default()
-    };
-    // SAFETY: the checked feature-query procedure belongs to this instance;
-    // the initialized pNext output chain remains writable and stable.
+    let mut features = vk::PhysicalDeviceFeatures2::default().push_next(&mut synchronization2);
+    // SAFETY: the checked feature-query procedure belongs to this instance and
+    // the physical device to it; the borrowed pNext output node stays writable
+    // until this synchronous query returns.
     unsafe {
         interop
             .instance()
