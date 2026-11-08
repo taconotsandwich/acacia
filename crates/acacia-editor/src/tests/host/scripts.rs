@@ -114,6 +114,10 @@ fn host_c_abi_dispatches_json_requests() {
     ))
     .unwrap();
 
+    // SAFETY: `host` is the live handle `acacia_editor_host_create` returned above, and `request`
+    // is a live `String` whose exact byte length is passed. The response JSON is never empty, so
+    // `buffer.ptr` is a non-null boxed slice of `buffer.len` initialized bytes; it is copied into
+    // `response` before being freed exactly once, and `host` is destroyed once, after its last use.
     let response_json = unsafe {
         let buffer = acacia_editor_host_dispatch_json(host, request.as_ptr(), request.len());
         let bytes = std::slice::from_raw_parts(buffer.ptr, buffer.len);
@@ -130,6 +134,10 @@ fn host_c_abi_dispatches_json_requests() {
 #[test]
 fn host_c_abi_rejects_and_frees_a_null_empty_request() {
     let host = acacia_editor_host_create();
+    // SAFETY: `host` is live from `acacia_editor_host_create`, and a null request with length `0`
+    // meets `acacia_editor_host_dispatch_json`'s contract, which needs request bytes only when
+    // `request_len` is non-zero. The returned error JSON is a non-empty buffer of `buffer.len`
+    // bytes, copied out before its single free, and `host` is destroyed once afterwards.
     let response_json = unsafe {
         let buffer = acacia_editor_host_dispatch_json(host, std::ptr::null(), 0);
         let bytes = std::slice::from_raw_parts(buffer.ptr, buffer.len);

@@ -7,6 +7,9 @@ use acacia_editor_protocol::{EditorHostRequest, routes::api};
 
 fn invoke(api: &str) -> EditorHostResponse {
     let request = acacia_editor_protocol::encode_request(&EditorHostRequest::new(api)).unwrap();
+    // SAFETY: `request` is a live `Vec<u8>` whose exact length is passed, so `length` bytes are
+    // readable for the call; the null `output` with capacity `0` is the documented size-only case,
+    // so `dispatch` writes nothing.
     let length = unsafe {
         dispatch(
             request.as_ptr(),
@@ -18,6 +21,9 @@ fn invoke(api: &str) -> EditorHostResponse {
     assert!(length > 0);
     let mut output = vec![0; length as usize];
     assert_eq!(
+        // SAFETY: A null request with length `0` asks `dispatch` to copy the cached response;
+        // `output` is a live, writable `Vec` of exactly `length` bytes (positive, asserted above)
+        // and does not overlap any request buffer.
         unsafe { dispatch(std::ptr::null(), 0, output.as_mut_ptr(), length) },
         length
     );
@@ -78,8 +84,12 @@ fn reports_from_the_editor_code_reach_the_editor_console() {
         tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
     tracing::subscriber::with_default(subscriber, || {
         let warning = "The previous editor code is still loaded after a reload.";
+        // SAFETY: `warning` is a `&'static str`, so `as_ptr()` points to `warning.len()`
+        // initialized UTF-8 bytes that outlive the call, and that length fits in `i32`.
         unsafe { report(REPORT_WARNING, warning.as_ptr(), warning.len() as i32) };
         let error = "Acacia editor hook failed";
+        // SAFETY: `error` is a string literal: its pointer stays valid for the whole program and
+        // `error.len()` is its exact byte count, so `report` reads only initialized bytes.
         unsafe { report(REPORT_ERROR, error.as_ptr(), error.len() as i32) };
     });
     let mut session = acacia_editor::session::EditorSession::new();

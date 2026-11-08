@@ -130,6 +130,10 @@ unsafe extern "C" fn capture_live_apply_dispatch_epoch(
     packet_ptr: *mut u8,
     packet_len: u32,
 ) -> u32 {
+    // SAFETY: This function is installed only as `ScriptDispatcher::dispatch_packet`, so it is
+    // called under the `ManagedScriptDispatchPacketFn` contract: `packet_ptr` addresses one packet
+    // buffer and `packet_len` is its full writable capacity. The dispatcher owns that buffer and
+    // does not touch it during the call, so this unique mutable slice aliases nothing.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketHeader::decode(packet).unwrap();
     let view = PacketView::decode_request(packet).unwrap();

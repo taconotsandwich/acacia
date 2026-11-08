@@ -447,6 +447,9 @@ fn cancel_kills_the_whole_process_group_not_just_the_child() {
         .expect("grandchild pid line");
     // Alive right now (`kill -0` probes existence without signalling).
     assert_eq!(
+        // SAFETY: Signal `0` delivers nothing and only checks that `grandchild` exists; the value
+        // is the `$!` PID the shell printed for its background `sleep`, and `kill` takes no
+        // pointers.
         unsafe { libc::kill(grandchild, 0) },
         0,
         "grandchild should be alive before cancel"
@@ -459,6 +462,8 @@ fn cancel_kills_the_whole_process_group_not_just_the_child() {
     // reparent + reap (`kill -0` returns -1/ESRCH once it is reaped).
     let mut alive = true;
     for _ in 0..200 {
+        // SAFETY: This is the same existence probe: signal `0` sends nothing to `grandchild` (the
+        // shell's `$!` PID), so even a reused PID is only queried, and no memory crosses the call.
         if unsafe { libc::kill(grandchild, 0) } != 0 {
             alive = false;
             break;
