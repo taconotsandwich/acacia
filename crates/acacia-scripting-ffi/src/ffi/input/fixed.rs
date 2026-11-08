@@ -4,7 +4,7 @@ use acacia_input::{InputResource, MapId};
 use acacia_scripting_core::abi::{Out, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world};
-use acacia_scripting_core::ffi::time::acacia_time_get_fixed_tick_count;
+use acacia_scripting_core::ffi::time::fixed_tick_count;
 use acacia_scripting_core::{FfiBool, FfiFixedActionSample, report};
 
 #[unsafe(no_mangle)]
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     };
     // The tick C# reads as Time.FixedTickCount, truncated to the 32-bit input
     // sequence: zero before the first fixed step or without a fixed clock.
-    let tick = acacia_time_get_fixed_tick_count() as u32;
+    let tick = fixed_tick_count() as u32;
     write_world(|world| {
         let input = world.get_resource_mut::<InputResource>()?;
         let prepared = input.prepare_fixed_frame(reader, tick).ok()?;
