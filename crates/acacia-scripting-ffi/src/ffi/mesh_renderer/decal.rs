@@ -1,9 +1,10 @@
 use acacia_core::AssetId;
 use acacia_render3d::{Decal, DecalChannels};
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::PendingDecal;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// FFI-safe decal component.
 #[repr(C)]
@@ -71,15 +72,12 @@ fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiDecal`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -90,12 +88,12 @@ pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal)
         if acacia_scripting_core::script_commands::is_deferred()
             && let Some(pending) = acacia_scripting_core::script_commands::overlay_get_decal(e)
         {
-            unsafe { *out = ffi_from_pending_decal(&pending) };
+            out.write(ffi_from_pending_decal(&pending));
             return StatusCode::Ok;
         }
         match world.get_component::<Decal>(e) {
             Some(decal) => {
-                unsafe { *out = FfiDecal::from(decal.clone()) };
+                out.write(FfiDecal::from(decal.clone()));
                 StatusCode::Ok
             }
             None => {
@@ -112,17 +110,12 @@ pub unsafe extern "C" fn acacia_decal_get(entity: FfiEntity, out: *mut FfiDecal)
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiDecal`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_decal_set(entity: FfiEntity, data: *const FfiDecal) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_decal = unsafe { *data };
+pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) -> StatusCode {
+    let ffi_decal = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if let Err(status) = validate_decal(&ffi_decal) {
         return status;
     }

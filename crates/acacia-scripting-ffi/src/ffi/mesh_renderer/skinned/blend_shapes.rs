@@ -2,23 +2,12 @@ use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_render3d::SkinnedMeshRenderer3D;
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::FFI_ERROR_I32;
-
-unsafe fn read_utf8<'a>(ptr: *const u8, len: i32, field: &str) -> Result<&'a str, StatusCode> {
-    if ptr.is_null() || len < 0 {
-        set_last_error(&format!("null or negative-length {field} pointer"));
-        return Err(StatusCode::InvalidArgument);
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    std::str::from_utf8(bytes).map_err(|_| {
-        set_last_error(&format!("invalid UTF-8 in {field}"));
-        StatusCode::InvalidArgument
-    })
-}
 
 fn require_blend_shape_entity(
     world: &World,
@@ -230,17 +219,6 @@ fn blend_shape_weight_on_world(
         .unwrap_or(0.0))
 }
 
-fn copy_utf8_result(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
-    let bytes = text.as_bytes();
-    if out_ptr.is_null() || out_len < bytes.len() as i32 {
-        return -(bytes.len() as i32);
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len());
-    }
-    bytes.len() as i32
-}
-
 fn set_blend_shape_weight_on_world(
     world: &mut World,
     entity: acacia_core::Entity,
@@ -263,7 +241,7 @@ fn set_blend_shape_weight_on_world(
 
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     entity: FfiEntity,
@@ -271,9 +249,10 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     name_len: i32,
     weight: f32,
 ) -> StatusCode {
-    let name = match unsafe { read_utf8(name_ptr, name_len, "blend shape name") } {
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -289,28 +268,28 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
 
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_weight` must
-/// point to a valid, writable `f32`.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out_weight: *mut f32,
+    out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    if out_weight.is_null() {
-        set_last_error("null blend shape weight output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let name = match unsafe { read_utf8(name_ptr, name_len, "blend shape name") } {
+    let out_weight = match required(out_weight) {
+        Ok(out) => out,
+        Err(err) => return report("out_weight", err),
+    };
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         match blend_shape_weight_on_world(world, e, name) {
             Ok(weight) => {
-                unsafe { *out_weight = weight };
+                out_weight.write(weight);
                 StatusCode::Ok
             }
             Err(status) => status,
@@ -346,25 +325,22 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
     }
 }
 
-/// # Safety
-///
-/// `out_state` must point to a valid, writable `u8`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
+pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     entity: FfiEntity,
-    out_state: *mut u8,
+    out_state: Out<'_, u8>,
 ) -> StatusCode {
-    if out_state.is_null() {
-        set_last_error("null blend shape state output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_state = match required(out_state) {
+        Ok(out) => out,
+        Err(err) => return report("out_state", err),
+    };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let state = match blend_shape_load_state(world, e) {
             Ok(state) => state,
             Err(status) => return status,
         };
-        unsafe { *out_state = state as u8 };
+        out_state.write(state as u8);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -375,25 +351,22 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     }
 }
 
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
+pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     entity: FfiEntity,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        set_last_error("null blend shape count output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {
             Ok(morphs) => morphs,
             Err(status) => return status,
         };
-        unsafe { *out_count = morphs.targets.len().min(u32::MAX as usize) as u32 };
+        out_count.write(morphs.targets.len().min(u32::MAX as usize) as u32);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -406,7 +379,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
 
 /// # Safety
 ///
-/// `out_buf` must point to at least `out_len` writable bytes, or be null.
+/// `out_buf` points to `out_len` writable bytes, or is null for a size query.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     entity: FfiEntity,
@@ -414,10 +387,14 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     out_buf: *mut u8,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("negative blend shape name buffer length");
-        return FFI_ERROR_I32;
-    }
+    // SAFETY: C# passes `out_buf` as `out_len` writable bytes, or null to query the size.
+    let out = match unsafe { query_out_slice(out_buf, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return FFI_ERROR_I32;
+        }
+    };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {
@@ -427,7 +404,12 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
         let Some(target) = morphs.targets.get(index as usize) else {
             return 0;
         };
-        copy_utf8_result(&target.name, out_buf, out_len)
+        let copied = copy_exact(out, target.name.as_bytes());
+        if copied.is_complete() {
+            copied.required as i32
+        } else {
+            -(copied.required as i32)
+        }
     }) {
         Some(len) => len,
         None => {
@@ -439,22 +421,22 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
 
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_index` must
-/// point to a valid, writable `i32`.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     entity: FfiEntity,
     name_ptr: *const u8,
     name_len: i32,
-    out_index: *mut i32,
+    out_index: Out<'_, i32>,
 ) -> StatusCode {
-    if out_index.is_null() {
-        set_last_error("null blend shape index output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let name = match unsafe { read_utf8(name_ptr, name_len, "blend shape name") } {
+    let out_index = match required(out_index) {
+        Ok(out) => out,
+        Err(err) => return report("out_index", err),
+    };
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -468,7 +450,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
             .position(|target| target.name == name)
             .map(|index| index as i32)
             .unwrap_or(-1);
-        unsafe { *out_index = index };
+        out_index.write(index);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -506,19 +488,16 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     }
 }
 
-/// # Safety
-///
-/// `out_weight` must point to a valid, writable `f32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
+pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     entity: FfiEntity,
     index: u32,
-    out_weight: *mut f32,
+    out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    if out_weight.is_null() {
-        set_last_error("null blend shape weight output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_weight = match required(out_weight) {
+        Ok(out) => out,
+        Err(err) => return report("out_weight", err),
+    };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {
@@ -531,7 +510,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_ind
         };
         match blend_shape_weight_on_world(world, e, &target.name) {
             Ok(weight) => {
-                unsafe { *out_weight = weight };
+                out_weight.write(weight);
                 StatusCode::Ok
             }
             Err(status) => status,

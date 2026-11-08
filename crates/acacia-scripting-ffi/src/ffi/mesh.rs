@@ -31,14 +31,9 @@ pub use primitive::{
 mod data;
 pub use data::{acacia_mesh_create_from_data, acacia_mesh_release, acacia_mesh_update_from_data};
 
-/// Read 16 UUID bytes (big-endian, matching `uuid::Uuid::as_bytes`) at `ptr`.
-///
-/// # Safety
-///
-/// `ptr` must point to 16 readable bytes and must not be null.
-pub(super) unsafe fn asset_id_from_ptr(ptr: *const u8) -> AssetId {
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, 16) };
-    AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()))
+/// The asset id for 16 UUID bytes (big-endian, matching `uuid::Uuid::as_bytes`).
+fn asset_id(bytes: &[u8; 16]) -> AssetId {
+    AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes))
 }
 
 #[cfg(test)]

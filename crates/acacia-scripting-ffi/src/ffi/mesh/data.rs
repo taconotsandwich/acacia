@@ -1,12 +1,13 @@
 use acacia_loader::AssetServer;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat, encode_mesh, generate_tangents};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{ArgError, IdIn, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 
-use super::{asset_id_from_ptr, read_resource_optional};
+use super::{asset_id, read_resource_optional};
 
-/// The vertex channels supplied by a `Mesh.Create`/`Update` call, gathered from
-/// the raw FFI pointers into owned `Vec`s. Each optional channel is either empty
+/// The vertex channels supplied by a `Mesh.Create`/`Update` call, copied from
+/// the caller's buffers into owned `Vec`s. Each optional channel is either empty
 /// or exactly `positions.len()` long.
 pub(super) struct MeshChannels {
     pub(super) positions: Vec<[f32; 3]>,
@@ -16,27 +17,63 @@ pub(super) struct MeshChannels {
     pub(super) indices: Vec<u32>,
 }
 
-/// Read `count` little-endian `[f32; N]` tuples from `ptr`. Returns an empty
-/// `Vec` when `count` is zero (and `ptr` may then be null).
-///
-/// # Safety
-///
-/// When `count > 0`, `ptr` must point to `count * N` readable, properly aligned
-/// `f32` values.
-unsafe fn read_f32_tuples<const N: usize>(ptr: *const f32, count: usize) -> Vec<[f32; N]> {
-    if count == 0 {
-        return Vec::new();
+/// The caller's channel buffers as the abi reader returned each one. A zero
+/// count reads as an empty slice, which for an optional channel means absent.
+struct ChannelBuffers<'a> {
+    positions: Result<&'a [[f32; 3]], ArgError>,
+    normals: Result<&'a [[f32; 3]], ArgError>,
+    uvs: Result<&'a [[f32; 2]], ArgError>,
+    colors: Result<&'a [[f32; 4]], ArgError>,
+    indices: Result<&'a [u32], ArgError>,
+}
+
+/// A required channel: a bad buffer reports under `arg`, an empty one sets `empty`.
+fn non_empty<'a, T>(
+    buffer: Result<&'a [T], ArgError>,
+    arg: &'static str,
+    empty: &str,
+) -> Result<&'a [T], StatusCode> {
+    match buffer {
+        Ok([]) => {
+            set_last_error(empty);
+            Err(StatusCode::InvalidArgument)
+        }
+        Ok(values) => Ok(values),
+        Err(err) => Err(report(arg, err)),
     }
-    let flat = unsafe { std::slice::from_raw_parts(ptr, count * N) };
-    flat.as_chunks::<N>()
-        .0
-        .iter()
-        .map(|chunk| {
-            let mut out = [0.0f32; N];
-            out.copy_from_slice(chunk);
-            out
-        })
-        .collect()
+}
+
+/// Check the caller's buffers in a fixed order (positions, indices, then the
+/// optional channels), validate the mesh they describe and encode it.
+fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
+    let positions = non_empty(
+        buffers.positions,
+        "positions_ptr",
+        "mesh positions must be non-empty",
+    )?;
+    let indices = non_empty(
+        buffers.indices,
+        "indices_ptr",
+        "mesh indices must be non-empty",
+    )?;
+    let normals = buffers.normals.map_err(|err| report("normals_ptr", err))?;
+    let uvs = buffers.uvs.map_err(|err| report("uvs_ptr", err))?;
+    let colors = buffers.colors.map_err(|err| report("colors_ptr", err))?;
+
+    let channels = MeshChannels {
+        positions: positions.to_vec(),
+        normals: normals.to_vec(),
+        uvs: uvs.to_vec(),
+        colors: colors.to_vec(),
+        indices: indices.to_vec(),
+    };
+    match build_mesh_from_channels(channels) {
+        Ok(mesh) => Ok(encode_mesh(&mesh)),
+        Err(err) => {
+            set_last_error(&err);
+            Err(StatusCode::InvalidArgument)
+        }
+    }
 }
 
 /// Compute an axis-aligned bounding box over `positions`. `positions` must be
@@ -139,19 +176,19 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
 /// `positions_ptr`/`vertex_count` are required and describe the position
 /// channel. `indices_ptr`/`index_count` are required and form a triangle list
 /// (CCW = front face). The `normals_ptr`, `uvs_ptr`, and `colors_ptr` channels
-/// are optional: pass a null pointer with a zero count to omit one, otherwise
-/// its count must equal `vertex_count`. The vertex format is derived from which
-/// optional channels are present.
+/// are optional: pass a zero count to omit one, otherwise its count must equal
+/// `vertex_count`. The vertex format is derived from which optional channels
+/// are present.
 ///
 /// # Safety
 ///
-/// `asset_id_ptr` must point to 16 readable UUID bytes. Each non-null channel
-/// pointer must point to the documented number of elements (`vertex_count`
-/// `[f32; 3]` for positions/normals, `vertex_count` `[f32; 2]` for uvs,
-/// `vertex_count` `[f32; 4]` for colors, `index_count` `u32` for indices).
+/// Each channel pointer points to its count of readable elements, or its count
+/// is 0: `vertex_count` `[f32; 3]` at `positions_ptr`, `normal_count` `[f32; 3]`
+/// at `normals_ptr`, `uv_count` `[f32; 2]` at `uvs_ptr`, `color_count`
+/// `[f32; 4]` at `colors_ptr` and `index_count` `u32` at `indices_ptr`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_create_from_data(
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
     positions_ptr: *const f32,
     vertex_count: u32,
     normals_ptr: *const f32,
@@ -163,42 +200,26 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if positions_ptr.is_null() || vertex_count == 0 {
-        set_last_error("mesh positions must be non-empty");
-        return StatusCode::InvalidArgument;
-    }
-    if indices_ptr.is_null() || index_count == 0 {
-        set_last_error("mesh indices must be non-empty");
-        return StatusCode::InvalidArgument;
-    }
-
-    let channels = unsafe {
-        MeshChannels {
-            positions: read_f32_tuples::<3>(positions_ptr, vertex_count as usize),
-            normals: read_f32_tuples::<3>(normals_ptr, normal_count as usize),
-            uvs: read_f32_tuples::<2>(uvs_ptr, uv_count as usize),
-            colors: read_f32_tuples::<4>(colors_ptr, color_count as usize),
-            indices: if index_count == 0 {
-                Vec::new()
-            } else {
-                std::slice::from_raw_parts(indices_ptr, index_count as usize).to_vec()
-            },
-        }
+    let asset_id = match required(asset_id_ptr) {
+        Ok(bytes) => asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
     };
-
-    let mesh = match build_mesh_from_channels(channels) {
-        Ok(mesh) => mesh,
-        Err(err) => {
-            set_last_error(&err);
-            return StatusCode::InvalidArgument;
-        }
+    let buffers = ChannelBuffers {
+        // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
+        positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
+        // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
+        normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
+        // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
+        uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
+        // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
+        colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
+        // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
+        indices: unsafe { slice(indices_ptr, index_count) },
     };
-    let encoded = encode_mesh(&mesh);
-    let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
+    let encoded = match encode_channels(buffers) {
+        Ok(encoded) => encoded,
+        Err(status) => return status,
+    };
 
     match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
@@ -232,11 +253,10 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
 ///
 /// # Safety
 ///
-/// Identical pointer contract to [`acacia_mesh_create_from_data`].
+/// Identical buffer contract to [`acacia_mesh_create_from_data`].
 #[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_mesh_update_from_data(
-    asset_id_ptr: *const u8,
+    asset_id_ptr: IdIn<'_>,
     positions_ptr: *const f32,
     vertex_count: u32,
     normals_ptr: *const f32,
@@ -248,38 +268,26 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if positions_ptr.is_null() || vertex_count == 0 {
-        set_last_error("mesh positions must be non-empty");
-        return StatusCode::InvalidArgument;
-    }
-    if indices_ptr.is_null() || index_count == 0 {
-        set_last_error("mesh indices must be non-empty");
-        return StatusCode::InvalidArgument;
-    }
-
-    let channels = unsafe {
-        MeshChannels {
-            positions: read_f32_tuples::<3>(positions_ptr, vertex_count as usize),
-            normals: read_f32_tuples::<3>(normals_ptr, normal_count as usize),
-            uvs: read_f32_tuples::<2>(uvs_ptr, uv_count as usize),
-            colors: read_f32_tuples::<4>(colors_ptr, color_count as usize),
-            indices: std::slice::from_raw_parts(indices_ptr, index_count as usize).to_vec(),
-        }
+    let asset_id = match required(asset_id_ptr) {
+        Ok(bytes) => asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
     };
-
-    let mesh = match build_mesh_from_channels(channels) {
-        Ok(mesh) => mesh,
-        Err(err) => {
-            set_last_error(&err);
-            return StatusCode::InvalidArgument;
-        }
+    let buffers = ChannelBuffers {
+        // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
+        positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
+        // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
+        normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
+        // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
+        uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
+        // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
+        colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
+        // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
+        indices: unsafe { slice(indices_ptr, index_count) },
     };
-    let encoded = encode_mesh(&mesh);
-    let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
+    let encoded = match encode_channels(buffers) {
+        Ok(encoded) => encoded,
+        Err(status) => return status,
+    };
 
     match read_resource_optional::<AssetServer, _>(|server| {
         // perform_reload silently no-ops on an unknown id, so reject up front to
@@ -312,17 +320,12 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
 /// `Removed` event the GPU mesh cache evicts on. The caller must detach the mesh
 /// from any renderer first. After release the id is no longer registered, so a
 /// later [`acacia_mesh_update_from_data`] on it fails loudly.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 readable UUID bytes and must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_release(asset_id_ptr: *const u8) -> StatusCode {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let asset_id = unsafe { asset_id_from_ptr(asset_id_ptr) };
+pub extern "C" fn acacia_mesh_release(asset_id_ptr: IdIn<'_>) -> StatusCode {
+    let asset_id = match required(asset_id_ptr) {
+        Ok(bytes) => asset_id(bytes),
+        Err(err) => return report("asset_id_ptr", err),
+    };
 
     match read_resource_optional::<AssetServer, _>(|server| {
         if !server.release(asset_id) {
