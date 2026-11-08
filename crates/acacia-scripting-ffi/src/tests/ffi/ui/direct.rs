@@ -10,24 +10,35 @@ fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> 
             commands: list,
         })
         .unwrap();
-    let mut pointer = std::ptr::null_mut();
-    let mut len = 0;
-    assert_eq!(
-        unsafe {
-            acacia_ui_presentation_execute(
-                input.as_ptr(),
-                input.len() as i32,
-                &mut pointer,
-                &mut len,
-            )
-        },
-        StatusCode::Ok
-    );
+    let (status, pointer, len) = execute(&input);
+    assert_eq!(status, StatusCode::Ok);
+    // SAFETY: on Ok the export hands over a `len`-byte allocation that stays
+    // valid until it is released.
     let bytes = unsafe { std::slice::from_raw_parts(pointer, len as usize) }.to_vec();
+    // SAFETY: the unchanged pair from one successful call, released once.
     unsafe {
         acacia_ui_presentation_result_release(pointer, len);
     }
     bytes
+}
+
+/// Run one encoded batch through the export, returning its status and both
+/// outputs.
+fn execute(input: &[u8]) -> (StatusCode, *mut u8, i32) {
+    let mut message = MaybeUninit::uninit();
+    let mut len = MaybeUninit::uninit();
+    // SAFETY: `input` is readable for its whole length.
+    let status = unsafe {
+        acacia_ui_presentation_execute(
+            input.as_ptr(),
+            input.len() as i32,
+            Some(&mut message),
+            Some(&mut len),
+        )
+    };
+    // SAFETY: with both outputs present, the export writes them before any
+    // other check.
+    unsafe { (status, message.assume_init(), len.assume_init()) }
 }
 
 fn results(bytes: &[u8]) -> Vec<UiCommandResult> {
@@ -167,19 +178,8 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 commands,
             })
             .unwrap();
-        let mut pointer = std::ptr::null_mut();
-        let mut len = 0;
-        assert_eq!(
-            unsafe {
-                acacia_ui_presentation_execute(
-                    input.as_ptr(),
-                    input.len() as i32,
-                    &mut pointer,
-                    &mut len,
-                )
-            },
-            StatusCode::InvalidArgument
-        );
+        let (status, pointer, len) = execute(&input);
+        assert_eq!(status, StatusCode::InvalidArgument);
         assert!(pointer.is_null());
         assert_eq!(len, 0);
         assert_eq!(
@@ -200,32 +200,19 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
 #[test]
 fn direct_transport_checks_buffers_and_world_presence() {
     clear_world_ptr();
+    // SAFETY: the missing outputs are refused before the input is read.
     assert_eq!(
-        unsafe {
-            acacia_ui_presentation_execute(
-                std::ptr::null(),
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        },
+        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, None, None) },
         StatusCode::InvalidArgument
     );
-    let mut pointer = std::ptr::null_mut();
-    let mut len = 0;
-    let input = [0u8; 32];
     assert_eq!(
-        unsafe {
-            acacia_ui_presentation_execute(
-                input.as_ptr(),
-                input.len() as i32,
-                &mut pointer,
-                &mut len,
-            )
-        },
-        StatusCode::InternalError
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "out_message: null pointer"
     );
+    let (status, pointer, _) = execute(&[0u8; 32]);
+    assert_eq!(status, StatusCode::InternalError);
     assert!(pointer.is_null());
+    // SAFETY: a null pointer is never freed.
     unsafe {
         acacia_ui_presentation_result_release(std::ptr::null_mut(), 0);
     }
@@ -423,11 +410,8 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
             commands,
         })
         .unwrap();
-    let (mut pointer, mut len) = (std::ptr::null_mut(), 0);
     assert_eq!(
-        unsafe {
-            acacia_ui_presentation_execute(read.as_ptr(), read.len() as i32, &mut pointer, &mut len)
-        },
+        execute(&read).0,
         StatusCode::Unsupported,
         "a live read needs the world"
     );

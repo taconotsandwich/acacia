@@ -3,11 +3,13 @@ use acacia_behavior::{
     BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, LayerStatus, LeafKind, VmYield,
 };
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::{
     CallbackMask, FfiBehaviorState, FfiBehaviorYield, FfiEntity, GCHandle, ManagedScriptEntry,
     ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
 };
+use std::mem::MaybeUninit;
 
 use super::access::remove_owner_instances;
 use super::snapshot::encode_snapshot;
@@ -146,8 +148,9 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
 
     let world_context = enter_world_ptr(&mut world as *mut World).expect("bind behavior world");
     let graph = condition_graph();
-    let mut handle = 0;
+    let mut handle = MaybeUninit::uninit();
     assert_eq!(
+        // SAFETY: `graph` is readable for its whole length.
         unsafe {
             acacia_behavior_create(
                 ffi_entity,
@@ -155,83 +158,83 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
                 attachment_identity,
                 graph.as_ptr(),
                 graph.len() as i32,
-                &mut handle,
+                Some(&mut handle),
             )
         },
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let handle = unsafe { handle.assume_init() };
     assert_ne!(handle, 0);
 
-    let mut yielded = std::mem::MaybeUninit::<FfiBehaviorYield>::uninit();
+    let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
     assert_eq!(
-        unsafe {
-            acacia_behavior_tick(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                handle,
-                0.0,
-                yielded.as_mut_ptr(),
-            )
-        },
+        acacia_behavior_tick(
+            ffi_entity,
+            script_type_id.0,
+            attachment_identity,
+            handle,
+            0.0,
+            Some(&mut yielded),
+        ),
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
     let yielded = unsafe { yielded.assume_init() };
     assert_eq!(yielded.kind, 0);
     assert_eq!(yielded.leaf_index, 0);
     assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
 
-    let mut completed = std::mem::MaybeUninit::<FfiBehaviorYield>::uninit();
+    let mut completed = MaybeUninit::<FfiBehaviorYield>::uninit();
     assert_eq!(
-        unsafe {
-            acacia_behavior_resume_condition(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                handle,
-                1,
-                completed.as_mut_ptr(),
-            )
-        },
+        acacia_behavior_resume_condition(
+            ffi_entity,
+            script_type_id.0,
+            attachment_identity,
+            handle,
+            1,
+            Some(&mut completed),
+        ),
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
     let completed = unsafe { completed.assume_init() };
     assert_eq!(completed.kind, 3);
     assert_eq!(completed.status, LayerStatus::Success as u8);
 
-    let mut state = std::mem::MaybeUninit::<FfiBehaviorState>::uninit();
+    let mut state = MaybeUninit::<FfiBehaviorState>::uninit();
     assert_eq!(
-        unsafe {
-            acacia_behavior_get_state(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                handle,
-                state.as_mut_ptr(),
-            )
-        },
+        acacia_behavior_get_state(
+            ffi_entity,
+            script_type_id.0,
+            attachment_identity,
+            handle,
+            Some(&mut state),
+        ),
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
     let state = unsafe { state.assume_init() };
     assert_eq!(state.graph_revision, 1);
     assert_eq!(state.status, LayerStatus::Success as u8);
 
-    let mut snapshot_len = 0;
+    let mut snapshot_len = MaybeUninit::uninit();
     assert_eq!(
-        unsafe {
-            acacia_behavior_snapshot_len(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                handle,
-                &mut snapshot_len,
-            )
-        },
+        acacia_behavior_snapshot_len(
+            ffi_entity,
+            script_type_id.0,
+            attachment_identity,
+            handle,
+            Some(&mut snapshot_len),
+        ),
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let snapshot_len = unsafe { snapshot_len.assume_init() };
     let mut snapshot = vec![0; snapshot_len as usize];
-    let mut written = 0;
+    let mut written = MaybeUninit::uninit();
     assert_eq!(
+        // SAFETY: `snapshot` is writable for `snapshot_len` bytes.
         unsafe {
             acacia_behavior_snapshot_copy(
                 ffi_entity,
@@ -240,11 +243,13 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
                 handle,
                 snapshot.as_mut_ptr(),
                 snapshot_len,
-                &mut written,
+                Some(&mut written),
             )
         },
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let written = unsafe { written.assume_init() };
     assert_eq!(written, snapshot_len);
     assert_eq!(&snapshot[..4], b"ACBS");
 
@@ -252,21 +257,39 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         acacia_behavior_destroy(ffi_entity, script_type_id.0, attachment_identity, handle),
         StatusCode::Ok
     );
-    let mut stale_state = std::mem::MaybeUninit::<FfiBehaviorState>::uninit();
+    let mut stale_state = MaybeUninit::<FfiBehaviorState>::uninit();
     assert_eq!(
-        unsafe {
-            acacia_behavior_get_state(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                handle,
-                stale_state.as_mut_ptr(),
-            )
-        },
+        acacia_behavior_get_state(
+            ffi_entity,
+            script_type_id.0,
+            attachment_identity,
+            handle,
+            Some(&mut stale_state),
+        ),
         StatusCode::InvalidHandle
     );
     drop(world_context);
     assert!(world.get_component::<BehaviorRuntimeSet>(entity).is_none());
+}
+
+#[test]
+fn null_outputs_name_the_argument() {
+    let entity = FfiEntity(1);
+    assert_eq!(
+        acacia_behavior_tick(entity, 1, 1, 1, 0.0, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_yield: null pointer");
+    assert_eq!(
+        acacia_behavior_get_state(entity, 1, 1, 1, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_state: null pointer");
+    assert_eq!(
+        acacia_behavior_snapshot_len(entity, 1, 1, 1, None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_len: null pointer");
 }
 
 fn condition_vm() -> BehaviorVm {

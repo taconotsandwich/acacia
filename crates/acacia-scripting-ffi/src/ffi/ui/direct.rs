@@ -11,21 +11,24 @@ use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 /// presentation refused with `Unsupported`.
 ///
 /// # Safety
-/// Input bytes and both writable outputs must be valid for this call.
+/// `input` must be readable for `input_len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_execute(
     input: *const u8,
     input_len: i32,
-    out_message: *mut *mut u8,
-    out_len: *mut i32,
+    out_message: Out<'_, *mut u8>,
+    out_len: Out<'_, i32>,
 ) -> StatusCode {
-    if out_message.is_null() || out_len.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    unsafe {
-        *out_message = std::ptr::null_mut();
-        *out_len = 0;
-    }
+    let out_message = match required(out_message) {
+        Ok(out) => out,
+        Err(err) => return report("out_message", err),
+    };
+    let out_len = match required(out_len) {
+        Ok(out) => out,
+        Err(err) => return report("out_len", err),
+    };
+    out_message.write(std::ptr::null_mut());
+    out_len.write(0);
     if input.is_null() || input_len < 0 || input_len as u32 > acacia_ui::UI_ABI_MAX_MESSAGE_BYTES {
         set_last_error("invalid UI command message input");
         return StatusCode::InvalidArgument;
@@ -38,10 +41,8 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
     match answer {
         Some(Ok(message)) => {
             let message = message.into_boxed_slice();
-            unsafe {
-                *out_len = message.len() as i32;
-                *out_message = Box::into_raw(message) as *mut u8;
-            }
+            out_len.write(message.len() as i32);
+            out_message.write(Box::into_raw(message) as *mut u8);
             StatusCode::Ok
         }
         Some(Err(error @ UiProxyError::Message(_))) => {

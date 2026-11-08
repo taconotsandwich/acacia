@@ -1,6 +1,7 @@
 use acacia_behavior::BehaviorSnapshot;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance};
 
@@ -93,25 +94,22 @@ fn capture_snapshot(
     })
 }
 
-/// # Safety
-///
-/// `out_len` must point to a writable `i32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_behavior_snapshot_len(
+pub extern "C" fn acacia_behavior_snapshot_len(
     entity: FfiEntity,
     script_type_id: u64,
     attachment_identity: u64,
     handle: u64,
-    out_len: *mut i32,
+    out_len: Out<'_, i32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        set_last_error("behavior snapshot length output pointer is null");
-        return StatusCode::InvalidArgument;
-    }
-    unsafe { out_len.write(0) };
+    let out_len = match required(out_len) {
+        Ok(out) => out,
+        Err(err) => return report("out_len", err),
+    };
+    out_len.write(0);
     match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
         Ok(bytes) => {
-            unsafe { out_len.write(bytes.len() as i32) };
+            out_len.write(bytes.len() as i32);
             StatusCode::Ok
         }
         Err(status) => status,
@@ -120,8 +118,7 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_len(
 
 /// # Safety
 ///
-/// `buffer` must point to at least `buffer_len` writable bytes. `out_written`
-/// must point to a writable `i32`.
+/// `buffer` must point to at least `buffer_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     entity: FfiEntity,
@@ -130,13 +127,13 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     handle: u64,
     buffer: *mut u8,
     buffer_len: i32,
-    out_written: *mut i32,
+    out_written: Out<'_, i32>,
 ) -> StatusCode {
-    if out_written.is_null() {
-        set_last_error("behavior snapshot written output pointer is null");
-        return StatusCode::InvalidArgument;
-    }
-    unsafe { out_written.write(0) };
+    let out_written = match required(out_written) {
+        Ok(out) => out,
+        Err(err) => return report("out_written", err),
+    };
+    out_written.write(0);
     if buffer_len < 0 {
         set_last_error("behavior snapshot buffer length must be non-negative");
         return StatusCode::InvalidArgument;
@@ -155,7 +152,7 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     }
     unsafe {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len());
-        out_written.write(bytes.len() as i32);
     }
+    out_written.write(bytes.len() as i32);
     StatusCode::Ok
 }

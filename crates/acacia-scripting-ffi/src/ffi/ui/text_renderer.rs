@@ -103,50 +103,46 @@ impl FfiTextRenderer {
     }
 }
 
-/// # Safety
-/// `out_data` must point to one writable FfiTextRenderer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_text_renderer_get(
+pub extern "C" fn acacia_ui_text_renderer_get(
     entity: FfiEntity,
-    out_data: *mut FfiTextRenderer,
+    out_data: Out<'_, FfiTextRenderer>,
 ) -> StatusCode {
-    if out_data.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+    let out_data = match required(out_data) {
+        Ok(out) => out,
+        Err(err) => return report("out_data", err),
+    };
     let renderer = match read_renderer(Entity::from(entity)) {
         Ok(renderer) => renderer,
         Err(status) => return status,
     };
-    unsafe {
-        *out_data = FfiTextRenderer {
-            font_id: *renderer.font.uuid().as_bytes(),
-            font_size: renderer.font_size,
-            color: FfiColor {
-                r: renderer.color[0],
-                g: renderer.color[1],
-                b: renderer.color[2],
-                a: renderer.color[3],
-            },
-            sorting_order: renderer.sorting_order,
-            visible: u8::from(renderer.visible),
-            pixels_per_unit: renderer.pixels_per_unit,
-            max_width: renderer.max_width,
-        };
-    }
+    out_data.write(FfiTextRenderer {
+        font_id: *renderer.font.uuid().as_bytes(),
+        font_size: renderer.font_size,
+        color: FfiColor {
+            r: renderer.color[0],
+            g: renderer.color[1],
+            b: renderer.color[2],
+            a: renderer.color[3],
+        },
+        sorting_order: renderer.sorting_order,
+        visible: u8::from(renderer.visible),
+        pixels_per_unit: renderer.pixels_per_unit,
+        max_width: renderer.max_width,
+    });
     StatusCode::Ok
 }
 
-/// # Safety
-/// `data` must point to one readable FfiTextRenderer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_text_renderer_set(
+pub extern "C" fn acacia_ui_text_renderer_set(
     entity: FfiEntity,
-    data: *const FfiTextRenderer,
+    data: In<'_, FfiTextRenderer>,
 ) -> StatusCode {
-    if data.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let Ok(replacement) = (unsafe { *data }).renderer(String::new()) else {
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
+    let Ok(replacement) = data.renderer(String::new()) else {
         return StatusCode::InvalidArgument;
     };
     let entity = Entity::from(entity);
@@ -180,22 +176,23 @@ unsafe fn read_text(pointer: *const u8, len: i32) -> Result<String, StatusCode> 
 }
 
 /// # Safety
-/// `data` and `text` must be readable for their stated sizes.
+/// `text` must be readable for `text_len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     entity: FfiEntity,
-    data: *const FfiTextRenderer,
+    data: In<'_, FfiTextRenderer>,
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    if data.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     let text = match unsafe { read_text(text, text_len) } {
         Ok(text) => text,
         Err(status) => return status,
     };
-    let renderer = match (unsafe { *data }).renderer(text) {
+    let renderer = match data.renderer(text) {
         Ok(renderer) => renderer,
         Err(status) => return status,
     };

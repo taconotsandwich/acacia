@@ -11,19 +11,15 @@ const UNMOUNTED: FfiUiCanvasMount = FfiUiCanvasMount {
     element_generation: 0,
 };
 
-/// # Safety
-///
-/// `out_data` must point to a valid, writable `FfiUiCanvasMount`. Must not be
-/// null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
+pub extern "C" fn acacia_ui_canvas_mount_get(
     entity: FfiEntity,
-    out_data: *mut FfiUiCanvasMount,
+    out_data: Out<'_, FfiUiCanvasMount>,
 ) -> StatusCode {
-    if out_data.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_data = match required(out_data) {
+        Ok(out) => out,
+        Err(err) => return report("out_data", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -37,9 +33,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
                 element_slot: mount.element.slot,
                 element_generation: mount.element.generation,
             });
-        unsafe {
-            *out_data = mount;
-        }
+        out_data.write(mount);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -55,27 +49,22 @@ pub unsafe extern "C" fn acacia_ui_canvas_mount_get(
 /// canvas, a mount that names no element, and a host that is the canvas or is
 /// drawn inside it are refused with `InvalidArgument`, leaving the canvas as it
 /// was.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiUiCanvasMount`. Must not be
-/// null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_ui_canvas_mount_set(
+pub extern "C" fn acacia_ui_canvas_mount_set(
     entity: FfiEntity,
-    data: *const FfiUiCanvasMount,
+    data: In<'_, FfiUiCanvasMount>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let data = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if let Err(status) = require_canvas(world, e) {
             return status;
         }
-        let ffi = unsafe { *data };
+        let ffi = data;
         let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui::UICanvasMount {
             host,
             element: acacia_ui::UiElementId::new(ffi.element_slot, ffi.element_generation),

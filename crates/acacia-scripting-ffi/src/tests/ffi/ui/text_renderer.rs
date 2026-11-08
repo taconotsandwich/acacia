@@ -1,6 +1,16 @@
 use super::*;
 use acacia_scripting_core::types::FfiColor;
 
+/// What the FFI reports for the text renderer on `entity`.
+fn renderer_of(entity: FfiEntity) -> Result<FfiTextRenderer, StatusCode> {
+    let mut out = MaybeUninit::uninit();
+    match acacia_ui_text_renderer_get(entity, Some(&mut out)) {
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+        status => Err(status),
+    }
+}
+
 fn data() -> FfiTextRenderer {
     FfiTextRenderer {
         font_id: [0; 16],
@@ -27,11 +37,13 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
     let mut config = data();
     let text = "Score 120 — 好";
     assert_eq!(
-        unsafe { acacia_ui_text_renderer_add(entity, &config, text.as_ptr(), text.len() as i32) },
+        unsafe {
+            acacia_ui_text_renderer_add(entity, Some(&config), text.as_ptr(), text.len() as i32)
+        },
         StatusCode::Ok
     );
     assert_eq!(
-        unsafe { acacia_ui_text_renderer_add(entity, &config, std::ptr::null(), 0) },
+        unsafe { acacia_ui_text_renderer_add(entity, Some(&config), std::ptr::null(), 0) },
         StatusCode::AlreadyExists
     );
     let len = unsafe { acacia_ui_text_renderer_text_read(entity, std::ptr::null_mut(), 0) };
@@ -51,18 +63,15 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
     config.color.a = 0.5;
     config.sorting_order = -4;
     assert_eq!(
-        unsafe { acacia_ui_text_renderer_set(entity, &config) },
+        acacia_ui_text_renderer_set(entity, Some(&config)),
         StatusCode::Ok
     );
     config.pixels_per_unit = 0.0;
     assert_eq!(
-        unsafe { acacia_ui_text_renderer_set(entity, &config) },
+        acacia_ui_text_renderer_set(entity, Some(&config)),
         StatusCode::InvalidArgument
     );
-    assert_eq!(
-        unsafe { acacia_ui_text_renderer_get(entity, &mut config) },
-        StatusCode::Ok
-    );
+    config = renderer_of(entity).expect("the renderer reads back");
     assert_eq!(config.pixels_per_unit, 100.0);
     assert_eq!(config.color.a, 0.5);
     assert_eq!(config.sorting_order, -4);
@@ -89,8 +98,8 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
         StatusCode::ComponentNotFound
     );
     assert_eq!(
-        unsafe { acacia_ui_text_renderer_get(entity, &mut config) },
-        StatusCode::ComponentNotFound
+        renderer_of(entity).err(),
+        Some(StatusCode::ComponentNotFound)
     );
 }
 
@@ -109,7 +118,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         begin_script_overlay();
         let mut config = data();
         assert_eq!(
-            unsafe { acacia_ui_text_renderer_add(entity, &config, std::ptr::null(), 0) },
+            unsafe { acacia_ui_text_renderer_add(entity, Some(&config), std::ptr::null(), 0) },
             StatusCode::Ok
         );
         assert_eq!(acacia_component_exists(entity, 65), StatusCode::Ok);
@@ -126,13 +135,10 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         config.color.a = 0.25;
         config.sorting_order = 7;
         assert_eq!(
-            unsafe { acacia_ui_text_renderer_set(entity, &config) },
+            acacia_ui_text_renderer_set(entity, Some(&config)),
             StatusCode::Ok
         );
-        assert_eq!(
-            unsafe { acacia_ui_text_renderer_get(entity, &mut config) },
-            StatusCode::Ok
-        );
+        config = renderer_of(entity).expect("the renderer reads back");
         assert_eq!(config.color.a, 0.25);
         assert_eq!(config.sorting_order, 7);
         let mut output = [0; 8];
@@ -147,11 +153,11 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            unsafe { acacia_ui_text_renderer_get(entity, &mut config) },
-            StatusCode::ComponentNotFound
+            renderer_of(entity).err(),
+            Some(StatusCode::ComponentNotFound)
         );
         assert_eq!(
-            unsafe { acacia_ui_text_renderer_add(entity, &data(), b"new".as_ptr(), 3) },
+            unsafe { acacia_ui_text_renderer_add(entity, Some(&data()), b"new".as_ptr(), 3) },
             StatusCode::Ok
         );
         assert_eq!(acacia_component_exists(entity, 65), StatusCode::Ok);

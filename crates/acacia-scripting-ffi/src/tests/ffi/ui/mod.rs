@@ -4,6 +4,7 @@ use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -70,12 +71,22 @@ fn canvas_build_config() -> acacia_ui::systems::UICanvasBuildConfig {
     }
 }
 
+/// What the FFI reports for the canvas on `entity`.
+fn canvas_of(entity: FfiEntity) -> Result<FfiUiCanvas, StatusCode> {
+    let mut out = MaybeUninit::uninit();
+    match acacia_ui_canvas_get(entity, Some(&mut out)) {
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+        status => Err(status),
+    }
+}
+
 fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui::UiElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
     assert_eq!(
-        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+        acacia_ui_canvas_add(FfiEntity::from(canvas), Some(&data)),
         StatusCode::Ok
     );
 
@@ -98,9 +109,10 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
 #[test]
 fn canvas_get_no_world() {
     clear_world_ptr();
-    let mut out = default_ffi_canvas();
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity(1), &mut out) };
-    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(
+        canvas_of(FfiEntity(1)).err(),
+        Some(StatusCode::InternalError)
+    );
 }
 
 #[test]
@@ -108,8 +120,20 @@ fn canvas_get_null_ptr() {
     let mut world = setup();
     set_world_ptr(&mut world as *mut World);
 
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity(1), std::ptr::null_mut()) };
+    let status = acacia_ui_canvas_get(FfiEntity(1), None);
     assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "out_data: null pointer"
+    );
+    assert_eq!(
+        acacia_ui_canvas_set(FfiEntity(1), None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "data: null pointer"
+    );
 
     clear_world_ptr();
 }
@@ -136,25 +160,22 @@ fn canvas_add_get_set_round_trips_target_camera() {
     data.sort_order = 7;
     data.target_camera = FfiEntity::from(camera_entity).0;
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::Ok);
 
-    let mut out = default_ffi_canvas();
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
-    assert_eq!(status, StatusCode::Ok);
+    let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
     assert_eq!(out.target_camera, FfiEntity::from(camera_entity).0);
     assert_eq!(out.sort_order, 7);
 
     data.target_camera = 0;
-    let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_set(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::InvalidArgument);
 
     data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceOverlay);
-    let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_set(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::Ok);
 
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
-    assert_eq!(status, StatusCode::Ok);
+    let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
     assert_eq!(out.target_camera, 0);
 
     clear_world_ptr();
@@ -170,7 +191,7 @@ fn canvas_add_rejects_screen_space_camera_without_target_camera() {
     data.document_id = [4; 16];
     data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::InvalidArgument);
 
     clear_world_ptr();
@@ -186,7 +207,7 @@ fn canvas_add_rejects_world_space_without_world_placement() {
     data.document_id = [5; 16];
     data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::WorldSpace);
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::InvalidArgument);
 
     clear_world_ptr();
@@ -210,7 +231,7 @@ fn canvas_add_loads_document_through_asset_server() {
     let mut data = default_ffi_canvas();
     data.document_id = *document_id.uuid().as_bytes();
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+    let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
     assert_eq!(status, StatusCode::Ok);
 
     let canvas = world
@@ -231,7 +252,7 @@ fn canvas_remove_no_component() {
 
     let e = world.spawn();
     let ffi_e = FfiEntity::from(e);
-    let status = unsafe { acacia_ui_canvas_remove(ffi_e) };
+    let status = acacia_ui_canvas_remove(ffi_e);
     assert_eq!(status, StatusCode::ComponentNotFound);
 
     clear_world_ptr();
@@ -409,7 +430,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     data.document_id = *document_id.uuid().as_bytes();
     set_world_ptr(&mut app.world as *mut World);
     assert_eq!(
-        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+        acacia_ui_canvas_add(FfiEntity::from(canvas), Some(&data)),
         StatusCode::Ok
     );
     clear_world_ptr();
