@@ -54,7 +54,7 @@ pub unsafe extern "C" fn acacia_texture2d_create(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
         let destroyed = {
             let reg = world.resource_mut::<Tex2DRegistry>();
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
         {
             let reg = world.resource_mut::<Tex2DRegistry>();

@@ -113,6 +113,10 @@ pub use field_tlv::{AuthoredValue, TlvError, decode_fields, encode_fields};
 // same type its own `glam` dependency names.
 #[cfg(feature = "managed-data")]
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+// Re-exported so FFI crates that already link this crate read their pointer
+// arguments through `acacia_scripting_core::abi` without a second dependency.
+pub use acacia_ffi_abi as abi;
+pub use error_buffer::report;
 #[cfg(feature = "managed")]
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 #[cfg(feature = "managed-data")]

@@ -149,6 +149,6 @@ fn handle_bits_roundtrip() {
     let mut reg = Tex2DRegistry::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
     let bits = h.to_bits();
-    let h2: Handle<RuntimeTexture> = unsafe { Handle::from_bits(bits) };
+    let h2: Handle<RuntimeTexture> = Handle::from_bits(bits);
     assert!(reg.get(h2).is_some());
 }

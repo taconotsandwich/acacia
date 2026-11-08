@@ -66,7 +66,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
         let reg = world.resource_mut::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RenderTexture> = Handle::from_bits(handle);
         let destroyed = if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
             reg.destroy_with_gpu_textures(h, texture_store)
         } else {
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn acacia_render_texture_get_width(handle: u64, out: *mut 
     }
     match with_world(|world| {
         let reg = world.resource::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RenderTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(rt) => {
                 unsafe { *out = rt.width };
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_render_texture_get_height(
     }
     match with_world(|world| {
         let reg = world.resource::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RenderTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(rt) => {
                 unsafe { *out = rt.height };

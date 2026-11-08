@@ -200,9 +200,7 @@ pub(crate) fn target_size(
     if camera.target_texture == 0 {
         return screen;
     }
-    // SAFETY: the bits name a registry slot and are only looked up in it; a
-    // stale or foreign value finds no texture.
-    let handle: Handle<RenderTexture> = unsafe { Handle::from_bits(camera.target_texture) };
+    let handle: Handle<RenderTexture> = Handle::from_bits(camera.target_texture);
     targets
         .and_then(|targets| targets.get(handle))
         .map_or(screen, |target| ScreenSize {

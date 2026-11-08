@@ -17,7 +17,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_width(handle: u64, out: *mut u32) 
     }
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(tex) => {
                 unsafe { *out = tex.width };
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_height(handle: u64, out: *mut u32)
     }
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(tex) => {
                 unsafe { *out = tex.height };
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_mut(h) {
             Some(tex) => {
                 tex.filter_mode = filter;
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> Statu
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_mut(h) {
             Some(tex) => {
                 tex.wrap_mode = wrap;

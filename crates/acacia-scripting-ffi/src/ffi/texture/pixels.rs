@@ -25,7 +25,7 @@ pub extern "C" fn acacia_texture2d_set_pixel(
     }
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         if reg.set_pixel(h, x as u32, y as u32, r, g, b, a) {
             StatusCode::Ok
         } else {
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixel(
 
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_pixel(h, x as u32, y as u32) {
             Some(px) => {
                 unsafe {
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         if reg.set_pixels(h, slice) {
             StatusCode::Ok
         } else {
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixels(
 
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_pixels(h) {
             Some(pixels) => {
                 let copy_len = pixels.len().min(buf_len as usize);

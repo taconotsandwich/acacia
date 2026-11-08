@@ -254,7 +254,7 @@ fn build_dispatch_plan(
                 name: layout.name.clone(),
             });
         };
-        let handle: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(*bits) };
+        let handle: Handle<ComputeBufferEntry> = Handle::from_bits(*bits);
         let Some(buffer) = compute_buffers.ensure_gpu_buffer(handle, gpu, buffer_store) else {
             return Err(ComputeDispatchError::InvalidBufferHandle {
                 name: layout.name.clone(),
@@ -294,7 +294,7 @@ fn build_dispatch_plan(
                 name: layout.name.clone(),
             });
         };
-        let handle: Handle<RuntimeTexture> = unsafe { Handle::from_bits(*bits) };
+        let handle: Handle<RuntimeTexture> = Handle::from_bits(*bits);
         let Some(texture) = runtime_textures.ensure_gpu_texture(handle, gpu, texture_store) else {
             return Err(ComputeDispatchError::InvalidTextureHandle {
                 name: layout.name.clone(),

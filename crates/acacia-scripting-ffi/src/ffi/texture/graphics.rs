@@ -22,8 +22,8 @@ pub extern "C" fn acacia_graphics_blit(src: u64, dst: u64) -> StatusCode {
 }
 
 fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> StatusCode {
-    let src_handle: Handle<RuntimeTexture> = unsafe { Handle::from_bits(src) };
-    let dst_handle: Handle<RenderTexture> = unsafe { Handle::from_bits(dst) };
+    let src_handle: Handle<RuntimeTexture> = Handle::from_bits(src);
+    let dst_handle: Handle<RenderTexture> = Handle::from_bits(dst);
     let (src_width, src_height, src_format, src_pixels) = {
         let textures = world.resource::<Tex2DRegistry>();
         let Some(texture) = textures.get(src_handle) else {

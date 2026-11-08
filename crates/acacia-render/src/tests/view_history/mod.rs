@@ -27,9 +27,7 @@ fn view_projection(x: f32) -> Option<Mat4> {
 }
 
 fn texture(bits: u64) -> TextureHandle {
-    // SAFETY: the store only compares and hands back handles; none of these
-    // is resolved against a texture store.
-    unsafe { TextureHandle::from_bits(bits) }
+    TextureHandle::from_bits(bits)
 }
 
 fn kept(name: &str, texture: TextureHandle) -> Vec<(String, TextureHandle)> {
