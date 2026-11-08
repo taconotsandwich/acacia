@@ -95,6 +95,20 @@ unsafe-budget:
     done
     exit "$status"
 
+# LayoutTree is Send and Sync only while taffy's `calc` feature is off: a
+# calc() length is the one CompactLength that holds a real pointer (see
+# crates/acacia-ui-layout/src/tree.rs). Fail if any workspace crate turns it
+# on, with every feature selected, for any target.
+taffy-calc-off:
+    #!/bin/bash
+    set -euo pipefail
+    features=$(cargo tree --locked --workspace --all-features --target all -e features -i taffy)
+    if grep -F 'taffy feature "calc"' <<<"$features" >&2; then
+        echo "taffy-calc-off: the lines above enable taffy's calc feature, which LayoutTree's Send and Sync impls rule out" >&2
+        exit 1
+    fi
+    echo "taffy calc: off for every workspace crate, feature and target"
+
 # Check the Kubernetes lifecycle on the configured Linux host.
 k8s:
     @containers/kubernetes/conformance
