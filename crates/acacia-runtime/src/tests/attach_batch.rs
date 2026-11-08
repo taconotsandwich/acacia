@@ -30,6 +30,9 @@ unsafe extern "C" fn attach_batch_enter(
     use std::sync::atomic::Ordering;
 
     ATTACH_BATCH_ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
+    // SAFETY: The host attach path calls `play.enter` with `buffer.as_ptr()` and `buffer.len()` of
+    // its encoded request `Vec<u8>`, which stays alive and unmodified for this call; `u8` needs no
+    // alignment, so the slice covers exactly the initialized request bytes.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mut offset = 0usize;
     let mut instances = Vec::new();
@@ -61,6 +64,9 @@ unsafe extern "C" fn attach_batch_enter(
     let len = i32::try_from(instances.len()).unwrap();
     std::mem::forget(instances);
     ATTACH_BATCH_RESPONSE_PTR.store(ptr as usize, Ordering::SeqCst);
+    // SAFETY: `out_buf_ptr` and `out_buf_len` are `&mut out_ptr` and `&mut out_len` from the host's
+    // attach scope: live, aligned `*mut u8` and `i32` locals that nothing else accesses during this
+    // call.
     unsafe {
         out_buf_ptr.write(ptr);
         out_buf_len.write(len);

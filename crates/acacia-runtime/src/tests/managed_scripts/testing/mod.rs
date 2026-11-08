@@ -28,6 +28,10 @@ fn native_dispatch_executes_once_then_copies_the_cached_utf8_response() {
         } else {
             assert_eq!(len, 0);
             assert_eq!(capacity as usize, response.len());
+            // SAFETY: This is the null-request copy call, where `dispatch_native` passes `vec![0;
+            // required]` and `required` as `capacity`; `required` is the `response.len()` this fake
+            // returned before, which the assert above rechecks. The source is a static literal, so
+            // the regions are distinct and `response.len()` bytes are readable and writable.
             unsafe {
                 std::ptr::copy_nonoverlapping(response.as_ptr(), output, response.len());
             }

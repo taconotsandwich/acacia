@@ -31,6 +31,10 @@ unsafe extern "C" fn observe_managed_reference_collection(
         DispatchControlRecord, Opcode, PacketView, RetirementIdentity, ScriptDispatchControl,
     };
 
+    // SAFETY: This probe is installed as `ScriptDispatcher::dispatch_packet`, and every host path
+    // that calls it (`managed_dispatch::invoke`, `ManagedPhasePacket`, `ManagedControlPacket`)
+    // passes its own packet `Vec` and full length, borrowed exclusively for the call: `packet_len`
+    // initialized, writable bytes, as `ManagedScriptDispatchPacketFn` documents.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let observed = (|| {
         let view = PacketView::decode_request(packet).map_err(|error| error.to_string())?;
@@ -68,6 +72,10 @@ unsafe extern "C" fn observe_managed_reference_collection(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let forward = forward.expect("managed dispatch callback must be installed");
+    // SAFETY: `forward` is the managed `DispatchPacket` callback this probe replaced, taken from
+    // the world's `ScriptDispatcher` and resolved from the shared, never-unloaded runtime. It
+    // receives the same packet pointer and full capacity this probe got, and the `packet` slice
+    // above is no longer used, so the managed side has the buffer to itself.
     unsafe { forward(packet_ptr, packet_len) }
 }
 

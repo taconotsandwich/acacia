@@ -28,6 +28,8 @@ unsafe extern "C" fn classified_enter(
     out_buf_ptr: *mut *mut u8,
     out_buf_len: *mut i32,
 ) -> i32 {
+    // SAFETY: The host attach path passes the pointer and length of its live encoded request
+    // `Vec<u8>`, so `buf_len` initialized bytes stay readable at `buf_ptr` for this call.
     let request = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
     let mode = ENTER_MODE.load(Ordering::Acquire);
     let mut response = Box::new([0u8; RESPONSE_CAPACITY]);
@@ -75,6 +77,9 @@ unsafe extern "C" fn classified_enter(
     }
 
     if response_count == 0 {
+        // SAFETY: Both out-pointers are the host's live `&mut out_ptr` and `&mut out_len` locals,
+        // aligned for `*mut u8` and `i32`. A null pointer with length 0 is the empty response the
+        // host accepts and never frees.
         unsafe {
             out_buf_ptr.write(std::ptr::null_mut());
             out_buf_len.write(0);
@@ -83,6 +88,9 @@ unsafe extern "C" fn classified_enter(
     }
 
     let response_len = response_count * MANAGED_PLAY_RESPONSE_RECORD_SIZE;
+    // SAFETY: The out-pointers are the host's live, aligned `&mut out_ptr` and `&mut out_len`
+    // locals. The written pointer owns the leaked `[u8; RESPONSE_CAPACITY]` box, and `response_len`
+    // is at most that capacity because the indexing above stays in bounds.
     unsafe {
         out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
         out_buf_len.write(response_len as i32);
@@ -94,6 +102,9 @@ unsafe extern "C" fn free_classified_response(ptr: *mut u8) {
     if ptr.is_null() {
         return;
     }
+    // SAFETY: A non-null `ptr` only ever comes from `Box::into_raw` of the `Box<[u8;
+    // RESPONSE_CAPACITY]>` in `classified_enter`, and the host frees each response once, so
+    // rebuilding that exact box type returns the allocation with its original layout.
     let response = unsafe { Box::from_raw(ptr.cast::<[u8; RESPONSE_CAPACITY]>()) };
     let handles = response
         .as_chunks::<MANAGED_PLAY_RESPONSE_RECORD_SIZE>()

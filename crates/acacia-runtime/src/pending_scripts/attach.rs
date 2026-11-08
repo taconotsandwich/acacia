@@ -122,6 +122,12 @@ fn attach_managed_play_response(
     let response: &mut [u8] = if record_count == 0 {
         &mut []
     } else {
+        // SAFETY: `out_ptr` and `out_len` are what `play.enter` wrote: managed `PlayModeRuntime`
+        // allocates the response with `Marshal.AllocHGlobal`, exclusively for this host, and
+        // `free_managed_play_response` releases it only after this function returns.
+        // `validate_managed_play_response_shape` proved `out_len` is non-negative and equals
+        // `record_count * MANAGED_PLAY_RESPONSE_RECORD_SIZE`, this branch has `record_count > 0`,
+        // and the check above rejected a null `out_ptr`; `u8` needs no alignment.
         unsafe { std::slice::from_raw_parts_mut(out_ptr.cast::<u8>(), out_len as usize) }
     };
     let mut pending = pending_script_attach_keys(entries);

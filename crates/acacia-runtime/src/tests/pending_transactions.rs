@@ -129,6 +129,9 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
         out_buf_len: *mut i32,
     ) -> i32 {
         let response = Box::new([0u8; 31]);
+        // SAFETY: The host passes `&mut out_ptr` and `&mut out_len`, live locals aligned for `*mut
+        // u8` and `i32`. The pointer written owns a leaked `Box<[u8; 31]>`, and 31 is its real
+        // length; the host rejects the non-canonical length without reading past it.
         unsafe {
             out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
             out_buf_len.write(31);
@@ -139,6 +142,9 @@ fn attach_pending_managed_scripts_poison_on_malformed_managed_response() {
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         FREE_CALLS.fetch_add(1, Ordering::SeqCst);
         if !ptr.is_null() {
+            // SAFETY: A non-null `ptr` here is the `Box<[u8; 31]>` that `fake_enter` leaked, passed
+            // back by the host exactly once, so rebuilding that box type frees it with its original
+            // layout.
             unsafe {
                 drop(Box::from_raw(ptr.cast::<[u8; 31]>()));
             }
@@ -198,9 +204,15 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
         out_buf_ptr: *mut *mut u8,
         out_buf_len: *mut i32,
     ) -> i32 {
+        // SAFETY: The host's request starts with the 8 little-endian entity bytes of its single
+        // entry, which holds at least 14 bytes, so 8 bytes are readable at `buf_ptr`;
+        // `read_unaligned` needs no alignment from the `Vec<u8>` buffer.
         let entity_bits = unsafe { buf_ptr.cast::<u64>().read_unaligned() };
         let mut response = Box::new([0u8; 32]);
         response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+        // SAFETY: Both out-pointers are the host's live `&mut out_ptr` and `&mut out_len` locals,
+        // aligned for `*mut u8` and `i32`; the pointer written owns a leaked `Box<[u8; 32]>` whose
+        // length is the 32 written.
         unsafe {
             out_buf_ptr.write(Box::into_raw(response).cast::<u8>());
             out_buf_len.write(32);
@@ -211,6 +223,9 @@ fn attach_pending_managed_scripts_poison_on_zero_managed_handle() {
     unsafe extern "C" fn fake_free(ptr: *mut u8) {
         FREE_CALLS.fetch_add(1, Ordering::SeqCst);
         if !ptr.is_null() {
+            // SAFETY: The host returns the pointer `fake_enter` wrote exactly once, and it came
+            // from `Box::into_raw` of a `Box<[u8; 32]>`, so rebuilding that box type releases it
+            // with the same layout.
             unsafe {
                 drop(Box::from_raw(ptr.cast::<[u8; 32]>()));
             }
