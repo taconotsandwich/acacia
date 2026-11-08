@@ -1,6 +1,9 @@
+use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_physics2d::ffi::DOMAIN_FFI_EXPORTS;
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 // Six descriptor domains share this target, so the cases stay in a module each
@@ -8,6 +11,16 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 // own `setup_world` and `reset_dispatch_state`.
 mod physics;
 mod rigidbody;
+
+/// Calls an export with one output slot and returns what it wrote on `Ok`.
+fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
+    let mut slot = MaybeUninit::uninit();
+    match call(Some(&mut slot)) {
+        // SAFETY: the physics2d exports write their output before returning Ok.
+        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
+        status => Err(status),
+    }
+}
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {

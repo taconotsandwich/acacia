@@ -168,7 +168,7 @@ public class Terrain2DTests
         if (!NativeFfiFixture.IsAvailable("terrain2d.component", fixtureExports.Concat(exports).ToArray()))
             return;
 
-        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, worldHandle);
         try
         {
@@ -179,7 +179,7 @@ public class Terrain2DTests
         }
         finally
         {
-            Assert.NotEqual((byte)0, NativeMethods.acacia_test_world_uninstall(worldHandle));
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
         }
     }
 

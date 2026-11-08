@@ -1,14 +1,16 @@
+use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::IVec2;
 
-use crate::{TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle};
+use crate::{RectInt, TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
@@ -78,4 +80,44 @@ pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap2D, cell: I
         return pending.map_or(TileCell::EMPTY, TileCell::new);
     }
     tilemap.get_tile(cell)
+}
+
+/// The tile id crossing the boundary: `-1` for an empty cell.
+pub(super) fn tile_id_out(tile: TileCell) -> i32 {
+    tile.tile_id()
+        .and_then(|id| i32::try_from(id).ok())
+        .unwrap_or(-1)
+}
+
+/// The four outputs of a bounds read: the min cell, then the size.
+pub(super) struct BoundsOut<'a> {
+    x: &'a mut MaybeUninit<i32>,
+    y: &'a mut MaybeUninit<i32>,
+    width: &'a mut MaybeUninit<i32>,
+    height: &'a mut MaybeUninit<i32>,
+}
+
+impl<'a> BoundsOut<'a> {
+    /// The outputs, or `InvalidArgument` naming the first missing one.
+    pub(super) fn new(
+        x: Out<'a, i32>,
+        y: Out<'a, i32>,
+        width: Out<'a, i32>,
+        height: Out<'a, i32>,
+    ) -> Result<Self, StatusCode> {
+        Ok(Self {
+            x: required(x).map_err(|err| report("out_x", err))?,
+            y: required(y).map_err(|err| report("out_y", err))?,
+            width: required(width).map_err(|err| report("out_width", err))?,
+            height: required(height).map_err(|err| report("out_height", err))?,
+        })
+    }
+
+    pub(super) fn write(self, bounds: RectInt) -> StatusCode {
+        self.x.write(bounds.position().x);
+        self.y.write(bounds.position().y);
+        self.width.write(bounds.size().x);
+        self.height.write(bounds.size().y);
+        StatusCode::Ok
+    }
 }

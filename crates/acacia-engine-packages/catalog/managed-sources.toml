@@ -526,7 +526,6 @@ files = [
   "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
   "OffMeshLinkData.cs",
-  "TiledNavMeshTestHelpers.cs",
 ]
 
 [[projects.groups]]

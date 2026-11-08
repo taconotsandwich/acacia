@@ -1,19 +1,27 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Non-generated companion declarations for the tiled-navmesh test helper
-/// exports (kept out of <c>NativeMethods.g.cs</c> so the bindgen generator
-/// does not need to model test-only symbols). The symbols are only built
-/// into the FFI when the <c>tiled_test_helpers</c> Cargo feature is enabled.
-/// Look-up via the standard <c>acacia_ffi</c> name so the existing
-/// <see cref="NativeLibraryResolver"/> routes them to the main program
-/// handle.
+/// Declarations for the native test fixture exports: the tiled-navmesh tile
+/// bake helpers and the transient script world. The runtime library carries
+/// them only when <c>acacia-runtime</c> is built with its
+/// <c>test-fixtures</c> Cargo feature, which the native build steps for this
+/// test project enable. Look-up goes through the standard <c>acacia_ffi</c>
+/// name so <see cref="NativeLibraryResolver"/> routes it to the loaded
+/// runtime.
 /// </summary>
-internal static partial class NativeMethods
+internal static partial class NativeTestFixtures
 {
+    // `NativeLibrary.SetDllImportResolver` is per-assembly, so the engine's
+    // resolver does not cover imports declared in this test assembly. The
+    // static constructor installs it before the first import resolves.
+    static NativeTestFixtures()
+    {
+        NativeLibraryResolver.EnsureInstalledFor(typeof(NativeTestFixtures).Assembly);
+    }
+
     /// <summary>
     /// Bake a 10x10 walkable grid tile at the requested tile coordinate and
     /// return a pointer to ATIL-encoded bytes (length in <c>out_len</c>).
@@ -44,6 +52,8 @@ internal static partial class NativeMethods
     /// <summary>
     /// Clear the script world pointer pinned by
     /// <see cref="acacia_test_world_install"/> and free the underlying world.
+    /// Returns zero, and frees nothing, for any handle other than the world
+    /// this thread pinned.
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

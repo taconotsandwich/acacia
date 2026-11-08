@@ -1,5 +1,6 @@
-use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::abi::{Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiVec3, report};
 use glam::Vec3;
 
 use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool, registry};
@@ -36,18 +37,29 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
 ///
 /// # Safety
 ///
-/// `bytes` must point to `len` readable bytes (or null when `len == 0`).
+/// Unless `len` is zero, `bytes` must point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
     handle: u64,
     bytes: *const u8,
     len: u32,
 ) -> i32 {
-    if handle == 0 || bytes.is_null() || len == 0 {
+    if handle == 0 {
         return ERROR_INVALID_ARG;
     }
-    let slice = unsafe { std::slice::from_raw_parts(bytes, len as usize) };
-    match registry::load_tile_from_bytes(handle, slice) {
+    // SAFETY: C# passes `bytes` as `len` readable bytes of the tile blob.
+    let blob = match unsafe { slice(bytes, len) } {
+        Ok(blob) => blob,
+        Err(err) => {
+            report("bytes", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
+    if blob.is_empty() {
+        set_last_error("tile blob must not be empty");
+        return ERROR_INVALID_ARG;
+    }
+    match registry::load_tile_from_bytes(handle, blob) {
         Some(Ok(coord)) => coord.x,
         Some(Err(_)) => {
             set_last_error("failed to decode tile blob");
@@ -83,9 +95,9 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
 ///
 /// # Safety
 ///
-/// `out_waypoints` may be null when `out_capacity == 0`; otherwise must be
-/// valid for `out_capacity` `FfiVec3` elements. Other out-pointers may be
-/// null (skipped).
+/// Unless `out_capacity` is zero, `out_waypoints` must point to
+/// `out_capacity` writable `FfiVec3` elements. The other out parameters may
+/// be null (skipped).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     handle: u64,
@@ -93,9 +105,9 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     goal: FfiVec3,
     out_waypoints: *mut FfiVec3,
     out_capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
     if handle == 0 {
         return ERROR_INVALID_HANDLE;
@@ -103,33 +115,32 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     let Some(query) = registry::query(handle) else {
         return ERROR_INVALID_HANDLE;
     };
+    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints.
+    let out = match unsafe { out_slice(out_waypoints, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_waypoints", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     let path = query.find_path(vec3_from_ffi(start), vec3_from_ffi(goal));
     let waypoints = path.waypoints();
+    for (slot, &waypoint) in out.iter_mut().zip(waypoints) {
+        slot.write(waypoint.into());
+    }
     let total = waypoints.len() as u32;
-    let writeable = total.min(out_capacity);
-    if !out_waypoints.is_null() && writeable > 0 {
-        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
-            unsafe {
-                *out_waypoints.add(i) = FfiVec3 {
-                    x: w.x,
-                    y: w.y,
-                    z: w.z,
-                };
-            }
-        }
+    if let Some(out_count) = out_count {
+        out_count.write(total);
     }
-    if !out_count.is_null() {
-        unsafe { *out_count = total };
+    if let Some(out_is_complete) = out_is_complete {
+        out_is_complete.write(u8::from(path.is_complete()));
     }
-    if !out_is_complete.is_null() {
-        unsafe { *out_is_complete = path.is_complete() as u8 };
-    }
-    if !out_total_length.is_null() {
-        unsafe { *out_total_length = path.total_length() };
+    if let Some(out_total_length) = out_total_length {
+        out_total_length.write(path.total_length());
     }
     if total > out_capacity {
         TRUNCATED
     } else {
-        writeable as i32
+        total as i32
     }
 }

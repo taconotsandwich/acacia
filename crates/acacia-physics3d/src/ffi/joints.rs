@@ -1,8 +1,9 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiJoint, FfiJointType3D};
+use acacia_scripting_core::{StatusCode, report};
 
 fn write_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: FfiJoint) {
     world.add_component(entity, ffi_to_joint(data));
@@ -13,16 +14,12 @@ fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
 }
 
 /// Copy the entity's `Joint3D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiJoint`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -35,7 +32,7 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
         {
             return match joint {
                 Some(joint) => {
-                    unsafe { *out = joint };
+                    out.write(joint);
                     StatusCode::Ok
                 }
                 None => {
@@ -46,7 +43,7 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
         }
         match world.get_component::<crate::Joint3D>(e) {
             Some(joint) => {
-                unsafe { *out = joint_to_ffi(&joint) };
+                out.write(joint_to_ffi(&joint));
                 StatusCode::Ok
             }
             None => {
@@ -65,18 +62,14 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
 
 /// Overwrite the entity's `Joint3D` with the value at `data`.
 /// If the entity does not have a `Joint3D`, one is added.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiJoint`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoint) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
 
-    let ffi_joint = unsafe { *data };
+    let ffi_joint = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -118,12 +111,8 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
 }
 
 /// Remove the `Joint3D` component from an entity.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);

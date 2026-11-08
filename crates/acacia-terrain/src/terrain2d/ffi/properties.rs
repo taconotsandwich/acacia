@@ -1,31 +1,20 @@
 use super::super::TerrainError;
-use super::access::{mutate, read};
+use super::access::{get_property, mutate};
 use super::types::invalid;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::{IdIn, IdOut, In, Out, required};
 use acacia_scripting_core::{
-    StatusCode,
+    StatusCode, report,
     types::{FfiColor, FfiEntity},
 };
 
-/// # Safety
-/// `out_value` must be writable for one u8.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_is_open_ended(
+pub extern "C" fn acacia_terrain2d_get_is_open_ended(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(u8::from(terrain.is_open_ended));
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| u8::from(terrain.is_open_ended))
 }
 
 #[unsafe(no_mangle)]
@@ -39,24 +28,12 @@ pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one i32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_spline_detail(
+pub extern "C" fn acacia_terrain2d_get_spline_detail(
     entity: FfiEntity,
-    out_value: *mut i32,
+    out_value: Out<'_, i32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.spline_detail as i32);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.spline_detail as i32)
 }
 
 #[unsafe(no_mangle)]
@@ -67,24 +44,12 @@ pub extern "C" fn acacia_terrain2d_set_spline_detail(entity: FfiEntity, value: i
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one f32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
+pub extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
     entity: FfiEntity,
-    out_value: *mut f32,
+    out_value: Out<'_, f32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.corner_angle_threshold);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.corner_angle_threshold)
 }
 
 #[unsafe(no_mangle)]
@@ -98,24 +63,12 @@ pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one f32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
+pub extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
     entity: FfiEntity,
-    out_value: *mut f32,
+    out_value: Out<'_, f32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.fill_pixels_per_unit);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.fill_pixels_per_unit)
 }
 
 #[unsafe(no_mangle)]
@@ -129,24 +82,14 @@ pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one u8.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_world_space_uv(
+pub extern "C" fn acacia_terrain2d_get_world_space_uv(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(u8::from(terrain.world_space_uv));
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| {
+        u8::from(terrain.world_space_uv)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -160,24 +103,12 @@ pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: 
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one u8.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_stretch_uv(
+pub extern "C" fn acacia_terrain2d_get_stretch_uv(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(u8::from(terrain.stretch_uv));
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| u8::from(terrain.stretch_uv))
 }
 
 #[unsafe(no_mangle)]
@@ -191,24 +122,12 @@ pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) 
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one u8.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_sort_layer(
+pub extern "C" fn acacia_terrain2d_get_sort_layer(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.sort_layer);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.sort_layer)
 }
 
 #[unsafe(no_mangle)]
@@ -219,24 +138,12 @@ pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) 
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one i32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_sort_order(
+pub extern "C" fn acacia_terrain2d_get_sort_order(
     entity: FfiEntity,
-    out_value: *mut i32,
+    out_value: Out<'_, i32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(i32::from(terrain.sort_order));
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| i32::from(terrain.sort_order))
 }
 
 #[unsafe(no_mangle)]
@@ -250,24 +157,14 @@ pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32)
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one u8.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_update_collider(
+pub extern "C" fn acacia_terrain2d_get_update_collider(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: Out<'_, u8>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(u8::from(terrain.update_collider));
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| {
+        u8::from(terrain.update_collider)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -281,24 +178,12 @@ pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value:
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one i32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_collider_detail(
+pub extern "C" fn acacia_terrain2d_get_collider_detail(
     entity: FfiEntity,
-    out_value: *mut i32,
+    out_value: Out<'_, i32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.collider_detail as i32);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.collider_detail as i32)
 }
 
 #[unsafe(no_mangle)]
@@ -312,24 +197,12 @@ pub extern "C" fn acacia_terrain2d_set_collider_detail(
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one f32.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_collider_offset(
+pub extern "C" fn acacia_terrain2d_get_collider_offset(
     entity: FfiEntity,
-    out_value: *mut f32,
+    out_value: Out<'_, f32>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape property needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        out_value.write(terrain.collider_offset);
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| terrain.collider_offset)
 }
 
 #[unsafe(no_mangle)]
@@ -343,44 +216,23 @@ pub extern "C" fn acacia_terrain2d_set_collider_offset(
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for 16 UUID bytes.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_profile(
+pub extern "C" fn acacia_terrain2d_get_profile(
     entity: FfiEntity,
-    out_value: *mut u8,
+    out_value: IdOut<'_>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape profile needs writable UUID storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    unsafe {
-        std::ptr::copy_nonoverlapping(
-            terrain.profile.id().uuid().as_bytes().as_ptr(),
-            out_value,
-            16,
-        );
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| {
+        *terrain.profile.id().uuid().as_bytes()
+    })
 }
 
-/// # Safety
-/// `value` must be readable for 16 UUID bytes; a nil UUID removes the profile.
+/// A nil UUID removes the profile.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_set_profile(
-    entity: FfiEntity,
-    value: *const u8,
-) -> StatusCode {
-    if value.is_null() {
-        return invalid("shape profile needs readable UUID storage");
-    }
-    let mut bytes = [0; 16];
-    unsafe {
-        std::ptr::copy_nonoverlapping(value, bytes.as_mut_ptr(), 16);
-    }
+pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_>) -> StatusCode {
+    let bytes = match required(value) {
+        Ok(bytes) => *bytes,
+        Err(err) => return report("value", err),
+    };
     let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes));
     mutate(entity, move |terrain| {
         terrain.profile = Handle::new(id);
@@ -388,38 +240,26 @@ pub unsafe extern "C" fn acacia_terrain2d_set_profile(
     })
 }
 
-/// # Safety
-/// `out_value` must be writable for one FfiColor.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_color(
+pub extern "C" fn acacia_terrain2d_get_color(
     entity: FfiEntity,
-    out_value: *mut FfiColor,
+    out_value: Out<'_, FfiColor>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return invalid("shape color needs writable storage");
-    }
-    let terrain = match read(entity) {
-        Ok(terrain) => terrain,
-        Err(status) => return status,
-    };
-    let [r, g, b, a] = terrain.color;
-    unsafe {
-        out_value.write(FfiColor { r, g, b, a });
-    }
-    StatusCode::Ok
+    get_property(entity, out_value, |terrain| {
+        let [r, g, b, a] = terrain.color;
+        FfiColor { r, g, b, a }
+    })
 }
 
-/// # Safety
-/// `value` must be readable for one FfiColor.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_set_color(
+pub extern "C" fn acacia_terrain2d_set_color(
     entity: FfiEntity,
-    value: *const FfiColor,
+    value: In<'_, FfiColor>,
 ) -> StatusCode {
-    if value.is_null() {
-        return invalid("shape color needs readable storage");
-    }
-    let value = unsafe { *value };
+    let value = match required(value) {
+        Ok(value) => *value,
+        Err(err) => return report("value", err),
+    };
     let color = [value.r, value.g, value.b, value.a];
     mutate(entity, move |terrain| {
         terrain.color = color;

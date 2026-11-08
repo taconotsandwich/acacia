@@ -1,14 +1,15 @@
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{Out, out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::IVec3;
 
 use crate::tilemap3d::Tilemap3D;
 
 use super::common::{
-    apply, bounds_status, check_cell_buffer, check_growth, checked_bounds, observed_tile,
-    tileset_cell, with_tilemap, write_bounds, write_cells, write_tile,
+    apply, bounds_out, bounds_status, check_growth, checked_bounds, observed_tile, tileset_cell,
+    with_tilemap, write_cells, write_tile,
 };
 use super::pending::{record_clear_all, record_fill, record_resize, record_tile};
 
@@ -44,21 +45,17 @@ fn edit<V: Copy + Send + Sync + 'static>(
 /// size, six `i32`s. During deferred dispatch this reads the committed
 /// bounds; growth from the calling script's pending writes lands when they
 /// flush.
-///
-/// # Safety
-///
-/// `out_bounds` must point to six writable `i32`s.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_cell_bounds(
+pub extern "C" fn acacia_tilemap3d_get_cell_bounds(
     entity: FfiEntity,
-    out_bounds: *mut i32,
+    out_bounds: Out<'_, [i32; 6]>,
 ) -> StatusCode {
-    if out_bounds.is_null() {
-        set_last_error("null bounds output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_bounds = match required(out_bounds) {
+        Ok(out) => out,
+        Err(err) => return report("out_bounds", err),
+    };
     with_tilemap(entity, |_, _, tilemap| {
-        unsafe { write_bounds(out_bounds, tilemap.cell_bounds()) };
+        out_bounds.write(bounds_out(tilemap.cell_bounds()));
         StatusCode::Ok
     })
 }
@@ -110,26 +107,26 @@ pub extern "C" fn acacia_tilemap3d_compress_bounds(entity: FfiEntity) -> StatusC
 /// Read the cell value at `(x, y, z)`: the tile id (`-1` = empty, which
 /// every cell outside the bounds is) and the orientation index. During
 /// deferred dispatch the calling script's own pending writes are visible.
-///
-/// # Safety
-///
-/// `out_tile` and `out_orientation` must be valid, writable pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_tile(
+pub extern "C" fn acacia_tilemap3d_get_tile(
     entity: FfiEntity,
     x: i32,
     y: i32,
     z: i32,
-    out_tile: *mut i32,
-    out_orientation: *mut u8,
+    out_tile: Out<'_, i32>,
+    out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    if out_tile.is_null() || out_orientation.is_null() {
-        set_last_error("null tile output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_tile = match required(out_tile) {
+        Ok(out) => out,
+        Err(err) => return report("out_tile", err),
+    };
+    let out_orientation = match required(out_orientation) {
+        Ok(out) => out,
+        Err(err) => return report("out_orientation", err),
+    };
     with_tilemap(entity, |_, e, tilemap| {
         let tile = observed_tile(e, tilemap, IVec3::new(x, y, z));
-        unsafe { write_tile(tile, out_tile, out_orientation) };
+        write_tile(tile, out_tile, out_orientation);
         StatusCode::Ok
     })
 }
@@ -214,25 +211,21 @@ pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusC
 
 /// Read how many cells hold a tile. During deferred dispatch this reads
 /// the committed cells.
-///
-/// # Safety
-///
-/// `out_count` must be a valid, writable `i32` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_used_cell_count(
+pub extern "C" fn acacia_tilemap3d_get_used_cell_count(
     entity: FfiEntity,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        set_last_error("null cell count output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
     with_tilemap(entity, |_, _, tilemap| {
         let Ok(count) = i32::try_from(tilemap.used_cell_count()) else {
             set_last_error("the used cell count does not fit an i32");
             return StatusCode::InvalidArgument;
         };
-        unsafe { *out_count = count };
+        out_count.write(count);
         StatusCode::Ok
     })
 }
@@ -245,22 +238,31 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cell_count(
 ///
 /// # Safety
 ///
-/// `out_cells` must point to `capacity * 3` writable `i32`s (it may be null
-/// only when `capacity` is 0); `out_count` must be a valid, writable
-/// pointer.
+/// `out_cells` must point to `capacity * 3` writable `i32`s; it may be null
+/// only when `capacity` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
     entity: FfiEntity,
     out_cells: *mut i32,
     capacity: i32,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if let Err(status) = check_cell_buffer(out_cells, capacity, out_count) {
-        return status;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
+    // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
+    // of `i32`, or null with a zero capacity.
+    let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_cells", err),
+    };
     with_tilemap(entity, |_, _, tilemap| {
-        let cells: Vec<IVec3> = tilemap.used_cells().map(|(cell, _)| cell).collect();
-        unsafe { write_cells(&cells, out_cells, capacity, out_count) }
+        write_cells(
+            tilemap.used_cells().map(|(cell, _)| cell),
+            out_cells,
+            out_count,
+        )
     })
 }
 
@@ -276,17 +278,23 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells_by_tile(
     tile_id: i32,
     out_cells: *mut i32,
     capacity: i32,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if let Err(status) = check_cell_buffer(out_cells, capacity, out_count) {
-        return status;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
+    // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
+    // of `i32`, or null with a zero capacity.
+    let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_cells", err),
+    };
     let Ok(id) = u32::try_from(tile_id) else {
         set_last_error(&format!("tile id {tile_id} is not an index"));
         return StatusCode::InvalidArgument;
     };
     with_tilemap(entity, |_, _, tilemap| {
-        let cells: Vec<IVec3> = tilemap.used_cells_by_tile(id).collect();
-        unsafe { write_cells(&cells, out_cells, capacity, out_count) }
+        write_cells(tilemap.used_cells_by_tile(id), out_cells, out_count)
     })
 }

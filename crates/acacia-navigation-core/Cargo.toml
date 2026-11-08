@@ -14,6 +14,9 @@ ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
 ]
+# The tile bake and transient-world exports the managed test suites use as
+# fixtures. Off in shipped builds.
+test-fixtures = ["ffi"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }

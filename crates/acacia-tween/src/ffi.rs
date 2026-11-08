@@ -9,8 +9,9 @@
 //! retention list.
 
 use acacia_core::Entity;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, out_slice, required};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 
 use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
 use crate::ease::EaseKind;
@@ -252,65 +253,51 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
 ///
 /// # Safety
 ///
-/// `out_count` must be null or point to writable `u32` storage. `out_buffer`
-/// must be null or point to at least `buffer_capacity` writable entries.
+/// Unless `buffer_capacity` is zero, `out_buffer` must point to
+/// `buffer_capacity` writable entries.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_debug_list(
     out_buffer: *mut TweenDebugInfoFfi,
     buffer_capacity: u32,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    if out_buffer.is_null() && buffer_capacity > 0 {
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
+    // SAFETY: C# passes `out_buffer` as `buffer_capacity` writable entries.
+    let out = match unsafe { out_slice(out_buffer, buffer_capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buffer", err),
+    };
     let result = with_world_mut(|world| {
         let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-            // SAFETY: out_count was null-checked above.
-            unsafe {
-                core::ptr::write(out_count, 0);
-            }
+            out_count.write(0);
             return StatusCode::Ok;
         };
-        let cap = buffer_capacity as usize;
-        let mut written = 0usize;
-        for (id, tween) in pool.iter_live_mut() {
-            if written >= cap {
-                break;
-            }
+        let mut written = 0u32;
+        for (slot, (id, tween)) in out.iter_mut().zip(pool.iter_live_mut()) {
             let progress = if tween.duration > 0.0 {
                 ((tween.elapsed - tween.delay).max(0.0) / tween.duration).clamp(0.0, 1.0)
             } else {
                 0.0
             };
-            // SAFETY: written < cap <= buffer_capacity; out_buffer was either
-            // verified non-null (cap > 0) or cap == 0 and the loop never runs.
-            unsafe {
-                core::ptr::write(
-                    out_buffer.add(written),
-                    TweenDebugInfoFfi {
-                        index: id.index,
-                        generation: id.generation,
-                        entity: entity_to_bits(tween.entity),
-                        property: property_to_u8(&tween.property),
-                        ease_kind: tween.ease_kind as u8,
-                        loop_mode: loop_mode_to_u8(tween.loop_mode),
-                        state: tween.state as u8,
-                        elapsed: tween.elapsed,
-                        duration: tween.duration,
-                        delay: tween.delay,
-                        progress,
-                    },
-                );
-            }
+            slot.write(TweenDebugInfoFfi {
+                index: id.index,
+                generation: id.generation,
+                entity: entity_to_bits(tween.entity),
+                property: property_to_u8(&tween.property),
+                ease_kind: tween.ease_kind as u8,
+                loop_mode: loop_mode_to_u8(tween.loop_mode),
+                state: tween.state as u8,
+                elapsed: tween.elapsed,
+                duration: tween.duration,
+                delay: tween.delay,
+                progress,
+            });
             written += 1;
         }
-        // SAFETY: out_count is null-checked above.
-        unsafe {
-            core::ptr::write(out_count, written as u32);
-        }
+        out_count.write(written);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)

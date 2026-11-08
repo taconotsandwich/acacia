@@ -1,47 +1,35 @@
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_record_tilemap_tile, push_world_command,
 };
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::IVec2;
 
 use crate::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsError};
 
 use super::common::{
-    bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
+    BoundsOut, bounds_error_status, checked_tile_id, loaded_tileset, observed_tile, tile_id_out,
+    with_tilemap, with_world,
 };
 
 /// Read the cell bounds of an entity's `Tilemap2D`: the min cell and the
 /// size. During deferred dispatch this reads the committed bounds; growth
 /// from the calling script's pending writes lands when they flush.
-///
-/// # Safety
-///
-/// `out_x`, `out_y`, `out_width` and `out_height` must be valid, writable
-/// `i32` pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_get_cell_bounds(
+pub extern "C" fn acacia_tilemap_get_cell_bounds(
     entity: FfiEntity,
-    out_x: *mut i32,
-    out_y: *mut i32,
-    out_width: *mut i32,
-    out_height: *mut i32,
+    out_x: Out<'_, i32>,
+    out_y: Out<'_, i32>,
+    out_width: Out<'_, i32>,
+    out_height: Out<'_, i32>,
 ) -> StatusCode {
-    if out_x.is_null() || out_y.is_null() || out_width.is_null() || out_height.is_null() {
-        set_last_error("null bounds output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |_, _, tilemap| {
-        let bounds = tilemap.cell_bounds();
-        unsafe {
-            *out_x = bounds.position().x;
-            *out_y = bounds.position().y;
-            *out_width = bounds.size().x;
-            *out_height = bounds.size().y;
-        }
-        StatusCode::Ok
-    })
+    let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
+        Ok(out) => out,
+        Err(status) => return status,
+    };
+    with_tilemap(entity, |_, _, tilemap| out.write(tilemap.cell_bounds()))
 }
 
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
@@ -115,26 +103,20 @@ where
 }
 
 /// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
-///
-/// # Safety
-///
-/// `out_projection` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_get_projection(
+pub extern "C" fn acacia_tilemap_get_projection(
     entity: FfiEntity,
-    out_projection: *mut u8,
+    out_projection: Out<'_, u8>,
 ) -> StatusCode {
-    if out_projection.is_null() {
-        set_last_error("null projection output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_projection = match required(out_projection) {
+        Ok(out) => out,
+        Err(err) => return report("out_projection", err),
+    };
     with_tilemap(entity, |_, _, tilemap| {
-        unsafe {
-            *out_projection = match tilemap.projection() {
-                Projection::Orthogonal => 0,
-                Projection::Isometric => 1,
-            };
-        }
+        out_projection.write(match tilemap.projection() {
+            Projection::Orthogonal => 0,
+            Projection::Isometric => 1,
+        });
         StatusCode::Ok
     })
 }
@@ -142,29 +124,19 @@ pub unsafe extern "C" fn acacia_tilemap_get_projection(
 /// Read the tile id at a cell (`-1` = empty, which every cell outside the
 /// bounds is). During deferred dispatch the calling script's own pending
 /// `set_tile` writes are visible.
-///
-/// # Safety
-///
-/// `out_tile` must be a valid, writable `i32` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_get_tile(
+pub extern "C" fn acacia_tilemap_get_tile(
     entity: FfiEntity,
     x: i32,
     y: i32,
-    out_tile: *mut i32,
+    out_tile: Out<'_, i32>,
 ) -> StatusCode {
-    if out_tile.is_null() {
-        set_last_error("null tile output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_tile = match required(out_tile) {
+        Ok(out) => out,
+        Err(err) => return report("out_tile", err),
+    };
     with_tilemap(entity, |_, e, tilemap| {
-        let tile = observed_tile(e, tilemap, IVec2::new(x, y));
-        unsafe {
-            *out_tile = tile
-                .tile_id()
-                .and_then(|id| i32::try_from(id).ok())
-                .unwrap_or(-1)
-        };
+        out_tile.write(tile_id_out(observed_tile(e, tilemap, IVec2::new(x, y))));
         StatusCode::Ok
     })
 }
@@ -253,21 +225,17 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
 /// Whether the cell holds a tile whose tileset definition carries a collision
 /// shape. Sees the calling script's pending writes during deferred dispatch.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
+pub extern "C" fn acacia_tilemap_cell_has_collision(
     entity: FfiEntity,
     x: i32,
     y: i32,
-    out_has_collision: *mut u8,
+    out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_has_collision = match required(out_has_collision) {
+        Ok(out) => out,
+        Err(err) => return report("out_has_collision", err),
+    };
     with_tilemap(entity, |world, e, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {
             Ok(tileset) => tileset,
@@ -278,26 +246,22 @@ pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
             .and_then(|id| usize::try_from(id).ok())
             .and_then(|id| tileset.tiles.get(id))
             .is_some_and(|def| def.collision.is_some());
-        unsafe { *out_has_collision = u8::from(has) };
+        out_has_collision.write(u8::from(has));
         StatusCode::Ok
     })
 }
 
 /// Whether a tileset tile definition carries a collision shape.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_has_collision(
+pub extern "C" fn acacia_tilemap_tile_has_collision(
     entity: FfiEntity,
     tile_id: i32,
-    out_has_collision: *mut u8,
+    out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_has_collision = match required(out_has_collision) {
+        Ok(out) => out,
+        Err(err) => return report("out_has_collision", err),
+    };
     with_tilemap(entity, |world, _, tilemap| {
         let tileset = match loaded_tileset(world, tilemap) {
             Ok(tileset) => tileset,
@@ -308,7 +272,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_has_collision(
             Err(status) => return status,
         };
         let has = tileset.tiles[id as usize].collision.is_some();
-        unsafe { *out_has_collision = u8::from(has) };
+        out_has_collision.write(u8::from(has));
         StatusCode::Ok
     })
 }

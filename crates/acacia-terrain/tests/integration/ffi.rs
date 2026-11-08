@@ -11,13 +11,16 @@
 //! sources whether or not they are compiled, so only the configuration that
 //! compiles all of them can prove the table complete.
 
+use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::*;
@@ -129,16 +132,35 @@ fn spawn_active_tile(world: &mut World, parent: Entity) {
     world.add_component(parent, Children(existing_kids.into()));
 }
 
+/// One export output that starts initialized, so a test can read it back
+/// whether or not the export wrote it.
+struct Slot<T>(MaybeUninit<T>);
+
+impl<T: Copy> Slot<T> {
+    fn new(value: T) -> Self {
+        Self(MaybeUninit::new(value))
+    }
+
+    fn out(&mut self) -> Out<'_, T> {
+        Some(&mut self.0)
+    }
+
+    fn get(&self) -> T {
+        // SAFETY: the slot starts initialized, and the terrain exports only
+        // store whole values into it through `MaybeUninit::write`.
+        unsafe { self.0.assume_init() }
+    }
+}
+
 /// Binds `world` as the FFI's current world while `test` runs.
 fn with_scoped_world<R>(world: &mut World, test: impl FnOnce() -> R) -> R {
     enter_world(world, |_| test()).expect("no world is bound")
 }
 
 fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<f32, StatusCode> {
-    let mut height = f32::NAN;
-    let status = unsafe { acacia_terrain_try_sample_height(entity, world_x, world_z, &mut height) };
-    match status {
-        StatusCode::Ok => Ok(height),
+    let mut height = Slot::new(f32::NAN);
+    match acacia_terrain_try_sample_height(entity, world_x, world_z, height.out()) {
+        StatusCode::Ok => Ok(height.get()),
         other => Err(other),
     }
 }
@@ -202,6 +224,8 @@ fn ramp_heights(resolution: u32, scale: f32) -> Vec<f32> {
 
 fn create_scripted_tile(entity: FfiEntity, resolution: u32) {
     let heights = ramp_heights(resolution, 1.0);
+    // SAFETY: `heights` holds the floats the call names; both empty channels
+    // are null with a zero length.
     let status = unsafe {
         acacia_terrain_create_tile(
             entity,
@@ -233,6 +257,7 @@ include!("ffi/sampling.rs");
 include!("ffi/editor.rs");
 include!("ffi/tiles.rs");
 include!("ffi/settings.rs");
+include!("ffi/arguments.rs");
 
 /// The domain FFI contract: the export table is complete by construction, so
 /// adding a `#[unsafe(no_mangle)]` item without registering it fails here rather than

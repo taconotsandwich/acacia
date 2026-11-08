@@ -8,6 +8,8 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiJoint, FfiJointType3D, StatusCode};
 
+use crate::written;
+
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<acacia_physics3d::Joint3D>("Joint3D");
@@ -54,25 +56,16 @@ fn deferred_joint_reads_through_and_flushes() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let seed = sample_joint(1.0);
-        assert_eq!(
-            unsafe { acacia_joint_set(entity, &seed as *const FfiJoint) },
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_joint_set(entity, Some(&seed)), StatusCode::Ok);
 
         enter_deferred();
         begin_script_overlay();
 
         let joint = sample_joint(5.0);
-        assert_eq!(
-            unsafe { acacia_joint_set(entity, &joint as *const FfiJoint) },
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
 
-        let mut out = sample_joint(0.0);
-        assert_eq!(
-            unsafe { acacia_joint_get(entity, &mut out as *mut FfiJoint) },
-            StatusCode::Ok
-        );
+        let out =
+            written(|out| acacia_joint_get(entity, out)).expect("the deferred joint reads through");
         assert_eq!(out.max_limit, 5.0);
 
         scope.with_mut(|world| {

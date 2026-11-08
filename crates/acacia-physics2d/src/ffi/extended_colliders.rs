@@ -3,11 +3,13 @@
 //! [`super::colliders`].
 
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{In, Out, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
+use std::mem::MaybeUninit;
 
 use crate::components::Collider2D;
 
@@ -18,21 +20,26 @@ use super::types::{
     pending_collider_2d_kind,
 };
 
+/// Writes as many `points` as fit into `out` as `(x, y)` pairs and returns how
+/// many it wrote.
+fn write_pairs(out: &mut [MaybeUninit<[f32; 2]>], points: &[Vec2]) -> usize {
+    out.iter_mut()
+        .zip(points)
+        .map(|(slot, point)| slot.write(point.to_array()))
+        .count()
+}
+
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiCapsuleCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
+pub extern "C" fn acacia_capsule_collider_2d_get(
     entity: FfiEntity,
-    out: *mut FfiCapsuleCollider2D,
+    out: Out<'_, FfiCapsuleCollider2D>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -43,7 +50,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
             if kind == COLLIDER_2D_TYPE_CAPSULE
                 && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CAPSULE_KEY)
             {
-                unsafe { *out = data };
+                out.write(data);
                 return StatusCode::Ok;
             }
             set_last_error("collider is not a Capsule");
@@ -54,12 +61,10 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
                 half_height,
                 radius,
             }) => {
-                unsafe {
-                    *out = FfiCapsuleCollider2D {
-                        half_height: *half_height,
-                        radius: *radius,
-                    }
-                };
+                out.write(FfiCapsuleCollider2D {
+                    half_height: *half_height,
+                    radius: *radius,
+                });
                 StatusCode::Ok
             }
             Some(_) => {
@@ -81,20 +86,16 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Capsule`. The capsule axis is local Y.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiCapsuleCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
+pub extern "C" fn acacia_capsule_collider_2d_set(
     entity: FfiEntity,
-    data: *const FfiCapsuleCollider2D,
+    data: In<'_, FfiCapsuleCollider2D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -154,32 +155,23 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_set(
 ///
 /// # Safety
 ///
-/// `vertices_ptr` must point to `vertex_count * 2` readable `f32` values.
-/// Must not be null when `vertex_count > 0`.
+/// Unless `vertex_count` is zero, `vertices_ptr` must point to
+/// `vertex_count * 2` readable `f32` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
     entity: FfiEntity,
     vertices_ptr: *const f32,
     vertex_count: i32,
 ) -> StatusCode {
-    if vertex_count < 0 {
-        set_last_error("negative vertex_count");
-        return StatusCode::InvalidArgument;
-    }
-    if vertex_count > 0 && vertices_ptr.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let vcount = vertex_count as usize;
-    let vertices: Vec<Vec2> = if vcount == 0 {
-        Vec::new()
-    } else {
-        let raw = unsafe { std::slice::from_raw_parts(vertices_ptr, vcount * 2) };
-        raw.as_chunks::<2>()
-            .0
+    // SAFETY: C# passes `vertices_ptr` as `vertex_count` `(x, y)` pairs of f32,
+    // which is the layout of `[f32; 2]`.
+    let vertices = match unsafe { slice(vertices_ptr.cast::<[f32; 2]>(), vertex_count) } {
+        Ok(pairs) => pairs
             .iter()
-            .map(|c| Vec2::new(c[0], c[1]))
-            .collect()
+            .copied()
+            .map(Vec2::from_array)
+            .collect::<Vec<_>>(),
+        Err(err) => return report("vertices_ptr", err),
     };
     if script_commands::is_deferred() {
         let encoded = encode_vec2_list(&vertices);
@@ -224,19 +216,15 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
 
 /// Write the number of vertices on the entity's polygon collider to
 /// `out_count`. If the collider is not a polygon, writes 0.
-///
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `i32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
+pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
     entity: FfiEntity,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out_count) => out_count,
+        Err(err) => return report("out_count", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -248,25 +236,25 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
                 let count = script_commands::overlay_get_bytes(e, COLLIDER_2D_POLYGON_KEY)
                     .map(|bytes| bytes.len() / (2 * std::mem::size_of::<f32>()))
                     .unwrap_or(0);
-                unsafe { *out_count = count as i32 };
+                out_count.write(count as i32);
                 return StatusCode::Ok;
             }
-            unsafe { *out_count = 0 };
+            out_count.write(0);
             set_last_error("collider is not a Polygon");
             return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Polygon { vertices }) => {
-                unsafe { *out_count = vertices.len() as i32 };
+                out_count.write(vertices.len() as i32);
                 StatusCode::Ok
             }
             Some(_) => {
-                unsafe { *out_count = 0 };
+                out_count.write(0);
                 set_last_error("collider is not a Polygon");
                 StatusCode::ComponentNotFound
             }
             None => {
-                unsafe { *out_count = 0 };
+                out_count.write(0);
                 set_last_error("entity has no Collider2D");
                 StatusCode::ComponentNotFound
             }
@@ -286,18 +274,26 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `max_vertex_count * 2`
-/// `f32` values.
+/// Unless `max_vertex_count` is zero, `out_buf` must point to
+/// `max_vertex_count * 2` writable `f32` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
     entity: FfiEntity,
     out_buf: *mut f32,
     max_vertex_count: i32,
 ) -> i32 {
-    if out_buf.is_null() || max_vertex_count <= 0 {
+    // SAFETY: C# passes `out_buf` as `max_vertex_count` writable `(x, y)` pairs
+    // of f32, which is the layout of `[f32; 2]`.
+    let out = match unsafe { out_slice(out_buf.cast::<[f32; 2]>(), max_vertex_count) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
-    let cap = max_vertex_count as usize;
     let written = with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -310,27 +306,10 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
             let Some(bytes) = script_commands::overlay_get_bytes(e, COLLIDER_2D_POLYGON_KEY) else {
                 return 0_usize;
             };
-            let vertices = decode_vec2_list(&bytes);
-            let count = vertices.len().min(cap);
-            for (i, v) in vertices.iter().take(count).enumerate() {
-                unsafe {
-                    *out_buf.add(i * 2) = v.x;
-                    *out_buf.add(i * 2 + 1) = v.y;
-                }
-            }
-            return count;
+            return write_pairs(out, &decode_vec2_list(&bytes));
         }
         match world.get_component::<Collider2D>(e).as_deref() {
-            Some(Collider2D::Polygon { vertices }) => {
-                let count = vertices.len().min(cap);
-                for (i, v) in vertices.iter().take(count).enumerate() {
-                    unsafe {
-                        *out_buf.add(i * 2) = v.x;
-                        *out_buf.add(i * 2 + 1) = v.y;
-                    }
-                }
-                count
-            }
+            Some(Collider2D::Polygon { vertices }) => write_pairs(out, vertices),
             _ => 0,
         }
     });
@@ -344,32 +323,23 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
 ///
 /// # Safety
 ///
-/// `points_ptr` must point to `point_count * 2` readable `f32` values.
-/// Must not be null when `point_count > 0`.
+/// Unless `point_count` is zero, `points_ptr` must point to
+/// `point_count * 2` readable `f32` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
     entity: FfiEntity,
     points_ptr: *const f32,
     point_count: i32,
 ) -> StatusCode {
-    if point_count < 0 {
-        set_last_error("negative point_count");
-        return StatusCode::InvalidArgument;
-    }
-    if point_count > 0 && points_ptr.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let pcount = point_count as usize;
-    let points: Vec<Vec2> = if pcount == 0 {
-        Vec::new()
-    } else {
-        let raw = unsafe { std::slice::from_raw_parts(points_ptr, pcount * 2) };
-        raw.as_chunks::<2>()
-            .0
+    // SAFETY: C# passes `points_ptr` as `point_count` `(x, y)` pairs of f32,
+    // which is the layout of `[f32; 2]`.
+    let points = match unsafe { slice(points_ptr.cast::<[f32; 2]>(), point_count) } {
+        Ok(pairs) => pairs
             .iter()
-            .map(|c| Vec2::new(c[0], c[1]))
-            .collect()
+            .copied()
+            .map(Vec2::from_array)
+            .collect::<Vec<_>>(),
+        Err(err) => return report("points_ptr", err),
     };
     if !Collider2D::is_valid_edge(&points) {
         set_last_error("edge collider needs at least two finite points");
@@ -418,19 +388,15 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
 
 /// Write the number of points on the entity's edge collider to `out_count`.
 /// If the collider is not an edge, writes 0.
-///
-/// # Safety
-///
-/// `out_count` must point to a valid, writable `i32`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_edge_collider_2d_get_point_count(
+pub extern "C" fn acacia_edge_collider_2d_get_point_count(
     entity: FfiEntity,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out_count) => out_count,
+        Err(err) => return report("out_count", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -442,25 +408,25 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get_point_count(
                 let count = script_commands::overlay_get_bytes(e, COLLIDER_2D_EDGE_KEY)
                     .map(|bytes| bytes.len() / (2 * std::mem::size_of::<f32>()))
                     .unwrap_or(0);
-                unsafe { *out_count = count as i32 };
+                out_count.write(count as i32);
                 return StatusCode::Ok;
             }
-            unsafe { *out_count = 0 };
+            out_count.write(0);
             set_last_error("collider is not an Edge");
             return StatusCode::ComponentNotFound;
         }
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Edge { points }) => {
-                unsafe { *out_count = points.len() as i32 };
+                out_count.write(points.len() as i32);
                 StatusCode::Ok
             }
             Some(_) => {
-                unsafe { *out_count = 0 };
+                out_count.write(0);
                 set_last_error("collider is not an Edge");
                 StatusCode::ComponentNotFound
             }
             None => {
-                unsafe { *out_count = 0 };
+                out_count.write(0);
                 set_last_error("entity has no Collider2D");
                 StatusCode::ComponentNotFound
             }
@@ -480,18 +446,26 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get_point_count(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `max_point_count * 2`
-/// `f32` values.
+/// Unless `max_point_count` is zero, `out_buf` must point to
+/// `max_point_count * 2` writable `f32` values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
     entity: FfiEntity,
     out_buf: *mut f32,
     max_point_count: i32,
 ) -> i32 {
-    if out_buf.is_null() || max_point_count <= 0 {
+    // SAFETY: C# passes `out_buf` as `max_point_count` writable `(x, y)` pairs
+    // of f32, which is the layout of `[f32; 2]`.
+    let out = match unsafe { out_slice(out_buf.cast::<[f32; 2]>(), max_point_count) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
-    let cap = max_point_count as usize;
     let written = with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -504,27 +478,10 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
             let Some(bytes) = script_commands::overlay_get_bytes(e, COLLIDER_2D_EDGE_KEY) else {
                 return 0_usize;
             };
-            let points = decode_vec2_list(&bytes);
-            let count = points.len().min(cap);
-            for (i, v) in points.iter().take(count).enumerate() {
-                unsafe {
-                    *out_buf.add(i * 2) = v.x;
-                    *out_buf.add(i * 2 + 1) = v.y;
-                }
-            }
-            return count;
+            return write_pairs(out, &decode_vec2_list(&bytes));
         }
         match world.get_component::<Collider2D>(e).as_deref() {
-            Some(Collider2D::Edge { points }) => {
-                let count = points.len().min(cap);
-                for (i, v) in points.iter().take(count).enumerate() {
-                    unsafe {
-                        *out_buf.add(i * 2) = v.x;
-                        *out_buf.add(i * 2 + 1) = v.y;
-                    }
-                }
-                count
-            }
+            Some(Collider2D::Edge { points }) => write_pairs(out, points),
             _ => 0,
         }
     });

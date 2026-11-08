@@ -8,6 +8,8 @@ fn create_tile_fills_empty_cell_and_marks_active_scripted() {
         let entity = FfiEntity::from(terrain_entity);
 
         let heights = ramp_heights(res, 1.0);
+        // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
+        // zero length.
         let status = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -46,6 +48,8 @@ fn create_tile_on_occupied_cell_is_already_exists() {
         let entity = FfiEntity::from(terrain_entity);
 
         let heights = ramp_heights(res, 1.0);
+        // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
+        // zero length.
         let status = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -74,6 +78,8 @@ fn create_tile_rejects_out_of_grid_and_short_heights() {
         let heights = ramp_heights(res, 1.0);
 
         // Coordinate outside the 1x1 grid.
+        // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
+        // zero length.
         let oob = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -90,6 +96,8 @@ fn create_tile_rejects_out_of_grid_and_short_heights() {
         assert_eq!(oob, StatusCode::InvalidArgument);
 
         // Heights too short for resolution^2.
+        // SAFETY: `heights` holds more floats than the call names; both empty channels are null
+        // with a zero length.
         let short = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -119,6 +127,8 @@ fn create_tile_rejects_mismatched_optional_channels() {
 
         // Splats present but wrong length (not the RGBA8 splat blob).
         let bad_splats = [0u8; 3];
+        // SAFETY: each non-null buffer holds the elements the call names; the empty holes channel
+        // is null with a zero length.
         let status = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -136,6 +146,8 @@ fn create_tile_rejects_mismatched_optional_channels() {
 
         // Holes present but wrong length.
         let bad_holes = [0u8; 3];
+        // SAFETY: each non-null buffer holds the elements the call names; the empty splats channel
+        // is null with a zero length.
         let status = unsafe {
             acacia_terrain_create_tile(
                 entity,
@@ -169,6 +181,8 @@ fn create_then_read_heights_round_trips_both_formats() {
             // Heights inside the (0, 100) range so R16Unorm quantisation
             // stays small.
             let heights: Vec<f32> = (0..(res * res)).map(|i| i as f32 * 5.0).collect();
+            // SAFETY: `heights` holds the floats the call names; both empty channels are null with
+            // a zero length.
             let status = unsafe {
                 acacia_terrain_create_tile(
                     entity,
@@ -185,6 +199,7 @@ fn create_then_read_heights_round_trips_both_formats() {
             assert_eq!(status, StatusCode::Ok, "create failed for {format:?}");
 
             let mut out = vec![0.0f32; (res * res) as usize];
+            // SAFETY: `out` holds the writable floats the call names.
             let status = unsafe {
                 acacia_terrain_read_heights(
                     entity,
@@ -229,6 +244,7 @@ fn write_heights_marks_only_the_written_region_dirty() {
 
         // Overwrite a 2x2 sub-rect at (1, 1) with a constant.
         let region_heights = [42.0f32; 4];
+        // SAFETY: `region_heights` holds the floats the call names.
         let status = unsafe {
             acacia_terrain_write_heights(
                 entity,
@@ -247,6 +263,7 @@ fn write_heights_marks_only_the_written_region_dirty() {
         // Read the 2x2 rect back through the FFI (still holding the
         // world borrow): every texel is 42.
         let mut out = vec![0.0f32; 4];
+        // SAFETY: `out` holds the writable floats the call names.
         let status = unsafe {
             acacia_terrain_read_heights(
                 entity,
@@ -280,22 +297,10 @@ fn write_heights_rejects_region_outside_tile() {
     let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let heights = ramp_heights(res, 1.0);
-        unsafe {
-            acacia_terrain_create_tile(
-                entity,
-                0,
-                0,
-                heights.as_ptr(),
-                heights.len() as u32,
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-            );
-        }
+        create_scripted_tile(entity, res);
         // Region (3,3)+2x2 spills past the 4x4 tile.
         let region_heights = [1.0f32; 4];
+        // SAFETY: `region_heights` holds the floats the call names.
         let status = unsafe {
             acacia_terrain_write_heights(
                 entity,
@@ -324,6 +329,7 @@ fn write_and_read_heights_require_resident_tile() {
         let entity = FfiEntity::from(terrain_entity);
 
         let region_heights = [1.0f32; 4];
+        // SAFETY: `region_heights` holds the floats the call names.
         let write = unsafe {
             acacia_terrain_write_heights(
                 entity,
@@ -340,6 +346,7 @@ fn write_and_read_heights_require_resident_tile() {
         assert_eq!(write, StatusCode::InvalidHandle);
 
         let mut out = vec![0.0f32; 4];
+        // SAFETY: `out` holds the writable floats the call names.
         let read = unsafe {
             acacia_terrain_read_heights(
                 entity,
@@ -366,22 +373,11 @@ fn update_tile_replaces_resident_content() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
 
-        let initial = ramp_heights(res, 1.0);
-        unsafe {
-            acacia_terrain_create_tile(
-                entity,
-                0,
-                0,
-                initial.as_ptr(),
-                initial.len() as u32,
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-            );
-        }
+        create_scripted_tile(entity, res);
 
         let replacement = vec![7.0f32; (res * res) as usize];
+        // SAFETY: `replacement` holds the floats the call names; both empty channels are null with
+        // a zero length.
         let status = unsafe {
             acacia_terrain_update_tile(
                 entity,
@@ -398,6 +394,7 @@ fn update_tile_replaces_resident_content() {
         assert_eq!(status, StatusCode::Ok);
 
         let mut out = vec![0.0f32; (res * res) as usize];
+        // SAFETY: `out` holds the writable floats the call names.
         unsafe {
             acacia_terrain_read_heights(
                 entity,
@@ -424,6 +421,8 @@ fn update_tile_on_empty_cell_is_invalid_handle() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let heights = ramp_heights(res, 1.0);
+        // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
+        // zero length.
         let status = unsafe {
             acacia_terrain_update_tile(
                 entity,
@@ -450,34 +449,21 @@ fn get_tile_state_reports_unloaded_then_active_then_unloaded() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
 
-        let mut state = u32::MAX;
-        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        let mut state = Slot::new(u32::MAX);
+        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(state, 0, "empty cell reports Unloaded");
+        assert_eq!(state.get(), 0, "empty cell reports Unloaded");
 
-        let heights = ramp_heights(res, 1.0);
-        unsafe {
-            acacia_terrain_create_tile(
-                entity,
-                0,
-                0,
-                heights.as_ptr(),
-                heights.len() as u32,
-                std::ptr::null(),
-                0,
-                std::ptr::null(),
-                0,
-            );
-        }
-        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        create_scripted_tile(entity, res);
+        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(state, 3, "created tile reports Active");
+        assert_eq!(state.get(), 3, "created tile reports Active");
 
         let status = acacia_terrain_release_tile(entity, 0, 0);
         assert_eq!(status, StatusCode::Ok);
-        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(state, 0, "released tile reports Unloaded");
+        assert_eq!(state.get(), 0, "released tile reports Unloaded");
     });
 }
 
@@ -573,6 +559,8 @@ fn create_tile_blob_is_byte_identical_across_runs() {
             let terrain_entity = spawn_empty_terrain(&mut world, format, res);
             with_scoped_world(&mut world, || {
                 let entity = FfiEntity::from(terrain_entity);
+                // SAFETY: `heights` holds the floats the call names; both empty channels are null
+                // with a zero length.
                 let status = unsafe {
                     acacia_terrain_create_tile(
                         entity,

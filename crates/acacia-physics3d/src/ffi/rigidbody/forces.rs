@@ -1,24 +1,21 @@
+use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
 use super::vec3_from_ffi_checked;
 
 /// Apply a continuous force to the rigidbody.
-///
-/// # Safety
-///
-/// `force` must point to a valid, readable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
+pub extern "C" fn acacia_rigidbody3d_add_force(
     entity: FfiEntity,
-    force: *const FfiVec3,
+    force: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if force.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let f_ffi = unsafe { *force };
+    let force = match required(force) {
+        Ok(force) => force,
+        Err(err) => return report("force", err),
+    };
+    let f_ffi = *force;
     let f = match vec3_from_ffi_checked(f_ffi, "force") {
         Ok(value) => value,
         Err(status) => return status,
@@ -61,20 +58,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
 }
 
 /// Apply an instant impulse to the rigidbody.
-///
-/// # Safety
-///
-/// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
+pub extern "C" fn acacia_rigidbody3d_add_impulse(
     entity: FfiEntity,
-    impulse: *const FfiVec3,
+    impulse: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i_ffi = unsafe { *impulse };
+    let impulse = match required(impulse) {
+        Ok(impulse) => impulse,
+        Err(err) => return report("impulse", err),
+    };
+    let i_ffi = *impulse;
     let i = match vec3_from_ffi_checked(i_ffi, "impulse") {
         Ok(value) => value,
         Err(status) => return status,
@@ -117,20 +110,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
 }
 
 /// Apply a continuous torque to the rigidbody.
-///
-/// # Safety
-///
-/// `torque` must point to a valid, readable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
+pub extern "C" fn acacia_rigidbody3d_add_torque(
     entity: FfiEntity,
-    torque: *const FfiVec3,
+    torque: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if torque.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let t_ffi = unsafe { *torque };
+    let torque = match required(torque) {
+        Ok(torque) => torque,
+        Err(err) => return report("torque", err),
+    };
+    let t_ffi = *torque;
     let t = match vec3_from_ffi_checked(t_ffi, "torque") {
         Ok(value) => value,
         Err(status) => return status,
@@ -173,20 +162,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
 }
 
 /// Apply an instant torque impulse to the rigidbody.
-///
-/// # Safety
-///
-/// `impulse` must point to a valid, readable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
+pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(
     entity: FfiEntity,
-    impulse: *const FfiVec3,
+    impulse: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i_ffi = unsafe { *impulse };
+    let impulse = match required(impulse) {
+        Ok(impulse) => impulse,
+        Err(err) => return report("impulse", err),
+    };
+    let i_ffi = *impulse;
     let i = match vec3_from_ffi_checked(i_ffi, "torque impulse") {
         Ok(value) => value,
         Err(status) => return status,
@@ -229,27 +214,22 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
 }
 
 /// Apply a continuous force at a world-space point on the rigidbody.
-///
-/// # Safety
-///
-/// `force` and `point` must each point to a valid, readable `FfiVec3`. Neither
-/// may be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
+pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
     entity: FfiEntity,
-    force: *const FfiVec3,
-    point: *const FfiVec3,
+    force: In<'_, FfiVec3>,
+    point: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if force.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if point.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let f_ffi = unsafe { *force };
-    let p_ffi = unsafe { *point };
+    let force = match required(force) {
+        Ok(force) => force,
+        Err(err) => return report("force", err),
+    };
+    let point = match required(point) {
+        Ok(point) => point,
+        Err(err) => return report("point", err),
+    };
+    let f_ffi = *force;
+    let p_ffi = *point;
     let f = match vec3_from_ffi_checked(f_ffi, "force") {
         Ok(value) => value,
         Err(status) => return status,
@@ -296,27 +276,22 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
 }
 
 /// Apply an instant impulse at a world-space point on the rigidbody.
-///
-/// # Safety
-///
-/// `impulse` and `point` must each point to a valid, readable `FfiVec3`.
-/// Neither may be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
+pub extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
     entity: FfiEntity,
-    impulse: *const FfiVec3,
-    point: *const FfiVec3,
+    impulse: In<'_, FfiVec3>,
+    point: In<'_, FfiVec3>,
 ) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if point.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i_ffi = unsafe { *impulse };
-    let p_ffi = unsafe { *point };
+    let impulse = match required(impulse) {
+        Ok(impulse) => impulse,
+        Err(err) => return report("impulse", err),
+    };
+    let point = match required(point) {
+        Ok(point) => point,
+        Err(err) => return report("point", err),
+    };
+    let i_ffi = *impulse;
+    let p_ffi = *point;
     let i = match vec3_from_ffi_checked(i_ffi, "impulse") {
         Ok(value) => value,
         Err(status) => return status,

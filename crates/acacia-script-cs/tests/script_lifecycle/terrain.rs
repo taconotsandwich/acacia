@@ -7,6 +7,9 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use std::mem::MaybeUninit;
+
+use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{
     FfiBool, FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode,
 };
@@ -34,11 +37,11 @@ mod streaming_source;
 
 pub(super) fn retain_exports() {
     use acacia_terrain::ffi as terrain;
-    type HeightFn = unsafe extern "C" fn(FfiEntity, f32, f32, *mut f32) -> StatusCode;
+    type HeightFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>) -> StatusCode;
     type NormalFn =
-        unsafe extern "C" fn(FfiEntity, f32, f32, *mut f32, *mut f32, *mut f32) -> StatusCode;
-    type PairF32Fn = unsafe extern "C" fn(FfiEntity, *mut f32, *mut f32) -> StatusCode;
-    type PairU32Fn = unsafe extern "C" fn(FfiEntity, *mut u32, *mut u32) -> StatusCode;
+        extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
+    type PairF32Fn = extern "C" fn(FfiEntity, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
+    type PairU32Fn = extern "C" fn(FfiEntity, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
     std::hint::black_box(terrain::acacia_terrain_try_sample_height as HeightFn);
     std::hint::black_box(terrain::acacia_terrain_sample_normal as NormalFn);
     std::hint::black_box(terrain::acacia_terrain_get_height_range as PairF32Fn);
@@ -52,15 +55,15 @@ pub(super) fn retain_exports() {
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_physics
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainPhysics) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
     );
     std::hint::black_box(
         terrain::acacia_terrain_get_settings
-            as unsafe extern "C" fn(FfiEntity, *mut FfiTerrainSettings) -> StatusCode,
+            as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
     );
     std::hint::black_box(
         terrain::acacia_terrain_set_settings
-            as unsafe extern "C" fn(FfiEntity, *const FfiTerrainSettings) -> StatusCode,
+            as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
     );
     // `TerrainStreamingSource.Enabled`, which the streaming-source probe
     // reads and writes.
@@ -172,21 +175,19 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
     acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
         let entity = FfiEntity::from(terrain);
-        let mut height = f32::NAN;
-        let mut normal = [f32::NAN; 3];
-        // SAFETY: every out pointer names one writable f32 on this stack frame.
-        unsafe {
-            assert_eq!(
-                acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, &mut height),
-                StatusCode::Ok
-            );
-            let [nx, ny, nz] = &mut normal;
-            assert_eq!(
-                acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, nx, ny, nz),
-                StatusCode::Ok
-            );
-        }
-        (height, normal)
+        let mut height = MaybeUninit::uninit();
+        let mut normal = [MaybeUninit::uninit(); 3];
+        assert_eq!(
+            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, Some(&mut height)),
+            StatusCode::Ok
+        );
+        let [nx, ny, nz] = &mut normal;
+        assert_eq!(
+            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, Some(nx), Some(ny), Some(nz)),
+            StatusCode::Ok
+        );
+        // SAFETY: both samples returned Ok, so each wrote all of its outputs.
+        unsafe { (height.assume_init(), normal.map(|n| n.assume_init())) }
     })
     .expect("no world is bound")
 }

@@ -11,7 +11,7 @@ macro_rules! retain {
 pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
-    #[cfg(feature = "internal-navigation")]
+    #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     #[cfg(feature = "acacia-input")]
     retain_input_test_exports();
@@ -31,7 +31,7 @@ fn retain_script_quarantine_exports() {
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
 }
 
-#[cfg(feature = "internal-navigation")]
+#[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
 fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_bake_test_grid_tile);
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_free_test_bytes);

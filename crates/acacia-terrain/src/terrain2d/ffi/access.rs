@@ -1,10 +1,11 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{with_world, with_world_mut};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value, push_world_command,
 };
-use acacia_scripting_core::{StatusCode, types::FfiEntity};
+use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 
 use super::super::{Terrain2D, TerrainError};
 use super::types::invalid;
@@ -35,6 +36,25 @@ pub(super) fn read(entity: FfiEntity) -> Result<Terrain2D, StatusCode> {
         set_last_error("no world pointer set");
         Err(StatusCode::InternalError)
     })
+}
+
+/// Writes one property of the entity's `Terrain2D` into `out_value`.
+pub(super) fn get_property<T>(
+    entity: FfiEntity,
+    out_value: Out<'_, T>,
+    value: impl FnOnce(&Terrain2D) -> T,
+) -> StatusCode {
+    let out_value = match required(out_value) {
+        Ok(out_value) => out_value,
+        Err(err) => return report("out_value", err),
+    };
+    match read(entity) {
+        Ok(terrain) => {
+            out_value.write(value(&terrain));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
 }
 
 pub(super) fn mutate(

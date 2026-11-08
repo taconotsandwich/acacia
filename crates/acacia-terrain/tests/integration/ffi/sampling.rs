@@ -67,20 +67,22 @@ fn try_sample_height_returns_status_without_sentinel() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut height = -1.0_f32;
+        let mut height = Slot::new(-1.0_f32);
 
-        let status = unsafe { acacia_terrain_try_sample_height(entity, 2.0, 2.0, &mut height) };
+        let status = acacia_terrain_try_sample_height(entity, 2.0, 2.0, height.out());
         assert_eq!(status, StatusCode::Ok);
+        let sampled = height.get();
         assert!(
-            (height - 50.0).abs() < 0.1,
-            "expected explicit height ~50, got {height}",
+            (sampled - 50.0).abs() < 0.1,
+            "expected explicit height ~50, got {sampled}",
         );
 
-        let status = unsafe { acacia_terrain_try_sample_height(entity, 999.0, 0.0, &mut height) };
+        let status = acacia_terrain_try_sample_height(entity, 999.0, 0.0, height.out());
         assert_eq!(status, StatusCode::InvalidArgument);
+        let kept = height.get();
         assert!(
-            (height - 50.0).abs() < 0.1,
-            "failed probe must not overwrite the previous explicit height: {height}",
+            (kept - 50.0).abs() < 0.1,
+            "failed probe must not overwrite the previous explicit height: {kept}",
         );
     });
 }
@@ -92,17 +94,15 @@ fn try_sample_height_rejects_invalid_native_shape() {
     let bare_entity = world.spawn();
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(bare_entity);
-        let mut height = 0.0_f32;
+        let mut height = Slot::new(0.0_f32);
 
-        let status = unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, &mut height) };
+        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, height.out());
         assert_eq!(status, StatusCode::ComponentNotFound);
 
-        let status =
-            unsafe { acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, &mut height) };
+        let status = acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, height.out());
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let status =
-            unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, std::ptr::null_mut()) };
+        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     });
 }
@@ -114,14 +114,12 @@ fn get_height_range_writes_min_and_max() {
     let terrain_entity = spawn_terrain(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut min: f32 = -1.0;
-        let mut max: f32 = -1.0;
-        let status = unsafe {
-            acacia_terrain_get_height_range(entity, &mut min as *mut f32, &mut max as *mut f32)
-        };
+        let mut min = Slot::new(-1.0_f32);
+        let mut max = Slot::new(-1.0_f32);
+        let status = acacia_terrain_get_height_range(entity, min.out(), max.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(min, 0.0);
-        assert_eq!(max, 100.0);
+        assert_eq!(min.get(), 0.0);
+        assert_eq!(max.get(), 100.0);
     });
 }
 
@@ -132,13 +130,12 @@ fn get_grid_size_returns_one_by_one_for_fixture() {
     let terrain_entity = spawn_terrain(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut w: u32 = 0;
-        let mut h: u32 = 0;
-        let status =
-            unsafe { acacia_terrain_get_grid_size(entity, &mut w as *mut u32, &mut h as *mut u32) };
+        let mut w = Slot::new(0_u32);
+        let mut h = Slot::new(0_u32);
+        let status = acacia_terrain_get_grid_size(entity, w.out(), h.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(w, 1);
-        assert_eq!(h, 1);
+        assert_eq!(w.get(), 1);
+        assert_eq!(h.get(), 1);
     });
 }
 
@@ -159,12 +156,11 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
         .terrain_data = data;
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut heightmap: u32 = 0;
-        let mut splatmap: u32 = 0;
-        let status =
-            unsafe { acacia_terrain_get_resolutions(entity, &mut heightmap, &mut splatmap) };
+        let mut heightmap = Slot::new(0_u32);
+        let mut splatmap = Slot::new(0_u32);
+        let status = acacia_terrain_get_resolutions(entity, heightmap.out(), splatmap.out());
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!((heightmap, splatmap), (4, 8));
+        assert_eq!((heightmap.get(), splatmap.get()), (4, 8));
     });
 }
 
@@ -179,12 +175,11 @@ fn get_resolutions_rejects_unloaded_terrain_data() {
         .terrain_data = Handle::new(AssetId::new());
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut heightmap: u32 = 0;
-        let mut splatmap: u32 = 0;
-        let status =
-            unsafe { acacia_terrain_get_resolutions(entity, &mut heightmap, &mut splatmap) };
+        let mut heightmap = Slot::new(0_u32);
+        let mut splatmap = Slot::new(0_u32);
+        let status = acacia_terrain_get_resolutions(entity, heightmap.out(), splatmap.out());
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!((heightmap, splatmap), (0, 0));
+        assert_eq!((heightmap.get(), splatmap.get()), (0, 0));
     });
 }
 
@@ -207,17 +202,16 @@ fn get_physics_writes_the_terrain_data_collider_material() {
         .expect("fixture terrain")
         .terrain_data = data;
     with_scoped_world(&mut world, || {
-        let mut physics = FfiTerrainPhysics {
+        let mut physics = Slot::new(FfiTerrainPhysics {
             friction: f32::NAN,
             restitution: f32::NAN,
             collision_groups_membership: 0,
             collision_groups_filter: 0,
-        };
-        let status =
-            unsafe { acacia_terrain_get_physics(FfiEntity::from(terrain_entity), &mut physics) };
+        });
+        let status = acacia_terrain_get_physics(FfiEntity::from(terrain_entity), physics.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
-            physics,
+            physics.get(),
             FfiTerrainPhysics {
                 friction: 0.25,
                 restitution: 0.5,
@@ -239,23 +233,23 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
         .terrain_data = Handle::new(AssetId::new());
     let bare = world.spawn();
     with_scoped_world(&mut world, || {
-        let mut physics = FfiTerrainPhysics {
+        let mut physics = Slot::new(FfiTerrainPhysics {
             friction: 0.0,
             restitution: 0.0,
             collision_groups_membership: 0,
             collision_groups_filter: 0,
-        };
+        });
         let terrain = FfiEntity::from(terrain_entity);
         assert_eq!(
-            unsafe { acacia_terrain_get_physics(terrain, &mut physics) },
+            acacia_terrain_get_physics(terrain, physics.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            unsafe { acacia_terrain_get_physics(FfiEntity::from(bare), &mut physics) },
+            acacia_terrain_get_physics(FfiEntity::from(bare), physics.out()),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            unsafe { acacia_terrain_get_physics(terrain, std::ptr::null_mut()) },
+            acacia_terrain_get_physics(terrain, None),
             StatusCode::InvalidArgument
         );
     });
@@ -359,22 +353,16 @@ fn sample_normal_returns_up_for_flat_tile() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut nx = 0.0_f32;
-        let mut ny = 0.0_f32;
-        let mut nz = 0.0_f32;
-        let status = unsafe {
-            acacia_terrain_sample_normal(
-                entity,
-                2.0,
-                2.0,
-                &mut nx as *mut f32,
-                &mut ny as *mut f32,
-                &mut nz as *mut f32,
-            )
-        };
+        let mut nx = Slot::new(0.0_f32);
+        let mut ny = Slot::new(0.0_f32);
+        let mut nz = Slot::new(0.0_f32);
+        let status = acacia_terrain_sample_normal(entity, 2.0, 2.0, nx.out(), ny.out(), nz.out());
         assert_eq!(status, StatusCode::Ok);
-        assert!(nx.abs() < 1e-3 && nz.abs() < 1e-3);
-        assert!((ny - 1.0).abs() < 1e-3, "flat tile normal should be Y up");
+        assert!(nx.get().abs() < 1e-3 && nz.get().abs() < 1e-3);
+        assert!(
+            (ny.get() - 1.0).abs() < 1e-3,
+            "flat tile normal should be Y up"
+        );
     });
 }
 
@@ -385,21 +373,12 @@ fn sample_normal_returns_error_without_fallback_for_invalid_probe() {
     let bare = world.spawn();
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(bare);
-        let mut nx = 99.0_f32;
-        let mut ny = 99.0_f32;
-        let mut nz = 99.0_f32;
-        let status = unsafe {
-            acacia_terrain_sample_normal(
-                entity,
-                0.0,
-                0.0,
-                &mut nx as *mut f32,
-                &mut ny as *mut f32,
-                &mut nz as *mut f32,
-            )
-        };
+        let mut nx = Slot::new(99.0_f32);
+        let mut ny = Slot::new(99.0_f32);
+        let mut nz = Slot::new(99.0_f32);
+        let status = acacia_terrain_sample_normal(entity, 0.0, 0.0, nx.out(), ny.out(), nz.out());
         assert_eq!(status, StatusCode::ComponentNotFound);
-        assert_eq!((nx, ny, nz), (99.0, 99.0, 99.0));
+        assert_eq!((nx.get(), ny.get(), nz.get()), (99.0, 99.0, 99.0));
     });
 }
 
@@ -414,6 +393,7 @@ fn sample_splat_returns_zero_count_for_layerless_terrain() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
+        // SAFETY: a null buffer with a zero length only probes the layer count.
         let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, std::ptr::null_mut(), 0) };
         assert_eq!(n, 0);
     });
@@ -428,6 +408,7 @@ fn sample_splat_returns_error_for_invalid_probe() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut buf = [0.5_f32; 16];
+        // SAFETY: `buf` holds the 16 writable floats the call names.
         let n = unsafe { acacia_terrain_sample_splat(entity, 999.0, 0.0, buf.as_mut_ptr(), 16) };
         assert_eq!(n, -1);
         for w in buf {
@@ -448,6 +429,7 @@ fn sample_splat_writes_nothing_for_layerless_terrain() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let mut buf = [0.5_f32; 16];
+        // SAFETY: `buf` holds the 16 writable floats the call names.
         let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
         assert_eq!(n, 0, "no layers -> no weights written");
         // Untouched sentinel value.
@@ -465,34 +447,33 @@ fn raycast_downward_into_flat_tile_hits() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let mut hx = 0.0_f32;
-        let mut hy = 0.0_f32;
-        let mut hz = 0.0_f32;
-        let mut nx = 0.0_f32;
-        let mut ny = 0.0_f32;
-        let mut nz = 0.0_f32;
-        let mut dist = 0.0_f32;
-        let result = unsafe {
-            acacia_terrain_raycast(
-                entity,
-                2.0,
-                100.0,
-                2.0,
-                0.0,
-                -1.0,
-                0.0,
-                200.0,
-                0.5,
-                &mut hx as *mut f32,
-                &mut hy as *mut f32,
-                &mut hz as *mut f32,
-                &mut nx as *mut f32,
-                &mut ny as *mut f32,
-                &mut nz as *mut f32,
-                &mut dist as *mut f32,
-            )
-        };
+        let mut hx = Slot::new(0.0_f32);
+        let mut hy = Slot::new(0.0_f32);
+        let mut hz = Slot::new(0.0_f32);
+        let mut nx = Slot::new(0.0_f32);
+        let mut ny = Slot::new(0.0_f32);
+        let mut nz = Slot::new(0.0_f32);
+        let mut dist = Slot::new(0.0_f32);
+        let result = acacia_terrain_raycast(
+            entity,
+            2.0,
+            100.0,
+            2.0,
+            0.0,
+            -1.0,
+            0.0,
+            200.0,
+            0.5,
+            hx.out(),
+            hy.out(),
+            hz.out(),
+            nx.out(),
+            ny.out(),
+            nz.out(),
+            dist.out(),
+        );
         assert_eq!(result, 1, "ray should hit the flat tile");
+        let (hy, ny, dist) = (hy.get(), ny.get(), dist.get());
         // Flat-tile midpoint is ~50 (range 0..100, value 0x8000 ~ 0.5).
         assert!((hy - 50.0).abs() < 1.0, "hit y ~50, got {hy}");
         assert!((ny - 1.0).abs() < 0.1, "normal should be up, got {ny}");
@@ -509,26 +490,10 @@ fn raycast_upward_miss_returns_zero() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let result = unsafe {
-            acacia_terrain_raycast(
-                entity,
-                2.0,
-                -100.0,
-                2.0,
-                0.0,
-                1.0,
-                0.0,
-                200.0,
-                0.5,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
+        let result = acacia_terrain_raycast(
+            entity, 2.0, -100.0, 2.0, 0.0, 1.0, 0.0, 200.0, 0.5, None, None, None, None, None,
+            None, None,
+        );
         assert_eq!(result, 0, "upward ray from below should miss");
     });
 }
@@ -539,26 +504,10 @@ fn raycast_dead_entity_returns_error() {
     register_components(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(Entity::new(99_999, 1));
-        let result = unsafe {
-            acacia_terrain_raycast(
-                entity,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                -1.0,
-                0.0,
-                100.0,
-                0.5,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
+        let result = acacia_terrain_raycast(
+            entity, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 100.0, 0.5, None, None, None, None, None, None,
+            None,
+        );
         assert_eq!(result, -1);
     });
 }

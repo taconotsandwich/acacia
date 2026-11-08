@@ -16,7 +16,7 @@ public class AreaLightApiTests
                 "acacia_get_last_error", "acacia_clear_error"))
             return;
 
-        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, worldHandle);
         try
         {
@@ -30,7 +30,7 @@ public class AreaLightApiTests
         }
         finally
         {
-            Assert.NotEqual((byte)0, NativeMethods.acacia_test_world_uninstall(worldHandle));
+            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
         }
     }
 

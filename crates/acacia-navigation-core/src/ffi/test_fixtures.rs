@@ -1,3 +1,7 @@
+//! Fixture exports for the managed test suites, built only with the
+//! `test-fixtures` feature.
+
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
@@ -24,39 +28,35 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 ///
 /// Used by the C# test suite as a fixture-generation helper. Caller MUST
 /// free the returned pointer with [`acacia_tiled_nav_free_test_bytes`].
-/// Returns `null` (and leaves `out_len` at 0) when `(x, z)` lies outside the
-/// supported range.
-///
-/// # Safety
-///
-/// `out_len` must be a valid writable `*mut u32` (caller-allocated).
+/// Returns `null` (and sets `out_len` to 0) when `(x, z)` lies outside the
+/// supported range. `out_len` may be null (skipped).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
+pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     x: i32,
     z: i32,
-    out_len: *mut u32,
+    out_len: Out<'_, u32>,
 ) -> *mut u8 {
+    let (ptr, len) = bake_test_grid_tile(x, z);
+    if let Some(out_len) = out_len {
+        out_len.write(len);
+    }
+    ptr
+}
+
+fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
     use crate::tiled::{NavMeshTile3D, TileCoord, write_tile};
 
-    if !out_len.is_null() {
-        unsafe { *out_len = 0 };
-    }
     if x < 0 || z < 0 || x as usize >= TEST_GRID_TILE_SPAN || z as usize >= TEST_GRID_TILE_SPAN {
         set_last_error("test grid tile coord out of range");
-        return std::ptr::null_mut();
+        return (std::ptr::null_mut(), 0);
     }
 
     let mesh = build_test_grid_navmesh();
     let tile = NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
-    let bytes = write_tile(&tile);
-
+    let bytes = write_tile(&tile).into_boxed_slice();
+    // A test grid tile is a few kilobytes, far below `u32::MAX`.
     let len = bytes.len() as u32;
-    let boxed: Box<[u8]> = bytes.into_boxed_slice();
-    let ptr = Box::into_raw(boxed) as *mut u8;
-    if !out_len.is_null() {
-        unsafe { *out_len = len };
-    }
-    ptr
+    (Box::into_raw(bytes).cast::<u8>(), len)
 }
 
 fn build_test_grid_navmesh() -> crate::navmesh::NavMesh3D {
@@ -130,8 +130,11 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
     if ptr.is_null() || len == 0 {
         return;
     }
-    let slice = unsafe { std::slice::from_raw_parts_mut(ptr, len as usize) };
-    unsafe { drop(Box::from_raw(slice as *mut [u8])) };
+    let bytes = std::ptr::slice_from_raw_parts_mut(ptr, len as usize);
+    // SAFETY: the caller passes back the pointer and length the bake helper
+    // returned, which `Box::into_raw` made from a `Box<[u8]>` of that length,
+    // and frees it once.
+    drop(unsafe { Box::from_raw(bytes) });
 }
 
 /// Allocate a fresh `World`, populate it with a default `NavigationWorld`
@@ -155,9 +158,10 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
 }
 
 /// Tear down a world previously installed via
-/// [`acacia_test_world_install`]. Clears the thread-local world pointer and
-/// frees the world. Returns `false` if `handle` is zero, does not match the
-/// currently-pinned world, or no world is currently pinned.
+/// [`acacia_test_world_install`] on this thread. Clears the thread-local world
+/// pointer and frees the world. Returns `false`, and frees nothing, for any
+/// other value: zero, a handle that is not the world this thread pinned, or
+/// when no world is pinned.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
     acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle)

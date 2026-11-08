@@ -100,12 +100,6 @@ pub struct TerrainRenderResources {
 
 impl Resource for TerrainRenderResources {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for TerrainRenderResources {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for TerrainRenderResources {}
-
 impl TerrainRenderResources {
     /// Build a fresh cache for the depth format and sample count of
     /// `settings`.

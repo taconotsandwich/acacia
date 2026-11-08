@@ -1,29 +1,26 @@
 use super::types::{vec2_from_ffi_checked, vec2_to_ffi};
 use crate::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiVec2, StatusCode, report};
 
 /// Read the current gravity vector for `world_id`.
-///
-/// # Safety
-///
-/// `out_gravity` must point to a valid, writable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
+pub extern "C" fn acacia_physics_2d_get_gravity(
     world_id: u32,
-    out_gravity: *mut FfiVec2,
+    out_gravity: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    if out_gravity.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_gravity = match required(out_gravity) {
+        Ok(out_gravity) => out_gravity,
+        Err(err) => return report("out_gravity", err),
+    };
     match with_world(|world| {
         let id = WorldId2D(world_id);
         if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
             && let Some(pw) = worlds.get(id)
         {
-            unsafe { *out_gravity = vec2_to_ffi(pw.gravity) };
+            out_gravity.write(vec2_to_ffi(pw.gravity));
             return StatusCode::Ok;
         }
         // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
@@ -31,7 +28,7 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
         if world_id == 0
             && let Some(cfg) = world.get_resource::<PhysicsConfig2D>()
         {
-            unsafe { *out_gravity = vec2_to_ffi(cfg.gravity) };
+            out_gravity.write(vec2_to_ffi(cfg.gravity));
             return StatusCode::Ok;
         }
         set_last_error("physics world not initialized for the given world id");
@@ -47,20 +44,16 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
 
 /// Set the gravity vector for `world_id`. When `world_id == 0`, also updates
 /// `PhysicsConfig2D.gravity` so future worlds inherit the new value.
-///
-/// # Safety
-///
-/// `gravity` must point to a valid, readable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
+pub extern "C" fn acacia_physics_2d_set_gravity(
     world_id: u32,
-    gravity: *const FfiVec2,
+    gravity: In<'_, FfiVec2>,
 ) -> StatusCode {
-    if gravity.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let g = unsafe { *gravity };
+    let gravity = match required(gravity) {
+        Ok(gravity) => gravity,
+        Err(err) => return report("gravity", err),
+    };
+    let g = *gravity;
     let new_gravity = match vec2_from_ffi_checked(g, "2D gravity") {
         Ok(value) => value,
         Err(status) => return status,

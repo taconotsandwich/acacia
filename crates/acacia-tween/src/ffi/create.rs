@@ -7,8 +7,9 @@ use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::{Quat, Vec3, Vec4};
 
 /// Read the current value at the entity that maps to `property`. Returns
@@ -117,12 +118,17 @@ fn create_tween(
     duration: f32,
     property: TweenProperty,
     value_to: TweenValue,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
-    if out_index.is_null() || out_generation.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+    let out_index = match required(out_index) {
+        Ok(out) => out,
+        Err(err) => return report("out_index", err),
+    };
+    let out_generation = match required(out_generation) {
+        Ok(out) => out,
+        Err(err) => return report("out_generation", err),
+    };
     let result = with_world_mut(|world| {
         let e = Entity::from(entity);
         let Some(value_from) = read_current_value(world, e, &property) else {
@@ -152,10 +158,8 @@ fn create_tween(
         if id == TweenId::INVALID {
             return StatusCode::PoolFull;
         }
-        unsafe {
-            core::ptr::write(out_index, id.index);
-            core::ptr::write(out_generation, id.generation);
-        }
+        out_index.write(id.index);
+        out_generation.write(id.generation);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)
@@ -170,8 +174,8 @@ pub extern "C" fn acacia_tween_create_position(
     to_y: f32,
     to_z: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,
@@ -192,8 +196,8 @@ pub extern "C" fn acacia_tween_create_rotation(
     to_z: f32,
     to_w: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,
@@ -213,8 +217,8 @@ pub extern "C" fn acacia_tween_create_scale(
     to_y: f32,
     to_z: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,
@@ -233,8 +237,8 @@ pub extern "C" fn acacia_tween_create_uniform_scale(
     entity: FfiEntity,
     to: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,
@@ -255,8 +259,8 @@ pub extern "C" fn acacia_tween_create_float(
     byte_offset: u32,
     to: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,
@@ -283,8 +287,8 @@ pub extern "C" fn acacia_tween_create_color(
     to_b: f32,
     to_a: f32,
     duration: f32,
-    out_index: *mut u32,
-    out_generation: *mut u32,
+    out_index: Out<'_, u32>,
+    out_generation: Out<'_, u32>,
 ) -> StatusCode {
     create_tween(
         entity,

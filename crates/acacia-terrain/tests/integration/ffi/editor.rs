@@ -235,6 +235,7 @@ fn paint_modifies_splatmap() {
         // Sample weights — layer 1 should now have non-zero weight,
         // layer 0 should have less than its starting full weight.
         let mut weights = [0.0_f32; 4];
+        // SAFETY: `weights` holds the 4 writable floats the call names.
         let n = unsafe { acacia_terrain_sample_splat(entity, 32.0, 32.0, weights.as_mut_ptr(), 4) };
         assert_eq!(n, 4, "expected 4 weights");
         assert!(

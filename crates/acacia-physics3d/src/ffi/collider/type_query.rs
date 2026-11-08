@@ -1,7 +1,8 @@
 use crate::Collider3D;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::helpers::pending_collider_kind;
 use super::types::{
@@ -10,16 +11,12 @@ use super::types::{
 };
 
 /// Write the discriminant of the entity's `Collider3D` enum variant to `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `u8`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -28,7 +25,7 @@ pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_kind(e) {
-            unsafe { *out = kind };
+            out.write(kind);
             return StatusCode::Ok;
         }
         match world.get_component::<Collider3D>(e).as_deref() {
@@ -43,7 +40,7 @@ pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u
                     Collider3D::TriMesh { .. } => COLLIDER_TYPE_TRIMESH,
                     Collider3D::Heightfield { .. } => COLLIDER_TYPE_HEIGHTFIELD,
                 };
-                unsafe { *out = disc };
+                out.write(disc);
                 StatusCode::Ok
             }
             None => {

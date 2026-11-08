@@ -1,7 +1,8 @@
-use acacia_scripting_core::{StatusCode, types::FfiEntity};
+use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required, slice};
+use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 
 use super::access::{mutate, read};
-use super::types::{FfiShapePoint, copy_outline, invalid, read_points};
+use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
@@ -11,15 +12,17 @@ pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
         .unwrap_or(-1)
 }
 
-/// # Safety
-/// `out_point` must be writable for one FfiShapePoint.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_point(
+pub extern "C" fn acacia_terrain2d_get_point(
     entity: FfiEntity,
     index: i32,
-    out_point: *mut FfiShapePoint,
+    out_point: Out<'_, FfiShapePoint>,
 ) -> StatusCode {
-    if out_point.is_null() || index < 0 {
+    let out_point = match required(out_point) {
+        Ok(out_point) => out_point,
+        Err(err) => return report("out_point", err),
+    };
+    if index < 0 {
         return invalid("invalid shape point output or index");
     }
     let terrain = match read(entity) {
@@ -29,24 +32,24 @@ pub unsafe extern "C" fn acacia_terrain2d_get_point(
     let Some(point) = terrain.point(index as usize) else {
         return invalid("shape point index is out of range");
     };
-    unsafe {
-        out_point.write(point.into());
-    }
+    out_point.write(point.into());
     StatusCode::Ok
 }
 
-/// # Safety
-/// `point` must be readable for one FfiShapePoint.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_set_point(
+pub extern "C" fn acacia_terrain2d_set_point(
     entity: FfiEntity,
     index: i32,
-    point: *const FfiShapePoint,
+    point: In<'_, FfiShapePoint>,
 ) -> StatusCode {
-    if point.is_null() || index < 0 {
+    let point = match required(point) {
+        Ok(point) => *point,
+        Err(err) => return report("point", err),
+    };
+    if index < 0 {
         return invalid("invalid shape point or index");
     }
-    let point = match unsafe { *point }.try_into() {
+    let point = match point.try_into() {
         Ok(point) => point,
         Err(status) => return status,
     };
@@ -55,18 +58,20 @@ pub unsafe extern "C" fn acacia_terrain2d_set_point(
     })
 }
 
-/// # Safety
-/// `point` must be readable for one FfiShapePoint.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_insert_point(
+pub extern "C" fn acacia_terrain2d_insert_point(
     entity: FfiEntity,
     index: i32,
-    point: *const FfiShapePoint,
+    point: In<'_, FfiShapePoint>,
 ) -> StatusCode {
-    if point.is_null() || index < 0 {
+    let point = match required(point) {
+        Ok(point) => *point,
+        Err(err) => return report("point", err),
+    };
+    if index < 0 {
         return invalid("invalid shape point or index");
     }
-    let point = match unsafe { *point }.try_into() {
+    let point = match point.try_into() {
         Ok(point) => point,
         Err(status) => return status,
     };
@@ -92,9 +97,15 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
     out_points: *mut FfiShapePoint,
     capacity: i32,
 ) -> i32 {
-    if capacity < 0 {
-        return -1;
-    }
+    // SAFETY: C# passes `out_points` writable for `capacity` points, or null to
+    // ask for the count.
+    let out_points = match unsafe { query_out_slice(out_points, capacity) } {
+        Ok(out_points) => out_points,
+        Err(err) => {
+            report("out_points", err);
+            return -1;
+        }
+    };
     let terrain = match read(entity) {
         Ok(terrain) => terrain,
         Err(_) => return -1,
@@ -102,13 +113,8 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
     let Ok(count) = i32::try_from(terrain.points().len()) else {
         return -1;
     };
-    if !out_points.is_null() && capacity >= count {
-        for (index, point) in terrain.points().iter().enumerate() {
-            unsafe {
-                out_points.add(index).write((*point).into());
-            }
-        }
-    }
+    let points: Vec<FfiShapePoint> = terrain.points().iter().map(|&point| point.into()).collect();
+    let _ = copy_exact(out_points, &points);
     count
 }
 
@@ -120,7 +126,13 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
     points: *const FfiShapePoint,
     count: i32,
 ) -> StatusCode {
-    let points = match unsafe { read_points(points, count) } {
+    // SAFETY: C# passes `points` readable for `count` points; an empty list
+    // may be null.
+    let points = match unsafe { slice(points, count) } {
+        Ok(points) => points,
+        Err(err) => return report("points", err),
+    };
+    let points = match shape_points(points) {
         Ok(points) => points,
         Err(status) => return status,
     };
@@ -140,33 +152,34 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(
         Ok(terrain) => terrain,
         Err(_) => return -1,
     };
+    // SAFETY: C# passes `out_xy` writable for `capacity` (x, y) pairs, or null
+    // to ask for the count.
+    let out_xy = match unsafe { query_out_slice(out_xy.cast::<[f32; 2]>(), capacity) } {
+        Ok(out_xy) => out_xy,
+        Err(err) => {
+            report("out_xy", err);
+            return -1;
+        }
+    };
     let mut outline = Vec::new();
     terrain.outline(&mut outline);
-    unsafe { copy_outline(&outline, out_xy, capacity) }
+    copy_outline(&outline, out_xy)
 }
 
-/// # Safety
-/// `out_bounds` must be writable for four floats: x, y, width, height.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain2d_get_local_bounds(
+pub extern "C" fn acacia_terrain2d_get_local_bounds(
     entity: FfiEntity,
-    out_bounds: *mut f32,
+    out_bounds: Out<'_, [f32; 4]>,
 ) -> StatusCode {
-    if out_bounds.is_null() {
-        return invalid("shape bounds need writable storage");
-    }
+    let out_bounds = match required(out_bounds) {
+        Ok(out_bounds) => out_bounds,
+        Err(err) => return report("out_bounds", err),
+    };
     let terrain = match read(entity) {
         Ok(terrain) => terrain,
         Err(status) => return status,
     };
     let bounds = terrain.local_bounds();
-    for (index, value) in [bounds.min.x, bounds.min.y, bounds.width(), bounds.height()]
-        .into_iter()
-        .enumerate()
-    {
-        unsafe {
-            out_bounds.add(index).write(value);
-        }
-    }
+    out_bounds.write([bounds.min.x, bounds.min.y, bounds.width(), bounds.height()]);
     StatusCode::Ok
 }

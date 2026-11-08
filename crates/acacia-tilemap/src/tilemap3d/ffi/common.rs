@@ -1,13 +1,15 @@
+use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::AssetServer;
+use acacia_scripting_core::abi::{Out, copy_exact, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::{IVec3, Vec3};
 
 use crate::bounds_int::BoundsInt;
@@ -222,70 +224,30 @@ pub(super) fn tile_id_out(tile: TileCell3D) -> i32 {
 }
 
 /// Write a cell value as its tile id (`-1` empty) and orientation index.
-///
-/// # Safety
-///
-/// `out_tile` and `out_orientation` must be valid, writable pointers.
-pub(super) unsafe fn write_tile(tile: TileCell3D, out_tile: *mut i32, out_orientation: *mut u8) {
-    unsafe {
-        *out_tile = tile_id_out(tile);
-        *out_orientation = tile.orientation().index();
-    }
+pub(super) fn write_tile(
+    tile: TileCell3D,
+    out_tile: &mut MaybeUninit<i32>,
+    out_orientation: &mut MaybeUninit<u8>,
+) {
+    out_tile.write(tile_id_out(tile));
+    out_orientation.write(tile.orientation().index());
 }
 
-/// Write `cell` to three `i32`s.
-///
-/// # Safety
-///
-/// `out` must point to three writable `i32`s.
-pub(super) unsafe fn write_cell(out: *mut i32, cell: IVec3) {
-    unsafe { std::ptr::copy_nonoverlapping(cell.to_array().as_ptr(), out, 3) };
+/// `bounds` as six `i32`s: its min cell, then its size.
+pub(super) fn bounds_out(bounds: BoundsInt) -> [i32; 6] {
+    let (min, size) = (bounds.position(), bounds.size());
+    [min.x, min.y, min.z, size.x, size.y, size.z]
 }
 
-/// Write `bounds` as its min cell and size to six `i32`s.
-///
-/// # Safety
-///
-/// `out` must point to six writable `i32`s.
-pub(super) unsafe fn write_bounds(out: *mut i32, bounds: BoundsInt) {
-    unsafe {
-        write_cell(out, bounds.position());
-        write_cell(out.add(3), bounds.size());
-    }
-}
-
-/// `InvalidArgument` unless `out_count` is writable and `out_cells` can
-/// take `capacity` cells.
-pub(super) fn check_cell_buffer(
-    out_cells: *mut i32,
-    capacity: i32,
-    out_count: *mut i32,
-) -> Result<(), StatusCode> {
-    if out_count.is_null() {
-        set_last_error("null cell count output pointer");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if capacity < 0 || (out_cells.is_null() && capacity != 0) {
-        set_last_error("invalid cell output buffer");
-        return Err(StatusCode::InvalidArgument);
-    }
-    Ok(())
-}
-
-/// Write the cell count to `out_count` and, when `capacity` cells fit them
-/// all, the cells as `x, y, z` triples to `out_cells`, so callers probe
-/// with `capacity = 0` and retry.
-///
-/// # Safety
-///
-/// [`check_cell_buffer`] accepted the pointers, and `out_cells` points to
-/// `capacity * 3` writable `i32`s.
-pub(super) unsafe fn write_cells(
-    cells: &[IVec3],
-    out_cells: *mut i32,
-    capacity: i32,
-    out_count: *mut i32,
+/// Write the cell count to `out_count` and, when `out_cells` holds them
+/// all, the cells as `x, y, z` triples, so callers probe with an empty
+/// buffer and retry.
+pub(super) fn write_cells(
+    cells: impl Iterator<Item = IVec3>,
+    out_cells: &mut [MaybeUninit<[i32; 3]>],
+    out_count: &mut MaybeUninit<i32>,
 ) -> StatusCode {
+    let cells: Vec<[i32; 3]> = cells.map(<[i32; 3]>::from).collect();
     let Ok(count) = i32::try_from(cells.len()) else {
         set_last_error(&format!(
             "{} cells are more than an i32 count holds",
@@ -293,59 +255,50 @@ pub(super) unsafe fn write_cells(
         ));
         return StatusCode::InvalidArgument;
     };
-    unsafe {
-        *out_count = count;
-        if capacity >= count {
-            for (index, &cell) in cells.iter().enumerate() {
-                write_cell(out_cells.add(index * 3), cell);
-            }
-        }
-    }
+    out_count.write(count);
+    let _ = copy_exact(out_cells, &cells);
     StatusCode::Ok
 }
 
-/// The outputs of a raycast: the hit cell and face normal (three `i32`s
-/// each), the distance, the cell value, and whether anything was hit.
-pub(super) struct HitOutputs {
-    pub cell: *mut i32,
-    pub normal: *mut i32,
-    pub distance: *mut f32,
-    pub tile: *mut i32,
-    pub orientation: *mut u8,
-    pub found: *mut u8,
+/// The outputs of a raycast: the hit cell and face normal, the distance,
+/// the cell value, and whether anything was hit.
+pub(super) struct HitOutputs<'a> {
+    cell: &'a mut MaybeUninit<[i32; 3]>,
+    normal: &'a mut MaybeUninit<[i32; 3]>,
+    distance: &'a mut MaybeUninit<f32>,
+    tile: &'a mut MaybeUninit<i32>,
+    orientation: &'a mut MaybeUninit<u8>,
+    found: &'a mut MaybeUninit<u8>,
 }
 
-impl HitOutputs {
-    /// `InvalidArgument` when an output pointer is null.
-    pub(super) fn check(&self) -> Result<(), StatusCode> {
-        if self.cell.is_null()
-            || self.normal.is_null()
-            || self.distance.is_null()
-            || self.tile.is_null()
-            || self.orientation.is_null()
-            || self.found.is_null()
-        {
-            set_last_error("null raycast output pointer");
-            return Err(StatusCode::InvalidArgument);
-        }
-        Ok(())
+impl<'a> HitOutputs<'a> {
+    /// The outputs, or `InvalidArgument` naming the first missing one.
+    pub(super) fn new(
+        cell: Out<'a, [i32; 3]>,
+        normal: Out<'a, [i32; 3]>,
+        distance: Out<'a, f32>,
+        tile: Out<'a, i32>,
+        orientation: Out<'a, u8>,
+        found: Out<'a, u8>,
+    ) -> Result<Self, StatusCode> {
+        Ok(Self {
+            cell: required(cell).map_err(|err| report("out_cell", err))?,
+            normal: required(normal).map_err(|err| report("out_normal", err))?,
+            distance: required(distance).map_err(|err| report("out_distance", err))?,
+            tile: required(tile).map_err(|err| report("out_tile", err))?,
+            orientation: required(orientation).map_err(|err| report("out_orientation", err))?,
+            found: required(found).map_err(|err| report("out_found", err))?,
+        })
     }
 
     /// Write `hit`; a miss writes `found = 0` only.
-    ///
-    /// # Safety
-    ///
-    /// [`Self::check`] accepted the pointers, and `cell` and `normal` point
-    /// to three writable `i32`s each.
-    pub(super) unsafe fn write(&self, hit: Option<CellHit>) -> StatusCode {
-        unsafe {
-            *self.found = u8::from(hit.is_some());
-            if let Some(hit) = hit {
-                write_cell(self.cell, hit.cell);
-                write_cell(self.normal, hit.normal);
-                *self.distance = hit.distance;
-                write_tile(hit.value, self.tile, self.orientation);
-            }
+    pub(super) fn write(self, hit: Option<CellHit>) -> StatusCode {
+        self.found.write(u8::from(hit.is_some()));
+        if let Some(hit) = hit {
+            self.cell.write(hit.cell.to_array());
+            self.normal.write(hit.normal.to_array());
+            self.distance.write(hit.distance);
+            write_tile(hit.value, self.tile, self.orientation);
         }
         StatusCode::Ok
     }

@@ -346,7 +346,7 @@ public class PhysicsApiTests
 
         // Pin a transient world on this thread so the collider FFI reaches a
         // real entity, as TiledNavMeshTests.RegisterAsAgentMesh_RoundTrip does.
-        ulong worldHandle = NativeMethods.acacia_test_world_install();
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, worldHandle);
         try
         {
@@ -372,7 +372,7 @@ public class PhysicsApiTests
         }
         finally
         {
-            byte ok = NativeMethods.acacia_test_world_uninstall(worldHandle);
+            byte ok = NativeTestFixtures.acacia_test_world_uninstall(worldHandle);
             Assert.NotEqual((byte)0, ok);
         }
     }

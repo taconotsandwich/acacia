@@ -50,7 +50,7 @@ fn a_script_adds_a_joint_to_a_world_the_plugin_built() {
         let anchor = acacia_entity_create();
         let body = acacia_entity_create();
         let joint = fixed_joint_to(anchor.0);
-        let status = unsafe { acacia_joint_set(body, &joint as *const FfiJoint) };
+        let status = acacia_joint_set(body, Some(&joint));
         (body, status)
     })
     .expect("no world is bound");
