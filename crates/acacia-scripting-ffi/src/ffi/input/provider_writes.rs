@@ -1,10 +1,9 @@
-use super::helpers::decode_str;
 use super::names::name;
 use super::provider_state::lock;
 use super::providers::stream;
 use acacia_input::provider::InputProvider;
 use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
-use acacia_scripting_core::abi::{IdIn, In, required};
+use acacia_scripting_core::abi::{IdIn, In, required, utf8};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
@@ -70,10 +69,8 @@ pub extern "C" fn acacia_input_provider_write(
     if value.value_type != kind.ffi_kind() {
         return StatusCode::InvalidArgument;
     }
-    // SAFETY: a null payload is never read; decode_value rejects a custom value
-    // that declares payload bytes when the payload pointer is null.
-    let Some(value) = (unsafe { super::provider_actions::decode_value(value, std::ptr::null()) })
-    else {
+    // This export carries no payload, so a custom value that declares bytes is rejected.
+    let Some(value) = super::provider_actions::decode_value(value, &[]) else {
         return StatusCode::InvalidArgument;
     };
     lock(&shared).events.push(RawInputEvent {
@@ -85,7 +82,7 @@ pub extern "C" fn acacia_input_provider_write(
 }
 
 /// # Safety
-/// `label` points to `label_len` UTF-8 bytes, or null for no label.
+/// `label` is null for no label, or points to `label_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_display(
     context: u64,
@@ -95,19 +92,20 @@ pub unsafe extern "C" fn acacia_input_provider_display(
     label_len: i32,
     glyph: IdIn<'_>,
 ) -> StatusCode {
-    let Some((shared, path, _)) = control(context, device, path) else {
-        return StatusCode::InvalidArgument;
-    };
+    // A null label clears the label; it is not an empty string.
     let label = if label.is_null() {
         None
     } else {
-        let Some(text) = (unsafe { decode_str(label, label_len) }) else {
-            return StatusCode::InvalidArgument;
-        };
-        Some(text)
+        // SAFETY: C# passes a non-null `label` as `label_len` readable UTF-8 bytes.
+        match unsafe { utf8(label, label_len) } {
+            Ok(text) => Some(text),
+            Err(err) => return report("label", err),
+        }
     };
-    let glyph =
-        glyph.map(|bytes| acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)));
+    let Some((shared, path, _)) = control(context, device, path) else {
+        return StatusCode::InvalidArgument;
+    };
+    let glyph = glyph.map(|bytes| acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)));
     let mut state = lock(&shared);
     if let Some(label) = label {
         state.metadata.labels.insert(path.clone(), label.to_owned());

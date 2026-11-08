@@ -1,21 +1,27 @@
-use super::helpers::{control_id_for, decode_str, write_str_to_buffer};
+use super::helpers::control_id_for;
 use acacia_input::InputResource;
-use acacia_scripting_core::FfiBool;
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::{FfiBool, report};
 
 // ---------------------------------------------------------------------------
 // Raw keyboard queries
 // ---------------------------------------------------------------------------
 
 /// # Safety
-/// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
+/// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_down(
     key_ptr: *const u8,
     key_len: i32,
 ) -> FfiBool {
-    let Some(key) = (unsafe { decode_str(key_ptr, key_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
+    let key = match unsafe { utf8(key_ptr, key_len) } {
+        Ok(key) => key,
+        Err(err) => {
+            report("key_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -29,14 +35,19 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
 }
 
 /// # Safety
-/// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
+/// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_held(
     key_ptr: *const u8,
     key_len: i32,
 ) -> FfiBool {
-    let Some(key) = (unsafe { decode_str(key_ptr, key_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
+    let key = match unsafe { utf8(key_ptr, key_len) } {
+        Ok(key) => key,
+        Err(err) => {
+            report("key_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -50,11 +61,16 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(
 }
 
 /// # Safety
-/// `key_ptr` must point to valid UTF-8 bytes of length `key_len`, or be null.
+/// `key_ptr` points to `key_len` readable bytes, or `key_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len: i32) -> FfiBool {
-    let Some(key) = (unsafe { decode_str(key_ptr, key_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
+    let key = match unsafe { utf8(key_ptr, key_len) } {
+        Ok(key) => key,
+        Err(err) => {
+            report("key_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -68,18 +84,20 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 }
 
 /// # Safety
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        unsafe {
-            write_str_to_buffer(
-                input.raw_state.keyboard.text_this_frame(),
-                out_ptr,
-                out_capacity,
-            )
-        }
+        copy_truncating(out, input.raw_state.keyboard.text_this_frame().as_bytes()).required as i32
     })
     .unwrap_or(0)
 }
@@ -89,17 +107,25 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 /// byte count, or zero past the last key.
 ///
 /// # Safety
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_key_name(
     index: i32,
     out_ptr: *mut u8,
     out_capacity: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     usize::try_from(index)
         .ok()
         .and_then(|index| acacia_input::raw::KEY_NAMES.get(index))
-        .map_or(0, |name| unsafe {
-            write_str_to_buffer(name, out_ptr, out_capacity)
+        .map_or(0, |name| {
+            copy_truncating(out, name.as_bytes()).required as i32
         })
 }

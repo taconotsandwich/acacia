@@ -1,8 +1,9 @@
 use super::user_access::{read_user, write_user};
 use acacia_input::{DeviceId, InputResource, InputUserError};
+use acacia_scripting_core::abi::query_out_slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiBool, StatusCode};
+use acacia_scripting_core::{FfiBool, StatusCode, report};
 
 fn user_error(error: InputUserError) -> StatusCode {
     set_last_error(&error.to_string());
@@ -29,12 +30,17 @@ pub extern "C" fn acacia_input_user_is_valid(user_index: i32) -> FfiBool {
 }
 
 /// # Safety
-/// `out_ptr` points to writable indices of `out_capacity`, or is null.
+/// `out_ptr` is null or points to `out_capacity` writable indices.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capacity: i32) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable indices, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     read_resource::<InputResource, _>(|input| {
         let indices = input
             .users()
@@ -43,10 +49,8 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
         let Ok(count) = i32::try_from(indices.len()) else {
             return 0;
         };
-        if !out_ptr.is_null() {
-            for (offset, index) in indices.iter().take(out_capacity as usize).enumerate() {
-                unsafe { *out_ptr.add(offset) = *index as i32 };
-            }
+        for (slot, index) in out.iter_mut().zip(&indices) {
+            slot.write(*index as i32);
         }
         count
     })
@@ -101,25 +105,28 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
 }
 
 /// # Safety
-/// `out_ptr` points to writable device handles of `out_capacity`, or is null.
+/// `out_ptr` is null or points to `out_capacity` writable device handles.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_paired_devices(
     user_index: i32,
     out_ptr: *mut u32,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable device handles, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     read_user(user_index, |_, user| {
         let devices = user.paired_devices().collect::<Vec<_>>();
         let Ok(count) = i32::try_from(devices.len()) else {
             return 0;
         };
-        if !out_ptr.is_null() {
-            for (offset, device) in devices.iter().take(out_capacity as usize).enumerate() {
-                unsafe { *out_ptr.add(offset) = device.0 };
-            }
+        for (slot, device) in out.iter_mut().zip(&devices) {
+            slot.write(device.0);
         }
         count
     })

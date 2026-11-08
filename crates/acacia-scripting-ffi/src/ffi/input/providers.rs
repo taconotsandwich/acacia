@@ -1,10 +1,9 @@
-use super::helpers::decode_str;
 use super::names::name;
 use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, required, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
 use acacia_scripting_core::{FfiInputProviderRumble, StatusCode, report};
 use std::collections::HashMap;
@@ -98,7 +97,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
 }
 
 /// # Safety
-/// `name_ptr` points to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_add_device(
     context: u64,
@@ -108,8 +107,10 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     platform_user: u64,
     out_device: Out<'_, u32>,
 ) -> StatusCode {
-    let Some(display_name) = (unsafe { decode_str(name_ptr, name_len) }) else {
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let display_name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
     };
     let out_device = match required(out_device) {
         Ok(out) => out,

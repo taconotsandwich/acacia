@@ -8,13 +8,12 @@
 //! Ending the script session that began them ends every one, so a forgotten
 //! `Dispose` cannot outlive play.
 
-use super::helpers::write_str_to_buffer;
 use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::{StatusCode, report};
 
 /// One open text session.
 struct TextSession {
@@ -215,14 +214,21 @@ pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode 
 /// nothing.
 ///
 /// # Safety
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be
-/// null.
+/// `out_ptr` is null or points to `out_capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_text_composition(
     out_ptr: *mut u8,
     out_capacity: i32,
     out_selection: Out<'_, [i32; 2]>,
 ) -> i32 {
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     read_world(|world| {
         let input = world.get_resource::<InputResource>()?;
         let composition = input.raw_state.keyboard.composition();
@@ -233,7 +239,7 @@ pub unsafe extern "C" fn acacia_input_text_composition(
                 .unwrap_or((-1, -1));
             out.write([start, end]);
         }
-        Some(unsafe { write_str_to_buffer(&composition.preedit, out_ptr, out_capacity) })
+        Some(copy_truncating(out, composition.preedit.as_bytes()).required as i32)
     })
     .flatten()
     .unwrap_or(0)

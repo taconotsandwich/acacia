@@ -1,11 +1,4 @@
 #[test]
-fn push_context_null_name_returns_max() {
-    let id =
-        unsafe { acacia_input_push_context(0, std::ptr::null(), 0, 0, std::ptr::null(), 0, 0, 1) };
-    assert_eq!(id, u32::MAX);
-}
-
-#[test]
 fn push_context_no_world_returns_max() {
     clear_world_ptr();
     let name = b"test";

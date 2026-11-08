@@ -1,14 +1,14 @@
-use super::helpers::write_str_to_buffer;
 use super::provider_state::{Providers, lock};
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{In, Out, copy_truncating, query_out_slice, required, slice};
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 /// # Safety
-/// `payload` points to the value's payload_len bytes, if nonzero.
+/// For a custom value (`value_type` 255), `payload` points to `payload_len`
+/// readable bytes, or `payload_len` is 0. Other values never read it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write_action(
     context: u64,
@@ -21,7 +21,18 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
         Ok(value) => value,
         Err(err) => return report("value", err),
     };
-    let Some(decoded) = (unsafe { decode_value(value, payload) }) else {
+    // Only a custom value carries payload bytes.
+    let payload_len = if value.value_type == 255 {
+        value.payload_len
+    } else {
+        0
+    };
+    // SAFETY: C# passes `payload` as the custom value's `payload_len` readable bytes.
+    let payload = match unsafe { slice(payload, payload_len) } {
+        Ok(payload) => payload,
+        Err(err) => return report("payload", err),
+    };
+    let Some(decoded) = decode_value(value, payload) else {
         return StatusCode::InvalidArgument;
     };
     read_world(|world| {
@@ -74,12 +85,9 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// # Safety
-/// Payload points to payload_len readable bytes when the value is custom.
-pub(super) unsafe fn decode_value(
-    value: &FfiControlValue,
-    payload: *const u8,
-) -> Option<ActionValue> {
+/// Decodes a control value; a custom value's bytes are `payload`, which must
+/// hold exactly its `payload_len` bytes.
+pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<ActionValue> {
     let values = [
         value.value_f0,
         value.value_f1,
@@ -107,21 +115,15 @@ pub(super) unsafe fn decode_value(
             && value.custom_schema_hash != 0
             && value.custom_actuated <= 1 =>
         {
-            let length = usize::try_from(value.payload_len).ok()?;
-            if length > 0 && payload.is_null() {
+            if usize::try_from(value.payload_len).ok()? != payload.len() {
                 return None;
             }
-            let bytes = if length == 0 {
-                Vec::new()
-            } else {
-                unsafe { std::slice::from_raw_parts(payload, length) }.to_vec()
-            };
             ActionValue::custom_with_actuation(
                 value.custom_type_id,
                 value.custom_schema_hash,
                 value.custom_actuated != 0,
                 f32::from(value.custom_actuated),
-                bytes,
+                payload.to_vec(),
             )
         }
         _ => return None,
@@ -129,7 +131,7 @@ pub(super) unsafe fn decode_value(
 }
 
 /// # Safety
-/// A non-null `out_maps` is writable for `capacity` ids. A null user output
+/// `out_maps` is null or points to `capacity` writable ids. A null user output
 /// peeks; a complete copy consumes only this managed notification.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_maps(
@@ -138,6 +140,8 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
     out_maps: *mut u64,
     capacity: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_maps` as `capacity` writable ids, or null to query the count.
+    let out_maps = unsafe { query_out_slice(out_maps, capacity) };
     read_resource::<Providers, _>(|providers| {
         let Some(session) = providers.contexts.get(&context) else {
             return -1;
@@ -150,18 +154,24 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
         let Some(out_user) = out_user else {
             return count;
         };
-        if capacity < count || (count > 0 && out_maps.is_null()) {
+        // A bad buffer answers like one that is too small, plus the last error.
+        let out_maps = match out_maps {
+            Ok(out_maps) => out_maps,
+            Err(err) => {
+                report("out_maps", err);
+                return count;
+            }
+        };
+        let Some(slots) = out_maps.get_mut(..maps.len()) else {
             return count;
-        }
+        };
         out_user.write(
             user.index()
                 .and_then(|index| i32::try_from(index).ok())
                 .unwrap_or(-1),
         );
-        unsafe {
-            for (index, map) in maps.iter().enumerate() {
-                out_maps.add(index).write(map.0);
-            }
+        for (slot, map) in slots.iter_mut().zip(maps) {
+            slot.write(map.0);
         }
         state.maps.pop_front();
         count
@@ -170,21 +180,29 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 }
 
 /// # Safety
-/// A non-null buffer is writable for capacity bytes.
+/// `buffer` is null or points to `capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_map_name(
     map: u64,
     buffer: *mut u8,
     capacity: i32,
 ) -> i32 {
+    // SAFETY: C# passes `buffer` as `capacity` writable bytes, or null to query the length.
+    let buffer = match unsafe { query_out_slice(buffer, capacity) } {
+        Ok(buffer) => buffer,
+        Err(err) => {
+            report("buffer", err);
+            return 0;
+        }
+    };
     read_resource::<InputResource, _>(|input| {
         input
             .action_maps
             .maps
             .values()
             .find(|entry| entry.map_id.0 == map)
-            .map_or(0, |entry| unsafe {
-                write_str_to_buffer(&entry.name, buffer, capacity)
+            .map_or(0, |entry| {
+                copy_truncating(buffer, entry.name.as_bytes()).required as i32
             })
     })
     .unwrap_or(0)
@@ -192,7 +210,10 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(
 
 /// The panel opens after releasing the world borrow.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_input_open_binding_panel(user: i32, out_opened: Out<'_, u8>) -> StatusCode {
+pub extern "C" fn acacia_input_open_binding_panel(
+    user: i32,
+    out_opened: Out<'_, u8>,
+) -> StatusCode {
     let out_opened = match required(out_opened) {
         Ok(out) => out,
         Err(err) => return report("out_opened", err),

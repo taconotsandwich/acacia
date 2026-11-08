@@ -4,7 +4,7 @@ use super::common::{
 };
 use super::user_access::read_user;
 use acacia_input::ActionValue;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode, report};
 
@@ -141,10 +141,13 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
         Ok(out) => out,
         Err(err) => return report("out_required", err),
     };
-    if out_capacity < 0 {
-        set_last_error("invalid custom input output argument");
-        return StatusCode::InvalidArgument;
-    }
+    // A null buffer is a size query; a non-null one must hold the whole payload.
+    let size_query = out_ptr.is_null();
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the size.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_ptr", err),
+    };
     out_required.write(0);
     read_user(user_index, |input, user| {
         let Some(action) = action_id_from_ffi(action_id) else {
@@ -171,15 +174,9 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
             return StatusCode::InternalError;
         };
         out_required.write(required);
-        if !out_ptr.is_null() {
-            if out_capacity as usize >= bytes.len() {
-                if !bytes.is_empty() {
-                    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len()) };
-                }
-            } else {
-                set_last_error("custom input output buffer is too small");
-                return StatusCode::InvalidArgument;
-            }
+        if !size_query && !copy_exact(out, &bytes).is_complete() {
+            set_last_error("custom input output buffer is too small");
+            return StatusCode::InvalidArgument;
         }
         StatusCode::Ok
     })

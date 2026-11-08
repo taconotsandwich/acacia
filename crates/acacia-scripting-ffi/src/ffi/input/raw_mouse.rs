@@ -1,6 +1,6 @@
-use super::helpers::{control_id_for, decode_str};
+use super::helpers::control_id_for;
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, required, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
@@ -9,14 +9,19 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 // ---------------------------------------------------------------------------
 
 /// # Safety
-/// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
+/// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_down(
     button_ptr: *const u8,
     button_len: i32,
 ) -> FfiBool {
-    let Some(button) = (unsafe { decode_str(button_ptr, button_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
+    let button = match unsafe { utf8(button_ptr, button_len) } {
+        Ok(button) => button,
+        Err(err) => {
+            report("button_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -30,14 +35,19 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
 }
 
 /// # Safety
-/// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
+/// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_held(
     button_ptr: *const u8,
     button_len: i32,
 ) -> FfiBool {
-    let Some(button) = (unsafe { decode_str(button_ptr, button_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
+    let button = match unsafe { utf8(button_ptr, button_len) } {
+        Ok(button) => button,
+        Err(err) => {
+            report("button_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
@@ -51,14 +61,19 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
 }
 
 /// # Safety
-/// `button_ptr` must point to valid UTF-8 bytes of length `button_len`, or be null.
+/// `button_ptr` points to `button_len` readable bytes, or `button_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_up(
     button_ptr: *const u8,
     button_len: i32,
 ) -> FfiBool {
-    let Some(button) = (unsafe { decode_str(button_ptr, button_len) }) else {
-        return FfiBool::FALSE;
+    // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
+    let button = match unsafe { utf8(button_ptr, button_len) } {
+        Ok(button) => button,
+        Err(err) => {
+            report("button_ptr", err);
+            return FfiBool::FALSE;
+        }
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();

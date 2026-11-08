@@ -1,7 +1,6 @@
-use super::helpers::decode_str;
 use super::names::name;
 use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputResource};
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiInputBindingKey, FfiInputBindingState, StatusCode, report};
@@ -84,7 +83,7 @@ pub(super) fn status(result: Result<(), BindingError>) -> StatusCode {
 }
 
 /// # Safety
-/// `scheme_ptr` points to `scheme_len` UTF-8 bytes.
+/// `scheme_ptr` points to `scheme_len` readable bytes, or `scheme_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_count(
     user_index: i32,
@@ -92,14 +91,13 @@ pub unsafe extern "C" fn acacia_input_binding_count(
     scheme_ptr: *const u8,
     scheme_len: i32,
 ) -> i32 {
-    let Some(scheme) = (unsafe {
-        if scheme_len == 0 {
-            Some("")
-        } else {
-            decode_str(scheme_ptr, scheme_len)
+    // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
+    let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
+        Ok(scheme) => scheme,
+        Err(err) => {
+            report("scheme_ptr", err);
+            return -1;
         }
-    }) else {
-        return -1;
     };
     read_resource::<InputResource, _>(|input| {
         let user = input.user_at(u32::try_from(user_index).ok()?)?;
@@ -116,7 +114,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
 }
 
 /// # Safety
-/// `scheme_ptr` points to `scheme_len` UTF-8 bytes.
+/// `scheme_ptr` points to `scheme_len` readable bytes, or `scheme_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_resolve(
     user_index: i32,
@@ -127,14 +125,10 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
     part_value: u8,
     out_key: Out<'_, FfiInputBindingKey>,
 ) -> StatusCode {
-    let Some(scheme) = (unsafe {
-        if scheme_len == 0 {
-            Some("")
-        } else {
-            decode_str(scheme_ptr, scheme_len)
-        }
-    }) else {
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
+    let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
+        Ok(scheme) => scheme,
+        Err(err) => return report("scheme_ptr", err),
     };
     let out_key = match required(out_key) {
         Ok(out) => out,

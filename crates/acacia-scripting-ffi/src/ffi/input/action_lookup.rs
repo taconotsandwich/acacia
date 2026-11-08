@@ -1,23 +1,29 @@
 use super::common::{
     action_id_from_ffi, action_id_to_ffi, lookup_action, lookup_action_value_type,
 };
-use super::helpers::decode_str;
 use super::user_access::read_user;
+use acacia_scripting_core::abi::utf8;
+use acacia_scripting_core::report;
 
 // ---------------------------------------------------------------------------
 // Action lookup
 // ---------------------------------------------------------------------------
 
 /// # Safety
-/// `name_ptr` must point to valid UTF-8 bytes of length `name_len`, or be null.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_find_action(
     user_index: i32,
     name_ptr: *const u8,
     name_len: i32,
 ) -> u64 {
-    let Some(name) = (unsafe { decode_str(name_ptr, name_len) }) else {
-        return 0;
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => {
+            report("name_ptr", err);
+            return 0;
+        }
     };
     read_user(user_index, |input, _user| {
         match lookup_action(input, name) {

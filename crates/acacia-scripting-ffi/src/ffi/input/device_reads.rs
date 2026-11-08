@@ -1,7 +1,7 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, query_out_slice, required};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
@@ -84,9 +84,14 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
     out_ptr: *mut u32,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_capacity` writable ids, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return 0;
+        }
+    };
     write_resource::<InputResource, _>(|input| {
         let Some(path) = name(input, control) else {
             return 0;
@@ -111,10 +116,8 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
                 matches.then(|| usage.to_owned())
             })
             .collect();
-        for (index, usage) in usages.iter().take(out_capacity as usize).enumerate() {
-            if !out_ptr.is_null() {
-                unsafe { *out_ptr.add(index) = input.interner.intern(usage) + 1 };
-            }
+        for (slot, usage) in out.iter_mut().zip(&usages) {
+            slot.write(input.interner.intern(usage) + 1);
         }
         usages.len() as i32
     })
