@@ -60,6 +60,8 @@ fn get_last_error_impl() -> *const u8 {
     }
 }
 
-#[cfg(test)]
+// The tests read the returned pointer after other code may run; only the
+// thread-local `std` slot keeps it alive across parallel tests.
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/last_error/mod.rs"]
 mod tests;
