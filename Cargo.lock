@@ -3352,6 +3352,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-video",
  "acacia-video-fixtures",
+ "objc2-core-foundation",
 ]
 
 [[package]]
