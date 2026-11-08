@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::mem::MaybeUninit;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{
@@ -6,6 +7,7 @@ use acacia_ecs::{
     hierarchy::{Parent, SetParentError},
 };
 
+use crate::abi::copy_exact;
 use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::{with_world, with_world_mut};
 use crate::script_commands::{CoreCommand, push_command};
@@ -140,16 +142,13 @@ pub fn insert_component<C: Send + Sync + 'static>(entity: Entity, component: C) 
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// Read bytes for a dynamically identified component into a caller buffer.
+/// Copy a dynamically identified component's bytes into the front of `out`.
 ///
-/// # Safety
-///
-/// `out_buf` must point to at least `buf_len` writable bytes.
-pub unsafe fn read_dynamic_component(
+/// `out` shorter than the registered component size is `InvalidArgument`.
+pub fn read_dynamic_component(
     entity: Entity,
     component_id: ComponentTypeId,
-    out_buf: *mut u8,
-    buf_len: usize,
+    out: &mut [MaybeUninit<u8>],
 ) -> StatusCode {
     with_world(|world| {
         if !world.is_alive(entity) {
@@ -158,40 +157,27 @@ pub unsafe fn read_dynamic_component(
         let Some(info) = world.component_registry().get(component_id) else {
             return StatusCode::ComponentNotFound;
         };
-        if buf_len < info.layout.size() {
+        if out.len() < info.layout.size() {
             return StatusCode::InvalidArgument;
         }
         let Some(bytes) = world.get_component_bytes_by_id(entity, component_id) else {
             return StatusCode::ComponentNotFound;
         };
-        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len()) };
+        if !copy_exact(out, &bytes).is_complete() {
+            return StatusCode::InvalidArgument;
+        }
         StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// Insert dynamically identified component bytes onto an entity.
-///
-/// # Safety
-///
-/// `data` must point to a complete valid value matching the registered
-/// component layout. A value with drop glue must have had its ownership
-/// relinquished, and it must not alias another owned value. The caller may
-/// reclaim ownership after an error, but not after success or unwind.
-pub unsafe fn insert_dynamic_component(
+/// Insert dynamically identified component bytes onto an entity. On an error
+/// the value in `bytes` stays the caller's; on success storage owns it.
+pub fn insert_dynamic_component(
     entity: Entity,
     component_id: ComponentTypeId,
-    data: *const u8,
-    data_len: usize,
+    bytes: &[u8],
 ) -> StatusCode {
-    if data_len > 0 && data.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let bytes = if data_len == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(data, data_len) }
-    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
@@ -223,28 +209,13 @@ pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -
     .unwrap_or(StatusCode::InternalError)
 }
 
-/// Add another dynamically identified component instance onto an entity.
-///
-/// # Safety
-///
-/// `data` must point to a complete valid value matching the registered
-/// component layout. A value with drop glue must have had its ownership
-/// relinquished, and it must not alias another owned value. The caller may
-/// reclaim ownership after an error, but not after success or unwind.
-pub unsafe fn add_dynamic_instance(
+/// Add another dynamically identified component instance onto an entity. On
+/// an error the value in `bytes` stays the caller's; on success storage owns it.
+pub fn add_dynamic_instance(
     entity: Entity,
     component_id: ComponentTypeId,
-    data: *const u8,
-    data_len: usize,
+    bytes: &[u8],
 ) -> Result<usize, StatusCode> {
-    if data_len > 0 && data.is_null() {
-        return Err(StatusCode::InvalidArgument);
-    }
-    let bytes = if data_len == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(data, data_len) }
-    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
@@ -270,28 +241,21 @@ pub fn dynamic_instance_count(
         .unwrap_or(Err(StatusCode::InternalError))
 }
 
-/// Read bytes for a dynamically identified component instance into a caller buffer.
-///
-/// # Safety
-///
-/// `out_buf` must point to at least `buf_len` writable bytes.
-pub unsafe fn read_dynamic_instance(
+/// Copy a dynamically identified component instance's bytes into the front
+/// of `out`. `out` shorter than the instance is `InvalidArgument`.
+pub fn read_dynamic_instance(
     entity: Entity,
     component_id: ComponentTypeId,
     instance_index: usize,
-    out_buf: *mut u8,
-    buf_len: usize,
+    out: &mut [MaybeUninit<u8>],
 ) -> StatusCode {
     with_world(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
         }
         match world.get_instance_by_id(entity, component_id, instance_index) {
-            Ok(view) if buf_len < view.len() => StatusCode::InvalidArgument,
-            Ok(view) => {
-                unsafe { std::ptr::copy_nonoverlapping(view.as_ptr(), out_buf, view.len()) };
-                StatusCode::Ok
-            }
+            Ok(view) if copy_exact(out, &view).is_complete() => StatusCode::Ok,
+            Ok(_) => StatusCode::InvalidArgument,
             Err(msg) if msg.contains("not found") || msg.contains("not registered") => {
                 StatusCode::ComponentNotFound
             }
