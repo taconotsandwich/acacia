@@ -97,6 +97,10 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
         let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `AwakeFieldReader` bound above, so
+        // `name_ptr` and `name_len` (its positive byte length, far below `i32::MAX`) cover exactly
+        // its bytes, as the `# Safety` section of `acacia_script_register_type` requires; the
+        // registry copies the name.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),
@@ -214,6 +218,10 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
             CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
         );
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `RmwFieldScript` bound above;
+        // `name_ptr` and `name_len` are its pointer and positive byte length (far below
+        // `i32::MAX`), which is exactly what the `# Safety` section of
+        // `acacia_script_register_type` asks for.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),
@@ -395,6 +403,10 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
             CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
         );
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is the `'static` UTF-8 literal for `MathCollectionScript` bound
+        // above; its pointer and positive byte length (far below `i32::MAX`) are passed as
+        // `name_ptr`/`name_len`, meeting the `# Safety` section of `acacia_script_register_type`,
+        // and the registry copies the name.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),

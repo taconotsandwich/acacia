@@ -36,6 +36,9 @@ fn component_registration_uniqueness() {
         let type_id = FfiScriptTypeId(0xCAFE_BABE_1234_5678);
         let name = "MyScript";
 
+        // SAFETY: `acacia_script_register_type` needs `name_len` valid UTF-8 bytes at `name_ptr`
+        // and a non-negative `name_len`. `name` is the `&'static str` "MyScript", so its pointer
+        // and its 8-byte length satisfy both.
         let status_first = unsafe {
             acacia_script_register_type(
                 type_id,
@@ -51,6 +54,9 @@ fn component_registration_uniqueness() {
             "first registration must succeed",
         );
 
+        // SAFETY: The second registration passes the same `&'static str` "MyScript":
+        // `name.as_ptr()` addresses 8 UTF-8 bytes and `name.len()` is that non-negative length, as
+        // the register contract requires.
         let status_second = unsafe {
             acacia_script_register_type(
                 type_id,
@@ -199,6 +205,8 @@ fn hot_reload_non_serializable() {
         0
     }
     unsafe extern "C" fn mock_serialize(buf: *mut *mut u8, len: *mut i32) -> i32 {
+        // SAFETY: `full_reload` calls this mock with `&mut buffer_ptr` and `&mut buffer_len`, live
+        // `*mut u8` and `i32` locals on its frame, so both writes are aligned and in bounds.
         unsafe {
             *buf = std::ptr::null_mut();
             *len = 0;
@@ -286,6 +294,9 @@ fn get_component_on_dead_entity_returns_entity_dead() {
             acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::LocalTransform3D>().0,
         );
         let mut buf = [0u8; 256];
+        // SAFETY: `acacia_entity_get_component` requires `out_buf` to have at least `buf_len`
+        // writable bytes. `buf` is a live 256-byte stack array and its own length, 256, is the
+        // `buf_len` passed.
         unsafe { acacia_entity_get_component(entity, type_id, buf.as_mut_ptr(), buf.len() as u32) }
     })
     .expect("no world is bound");

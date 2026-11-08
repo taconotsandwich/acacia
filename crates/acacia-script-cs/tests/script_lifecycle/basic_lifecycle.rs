@@ -78,6 +78,10 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     });
 
     enter_world(&mut world, |_| {
+        // SAFETY: `load_asset_fn` is `TestHelper.LoadTestStatsAsset`, resolved above with its exact
+        // native signature from the static shared runtime. Its one pointer is the 16 big-endian
+        // UUID bytes of `asset_id`, a temporary that lives until the call returns and that the
+        // helper only reads, and `enter_world` binds the world the managed asset load goes through.
         let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
 
         assert_eq!(
@@ -159,6 +163,9 @@ dimension = "general"
         let type_id = managed_script_type_id(type_name);
         let mask = CallbackMask::NONE;
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        // SAFETY: `type_name` is a `'static` UTF-8 literal two lines up, so `name_ptr` and
+        // `name_len` (its positive byte length, far below `i32::MAX`) cover exactly its bytes, as
+        // the `# Safety` section of `acacia_script_register_type` requires.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),
@@ -178,11 +185,18 @@ dimension = "general"
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+        // SAFETY: `load_asset_fn` is `TestHelper.LoadSerializedNodeAssetAndSpawn` with its exact
+        // native signature from the static shared runtime. `gc_handle` is the plain handle value of
+        // the spawner attached just above, and the pointer is the 16 big-endian UUID bytes of
+        // `asset_id`, a temporary the helper only reads before it returns.
         let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
         assert_eq!(result, 0);
         let alive = scope.with_mut(|world| world.alive_count());
         scope.with_mut(|world| {
             let mut deferred = DeferredWorldScope::enter(world);
+            // SAFETY: Same call inside a deferred scope that is dropped uncommitted: `gc_handle` is
+            // still the attached spawner, the UUID pointer covers `asset_id`'s 16 bytes until the
+            // call returns, and `cross_world` lends `deferred.world()` to the managed spawn.
             let status = cross_world(deferred.world(), || unsafe {
                 load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
             });
@@ -197,6 +211,9 @@ dimension = "general"
         });
         scope.with_mut(|world| {
             let mut deferred = DeferredWorldScope::enter(world);
+            // SAFETY: Same call again, in a deferred scope that commits afterwards: `gc_handle` is
+            // still attached, the UUID pointer covers `asset_id`'s 16 bytes for the whole call, and
+            // `cross_world` lends `deferred.world()` to the managed spawn.
             let status = cross_world(deferred.world(), || unsafe {
                 load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
             });
@@ -437,6 +454,10 @@ fn end_to_end_start_counter_with_real_gc_handle() {
         "create does not call Start; count must still be 0"
     );
 
+    // SAFETY: `on_start` is `TestHelper.ProxyOnStart`, resolved above with its exact native
+    // signature from the static shared runtime. Both arguments are plain values (the non-zero
+    // `CreateStartCounter` handle asserted above and entity bits 0); the helper only looks the
+    // handle up and bumps a managed counter, so no world needs to be bound.
     unsafe { on_start(gc_handle_value, 0) };
     assert_eq!(
         get_count_fn(),

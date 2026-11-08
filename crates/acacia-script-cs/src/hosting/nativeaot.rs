@@ -60,6 +60,10 @@ pub struct NativeAotRuntime {
 
 impl NativeAotRuntime {
     pub fn validate_abi(&self, host: ManagedHostKind) -> Result<(), ScriptingError> {
+        // SAFETY: `version` is the `acacia_managed_version` export (`NativeEntry.GetVersion`, an
+        // argument-free `[UnmanagedCallersOnly]` method returning `int`), bound by `load` from the
+        // library this runtime keeps in a never-dropped `ManuallyDrop`, or by `from_static` to the
+        // linked symbol on iOS. The call passes no pointers.
         let actual = unsafe { (self.version)() };
         validate_managed_abi(actual, host)
     }

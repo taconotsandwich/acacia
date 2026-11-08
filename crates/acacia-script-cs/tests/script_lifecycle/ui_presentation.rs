@@ -209,6 +209,10 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         {
             acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |_| {
                 assert_eq!(
+                    // SAFETY: `step` is `UiPresentationProbe.Step`, resolved above with its exact
+                    // native signature from the static shared runtime. All three arguments are
+                    // plain values (the stage and the two canvas entity bit patterns), and
+                    // `enter_world` binds `app.world` for the managed presentation edits.
                     unsafe { step(stage, bits[0], bits[1]) },
                     0,
                     "managed stage {stage}"
@@ -289,6 +293,10 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
         let _bound = proxy.bind();
         for (stage, forward) in deliveries {
             proxy.receive(forward);
+            // SAFETY: `step` is `UiPresentationProxyProbe.Step`, resolved above with its exact
+            // native signature from the static shared runtime, which accepts calls from any native
+            // thread. It takes only plain values (stage and canvas bits); this thread binds no
+            // world, so the probe reaches presentation state only through the bound `proxy`.
             let status = unsafe { step(stage, bits[0], bits[1]) };
             answer.send((status, proxy.take_recorded())).unwrap();
         }
