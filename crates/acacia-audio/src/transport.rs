@@ -77,6 +77,9 @@ impl<T: Send> Mailbox<T> {
         if !previous.is_null() {
             // Each swap transfers exclusive ownership of the previous box.
             // Publishing and replacing an unread update happen off callback.
+            // SAFETY: only `put` stores into the slot, and always a pointer from
+            // `Box::into_raw`; this swap removed `previous` from the slot, so no
+            // other `put` or `take` can reach it and this call frees it once.
             unsafe {
                 drop(Box::from_raw(previous));
             }
@@ -90,6 +93,9 @@ impl<T: Send> Mailbox<T> {
         } else {
             // Only the successful swap owns this allocation. The callback
             // sends the emptied box through reclamation after applying it.
+            // SAFETY: `update` is non-null, so `put` stored it from
+            // `Box::into_raw`; this swap left null behind, so no other `take`
+            // or `put` can reach it and the box is rebuilt exactly once.
             Some(unsafe { Box::from_raw(update) })
         }
     }

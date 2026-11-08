@@ -36,7 +36,8 @@ pub unsafe extern "C" fn acacia_audio_play(
     };
 
     match with_world_mut(|world| {
-        // SAFETY: the caller upholds this export's contract for `options`.
+        // SAFETY: `options` is this export's argument, whose contract makes any non-null
+        // `spatializer_name` readable for `spatializer_length` bytes, as `resolve_play_options` asks.
         let resolved = match unsafe { resolve_play_options(options, None, false) } {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
@@ -77,8 +78,9 @@ unsafe fn play_spatial_audio_at(
     };
 
     match with_world_mut(|world| {
-        // SAFETY: the caller upholds the contract of `resolve_play_options`
-        // for `options`.
+        // SAFETY: `options` is this function's argument, whose contract is the one
+        // `resolve_play_options` asks: a non-null `spatializer_name` is readable for
+        // `spatializer_length` bytes.
         let mut resolved = match unsafe { resolve_play_options(options, None, true) } {
             Ok(options) => options,
             Err(error) => return status_from_audio_error(error),
@@ -114,7 +116,8 @@ pub unsafe extern "C" fn acacia_audio_play_at(
     options: In<'_, FfiAudioPlayOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the caller upholds this export's contract for `options`.
+    // SAFETY: `options` is this export's argument, whose contract makes any non-null
+    // `spatializer_name` readable for `spatializer_length` bytes, as `play_spatial_audio_at` asks.
     unsafe {
         play_spatial_audio_at(
             asset_handle,
@@ -139,7 +142,8 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
     options: In<'_, FfiAudioPlayOptions>,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the caller upholds this export's contract for `options`.
+    // SAFETY: `options` is this export's argument, whose contract makes any non-null
+    // `spatializer_name` readable for `spatializer_length` bytes, as `play_spatial_audio_at` asks.
     unsafe {
         play_spatial_audio_at(
             asset_handle,

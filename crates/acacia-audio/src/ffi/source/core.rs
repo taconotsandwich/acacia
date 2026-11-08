@@ -192,8 +192,9 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
-        // SAFETY: the caller upholds the contract of `resolve_play_options`
-        // for `options`.
+        // SAFETY: `options` is this function's argument, whose contract is the one
+        // `resolve_play_options` asks: a non-null `spatializer_name` is readable for
+        // `spatializer_length` bytes.
         let mut resolved =
             match unsafe { resolve_play_options(options, Some(&component_defaults), true) } {
                 Ok(options) => options,
