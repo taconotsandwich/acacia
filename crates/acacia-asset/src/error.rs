@@ -71,8 +71,9 @@ pub enum AssetRegistryError {
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("project import recovery remains pending at {path}")]
     ImportRecoveryPending { path: PathBuf },
-    /// The owned strings are boxed slices so the variant stays inside the
-    /// `result_large_err` budget every fallible function in this crate pays.
+    /// The owned path and strings are boxed slices so the variant stays inside
+    /// the `result_large_err` budget every fallible function in this crate
+    /// pays, on Windows too, where a `PathBuf` is a word wider than elsewhere.
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error(
         "project import object {object_path} is unusable during {stage}: {cause}; \
@@ -80,7 +81,7 @@ pub enum AssetRegistryError {
          source {source_key}, digest {object_sha256}"
     )]
     ManifestOutputRejected {
-        object_path: PathBuf,
+        object_path: Box<std::path::Path>,
         stage: &'static str,
         target_role: &'static str,
         target_key: Box<str>,
