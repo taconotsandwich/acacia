@@ -221,21 +221,11 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
 #[test]
 fn completed_timestamps_do_not_wait_for_an_unrelated_later_submission() {
     use crate::macos::device::InflightSubmission;
-    use objc2::{rc::Retained, runtime::ProtocolObject};
+    use objc2::runtime::ProtocolObject;
     use objc2_metal::{
         MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDevice, MTLEvent,
         MTLSharedEvent,
     };
-
-    struct Signal(Retained<ProtocolObject<dyn MTLSharedEvent>>);
-    // SAFETY: Metal shared events are explicitly designed for signaling across CPU
-    // threads and GPU queues. This owner retains the event and only atomically signals it.
-    unsafe impl Send for Signal {}
-    impl Signal {
-        fn release(self) {
-            self.0.setSignaledValue(1);
-        }
-    }
 
     let Some(device) = open_device() else {
         return;
@@ -267,12 +257,11 @@ fn completed_timestamps_do_not_wait_for_an_unrelated_later_submission() {
         id
     };
     let (done, receive) = std::sync::mpsc::channel();
-    let signal = Signal(event);
     let safety_release = std::thread::spawn(move || {
         // A broken implementation may wait for the later submission. Bound that
         // failure without a hang, while the correct path releases the gate immediately.
         let _ = receive.recv_timeout(Duration::from_secs(2));
-        signal.release();
+        event.setSignaledValue(1);
     });
     let pending = device.read_timestamps(&TimestampReadback {
         query_set,
