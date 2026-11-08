@@ -22,9 +22,17 @@ fn record_allocation(bytes: usize) {
     }
 }
 
+// SAFETY: Every method forwards its arguments unchanged to `System` and returns its result, so each
+// block meets the `GlobalAlloc` contract and every pointer freed or resized came from `System`. The
+// bookkeeping touches only const-initialized thread-local `Cell`s through `try_with`, with
+// saturating adds, plus relaxed atomics that wrap, so it never allocates, re-enters the allocator,
+// or panics.
 unsafe impl GlobalAlloc for MeasuringAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
+        // SAFETY: The caller's `layout` is forwarded unchanged, so the non-zero-size
+        // `GlobalAlloc::alloc` contract this method was called under is the one `System.alloc`
+        // relies on.
         let pointer = unsafe { System.alloc(layout) };
         if !pointer.is_null() {
             LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
@@ -34,6 +42,8 @@ unsafe impl GlobalAlloc for MeasuringAllocator {
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
+        // SAFETY: `System.alloc_zeroed` gets the same `layout` this method was called with, under
+        // the identical non-zero-size contract; only a successful result is added to `LIVE_BYTES`.
         let pointer = unsafe { System.alloc_zeroed(layout) };
         if !pointer.is_null() {
             LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
@@ -42,12 +52,18 @@ unsafe impl GlobalAlloc for MeasuringAllocator {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: All blocks from this allocator come from `System`, so `ptr` is a live `System`
+        // allocation made with this `layout`, as `System.dealloc` requires; the counter update
+        // after it never touches `ptr`.
         unsafe { System.dealloc(ptr, layout) }
         LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record_allocation(new_size);
+        // SAFETY: `ptr` is a live `System` block allocated with `layout`, and the caller's
+        // `GlobalAlloc::realloc` contract makes `new_size` non-zero and valid for `layout.align()`;
+        // these exact arguments go to `System.realloc`.
         let pointer = unsafe { System.realloc(ptr, layout, new_size) };
         if !pointer.is_null() {
             if new_size >= layout.size() {

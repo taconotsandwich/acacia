@@ -104,6 +104,9 @@ fn thread_count() -> usize {
     let mut task = std::mem::MaybeUninit::<libc::proc_taskinfo>::uninit();
     let size = libc::c_int::try_from(std::mem::size_of::<libc::proc_taskinfo>())
         .expect("macOS task info size fits c_int");
+    // SAFETY: `task` is a local `proc_taskinfo` slot, so the pointer is aligned
+    // and writable for exactly `size` bytes, the length passed; getpid reads
+    // no memory.
     let observed = unsafe {
         libc::proc_pidinfo(
             libc::getpid(),
@@ -119,6 +122,8 @@ fn thread_count() -> usize {
         "inspect macOS thread count: {}",
         std::io::Error::last_os_error()
     );
+    // SAFETY: the assert saw proc_pidinfo write all `size` bytes of the slot,
+    // so every field of the `proc_taskinfo` is initialized.
     usize::try_from(unsafe { task.assume_init() }.pti_threadnum)
         .expect("macOS reported a nonnegative thread count")
 }
@@ -182,8 +187,11 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
     use std::os::unix::ffi::OsStrExt as _;
 
     const PROC_PIDFDVNODEPATHINFO: libc::c_int = 2;
+    // SAFETY: getpid takes no arguments, touches no memory and cannot fail.
     let pid = unsafe { libc::getpid() };
     let required =
+        // SAFETY: a null buffer with size 0 asks only for the byte count, so
+        // the call writes no memory.
         unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDLISTFDS, 0, std::ptr::null_mut(), 0) };
     assert!(
         required > 0,
@@ -199,6 +207,8 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
     entries.resize_with(capacity, std::mem::MaybeUninit::uninit);
     let buffer_size = libc::c_int::try_from(capacity.saturating_mul(entry_size))
         .expect("macOS descriptor buffer fits c_int");
+    // SAFETY: `entries` holds `capacity` aligned `proc_fdinfo` slots, which is
+    // the `buffer_size` bytes passed, and nothing else borrows the Vec.
     let observed = unsafe {
         libc::proc_pidinfo(
             pid,
@@ -222,11 +232,16 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
         .expect("macOS vnode info size fits c_int");
     let mut paths = Vec::new();
     for entry in &entries[..count] {
+        // SAFETY: the kernel wrote `observed` bytes, so the first `count` whole
+        // `proc_fdinfo` slots it filled are initialized.
         let entry = unsafe { entry.assume_init_ref() };
         if entry.proc_fdtype != libc::PROX_FDTYPE_VNODE as u32 {
             continue;
         }
         let mut vnode = std::mem::MaybeUninit::<VnodeFdInfoWithPath>::uninit();
+        // SAFETY: `vnode` is a local `VnodeFdInfoWithPath` slot, laid out as the
+        // kernel's `vnode_fdinfowithpath`, so the pointer is aligned and
+        // writable for exactly `vnode_size` bytes, the length passed.
         let vnode_bytes = unsafe {
             libc::proc_pidfdinfo(
                 pid,
@@ -239,8 +254,12 @@ fn package_open_handles(root: &Path) -> Vec<PathBuf> {
         if vnode_bytes != vnode_size {
             continue;
         }
+        // SAFETY: the check above saw proc_pidfdinfo write all `vnode_size`
+        // bytes, so every field of the slot is initialized.
         let vnode = unsafe { vnode.assume_init_ref() };
         let path_ptr = vnode.path.vip_path.as_ptr().cast::<libc::c_char>();
+        // SAFETY: the kernel writes `vip_path` as a NUL-terminated path inside
+        // its MAXPATHLEN bytes, and `vnode` stays borrowed while `bytes` lives.
         let bytes = unsafe { std::ffi::CStr::from_ptr(path_ptr) }.to_bytes();
         let path = Path::new(std::ffi::OsStr::from_bytes(bytes)).to_path_buf();
         if path.starts_with(&root) {
