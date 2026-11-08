@@ -8,9 +8,10 @@ use acacia_input_core::provider::{
 };
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use acacia_window::WindowMouseButton;
 use acacia_window::{
-    WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind, WindowWheelPhase,
-    WindowWheelUnit,
+    WindowEventKind, WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
 };
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
