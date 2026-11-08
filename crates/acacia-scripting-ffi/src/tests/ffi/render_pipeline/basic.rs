@@ -21,6 +21,7 @@ fn get_id_valid_index() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
+        // SAFETY: `buf` is `buf.len()` writable bytes.
         let len =
             unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, 14);
@@ -34,6 +35,7 @@ fn get_id_buffer_too_small() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 2];
+        // SAFETY: `buf` is `buf.len()` writable bytes.
         let len =
             unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, -14);
@@ -45,6 +47,7 @@ fn get_id_buffer_too_small() {
 fn get_id_null_buffer() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
+        // SAFETY: a null buffer is a size query and is never written.
         let len = unsafe { acacia_render_pipeline_get_feature_id(0, std::ptr::null_mut(), 0) };
         assert_eq!(len, -14);
     })
@@ -56,6 +59,7 @@ fn get_id_out_of_range() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
+        // SAFETY: `buf` is `buf.len()` writable bytes.
         let len =
             unsafe { acacia_render_pipeline_get_feature_id(5, buf.as_mut_ptr(), buf.len() as i32) };
         assert_eq!(len, 0);
@@ -68,6 +72,7 @@ fn get_name_valid_index() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let mut buf = [0u8; 64];
+        // SAFETY: `buf` is `buf.len()` writable bytes.
         let len = unsafe {
             acacia_render_pipeline_get_feature_name(0, buf.as_mut_ptr(), buf.len() as i32)
         };
@@ -90,16 +95,19 @@ fn set_and_get_enabled_round_trip() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let id = b"acacia::opaque";
+        // SAFETY: `id` is `id.len()` readable bytes.
         let status =
             unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
 
+        // SAFETY: `id` is `id.len()` readable bytes.
         let status =
             unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 1) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
 
+        // SAFETY: `id` is `id.len()` readable bytes.
         let status =
             unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 2) };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -112,6 +120,7 @@ fn set_unknown_id_returns_invalid_argument() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
         let id = b"nonexistent";
+        // SAFETY: `id` is `id.len()` readable bytes.
         let status =
             unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -123,8 +132,10 @@ fn set_unknown_id_returns_invalid_argument() {
 fn set_null_ptr_returns_invalid_argument() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
+        // SAFETY: a null id with a length is rejected before it is read.
         let status = unsafe { acacia_render_pipeline_set_feature_enabled(std::ptr::null(), 5, 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "id_ptr: null pointer with length 5");
     })
     .expect("no world is bound");
 }
@@ -133,9 +144,11 @@ fn set_null_ptr_returns_invalid_argument() {
 fn all_getters_no_world_return_defaults() {
     assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
     let mut buf = [0u8; 64];
+    // SAFETY: `buf` is `buf.len()` writable bytes.
     let len =
         unsafe { acacia_render_pipeline_get_feature_id(0, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(len, 0);
+    // SAFETY: `buf` is `buf.len()` writable bytes.
     let len =
         unsafe { acacia_render_pipeline_get_feature_name(0, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(len, 0);
@@ -145,6 +158,7 @@ fn all_getters_no_world_return_defaults() {
 #[test]
 fn set_no_world_returns_internal_error() {
     let id = b"acacia::opaque";
+    // SAFETY: `id` is `id.len()` readable bytes.
     let status =
         unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 0) };
     assert_eq!(status, StatusCode::InternalError);
@@ -174,8 +188,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         // The seeded "acacia::tonemap" TestFeature is config-expressible, so
@@ -213,8 +226,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -274,8 +286,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
@@ -323,8 +334,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 5);
@@ -372,8 +382,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
@@ -419,8 +428,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
@@ -459,8 +467,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -493,8 +500,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
@@ -524,8 +530,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
@@ -553,8 +558,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(feature_id(0), "acacia::opaque");
@@ -582,8 +586,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(feature_id(0), "acacia::opaque");
 
@@ -603,8 +606,7 @@ enabled = true
 settings = { mode = 2 }
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(feature_id(0), "acacia::opaque");
     })

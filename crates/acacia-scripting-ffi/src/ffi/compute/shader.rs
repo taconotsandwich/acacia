@@ -4,9 +4,10 @@ use acacia_gpu::compute_shader::{
 };
 use acacia_gpu::handle::Handle;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderModuleStore};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::{StatusCode, report};
 use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
@@ -72,19 +73,19 @@ impl Drop for RemovedComputeGpuResources<'_> {
 }
 
 /// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_compute_shader_instantiate(
+pub extern "C" fn acacia_compute_shader_instantiate(
     asset_handle: u64,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if asset_handle == 0 || out_handle.is_null() {
+    if asset_handle == 0 {
         set_last_error("invalid compute shader asset arguments");
         return StatusCode::InvalidArgument;
     }
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
     let Some(asset) = loaded_asset::<Shader>(asset_handle) else {
         set_last_error("handle is not a loaded baked shader asset");
         return StatusCode::InvalidArgument;
@@ -122,7 +123,7 @@ pub unsafe extern "C" fn acacia_compute_shader_instantiate(
         let registry = world.resource_mut::<ComputeShaderRegistry>();
         match registry.load_package(package, gpu, shader_modules) {
             Ok(handle) => {
-                unsafe { *out_handle = handle.to_bits() };
+                out_handle.write(handle.to_bits());
                 StatusCode::Ok
             }
             Err(error) => {
@@ -175,30 +176,22 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to at least `name_len` readable bytes.
-/// `out_index` must be a valid, writable pointer.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     handle: u64,
     name_ptr: *const u8,
     name_len: i32,
-    out_index: *mut i32,
+    out_index: Out<'_, i32>,
 ) -> StatusCode {
-    if name_ptr.is_null() || out_index.is_null() {
-        set_last_error("null pointer argument");
-        return StatusCode::InvalidArgument;
-    }
-    if name_len < 0 {
-        set_last_error("negative name length");
-        return StatusCode::InvalidArgument;
-    }
-    let name = unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) };
-    let name = match std::str::from_utf8(name) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("invalid UTF-8 in kernel name");
-            return StatusCode::InvalidArgument;
-        }
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
+    };
+    let out_index = match required(out_index) {
+        Ok(out) => out,
+        Err(err) => return report("out_index", err),
     };
 
     match with_world(|world| {
@@ -206,7 +199,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
         let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         match reg.find_kernel(h, name) {
             Some(idx) => {
-                unsafe { *out_index = idx as i32 };
+                out_index.write(idx as i32);
                 StatusCode::Ok
             }
             None => {

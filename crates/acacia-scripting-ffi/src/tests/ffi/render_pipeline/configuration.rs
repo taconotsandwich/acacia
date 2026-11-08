@@ -20,8 +20,7 @@ enabled = true
 settings = { contrast = 1.2 }
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
@@ -59,8 +58,7 @@ enabled = true
 settings = { cascade_count = 9 }
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -84,8 +82,7 @@ enabled = false
 settings = { atlas_size = 4096, cascade_count = 3 }
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 1);
@@ -110,8 +107,7 @@ enabled = true
 settings = { radius = "wide" }
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -133,8 +129,7 @@ id = "acacia::not_registered"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -185,9 +180,7 @@ id = "acacia::tonemap"
 enabled = true
 "#
             );
-            let status = unsafe {
-                acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32)
-            };
+            let status = apply_config(config.as_bytes());
             assert_eq!(status, StatusCode::Ok, "{id}, enabled={enabled}");
             assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
             assert_eq!(feature_id(2), id);
@@ -212,8 +205,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -229,9 +221,7 @@ fn apply_config_invalid_binary_returns_invalid_argument() {
     enter_world(&mut world, |_| {
 
         let config = b"[[features]\nid = ";
-        let status = unsafe {
-            super::acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32)
-        };
+        let status = apply_binary_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
 
@@ -259,8 +249,7 @@ id = "acacia::composite"
 enabled = true
 "#;
 
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config);
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
@@ -283,8 +272,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
 
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+    let status = apply_config(config);
 
     assert_eq!(status, StatusCode::InternalError);
 }
@@ -313,9 +301,7 @@ id = "acacia::tonemap"
 "#
             );
             assert_eq!(
-                unsafe {
-                    acacia_render_pipeline_apply_config(source.as_ptr(), source.len() as i32)
-                },
+                apply_config(source.as_bytes()),
                 StatusCode::InvalidArgument
             );
             assert_eq!(acacia_render_pipeline_get_feature_count(), 2);

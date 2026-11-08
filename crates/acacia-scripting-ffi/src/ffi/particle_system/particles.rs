@@ -1,7 +1,8 @@
-use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode};
+use acacia_scripting_core::abi::{Out, out_slice, required, slice};
+use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode, report};
 use acacia_vfx::Particle;
 
-use super::access::{FfiVector, null_pointer, with_cpu_particle_system};
+use super::access::{FfiVector, with_cpu_particle_system};
 
 fn encode<V: FfiVector>(particle: &Particle<V>) -> FfiParticle {
     let color = particle.color;
@@ -43,26 +44,31 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 ///
 /// # Safety
 ///
-/// `out_particles` must point to `capacity` writable `FfiParticle`s when
-/// `capacity > 0`, and `out_count` to a writable `i32`.
+/// `out_particles` points to `capacity` writable records, or `capacity` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_particles(
     entity: FfiEntity,
     system_kind: u8,
     out_particles: *mut FfiParticle,
     capacity: i32,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if out_count.is_null() || capacity < 0 || (out_particles.is_null() && capacity > 0) {
-        return null_pointer();
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
+    // SAFETY: C# passes `out_particles` as `capacity` writable records.
+    let out_particles = match unsafe { out_slice(out_particles, capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_particles", err),
+    };
     with_cpu_particle_system!(read_component_or_report, entity, system_kind, |system| {
         let live = system.live_particles();
         let count = live.len();
-        for (index, particle) in live.take(capacity as usize).enumerate() {
-            unsafe { *out_particles.add(index) = encode(&particle) };
+        for (slot, particle) in out_particles.iter_mut().zip(live) {
+            slot.write(encode(&particle));
         }
-        unsafe { *out_count = i32::try_from(count).unwrap_or(i32::MAX) };
+        out_count.write(i32::try_from(count).unwrap_or(i32::MAX));
         StatusCode::Ok
     })
 }
@@ -74,28 +80,24 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 ///
 /// # Safety
 ///
-/// `particles` must point to `count` readable `FfiParticle`s when
-/// `count > 0`, and `out_written` to a writable `i32` or be null.
+/// `particles` points to `count` readable records, or `count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_particles(
     entity: FfiEntity,
     system_kind: u8,
     particles: *const FfiParticle,
     count: i32,
-    out_written: *mut i32,
+    out_written: Out<'_, i32>,
 ) -> StatusCode {
-    if count < 0 || (particles.is_null() && count > 0) {
-        return null_pointer();
-    }
-    let written: &[FfiParticle] = if count == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(particles, count as usize) }
+    // SAFETY: C# passes `particles` as `count` readable records.
+    let written = match unsafe { slice(particles, count) } {
+        Ok(written) => written,
+        Err(err) => return report("particles", err),
     };
     with_cpu_particle_system!(write_component_or_report, entity, system_kind, |system| {
         let written = system.write_particles_from(written.iter().map(decode));
-        if !out_written.is_null() {
-            unsafe { *out_written = i32::try_from(written).unwrap_or(i32::MAX) };
+        if let Some(out_written) = out_written {
+            out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         }
         StatusCode::Ok
     })

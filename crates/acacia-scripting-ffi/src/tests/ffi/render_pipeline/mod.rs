@@ -4,6 +4,7 @@ use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 
 use super::*;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 struct TestFeature {
@@ -60,6 +61,7 @@ fn setup_populated() -> World {
 
 fn feature_id(index: i32) -> String {
     let mut buf = [0u8; 128];
+    // SAFETY: `buf` is `buf.len()` writable bytes.
     let len =
         unsafe { acacia_render_pipeline_get_feature_id(index, buf.as_mut_ptr(), buf.len() as i32) };
     assert!(len > 0);
@@ -68,19 +70,20 @@ fn feature_id(index: i32) -> String {
         .to_string()
 }
 
-/// Bake readable authoring fixtures before exercising the binary-only FFI.
-unsafe fn acacia_render_pipeline_apply_config(
-    source_ptr: *const u8,
-    source_len: i32,
-) -> StatusCode {
-    let source = unsafe { std::slice::from_raw_parts(source_ptr, source_len as usize) };
+/// Bake a readable authoring fixture and apply it through the binary-only FFI.
+fn apply_config(source: &[u8]) -> StatusCode {
     let source = std::str::from_utf8(source).expect("test config must be UTF-8");
     let value: acacia_binary::Value = toml::from_str(source).expect("test config must parse");
-    let payload = acacia_binary::binary_value::encode(&value);
-    unsafe { super::acacia_render_pipeline_apply_config(payload.as_ptr(), payload.len() as i32) }
+    apply_binary_config(&acacia_binary::binary_value::encode(&value))
+}
+
+fn apply_binary_config(payload: &[u8]) -> StatusCode {
+    // SAFETY: `payload` is `payload.len()` readable bytes.
+    unsafe { acacia_render_pipeline_apply_config(payload.as_ptr(), payload.len() as i32) }
 }
 
 include!("basic.rs");
 include!("configuration.rs");
 include!("rendering_path.rs");
 include!("carried_features.rs");
+include!("arguments.rs");

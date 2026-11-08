@@ -1,9 +1,12 @@
 use acacia_core::AssetRef;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode};
+use acacia_scripting_core::{
+    FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report,
+};
 use acacia_vfx::{EmitterState, FinishedAction, SeedMode};
 
-use super::access::{null_pointer, with_particle_system};
+use super::access::with_particle_system;
 
 fn seed_mode_code(mode: SeedMode) -> u8 {
     match mode {
@@ -102,21 +105,18 @@ macro_rules! encode_system {
 }
 
 /// Read a particle system's authored fields.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiParticleSystem`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_get(
+pub extern "C" fn acacia_particle_system_get(
     entity: FfiEntity,
     system_kind: u8,
-    out: *mut FfiParticleSystem,
+    out: Out<'_, FfiParticleSystem>,
 ) -> StatusCode {
-    if out.is_null() {
-        return null_pointer();
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
-        unsafe { *out = encode_system!(system) };
+        out.write(encode_system!(system));
         StatusCode::Ok
     })
 }
@@ -124,20 +124,17 @@ pub unsafe extern "C" fn acacia_particle_system_get(
 /// Update a particle system's authored fields in place, keeping its live
 /// particles and playback. Never inserts the component: a missing system is
 /// reported.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiParticleSystem`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_set(
+pub extern "C" fn acacia_particle_system_set(
     entity: FfiEntity,
     system_kind: u8,
-    data: *const FfiParticleSystem,
+    data: In<'_, FfiParticleSystem>,
 ) -> StatusCode {
-    if data.is_null() {
-        return null_pointer();
-    }
-    let authored = match Authored::decode(unsafe { &*data }) {
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let authored = match Authored::decode(data) {
         Ok(authored) => authored,
         Err(status) => return status,
     };
@@ -155,19 +152,16 @@ pub unsafe extern "C" fn acacia_particle_system_set(
 }
 
 /// Read a particle system's state, live particle count and playback time.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiParticleSystemStatus`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_particle_system_get_status(
+pub extern "C" fn acacia_particle_system_get_status(
     entity: FfiEntity,
     system_kind: u8,
-    out: *mut FfiParticleSystemStatus,
+    out: Out<'_, FfiParticleSystemStatus>,
 ) -> StatusCode {
-    if out.is_null() {
-        return null_pointer();
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         let status = FfiParticleSystemStatus {
             particle_count: system.particle_count(),
@@ -177,7 +171,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_status(
             emitting: u8::from(system.is_emitting()),
             alive: u8::from(system.is_alive()),
         };
-        unsafe { *out = status };
+        out.write(status);
         StatusCode::Ok
     })
 }

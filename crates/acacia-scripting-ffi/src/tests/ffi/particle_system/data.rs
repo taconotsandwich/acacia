@@ -1,5 +1,7 @@
 //! Parameters and per-particle access.
 
+use std::mem::MaybeUninit;
+
 use super::*;
 use acacia_app::{App, FrameExecution, Time};
 use acacia_core::{AssetId, AssetRef};
@@ -28,9 +30,34 @@ fn set_parameter(
     name: &str,
     data: FfiParticleParameterValue,
 ) -> StatusCode {
+    // SAFETY: `name` is `name.len()` readable bytes.
     unsafe {
-        acacia_particle_system_set_parameter(entity, kind, name.as_ptr(), name.len() as i32, &data)
+        acacia_particle_system_set_parameter(
+            entity,
+            kind,
+            name.as_ptr(),
+            name.len() as i32,
+            Some(&data),
+        )
     }
+}
+
+#[cfg(feature = "acacia-particles3d")]
+fn reset_parameter(entity: FfiEntity, name: &str) -> FfiBool {
+    let mut removed = MaybeUninit::<FfiBool>::uninit();
+    // SAFETY: `name` is `name.len()` readable bytes.
+    let code = unsafe {
+        acacia_particle_system_reset_parameter(
+            entity,
+            CPU_3D,
+            name.as_ptr(),
+            name.len() as i32,
+            Some(&mut removed),
+        )
+    };
+    assert_eq!(code, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { removed.assume_init() }
 }
 
 fn particle(x: f32, age: f32) -> FfiParticle {
@@ -101,17 +128,44 @@ fn sync_effect(app: &mut App, entity: FfiEntity, kind: u8, effect: AssetId) {
 
 fn read(entity: FfiEntity, kind: u8, capacity: usize) -> (Vec<FfiParticle>, i32) {
     let mut out = vec![particle(0.0, 0.0); capacity];
-    let mut count = -1;
+    let mut count = MaybeUninit::<i32>::uninit();
     let pointer = if capacity == 0 {
         std::ptr::null_mut()
     } else {
         out.as_mut_ptr()
     };
+    // SAFETY: `pointer` is `capacity` writable records, or null with capacity 0.
     let code = unsafe {
-        acacia_particle_system_get_particles(entity, kind, pointer, capacity as i32, &mut count)
+        acacia_particle_system_get_particles(
+            entity,
+            kind,
+            pointer,
+            capacity as i32,
+            Some(&mut count),
+        )
     };
     assert_eq!(code, StatusCode::Ok);
-    (out, count)
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    (out, unsafe { count.assume_init() })
+}
+
+/// Write `particles` to the 3D CPU system and return how many it kept.
+#[cfg(feature = "acacia-particles3d")]
+fn write_particles(entity: FfiEntity, particles: &[FfiParticle]) -> i32 {
+    let mut kept = MaybeUninit::<i32>::uninit();
+    // SAFETY: `particles` is `particles.len()` readable records.
+    let code = unsafe {
+        acacia_particle_system_set_particles(
+            entity,
+            CPU_3D,
+            particles.as_ptr(),
+            particles.len() as i32,
+            Some(&mut kept),
+        )
+    };
+    assert_eq!(code, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { kept.assume_init() }
 }
 
 #[test]
@@ -122,20 +176,22 @@ fn parameter_overrides_cross_by_name() {
         let entity = create_system(CPU_3D);
         // No effect has loaded, so nothing is declared yet; overrides are still
         // kept for when it does.
-        let mut has = FfiBool::TRUE;
+        let mut has = MaybeUninit::new(FfiBool::TRUE);
         let name = "speed";
+        // SAFETY: `name` is 5 readable bytes.
+        let code = unsafe {
+            acacia_particle_system_has_parameter(entity, CPU_3D, name.as_ptr(), 5, Some(&mut has))
+        };
+        assert_eq!(code, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        assert_eq!(unsafe { has.assume_init() }, FfiBool::FALSE);
+        let mut out = MaybeUninit::<FfiParticleParameterValue>::uninit();
+        // SAFETY: `name` is 5 readable bytes.
+        let code = unsafe {
+            acacia_particle_system_get_parameter(entity, CPU_3D, name.as_ptr(), 5, Some(&mut out))
+        };
         assert_eq!(
-            unsafe {
-                acacia_particle_system_has_parameter(entity, CPU_3D, name.as_ptr(), 5, &mut has)
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(has, FfiBool::FALSE);
-        let mut out = value(0, 0.0);
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_get_parameter(entity, CPU_3D, name.as_ptr(), 5, &mut out)
-            },
+            code,
             StatusCode::InvalidArgument,
             "an undeclared parameter has no value"
         );
@@ -155,14 +211,12 @@ fn parameter_overrides_cross_by_name() {
             );
         });
 
-        let mut removed = FfiBool::FALSE;
-        let reset = |removed: &mut FfiBool| unsafe {
-            acacia_particle_system_reset_parameter(entity, CPU_3D, name.as_ptr(), 5, removed)
-        };
-        assert_eq!(reset(&mut removed), StatusCode::Ok);
-        assert_eq!(removed, FfiBool::TRUE);
-        assert_eq!(reset(&mut removed), StatusCode::Ok);
-        assert_eq!(removed, FfiBool::FALSE, "nothing left to reset");
+        assert_eq!(reset_parameter(entity, name), FfiBool::TRUE);
+        assert_eq!(
+            reset_parameter(entity, name),
+            FfiBool::FALSE,
+            "nothing left to reset"
+        );
     })
     .expect("no world is bound");
 }
@@ -186,42 +240,35 @@ fn parameter_arguments_are_checked() {
         );
         let invalid_utf8 = [0xff_u8, 0xfe];
         let data = value(0, 1.0);
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_parameter(
-                    entity,
-                    CPU_3D,
-                    invalid_utf8.as_ptr(),
-                    2,
-                    &data,
-                )
-            },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_parameter(entity, CPU_3D, std::ptr::null(), 3, &data)
-            },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_parameter(entity, CPU_3D, "p".as_ptr(), -1, &data)
-            },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_parameter(
-                    entity,
-                    CPU_3D,
-                    "p".as_ptr(),
-                    1,
-                    std::ptr::null(),
-                )
-            },
-            StatusCode::InvalidArgument
-        );
+        // SAFETY: `invalid_utf8` is 2 readable bytes.
+        let code = unsafe {
+            acacia_particle_system_set_parameter(
+                entity,
+                CPU_3D,
+                invalid_utf8.as_ptr(),
+                2,
+                Some(&data),
+            )
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "name: invalid UTF-8 at byte 0");
+        // SAFETY: a null name with a length is rejected before it is read.
+        let code = unsafe {
+            acacia_particle_system_set_parameter(entity, CPU_3D, std::ptr::null(), 3, Some(&data))
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "name: null pointer with length 3");
+        // SAFETY: a negative length is rejected before the name is read.
+        let code = unsafe {
+            acacia_particle_system_set_parameter(entity, CPU_3D, "p".as_ptr(), -1, Some(&data))
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "name: negative length -1");
+        // SAFETY: `"p"` is 1 readable byte.
+        let code =
+            unsafe { acacia_particle_system_set_parameter(entity, CPU_3D, "p".as_ptr(), 1, None) };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "value: null pointer");
     })
     .expect("no world is bound");
 }
@@ -234,14 +281,7 @@ fn cpu_particles_can_be_written_and_read_back() {
     sync_effect(&mut app, entity, CPU_3D, effect);
     enter_world(&mut app.world, |_| {
         let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
-        let mut kept = -1;
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_particles(entity, CPU_3D, written.as_ptr(), 3, &mut kept)
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(kept, 3);
+        assert_eq!(write_particles(entity, &written), 3);
         assert_eq!(status(entity, CPU_3D).particle_count, 3);
 
         let (_, count) = read(entity, CPU_3D, 0);
@@ -259,16 +299,12 @@ fn cpu_particles_can_be_written_and_read_back() {
             );
         }
 
+        // SAFETY: a null buffer with count 0 is empty and never read.
+        let code = unsafe {
+            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 0, None)
+        };
         assert_eq!(
-            unsafe {
-                acacia_particle_system_set_particles(
-                    entity,
-                    CPU_3D,
-                    std::ptr::null(),
-                    0,
-                    std::ptr::null_mut(),
-                )
-            },
+            code,
             StatusCode::Ok,
             "an empty write clears the particles; the written count is optional"
         );
@@ -283,16 +319,7 @@ fn a_write_keeps_the_first_capped_particles() {
     let (mut app, effect) = effect_app(2);
     let entity = enter_world(&mut app.world, |_| create_system(CPU_3D)).expect("no world is bound");
     let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
-    let write = || {
-        let mut kept = -1;
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_particles(entity, CPU_3D, written.as_ptr(), 3, &mut kept)
-            },
-            StatusCode::Ok
-        );
-        kept
-    };
+    let write = || write_particles(entity, &written);
     let before = enter_world(&mut app.world, |_| write()).expect("no world is bound");
     assert_eq!(before, 0, "nothing is kept before the effect is known");
 
@@ -322,18 +349,11 @@ fn particles_of_a_2d_system_lie_in_the_plane() {
     sync_effect(&mut app, entity, CPU_2D, effect);
     enter_world(&mut app.world, |_| {
         let written = [particle(1.0, 0.0)];
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_set_particles(
-                    entity,
-                    CPU_2D,
-                    written.as_ptr(),
-                    1,
-                    std::ptr::null_mut(),
-                )
-            },
-            StatusCode::Ok
-        );
+        // SAFETY: `written` is 1 readable record.
+        let code = unsafe {
+            acacia_particle_system_set_particles(entity, CPU_2D, written.as_ptr(), 1, None)
+        };
+        assert_eq!(code, StatusCode::Ok);
         let (read_back, count) = read(entity, CPU_2D, 1);
         assert_eq!(count, 1);
         assert_eq!(read_back[0].position.x, 1.0);
@@ -348,45 +368,79 @@ fn gpu_particles_cannot_be_read_or_written() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = create_system(GPU_3D);
-        let mut count = -1;
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_get_particles(
-                    entity,
-                    GPU_3D,
-                    std::ptr::null_mut(),
-                    0,
-                    &mut count,
-                )
-            },
-            StatusCode::InvalidArgument
-        );
+        let mut count = MaybeUninit::<i32>::uninit();
+        // SAFETY: a null buffer with capacity 0 is never written.
+        let code = unsafe {
+            acacia_particle_system_get_particles(
+                entity,
+                GPU_3D,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut count),
+            )
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
         let written = [particle(0.0, 0.0)];
+        // SAFETY: `written` is 1 readable record.
+        let code = unsafe {
+            acacia_particle_system_set_particles(entity, GPU_3D, written.as_ptr(), 1, None)
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        // SAFETY: a null buffer with a capacity is rejected before anything is written.
+        let code = unsafe {
+            acacia_particle_system_get_particles(
+                entity,
+                GPU_3D,
+                std::ptr::null_mut(),
+                1,
+                Some(&mut count),
+            )
+        };
         assert_eq!(
-            unsafe {
-                acacia_particle_system_set_particles(
-                    entity,
-                    GPU_3D,
-                    written.as_ptr(),
-                    1,
-                    std::ptr::null_mut(),
-                )
-            },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe {
-                acacia_particle_system_get_particles(
-                    entity,
-                    GPU_3D,
-                    std::ptr::null_mut(),
-                    1,
-                    &mut count,
-                )
-            },
+            code,
             StatusCode::InvalidArgument,
             "a null buffer needs zero capacity"
         );
+        assert_eq!(
+            peek_last_error(),
+            "out_particles: null pointer with length 1"
+        );
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+#[cfg(feature = "acacia-particles3d")]
+fn particle_buffer_errors_name_the_argument() {
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = create_system(CPU_3D);
+        let mut out = [particle(0.0, 0.0); 2];
+        // SAFETY: `out` is 2 writable records.
+        let code = unsafe {
+            acacia_particle_system_get_particles(entity, CPU_3D, out.as_mut_ptr(), 2, None)
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_count: null pointer");
+        let mut count = MaybeUninit::<i32>::uninit();
+        // SAFETY: a negative capacity is rejected before anything is written.
+        let code = unsafe {
+            acacia_particle_system_get_particles(
+                entity,
+                CPU_3D,
+                out.as_mut_ptr(),
+                -1,
+                Some(&mut count),
+            )
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_particles: negative length -1");
+        // SAFETY: a null buffer with a count is rejected before it is read.
+        let code = unsafe {
+            acacia_particle_system_set_particles(entity, CPU_3D, std::ptr::null(), 1, None)
+        };
+        assert_eq!(code, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "particles: null pointer with length 1");
     })
     .expect("no world is bound");
 }
