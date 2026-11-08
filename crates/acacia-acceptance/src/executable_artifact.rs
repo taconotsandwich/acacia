@@ -9,6 +9,7 @@ use sha2::{Digest as _, Sha256};
 
 pub(crate) mod capture;
 mod error;
+mod host_destination;
 mod locations;
 
 use capture::{
@@ -17,7 +18,7 @@ use capture::{
 };
 use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, capture_executable};
 pub(crate) use error::ExecutableArtifactError;
-use error::{prepare_host_destination, validate_hosted_path};
+use host_destination::{prepare_host_destination, validate_hosted_path};
 pub(crate) use locations::ExecutableLocations;
 
 impl std::error::Error for ExecutableArtifactError {}
@@ -400,7 +401,7 @@ impl RequiredExecutableArtifact {
 }
 
 struct PendingHostedCopy {
-    prepared: error::PreparedHostDestination,
+    prepared: host_destination::PreparedHostDestination,
     hosted: File,
     identity: Option<ExecutableFileIdentity>,
     committed: bool,
@@ -441,7 +442,7 @@ impl Drop for PendingHostedCopy {
 
 fn copy_file_create_new(
     source: &mut CapturedExecutable,
-    prepared: error::PreparedHostDestination,
+    prepared: host_destination::PreparedHostDestination,
 ) -> io::Result<PendingHostedCopy> {
     let hosted = prepared.create_new_file()?;
     let mut pending = PendingHostedCopy {
