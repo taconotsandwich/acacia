@@ -1,3 +1,4 @@
+use core::ffi::{CStr, c_char};
 use core::mem::MaybeUninit;
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 
@@ -159,6 +160,31 @@ pub unsafe fn utf8<'a>(ptr: *const u8, len: impl Len) -> Result<&'a str, ArgErro
     // SAFETY: The caller upholds the contract of `slice` for these bytes.
     let bytes = unsafe { slice(ptr, len) }?;
     core::str::from_utf8(bytes).map_err(|err| ArgError::InvalidUtf8 {
+        valid_up_to: err.valid_up_to(),
+    })
+}
+
+/// Borrows a caller-owned NUL-terminated UTF-8 string, without the NUL.
+///
+/// # Errors
+///
+/// [`ArgError::Null`] for a null `ptr`, then [`ArgError::InvalidUtf8`] when the
+/// bytes before the NUL are not UTF-8.
+///
+/// # Safety
+///
+/// The C# caller's contract: when `ptr` is non-null, it points to a run of
+/// initialized bytes in one allocation that ends with a NUL byte, spans at
+/// most `isize::MAX` bytes, and stays valid and unmutated for `'a`. The check
+/// catches a null pointer, not a dangling one or a missing terminator.
+pub unsafe fn c_str<'a>(ptr: *const c_char) -> Result<&'a str, ArgError> {
+    if ptr.is_null() {
+        return Err(ArgError::Null { len: None });
+    }
+    // SAFETY: `ptr` is non-null, and the caller's contract makes it a
+    // NUL-terminated string that stays valid and unmutated for `'a`.
+    let text = unsafe { CStr::from_ptr(ptr) };
+    text.to_str().map_err(|err| ArgError::InvalidUtf8 {
         valid_up_to: err.valid_up_to(),
     })
 }
