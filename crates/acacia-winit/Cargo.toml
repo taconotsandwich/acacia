@@ -65,6 +65,7 @@ copypasta = { version = "=0.10.2", default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "=0.21.2", default-features = false }
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFData", "CFNotificationCenter", "CFString", "std"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
@@ -84,6 +85,9 @@ web-sys = { workspace = true, features = [
 
 [dev-dependencies]
 acacia-input-core = { path = "../acacia-input-core", default-features = false, features = ["layout-files"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFArray", "CFDictionary"] }
 
 [[test]]
 name = "native_lifecycle"
