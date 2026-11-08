@@ -2,25 +2,23 @@ use super::gpu_resources::RemovedTextureGpuResources;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::report;
 
 /// Create a new runtime Texture2D.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_create(
+pub extern "C" fn acacia_texture2d_create(
     width: u32,
     height: u32,
     format: u8,
-    out_handle: *mut u64,
+    out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => return report("out_handle", err),
+    };
     let fmt = match RuntimeTextureFormat::from_u8(format) {
         Some(f) => f,
         None => {
@@ -33,7 +31,7 @@ pub unsafe extern "C" fn acacia_texture2d_create(
         let reg = world.resource_mut::<Tex2DRegistry>();
         match reg.create(width, height, fmt) {
             Some(handle) => {
-                unsafe { *out_handle = handle.to_bits() };
+                out_handle.write(handle.to_bits());
                 StatusCode::Ok
             }
             None => {
