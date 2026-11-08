@@ -12,20 +12,18 @@ use acacia_rhi::{
     TextureAspect, TextureDescriptor, TextureHandle, validate_shared_texture_descriptor,
     validation::validate_texture_descriptor,
 };
-use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_core_foundation::{CFDictionary, CFNumber, CFRetained};
-use objc2_foundation::NSString;
 use objc2_io_surface::{
     IOSurfaceRef, kIOSurfaceBytesPerElement, kIOSurfaceBytesPerRow, kIOSurfaceHeight,
     kIOSurfaceWidth,
 };
-use objc2_metal::{MTLDevice, MTLResource, MTLStorageMode, MTLTexture, MTLTextureDescriptor};
+use objc2_metal::{MTLDevice, MTLStorageMode, MTLTextureDescriptor};
 
 use super::{
     device::MetalDevice,
     formats::metal_pixel_format,
     resource_validation::{texture_type, texture_usage},
-    resources::NativeTexture,
+    resources::{MetalTexture, NativeTexture},
 };
 
 const LAYOUT_TAG: [u8; 4] = *b"AMT1";
@@ -212,7 +210,7 @@ impl MetalDevice {
         &self,
         descriptor: &TextureDescriptor,
         surface: &IOSurfaceRef,
-    ) -> RhiResult<Retained<ProtocolObject<dyn MTLTexture>>> {
+    ) -> RhiResult<MetalTexture> {
         let native = MTLTextureDescriptor::new();
         native.setPixelFormat(metal_pixel_format(descriptor.format));
         native.setTextureType(texture_type(descriptor));
@@ -234,16 +232,13 @@ impl MetalDevice {
             .ok_or(RhiError::Unsupported {
                 operation: "shared textures of this format and usage",
             })?;
-        if let Some(label) = descriptor.label.as_deref() {
-            value.setLabel(Some(&NSString::from_str(label)));
-        }
-        Ok(value)
+        Ok(MetalTexture::new(value, descriptor.label.as_deref()))
     }
 
     fn insert_shared_texture(
         &self,
         descriptor: &TextureDescriptor,
-        value: Retained<ProtocolObject<dyn MTLTexture>>,
+        value: MetalTexture,
     ) -> TextureHandle {
         self.textures.lock().insert(NativeTexture {
             value,

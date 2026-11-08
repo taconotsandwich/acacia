@@ -12,19 +12,19 @@ use acacia_rhi::{
     TransferCounters, VideoDecodeProfile, table::Table,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
-use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
+use objc2_metal::{MTLCommandQueue, MTLDevice};
 use parking_lot::Mutex;
 
 use super::resources::{
-    DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeComputePipeline,
-    NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
-    NativeSurfaceFrame, NativeTexture, NativeTextureView,
+    CommittedCommandBuffer, DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer,
+    NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader,
+    NativeSurface, NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
 use super::timestamps::{TIMESTAMP_FEATURES, TimestampSupport};
 
 pub(crate) struct InflightSubmission {
     pub(crate) id: SubmissionId,
-    pub(crate) command_buffer: Retained<ProtocolObject<dyn MTLCommandBuffer>>,
+    pub(crate) command_buffer: CommittedCommandBuffer,
     pub(crate) staging: Vec<NativeBuffer>,
     // The retained-reference command buffer also owns its encoded event. Keep an
     // explicit owner through retirement, matching the staging lifetime.
@@ -39,6 +39,8 @@ pub(crate) struct SubmissionState {
 }
 
 pub(crate) struct MetalDevice {
+    /// Held through every RhiDevice call except map_buffer's host reads and poll's blocking
+    /// wait. The native wrappers in `resources` rely on it to keep their calls on one thread.
     api_gate: Mutex<()>,
     pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
     pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
@@ -64,21 +66,6 @@ pub(crate) struct MetalDevice {
     pub(crate) deferred: Mutex<Vec<DeferredObject>>,
     pub(crate) lost: Mutex<Option<String>>,
 }
-
-// SAFETY: the device, its queue and the pipeline, sampler, library, event and counter-set
-// objects are Send and Sync upstream. Buffers, textures, counter sample buffers, command buffers
-// and drawables are not marked, as Apple gives them no general guarantee. This device never hands
-// them out: each lives behind its table's mutex, and clones taken out of a table are only encoded
-// into command buffers or have their properties read, which Apple supports from the several
-// threads that may encode command buffers at once. A command buffer is encoded and committed by
-// the one call that creates it, and afterwards only waited on or asked its status, the only
-// calls Apple allows on a committed command buffer. A drawable moves to one thread at a time.
-unsafe impl Send for MetalDevice {}
-// SAFETY: as for Send. Shared references reach the unmarked objects only under the rules above,
-// and api_gate orders the API sequences that span tables (for example, submit and poll ordering
-// and the surface-frame lifecycle); it is never held across a blocking GPU wait such as
-// `poll(WaitFor)` or a readback's `waitUntilCompleted`.
-unsafe impl Sync for MetalDevice {}
 
 impl MetalDevice {
     pub(crate) fn new(
@@ -241,7 +228,7 @@ impl RhiDevice for MetalDevice {
             PollMode::WaitFor(target) => {
                 let command_buffer = self.serialized(|| self.poll_wait_command_buffer(target))?;
                 if let Some(command_buffer) = command_buffer {
-                    command_buffer.waitUntilCompleted();
+                    command_buffer.wait_until_completed();
                 }
                 self.serialized(|| self.poll_impl(PollMode::Poll))
             }
@@ -301,3 +288,7 @@ impl RhiDevice for MetalDevice {
         self.serialized(|| self.finish_surface_frame(frame, false))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/macos/device/mod.rs"]
+mod tests;

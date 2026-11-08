@@ -120,7 +120,7 @@ impl MetalDevice {
                     // from the validated compute ABI.
                     unsafe {
                         encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(
-                            &buffer.value,
+                            buffer.value.argument(),
                             *offset as usize,
                             mtl_size(
                                 pipeline

@@ -22,8 +22,8 @@ use super::{
     device::MetalDevice,
     formats::metal_pixel_format,
     resources::{
-        AcquiredDrawable, DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame,
-        NativeTexture,
+        AcquiredDrawable, DeferredObject, DeferredResource, MetalTexture, NativeSurface,
+        NativeSurfaceFrame, NativeTexture,
     },
 };
 
@@ -217,12 +217,10 @@ impl MetalDevice {
             .lock()
             .clone()
             .ok_or(RhiError::Surface(SurfaceIssue::Outdated))?;
-        let Poll::Ready(AcquiredDrawable(drawable)) =
-            native.acquisition.poll(configuration.clone(), waker)?
-        else {
+        let Poll::Ready(drawable) = native.acquisition.poll(configuration.clone(), waker)? else {
             return Ok(Poll::Pending);
         };
-        let value = drawable.texture();
+        let value = MetalTexture::new(drawable.0.texture(), None);
         let texture_descriptor = TextureDescriptor {
             label: Some("Metal surface frame".to_string()),
             size: acacia_rhi::Extent3d {
@@ -307,7 +305,7 @@ impl MetalDevice {
                     .ok_or_else(|| RhiError::DeviceLost {
                         reason: "Metal could not create a presentation command buffer".to_string(),
                     })?;
-            let drawable = ProtocolObject::<dyn MTLDrawable>::from_ref(&*stored.drawable);
+            let drawable = ProtocolObject::<dyn MTLDrawable>::from_ref(&*stored.drawable.0);
             command_buffer.presentDrawable(drawable);
             command_buffer.commit();
         }

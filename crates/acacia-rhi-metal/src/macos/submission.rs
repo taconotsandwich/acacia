@@ -1,23 +1,25 @@
-use std::{ops::Range, ptr::NonNull, sync::Arc};
+use std::{ops::Range, sync::Arc};
 
 use acacia_rhi::{
     AccessPlan, BufferHandle, BufferReadback, BufferUsages, BufferVisit, MemoryIntent, PollMode,
     RhiDevice, RhiError, RhiFuture, RhiResult, SubmissionId, SubmissionProgress,
 };
-use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
-    MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
-    MTLCommandQueue, MTLDevice, MTLResource, MTLResourceOptions, MTLStorageMode,
+    MTLBlitCommandEncoder, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
+    MTLCommandQueue, MTLDevice, MTLResourceOptions, MTLStorageMode,
 };
 
-use super::{device::MetalDevice, resources::NativeBuffer};
+use super::{
+    device::MetalDevice,
+    resources::{CommittedCommandBuffer, MetalBuffer, NativeBuffer},
+};
 
 impl MetalDevice {
     pub(crate) fn poll_wait_command_buffer(
         &self,
         target: SubmissionId,
-    ) -> RhiResult<Option<Retained<ProtocolObject<dyn MTLCommandBuffer>>>> {
+    ) -> RhiResult<Option<CommittedCommandBuffer>> {
         self.check_lost()?;
         let submissions = self.submissions.lock();
         if submissions
@@ -44,7 +46,7 @@ impl MetalDevice {
         if let PollMode::WaitFor(target) = mode
             && let Some(command_buffer) = self.poll_wait_command_buffer(target)?
         {
-            command_buffer.waitUntilCompleted();
+            command_buffer.wait_until_completed();
         }
         self.reap_completed()?;
         let submissions = self.submissions.lock();
@@ -96,7 +98,7 @@ impl MetalDevice {
             visit(&[]);
             return Ok(());
         }
-        match source.value.storageMode() {
+        match source.value.storage_mode() {
             MTLStorageMode::Shared => {
                 let progress = self.poll(PollMode::Poll)?;
                 if let Some(wait_for) = progress
@@ -128,12 +130,11 @@ impl MetalDevice {
                                     "Metal could not create a managed-buffer synchronization encoder"
                                         .to_string(),
                             })?;
-                    encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));
+                    encoder.synchronizeResource(ProtocolObject::from_ref(source.value.argument()));
                     encoder.endEncoding();
-                    command_buffer.commit();
-                    Ok::<_, RhiError>(command_buffer)
+                    Ok::<_, RhiError>(CommittedCommandBuffer::commit(command_buffer))
                 })?;
-                command_buffer.waitUntilCompleted();
+                command_buffer.wait_until_completed();
                 check_command_buffer(&command_buffer)?;
                 visit_bytes(&source, request.range.start..request.range.end, visit)?;
                 return Ok(());
@@ -152,7 +153,7 @@ impl MetalDevice {
                 reason: format!("Metal could not allocate {size} readback bytes"),
             })?;
         let destination = NativeBuffer {
-            value,
+            value: MetalBuffer::new(value, None),
             descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                 label: Some("Metal readback staging".to_string()),
                 size,
@@ -178,18 +179,17 @@ impl MetalDevice {
             // allocated `size` bytes long.
             unsafe {
                 encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                    &source.value,
+                    source.value.argument(),
                     request.range.start as usize,
-                    &destination.value,
+                    destination.value.argument(),
                     0,
                     size as usize,
                 );
             }
             encoder.endEncoding();
-            command_buffer.commit();
-            Ok::<_, RhiError>(command_buffer)
+            Ok::<_, RhiError>(CommittedCommandBuffer::commit(command_buffer))
         })?;
-        command_buffer.waitUntilCompleted();
+        command_buffer.wait_until_completed();
         check_command_buffer(&command_buffer)?;
         visit_bytes(&destination, 0..size, visit)
     }
@@ -276,42 +276,18 @@ pub(crate) fn submission_completed(
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
-/// The CPU-visible bytes of `range` in `buffer`, or None when the range is reversed, runs past
-/// the end of the buffer, or the buffer's storage is out of the CPU's reach.
-///
-/// Reading or writing through the pointer is the caller's to order against the GPU and other
-/// threads.
-pub(super) fn buffer_bytes(
-    buffer: &ProtocolObject<dyn MTLBuffer>,
-    range: Range<usize>,
-) -> Option<NonNull<[u8]>> {
-    let reachable = matches!(
-        buffer.storageMode(),
-        MTLStorageMode::Shared | MTLStorageMode::Managed
-    );
-    if !reachable || range.start > range.end || range.end > buffer.length() {
-        return None;
-    }
-    let start = buffer
-        .contents()
-        .cast::<u8>()
-        .as_ptr()
-        .wrapping_add(range.start);
-    NonNull::new(std::ptr::slice_from_raw_parts_mut(start, range.len()))
-}
-
 /// Shows `visit` the bytes of `range` in `buffer`, which the GPU has finished writing.
 fn visit_bytes(
     buffer: &NativeBuffer,
     range: Range<u64>,
     visit: &mut dyn FnMut(&[u8]),
 ) -> RhiResult<()> {
-    let bytes =
-        buffer_bytes(&buffer.value, range.start as usize..range.end as usize).ok_or_else(|| {
-            RhiError::InvalidDescriptor {
-                object: "buffer readback",
-                reason: "range exceeds the buffer".to_string(),
-            }
+    let bytes = buffer
+        .value
+        .bytes(range.start as usize..range.end as usize)
+        .ok_or_else(|| RhiError::InvalidDescriptor {
+            object: "buffer readback",
+            reason: "range exceeds the buffer".to_string(),
         })?;
     // SAFETY: the bytes lie inside the buffer, and the caller waited for every submission it
     // was asked to observe. Nothing in this backend writes the range while `visit` borrows it
@@ -321,9 +297,7 @@ fn visit_bytes(
     Ok(())
 }
 
-fn check_command_buffer(
-    command_buffer: &objc2::runtime::ProtocolObject<dyn MTLCommandBuffer>,
-) -> RhiResult<()> {
+fn check_command_buffer(command_buffer: &CommittedCommandBuffer) -> RhiResult<()> {
     if command_buffer.status() == MTLCommandBufferStatus::Completed {
         Ok(())
     } else {

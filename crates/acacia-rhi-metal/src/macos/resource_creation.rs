@@ -17,8 +17,8 @@ use acacia_rhi::{
 use dispatch2::DispatchData;
 use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo, NSRange, NSString};
 use objc2_metal::{
-    MTLCompareFunction, MTLDevice, MTLLibrary, MTLResource, MTLResourceOptions,
-    MTLSamplerDescriptor, MTLTexture, MTLTextureDescriptor,
+    MTLCompareFunction, MTLDevice, MTLLibrary, MTLResourceOptions, MTLSamplerDescriptor,
+    MTLTexture, MTLTextureDescriptor,
 };
 
 use crate::{
@@ -31,9 +31,9 @@ use super::{
     formats::{metal_pixel_format, metal_view_pixel_format},
     resource_validation::*,
     resources::{
-        DeferredObject, DeferredResource, NativeBindGroup, NativeBindGroupLayout, NativeBinding,
-        NativeBindingResource, NativeBuffer, NativeQuerySet, NativeQueryStorage, NativeSampler,
-        NativeShader, NativeTexture, NativeTextureView,
+        DeferredObject, DeferredResource, MetalBuffer, MetalTexture, NativeBindGroup,
+        NativeBindGroupLayout, NativeBinding, NativeBindingResource, NativeBuffer, NativeQuerySet,
+        NativeQueryStorage, NativeSampler, NativeShader, NativeTexture, NativeTextureView,
     },
 };
 
@@ -99,11 +99,8 @@ impl MetalDevice {
             .ok_or_else(|| RhiError::ResourceExhausted {
                 reason: format!("Metal could not allocate a {} byte buffer", descriptor.size),
             })?;
-        if let Some(label) = descriptor.label.as_deref() {
-            value.setLabel(Some(&NSString::from_str(label)));
-        }
         Ok(self.buffers.lock().insert(NativeBuffer {
-            value,
+            value: MetalBuffer::new(value, descriptor.label.as_deref()),
             descriptor: Arc::new(descriptor.clone()),
             last_submission: None,
         }))
@@ -141,11 +138,8 @@ impl MetalDevice {
                     descriptor.size.depth_or_array_layers
                 ),
             })?;
-        if let Some(label) = descriptor.label.as_deref() {
-            value.setLabel(Some(&NSString::from_str(label)));
-        }
         Ok(self.textures.lock().insert(NativeTexture {
-            value,
+            value: MetalTexture::new(value, descriptor.label.as_deref()),
             descriptor: Arc::new(descriptor.clone()),
             surface_frame: None,
         }))
@@ -163,6 +157,7 @@ impl MetalDevice {
         let value = unsafe {
             source
                 .value
+                .argument()
                 .newTextureViewWithPixelFormat_textureType_levels_slices(
                     metal_view_pixel_format(validated.format, descriptor.aspect),
                     view_texture_type(validated.dimension, source.descriptor.sample_count),
@@ -181,11 +176,8 @@ impl MetalDevice {
             reason: "Metal rejected the selected format, dimension, or subresource range"
                 .to_string(),
         })?;
-        if let Some(label) = descriptor.label.as_deref() {
-            value.setLabel(Some(&NSString::from_str(label)));
-        }
         Ok(self.texture_views.lock().insert(NativeTextureView {
-            value,
+            value: MetalTexture::new(value, descriptor.label.as_deref()),
             texture,
             descriptor: Arc::new(descriptor.clone()),
             texture_descriptor: source.descriptor,
@@ -487,7 +479,7 @@ impl MetalDevice {
                 reason: "Metal could not allocate query storage".to_string(),
             })?;
         let buffer = NativeBuffer {
-            value,
+            value: MetalBuffer::new(value, None),
             descriptor: Arc::new(BufferDescriptor {
                 label: descriptor.label.clone(),
                 size,

@@ -220,7 +220,7 @@ fn native_timestamp_requests_validate_type_range_and_submission() {
 
 #[test]
 fn completed_timestamps_do_not_wait_for_an_unrelated_later_submission() {
-    use crate::macos::device::InflightSubmission;
+    use crate::macos::{device::InflightSubmission, resources::CommittedCommandBuffer};
     use objc2::runtime::ProtocolObject;
     use objc2_metal::{
         MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandQueue, MTLDevice, MTLEvent,
@@ -242,19 +242,19 @@ fn completed_timestamps_do_not_wait_for_an_unrelated_later_submission() {
         .expect("shared event for controlled later work");
     let later_buffer = device.queue.commandBuffer().expect("later command buffer");
     later_buffer.encodeWaitForEvent_value(ProtocolObject::<dyn MTLEvent>::from_ref(&*event), 1);
-    let later = {
+    let (later, later_buffer) = {
         let mut state = device.submissions.lock();
         let id = SubmissionId::new(state.next_id).unwrap();
         state.next_id += 1;
         state.latest_submitted = Some(id);
-        later_buffer.commit();
+        let later_buffer = CommittedCommandBuffer::commit(later_buffer);
         state.inflight.push_back(InflightSubmission {
             id,
             command_buffer: later_buffer.clone(),
             staging: Vec::new(),
             _timestamp_event: None,
         });
-        id
+        (id, later_buffer)
     };
     let (done, receive) = std::sync::mpsc::channel();
     let safety_release = std::thread::spawn(move || {

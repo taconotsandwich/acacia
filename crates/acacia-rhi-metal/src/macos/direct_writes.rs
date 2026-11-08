@@ -3,13 +3,9 @@ use std::ptr;
 use acacia_rhi::{
     AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes,
 };
-use objc2_foundation::NSRange;
-use objc2_metal::{MTLBuffer, MTLResource, MTLStorageMode};
+use objc2_metal::MTLStorageMode;
 
-use super::{
-    device::MetalDevice,
-    submission::{buffer_bytes, submission_completed},
-};
+use super::{device::MetalDevice, submission::submission_completed};
 
 impl MetalDevice {
     /// Takes from `plan` the writes of `submission` the host can apply in place: those to idle
@@ -24,7 +20,7 @@ impl MetalDevice {
         take_direct_writes(submission, plan, |handle| {
             buffers.get(handle).is_ok_and(|buffer| {
                 matches!(
-                    buffer.value.storageMode(),
+                    buffer.value.storage_mode(),
                     MTLStorageMode::Shared | MTLStorageMode::Managed
                 ) && submission_completed(buffer.last_submission, latest_completed)
             })
@@ -44,7 +40,7 @@ impl MetalDevice {
             };
             let start = usize::try_from(write.offset).map_err(|_| past_end())?;
             let end = start.checked_add(write.data.len()).ok_or_else(past_end)?;
-            let bytes = buffer_bytes(&buffer.value, start..end).ok_or_else(past_end)?;
+            let bytes = buffer.value.bytes(start..end).ok_or_else(past_end)?;
             // SAFETY: the bytes lie inside the buffer and are as long as the data, every
             // submission that used the buffer has completed, no earlier command of this
             // submission touches the range, and api_gate keeps any other submission from using
@@ -56,10 +52,8 @@ impl MetalDevice {
                     write.data.len(),
                 );
             }
-            if buffer.value.storageMode() == MTLStorageMode::Managed {
-                buffer
-                    .value
-                    .didModifyRange(NSRange::new(start, write.data.len()));
+            if buffer.value.storage_mode() == MTLStorageMode::Managed {
+                buffer.value.did_modify_range(start..end);
             }
             self.transfers.direct_buffer_write(write.data.len() as u64);
         }

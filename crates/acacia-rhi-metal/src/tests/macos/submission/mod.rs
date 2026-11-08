@@ -8,13 +8,10 @@ use acacia_rhi::{
     MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, RhiDevice, RhiError, SubmissionId,
     TransferCommand, TransferPacket,
 };
-use objc2::{rc::Retained, runtime::ProtocolObject};
-use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCopyAllDevices, MTLDevice, MTLResource, MTLStorageMode,
-};
+use objc2_metal::{MTLBuffer, MTLCopyAllDevices, MTLDevice, MTLStorageMode};
 
-use super::{buffer_bytes, submission_completed};
-use crate::macos::{capabilities::adapter_info, device::MetalDevice};
+use super::submission_completed;
+use crate::macos::{capabilities::adapter_info, device::MetalDevice, resources::MetalBuffer};
 
 /// Byte written by the submission named in the readback request.
 const EARLIER_PATTERN: u8 = 0xAA;
@@ -58,7 +55,7 @@ fn a_shared_buffer_readback_observes_the_latest_submitted_write() {
             .get(target)
             .expect("the target buffer remains registered")
             .value
-            .storageMode(),
+            .storage_mode(),
         MTLStorageMode::Shared,
         "the readback target uses shared storage"
     );
@@ -312,7 +309,7 @@ fn buffer_idle_retires_completed_submissions_without_a_poll() {
         .clone();
     // Waiting on the command buffer itself completes the submission but leaves its
     // retirement to the device.
-    command_buffer.waitUntilCompleted();
+    command_buffer.wait_until_completed();
     assert_eq!(device.submissions.lock().latest_completed, None);
     assert!(device.buffer_idle(buffer).unwrap());
     assert_eq!(device.submissions.lock().latest_completed, Some(id));
@@ -323,18 +320,20 @@ fn buffer_idle_retires_completed_submissions_without_a_poll() {
 fn buffer_bytes_stay_inside_a_buffer_the_host_can_reach() {
     let device = open_device();
     let reachable = device.native_buffer(MemoryIntent::CpuReadback);
-    let length = reachable.length();
-    let whole = buffer_bytes(&reachable, 0..length).expect("the whole buffer is reachable");
+    let length = reachable.argument().length();
+    let whole = reachable
+        .bytes(0..length)
+        .expect("the whole buffer is reachable");
     assert_eq!(whole.len(), length);
     assert_eq!(
-        buffer_bytes(&reachable, length..length).map(|bytes| bytes.len()),
+        reachable.bytes(length..length).map(|bytes| bytes.len()),
         Some(0)
     );
-    assert!(buffer_bytes(&reachable, length - 4..length + 1).is_none());
-    assert!(buffer_bytes(&reachable, length / 2..length / 4).is_none());
+    assert!(reachable.bytes(length - 4..length + 1).is_none());
+    assert!(reachable.bytes(length / 2..length / 4).is_none());
     let private = device.native_buffer(MemoryIntent::GpuOnly);
-    assert_eq!(private.storageMode(), MTLStorageMode::Private);
-    assert!(buffer_bytes(&private, 0..1).is_none());
+    assert_eq!(private.storage_mode(), MTLStorageMode::Private);
+    assert!(private.bytes(0..1).is_none());
 }
 
 /// A readback that runs past the end of its buffer is refused rather than read.
@@ -365,7 +364,7 @@ fn a_readback_past_the_end_of_its_buffer_is_refused() {
 
 impl MetalDevice {
     /// The native buffer of a new 64-byte buffer with `memory`.
-    fn native_buffer(&self, memory: MemoryIntent) -> Retained<ProtocolObject<dyn MTLBuffer>> {
+    fn native_buffer(&self, memory: MemoryIntent) -> MetalBuffer {
         let handle = self
             .create_buffer(&BufferDescriptor {
                 label: Some("bounds-checked buffer".to_string()),

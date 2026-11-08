@@ -205,7 +205,7 @@ impl MetalDevice {
                     // SAFETY: core validation proved the index range against the bound index buffer
                     // and the instance range against the pipeline's vertex buffers.
                     unsafe {
-                        encoder.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(primitive_type(pipeline.descriptor.primitive.topology), indices.len(), index_type(index.format), &index.buffer.value, offset as usize, instances.len(), *base_vertex as isize, instances.start as usize);
+                        encoder.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(primitive_type(pipeline.descriptor.primitive.topology), indices.len(), index_type(index.format), index.buffer.value.argument(), offset as usize, instances.len(), *base_vertex as isize, instances.start as usize);
                     }
                 }
                 RenderCommand::DrawIndirect { buffer, offset } => {
@@ -225,7 +225,7 @@ impl MetalDevice {
                     unsafe {
                         encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
                             primitive_type(pipeline.descriptor.primitive.topology),
-                            &indirect.value,
+                            indirect.value.argument(),
                             *offset as usize,
                         );
                     }
@@ -264,7 +264,7 @@ impl MetalDevice {
                         unsafe {
                             encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
                                 primitive_type(pipeline.descriptor.primitive.topology),
-                                &indirect.value,
+                                indirect.value.argument(),
                                 (*offset + u64::from(draw) * 16) as usize,
                             );
                         }
@@ -329,8 +329,8 @@ impl MetalDevice {
             // SAFETY: render pass validation keeps the attachments within max_color_attachments, 8,
             // the length of Metal's color attachment array.
             let native = unsafe { native_colors.objectAtIndexedSubscript(index) };
-            native.setTexture(Some(&view.value));
-            native.setResolveTexture(resolve.as_ref().map(|value| value.value.as_ref()));
+            native.setTexture(Some(view.value.argument()));
+            native.setResolveTexture(resolve.as_ref().map(|value| value.value.argument()));
             native.setLoadAction(load_action(attachment.ops.load));
             native.setStoreAction(color_store_action(attachment));
             if let LoadOp::Clear(color) = attachment.ops.load {
@@ -361,7 +361,7 @@ impl MetalDevice {
         if let Some(query) = &query
             && let NativeQueryStorage::Occlusion(buffer) = &query.storage
         {
-            descriptor.setVisibilityResultBuffer(Some(&buffer.value));
+            descriptor.setVisibilityResultBuffer(Some(buffer.value.argument()));
         }
         descriptor
     }
@@ -428,7 +428,7 @@ impl MetalDevice {
         // SAFETY: core validation proved the bound index buffer and that the indirect buffer's 20
         // argument bytes lie inside it at this offset.
         unsafe {
-            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), &index.buffer.value, index.offset as usize, &indirect.value, offset as usize);
+            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), index.buffer.value.argument(), index.offset as usize, indirect.value.argument(), offset as usize);
         }
         Ok(())
     }

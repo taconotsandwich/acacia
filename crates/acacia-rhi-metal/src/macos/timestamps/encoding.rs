@@ -3,12 +3,15 @@ use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSRange;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBlitPassDescriptor, MTLCommandBuffer, MTLCommandEncoder,
-    MTLComputeCommandEncoder, MTLComputePassDescriptor, MTLCounterSampleBuffer,
-    MTLRenderCommandEncoder, MTLRenderPassDescriptor,
+    MTLComputeCommandEncoder, MTLComputePassDescriptor, MTLRenderCommandEncoder,
+    MTLRenderPassDescriptor,
 };
 
 use super::{SamplingMode, backend_error};
-use crate::macos::{device::MetalDevice, resources::NativeQueryStorage};
+use crate::macos::{
+    device::MetalDevice,
+    resources::{MetalCounterSampleBuffer, NativeQueryStorage},
+};
 
 // MTLCounterDontSample is NSUIntegerMax in Metal's headers.
 const DONT_SAMPLE: usize = usize::MAX;
@@ -18,7 +21,7 @@ impl MetalDevice {
         &self,
         query_set: QuerySetHandle,
         indices: &[Option<u32>],
-    ) -> RhiResult<Retained<ProtocolObject<dyn MTLCounterSampleBuffer>>> {
+    ) -> RhiResult<MetalCounterSampleBuffer> {
         let query = self.query_sets.lock().get(query_set)?.clone();
         if indices
             .iter()
@@ -90,7 +93,11 @@ impl MetalDevice {
         // The device retains this scratch buffer,
         // and ordinary command buffers retain the resources they use through completion.
         encoder.fillBuffer_range_value(
-            support.scratch.as_ref().expect("stage mode owns scratch"),
+            support
+                .scratch
+                .as_ref()
+                .expect("stage mode owns scratch")
+                .argument(),
             NSRange::new(0, 4),
             0,
         );

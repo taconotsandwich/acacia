@@ -68,12 +68,12 @@ pub(crate) fn bind_render_resources(
                 unsafe {
                     match abi.stage {
                         ShaderStage::Vertex => encoder.setVertexBuffer_offset_atIndex(
-                            Some(value),
+                            Some(value.argument()),
                             offset,
                             slot as usize,
                         ),
                         ShaderStage::Fragment => encoder.setFragmentBuffer_offset_atIndex(
-                            Some(value),
+                            Some(value.argument()),
                             offset,
                             slot as usize,
                         ),
@@ -86,10 +86,10 @@ pub(crate) fn bind_render_resources(
             (NativeBindingResource::Texture(value), None, Some(slot), None) => unsafe {
                 match abi.stage {
                     ShaderStage::Vertex => {
-                        encoder.setVertexTexture_atIndex(Some(value), slot as usize)
+                        encoder.setVertexTexture_atIndex(Some(value.argument()), slot as usize)
                     }
                     ShaderStage::Fragment => {
-                        encoder.setFragmentTexture_atIndex(Some(value), slot as usize)
+                        encoder.setFragmentTexture_atIndex(Some(value.argument()), slot as usize)
                     }
                     ShaderStage::Compute => unreachable!(),
                 }
@@ -197,7 +197,7 @@ pub(crate) fn bind_compute_resources(
             // takes a buffer at that index.
             (NativeBindingResource::Buffer { value, offset, .. }, Some(slot), None, None) => unsafe {
                 encoder.setBuffer_offset_atIndex(
-                    Some(value),
+                    Some(value.argument()),
                     group.buffer_offset(mapping.binding, *offset) as usize,
                     slot as usize,
                 );
@@ -205,7 +205,7 @@ pub(crate) fn bind_compute_resources(
             // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
             // takes a texture at that index.
             (NativeBindingResource::Texture(value), None, Some(slot), None) => unsafe {
-                encoder.setTexture_atIndex(Some(value), slot as usize);
+                encoder.setTexture_atIndex(Some(value.argument()), slot as usize);
             },
             // SAFETY: the slot comes from the pipeline's validated ABI, whose compiled function
             // takes a sampler at that index.
