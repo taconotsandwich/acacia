@@ -118,6 +118,7 @@ files = [
   "RenderLayerSettings.cs",
   "CollisionSettings.cs",
   "ManagedAbi.cs",
+  "ManagedBootstrapError.cs",
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
   "MarshalHelper.cs",

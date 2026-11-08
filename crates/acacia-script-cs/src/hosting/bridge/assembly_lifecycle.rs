@@ -34,6 +34,8 @@ impl CoreClrHost {
                 .get_function_pointer(assembly, &bootstrap_type, "InitializeForAcaciaHost")
         }
         .map_err(callback_error(&bootstrap_type, "InitializeForAcaciaHost"))?;
+        // A message left by an earlier bootstrap belongs to that failure.
+        acacia_scripting_core::bootstrap_error::take();
         // SAFETY: The pointer was resolved from an UnmanagedCallersOnly method
         // with the ManagedBootstrapFn signature.
         let rc = unsafe { init() };

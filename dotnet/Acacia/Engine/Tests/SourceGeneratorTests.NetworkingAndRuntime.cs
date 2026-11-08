@@ -419,15 +419,11 @@ public partial class SourceGeneratorTests
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories();",
             source);
 
-        // The bootstrap error channel is read back by the native host with
-        // getenv, which a managed Environment.SetEnvironmentVariable never
-        // reaches on Unix.
-        Assert.Contains(
-            "NativeProcessEnvironment.Set(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", null);",
-            source);
-        Assert.Contains(
-            "NativeProcessEnvironment.Set(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", message);",
-            source);
+        // The bootstrap reports its failure through the native export, not
+        // the process environment.
+        Assert.Contains("ManagedBootstrapError.Report(message);", source);
+        Assert.DoesNotContain("ACACIA_MANAGED_BOOTSTRAP_ERROR", source);
+        Assert.DoesNotContain("NativeProcessEnvironment", source);
         Assert.DoesNotContain("Environment.SetEnvironmentVariable", source);
 
         Assert.Equal(

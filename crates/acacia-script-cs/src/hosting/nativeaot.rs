@@ -24,17 +24,11 @@ pub type ManagedTestDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i
 pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
 
+/// The failure the managed init reported before it returned `rc`, or the bare
+/// code when it reported none.
 fn managed_bootstrap_error(rc: i32) -> ScriptingError {
-    let detail = std::env::var("ACACIA_MANAGED_BOOTSTRAP_ERROR")
-        .ok()
-        .map(|detail| detail.trim().to_owned())
-        .filter(|detail| !detail.is_empty());
-    match detail {
-        Some(detail) => {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
-            ScriptingError::ManagedLoadFailed(detail)
-        }
+    match acacia_scripting_core::bootstrap_error::take() {
+        Some(detail) => ScriptingError::ManagedLoadFailed(detail),
         None => ScriptingError::LoadFailed(rc),
     }
 }
@@ -97,6 +91,8 @@ impl NativeAotRuntime {
         host: ManagedHostKind,
     ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
         self.validate_abi(host)?;
+        // A message left by an earlier init belongs to that failure, not this one.
+        acacia_scripting_core::bootstrap_error::take();
         // Safety: The function pointer was resolved from a valid NativeAOT build.
         let rc = unsafe { (self.init)() };
         if rc != 0 {

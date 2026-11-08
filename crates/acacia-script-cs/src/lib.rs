@@ -1,4 +1,5 @@
 // --- Core re-exports (explicit to avoid module name conflicts) ---
+pub use acacia_scripting_core::bootstrap_error;
 pub use acacia_scripting_core::data_dispatch;
 pub use acacia_scripting_core::data_store;
 pub use acacia_scripting_core::dispatch;

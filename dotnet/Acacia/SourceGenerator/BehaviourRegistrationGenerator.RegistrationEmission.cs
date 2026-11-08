@@ -370,7 +370,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            try");
             sb.AppendLine("            {");
-            sb.AppendLine("                NativeProcessEnvironment.Set(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", null);");
             sb.AppendLine("                ScriptRuntime.BeginScriptRegistration();");
             sb.AppendLine("                GeneratedReferenceFactoryRegistration.RegisterAll();");
             AppendModuleCalls("                ", "RegisterReferenceFactories");
@@ -401,7 +400,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            catch (System.Exception ex)");
             sb.AppendLine("            {");
             sb.AppendLine("                var message = ex.ToString();");
-            sb.AppendLine("                NativeProcessEnvironment.Set(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", message);");
+            sb.AppendLine("                ManagedBootstrapError.Report(message);");
             sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + message);");
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");

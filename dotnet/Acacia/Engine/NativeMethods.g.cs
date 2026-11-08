@@ -8948,6 +8948,29 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Record why the managed bootstrap failed, for the host to report.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_managed_report_bootstrap_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_managed_report_bootstrap_error_native(IntPtr message, int message_len);
+
+    internal static void acacia_managed_report_bootstrap_error(IntPtr message, int message_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_managed_report_bootstrap_error_native(message, message_len);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_managed_report_bootstrap_error_native(message, message_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_managed_report_bootstrap_error", __ffiStart);
+        }
+    }
+
     /// <summary>Find an entity by name. Returns a null entity if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entity_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

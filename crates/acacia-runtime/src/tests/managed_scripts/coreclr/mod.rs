@@ -1,29 +1,34 @@
 use super::managed_bootstrap_detail;
 
+/// Behavior change 8: the CoreCLR host reads the reported failure from the
+/// bootstrap error slot, once.
 #[test]
 fn bootstrap_detail_reports_managed_exception_text_once() {
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var("ACACIA_MANAGED_BOOTSTRAP_ERROR") };
-    let fallback = acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1);
+    use acacia_script_cs::bootstrap_error;
+    use acacia_script_cs::hosting::runtime::ScriptingError;
+
+    bootstrap_error::take();
     assert_eq!(
-        managed_bootstrap_detail(fallback),
-        acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1).to_string()
+        managed_bootstrap_detail(ScriptingError::LoadFailed(-1)),
+        ScriptingError::LoadFailed(-1).to_string()
     );
 
-    // FIXME: Audit that the environment access only happens in single-threaded code.
+    let message = "  System.TypeInitializationException: registration failed\n   at Register()  ";
+    // SAFETY: `message` is a live UTF-8 buffer of its length.
     unsafe {
-        std::env::set_var(
-            "ACACIA_MANAGED_BOOTSTRAP_ERROR",
-            "  System.TypeInitializationException: registration failed\n   at Register()  ",
+        bootstrap_error::acacia_managed_report_bootstrap_error(
+            message.as_ptr(),
+            message.len() as i32,
         )
     };
     assert_eq!(
-        managed_bootstrap_detail(
-            acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1)
-        ),
+        managed_bootstrap_detail(ScriptingError::LoadFailed(-1)),
         "System.TypeInitializationException: registration failed\n   at Register()"
     );
-    assert!(std::env::var_os("ACACIA_MANAGED_BOOTSTRAP_ERROR").is_none());
+    assert_eq!(
+        managed_bootstrap_detail(ScriptingError::LoadFailed(-1)),
+        ScriptingError::LoadFailed(-1).to_string()
+    );
 }
 
 #[test]
