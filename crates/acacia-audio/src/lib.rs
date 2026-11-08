@@ -115,7 +115,8 @@ pub use voice::{
     source::{VoiceSource, VoiceState},
     stream::{
         STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceCursor,
-        StreamingVoiceProducer, streaming_voice, streaming_voice_with_latency,
+        StreamingVoiceMonitor, StreamingVoiceProducer, streaming_voice,
+        streaming_voice_with_latency,
     },
 };
 

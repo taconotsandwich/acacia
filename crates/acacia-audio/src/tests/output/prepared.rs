@@ -213,7 +213,7 @@ fn producer_starvation_keeps_device_time_and_resumes_from_the_unplayed_source() 
 fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
     let (mut producer, mut consumer, sender, control) = bridge(64);
     let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
-    let observed = stream.clone();
+    let observed = stream.monitor();
     source.write_interleaved(&[0.25; 2048]);
     sender
         .try_send(RuntimeAudioCommand {
@@ -264,7 +264,7 @@ fn streaming_pitch_changes_publish_only_the_pcm_consumed_by_the_device() {
 fn stream_playback_cursor_holds_during_starvation_and_tracks_partial_blocks() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
     let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
-    let observed = stream.clone();
+    let observed = stream.monitor();
     source.write_interleaved(&(1..=64).map(|n| n as f32).collect::<Vec<_>>());
     sender
         .try_send(RuntimeAudioCommand {
@@ -340,7 +340,7 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
 fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
     let (mut producer, mut consumer, sender, control) = bridge(8);
     let (mut source, stream) = crate::streaming_voice(48_000, 1).unwrap();
-    let observed = stream.clone();
+    let observed = stream.monitor();
     source.write_interleaved(&[0.25; 8]);
     source.finish();
     sender

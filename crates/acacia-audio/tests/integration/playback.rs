@@ -126,6 +126,7 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayStream { stream, .. } => {
+                let stream = stream.monitor();
                 wait_for_stream(&stream, 4);
                 assert_eq!(stream.sample_rate(), 48_000);
                 assert_eq!(stream.channels(), 2);
@@ -157,7 +158,7 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
         assert!(play(raw, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
-            AudioCommand::PlayStream { stream, .. } => wait_for_stream(&stream, 4),
+            AudioCommand::PlayStream { stream, .. } => wait_for_stream(&stream.monitor(), 4),
             other => panic!("expected PlayStream, got {other:?}"),
         }
     })
@@ -219,7 +220,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
 }
 
 #[cfg(feature = "wav")]
-fn wait_for_stream(stream: &acacia_audio::StreamingVoiceConsumer, frames: usize) {
+fn wait_for_stream(stream: &acacia_audio::StreamingVoiceMonitor, frames: usize) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     while stream.buffered_frames() < frames && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(2));

@@ -79,64 +79,60 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
 fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_handle() {
     const SAMPLE_RATE: u32 = 1_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
+    let monitor = consumer.monitor();
     assert_eq!(
-        consumer.cursor(),
+        monitor.cursor(),
         Some(crate::voice::stream::StreamingVoiceCursor {
             generation: producer.generation(),
             consumed_frames: 0,
         })
     );
 
-    assert!(!consumer.is_claimed());
-    assert!(!consumer.is_active());
-    let mut source = consumer
-        .clone()
-        .claim()
-        .expect("consumer can be claimed once");
-    assert!(consumer.is_claimed());
-    assert!(consumer.is_active());
-    assert!(consumer.clone().claim().is_none());
-    assert!(consumer.is_active());
+    assert!(!monitor.is_claimed());
+    assert!(!monitor.is_active());
+    let mut source = consumer.claim().expect("consumer can be claimed once");
+    assert!(monitor.is_claimed());
+    assert!(monitor.is_active());
 
     let capacity_frames = producer.capacity_frames();
     assert_eq!(producer.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(monitor.buffered_frames(), 0);
     assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0, 4.0]), 4);
     assert_eq!(producer.buffered_frames(), 4);
     assert_eq!(producer.writable_frames(), capacity_frames - 4);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
 
     let mut first_output = [0.0; 2];
     let first_read = source.read_interleaved(&mut first_output, 2);
     assert_eq!(first_read.status, StreamingReadStatus::Running);
     assert_eq!(first_output, [1.0, 2.0]);
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 2);
     assert_eq!(producer.buffered_frames(), 2);
     assert_eq!(producer.writable_frames(), capacity_frames - 2);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
 
     let mut starved_output = [0.0; 4];
     let starved_read = source.read_interleaved(&mut starved_output, 4);
     assert_eq!(starved_read.status, StreamingReadStatus::Running);
     assert_eq!(starved_output, [3.0, 4.0, 0.0, 0.0]);
-    assert_eq!(consumer.buffered_frames(), 0);
+    assert_eq!(monitor.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.underrun_frames(), 2);
-    assert_eq!(consumer.underrun_frames(), producer.underrun_frames());
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 4);
+    assert_eq!(monitor.underrun_frames(), 2);
+    assert_eq!(monitor.underrun_frames(), producer.underrun_frames());
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 4);
 
     assert_eq!(producer.write_interleaved(&[5.0, 6.0, 7.0]), 3);
-    assert_eq!(consumer.buffered_frames(), 3);
+    assert_eq!(monitor.buffered_frames(), 3);
     assert_eq!(producer.writable_frames(), capacity_frames - 3);
     let generation = producer.flush();
     assert_eq!(producer.buffered_frames(), 0);
     assert_eq!(producer.writable_frames(), capacity_frames);
-    assert_eq!(consumer.buffered_frames(), producer.buffered_frames());
-    assert_eq!(consumer.underrun_frames(), 2);
-    assert_eq!(consumer.ended_generation(), None);
+    assert_eq!(monitor.buffered_frames(), producer.buffered_frames());
+    assert_eq!(monitor.underrun_frames(), 2);
+    assert_eq!(monitor.ended_generation(), None);
     assert_eq!(
-        consumer.cursor(),
+        monitor.cursor(),
         Some(crate::voice::stream::StreamingVoiceCursor {
             generation,
             consumed_frames: 0,
@@ -150,17 +146,45 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     let ending_read = source.read_interleaved(&mut ending_output, 2);
     assert_eq!(ending_read.status, StreamingReadStatus::Ended);
     assert_eq!(ending_output, [8.0, 9.0]);
-    assert_eq!(consumer.ended_generation(), Some(ended_generation));
-    assert_eq!(consumer.cursor().expect("stable cursor").consumed_frames, 2);
+    assert_eq!(monitor.ended_generation(), Some(ended_generation));
+    assert_eq!(monitor.cursor().expect("stable cursor").consumed_frames, 2);
 
     drop(source);
-    assert!(consumer.is_claimed());
-    assert!(!consumer.is_active());
-    assert!(!consumer.is_released(), "the producer still owns the ring");
-    assert!(consumer.clone().claim().is_none());
-    assert!(!consumer.is_active());
+    assert!(monitor.is_claimed());
+    assert!(!monitor.is_active());
+    assert!(!monitor.is_released(), "the producer still owns the ring");
     drop(producer);
-    assert!(consumer.is_released());
+    assert!(monitor.is_released());
+}
+
+#[test]
+fn a_streaming_voice_monitor_shares_the_ring_without_its_own_sample_storage() {
+    use crate::test_allocation::measure_memory_operations;
+    use crate::voice::stream::StreamingVoiceMonitor;
+
+    let (producer, consumer) = streaming_voice(48_000, 2).expect("valid stream");
+    let sample_bytes = producer.allocated_sample_bytes() + consumer.allocated_sample_bytes();
+    let mut monitors = None;
+    let operations = measure_memory_operations(|| {
+        let monitor = consumer.monitor();
+        monitors = Some((monitor.clone(), monitor));
+    });
+
+    assert_eq!(operations.allocations, 0);
+    assert_eq!(
+        std::mem::size_of::<StreamingVoiceMonitor>(),
+        std::mem::size_of::<usize>()
+    );
+    assert_eq!(
+        producer.allocated_sample_bytes() + consumer.allocated_sample_bytes(),
+        sample_bytes
+    );
+    let (first, second) = monitors.expect("monitors were created");
+    drop(consumer);
+    drop(producer);
+    assert!(!first.is_released(), "the second monitor still owns the ring");
+    drop(second);
+    assert!(first.is_released());
 }
 
 #[test]

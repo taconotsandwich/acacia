@@ -392,7 +392,9 @@ impl MixerEngine {
             ..
         } = command
         {
-            if release.as_ref().is_some_and(|release| {
+            let stream = stream.monitor();
+            let release = release.as_ref().map(|release| release.monitor());
+            if release.is_some_and(|release| {
                 release.sample_rate() != stream.sample_rate()
                     || release.channels() != stream.channels()
                     || start.loop_region.is_none()
@@ -418,7 +420,10 @@ impl MixerEngine {
                 }
                 (*clip_sample_rate, *clip_channels)
             }
-            AudioCommand::PlayStream { stream, .. } => (stream.sample_rate(), stream.channels()),
+            AudioCommand::PlayStream { stream, .. } => {
+                let stream = stream.monitor();
+                (stream.sample_rate(), stream.channels())
+            }
             _ => return false,
         };
         if sample_rate == 0 || channels == 0 || channels > self.render_limits.max_source_channels {

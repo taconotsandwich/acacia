@@ -329,7 +329,6 @@ impl fmt::Debug for StreamingVoiceProducer {
     }
 }
 
-#[derive(Clone)]
 pub struct StreamingVoiceConsumer {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
@@ -338,7 +337,14 @@ pub struct StreamingVoiceConsumer {
     decoded: Box<[f32]>,
 }
 
-impl StreamingVoiceConsumer {
+/// Observes a streaming voice without the right to claim it or the claimed
+/// source's sample storage.
+#[derive(Clone)]
+pub struct StreamingVoiceMonitor {
+    ring: Arc<StreamingVoiceRing>,
+}
+
+impl StreamingVoiceMonitor {
     pub fn sample_rate(&self) -> u32 {
         self.ring.sample_rate
     }
@@ -402,6 +408,27 @@ impl StreamingVoiceConsumer {
     /// fixed ring allocation.
     pub fn is_released(&self) -> bool {
         !self.is_active() && Arc::strong_count(&self.ring) == 1
+    }
+}
+
+impl fmt::Debug for StreamingVoiceMonitor {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("StreamingVoiceMonitor")
+            .field("sample_rate", &self.ring.sample_rate)
+            .field("channels", &self.ring.channels)
+            .field("capacity_frames", &self.ring.capacity_frames)
+            .finish()
+    }
+}
+
+impl StreamingVoiceConsumer {
+    /// Returns a handle that observes this voice after the consumer is
+    /// claimed or moved.
+    pub fn monitor(&self) -> StreamingVoiceMonitor {
+        StreamingVoiceMonitor {
+            ring: Arc::clone(&self.ring),
+        }
     }
 
     #[cfg(test)]
