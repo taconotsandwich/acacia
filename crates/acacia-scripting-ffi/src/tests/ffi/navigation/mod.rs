@@ -12,6 +12,8 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 
+mod buffers;
+
 fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
@@ -130,9 +132,10 @@ fn ffi_find_path_writes_waypoints() {
             y: 0.0,
             z: 0.0,
         }; 32];
-        let mut count: u32 = 0;
-        let mut is_complete: u8 = 0;
-        let mut total_length: f32 = 0.0;
+        let mut count = MaybeUninit::<u32>::uninit();
+        let mut is_complete = MaybeUninit::<u8>::uninit();
+        let mut total_length = MaybeUninit::<f32>::uninit();
+        // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
             acacia_nav_find_path(
                 ffi_vec3(0.5, 0.0, 0.5),
@@ -140,9 +143,9 @@ fn ffi_find_path_writes_waypoints() {
                 0,
                 waypoints.as_mut_ptr(),
                 waypoints.len() as u32,
-                &mut count as *mut u32,
-                &mut is_complete as *mut u8,
-                &mut total_length as *mut f32,
+                Some(&mut count),
+                Some(&mut is_complete),
+                Some(&mut total_length),
             )
         };
         assert!(
@@ -150,6 +153,14 @@ fn ffi_find_path_writes_waypoints() {
             "expected at least two waypoints, got {}",
             written
         );
+        // SAFETY: the export found a path, so it wrote every present out.
+        let (count, is_complete, total_length) = unsafe {
+            (
+                count.assume_init(),
+                is_complete.assume_init(),
+                total_length.assume_init(),
+            )
+        };
         assert_eq!(count, written as u32);
         assert_ne!(is_complete, 0);
         assert!(total_length > 0.0);
@@ -169,7 +180,8 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
             y: 0.0,
             z: 0.0,
         }; 1];
-        let mut count: u32 = 0;
+        let mut count = MaybeUninit::<u32>::uninit();
+        // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
             acacia_nav_find_path(
                 ffi_vec3(0.5, 0.0, 0.5),
@@ -177,12 +189,14 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
                 0,
                 waypoints.as_mut_ptr(),
                 waypoints.len() as u32,
-                &mut count as *mut u32,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
+                Some(&mut count),
+                None,
+                None,
             )
         };
         assert_eq!(written, TRUNCATED);
+        // SAFETY: a truncated path still writes the full count.
+        let count = unsafe { count.assume_init() };
         assert!(
             count >= 2,
             "expected total waypoint count >= 2, got {}",
@@ -194,7 +208,8 @@ fn ffi_find_path_with_small_buffer_returns_truncation_code() {
 
 #[test]
 fn ffi_find_path_no_world_returns_error() {
-    let mut count: u32 = 0;
+    let mut count = MaybeUninit::<u32>::uninit();
+    // SAFETY: a null buffer with capacity 0 is an empty buffer.
     let written = unsafe {
         acacia_nav_find_path(
             ffi_vec3(0.0, 0.0, 0.0),
@@ -202,9 +217,9 @@ fn ffi_find_path_no_world_returns_error() {
             0,
             std::ptr::null_mut(),
             0,
-            &mut count as *mut u32,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
+            Some(&mut count),
+            None,
+            None,
         )
     };
     assert_eq!(written, ERROR_NO_WORLD);
@@ -235,17 +250,18 @@ fn ffi_find_path_async_handle_resolves() {
             y: 0.0,
             z: 0.0,
         }; 32];
-        let mut count: u32 = 0;
-        let mut is_complete: u8 = 0;
-        let mut total_length: f32 = 0.0;
+        let mut count = MaybeUninit::<u32>::uninit();
+        let mut is_complete = MaybeUninit::<u8>::uninit();
+        let mut total_length = MaybeUninit::<f32>::uninit();
+        // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
         let written = unsafe {
             acacia_nav_path_handle_try_take(
                 handle,
                 waypoints.as_mut_ptr(),
                 waypoints.len() as u32,
-                &mut count as *mut u32,
-                &mut is_complete as *mut u8,
-                &mut total_length as *mut f32,
+                Some(&mut count),
+                Some(&mut is_complete),
+                Some(&mut total_length),
             )
         };
         assert!(
@@ -253,26 +269,36 @@ fn ffi_find_path_async_handle_resolves() {
             "expected at least two waypoints from async, got {}",
             written
         );
+        // SAFETY: the handle held a path, so the export wrote every present out.
+        let (count, is_complete, total_length) = unsafe {
+            (
+                count.assume_init(),
+                is_complete.assume_init(),
+                total_length.assume_init(),
+            )
+        };
         assert_eq!(count, written as u32);
         assert_ne!(is_complete, 0);
         assert!(total_length > 0.0);
 
         // Subsequent try_take on a completed handle is idempotent: it returns
         // the same data with TRUNCATED for a zero-capacity probe.
-        let mut probe_count: u32 = 0;
+        let mut probe_count = MaybeUninit::<u32>::uninit();
+        // SAFETY: a null buffer with capacity 0 is an empty buffer.
         let probe = unsafe {
             acacia_nav_path_handle_try_take(
                 handle,
                 std::ptr::null_mut(),
                 0,
-                &mut probe_count as *mut u32,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
+                Some(&mut probe_count),
+                None,
+                None,
             )
         };
         // probe.= TRUNCATED if count > capacity (which it is: count > 0, cap=0)
         assert_eq!(probe, TRUNCATED);
-        assert_eq!(probe_count as i32, written);
+        // SAFETY: a truncated path still writes the full count.
+        assert_eq!(unsafe { probe_count.assume_init() } as i32, written);
 
         acacia_nav_path_handle_destroy(handle);
     })
@@ -282,16 +308,9 @@ fn ffi_find_path_async_handle_resolves() {
 #[test]
 fn ffi_path_handle_invalid_id_returns_error() {
     assert!(!acacia_nav_path_handle_is_complete(0));
-    let r = unsafe {
-        acacia_nav_path_handle_try_take(
-            0,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        )
-    };
+    // SAFETY: a null buffer with capacity 0 is an empty buffer.
+    let r =
+        unsafe { acacia_nav_path_handle_try_take(0, std::ptr::null_mut(), 0, None, None, None) };
     assert_eq!(r, ERROR_INVALID_HANDLE);
     // Destroy on unknown id is a no-op.
     acacia_nav_path_handle_destroy(99_999_999);
@@ -301,22 +320,11 @@ fn ffi_path_handle_invalid_id_returns_error() {
 fn ffi_sample_position_returns_hit() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let mut hit = FfiNavMeshHit {
-            position: ffi_vec3(0.0, 0.0, 0.0),
-            normal: ffi_vec3(0.0, 0.0, 0.0),
-            distance: 0.0,
-            polygon_index: 0,
-            area: 0,
-        };
-        let ok = unsafe {
-            acacia_nav_sample_position(
-                ffi_vec3(2.0, 0.5, 2.0),
-                2.0,
-                0,
-                &mut hit as *mut FfiNavMeshHit,
-            )
-        };
+        let mut hit = MaybeUninit::<FfiNavMeshHit>::uninit();
+        let ok = acacia_nav_sample_position(ffi_vec3(2.0, 0.5, 2.0), 2.0, 0, Some(&mut hit));
         assert_eq!(ok, FFI_TRUE);
+        // SAFETY: the export returned true, so it wrote the slot.
+        let hit = unsafe { hit.assume_init() };
         assert!(hit.position.y.abs() < 1e-3);
     })
     .expect("no world is bound");
@@ -326,9 +334,7 @@ fn ffi_sample_position_returns_hit() {
 fn ffi_sample_position_null_returns_false() {
     let mut world = setup_world_with_navmesh();
     enter_world(&mut world, |_| {
-        let ok = unsafe {
-            acacia_nav_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, std::ptr::null_mut())
-        };
+        let ok = acacia_nav_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, None);
         assert_eq!(ok, FFI_ERROR);
     })
     .expect("no world is bound");
@@ -369,14 +375,11 @@ fn ffi_agent_set_destination_updates_state() {
         assert_eq!(changed, FFI_TRUE);
         assert_eq!(acacia_nav_agent_path_pending(ffi_entity), FFI_TRUE);
 
-        let mut dest = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let has_dest =
-            unsafe { acacia_nav_agent_get_destination(ffi_entity, &mut dest as *mut FfiVec3) };
+        let mut dest = MaybeUninit::<FfiVec3>::uninit();
+        let has_dest = acacia_nav_agent_get_destination(ffi_entity, Some(&mut dest));
         assert_eq!(has_dest, FFI_TRUE);
+        // SAFETY: the export returned true, so it wrote the slot.
+        let dest = unsafe { dest.assume_init() };
         assert!((dest.x - 3.0).abs() < 1e-5);
         assert!((dest.z - 4.0).abs() < 1e-5);
 
@@ -401,10 +404,11 @@ fn ffi_agent2d_destination_and_move_update_2d_state() {
         assert_eq!(changed, FFI_TRUE);
         assert_eq!(acacia_nav_agent2d_path_pending(ffi_entity), FFI_TRUE);
 
-        let mut dest = FfiVec2 { x: 0.0, y: 0.0 };
-        let has_dest =
-            unsafe { acacia_nav_agent2d_get_destination(ffi_entity, &mut dest as *mut FfiVec2) };
+        let mut dest = MaybeUninit::<FfiVec2>::uninit();
+        let has_dest = acacia_nav_agent2d_get_destination(ffi_entity, Some(&mut dest));
         assert_eq!(has_dest, FFI_TRUE);
+        // SAFETY: the export returned true, so it wrote the slot.
+        let dest = unsafe { dest.assume_init() };
         assert!((dest.x - 3.0).abs() < 1e-5);
         assert!((dest.y - 4.0).abs() < 1e-5);
 
@@ -433,13 +437,8 @@ fn ffi_agent_warp_clears_destination() {
         acacia_nav_agent_set_destination(ffi_entity, ffi_vec3(3.0, 0.0, 4.0));
         let status = acacia_nav_agent_warp(ffi_entity, ffi_vec3(10.0, 0.0, 10.0));
         assert_eq!(status, StatusCode::Ok);
-        let mut dest = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let has_dest =
-            unsafe { acacia_nav_agent_get_destination(ffi_entity, &mut dest as *mut FfiVec3) };
+        let mut dest = MaybeUninit::<FfiVec3>::uninit();
+        let has_dest = acacia_nav_agent_get_destination(ffi_entity, Some(&mut dest));
         assert_eq!(has_dest, FFI_FALSE, "warp should clear destination");
     })
     .expect("no world is bound");
@@ -546,10 +545,11 @@ fn ffi_agent_get_desired_velocity_initial_is_zero() {
     enter_world(&mut world, |_| {
         let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
-        let mut v = ffi_vec3(99.0, 99.0, 99.0);
-        let ok =
-            unsafe { acacia_nav_agent_get_desired_velocity(ffi_entity, &mut v as *mut FfiVec3) };
+        let mut v = MaybeUninit::<FfiVec3>::uninit();
+        let ok = acacia_nav_agent_get_desired_velocity(ffi_entity, Some(&mut v));
         assert_eq!(ok, FFI_TRUE);
+        // SAFETY: the export returned true, so it wrote the slot.
+        let v = unsafe { v.assume_init() };
         assert!(v.x.abs() < 1e-5 && v.y.abs() < 1e-5 && v.z.abs() < 1e-5);
     })
     .expect("no world is bound");
@@ -561,27 +561,14 @@ fn ffi_agent_current_off_mesh_link_when_absent_returns_false() {
     enter_world(&mut world, |_| {
         let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
-        let mut data = FfiOffMeshLinkData {
-            start: ffi_vec3(0.0, 0.0, 0.0),
-            end: ffi_vec3(0.0, 0.0, 0.0),
-            bidirectional: 0,
-            area: 0,
-            _pad0: 0,
-            _pad1: 0,
-            width: 0.0,
-            tag_len: 0,
-        };
-        let ok = unsafe {
-            acacia_nav_agent_get_current_off_mesh_link(
-                ffi_entity,
-                &mut data as *mut FfiOffMeshLinkData,
-            )
-        };
+        let mut data = MaybeUninit::<FfiOffMeshLinkData>::uninit();
+        let ok = acacia_nav_agent_get_current_off_mesh_link(ffi_entity, Some(&mut data));
         assert_eq!(
             ok, FFI_FALSE,
             "agent without an active link should return false"
         );
 
+        // SAFETY: a null buffer with capacity 0 is an empty buffer.
         let tag_written = unsafe {
             acacia_nav_agent_get_current_off_mesh_link_tag(ffi_entity, std::ptr::null_mut(), 0)
         };

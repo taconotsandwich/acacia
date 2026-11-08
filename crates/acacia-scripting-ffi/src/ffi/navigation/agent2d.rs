@@ -1,39 +1,37 @@
 use acacia_ecs::LocalTransform2D;
 use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
+use acacia_scripting_core::abi::{query_out_slice, required};
+use acacia_scripting_core::report;
 
 use super::*;
 
-unsafe fn write_path2d_into_buffer(
+/// Copy what fits of `path` into `out_waypoints` and record its totals, as
+/// the 3D path writer does.
+fn write_path2d_into_buffer(
     path: &NavPath2D,
-    out_waypoints: *mut FfiVec2,
+    out_waypoints: &mut [MaybeUninit<FfiVec2>],
     capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
     let waypoints = path.waypoints();
-    let total = waypoints.len() as u32;
-    let writeable = total.min(capacity);
-    if !out_waypoints.is_null() && writeable > 0 {
-        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
-            unsafe {
-                *out_waypoints.add(i) = FfiVec2 { x: w.x, y: w.y };
-            }
-        }
+    for (slot, &point) in out_waypoints.iter_mut().zip(waypoints) {
+        slot.write(vec2_to_ffi(point));
     }
-    if !out_count.is_null() {
-        unsafe { *out_count = total };
+    if let Some(out) = out_count {
+        out.write(waypoints.len() as u32);
     }
-    if !out_is_complete.is_null() {
-        unsafe { *out_is_complete = path.is_complete() as u8 };
+    if let Some(out) = out_is_complete {
+        out.write(path.is_complete() as u8);
     }
-    if !out_total_length.is_null() {
-        unsafe { *out_total_length = path.total_length() };
+    if let Some(out) = out_total_length {
+        out.write(path.total_length());
     }
-    if total > capacity {
+    if waypoints.len() > capacity as usize {
         return TRUNCATED;
     }
-    total as i32
+    waypoints.len() as i32
 }
 
 /// Set the destination for an entity's NavMeshAgent2D. Returns true if the
@@ -103,19 +101,15 @@ pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) 
 }
 
 /// Read the current velocity of the entity's NavMeshAgent2D.
-///
-/// # Safety
-///
-/// `out` must point to a writable `FfiVec2`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
-    entity: FfiEntity,
-    out: *mut FfiVec2,
-) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> u8 {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
@@ -123,7 +117,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
             .map(|agent| agent.velocity())
     }) {
         Some(Some(v)) => {
-            write_vec2(out, v);
+            out.write(vec2_to_ffi(v));
             FFI_TRUE
         }
         Some(None) => {
@@ -138,19 +132,18 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
 }
 
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D.
-///
-/// # Safety
-///
-/// `out` must point to a writable `FfiVec2`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
+pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
@@ -158,7 +151,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
             .map(|agent| agent.desired_velocity())
     }) {
         Some(Some(v)) => {
-            write_vec2(out, v);
+            out.write(vec2_to_ffi(v));
             FFI_TRUE
         }
         Some(None) => {
@@ -238,19 +231,18 @@ pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
 }
 
 /// Read the destination of the entity's NavMeshAgent2D.
-///
-/// # Safety
-///
-/// `out` must point to a writable `FfiVec2`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
+pub extern "C" fn acacia_nav_agent2d_get_destination(
     entity: FfiEntity,
-    out: *mut FfiVec2,
+    out: Out<'_, FfiVec2>,
 ) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     let destination = with_world(|world| {
         world
@@ -259,7 +251,7 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
     });
     match destination {
         Some(Some(d)) => {
-            write_vec2(out, d);
+            out.write(vec2_to_ffi(d));
             FFI_TRUE
         }
         Some(None) => {
@@ -304,18 +296,25 @@ pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f3
 ///
 /// # Safety
 ///
-/// When non-null, `out_waypoints` must point to at least `out_capacity`
-/// writable `FfiVec2` slots, and each of `out_count`, `out_is_complete`, and
-/// `out_total_length` must point to a writable value of its type.
+/// `out_waypoints` points to `out_capacity` writable `FfiVec2` slots, or is
+/// null to ask only for the counts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
     entity: FfiEntity,
     out_waypoints: *mut FfiVec2,
     out_capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
+    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
+    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_waypoints", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     let e = entity_or_default(entity);
     let path_owned = with_world(|world| {
         world
@@ -323,16 +322,14 @@ pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
             .map(|agent| agent.path().clone())
     });
     match path_owned {
-        Some(Some(path)) => unsafe {
-            write_path2d_into_buffer(
-                &path,
-                out_waypoints,
-                out_capacity,
-                out_count,
-                out_is_complete,
-                out_total_length,
-            )
-        },
+        Some(Some(path)) => write_path2d_into_buffer(
+            &path,
+            out_waypoints,
+            out_capacity,
+            out_count,
+            out_is_complete,
+            out_total_length,
+        ),
         Some(None) => ERROR_INVALID_ARG,
         None => ERROR_NO_WORLD,
     }

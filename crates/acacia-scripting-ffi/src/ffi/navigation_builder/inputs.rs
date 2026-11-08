@@ -2,8 +2,9 @@ use acacia_navigation_core::AreaModifierShape;
 use acacia_navigation_core::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
 use acacia_navigation_core::obstacle::ObstacleShape3D;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiVec3, report};
 use glam::{Quat, Vec3};
 
 use super::registry;
@@ -21,10 +22,9 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 ///
 /// # Safety
 ///
-/// `vertices_ptr` must point to `vertex_count` valid `FfiVec3` elements;
-/// `indices_ptr` must point to `index_count` valid `u32` elements. Pointers
-/// may be null when the matching count is zero, in which case the call
-/// returns `false` (no surface added).
+/// `vertices_ptr` points to `vertex_count` readable `FfiVec3` values, or
+/// `vertex_count` is 0. `indices_ptr` points to `index_count` readable `u32`
+/// values, or `index_count` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_builder_add_surface(
     handle: u64,
@@ -41,15 +41,22 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
         set_last_error("add_surface requires non-empty vertices and indices");
         return false;
     }
-    if vertices_ptr.is_null() || indices_ptr.is_null() {
-        set_last_error("add_surface vertex / index pointer is null");
-        return false;
-    }
-    // SAFETY: caller asserts pointer validity for the declared lengths.
-    let raw_verts: &[FfiVec3] =
-        unsafe { std::slice::from_raw_parts(vertices_ptr, vertex_count as usize) };
-    let raw_indices: &[u32] =
-        unsafe { std::slice::from_raw_parts(indices_ptr, index_count as usize) };
+    // SAFETY: C# passes `vertices_ptr` as `vertex_count` readable vertices.
+    let raw_verts = match unsafe { slice(vertices_ptr, vertex_count) } {
+        Ok(verts) => verts,
+        Err(err) => {
+            report("vertices_ptr", err);
+            return false;
+        }
+    };
+    // SAFETY: C# passes `indices_ptr` as `index_count` readable indices.
+    let raw_indices = match unsafe { slice(indices_ptr, index_count) } {
+        Ok(indices) => indices,
+        Err(err) => {
+            report("indices_ptr", err);
+            return false;
+        }
+    };
     let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
 
     registry::with_builder_mut(handle, |entry| {

@@ -1,7 +1,8 @@
 use acacia_navigation_core::{NavDebugConfig, NavDebugFlags};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+use acacia_scripting_core::{StatusCode, report};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
@@ -39,17 +40,14 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
     }
 }
 
-/// # Safety
-///
-/// `out_flags` must point to a writable `u32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_debug_get_flags(out_flags: *mut u32) -> StatusCode {
-    if out_flags.is_null() {
-        set_last_error("out_flags must not be null");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusCode {
+    let out_flags = match required(out_flags) {
+        Ok(out) => out,
+        Err(err) => return report("out_flags", err),
+    };
     match read_resource_optional::<NavDebugConfig, _>(|config| {
-        unsafe { *out_flags = config.flags.bits() };
+        out_flags.write(config.flags.bits());
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
@@ -86,17 +84,14 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
     }
 }
 
-/// # Safety
-///
-/// `out_alpha` must point to a writable `f32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: *mut f32) -> StatusCode {
-    if out_alpha.is_null() {
-        set_last_error("out_alpha must not be null");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: Out<'_, f32>) -> StatusCode {
+    let out_alpha = match required(out_alpha) {
+        Ok(out) => out,
+        Err(err) => return report("out_alpha", err),
+    };
     match read_resource_optional::<NavDebugConfig, _>(|config| {
-        unsafe { *out_alpha = config.overlay_alpha };
+        out_alpha.write(config.overlay_alpha);
         StatusCode::Ok
     }) {
         Some(Some(status)) => status,
