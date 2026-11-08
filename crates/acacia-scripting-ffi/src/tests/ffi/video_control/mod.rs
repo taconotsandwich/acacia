@@ -488,3 +488,63 @@ fn a_path_naming_no_still_takes_the_poster_away() {
     assert_eq!(state.poster(&id), None);
     assert_eq!(state.error_poster(&id), None);
 }
+
+/// A bad buffer is refused with the same status as before, and the last error
+/// names the parameter it came in.
+#[test]
+fn bad_buffers_name_the_parameter() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let surface = id.token().get();
+    let last_error = acacia_scripting_core::error_buffer::peek_last_error;
+
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let null = unsafe { acacia_video_set_source(surface, std::ptr::null(), 3) };
+    assert_eq!(null, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "src: null pointer with length 3");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let negative = unsafe { acacia_video_set_source(surface, b"x".as_ptr(), -1) };
+    assert_eq!(negative, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "src: negative length -1");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let not_utf8 = unsafe { acacia_video_set_source(surface, [0xffu8].as_ptr(), 1) };
+    assert_eq!(not_utf8, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "src: invalid UTF-8 at byte 0");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let empty = unsafe { acacia_video_set_source(surface, std::ptr::null(), 0) };
+    assert_eq!(empty, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "video source is empty");
+
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let negative = unsafe { acacia_video_set_poster(surface, b"x".as_ptr(), -1) };
+    assert_eq!(negative, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "path: negative length -1");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let not_utf8 = unsafe { acacia_video_set_error_poster(surface, [0xffu8].as_ptr(), 1) };
+    assert_eq!(not_utf8, StatusCode::InvalidArgument);
+    assert_eq!(last_error(), "path: invalid UTF-8 at byte 0");
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let null = unsafe { acacia_video_set_poster(surface, std::ptr::null(), 4) };
+    assert_eq!(
+        null,
+        StatusCode::Ok,
+        "a null path names no still whatever its length"
+    );
+
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let expected = unsafe { acacia_video_snapshot_message(std::ptr::null_mut(), 0) };
+    let mut buf = [0xABu8; 4];
+    // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.
+    let required = unsafe { acacia_video_snapshot_message(buf.as_mut_ptr(), -1) };
+    clear_world_ptr();
+    assert_eq!(
+        required, expected,
+        "a negative length still answers the size"
+    );
+    assert_eq!(last_error(), "buf: negative length -1");
+    assert_eq!(buf, [0xAB; 4]);
+    assert_eq!(
+        world.get_resource::<VideoState>().unwrap().poster(&id),
+        None
+    );
+}

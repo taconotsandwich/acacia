@@ -1,9 +1,11 @@
 use std::cell::RefCell;
+use std::mem::MaybeUninit;
 
+use acacia_scripting_core::abi::{copy_exact, out_slice, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::{
-    FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent, FfiVideoEventType,
+    FfiEntity, FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEvent, FfiVideoEventType, report,
 };
 use acacia_video::{PlaybackError, VideoEventKind, VideoState, VideoSurfaceId};
 
@@ -42,6 +44,15 @@ fn park_messages(messages: Vec<String>) {
     DRAINED_MESSAGES.with(|parked| *parked.borrow_mut() = messages);
 }
 
+/// Copy `message` and a null terminator into `buf` when both fit, writing
+/// nothing otherwise, and return the size they take.
+pub(super) fn copy_terminated(buf: &mut [MaybeUninit<u8>], message: &str) -> i32 {
+    let mut terminated = Vec::with_capacity(message.len() + 1);
+    terminated.extend_from_slice(message.as_bytes());
+    terminated.push(0);
+    copy_exact(buf, &terminated).required as i32
+}
+
 fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
     match kind {
         VideoEventKind::Error(error) => Some(error),
@@ -57,8 +68,8 @@ fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
 ///
 /// # Safety
 ///
-/// `out_events` must point to `out_capacity` writable events when capacity is
-/// greater than zero. The function drains the events it copies.
+/// `out_events` points to `out_capacity` writable events, or is null with a
+/// zero capacity. The function drains the events it copies.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_events_read(
     abi_version: u32,
@@ -69,20 +80,24 @@ pub unsafe extern "C" fn acacia_video_events_read(
         park_messages(Vec::new());
         return -1;
     }
-    if out_capacity < 0 || (out_events.is_null() && out_capacity > 0) {
-        set_last_error("invalid video event output buffer");
-        park_messages(Vec::new());
-        return -1;
-    }
-    if out_capacity == 0 {
+    // SAFETY: C# passes `out_events` as `out_capacity` writable events.
+    let out_events = match unsafe { out_slice(out_events, out_capacity) } {
+        Ok(out_events) => out_events,
+        Err(err) => {
+            report("out_events", err);
+            park_messages(Vec::new());
+            return -1;
+        }
+    };
+    if out_events.is_empty() {
         park_messages(Vec::new());
         return 0;
     }
 
     let drained = write_resource_optional::<VideoState, _>(|state| {
-        let count = (out_capacity as usize).min(state.events.len());
+        let count = out_events.len().min(state.events.len());
         let mut messages = Vec::with_capacity(count);
-        for (index, event) in state.events.drain_front(count).enumerate() {
+        for (slot, event) in out_events.iter_mut().zip(state.events.drain_front(count)) {
             // A non-error event reports the zero category, which the contract
             // leaves unused for exactly this, and parks an empty message so the
             // indices line up with the events the caller was handed.
@@ -105,9 +120,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
                 generation: event.generation,
                 abi_version: VIDEO_ABI_V1,
             };
-            unsafe {
-                out_events.add(index).write(ffi);
-            }
+            slot.write(ffi);
         }
         (count as i32, messages)
     });
@@ -136,10 +149,12 @@ pub unsafe extern "C" fn acacia_video_events_read(
 ///
 /// # Safety
 ///
-/// `buf` must point to a writable buffer of at least `buf_len` bytes, or be
-/// null, in which case only the required size is returned.
+/// `buf` is null, in which case only the required size is returned, or points
+/// to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, buf_len: i32) -> i32 {
+    // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
+    let buf = unsafe { query_out_slice(buf, buf_len) };
     DRAINED_MESSAGES.with(|parked| {
         let parked = parked.borrow();
         let Some(message) = usize::try_from(index).ok().and_then(|i| parked.get(i)) else {
@@ -147,16 +162,13 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
             return -1;
         };
 
-        let required = message.len() as i32 + 1;
-        if buf.is_null() || buf_len < required {
-            return required;
+        match buf {
+            Ok(buf) => copy_terminated(buf, message),
+            Err(err) => {
+                report("buf", err);
+                message.len() as i32 + 1
+            }
         }
-
-        unsafe {
-            std::ptr::copy_nonoverlapping(message.as_ptr(), buf, message.len());
-            *buf.add(message.len()) = 0;
-        }
-        required
     })
 }
 
@@ -173,27 +185,25 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
 ///
 /// # Safety
 ///
-/// `id` must point to `id_len` readable bytes, or be null.
+/// `id` points to `id_len` readable bytes, or is null with a zero length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_surface_token(
     entity: u64,
     id: *const u8,
     id_len: i32,
 ) -> u64 {
-    let Ok(len) = usize::try_from(id_len) else {
-        set_last_error("video surface id length is negative");
-        return 0;
+    // SAFETY: C# passes `id` as `id_len` readable bytes.
+    let id = match unsafe { utf8(id, id_len) } {
+        Ok(id) => id,
+        Err(err) => {
+            report("id", err);
+            return 0;
+        }
     };
-    if id.is_null() || len == 0 {
+    if id.is_empty() {
         set_last_error("video surface id is empty");
         return 0;
     }
-
-    let bytes = unsafe { std::slice::from_raw_parts(id, len) };
-    let Ok(id) = std::str::from_utf8(bytes) else {
-        set_last_error("video surface id is not UTF-8");
-        return 0;
-    };
     VideoSurfaceId::authored(FfiEntity(entity).into(), id)
         .token()
         .get()
