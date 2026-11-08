@@ -2,7 +2,7 @@ use acacia_behavior::{
     ActiveDelayTimer, BehaviorGraph, BehaviorInstance, BehaviorOwner, BehaviorRuntimeSet,
     BehaviorSnapshot, BehaviorVm, BtNodeKind, BtNodeStatus, LayerStatus, LeafKind, VmYield,
 };
-use acacia_ecs::World;
+use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::{
@@ -17,7 +17,7 @@ use super::wire::encode_yield;
 use super::{
     acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_force_state,
     acacia_behavior_get_state, acacia_behavior_resume_condition, acacia_behavior_snapshot_copy,
-    acacia_behavior_snapshot_len, acacia_behavior_tick,
+    acacia_behavior_snapshot_len, acacia_behavior_swap, acacia_behavior_tick,
 };
 
 #[test]
@@ -126,46 +126,10 @@ fn owner_cleanup_removes_exact_instances_and_empty_component() {
 #[test]
 fn native_abi_lifecycle_executes_against_live_ecs_owner() {
     let mut world = World::new();
-    world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
-    let entity = world.spawn();
-    let ffi_entity = FfiEntity::from(entity);
-    let script_type_id = ScriptTypeId(41);
-    let slot = ScriptSlot::new(GCHandle(73), ffi_entity.0, CallbackMask::ALL);
-    let mut store = ManagedScriptStore::new();
-    store
-        .insert(
-            entity,
-            script_type_id,
-            ManagedScriptEntry::new(slot, Vec::new()),
-            0,
-        )
-        .expect("insert live script attachment");
-    let attachment_identity = store
-        .get(entity, script_type_id)
-        .expect("inserted script attachment")
-        .attachment_identity();
-    world.insert_resource(store);
+    let (entity, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
 
     let world_context = enter_world_ptr(&mut world as *mut World).expect("bind behavior world");
-    let graph = condition_graph();
-    let mut handle = MaybeUninit::uninit();
-    assert_eq!(
-        // SAFETY: `graph` is readable for its whole length.
-        unsafe {
-            acacia_behavior_create(
-                ffi_entity,
-                script_type_id.0,
-                attachment_identity,
-                graph.as_ptr(),
-                graph.len() as i32,
-                Some(&mut handle),
-            )
-        },
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let handle = unsafe { handle.assume_init() };
-    assert_ne!(handle, 0);
+    let handle = create_condition_behavior(ffi_entity, script_type_id, attachment_identity);
 
     let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
     assert_eq!(
@@ -360,6 +324,140 @@ fn bad_buffers_name_the_argument() {
     };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "region_ptr: null pointer with length 2");
+}
+
+#[test]
+fn null_empty_values_reach_the_vm_like_live_empty_values() {
+    let mut world = World::new();
+    let (_, entity, script_type_id, attachment_identity) = attach_script(&mut world);
+    let _world_context = enter_world_ptr(&mut world as *mut World).expect("bind behavior world");
+    let handle = create_condition_behavior(entity, script_type_id, attachment_identity);
+    let script_type_id = script_type_id.0;
+    let pointers = [std::ptr::null(), b"Root".as_ptr()];
+
+    let Err(vm_error) = condition_vm().begin_force_state("", "") else {
+        panic!("the VM forces no state into an unnamed region");
+    };
+    let expected = (
+        StatusCode::InvalidArgument,
+        format!("behavior operation failed: {vm_error}"),
+    );
+    for region_ptr in pointers {
+        for state_ptr in pointers {
+            let mut yielded = MaybeUninit::uninit();
+            // SAFETY: both lengths are zero, so neither pointer is read.
+            let status = unsafe {
+                acacia_behavior_force_state(
+                    entity,
+                    script_type_id,
+                    attachment_identity,
+                    handle,
+                    region_ptr,
+                    0,
+                    state_ptr,
+                    0,
+                    Some(&mut yielded),
+                )
+            };
+            assert_eq!((status, peek_last_error()), expected);
+        }
+    }
+
+    let Err(graph_error) = BehaviorGraph::from_runtime_bytes(&[]) else {
+        panic!("the empty graph does not parse");
+    };
+    let expected = (
+        StatusCode::InvalidArgument,
+        format!("invalid behavior graph: {graph_error}"),
+    );
+    for graph_ptr in pointers {
+        let mut yielded = MaybeUninit::uninit();
+        // SAFETY: the length is zero, so `graph_ptr` is not read.
+        let status = unsafe {
+            acacia_behavior_swap(
+                entity,
+                script_type_id,
+                attachment_identity,
+                handle,
+                graph_ptr,
+                0,
+                1,
+                Some(&mut yielded),
+            )
+        };
+        assert_eq!((status, peek_last_error()), expected);
+    }
+
+    let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
+    assert_eq!(
+        acacia_behavior_tick(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            0.0,
+            Some(&mut yielded),
+        ),
+        StatusCode::Ok,
+        "the refused calls leave the VM idle"
+    );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let yielded = unsafe { yielded.assume_init() };
+    assert_eq!(yielded.kind, 0);
+    assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
+}
+
+/// Attaches a live script to a new entity of `world`, returning the entity,
+/// its FFI handle, the script type and the attachment identity.
+fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
+    world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+    let entity = world.spawn();
+    let ffi_entity = FfiEntity::from(entity);
+    let script_type_id = ScriptTypeId(41);
+    let slot = ScriptSlot::new(GCHandle(73), ffi_entity.0, CallbackMask::ALL);
+    let mut store = ManagedScriptStore::new();
+    store
+        .insert(
+            entity,
+            script_type_id,
+            ManagedScriptEntry::new(slot, Vec::new()),
+            0,
+        )
+        .expect("insert live script attachment");
+    let attachment_identity = store
+        .get(entity, script_type_id)
+        .expect("inserted script attachment")
+        .attachment_identity();
+    world.insert_resource(store);
+    (entity, ffi_entity, script_type_id, attachment_identity)
+}
+
+/// Creates a behavior from [`condition_graph`] on the bound world's script.
+fn create_condition_behavior(
+    entity: FfiEntity,
+    script_type_id: ScriptTypeId,
+    attachment_identity: u64,
+) -> u64 {
+    let graph = condition_graph();
+    let mut handle = MaybeUninit::uninit();
+    assert_eq!(
+        // SAFETY: `graph` is readable for its whole length.
+        unsafe {
+            acacia_behavior_create(
+                entity,
+                script_type_id.0,
+                attachment_identity,
+                graph.as_ptr(),
+                graph.len() as i32,
+                Some(&mut handle),
+            )
+        },
+        StatusCode::Ok
+    );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let handle = unsafe { handle.assume_init() };
+    assert_ne!(handle, 0);
+    handle
 }
 
 fn condition_vm() -> BehaviorVm {
