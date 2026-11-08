@@ -122,6 +122,11 @@ impl ManagedControlPacket {
             .checked_add(self.packet.len() as u64)
             .expect("managed dispatch byte count overflow");
         let fatal_scope = crate::script_fatal::DispatchFatalScope::enter();
+        // SAFETY: `ManagedScriptDispatchPacketFn` expects a pointer to one bounded request packet
+        // and its full writable capacity. `self.packet` was resized to `capacity` above (asserted
+        // at most `MAX_PACKET_BYTES`, 16 MiB, so the `u32` cast is exact) and holds the lifecycle
+        // request just encoded and decoded; `as_mut_ptr` and `len` cover that whole initialized
+        // buffer, which `&mut self` keeps exclusive until the callback returns.
         let returned = unsafe { callback(self.packet.as_mut_ptr(), self.packet.len() as u32) };
         let fatal = fatal_scope.take();
         let response = PacketView::decode_response(&self.packet).map_err(|error| {

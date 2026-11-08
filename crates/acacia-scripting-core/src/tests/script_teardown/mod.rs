@@ -21,6 +21,10 @@ thread_local! {
 }
 
 unsafe extern "C" fn capture_teardown(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `teardown_world` installs `capture_teardown` as the world's `ScriptDispatcher`, and
+    // teardown reaches it only through `dispatch_controls`, whose `managed_dispatch::invoke` lends
+    // `state.packet` (sized by `ensure_capacity` to at most `MAX_PACKET_BYTES`, control request
+    // encoded) with its full length, exclusively for this call.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = {
         let view = PacketView::decode_request(packet).expect("teardown request");

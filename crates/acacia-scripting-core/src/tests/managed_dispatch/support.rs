@@ -32,6 +32,11 @@ thread_local! {
 pub(super) static CONCURRENT_EPOCHS: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
 
 pub(super) unsafe extern "C" fn mock_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `mock_dispatch` is reached two ways: as the `ScriptDispatcher` that `world()`
+    // installs, called by `managed_dispatch::invoke` with `state.packet` (sized by
+    // `ensure_capacity` to at most `MAX_PACKET_BYTES`, request encoded) and its full length, or
+    // forwarded by `nested_dispatch` with that same pointer and length. Either way the buffer is
+    // initialized, writable, and borrowed only here.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = {
         let view = PacketView::decode_request(packet).expect("valid reverse request");
@@ -225,6 +230,10 @@ pub(super) fn write_ok_response(packet: &mut [u8], request: PacketHeader) -> u32
 }
 
 pub(super) unsafe extern "C" fn concurrent_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `concurrent_dispatch` is the `ScriptDispatcher` each worker world installs, so only
+    // `managed_dispatch::invoke` calls it, with that world's own `state.packet` (sized by
+    // `ensure_capacity`, request encoded) and its full length; workers never share a packet, so
+    // this borrow is exclusive.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let request = PacketView::decode_request(packet)
         .expect("valid concurrent reverse request")

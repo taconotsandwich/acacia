@@ -30,6 +30,10 @@ fn nested_lifecycle(control: ScriptDispatchControl) -> DispatchControlBatch {
 }
 
 unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: `nested_world` installs `nested_dispatch` as the world's `ScriptDispatcher`, so only
+    // `managed_dispatch::invoke` calls it, lending `state.packet` (sized by `ensure_capacity` to at
+    // most `MAX_PACKET_BYTES`, request encoded) with its full length. That state is out of the
+    // world during the crossing, so the nested dispatches below cannot reach this buffer.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
     let view = PacketView::decode_request(packet).expect("valid nested reverse request");
     let header = view.header();
@@ -95,6 +99,9 @@ unsafe extern "C" fn nested_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u3
         );
         NESTED_STATUSES.with(|statuses| statuses.borrow_mut().push(accepted));
     }
+    // SAFETY: `mock_dispatch` has this callback's packet contract and gets the very `packet_ptr`
+    // and `packet_len` this call was lent; `packet` and `view` from above are not used again, so
+    // the buffer has a single live borrow when the mock rebuilds its slice.
     unsafe { mock_dispatch(packet_ptr, packet_len) }
 }
 

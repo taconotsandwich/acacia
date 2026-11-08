@@ -123,6 +123,11 @@ impl ManagedPhasePacket {
             .checked_add(self.packet.len() as u64)
             .expect("managed dispatch byte count overflow");
         let fatal_scope = crate::script_fatal::DispatchFatalScope::enter();
+        // SAFETY: The callback contract is one bounded request packet plus its full writable
+        // capacity. `self.packet` was resized to `capacity`, which is asserted at most
+        // `MAX_PACKET_BYTES` (16 MiB) so `len() as u32` is exact, and it holds the declared phase
+        // request decoded just above; nothing else can touch it while `&mut self` is borrowed for
+        // the call.
         let returned = unsafe { callback(self.packet.as_mut_ptr(), self.packet.len() as u32) };
         let fatal = fatal_scope.take();
         let response = PacketView::decode_response(&self.packet).map_err(|error| {

@@ -20,6 +20,11 @@ pub(super) fn invoke(
         .checked_add(state.packet.len() as u64)
         .expect("managed dispatch byte count overflow");
     let fatal_scope = crate::script_fatal::DispatchFatalScope::enter();
+    // SAFETY: Both callers (`dispatch_phase_unflushed` and the control dispatch) size
+    // `state.packet` with `ensure_capacity`, which asserts at most `MAX_PACKET_BYTES` (16 MiB, so
+    // the `u32` cast is exact), then encode the request into it, as `ManagedScriptDispatchPacketFn`
+    // requires of its packet and full writable capacity. `state` was removed from the world for the
+    // crossing, so this `&mut` is the only path to the buffer while the callback runs.
     let returned = unsafe { callback(state.packet.as_mut_ptr(), state.packet.len() as u32) };
     let fatal = fatal_scope.take();
     let response = PacketView::decode_response(&state.packet).unwrap_or_else(|error| {
