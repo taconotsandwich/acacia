@@ -3,9 +3,10 @@ use std::ffi::CStr;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{PersistenceError, PersistenceManager};
 
 fn ensure_manager(world: &mut World) -> Result<&mut PersistenceManager, StatusCode> {
@@ -118,25 +119,28 @@ unsafe fn read_metadata(
     Ok(metadata)
 }
 
+/// # Safety
+///
+/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 unsafe fn write_output(
     bytes: &[u8],
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
+    out_written: Out<'_, u32>,
 ) -> StatusCode {
-    if out_written.is_null() {
-        set_last_error("null out_written pointer");
-        return StatusCode::InvalidArgument;
-    }
-    unsafe {
-        *out_written = bytes.len() as u32;
-    }
+    let out_written = match required(out_written) {
+        Ok(out) => out,
+        Err(err) => return report("out_written", err),
+    };
+    out_written.write(bytes.len() as u32);
     if bytes.is_empty() {
         return StatusCode::Ok;
     }
     if out_buf.is_null() || buf_len < bytes.len() as u32 {
         return StatusCode::Ok;
     }
+    // SAFETY: `out_buf` is non-null and holds `buf_len >= bytes.len()`
+    // writable bytes by this function's contract.
     unsafe {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
     }

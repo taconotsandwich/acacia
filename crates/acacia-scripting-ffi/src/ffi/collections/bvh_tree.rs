@@ -1,8 +1,9 @@
 use std::ffi::c_void;
 
 use acacia_collections::{BvhHandle, BvhTree};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit};
+use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit, report};
 use glam::Vec3;
 
 use super::{aabb_from_ffi, validate_aabb, vec3_is_finite, vec3_is_nonzero};
@@ -101,26 +102,31 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_len(tree: *const c_void) ->
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `BvhTree<u64>`; `out_handle` must point to a
-/// writable `FfiBvhHandle`.
+/// `tree` must point to a live `BvhTree<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
     tree: *mut c_void,
     aabb: FfiAabb3D,
     value: u64,
-    out_handle: *mut FfiBvhHandle,
+    out_handle: Out<'_, FfiBvhHandle>,
 ) -> bool {
-    if tree.is_null() || out_handle.is_null() {
+    if tree.is_null() {
         return false;
     }
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_handle", err);
+            return false;
+        }
+    };
     if !validate_aabb(aabb) {
         return false;
     }
     // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
     let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
     let handle = tree.insert(aabb_from_ffi(aabb), value);
-    // SAFETY: caller guarantees `out_handle` is writable.
-    unsafe { *out_handle = bvh_handle_to_ffi(handle) };
+    out_handle.write(bvh_handle_to_ffi(handle));
     true
 }
 
@@ -130,23 +136,28 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `BvhTree<u64>`; `out_value` must point to a
-/// writable `u64`.
+/// `tree` must point to a live `BvhTree<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_remove(
     tree: *mut c_void,
     handle: FfiBvhHandle,
-    out_value: *mut u64,
+    out_value: Out<'_, u64>,
 ) -> bool {
-    if tree.is_null() || out_value.is_null() {
+    if tree.is_null() {
         return false;
     }
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_value", err);
+            return false;
+        }
+    };
     // SAFETY: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
     let tree = unsafe { &mut *tree.cast::<BvhTree<u64>>() };
     match tree.remove(bvh_handle_from_ffi(handle)) {
         Some(value) => {
-            // SAFETY: caller guarantees `out_value` is writable.
-            unsafe { *out_value = value };
+            out_value.write(value);
             true
         }
         None => false,

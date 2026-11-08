@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo, decode_fields, encode_fields};
 
 use super::{async_manager, map_error, map_error_ref, read_data, read_metadata};
@@ -199,22 +200,28 @@ pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
 
 /// # Safety
 ///
-/// `out_written`, `out_schema_version`, and `out_bool` must each point to a
-/// writable value of their type. When non-null, `out_buf` must point to at
-/// least `buf_len` writable bytes.
+/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_async_take(
     handle: u64,
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
-    out_schema_version: *mut u32,
-    out_bool: *mut u8,
+    out_written: Out<'_, u32>,
+    out_schema_version: Out<'_, u32>,
+    out_bool: Out<'_, u8>,
 ) -> StatusCode {
-    if out_written.is_null() || out_schema_version.is_null() || out_bool.is_null() {
-        set_last_error("null save async output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_written = match required(out_written) {
+        Ok(out) => out,
+        Err(err) => return report("out_written", err),
+    };
+    let out_schema_version = match required(out_schema_version) {
+        Ok(out) => out,
+        Err(err) => return report("out_schema_version", err),
+    };
+    let out_bool = match required(out_bool) {
+        Ok(out) => out,
+        Err(err) => return report("out_bool", err),
+    };
 
     let mut ops = save_async_ops()
         .lock()
@@ -272,16 +279,16 @@ pub unsafe extern "C" fn acacia_save_async_take(
         }
     };
 
-    unsafe {
-        *out_written = bytes.len() as u32;
-        *out_schema_version = schema_version;
-        *out_bool = bool_value;
-    }
+    out_written.write(bytes.len() as u32);
+    out_schema_version.write(schema_version);
+    out_bool.write(bool_value);
 
     if !bytes.is_empty() {
         if out_buf.is_null() || buf_len < bytes.len() as u32 {
             return StatusCode::Ok;
         }
+        // SAFETY: `out_buf` is non-null and the export's contract makes it
+        // `buf_len >= bytes.len()` writable bytes.
         unsafe {
             std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
         }

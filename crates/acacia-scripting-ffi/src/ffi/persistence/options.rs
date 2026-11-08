@@ -1,4 +1,5 @@
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_storage::{decode_fields, encode_fields};
@@ -7,14 +8,13 @@ use super::{ensure_manager, map_error, read_data, write_output};
 
 /// # Safety
 ///
-/// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
-/// point to at least `buf_len` writable bytes.
+/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_load(
     type_id: u32,
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
+    out_written: Out<'_, u32>,
 ) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
@@ -33,6 +33,7 @@ pub unsafe extern "C" fn acacia_options_load(
             Ok(encoded) => encoded,
             Err(error) => return map_error(error),
         };
+        // SAFETY: the export's contract covers `out_buf` for `buf_len` bytes.
         unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
     })
     .unwrap_or_else(|| {
@@ -76,11 +77,8 @@ pub unsafe extern "C" fn acacia_options_save(
     })
 }
 
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
+pub extern "C" fn acacia_options_reset(type_id: u32) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,

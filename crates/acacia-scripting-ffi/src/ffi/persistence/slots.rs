@@ -1,6 +1,7 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{decode_fields, encode_fields};
 
 use super::{ensure_manager, map_error, read_data, read_metadata, write_output};
@@ -50,20 +51,19 @@ pub unsafe extern "C" fn acacia_save_write(
 
 /// # Safety
 ///
-/// `out_written` and `out_schema_version` must each point to a writable `u32`.
 /// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_read(
     slot_index: u32,
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
-    out_schema_version: *mut u32,
+    out_written: Out<'_, u32>,
+    out_schema_version: Out<'_, u32>,
 ) -> StatusCode {
-    if out_schema_version.is_null() {
-        set_last_error("null out_schema_version pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_schema_version = match required(out_schema_version) {
+        Ok(out) => out,
+        Err(err) => return report("out_schema_version", err),
+    };
 
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
@@ -83,10 +83,9 @@ pub unsafe extern "C" fn acacia_save_read(
             Ok(encoded) => encoded,
             Err(error) => return map_error(error),
         };
-        unsafe {
-            *out_schema_version = document.schema_version;
-            write_output(&encoded, out_buf, buf_len, out_written)
-        }
+        out_schema_version.write(document.schema_version);
+        // SAFETY: the export's contract covers `out_buf` for `buf_len` bytes.
+        unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -96,13 +95,12 @@ pub unsafe extern "C" fn acacia_save_read(
 
 /// # Safety
 ///
-/// `out_written` must point to a writable `u32`. When non-null, `out_buf` must
-/// point to at least `buf_len` writable bytes.
+/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_list_slots(
     out_buf: *mut u8,
     buf_len: u32,
-    out_written: *mut u32,
+    out_written: Out<'_, u32>,
 ) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
@@ -120,6 +118,7 @@ pub unsafe extern "C" fn acacia_save_list_slots(
                 return StatusCode::InternalError;
             }
         };
+        // SAFETY: the export's contract covers `out_buf` for `buf_len` bytes.
         unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
     })
     .unwrap_or_else(|| {
@@ -128,11 +127,8 @@ pub unsafe extern "C" fn acacia_save_list_slots(
     })
 }
 
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
+pub extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,
@@ -149,15 +145,12 @@ pub unsafe extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     })
 }
 
-/// # Safety
-///
-/// `out_exists` must point to a writable `u8`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_save_exists(slot_index: u32, out_exists: *mut u8) -> StatusCode {
-    if out_exists.is_null() {
-        set_last_error("null out_exists pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_save_exists(slot_index: u32, out_exists: Out<'_, u8>) -> StatusCode {
+    let out_exists = match required(out_exists) {
+        Ok(out) => out,
+        Err(err) => return report("out_exists", err),
+    };
 
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
@@ -168,9 +161,7 @@ pub unsafe extern "C" fn acacia_save_exists(slot_index: u32, out_exists: *mut u8
             Ok(exists) => exists,
             Err(error) => return map_error(error),
         };
-        unsafe {
-            *out_exists = u8::from(exists);
-        }
+        out_exists.write(u8::from(exists));
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

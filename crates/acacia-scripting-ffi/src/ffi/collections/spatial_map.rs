@@ -1,8 +1,9 @@
 use std::ffi::c_void;
 
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle};
+use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle, report};
 use glam::Vec3;
 
 use super::{aabb_from_ffi, validate_aabb, validate_non_negative_radius, vec3_is_finite};
@@ -64,26 +65,31 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void
 ///
 /// # Safety
 ///
-/// `map` must point to a live `SpatialMap<u64>`; `out_handle` must point to a
-/// writable `FfiSpatialHandle`.
+/// `map` must point to a live `SpatialMap<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
     map: *mut c_void,
     aabb: FfiAabb3D,
     value: u64,
-    out_handle: *mut FfiSpatialHandle,
+    out_handle: Out<'_, FfiSpatialHandle>,
 ) -> bool {
-    if map.is_null() || out_handle.is_null() {
+    if map.is_null() {
         return false;
     }
+    let out_handle = match required(out_handle) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_handle", err);
+            return false;
+        }
+    };
     if !validate_aabb(aabb) {
         return false;
     }
     // SAFETY: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
     let map = unsafe { &mut *map.cast::<SpatialMap<u64>>() };
     let handle = map.insert(aabb_from_ffi(aabb), value);
-    // SAFETY: caller guarantees `out_handle` is writable.
-    unsafe { *out_handle = spatial_handle_to_ffi(handle) };
+    out_handle.write(spatial_handle_to_ffi(handle));
     true
 }
 
@@ -93,23 +99,28 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
 ///
 /// # Safety
 ///
-/// `map` must point to a live `SpatialMap<u64>`; `out_value` must point to a
-/// writable `u64`.
+/// `map` must point to a live `SpatialMap<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
     map: *mut c_void,
     handle: FfiSpatialHandle,
-    out_value: *mut u64,
+    out_value: Out<'_, u64>,
 ) -> bool {
-    if map.is_null() || out_value.is_null() {
+    if map.is_null() {
         return false;
     }
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_value", err);
+            return false;
+        }
+    };
     // SAFETY: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
     let map = unsafe { &mut *map.cast::<SpatialMap<u64>>() };
     match map.remove(spatial_handle_from_ffi(handle)) {
         Some(value) => {
-            // SAFETY: caller guarantees `out_value` is writable.
-            unsafe { *out_value = value };
+            out_value.write(value);
             true
         }
         None => false,

@@ -1,8 +1,9 @@
 use std::ffi::c_void;
 
 use acacia_collections::KdTree;
-use acacia_scripting_core::FfiNearestResult;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{FfiNearestResult, report};
 use glam::Vec3;
 
 use super::{validate_non_negative_radius, vec3_is_finite};
@@ -91,17 +92,23 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_len(tree: *const c_void) -> 
 ///
 /// # Safety
 ///
-/// `tree` must point to a live `KdTree<u64>`; `out_result` must point to a
-/// writable `FfiNearestResult`.
+/// `tree` must point to a live `KdTree<u64>`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     tree: *const c_void,
     query: Vec3,
-    out_result: *mut FfiNearestResult,
+    out_result: Out<'_, FfiNearestResult>,
 ) -> bool {
-    if tree.is_null() || out_result.is_null() {
+    if tree.is_null() {
         return false;
     }
+    let out_result = match required(out_result) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_result", err);
+            return false;
+        }
+    };
     if !vec3_is_finite(query) {
         set_last_error("kd-tree query must contain only finite values");
         return false;
@@ -110,14 +117,11 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     let tree = unsafe { &*tree.cast::<KdTree<u64>>() };
     match tree.nearest(query) {
         Some(r) => {
-            // SAFETY: caller guarantees `out_result` is writable.
-            unsafe {
-                *out_result = FfiNearestResult {
-                    value: *r.value,
-                    position: r.position,
-                    distance_sq: r.distance_sq,
-                };
-            }
+            out_result.write(FfiNearestResult {
+                value: *r.value,
+                position: r.position,
+                distance_sq: r.distance_sq,
+            });
             true
         }
         None => false,
