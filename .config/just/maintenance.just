@@ -121,6 +121,7 @@ warnings-runtime:
         -p acacia-engine-packages \
         -p acacia-environment \
         -p acacia-fbx \
+        -p acacia-ffi-abi \
         -p acacia-file-lock \
         -p acacia-gizmos \
         -p acacia-gltf \

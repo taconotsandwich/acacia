@@ -1332,6 +1332,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-ffi-abi"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-file-lock"
 version = "0.1.0"
 dependencies = [
