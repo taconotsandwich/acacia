@@ -250,15 +250,17 @@ fn call_managed_pong() {
     let assembly_path = build_test_assembly();
     let runtime = shared_runtime();
 
-    let fn_ptr = runtime
-        .get_function_pointer(
+    // SAFETY: `Pong` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature, takes only plain values, and the shared runtime stays loaded.
+    let pong: extern "C" fn() -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_path,
             "TestAssembly.TestClass, TestAssembly",
             "Pong",
         )
-        .expect("should find Pong");
+    }
+    .expect("should find Pong");
 
-    let pong: extern "C" fn() -> i32 = unsafe { std::mem::transmute(fn_ptr) };
     assert_eq!(pong(), 42);
 }
 
@@ -267,15 +269,17 @@ fn call_managed_add() {
     let assembly_path = build_test_assembly();
     let runtime = shared_runtime();
 
-    let fn_ptr = runtime
-        .get_function_pointer(
+    // SAFETY: `Add` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature, takes only plain values, and the shared runtime stays loaded.
+    let add: extern "C" fn(i32, i32) -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_path,
             "TestAssembly.TestClass, TestAssembly",
             "Add",
         )
-        .expect("should find Add");
+    }
+    .expect("should find Add");
 
-    let add: extern "C" fn(i32, i32) -> i32 = unsafe { std::mem::transmute(fn_ptr) };
     assert_eq!(add(3, 4), 7);
 }
 
@@ -283,11 +287,15 @@ fn call_managed_add() {
 fn assembly_not_found_error() {
     let runtime = shared_runtime();
 
-    let result = runtime.get_function_pointer(
-        Path::new("/nonexistent/assembly.dll"),
-        "Foo.Bar, Foo",
-        "Baz",
-    );
+    // SAFETY: the lookup is expected to fail, and nothing is called through
+    // the result.
+    let result: Result<unsafe extern "C" fn(), _> = unsafe {
+        runtime.get_function_pointer(
+            Path::new("/nonexistent/assembly.dll"),
+            "Foo.Bar, Foo",
+            "Baz",
+        )
+    };
     assert!(result.is_err());
 }
 
@@ -296,10 +304,14 @@ fn function_not_found_error() {
     let assembly_path = build_test_assembly();
     let runtime = shared_runtime();
 
-    let result = runtime.get_function_pointer(
-        &assembly_path,
-        "TestAssembly.TestClass, TestAssembly",
-        "NonExistentMethod",
-    );
+    // SAFETY: the lookup is expected to fail, and nothing is called through
+    // the result.
+    let result: Result<unsafe extern "C" fn(), _> = unsafe {
+        runtime.get_function_pointer(
+            &assembly_path,
+            "TestAssembly.TestClass, TestAssembly",
+            "NonExistentMethod",
+        )
+    };
     assert!(result.is_err());
 }

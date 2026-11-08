@@ -39,11 +39,15 @@ impl EditorGizmoDrawing {
         let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
         let host = shared_managed_editor_host(&config)?;
         super::live_host::bind(host.runtime(), &assembly)?;
-        let draw = super::bootstrap::resolve_callback::<DrawStartupGizmosFn>(
-            host.runtime(),
-            &assembly,
-            "DrawStartupGizmos",
-        )?;
+        // SAFETY: `EditorPluginBootstrap.DrawStartupGizmos` takes a request and
+        // a result buffer with their lengths and returns `int`.
+        let draw: DrawStartupGizmosFn = unsafe {
+            host.runtime().get_function_pointer(
+                &assembly,
+                super::bootstrap::BOOTSTRAP_TYPE,
+                "DrawStartupGizmos",
+            )
+        }?;
         self.entry = Some((host, assembly.clone(), draw));
         Ok((host, assembly, draw))
     }
@@ -56,6 +60,8 @@ impl EditorGizmoDrawing {
         let (host, assembly, draw) = self.entry()?;
         // The frame holds the session, so the drawers run without the host.
         let _detached = super::live_host::HostScope::detach();
+        // SAFETY: `request` is live for `length` bytes, and a null result with
+        // no capacity only asks for the result size.
         let size = unsafe { draw(request.as_ptr(), length, std::ptr::null_mut(), 0) };
         if !(1..=MAX_RESULT_BYTES).contains(&size) {
             return Err(ManagedEditorInvokeError::BootstrapFailed {
@@ -64,6 +70,7 @@ impl EditorGizmoDrawing {
             });
         }
         let mut bytes = vec![0; size as usize];
+        // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
         if unsafe { draw(std::ptr::null(), 0, bytes.as_mut_ptr(), size) } != size {
             return Err(ManagedEditorInvokeError::BootstrapFailed {
                 code: -1,

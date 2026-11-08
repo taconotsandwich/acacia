@@ -75,17 +75,18 @@ pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
     assembly: &Path,
 ) -> Result<(), acacia_script_cs::hosting::runtime::ScriptingError> {
-    let bind = super::bootstrap::resolve_callback::<unsafe extern "C" fn(usize)>(
-        runtime,
-        assembly,
-        "BindStartupHost",
-    )?;
+    let bootstrap = super::bootstrap::BOOTSTRAP_TYPE;
+    // SAFETY: `EditorPluginBootstrap.BindStartupHost` takes the address of
+    // the host dispatch callback as a native integer.
+    let bind: unsafe extern "C" fn(usize) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupHost") }?;
+    // SAFETY: `dispatch` has the C ABI signature the managed host calls.
     unsafe { bind(dispatch as *const () as usize) };
-    let bind_reports = super::bootstrap::resolve_callback::<unsafe extern "C" fn(usize)>(
-        runtime,
-        assembly,
-        "BindStartupReports",
-    )?;
+    // SAFETY: `EditorPluginBootstrap.BindStartupReports` takes the address of
+    // the report callback as a native integer.
+    let bind_reports: unsafe extern "C" fn(usize) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupReports") }?;
+    // SAFETY: `report` has the C ABI signature the managed reports call.
     unsafe { bind_reports(report as *const () as usize) };
     Ok(())
 }

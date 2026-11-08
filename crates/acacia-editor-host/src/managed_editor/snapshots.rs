@@ -97,11 +97,16 @@ fn read_snapshot<T: DeserializeOwned>(
     let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&config)?;
     super::live_host::bind(host.runtime(), &assembly)?;
-    let read = super::bootstrap::resolve_callback::<unsafe extern "C" fn(*mut u8, i32) -> i32>(
-        host.runtime(),
-        &assembly,
-        entry_point,
-    )?;
+    // SAFETY: every `entry_point` passed here is an `EditorPluginBootstrap`
+    // snapshot reader taking a byte buffer and its capacity.
+    let read: unsafe extern "C" fn(*mut u8, i32) -> i32 = unsafe {
+        host.runtime().get_function_pointer(
+            &assembly,
+            super::bootstrap::BOOTSTRAP_TYPE,
+            entry_point,
+        )
+    }?;
+    // SAFETY: with a null buffer and no capacity the reader writes nothing.
     let size = unsafe { read(std::ptr::null_mut(), 0) };
     if !(1..=16 * 1024 * 1024).contains(&size) {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
@@ -110,6 +115,7 @@ fn read_snapshot<T: DeserializeOwned>(
         });
     }
     let mut bytes = vec![0; size as usize];
+    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
     if unsafe { read(bytes.as_mut_ptr(), size) } != size {
         return Err(ManagedEditorInvokeError::BootstrapFailed {
             code: -1,

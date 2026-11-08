@@ -16,7 +16,6 @@ use acacia_terrain::{
     TileState,
 };
 use glam::{UVec2, Vec2};
-use std::ffi::c_void;
 
 const RESOLUTION: u32 = 4;
 const PROBE_X: f32 = 2.0;
@@ -202,24 +201,23 @@ struct ProbeExports {
 impl ProbeExports {
     fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path, probe: &str) -> Self {
         let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-        let pointer = |name: String| {
-            runtime
-                .get_function_pointer(assembly_dll, helper_type, &name)
-                .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
-        };
-        // SAFETY: each pointer is the `UnmanagedCallersOnly` export of the
-        // same name, whose signature the field's type matches.
+        let create = format!("Create{probe}");
+        let result = format!("Get{probe}Result");
+        let error = format!("Get{probe}Error");
+        // SAFETY: each field names the `UnmanagedCallersOnly` export of the
+        // same name, whose signature the field's type matches. `create` takes
+        // no arguments, and the shared runtime stays loaded.
         unsafe {
             Self {
-                create: std::mem::transmute::<*mut c_void, CreateProbeFn>(pointer(format!(
-                    "Create{probe}"
-                ))),
-                result: std::mem::transmute::<*mut c_void, ProbeResultFn>(pointer(format!(
-                    "Get{probe}Result"
-                ))),
-                error: std::mem::transmute::<*mut c_void, ProbeErrorFn>(pointer(format!(
-                    "Get{probe}Error"
-                ))),
+                create: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &create)
+                    .unwrap_or_else(|e| panic!("{create} must be resolvable: {e:?}")),
+                result: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &result)
+                    .unwrap_or_else(|e| panic!("{result} must be resolvable: {e:?}")),
+                error: runtime
+                    .get_function_pointer(assembly_dll, helper_type, &error)
+                    .unwrap_or_else(|e| panic!("{error} must be resolvable: {e:?}")),
             }
         }
     }

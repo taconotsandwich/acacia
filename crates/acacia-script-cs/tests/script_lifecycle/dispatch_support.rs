@@ -380,15 +380,17 @@ fn bind_script_attachments(
 /// object as a foreign type and no-ops every callback, which is exactly what
 /// these Rust-side bookkeeping tests need.
 fn create_start_counter_handle(assembly_dll: &Path) -> u64 {
-    let create_ptr = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `CreateStartCounter` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 = unsafe {
+        shared_host().runtime().get_function_pointer(
             assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "CreateStartCounter",
         )
-        .expect("CreateStartCounter must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    }
+    .expect("CreateStartCounter must be resolvable");
     let handle = create_fn();
     assert_ne!(
         handle, 0,

@@ -25,16 +25,17 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let data_load_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad")
-        .expect("ProxyDataLoad must be resolvable");
-    let data_load_fn: DataLoadFn = unsafe { std::mem::transmute(data_load_ptr) };
+    // SAFETY: `ProxyDataLoad` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature and the shared runtime stays loaded.
+    let data_load_fn: DataLoadFn =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyDataLoad") }
+            .expect("ProxyDataLoad must be resolvable");
 
-    let load_asset_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "LoadTestStatsAsset")
-        .expect("LoadTestStatsAsset must be resolvable");
+    // SAFETY: `LoadTestStatsAsset` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature and the shared runtime stays loaded.
     let load_asset_fn: unsafe extern "C" fn(*const u8) -> i32 =
-        unsafe { std::mem::transmute(load_asset_ptr) };
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "LoadTestStatsAsset") }
+            .expect("LoadTestStatsAsset must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let root = std::env::temp_dir().join(format!("acacia-data-e2e-{asset_id}"));
@@ -98,19 +99,23 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let load_asset_ptr = runtime
-        .get_function_pointer(
+    // SAFETY: `LoadSerializedNodeAssetAndSpawn` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature and the shared runtime stays loaded.
+    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_dll,
             helper_type,
             "LoadSerializedNodeAssetAndSpawn",
         )
-        .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
-    let load_asset_fn: unsafe extern "C" fn(u64, *const u8) -> i32 =
-        unsafe { std::mem::transmute(load_asset_ptr) };
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-        .expect("CreateSerializedNodeSpawner must be resolvable");
-    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    }
+    .expect("LoadSerializedNodeAssetAndSpawn must be resolvable");
+    // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
+    let create: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
+    }
+    .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let tree_id = uuid::Uuid::new_v4();
@@ -379,27 +384,34 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart must be resolvable");
+    // SAFETY: `ProxyOnStart` is an `[UnmanagedCallersOnly]` method with exactly
+    // this signature and the shared runtime stays loaded.
+    let on_start: unsafe extern "C" fn(u64, u64) =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart") }
+            .expect("ProxyOnStart must be resolvable");
 
-    let on_start: unsafe extern "C" fn(u64, u64) = unsafe { std::mem::transmute(on_start_ptr) };
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
-    let reset_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
-        .expect("ResetStartCount must be resolvable");
-    let reset_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_ptr) };
+    // SAFETY: `ResetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset_fn: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetStartCount") }
+            .expect("ResetStartCount must be resolvable");
 
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateStartCounter")
-        .expect("CreateStartCounter must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreateStartCounter` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateStartCounter") }
+            .expect("CreateStartCounter must be resolvable");
 
-    let get_count_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
-        .expect("GetStartCount must be resolvable");
-    let get_count_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(get_count_ptr) };
+    // SAFETY: `GetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_count_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetStartCount") }
+            .expect("GetStartCount must be resolvable");
 
     reset_fn();
     assert_eq!(get_count_fn(), 0, "start count must be 0 after reset");

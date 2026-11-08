@@ -15,16 +15,19 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let _serial = serial();
     let runtime = shared_host().runtime();
     initialize_test_serialization(runtime, &assembly_dll);
-    let pointer = runtime
-        .get_function_pointer(
+    // SAFETY: `ReparentKeepingWorldPose` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let reparent: extern "C" fn(u64, u64) -> i32 = unsafe {
+        runtime.get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "ReparentKeepingWorldPose",
         )
-        .expect("ReparentKeepingWorldPose must be resolvable");
+    }
+    .expect("ReparentKeepingWorldPose must be resolvable");
     // SAFETY: the pointer is the `UnmanagedCallersOnly` export of that name,
     // whose signature this type matches.
-    let reparent: extern "C" fn(u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
 
     let mut world = World::new();
     // Installs the dimension guard, so the edge check does not depend on which

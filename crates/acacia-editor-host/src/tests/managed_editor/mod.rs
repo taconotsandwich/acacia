@@ -123,20 +123,15 @@ fn declarations_and_bootstrap_are_split_from_managed_editor_root() {
         );
     }
 
-    for (prefix, name) in [
-        ("fn ", "load_startup_declarations("),
-        ("fn ", "resolve_callback<T>("),
-    ] {
-        let helper = format!("{prefix}{name}");
-        assert!(
-            !root_src.contains(&helper),
-            "managed editor root must not own FFI bootstrap helper `{helper}`"
-        );
-        assert!(
-            bootstrap_src.contains(&helper),
-            "bootstrap module must own helper `{helper}`"
-        );
-    }
+    let helper = "fn load_startup_declarations(";
+    assert!(
+        !root_src.contains(helper),
+        "managed editor root must not own FFI bootstrap helper `{helper}`"
+    );
+    assert!(
+        bootstrap_src.contains(helper),
+        "bootstrap module must own helper `{helper}`"
+    );
 }
 
 const PRODUCER_FIXTURE_JSON: &str = r#"{

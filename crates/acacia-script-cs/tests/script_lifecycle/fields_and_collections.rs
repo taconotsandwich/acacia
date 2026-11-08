@@ -11,34 +11,34 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateAwakeFieldReader` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateAwakeFieldReader")
-                .expect("CreateAwakeFieldReader must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateAwakeFieldReader")
+    }
+    .expect("CreateAwakeFieldReader must be resolvable");
+    // SAFETY: `ResetAwakeFieldReader` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetAwakeFieldReader")
-                .expect("ResetAwakeFieldReader must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetAwakeFieldReader")
+    }
+    .expect("ResetAwakeFieldReader must be resolvable");
+    // SAFETY: `GetAwakeObservedSpeed` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed_speed: extern "C" fn() -> f32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "GetAwakeObservedSpeed")
-                .expect("GetAwakeObservedSpeed must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "GetAwakeObservedSpeed")
+    }
+    .expect("GetAwakeObservedSpeed must be resolvable");
+    // SAFETY: `AwakeObservedDefaultLabel` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed_default_label: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "AwakeObservedDefaultLabel")
-                .expect("AwakeObservedDefaultLabel must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "AwakeObservedDefaultLabel")
+    }
+    .expect("AwakeObservedDefaultLabel must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
@@ -140,27 +140,25 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateRmwFieldScript")
-                .expect("CreateRmwFieldScript must be resolvable"),
-        )
-    };
-    let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetRmwFieldScript")
-                .expect("ResetRmwFieldScript must be resolvable"),
-        )
-    };
+    // SAFETY: `CreateRmwFieldScript` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateRmwFieldScript") }
+            .expect("CreateRmwFieldScript must be resolvable");
+    // SAFETY: `ResetRmwFieldScript` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetRmwFieldScript") }
+            .expect("ResetRmwFieldScript must be resolvable");
+    // SAFETY: `RmwFieldScriptObserved` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let observed: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "RmwFieldScriptObserved")
-                .expect("RmwFieldScriptObserved must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "RmwFieldScriptObserved")
+    }
+    .expect("RmwFieldScriptObserved must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));
@@ -255,8 +253,8 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
 #[test]
 fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     use acacia_scripting_core::field_map::{
-        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
         DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
     };
     fn encode_vectors<const N: usize>(values: &[[f32; N]]) -> Vec<u8> {
         let mut bytes = (values.len() as i32).to_le_bytes().to_vec();
@@ -273,27 +271,27 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateMathCollectionScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateMathCollectionScript")
-                .expect("CreateMathCollectionScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateMathCollectionScript")
+    }
+    .expect("CreateMathCollectionScript must be resolvable");
+    // SAFETY: `ResetMathCollectionScript` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetMathCollectionScript")
-                .expect("ResetMathCollectionScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetMathCollectionScript")
+    }
+    .expect("ResetMathCollectionScript must be resolvable");
+    // SAFETY: `MathCollectionScriptObserved` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let observed: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "MathCollectionScriptObserved")
-                .expect("MathCollectionScriptObserved must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "MathCollectionScriptObserved")
+    }
+    .expect("MathCollectionScriptObserved must be resolvable");
 
     let mut world = World::new();
     insert_dispatcher(&mut world, proxy_dispatcher(runtime, &assembly_dll));

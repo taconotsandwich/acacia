@@ -5,49 +5,49 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateEnabledLifecycleScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateEnabledLifecycleScript")
-                .expect("CreateEnabledLifecycleScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateEnabledLifecycleScript")
+    }
+    .expect("CreateEnabledLifecycleScript must be resolvable");
+    // SAFETY: `ResetEnabledLifecycleScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetEnabledLifecycleScript")
-                .expect("ResetEnabledLifecycleScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetEnabledLifecycleScript")
+    }
+    .expect("ResetEnabledLifecycleScript must be resolvable");
+    // SAFETY: `EnabledLifecycleScriptCounts` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let counts: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "EnabledLifecycleScriptCounts")
-                .expect("EnabledLifecycleScriptCounts must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "EnabledLifecycleScriptCounts")
+    }
+    .expect("EnabledLifecycleScriptCounts must be resolvable");
+    // SAFETY: `SetEnabledLifecycleScriptEnabled` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let set_enabled: extern "C" fn(u64, i32) -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(
-                    &assembly_dll,
-                    helper_type,
-                    "SetEnabledLifecycleScriptEnabled",
-                )
-                .expect("SetEnabledLifecycleScriptEnabled must be resolvable"),
+        runtime.get_function_pointer(
+            &assembly_dll,
+            helper_type,
+            "SetEnabledLifecycleScriptEnabled",
         )
-    };
+    }
+    .expect("SetEnabledLifecycleScriptEnabled must be resolvable");
+    // SAFETY: `EnabledLifecycleScriptDisabledCancelled` is an
+    // `[UnmanagedCallersOnly]` method with exactly this signature, takes only
+    // plain values, and the shared runtime stays loaded.
     let disabled_cancelled: extern "C" fn(u64) -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(
-                    &assembly_dll,
-                    helper_type,
-                    "EnabledLifecycleScriptDisabledCancelled",
-                )
-                .expect("EnabledLifecycleScriptDisabledCancelled must be resolvable"),
+        runtime.get_function_pointer(
+            &assembly_dll,
+            helper_type,
+            "EnabledLifecycleScriptDisabledCancelled",
         )
-    };
+    }
+    .expect("EnabledLifecycleScriptDisabledCancelled must be resolvable");
 
     reset();
     let gc_handle = create();
@@ -141,41 +141,38 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateEmptyUpdateScript` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let create_empty: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateEmptyUpdateScript")
-                .expect("CreateEmptyUpdateScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateEmptyUpdateScript")
+    }
+    .expect("CreateEmptyUpdateScript must be resolvable");
+    // SAFETY: `ResetEmptyUpdateCount` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let reset_empty: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetEmptyUpdateCount")
-                .expect("ResetEmptyUpdateCount must be resolvable"),
-        )
-    };
-    let get_empty_count: extern "C" fn() -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "GetEmptyUpdateCount")
-                .expect("GetEmptyUpdateCount must be resolvable"),
-        )
-    };
-    let create_mover: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
-                .expect("CreatePlayerMover must be resolvable"),
-        )
-    };
-    let free: extern "C" fn(u64) = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "FreeTestHandle")
-                .expect("FreeTestHandle must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetEmptyUpdateCount")
+    }
+    .expect("ResetEmptyUpdateCount must be resolvable");
+    // SAFETY: `GetEmptyUpdateCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_empty_count: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetEmptyUpdateCount") }
+            .expect("GetEmptyUpdateCount must be resolvable");
+    // SAFETY: `CreatePlayerMover` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_mover: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover") }
+            .expect("CreatePlayerMover must be resolvable");
+    // SAFETY: `FreeTestHandle` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let free: extern "C" fn(u64) =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "FreeTestHandle") }
+            .expect("FreeTestHandle must be resolvable");
 
     struct ManagedHandles {
         values: Vec<u64>,
