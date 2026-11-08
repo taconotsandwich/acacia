@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
-use std::ffi::CStr;
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, copy_exact, required};
+use acacia_scripting_core::abi::{Out, c_str, copy_exact, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -71,38 +70,20 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
 /// # Safety
 ///
 /// Every non-null pointer in `keys` and `values` points to a NUL-terminated
-/// string that stays valid for the call.
+/// string that stays valid and unmutated for the call.
 unsafe fn read_metadata(
     keys: &[*const u8],
     values: &[*const u8],
 ) -> Result<BTreeMap<String, String>, StatusCode> {
     let mut metadata = BTreeMap::new();
     for (&key_ptr, &value_ptr) in keys.iter().zip(values) {
-        if key_ptr.is_null() || value_ptr.is_null() {
-            set_last_error("null metadata key or value");
-            return Err(StatusCode::InvalidArgument);
-        }
-
-        // SAFETY: `key_ptr` is non-null, so the contract makes it a
-        // NUL-terminated string that outlives this call.
-        let key = unsafe { CStr::from_ptr(key_ptr.cast()) }
-            .to_str()
-            .map_err(|_| {
-                set_last_error("metadata key is not valid UTF-8");
-                StatusCode::InvalidArgument
-            })?
-            .to_string();
-        // SAFETY: `value_ptr` is non-null, so the contract makes it a
-        // NUL-terminated string that outlives this call.
-        let value = unsafe { CStr::from_ptr(value_ptr.cast()) }
-            .to_str()
-            .map_err(|_| {
-                set_last_error("metadata value is not valid UTF-8");
-                StatusCode::InvalidArgument
-            })?
-            .to_string();
-
-        metadata.insert(key, value);
+        // SAFETY: C# passes each metadata key as null or a NUL-terminated
+        // string that outlives this call.
+        let key = unsafe { c_str(key_ptr.cast()) }.map_err(|err| report("key", err))?;
+        // SAFETY: C# passes each metadata value as null or a NUL-terminated
+        // string that outlives this call.
+        let value = unsafe { c_str(value_ptr.cast()) }.map_err(|err| report("value", err))?;
+        metadata.insert(key.to_owned(), value.to_owned());
     }
 
     Ok(metadata)

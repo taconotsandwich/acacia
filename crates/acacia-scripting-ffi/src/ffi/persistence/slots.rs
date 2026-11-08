@@ -41,8 +41,8 @@ pub unsafe extern "C" fn acacia_save_write(
         Ok(fields) => fields,
         Err(error) => return map_error(error),
     };
-    // SAFETY: C# passes every metadata key and value as a NUL-terminated
-    // string that outlives this call.
+    // SAFETY: C# passes every metadata key and value as null or as a
+    // NUL-terminated string that outlives this call.
     let metadata = match unsafe { read_metadata(keys, values) } {
         Ok(metadata) => metadata,
         Err(status) => return status,

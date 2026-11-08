@@ -150,6 +150,56 @@ fn save_buffers_name_a_bad_argument() {
 }
 
 #[test]
+fn save_metadata_names_a_bad_key_or_value() {
+    with_temp_manager(|_| {
+        let encoded = encode_fields(&PersistenceFields::new()).unwrap();
+        let key = c"level".as_ptr().cast::<u8>();
+        let bad_value = c"ab\xffc".as_ptr().cast::<u8>();
+        let cases = [
+            (std::ptr::null(), key, "key: null pointer"),
+            (key, bad_value, "value: invalid UTF-8 at byte 2"),
+        ];
+        for (key, value, error) in cases {
+            let (keys, values) = ([key], [value]);
+            // SAFETY: `encoded` is a live buffer of its length, `keys` and
+            // `values` hold one pointer each, and each non-null pointer is a
+            // NUL-terminated static string.
+            let status = unsafe {
+                acacia_save_write(
+                    0,
+                    encoded.as_ptr(),
+                    encoded.len() as u32,
+                    keys.as_ptr(),
+                    values.as_ptr(),
+                    1,
+                )
+            };
+            assert_eq!(status, StatusCode::InvalidArgument);
+            assert_eq!(peek_last_error(), error);
+
+            // SAFETY: as for `acacia_save_write` above.
+            let handle = unsafe {
+                acacia_save_write_async(
+                    0,
+                    encoded.as_ptr(),
+                    encoded.len() as u32,
+                    keys.as_ptr(),
+                    values.as_ptr(),
+                    1,
+                )
+            };
+            assert_eq!(handle, 0);
+            assert_eq!(peek_last_error(), error);
+        }
+
+        let mut exists = MaybeUninit::uninit();
+        assert_eq!(acacia_save_exists(0, Some(&mut exists)), StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        assert_eq!(unsafe { exists.assume_init() }, 0);
+    });
+}
+
+#[test]
 fn save_ffi_requires_explicit_persistence_manager() {
     let mut world = World::new();
     let _guard = enter_world_ptr(&mut world as *mut World).unwrap();
