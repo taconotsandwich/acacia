@@ -80,3 +80,6 @@ acacia-ui-style = { path = "../../../../acacia-ui-style" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["linux-x11", "linux-wayland"] }
+
+[lints]
+workspace = true

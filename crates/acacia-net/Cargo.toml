@@ -133,3 +133,6 @@ required-features = ["replication"]
 name = "authority_validation"
 harness = false
 required-features = ["authority"]
+
+[lints]
+workspace = true

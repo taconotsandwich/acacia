@@ -22,3 +22,6 @@ serde.workspace = true
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
+
+[lints]
+workspace = true

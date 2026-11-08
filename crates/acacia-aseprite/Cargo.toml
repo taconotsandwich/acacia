@@ -24,3 +24,6 @@ uuid = { workspace = true }
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 tempfile = { workspace = true }
+
+[lints]
+workspace = true

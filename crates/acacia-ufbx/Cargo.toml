@@ -10,3 +10,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-model-import = { path = "../acacia-model-import" }
 glam = { workspace = true }
 ufbx = { workspace = true }
+
+[lints]
+workspace = true

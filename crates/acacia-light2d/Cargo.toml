@@ -35,3 +35,6 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+
+[lints]
+workspace = true

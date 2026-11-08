@@ -25,3 +25,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 # The loader's refusal is asserted through a capture layer, not read off a
 # log by eye.
 tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

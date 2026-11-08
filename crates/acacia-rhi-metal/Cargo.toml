@@ -59,3 +59,6 @@ objc2-metal = { version = "=0.3.2", default-features = false, features = [
 ] }
 objc2-io-surface = { version = "=0.3.2", default-features = false, features = ["IOSurfaceRef", "libc", "objc2", "objc2-core-foundation"] }
 objc2-quartz-core = { version = "=0.3.2", default-features = false, features = ["CALayer", "CAMediaTiming", "CAMetalLayer", "CoreAnimation", "objc2-core-foundation", "objc2-metal", "std"] }
+
+[lints]
+workspace = true

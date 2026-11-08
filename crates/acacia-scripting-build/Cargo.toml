@@ -30,3 +30,6 @@ tempfile.workspace = true
 
 [features]
 dotnet-sdk-acceptance = []
+
+[lints]
+workspace = true

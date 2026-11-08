@@ -48,3 +48,6 @@ pollster.workspace = true
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 tempfile.workspace = true
+
+[lints]
+workspace = true

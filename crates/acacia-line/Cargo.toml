@@ -32,3 +32,6 @@ acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 bytemuck = { workspace = true }
 tracing = { workspace = true }
+
+[lints]
+workspace = true

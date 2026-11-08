@@ -10,3 +10,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false }
+
+[lints]
+workspace = true

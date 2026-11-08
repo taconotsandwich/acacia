@@ -33,3 +33,6 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 tempfile = { workspace = true }
+
+[lints]
+workspace = true

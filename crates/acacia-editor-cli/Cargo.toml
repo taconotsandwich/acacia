@@ -34,3 +34,6 @@ tempfile.workspace = true
 
 [features]
 import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
+
+[lints]
+workspace = true

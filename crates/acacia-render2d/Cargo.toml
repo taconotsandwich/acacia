@@ -77,3 +77,6 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 toml = { workspace = true, features = ["parse", "display"] }
 proptest.workspace = true
 half.workspace = true
+
+[lints]
+workspace = true

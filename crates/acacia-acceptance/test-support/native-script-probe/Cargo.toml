@@ -6,3 +6,6 @@ publish = false
 
 [dependencies]
 acacia-script-rs = { path = "../../../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
+
+[lints]
+workspace = true

@@ -672,3 +672,6 @@ acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 tempfile.workspace = true
+
+[lints]
+workspace = true

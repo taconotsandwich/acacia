@@ -17,3 +17,6 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 
 [build-dependencies]
 acacia-editor-build = { path = "../acacia-editor-build" }
+
+[lints]
+workspace = true

@@ -10,3 +10,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 acacia-http = { path = "../acacia-http", default-features = false }
+
+[lints]
+workspace = true

@@ -21,3 +21,6 @@ web-sys = { workspace = true, features = ["Storage", "Window"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

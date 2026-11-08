@@ -9,3 +9,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

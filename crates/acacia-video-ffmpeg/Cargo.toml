@@ -37,3 +37,6 @@ tempfile.workspace = true
 # Reads the test executable's dynamic symbol table to keep the engine's
 # AV1 decoder from interposing on FFmpeg's system libdav1d.
 goblin = "=0.10.7"
+
+[lints]
+workspace = true

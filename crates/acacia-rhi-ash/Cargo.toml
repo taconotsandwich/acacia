@@ -25,3 +25,6 @@ naga = { version = "=30.0.1", features = ["spv-in"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 libloading.workspace = true
+
+[lints]
+workspace = true

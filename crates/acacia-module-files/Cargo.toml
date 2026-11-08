@@ -6,3 +6,6 @@ publish = false
 
 [dependencies]
 syn = { version = "=3.0.9", features = ["full"] }
+
+[lints]
+workspace = true

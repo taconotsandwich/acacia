@@ -17,3 +17,6 @@ acacia-vfx = { path = "../acacia-vfx", default-features = false, features = [
 ] }
 pollster.workspace = true
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
+
+[lints]
+workspace = true

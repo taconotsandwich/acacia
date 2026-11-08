@@ -327,3 +327,6 @@ acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
 acacia-physics3d = { path = "../acacia-physics3d", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
+
+[lints]
+workspace = true

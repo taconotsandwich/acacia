@@ -13,3 +13,6 @@ quote = "=1.0.47"
 proc-macro2 = "=1.0.107"
 toml = { workspace = true, features = ["parse"] }
 xxhash-rust.workspace = true
+
+[lints]
+workspace = true

@@ -515,3 +515,6 @@ test = false
 [[test]]
 name = "native_live_fields"
 required-features = ["native-play"]
+
+[lints]
+workspace = true

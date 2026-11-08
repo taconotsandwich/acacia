@@ -47,3 +47,6 @@ tempfile = { workspace = true }
 [[test]]
 name = "integration"
 required-features = ["loader"]
+
+[lints]
+workspace = true
