@@ -5,11 +5,15 @@
 //! frame continue where the last stopped (chunked reads), and resets when
 //! the frame advances.
 
+use std::mem::MaybeUninit;
+
 use acacia_core::Resource;
+use acacia_scripting_core::abi::out_slice;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::time::TimeResource;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleCollisionEvent, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent,
+    report,
 };
 use acacia_vfx::{
     ParticleCollisionEvent, ParticleDeathEvent, ParticleDimension, ParticleSystemFinishedEvent,
@@ -66,22 +70,13 @@ fn finished(event: &ParticleSystemFinishedEvent) -> FfiParticleSystemFinishedEve
     }
 }
 
-/// Copy this frame's unread `E` events into `out` (at most `capacity`),
-/// advancing the kind's cursor. A null buffer with zero capacity returns the
-/// unread count without advancing; invalid arguments return `-1`.
-///
-/// # Safety
-///
-/// `out` must point to `capacity` writable records when `capacity > 0`.
-unsafe fn drain<E: acacia_ecs::Event, F>(
-    out: *mut F,
-    capacity: i32,
+/// Copy this frame's unread `E` events into the front of `out`, advancing the
+/// kind's cursor. An empty `out` returns the unread count without advancing.
+fn drain<E: acacia_ecs::Event, F>(
+    out: &mut [MaybeUninit<F>],
     cursor: fn(&mut ParticleEventDrainState) -> &mut Cursor,
     convert: fn(&E) -> F,
 ) -> i32 {
-    if capacity < 0 || (out.is_null() && capacity > 0) {
-        return -1;
-    }
     with_world_mut(|world| {
         if world.get_resource::<ParticleEventDrainState>().is_none() {
             world.insert_resource(ParticleEventDrainState::default());
@@ -101,13 +96,13 @@ unsafe fn drain<E: acacia_ecs::Event, F>(
             cursor.next.min(total)
         };
         let remaining = total - start;
-        if out.is_null() || capacity == 0 {
+        if out.is_empty() {
             return remaining as i32;
         }
-        let count = remaining.min(capacity as usize);
+        let count = remaining.min(out.len());
         if let Some(events) = world.read_events::<E>() {
-            for (offset, event) in events[start..start + count].iter().enumerate() {
-                unsafe { *out.add(offset) = convert(event) };
+            for (slot, event) in out.iter_mut().zip(&events[start..start + count]) {
+                slot.write(convert(event));
             }
         }
         cursor(world.resource_mut::<ParticleEventDrainState>()).next = start + count;
@@ -118,57 +113,73 @@ unsafe fn drain<E: acacia_ecs::Event, F>(
 
 /// Copy this frame's unread particle death events.
 ///
+/// Returns the number copied. A zero capacity counts the unread events without
+/// consuming them; a bad buffer argument answers `-1`.
+///
 /// # Safety
 ///
-/// `out_events` must point to `out_capacity` writable records when the
-/// capacity is greater than zero.
+/// `out_events` points to `out_capacity` writable records, or `out_capacity`
+/// is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_death_events_read(
     out_events: *mut FfiParticleDeathEvent,
     out_capacity: i32,
 ) -> i32 {
-    unsafe { drain(out_events, out_capacity, |state| &mut state.death, death) }
+    // SAFETY: C# passes `out_events` as `out_capacity` writable records.
+    match unsafe { out_slice(out_events, out_capacity) } {
+        Ok(out) => drain(out, |state| &mut state.death, death),
+        Err(err) => {
+            report("out_events", err);
+            -1
+        }
+    }
 }
 
 /// Copy this frame's unread particle collision events.
 ///
+/// Returns the number copied. A zero capacity counts the unread events without
+/// consuming them; a bad buffer argument answers `-1`.
+///
 /// # Safety
 ///
-/// `out_events` must point to `out_capacity` writable records when the
-/// capacity is greater than zero.
+/// `out_events` points to `out_capacity` writable records, or `out_capacity`
+/// is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_collision_events_read(
     out_events: *mut FfiParticleCollisionEvent,
     out_capacity: i32,
 ) -> i32 {
-    unsafe {
-        drain(
-            out_events,
-            out_capacity,
-            |state| &mut state.collision,
-            collision,
-        )
+    // SAFETY: C# passes `out_events` as `out_capacity` writable records.
+    match unsafe { out_slice(out_events, out_capacity) } {
+        Ok(out) => drain(out, |state| &mut state.collision, collision),
+        Err(err) => {
+            report("out_events", err);
+            -1
+        }
     }
 }
 
 /// Copy this frame's unread particle-system finished events.
 ///
+/// Returns the number copied. A zero capacity counts the unread events without
+/// consuming them; a bad buffer argument answers `-1`.
+///
 /// # Safety
 ///
-/// `out_events` must point to `out_capacity` writable records when the
-/// capacity is greater than zero.
+/// `out_events` points to `out_capacity` writable records, or `out_capacity`
+/// is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_finished_events_read(
     out_events: *mut FfiParticleSystemFinishedEvent,
     out_capacity: i32,
 ) -> i32 {
-    unsafe {
-        drain(
-            out_events,
-            out_capacity,
-            |state| &mut state.finished,
-            finished,
-        )
+    // SAFETY: C# passes `out_events` as `out_capacity` writable records.
+    match unsafe { out_slice(out_events, out_capacity) } {
+        Ok(out) => drain(out, |state| &mut state.finished, finished),
+        Err(err) => {
+            report("out_events", err);
+            -1
+        }
     }
 }
 

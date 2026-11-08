@@ -48,12 +48,8 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
                     .range()
                 }
             };
-            assert_eq!(unsafe { acacia_light_set(entity, &data) }, StatusCode::Ok);
-            let mut read = data;
-            assert_eq!(
-                unsafe { acacia_light_get(entity, &mut read) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_light_set(entity, Some(&data)), StatusCode::Ok);
+            let mut read = get_light(entity);
             assert_eq!(read.light_type, kind);
             assert_eq!(read.intensity, power);
             assert!((read.luminance - 100.0).abs() < 1e-4);
@@ -92,7 +88,7 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
                 }
             };
             assert_eq!(
-                unsafe { acacia_light_set(entity, &invalid) },
+                acacia_light_set(entity, Some(&invalid)),
                 StatusCode::InvalidArgument
             );
             enter_deferred();
@@ -101,14 +97,8 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
                 intensity: power * 2.0,
                 ..data
             };
-            assert_eq!(
-                unsafe { acacia_light_set(entity, &changed) },
-                StatusCode::Ok
-            );
-            assert_eq!(
-                unsafe { acacia_light_get(entity, &mut read) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_light_set(entity, Some(&changed)), StatusCode::Ok);
+            read = get_light(entity);
             assert!(
                 (read.luminance - 200.0).abs() < 1e-4,
                 "deferred setters expose the new luminance: {}",
@@ -121,24 +111,15 @@ fn area_lights_round_trip_shape_and_compute_read_only_values() {
                 radius: 3.0,
                 ..changed
             };
-            assert_eq!(
-                unsafe { acacia_light_set(entity, &resized) },
-                StatusCode::Ok
-            );
-            assert_eq!(
-                unsafe { acacia_light_get(entity, &mut read) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_light_set(entity, Some(&resized)), StatusCode::Ok);
+            read = get_light(entity);
             assert_eq!(read.range, expected_range(&resized));
             let dark = FfiLight {
                 intensity: 0.0,
                 ..resized
             };
-            assert_eq!(unsafe { acacia_light_set(entity, &dark) }, StatusCode::Ok);
-            assert_eq!(
-                unsafe { acacia_light_get(entity, &mut read) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_light_set(entity, Some(&dark)), StatusCode::Ok);
+            read = get_light(entity);
             assert_eq!(read.range, 0.0);
             end_script_overlay();
             exit_deferred();

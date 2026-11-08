@@ -15,9 +15,11 @@ mod cases {
     };
 
     use super::*;
+    use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiEntity, StatusCode};
+    use std::mem::MaybeUninit;
 
     fn setup_world() -> World {
         let mut world = World::new();
@@ -38,4 +40,5 @@ mod cases {
     include!("renderers.rs");
     include!("skinning.rs");
     include!("decal_and_errors.rs");
+    include!("buffers.rs");
 }

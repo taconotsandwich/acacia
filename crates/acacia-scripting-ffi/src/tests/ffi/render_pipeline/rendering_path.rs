@@ -86,12 +86,7 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
     world.insert_resource(plugin_pipeline());
     enter_world(&mut world, |_| {
 
-        let status = unsafe {
-            acacia_render_pipeline_apply_config(
-                FORWARD_DECAL_RENDERER.as_ptr(),
-                FORWARD_DECAL_RENDERER.len() as i32,
-            )
-        };
+        let status = apply_config(FORWARD_DECAL_RENDERER);
 
         assert_eq!(status, StatusCode::Ok);
         let drawn: Vec<(String, u8)> = (0..acacia_render_pipeline_get_feature_count())
@@ -164,12 +159,7 @@ fn apply_config_rejects_a_forward_renderer_whose_depth_copy_has_no_prepass() {
     let mut world = setup_empty();
     enter_world(&mut world, |_| {
 
-        let status = unsafe {
-            acacia_render_pipeline_apply_config(
-                FORWARD_DECAL_RENDERER.as_ptr(),
-                FORWARD_DECAL_RENDERER.len() as i32,
-            )
-        };
+        let status = apply_config(FORWARD_DECAL_RENDERER);
 
         // Nothing before the depth copy draws the depth it copies.
         assert_eq!(status, StatusCode::InvalidArgument);

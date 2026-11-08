@@ -33,65 +33,6 @@ fn extract_type_name_requires_type_field() {
     assert!(extract_type_name(&payload).is_err());
 }
 
-#[test]
-fn register_type_null_ptr() {
-    let status = unsafe { acacia_data_register_type(1, std::ptr::null(), 0) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn register_type_negative_len() {
-    let name = "Test";
-    let status = unsafe { acacia_data_register_type(1, name.as_ptr(), -1) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn load_null_ptr() {
-    let status = unsafe { acacia_data_load(std::ptr::null(), 0, std::ptr::null(), 0) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn load_ref_null_ptr() {
-    let status = unsafe { acacia_data_load_ref(std::ptr::null()) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn evict_null_ptr() {
-    let status = unsafe { acacia_data_evict(std::ptr::null(), 0) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn reload_null_ptr() {
-    let status = unsafe { acacia_data_reload(std::ptr::null(), 0, std::ptr::null(), 0) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-}
-
-#[test]
-fn load_no_world_returns_internal_error() {
-    let id = "test-id";
-    let payload = bake("type = \"X\"\n");
-    let status = unsafe {
-        acacia_data_load(
-            id.as_ptr(),
-            id.len() as i32,
-            payload.as_ptr(),
-            payload.len() as i32,
-        )
-    };
-    assert_eq!(status, StatusCode::InternalError);
-}
-
-#[test]
-fn evict_no_world_returns_internal_error() {
-    let id = "test-id";
-    let status = unsafe { acacia_data_evict(id.as_ptr(), id.len() as i32) };
-    assert_eq!(status, StatusCode::InternalError);
-}
-
 // ---------------------------------------------------------------
 // pre_cache_acaciadata
 // ---------------------------------------------------------------
@@ -572,6 +513,7 @@ fn load_forwards_the_baked_payload_unchanged() {
     });
 
     let asset_id = "baked-asset";
+    // SAFETY: `asset_id` and `payload` are live for their whole lengths.
     let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
         acacia_data_load(
             asset_id.as_ptr(),
@@ -600,5 +542,57 @@ fn load_forwards_the_baked_payload_unchanged() {
     assert_eq!(entry.payload, payload);
 }
 
+/// The by-id entry point fetches the catalog payload and runs the shared load
+/// path under the id's UUID text instead of re-entering the by-string export.
+#[test]
+fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
+    use acacia_scripting_core::error_buffer::peek_last_error;
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+    let _guard = PRE_CACHE_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    let id = acacia_core::AssetId::new();
+    let payload = bake("type = \"MobStatsData\"\nhp = 7\n");
+    let server = build_server_with(&[(
+        id,
+        "project://assets/mobs/rat.acaciadata",
+        payload.clone(),
+        vec![],
+    )]);
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(server);
+    install_test_data_bridge(&mut world, &["MobStatsData"]);
+
+    let missing = acacia_core::AssetId::new();
+    let statuses = enter_world(&mut world, |_| {
+        [
+            acacia_data_load_ref(Some(id.uuid().as_bytes())),
+            acacia_data_load_ref(Some(missing.uuid().as_bytes())),
+        ]
+    })
+    .expect("no world is bound");
+
+    assert_eq!(statuses, [StatusCode::Ok, StatusCode::InternalError]);
+    let detail = peek_last_error();
+    assert!(
+        detail.starts_with(&format!("data asset fetch failed for {}: ", missing.uuid())),
+        "{detail}"
+    );
+    let calls = LOAD_CALLS.lock().unwrap();
+    assert_eq!(*calls, [(id.uuid().to_string(), payload.clone())]);
+    let store = world
+        .get_resource::<DataAssetStore>()
+        .expect("DataAssetStore created");
+    let entry = store
+        .get(&id.uuid().to_string())
+        .expect("catalog asset entry inserted");
+    assert_eq!(entry.type_name, "MobStatsData");
+    assert_eq!(entry.payload, payload);
+}
+
+mod buffers;
 #[cfg(feature = "acacia-input")]
 mod input_identity;

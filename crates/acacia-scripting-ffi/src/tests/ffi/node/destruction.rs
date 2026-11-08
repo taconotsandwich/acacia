@@ -66,6 +66,7 @@ fn node_destroy_batch_recursively_destroys_nodes() {
     let (status, statuses) = enter_world(&mut world, |_| {
         let entities = [FfiEntity::from(first), FfiEntity::from(second)];
         let mut statuses = [StatusCode::InternalError; 2];
+        // SAFETY: both arrays hold 2 live elements.
         let status =
             unsafe { acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 2) };
         (status, statuses)
@@ -92,6 +93,7 @@ fn node_destroy_batch_defers_recursive_despawns_during_script_dispatch() {
         let entities = [FfiEntity::from(first), FfiEntity::from(second)];
         let mut statuses = [StatusCode::InternalError; 2];
         script_commands::enter_deferred();
+        // SAFETY: both arrays hold `entities.len()` live elements.
         let status = unsafe {
             acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), entities.len())
         };
@@ -130,6 +132,7 @@ fn node_destroy_batch_reports_partial_statuses() {
             loaded_root,
         ];
         let mut statuses = [StatusCode::Ok; 4];
+        // SAFETY: both arrays hold `entities.len()` live elements.
         let status = unsafe {
             acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), entities.len())
         };
@@ -154,20 +157,18 @@ fn node_destroy_batch_reports_partial_statuses() {
 
 #[test]
 fn node_destroy_batch_validates_pointer_and_world() {
-    assert_eq!(
-        unsafe { acacia_node_destroy_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
-        StatusCode::Ok
-    );
+    // SAFETY: a count of 0 reads and writes nothing.
+    let empty = unsafe { acacia_node_destroy_batch(std::ptr::null(), std::ptr::null_mut(), 0) };
+    assert_eq!(empty, StatusCode::Ok);
     let mut statuses = [StatusCode::Ok];
-    assert_eq!(
-        unsafe { acacia_node_destroy_batch(std::ptr::null(), statuses.as_mut_ptr(), 1) },
-        StatusCode::InvalidArgument
-    );
+    // SAFETY: the export rejects the null `entities` before touching `statuses`.
+    let null = unsafe { acacia_node_destroy_batch(std::ptr::null(), statuses.as_mut_ptr(), 1) };
+    assert_eq!(null, StatusCode::InvalidArgument);
     let entities = [FfiEntity(1)];
-    assert_eq!(
-        unsafe { acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 1) },
-        StatusCode::InternalError
-    );
+    // SAFETY: both arrays hold 1 live element.
+    let no_world =
+        unsafe { acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 1) };
+    assert_eq!(no_world, StatusCode::InternalError);
     assert_eq!(statuses[0], StatusCode::InvalidArgument);
 }
 

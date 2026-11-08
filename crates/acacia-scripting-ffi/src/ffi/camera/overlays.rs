@@ -1,6 +1,7 @@
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 fn validate_base_camera(
     world: &acacia_ecs::World,
@@ -72,19 +73,16 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
     .unwrap_or_default()
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiEntity`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_get_overlay(
+pub extern "C" fn acacia_camera3d_get_overlay(
     entity: FfiEntity,
     index: i32,
-    out: *mut FfiEntity,
+    out: Out<'_, FfiEntity>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     if index < 0 {
         set_last_error("overlay index must be non-negative");
         return StatusCode::InvalidArgument;
@@ -108,7 +106,7 @@ pub unsafe extern "C" fn acacia_camera3d_get_overlay(
             return StatusCode::InvalidArgument;
         }
 
-        unsafe { *out = FfiEntity::from(overlays[idx]) };
+        out.write(FfiEntity::from(overlays[idx]));
         StatusCode::Ok
     }) {
         Some(status) => status,

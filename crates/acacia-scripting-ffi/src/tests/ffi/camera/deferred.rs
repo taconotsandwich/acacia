@@ -18,10 +18,11 @@
     }
 
     fn get_cam(entity: FfiEntity) -> FfiCamera3D {
-        let mut out = FfiCamera3D::default();
-        let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+        let mut out = MaybeUninit::<FfiCamera3D>::uninit();
+        let status = acacia_camera3d_get(entity, Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        out
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        unsafe { out.assume_init() }
     }
 
     /// Read-your-writes: in deferred mode, `acacia_camera3d_set` then
@@ -41,9 +42,7 @@
             enter_deferred();
             begin_script_overlay();
 
-            let status = unsafe {
-                acacia_camera3d_set(entity, &perspective_camera(1.2, 1) as *const FfiCamera3D)
-            };
+            let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.2, 1)));
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(get_cam(entity).fov, 1.2, "must read its own write");
 
@@ -84,7 +83,7 @@
             enter_deferred();
             begin_script_overlay();
 
-            let status = unsafe { acacia_camera3d_set_culling_mask(entity, 0b1011) };
+            let status = acacia_camera3d_set_culling_mask(entity, 0b1011);
             assert_eq!(status, StatusCode::Ok);
 
             let read = get_cam(entity);
@@ -119,9 +118,7 @@
             enter_deferred();
 
             begin_script_overlay();
-            let status = unsafe {
-                acacia_camera3d_set(entity, &perspective_camera(1.4, 1) as *const FfiCamera3D)
-            };
+            let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.4, 1)));
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(get_cam(entity).fov, 1.4, "A sees its own write");
             end_script_overlay();
@@ -159,9 +156,7 @@
 
             // Dispatch scope: write is deferred + overlaid, not applied to the world.
             begin_script_overlay();
-            let status = unsafe {
-                acacia_camera3d_set(entity, &perspective_camera(1.3, 1) as *const FfiCamera3D)
-            };
+            let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.3, 1)));
             assert_eq!(status, StatusCode::Ok);
             end_script_overlay();
 
@@ -210,9 +205,7 @@
             let entity = acacia_entity_create();
             // Deferred is OFF (editor path).
 
-            let status = unsafe {
-                acacia_camera3d_set(entity, &perspective_camera(1.1, 3) as *const FfiCamera3D)
-            };
+            let status = acacia_camera3d_set(entity, Some(&perspective_camera(1.1, 3)));
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(get_cam(entity).fov, 1.1);
 
@@ -251,11 +244,11 @@
             begin_script_overlay();
             camera.zone_layers = 0b0101;
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &camera) },
+                acacia_camera3d_set(entity, Some(&camera)),
                 StatusCode::Ok
             );
             assert_eq!(
-                unsafe { acacia_camera3d_set_culling_mask(entity, 0b10) },
+                acacia_camera3d_set_culling_mask(entity, 0b10),
                 StatusCode::Ok
             );
             assert_eq!(get_cam(entity).zone_layers, 0b0101);
@@ -283,7 +276,7 @@
             let entity = acacia_entity_create();
             let data = FfiCamera3D::default();
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &data) },
+                acacia_camera3d_set(entity, Some(&data)),
                 StatusCode::Ok
             );
             enter_deferred();
@@ -293,7 +286,7 @@
                 ..data
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &edited) },
+                acacia_camera3d_set(entity, Some(&edited)),
                 StatusCode::Ok
             );
             assert_eq!(

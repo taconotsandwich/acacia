@@ -1,7 +1,10 @@
-use super::read_utf8;
+use std::mem::MaybeUninit;
+
 use acacia_ecs::{ActivityPolicyKind, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags, World};
+use acacia_scripting_core::abi::{copy_exact, out_slice, query_out_slice, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::report;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -84,7 +87,7 @@ fn change_tags(world: &mut World, entity: acacia_core::Entity, changes: Tags, op
 
 /// Replace, add, or remove registered tags. Names are separated by newlines.
 /// # Safety
-/// The UTF-8 input must be readable for `len` bytes.
+/// `ptr` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_change(
     entity: FfiEntity,
@@ -95,9 +98,10 @@ pub unsafe extern "C" fn acacia_node_tags_change(
     if operation > 2 {
         return invalid("invalid tag change operation");
     }
-    let names = match unsafe { read_utf8(ptr, len, "tags") } {
-        Ok(value) => value,
-        Err(error) => return error,
+    // SAFETY: C# passes `ptr` as `len` readable bytes.
+    let names = match unsafe { utf8(ptr, len) } {
+        Ok(names) => names,
+        Err(err) => return report("ptr", err),
     };
     write_world(|world| {
         let entity = entity.into();
@@ -106,7 +110,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
         if !pending && let Err(error) = target(world, entity) {
             return error;
         }
-        let query = match parse_query(world, &names, 1, 0) {
+        let query = match parse_query(world, names, 1, 0) {
             Ok(query) => query,
             Err(error) => return error,
         };
@@ -126,17 +130,21 @@ pub unsafe extern "C" fn acacia_node_tags_change(
 
 /// Read canonical tag names separated by newlines. i32::MIN indicates an error.
 /// # Safety
-/// `out` must be writable for `capacity` bytes, or null for a sizing request.
+/// `out` points to `capacity` writable bytes, or is null for a sizing request.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_get(
     entity: FfiEntity,
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    if capacity < 0 {
-        invalid("invalid tag buffer length");
-        return i32::MIN;
-    }
+    // SAFETY: C# passes `out` as `capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return i32::MIN;
+        }
+    };
     read_world(|world| {
         let entity = entity.into();
         if target(world, entity).is_err() {
@@ -165,15 +173,11 @@ pub unsafe extern "C" fn acacia_node_tags_get(
             invalid("tag output is too large");
             return i32::MIN;
         };
-        if out.is_null() || capacity < len {
-            return -len;
+        if copy_exact(out, encoded.as_bytes()).is_complete() {
+            len
+        } else {
+            -len
         }
-        if len > 0 {
-            unsafe {
-                std::ptr::copy_nonoverlapping(encoded.as_ptr(), out, len as usize);
-            }
-        }
-        len
     })
     .unwrap_or_else(|| {
         missing_world();
@@ -183,7 +187,7 @@ pub unsafe extern "C" fn acacia_node_tags_get(
 
 /// Evaluate an explicit exact/descendant Any/All/None query; -1 indicates an error.
 /// # Safety
-/// The UTF-8 input must be readable for `len` bytes.
+/// `ptr` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_match(
     entity: FfiEntity,
@@ -192,16 +196,20 @@ pub unsafe extern "C" fn acacia_node_tags_match(
     mode: u8,
     matching: u8,
 ) -> i32 {
-    let names = match unsafe { read_utf8(ptr, len, "tags") } {
-        Ok(value) => value,
-        Err(_) => return -1,
+    // SAFETY: C# passes `ptr` as `len` readable bytes.
+    let names = match unsafe { utf8(ptr, len) } {
+        Ok(names) => names,
+        Err(err) => {
+            report("ptr", err);
+            return -1;
+        }
     };
     read_world(|world| {
         let entity = entity.into();
         if target(world, entity).is_err() {
             return -1;
         }
-        let query = match parse_query(world, &names, mode, matching) {
+        let query = match parse_query(world, names, mode, matching) {
             Ok(query) => query,
             Err(_) => return -1,
         };
@@ -220,7 +228,7 @@ fn scan(
     queries: &[TagQuery],
     activity: ActivityPolicyKind,
     stride: usize,
-    out: &mut [FfiEntity],
+    out: &mut [MaybeUninit<FfiEntity>],
     counts: &mut [i32],
 ) {
     let registry = world.resource::<TagRegistry>();
@@ -239,7 +247,7 @@ fn scan(
             }
             let count = counts[index] as usize;
             if count < stride {
-                out[index * stride + count] = entity.into();
+                out[index * stride + count].write(entity.into());
             }
             counts[index] = counts[index].saturating_add(1);
         }
@@ -248,7 +256,8 @@ fn scan(
 
 /// Search nodes with an explicit tag query and activity policy; -1 indicates an error.
 /// # Safety
-/// Input and output pointers must cover their lengths; null output counts matches only.
+/// `ptr` points to `len` readable bytes, or `len` is 0. `out` points to
+/// `capacity` writable entity slots, or is null to count matches only.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags(
     ptr: *const u8,
@@ -259,30 +268,33 @@ pub unsafe extern "C" fn acacia_node_find_tags(
     out: *mut FfiEntity,
     capacity: i32,
 ) -> i32 {
-    if capacity < 0 {
-        invalid("invalid tag output capacity");
-        return -1;
-    }
+    // SAFETY: C# passes `out` as `capacity` writable entity slots, or null to count matches.
+    let out = match unsafe { query_out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
     let activity = match policy(activity) {
         Ok(value) => value,
         Err(_) => return -1,
     };
-    let names = match unsafe { read_utf8(ptr, len, "tags") } {
-        Ok(value) => value,
-        Err(_) => return -1,
+    // SAFETY: C# passes `ptr` as `len` readable bytes.
+    let names = match unsafe { utf8(ptr, len) } {
+        Ok(names) => names,
+        Err(err) => {
+            report("ptr", err);
+            return -1;
+        }
     };
     read_world(|world| {
-        let query = match parse_query(world, &names, mode, matching) {
+        let query = match parse_query(world, names, mode, matching) {
             Ok(query) => query,
             Err(_) => return -1,
         };
-        let output = if out.is_null() || capacity == 0 {
-            &mut []
-        } else {
-            unsafe { std::slice::from_raw_parts_mut(out, capacity as usize) }
-        };
         let mut counts = [0];
-        scan(world, &[query], activity, output.len(), output, &mut counts);
+        scan(world, &[query], activity, out.len(), out, &mut counts);
         counts[0]
     })
     .unwrap_or_else(|| {
@@ -293,7 +305,10 @@ pub unsafe extern "C" fn acacia_node_find_tags(
 
 /// Evaluate several tag queries in one node scan, using fixed-stride output slots.
 /// # Safety
-/// Input spans must be readable, counts writable for `count`, and output writable for `count * stride`.
+/// `bytes` points to `len` readable bytes, or `len` is 0. `offsets` and
+/// `lengths` point to `count` readable values and `counts` to `count` writable
+/// slots. `out` points to `count * stride` writable entity slots, or that
+/// product is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags_batch(
     bytes: *const u8,
@@ -311,31 +326,41 @@ pub unsafe extern "C" fn acacia_node_find_tags_batch(
     if count == 0 {
         return StatusCode::Ok;
     }
-    if len < 0 || stride < 0 || offsets.is_null() || lengths.is_null() || counts.is_null() {
+    if stride < 0 {
         return invalid("invalid tag batch input");
     }
-    let Some(output_len) = count
-        .checked_mul(stride as usize)
-        .filter(|len| *len <= isize::MAX as usize / std::mem::size_of::<FfiEntity>())
-    else {
+    let Some(output_len) = count.checked_mul(stride as usize) else {
         return invalid("tag batch output overflow");
     };
-    if output_len > 0 && out.is_null() {
-        return invalid("null tag batch output");
-    }
-    if count > isize::MAX as usize / std::mem::size_of::<i32>() {
-        return invalid("tag batch count overflow");
-    }
-    let encoded = match unsafe { read_utf8(bytes, len, "tag batch") } {
-        Ok(value) => value,
-        Err(error) => return error,
+    // SAFETY: C# passes `bytes` as `len` readable bytes.
+    let encoded = match unsafe { utf8(bytes, len) } {
+        Ok(encoded) => encoded,
+        Err(err) => return report("bytes", err),
+    };
+    // SAFETY: C# passes `offsets` as `count` readable span offsets.
+    let offsets = match unsafe { slice(offsets, count) } {
+        Ok(offsets) => offsets,
+        Err(err) => return report("offsets", err),
+    };
+    // SAFETY: C# passes `lengths` as `count` readable span lengths.
+    let lengths = match unsafe { slice(lengths, count) } {
+        Ok(lengths) => lengths,
+        Err(err) => return report("lengths", err),
+    };
+    // SAFETY: C# passes `out` as `count * stride` writable entity slots.
+    let out = match unsafe { out_slice(out, output_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
+    // SAFETY: C# passes `counts` as `count` writable match counts.
+    let counts = match unsafe { out_slice(counts, count) } {
+        Ok(counts) => counts,
+        Err(err) => return report("counts", err),
     };
     let activity = match policy(activity) {
         Ok(value) => value,
         Err(error) => return error,
     };
-    let offsets = unsafe { std::slice::from_raw_parts(offsets, count) };
-    let lengths = unsafe { std::slice::from_raw_parts(lengths, count) };
     let mut names = Vec::with_capacity(count);
     for (&offset, &length) in offsets.iter().zip(lengths) {
         if offset < 0 || length < 0 {
@@ -358,14 +383,9 @@ pub unsafe extern "C" fn acacia_node_find_tags_batch(
             Ok(queries) => queries,
             Err(error) => return error,
         };
-        let counts = unsafe { std::slice::from_raw_parts_mut(counts, count) };
-        let out = if output_len == 0 {
-            &mut []
-        } else {
-            unsafe { std::slice::from_raw_parts_mut(out, output_len) }
-        };
-        counts.fill(0);
-        scan(world, &queries, activity, stride as usize, out, counts);
+        let mut totals = vec![0; count];
+        scan(world, &queries, activity, stride as usize, out, &mut totals);
+        counts.write_copy_of_slice(&totals);
         StatusCode::Ok
     })
     .unwrap_or_else(missing_world)

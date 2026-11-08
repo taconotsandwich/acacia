@@ -2,22 +2,20 @@ use super::common::{
     FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer,
 };
 use acacia_render3d::MeshRenderer3D;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiMeshRenderer`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_renderer_get(
+pub extern "C" fn acacia_mesh_renderer_get(
     entity: FfiEntity,
-    out: *mut FfiMeshRenderer,
+    out: Out<'_, FfiMeshRenderer>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -34,7 +32,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
                 acacia_scripting_core::script_commands::overlay_get_mesh_renderer(e)
         {
             if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
-                unsafe { *out = renderer };
+                out.write(renderer);
                 return StatusCode::Ok;
             }
             set_last_error("entity has no MeshRenderer");
@@ -42,7 +40,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
         }
         match live {
             Some(mr) => {
-                unsafe { *out = mr };
+                out.write(mr);
                 StatusCode::Ok
             }
             None => {
@@ -59,20 +57,15 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiMeshRenderer`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_renderer_set(
+pub extern "C" fn acacia_mesh_renderer_set(
     entity: FfiEntity,
-    data: *const FfiMeshRenderer,
+    data: In<'_, FfiMeshRenderer>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_mr = unsafe { *data };
+    let ffi_mr = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if let Err(status) = validate_mesh_renderer(&ffi_mr) {
         return status;
     }
@@ -126,14 +119,11 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
     }
 }
 
-/// # Safety
-///
-/// World pointer must be set. Entity must be alive with a MeshRenderer3D component.
 /// This mutates the shared material asset immediately rather than the renderer
 /// component. Scripts that need per-entity color should assign a distinct
 /// material before changing color.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_mesh_renderer_set_color(
+pub extern "C" fn acacia_mesh_renderer_set_color(
     entity: FfiEntity,
     r: f32,
     g: f32,

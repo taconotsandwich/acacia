@@ -1,7 +1,8 @@
 use acacia_navigation_core::NavigationWorld;
-use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
+use acacia_scripting_core::{FfiVec3, report};
 
 use super::FfiNavMeshStats;
 
@@ -13,13 +14,21 @@ use super::FfiNavMeshStats;
 ///
 /// # Safety
 ///
-/// `out_ids` must point to a writable region of at least `out_capacity`
-/// `u32` elements, or be null when `out_capacity == 0`.
+/// `out_ids` points to `out_capacity` writable `u32` slots, or is null to ask
+/// only for the count.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_ids: *mut u32,
     out_capacity: u32,
 ) -> i32 {
+    // SAFETY: C# passes `out_ids` as `out_capacity` writable ids, or null.
+    let out_ids = match unsafe { query_out_slice(out_ids, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ids", err);
+            return -2;
+        }
+    };
     let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {
@@ -31,35 +40,28 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
             return -3;
         }
     };
-    let total = ids.len() as u32;
-    if out_capacity < total {
-        return -(total as i32);
+    if ids.len() > out_capacity as usize {
+        return -(ids.len() as i32);
     }
-    if !out_ids.is_null() {
-        for (i, id) in ids.iter().enumerate() {
-            unsafe { *out_ids.add(i) = *id };
-        }
-    }
-    total as i32
+    copy_truncating(out_ids, &ids).required as i32
 }
 
 /// Read the navmesh statistics for the navmesh loaded for `agent_type_id`.
 ///
 /// Returns `1` and fills `*out_stats` when the agent type has a loaded
 /// navmesh, `0` otherwise.
-///
-/// # Safety
-///
-/// `out_stats` must be writable for `sizeof(FfiNavMeshStats)` bytes, or
-/// null (in which case `0` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_debug_get_stats(
+pub extern "C" fn acacia_nav_debug_get_stats(
     agent_type_id: u32,
-    out_stats: *mut FfiNavMeshStats,
+    out_stats: Out<'_, FfiNavMeshStats>,
 ) -> u8 {
-    if out_stats.is_null() {
-        return 0;
-    }
+    let out_stats = match required(out_stats) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_stats", err);
+            return 0;
+        }
+    };
     let stats = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.navmesh_stats(agent_type_id)
     }) {
@@ -70,24 +72,14 @@ pub unsafe extern "C" fn acacia_nav_debug_get_stats(
             return 255;
         }
     };
-    unsafe {
-        *out_stats = FfiNavMeshStats {
-            estimated_bytes: stats.estimated_bytes,
-            vertex_count: stats.vertex_count,
-            polygon_count: stats.polygon_count,
-            off_mesh_link_count: stats.off_mesh_link_count,
-            _padding: 0,
-            bounds_min: FfiVec3 {
-                x: stats.bounds_min.x,
-                y: stats.bounds_min.y,
-                z: stats.bounds_min.z,
-            },
-            bounds_max: FfiVec3 {
-                x: stats.bounds_max.x,
-                y: stats.bounds_max.y,
-                z: stats.bounds_max.z,
-            },
-        };
-    }
+    out_stats.write(FfiNavMeshStats {
+        estimated_bytes: stats.estimated_bytes,
+        vertex_count: stats.vertex_count,
+        polygon_count: stats.polygon_count,
+        off_mesh_link_count: stats.off_mesh_link_count,
+        _padding: 0,
+        bounds_min: FfiVec3::from(stats.bounds_min),
+        bounds_max: FfiVec3::from(stats.bounds_max),
+    });
     1
 }

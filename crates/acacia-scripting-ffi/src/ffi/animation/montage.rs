@@ -1,8 +1,7 @@
+use acacia_scripting_core::abi::{Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiMontageHandle, StatusCode};
-
-use super::str_from_raw;
+use acacia_scripting_core::{FfiEntity, FfiMontageHandle, StatusCode, report};
 
 fn resolve_montage_asset(
     ffi_handle: u64,
@@ -25,21 +24,17 @@ fn resolve_montage_asset(
 /// Play a montage on the entity's Animator3D.
 ///
 /// `montage_handle` is the asset handle (u64) for the Montage asset.
-///
-/// # Safety
-///
-/// `out` must be a valid writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_play_montage(
+pub extern "C" fn acacia_animator3d_play_montage(
     entity: FfiEntity,
     montage_handle: u64,
     speed: f32,
-    out: *mut FfiMontageHandle,
+    out: Out<'_, FfiMontageHandle>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     // Look up the montage asset via the FFI handle table.
     let montage_result = resolve_montage_asset(montage_handle);
@@ -54,7 +49,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_montage(
     if acacia_scripting_core::script_commands::is_deferred() {
         // When deferred, we can't return a handle synchronously. Write a
         // placeholder handle of 0 and queue the command.
-        unsafe { *out = FfiMontageHandle { id: 0 } };
+        out.write(FfiMontageHandle { id: 0 });
         crate::domain_commands::push_domain_command(
             crate::domain_commands::AnimationCommand::PlayMontage {
                 entity: acacia_core::Entity::from(entity),
@@ -67,18 +62,14 @@ pub unsafe extern "C" fn acacia_animator3d_play_montage(
 
     with_animator_mut!(entity, |animator| {
         let handle = animator.play_montage(&montage_arc, montage_id, speed);
-        unsafe { *out = FfiMontageHandle { id: handle.id() } };
+        out.write(FfiMontageHandle { id: handle.id() });
         StatusCode::Ok
     })
 }
 
 /// Stop a playing montage, initiating its blend-out phase.
-///
-/// # Safety
-///
-/// Caller must ensure a valid world pointer is set.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_animator3d_stop_montage(
+pub extern "C" fn acacia_animator3d_stop_montage(
     entity: FfiEntity,
     handle: FfiMontageHandle,
 ) -> StatusCode {
@@ -102,26 +93,27 @@ pub unsafe extern "C" fn acacia_animator3d_stop_montage(
 ///
 /// # Safety
 ///
-/// `slot_ptr` must point to `slot_len` valid UTF-8 bytes. `out` must be a
-/// valid writable pointer. Writes 0 or 1.
+/// `slot_ptr` points to `slot_len` readable bytes, or `slot_len` is 0. Writes
+/// 0 or 1 to `out`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     entity: FfiEntity,
     slot_ptr: *const u8,
     slot_len: i32,
-    out: *mut u8,
+    out: Out<'_, u8>,
 ) -> StatusCode {
-    let slot = match unsafe { str_from_raw(slot_ptr, slot_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `slot_ptr` as `slot_len` readable UTF-8 bytes.
+    let slot = match unsafe { utf8(slot_ptr, slot_len) } {
+        Ok(slot) => slot,
+        Err(err) => return report("slot_ptr", err),
     };
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     with_animator!(entity, |animator| {
-        unsafe { *out = animator.is_montage_active(slot) as u8 };
+        out.write(animator.is_montage_active(slot) as u8);
         StatusCode::Ok
     })
 }
@@ -130,7 +122,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
 ///
 /// # Safety
 ///
-/// `section_ptr` must point to `section_len` valid UTF-8 bytes.
+/// `section_ptr` points to `section_len` readable bytes, or `section_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     entity: FfiEntity,
@@ -138,9 +130,10 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     section_ptr: *const u8,
     section_len: i32,
 ) -> StatusCode {
-    let section = match unsafe { str_from_raw(section_ptr, section_len) } {
-        Ok(s) => s,
-        Err(code) => return code,
+    // SAFETY: C# passes `section_ptr` as `section_len` readable UTF-8 bytes.
+    let section = match unsafe { utf8(section_ptr, section_len) } {
+        Ok(section) => section,
+        Err(err) => return report("section_ptr", err),
     };
 
     // montage_jump_to_section needs the Montage asset to look up section indices.

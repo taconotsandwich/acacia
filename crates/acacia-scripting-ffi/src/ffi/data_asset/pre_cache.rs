@@ -1,7 +1,7 @@
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr;
 
-use super::{acacia_data_load, acacia_data_load_ref};
+use super::bridge::{load_by_id, load_payload};
 
 /// Pre-cache every `.acaciadata` catalog entry into the managed
 /// `DataBridge._cache` before any script callback can run.
@@ -62,8 +62,7 @@ pub fn pre_cache_acaciadata(
     let count = world_ptr::enter_world(world, |_| {
         let mut count = 0;
         for id in ids {
-            let bytes = id.uuid().into_bytes();
-            let status = unsafe { acacia_data_load_ref(bytes.as_ptr()) };
+            let status = load_by_id(id);
             if status != StatusCode::Ok {
                 return Err(data_load_failure(
                     "pre_cache_acaciadata",
@@ -182,14 +181,7 @@ pub fn pre_cache_project_settings(
         for (key, payload) in managed_files {
             let asset_id =
                 acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
-            let status = unsafe {
-                acacia_data_load(
-                    asset_id.as_ptr(),
-                    asset_id.len() as i32,
-                    payload.as_ptr(),
-                    payload.len() as i32,
-                )
-            };
+            let status = load_payload(&asset_id, &payload);
             if status != StatusCode::Ok {
                 return Err(data_load_failure(
                     "pre_cache_project_settings",

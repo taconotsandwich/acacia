@@ -1,26 +1,24 @@
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{FilterMode, RuntimeTexture, Tex2DRegistry, TextureWrapMode};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::report;
 
 /// Get the width of a Texture2D.
-///
-/// # Safety
-///
-/// `out` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_get_width(handle: u64, out: *mut u32) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(tex) => {
-                unsafe { *out = tex.width };
+                out.write(tex.width);
                 StatusCode::Ok
             }
             None => {
@@ -38,22 +36,18 @@ pub unsafe extern "C" fn acacia_texture2d_get_width(handle: u64, out: *mut u32) 
 }
 
 /// Get the height of a Texture2D.
-///
-/// # Safety
-///
-/// `out` must be a valid, writable pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_get_height(handle: u64, out: *mut u32) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(tex) => {
-                unsafe { *out = tex.height };
+                out.write(tex.height);
                 StatusCode::Ok
             }
             None => {

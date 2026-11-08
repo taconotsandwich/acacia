@@ -19,6 +19,7 @@
             });
 
             let name = b"mouthSmileLeft";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -29,32 +30,36 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            let mut weight = 0.0f32;
+            let mut weight = MaybeUninit::<f32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_weight(
                     entity,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert!((weight - 0.65).abs() < 1e-5);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert!((unsafe { weight.assume_init() } - 0.65).abs() < 1e-5);
 
             assert_eq!(
                 acacia_skinned_mesh_renderer_clear_blend_shape_weights(entity),
                 StatusCode::Ok
             );
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_weight(
                     entity,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(weight, 0.0);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { weight.assume_init() }, 0.0);
         })
         .expect("no world is bound");
     }
@@ -80,6 +85,7 @@
             });
 
             let name = b"mouthSmileLeft";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -89,6 +95,7 @@
                 )
             };
             assert_eq!(status, StatusCode::InvalidArgument);
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -137,13 +144,14 @@
                 world.add_component(native_entity, MorphTargetRef { morphs: handle })
             });
 
-            let mut count = 0u32;
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
-            };
+            let mut count = MaybeUninit::<u32>::uninit();
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Some(&mut count));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(count, 2);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { count.assume_init() }, 2);
 
+            // SAFETY: a null buffer with length 0 is a size query and is never written.
             let required = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_name(
                     entity,
@@ -153,6 +161,7 @@
                 )
             };
             assert_eq!(required, -5);
+            // SAFETY: a null buffer with length 0 is a size query and is never written.
             assert_eq!(
                 unsafe {
                     acacia_skinned_mesh_renderer_get_blend_shape_name(
@@ -165,6 +174,7 @@
                 0
             );
             let mut name_buf = [0u8; 8];
+            // SAFETY: `name_buf` holds `name_buf.len()` writable bytes.
             let written = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_name(
                     entity,
@@ -176,30 +186,31 @@
             assert_eq!(written, 5);
             assert_eq!(&name_buf[..written as usize], b"Smile");
 
-            let mut index = -2i32;
+            let mut index = MaybeUninit::<i32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_find_blend_shape(
                     entity,
                     b"Blink".as_ptr(),
                     5,
-                    &mut index as *mut i32,
+                    Some(&mut index),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(index, 0);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { index.assume_init() }, 0);
 
             let status = acacia_skinned_mesh_renderer_set_blend_shape_weight_index(entity, 1, 0.4);
             assert_eq!(status, StatusCode::Ok);
-            let mut weight = 0.0f32;
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
-                    entity,
-                    1,
-                    &mut weight as *mut f32,
-                )
-            };
+            let mut weight = MaybeUninit::<f32>::uninit();
+            let status = acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
+                entity,
+                1,
+                Some(&mut weight),
+            );
             assert_eq!(status, StatusCode::Ok);
-            assert!((weight - 0.4).abs() < 1e-5);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert!((unsafe { weight.assume_init() } - 0.4).abs() < 1e-5);
         })
         .expect("no world is bound");
     }
@@ -210,6 +221,7 @@
         let mut world = setup_world();
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
+            // SAFETY: a null buffer with length 0 is a size query and is never written.
             assert_eq!(
                 unsafe {
                     acacia_skinned_mesh_renderer_get_blend_shape_name(
@@ -246,33 +258,32 @@
             });
 
             // Frame zero, before anything has asked for the asset.
-            let mut count = 7u32;
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
-            };
+            let mut count = MaybeUninit::<u32>::uninit();
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Some(&mut count));
             assert_eq!(status, StatusCode::NotReady);
 
-            let mut state = u8::MAX;
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
-            };
+            let mut state = MaybeUninit::<u8>::uninit();
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Some(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::NotLoaded as u8);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { state.assume_init() }, HandleState::NotLoaded as u8);
 
             // The load is in flight: the state a first-frame Start() observes.
             assert!(handle.set_loading());
 
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
-            };
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Some(&mut count));
             assert_eq!(status, StatusCode::NotReady);
-            let mut index = -2i32;
+            let mut index = MaybeUninit::<i32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_find_blend_shape(
                     entity,
                     b"Smile".as_ptr(),
                     5,
-                    &mut index as *mut i32,
+                    Some(&mut index),
                 )
             };
             assert_eq!(status, StatusCode::NotReady);
@@ -281,11 +292,11 @@
                 StatusCode::NotReady
             );
 
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
-            };
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Some(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Loading as u8);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { state.assume_init() }, HandleState::Loading as u8);
 
             // The asset lands later in the frame, in Phase::PreRender.
             assert!(handle.set_loaded(MorphTargetData {
@@ -298,17 +309,17 @@
                 }],
             }));
 
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, &mut count as *mut u32)
-            };
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Some(&mut count));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(count, 1);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { count.assume_init() }, 1);
 
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
-            };
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Some(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Loaded as u8);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { state.assume_init() }, HandleState::Loaded as u8);
         })
         .expect("no world is bound");
     }
@@ -332,24 +343,22 @@
                 );
             });
 
-            let mut state = u8::MAX;
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, &mut state as *mut u8)
-            };
+            let mut state = MaybeUninit::<u8>::uninit();
+            let status =
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Some(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Missing as u8);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { state.assume_init() }, HandleState::Missing as u8);
             assert_eq!(
-                unsafe {
-                    acacia_skinned_mesh_renderer_get_blend_shape_count(entity, std::ptr::null_mut())
-                },
+                acacia_skinned_mesh_renderer_get_blend_shape_count(entity, None),
                 StatusCode::InvalidArgument
             );
+            assert_eq!(peek_last_error(), "out_count: null pointer");
             assert_eq!(
-                unsafe {
-                    acacia_skinned_mesh_renderer_get_blend_shape_state(entity, std::ptr::null_mut())
-                },
+                acacia_skinned_mesh_renderer_get_blend_shape_state(entity, None),
                 StatusCode::InvalidArgument
             );
+            assert_eq!(peek_last_error(), "out_state: null pointer");
         })
         .expect("no world is bound");
     }
@@ -402,6 +411,7 @@
 
             // Nothing to check a name against yet, so the write is accepted.
             let unknown = b"Grin";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -414,6 +424,7 @@
 
             assert!(handle.set_loaded(blink_and_smile_morph_data()));
 
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -426,18 +437,20 @@
 
             // A typo used to read back as a contented 0.0, which is how it went
             // unnoticed in the first place.
-            let mut weight = -1.0f32;
+            let mut weight = MaybeUninit::<f32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_weight(
                     entity,
                     unknown.as_ptr(),
                     unknown.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::InvalidArgument);
 
             let known = b"Smile";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -461,6 +474,7 @@
             let handle = scope.with_mut(|world| spawn_loading_morph_entity(world, entity));
 
             let name = b"Smile";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_blend_shape_weight(
                     entity,
@@ -471,30 +485,34 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            let mut weight = 0.0f32;
+            let mut weight = MaybeUninit::<f32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_weight(
                     entity,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert!((weight - 0.25).abs() < 1e-5);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert!((unsafe { weight.assume_init() } - 0.25).abs() < 1e-5);
 
             assert!(handle.set_loaded(blink_and_smile_morph_data()));
 
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_blend_shape_weight(
                     entity,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert!((weight - 0.25).abs() < 1e-5);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert!((unsafe { weight.assume_init() } - 0.25).abs() < 1e-5);
 
             // Animation owns MorphWeights and rewrites it whole every frame, so the
             // weight has to live in the scripted layer to reach the renderer.
@@ -524,6 +542,7 @@
 
             // Before the asset lands there is no signature to disagree with, so the
             // write buffers like any other set made from Start().
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_morph_binding_weight(
                     entity,
@@ -537,6 +556,7 @@
 
             assert!(handle.set_loaded(blink_and_smile_morph_data()));
 
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_morph_binding_weight(
                     entity,
@@ -547,18 +567,20 @@
                 )
             };
             assert_eq!(status, StatusCode::InvalidArgument);
-            let mut weight = -1.0f32;
+            let mut weight = MaybeUninit::<f32>::uninit();
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_morph_binding_weight(
                     entity,
                     stale,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::InvalidArgument);
 
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_morph_binding_weight(
                     entity,
@@ -569,19 +591,22 @@
                 )
             };
             assert_eq!(status, StatusCode::Ok);
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_get_morph_binding_weight(
                     entity,
                     signature,
                     name.as_ptr(),
                     name.len() as i32,
-                    &mut weight as *mut f32,
+                    Some(&mut weight),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
-            assert!((weight - 0.75).abs() < 1e-5);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert!((unsafe { weight.assume_init() } - 0.75).abs() < 1e-5);
 
             let unknown = b"Grin";
+            // SAFETY: the name is a live byte string of the length passed.
             let status = unsafe {
                 acacia_skinned_mesh_renderer_set_morph_binding_weight(
                     entity,

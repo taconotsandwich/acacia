@@ -26,7 +26,7 @@ fn require_matching_binding(
 
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     entity: FfiEntity,
@@ -35,9 +35,10 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     name_len: i32,
     weight: f32,
 ) -> StatusCode {
-    let name = match unsafe { read_utf8(name_ptr, name_len, "blend shape name") } {
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -56,23 +57,23 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
 
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_weight` must
-/// point to a valid, writable `f32`.
+/// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     entity: FfiEntity,
     binding_signature: u64,
     name_ptr: *const u8,
     name_len: i32,
-    out_weight: *mut f32,
+    out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    if out_weight.is_null() {
-        set_last_error("null blend shape weight output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let name = match unsafe { read_utf8(name_ptr, name_len, "blend shape name") } {
+    let out_weight = match required(out_weight) {
+        Ok(out) => out,
+        Err(err) => return report("out_weight", err),
+    };
+    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
-        Err(status) => return status,
+        Err(err) => return report("name_ptr", err),
     };
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -84,7 +85,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
         }
         match blend_shape_weight_on_world(world, e, name) {
             Ok(weight) => {
-                unsafe { *out_weight = weight };
+                out_weight.write(weight);
                 StatusCode::Ok
             }
             Err(status) => status,

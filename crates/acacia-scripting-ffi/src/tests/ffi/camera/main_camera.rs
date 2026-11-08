@@ -1,13 +1,13 @@
     #[test]
     fn get_main_null_ptr() {
-        let status = unsafe { acacia_camera3d_get_main(std::ptr::null_mut()) };
+        let status = acacia_camera3d_get_main(None);
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
     fn get_main_no_world() {
-        let mut out = FfiEntity(0);
-        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        let mut out = MaybeUninit::<FfiEntity>::uninit();
+        let status = acacia_camera3d_get_main(Some(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -15,8 +15,8 @@
     fn get_main_no_cameras() {
         let mut world = setup_world();
         enter_world(&mut world, |_| {
-            let mut out = FfiEntity(0);
-            let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+            let mut out = MaybeUninit::<FfiEntity>::uninit();
+            let status = acacia_camera3d_get_main(Some(&mut out));
             assert_eq!(status, StatusCode::ComponentNotFound);
         })
         .expect("no world is bound");
@@ -33,7 +33,7 @@
             projection_type: FfiProjectionType::PERSPECTIVE,
             ..Default::default()
         };
-        cross_world(world, || unsafe { acacia_camera3d_set(entity, &camera) });
+        cross_world(world, || acacia_camera3d_set(entity, Some(&camera)));
         world.set_component_enabled::<acacia_render3d::Camera3D>(entity.into(), enabled != 0);
         world.add_component(
             acacia_core::Entity::from(entity),
@@ -43,10 +43,11 @@
     }
 
     fn main_camera() -> FfiEntity {
-        let mut out = FfiEntity(0);
-        let status = unsafe { acacia_camera3d_get_main(&mut out as *mut FfiEntity) };
+        let mut out = MaybeUninit::<FfiEntity>::uninit();
+        let status = acacia_camera3d_get_main(Some(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        out
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        unsafe { out.assume_init() }
     }
 
     #[test]

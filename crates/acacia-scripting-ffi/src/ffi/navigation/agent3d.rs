@@ -1,5 +1,7 @@
 use acacia_ecs::LocalTransform3D;
 use acacia_navigation3d::NavMeshAgent3D;
+use acacia_scripting_core::abi::{copy_truncating, query_out_slice, required};
+use acacia_scripting_core::report;
 
 use super::*;
 
@@ -85,16 +87,15 @@ pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> 
 }
 
 /// Read the current velocity of the entity's NavMeshAgent3D.
-///
-/// # Safety
-///
-/// `out` may be null (in which case `false` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *mut FfiVec3) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+pub extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
@@ -103,7 +104,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
     });
     match velocity {
         Some(Some(v)) => {
-            write_vec3(out, v);
+            out.write(FfiVec3::from(v));
             FFI_TRUE
         }
         Some(None) => {
@@ -120,19 +121,18 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Differs
 /// from [`acacia_nav_agent_get_velocity`] only when RVO avoidance has
 /// adjusted the velocity to avoid collisions.
-///
-/// # Safety
-///
-/// `out` may be null (in which case `false` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
+pub extern "C" fn acacia_nav_agent_get_desired_velocity(
     entity: FfiEntity,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
@@ -141,8 +141,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
     });
     match velocity {
         Some(Some(v)) => {
-            // SAFETY: `out` is non-null and writable; verified above.
-            write_vec3(out, v);
+            out.write(FfiVec3::from(v));
             FFI_TRUE
         }
         Some(None) => {
@@ -224,20 +223,18 @@ pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 
 /// `true` and fills `out_data` when the agent is paused at a link;
 /// `false` otherwise. The tag bytes are exposed separately via
 /// [`acacia_nav_agent_get_current_off_mesh_link_tag`].
-///
-/// # Safety
-///
-/// `out_data` may be null (returns `false`) or point to a writable
-/// [`FfiOffMeshLinkData`] value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
+pub extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     entity: FfiEntity,
-    out_data: *mut FfiOffMeshLinkData,
+    out_data: Out<'_, FfiOffMeshLinkData>,
 ) -> u8 {
-    if out_data.is_null() {
-        set_last_error("out_data must not be null");
-        return FFI_ERROR;
-    }
+    let out_data = match required(out_data) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_data", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     let snapshot = with_world(|world| {
         world
@@ -246,27 +243,16 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     });
     match snapshot {
         Some(Some(link)) => {
-            // SAFETY: caller asserts `out_data` is writable when non-null.
-            unsafe {
-                *out_data = FfiOffMeshLinkData {
-                    start: FfiVec3 {
-                        x: link.start.x,
-                        y: link.start.y,
-                        z: link.start.z,
-                    },
-                    end: FfiVec3 {
-                        x: link.end.x,
-                        y: link.end.y,
-                        z: link.end.z,
-                    },
-                    bidirectional: link.bidirectional as u8,
-                    area: link.area,
-                    _pad0: 0,
-                    _pad1: 0,
-                    width: link.width,
-                    tag_len: link.tag.len() as u32,
-                };
-            }
+            out_data.write(FfiOffMeshLinkData {
+                start: FfiVec3::from(link.start),
+                end: FfiVec3::from(link.end),
+                bidirectional: link.bidirectional as u8,
+                area: link.area,
+                _pad0: 0,
+                _pad1: 0,
+                width: link.width,
+                tag_len: link.tag.len() as u32,
+            });
             FFI_TRUE
         }
         Some(None) => {
@@ -294,14 +280,22 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
 ///
 /// # Safety
 ///
-/// `out_tag` may be null when `out_capacity == 0`; otherwise it must be
-/// writable for at least `out_capacity` `u8` bytes.
+/// `out_tag` points to `out_capacity` writable bytes, or is null to ask only
+/// for the tag length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     entity: FfiEntity,
     out_tag: *mut u8,
     out_capacity: u32,
 ) -> i32 {
+    // SAFETY: C# passes `out_tag` as `out_capacity` writable bytes, or null.
+    let out_tag = match unsafe { query_out_slice(out_tag, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_tag", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     let e = entity_or_default(entity);
     let tag = with_world(|world| {
         world
@@ -324,20 +318,10 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
             return ERROR_NO_WORLD;
         }
     };
-    let bytes = tag.as_bytes();
-    let total = bytes.len();
-    if total > out_capacity as usize {
+    if tag.len() > out_capacity as usize {
         return TRUNCATED;
     }
-    if !out_tag.is_null() && total > 0 {
-        // SAFETY: caller asserts `out_tag` is writable for at least
-        // `out_capacity` bytes, and `total <= out_capacity` by the
-        // check above.
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_tag, total);
-        }
-    }
-    total as i32
+    copy_truncating(out_tag, tag.as_bytes()).required as i32
 }
 
 /// Whether the entity's NavMeshAgent3D has reached its destination.
@@ -363,19 +347,15 @@ pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
 
 /// Read the destination of the entity's NavMeshAgent3D. Returns true and fills
 /// `out` if a destination is set.
-///
-/// # Safety
-///
-/// `out` may be null (in which case `false` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_agent_get_destination(
-    entity: FfiEntity,
-    out: *mut FfiVec3,
-) -> u8 {
-    if out.is_null() {
-        set_last_error("out must not be null");
-        return FFI_ERROR;
-    }
+pub extern "C" fn acacia_nav_agent_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return FFI_ERROR;
+        }
+    };
     let e = entity_or_default(entity);
     let destination = with_world(|world| {
         world
@@ -384,7 +364,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_destination(
     });
     match destination {
         Some(Some(d)) => {
-            write_vec3(out, d);
+            out.write(FfiVec3::from(d));
             FFI_TRUE
         }
         Some(None) => {
@@ -431,17 +411,25 @@ pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 
 ///
 /// # Safety
 ///
-/// Out-pointers may be null (skipped) or valid. `out_waypoints` must be
-/// valid for at least `out_capacity` `FfiVec3` elements when non-null.
+/// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
+/// null to ask only for the counts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_path(
     entity: FfiEntity,
     out_waypoints: *mut FfiVec3,
     out_capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
+    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
+    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_waypoints", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     let e = entity_or_default(entity);
     let path_owned = with_world(|world| {
         world
@@ -449,16 +437,14 @@ pub unsafe extern "C" fn acacia_nav_agent_get_path(
             .map(|agent| agent.path().clone())
     });
     match path_owned {
-        Some(Some(path)) => unsafe {
-            write_path_into_buffer(
-                &path,
-                out_waypoints,
-                out_capacity,
-                out_count,
-                out_is_complete,
-                out_total_length,
-            )
-        },
+        Some(Some(path)) => write_path_into_buffer(
+            &path,
+            out_waypoints,
+            out_capacity,
+            out_count,
+            out_is_complete,
+            out_total_length,
+        ),
         Some(None) => ERROR_INVALID_ARG,
         None => ERROR_NO_WORLD,
     }

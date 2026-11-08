@@ -1,9 +1,12 @@
+use std::mem::MaybeUninit;
+
 use super::*;
 use acacia_animation2d::{AnimationClip2D, Animator2D};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -22,7 +25,7 @@ fn play_inserts_player_and_starts_playback() {
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
 
-        let status = unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
+        let status = acacia_animator2d_play(entity, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
         with_world_mut(|w| {
@@ -44,7 +47,7 @@ fn pause_and_resume_toggle_playback() {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        let status = unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
+        let status = acacia_animator2d_play(entity, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(acacia_animator2d_pause(entity), StatusCode::Ok);
@@ -73,7 +76,7 @@ fn set_speed_updates_player() {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
+        acacia_animator2d_play(entity, Some(&bytes));
 
         assert_eq!(acacia_animator2d_set_speed(entity, 2.5), StatusCode::Ok);
         with_world_mut(|w| {
@@ -93,11 +96,13 @@ fn current_frame_writes_minus_one_for_unloaded_clip() {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
+        acacia_animator2d_play(entity, Some(&bytes));
 
-        let mut frame: i32 = 12345;
-        let status = unsafe { acacia_animator2d_current_frame(entity, &mut frame as *mut i32) };
+        let mut frame = MaybeUninit::<i32>::uninit();
+        let status = acacia_animator2d_current_frame(entity, Some(&mut frame));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let frame = unsafe { frame.assume_init() };
         assert_eq!(frame, -1, "unloaded clip resolves to -1");
     })
     .expect("no world is bound");
@@ -110,11 +115,13 @@ fn just_finished_reads_pulse() {
         let entity = acacia_entity_create();
         let id = AssetId::new();
         let bytes = *id.uuid().as_bytes();
-        unsafe { acacia_animator2d_play(entity, bytes.as_ptr()) };
+        acacia_animator2d_play(entity, Some(&bytes));
 
-        let mut finished: u8 = 0xAB;
-        let status = unsafe { acacia_animator2d_just_finished(entity, &mut finished as *mut u8) };
+        let mut finished = MaybeUninit::<u8>::uninit();
+        let status = acacia_animator2d_just_finished(entity, Some(&mut finished));
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let finished = unsafe { finished.assume_init() };
         assert_eq!(finished, 0, "freshly played clip has not finished");
     })
     .expect("no world is bound");
@@ -138,20 +145,47 @@ fn methods_report_component_not_found_without_player() {
             StatusCode::ComponentNotFound
         );
 
-        let mut frame: i32 = 0;
+        let mut frame = MaybeUninit::<i32>::uninit();
         assert_eq!(
-            unsafe { acacia_animator2d_current_frame(entity, &mut frame as *mut i32) },
+            acacia_animator2d_current_frame(entity, Some(&mut frame)),
             StatusCode::ComponentNotFound
         );
-        let mut finished: u8 = 0;
+        let mut finished = MaybeUninit::<u8>::uninit();
         assert_eq!(
-            unsafe { acacia_animator2d_just_finished(entity, &mut finished as *mut u8) },
+            acacia_animator2d_just_finished(entity, Some(&mut finished)),
             StatusCode::ComponentNotFound
         );
 
         // Keep an unused import honest in case `Handle` is only needed by
         // direct-construction helpers in future tests.
         let _ = Handle::<AnimationClip2D>::new(AssetId::new());
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn null_id_and_outs_report_the_argument() {
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        assert_eq!(
+            acacia_animator2d_play(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
+
+        let bytes = *AssetId::new().uuid().as_bytes();
+        assert_eq!(acacia_animator2d_play(entity, Some(&bytes)), StatusCode::Ok);
+        assert_eq!(
+            acacia_animator2d_current_frame(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(
+            acacia_animator2d_just_finished(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("no world is bound");
 }

@@ -1,14 +1,12 @@
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::report;
 
 /// Set a single pixel on a runtime Texture2D (CPU buffer).
-///
-/// # Safety
-///
-/// The world pointer must be set.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_pixel(
     handle: u64,
@@ -42,24 +40,32 @@ pub extern "C" fn acacia_texture2d_set_pixel(
 }
 
 /// Get a single pixel from a runtime Texture2D (CPU buffer).
-///
-/// # Safety
-///
-/// `out_r`, `out_g`, `out_b`, `out_a` must be valid, writable pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_get_pixel(
+pub extern "C" fn acacia_texture2d_get_pixel(
     handle: u64,
     x: i32,
     y: i32,
-    out_r: *mut f32,
-    out_g: *mut f32,
-    out_b: *mut f32,
-    out_a: *mut f32,
+    out_r: Out<'_, f32>,
+    out_g: Out<'_, f32>,
+    out_b: Out<'_, f32>,
+    out_a: Out<'_, f32>,
 ) -> StatusCode {
-    if out_r.is_null() || out_g.is_null() || out_b.is_null() || out_a.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_r = match required(out_r) {
+        Ok(out) => out,
+        Err(err) => return report("out_r", err),
+    };
+    let out_g = match required(out_g) {
+        Ok(out) => out,
+        Err(err) => return report("out_g", err),
+    };
+    let out_b = match required(out_b) {
+        Ok(out) => out,
+        Err(err) => return report("out_b", err),
+    };
+    let out_a = match required(out_a) {
+        Ok(out) => out,
+        Err(err) => return report("out_a", err),
+    };
     if x < 0 || y < 0 {
         set_last_error("pixel coordinates must be non-negative");
         return StatusCode::InvalidArgument;
@@ -70,12 +76,10 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixel(
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_pixel(h, x as u32, y as u32) {
             Some(px) => {
-                unsafe {
-                    *out_r = px[0];
-                    *out_g = px[1];
-                    *out_b = px[2];
-                    *out_a = px[3];
-                }
+                out_r.write(px[0]);
+                out_g.write(px[1]);
+                out_b.write(px[2]);
+                out_a.write(px[3]);
                 StatusCode::Ok
             }
             None => {
@@ -96,23 +100,23 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixel(
 ///
 /// # Safety
 ///
-/// `data` must point to at least `len` readable bytes.
+/// `data` points to `len` readable bytes, or `len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_set_pixels(
     handle: u64,
     data: *const u8,
     len: i32,
 ) -> StatusCode {
-    if data.is_null() || len < 0 {
-        set_last_error("null data pointer or negative length");
-        return StatusCode::InvalidArgument;
-    }
-    let slice = unsafe { std::slice::from_raw_parts(data, len as usize) };
+    // SAFETY: C# passes `data` as `len` readable bytes.
+    let data = match unsafe { slice(data, len) } {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
-        if reg.set_pixels(h, slice) {
+        if reg.set_pixels(h, data) {
             StatusCode::Ok
         } else {
             set_last_error("invalid handle or data length mismatch");
@@ -131,27 +135,26 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(
 ///
 /// # Safety
 ///
-/// `out_data` must point to at least `buf_len` writable bytes.
+/// `out_data` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_pixels(
     handle: u64,
     out_data: *mut u8,
     buf_len: i32,
 ) -> StatusCode {
-    if out_data.is_null() || buf_len < 0 {
-        set_last_error("null output pointer or negative length");
-        return StatusCode::InvalidArgument;
-    }
+    // SAFETY: C# passes `out_data` as `buf_len` writable bytes.
+    let out_data = match unsafe { out_slice(out_data, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_data", err),
+    };
 
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         match reg.get_pixels(h) {
             Some(pixels) => {
-                let copy_len = pixels.len().min(buf_len as usize);
-                unsafe {
-                    std::ptr::copy_nonoverlapping(pixels.as_ptr(), out_data, copy_len);
-                }
+                // A short buffer receives the leading bytes; the status stays Ok.
+                let _ = copy_truncating(out_data, pixels);
                 StatusCode::Ok
             }
             None => {

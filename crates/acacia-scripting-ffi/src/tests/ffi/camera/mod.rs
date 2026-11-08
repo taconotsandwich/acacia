@@ -2,10 +2,13 @@ use super::*;
 
 #[cfg(test)]
 mod cases {
+    use std::mem::MaybeUninit;
+
     use acacia_ecs::world::World;
 
     use super::*;
     use acacia_scripting_core::FfiVec3;
+    use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 
@@ -25,4 +28,5 @@ mod cases {
     include!("convergence.rs");
     include!("cut.rs");
     include!("effects.rs");
+    include!("buffers.rs");
 }

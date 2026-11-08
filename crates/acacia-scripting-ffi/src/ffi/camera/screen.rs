@@ -1,6 +1,7 @@
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
 /// Build the world-space ray through a screen point (pixels, top-left origin):
 /// the origin lies on the near plane and the direction is normalized, pointing
@@ -47,23 +48,22 @@ fn pixel_ray(
 /// The result's `z` is the view-space depth in world units: the distance along
 /// the camera's forward axis, positive in front of the camera. Mirrors the `z`
 /// that `acacia_camera3d_screen_to_world` accepts, so the two round-trip.
-///
-/// # Safety
-///
-/// `world_point` must point to a valid, readable `FfiVec3`.
-/// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
+pub extern "C" fn acacia_camera3d_world_to_screen(
     entity: FfiEntity,
-    world_point: *const FfiVec3,
+    world_point: In<'_, FfiVec3>,
     viewport_w: f32,
     viewport_h: f32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    if world_point.is_null() || out.is_null() {
-        set_last_error("null pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let world_point = match required(world_point) {
+        Ok(point) => *point,
+        Err(err) => return report("world_point", err),
+    };
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
             }
         };
 
-        let wp: glam::Vec3 = unsafe { (*world_point).into() };
+        let wp: glam::Vec3 = world_point.into();
         let view = cam.view_matrix(&gt);
         let proj = cam.projection_matrix();
         let vp = proj * view;
@@ -103,13 +103,11 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
         let forward = gt.rotation * glam::Vec3::Z;
         let depth = (wp - gt.position).dot(forward);
 
-        unsafe {
-            *out = FfiVec3 {
-                x: screen_x,
-                y: screen_y,
-                z: depth,
-            }
-        };
+        out.write(FfiVec3 {
+            x: screen_x,
+            y: screen_y,
+            z: depth,
+        });
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -125,23 +123,22 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
 /// returned point lies on the ray through the pixel, at that distance along the
 /// camera's forward axis (`z = 0` is the camera plane). Round-trips with
 /// `acacia_camera3d_world_to_screen`.
-///
-/// # Safety
-///
-/// `screen_point` must point to a valid, readable `FfiVec3`.
-/// `out` must point to a valid, writable `FfiVec3`. Neither must be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
+pub extern "C" fn acacia_camera3d_screen_to_world(
     entity: FfiEntity,
-    screen_point: *const FfiVec3,
+    screen_point: In<'_, FfiVec3>,
     viewport_w: f32,
     viewport_h: f32,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    if screen_point.is_null() || out.is_null() {
-        set_last_error("null pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let screen_point = match required(screen_point) {
+        Ok(point) => *point,
+        Err(err) => return report("screen_point", err),
+    };
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -164,7 +161,7 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
             }
         };
 
-        let sp: glam::Vec3 = unsafe { (*screen_point).into() };
+        let sp: glam::Vec3 = screen_point.into();
         let (origin, dir) = match pixel_ray(&cam, &gt, sp.x, sp.y, viewport_w, viewport_h) {
             Ok(ray) => ray,
             Err(msg) => {
@@ -182,7 +179,7 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
         }
         let world_pos = origin + dir * ((sp.z - depth_at_origin) / depth_rate);
 
-        unsafe { *out = FfiVec3::from(world_pos) };
+        out.write(FfiVec3::from(world_pos));
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -196,25 +193,24 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
 /// Build a world-space picking ray through a screen point (pixels, top-left
 /// origin). The ray origin lies on the near plane; the direction is normalized
 /// and points into the scene.
-///
-/// # Safety
-///
-/// `out_origin` and `out_direction` must point to valid, writable `FfiVec3`s.
-/// Neither must be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_camera3d_screen_point_to_ray(
+pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     entity: FfiEntity,
     screen_x: f32,
     screen_y: f32,
     viewport_w: f32,
     viewport_h: f32,
-    out_origin: *mut FfiVec3,
-    out_direction: *mut FfiVec3,
+    out_origin: Out<'_, FfiVec3>,
+    out_direction: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    if out_origin.is_null() || out_direction.is_null() {
-        set_last_error("null pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_origin = match required(out_origin) {
+        Ok(out) => out,
+        Err(err) => return report("out_origin", err),
+    };
+    let out_direction = match required(out_direction) {
+        Ok(out) => out,
+        Err(err) => return report("out_direction", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -239,10 +235,8 @@ pub unsafe extern "C" fn acacia_camera3d_screen_point_to_ray(
 
         match pixel_ray(&cam, &gt, screen_x, screen_y, viewport_w, viewport_h) {
             Ok((origin, dir)) => {
-                unsafe {
-                    *out_origin = FfiVec3::from(origin);
-                    *out_direction = FfiVec3::from(dir);
-                }
+                out_origin.write(FfiVec3::from(origin));
+                out_direction.write(FfiVec3::from(dir));
                 StatusCode::Ok
             }
             Err(msg) => {

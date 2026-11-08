@@ -127,12 +127,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     world.insert_resource(baseline);
     world.insert_resource(registry);
     let (replaced, status) = enter_world(&mut world, |_| {
-        let status = unsafe {
-            acacia_render_pipeline_apply_config(
-                BUILTIN_RENDERER.as_ptr(),
-                BUILTIN_RENDERER.len() as i32,
-            )
-        };
+        let status = apply_config(BUILTIN_RENDERER);
         let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
             .map(feature_id)
             .collect();
@@ -172,8 +167,7 @@ fn apply_config_takes_the_state_of_a_plugin_feature_it_names() {
     world.insert_resource(baseline);
     world.insert_resource(populated_registry());
     let (replaced, status) = enter_world(&mut world, |_| {
-        let status =
-            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let status = apply_config(config.as_bytes());
         let replaced: Vec<(String, bool)> = (0..acacia_render_pipeline_get_feature_count())
             .map(|index| {
                 (

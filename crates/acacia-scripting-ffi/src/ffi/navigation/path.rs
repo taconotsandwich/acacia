@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_navigation_core::{NavigationWorld, PathHandle};
+use acacia_scripting_core::abi::{query_out_slice, required};
+use acacia_scripting_core::report;
 
 use super::*;
 
@@ -54,9 +56,8 @@ fn lock_registry() -> std::sync::MutexGuard<'static, HandleRegistry> {
 ///
 /// # Safety
 ///
-/// All out-pointers may be null (skipped) or point to writable memory of the
-/// declared size; `out_waypoints` must remain valid for at least `out_capacity`
-/// `FfiVec3` elements when non-null.
+/// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
+/// null to ask only for the counts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_find_path(
     start: FfiVec3,
@@ -64,10 +65,18 @@ pub unsafe extern "C" fn acacia_nav_find_path(
     agent_type_id: u32,
     out_waypoints: *mut FfiVec3,
     out_capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
+    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
+    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_waypoints", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     let path = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.find_path(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
     }) {
@@ -83,16 +92,14 @@ pub unsafe extern "C" fn acacia_nav_find_path(
     };
 
     match path {
-        Some(path) => unsafe {
-            write_path_into_buffer(
-                &path,
-                out_waypoints,
-                out_capacity,
-                out_count,
-                out_is_complete,
-                out_total_length,
-            )
-        },
+        Some(path) => write_path_into_buffer(
+            &path,
+            out_waypoints,
+            out_capacity,
+            out_count,
+            out_is_complete,
+            out_total_length,
+        ),
         None => ERROR_INVALID_ARG,
     }
 }
@@ -156,17 +163,25 @@ pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
 ///
 /// # Safety
 ///
-/// Out-pointers must be valid or null. `out_waypoints` must be valid for at
-/// least `out_capacity` `FfiVec3` elements when non-null.
+/// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
+/// null to ask only for the counts.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
     handle: u64,
     out_waypoints: *mut FfiVec3,
     out_capacity: u32,
-    out_count: *mut u32,
-    out_is_complete: *mut u8,
-    out_total_length: *mut f32,
+    out_count: Out<'_, u32>,
+    out_is_complete: Out<'_, u8>,
+    out_total_length: Out<'_, f32>,
 ) -> i32 {
+    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
+    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_waypoints", err);
+            return ERROR_INVALID_ARG;
+        }
+    };
     if handle == 0 {
         return ERROR_INVALID_HANDLE;
     }
@@ -186,16 +201,14 @@ pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
     }
 
     match registry.entries.get(&handle) {
-        Some(HandleState::Ready(path)) => unsafe {
-            write_path_into_buffer(
-                path,
-                out_waypoints,
-                out_capacity,
-                out_count,
-                out_is_complete,
-                out_total_length,
-            )
-        },
+        Some(HandleState::Ready(path)) => write_path_into_buffer(
+            path,
+            out_waypoints,
+            out_capacity,
+            out_count,
+            out_is_complete,
+            out_total_length,
+        ),
         _ => ERROR_INVALID_HANDLE,
     }
 }
@@ -212,21 +225,20 @@ pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
 
 /// Find the nearest point on the navmesh within `max_distance` of `world_pos`.
 /// Returns true and fills `out_hit` if a point was found.
-///
-/// # Safety
-///
-/// `out_hit` may be null (in which case `false` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_sample_position(
+pub extern "C" fn acacia_nav_sample_position(
     world_pos: FfiVec3,
     max_distance: f32,
     agent_type_id: u32,
-    out_hit: *mut FfiNavMeshHit,
+    out_hit: Out<'_, FfiNavMeshHit>,
 ) -> u8 {
-    if out_hit.is_null() {
-        set_last_error("out_hit must not be null");
-        return FFI_ERROR;
-    }
+    let out_hit = match required(out_hit) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_hit", err);
+            return FFI_ERROR;
+        }
+    };
     let hit = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.sample_position(vec3_from_ffi(world_pos), max_distance, agent_type_id)
     }) {
@@ -242,23 +254,13 @@ pub unsafe extern "C" fn acacia_nav_sample_position(
     };
     match hit {
         Some(hit) => {
-            unsafe {
-                *out_hit = FfiNavMeshHit {
-                    position: FfiVec3 {
-                        x: hit.position.x,
-                        y: hit.position.y,
-                        z: hit.position.z,
-                    },
-                    normal: FfiVec3 {
-                        x: hit.normal.x,
-                        y: hit.normal.y,
-                        z: hit.normal.z,
-                    },
-                    distance: hit.distance,
-                    polygon_index: hit.polygon_index,
-                    area: hit.area as u32,
-                };
-            }
+            out_hit.write(FfiNavMeshHit {
+                position: FfiVec3::from(hit.position),
+                normal: FfiVec3::from(hit.normal),
+                distance: hit.distance,
+                polygon_index: hit.polygon_index,
+                area: hit.area as u32,
+            });
             FFI_TRUE
         }
         None => FFI_FALSE,
@@ -267,21 +269,20 @@ pub unsafe extern "C" fn acacia_nav_sample_position(
 
 /// Trace a ray across the navmesh surface. Returns true if the ray exited
 /// the mesh (hit an edge); the exit point is written into `out_hit`.
-///
-/// # Safety
-///
-/// `out_hit` may be null (in which case `false` is always returned).
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav_raycast(
+pub extern "C" fn acacia_nav_raycast(
     start: FfiVec3,
     end: FfiVec3,
     agent_type_id: u32,
-    out_hit: *mut FfiNavMeshHit,
+    out_hit: Out<'_, FfiNavMeshHit>,
 ) -> u8 {
-    if out_hit.is_null() {
-        set_last_error("out_hit must not be null");
-        return FFI_ERROR;
-    }
+    let out_hit = match required(out_hit) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_hit", err);
+            return FFI_ERROR;
+        }
+    };
     let result = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.get_query(agent_type_id)
             .map(|q| q.raycast(vec3_from_ffi(start), vec3_from_ffi(end)))
@@ -298,23 +299,13 @@ pub unsafe extern "C" fn acacia_nav_raycast(
     };
     match result {
         Some(result) => {
-            unsafe {
-                *out_hit = FfiNavMeshHit {
-                    position: FfiVec3 {
-                        x: result.position.x,
-                        y: result.position.y,
-                        z: result.position.z,
-                    },
-                    normal: FfiVec3 {
-                        x: result.normal.x,
-                        y: result.normal.y,
-                        z: result.normal.z,
-                    },
-                    distance: result.distance,
-                    polygon_index: u32::MAX,
-                    area: 0,
-                };
-            }
+            out_hit.write(FfiNavMeshHit {
+                position: FfiVec3::from(result.position),
+                normal: FfiVec3::from(result.normal),
+                distance: result.distance,
+                polygon_index: u32::MAX,
+                area: 0,
+            });
             // hit == true means the ray reached the end without leaving;
             // for the C# API we surface "did the ray leave the navmesh".
             ffi_bool(!result.hit)

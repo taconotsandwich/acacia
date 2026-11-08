@@ -22,7 +22,7 @@
 
             let ffi = physical_lens_camera();
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::Ok
             );
 
@@ -112,7 +112,7 @@
             ];
             for cam in invalid {
                 assert_eq!(
-                    unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                    acacia_camera3d_set(entity, Some(&cam)),
                     StatusCode::InvalidArgument,
                     "{cam:?} must be rejected"
                 );
@@ -143,7 +143,7 @@
             let mut ffi = get_cam(entity);
             ffi.priority = 12;
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::Ok
             );
 
@@ -177,7 +177,7 @@
 
             let written = physical_lens_camera();
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &written as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&written)),
                 StatusCode::Ok
             );
             assert_eq!(get_cam(entity), written, "must read its own write");

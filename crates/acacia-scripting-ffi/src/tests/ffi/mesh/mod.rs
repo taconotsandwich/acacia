@@ -4,6 +4,7 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::encode_mesh;
 use acacia_mesh::{Mesh, MeshLoader, VertexFormat};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::data::{MeshChannels, build_mesh_from_channels};
@@ -22,8 +23,7 @@ fn create_primitive_registers_renderable_mesh() {
     enter_world(&mut world, |scope| {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
-        let status =
-            unsafe { acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, bytes.as_ptr()) };
+        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
         let asset_id = AssetId::from_uuid(id);
@@ -45,8 +45,7 @@ fn create_primitive_sphere_uses_subdivisions() {
     enter_world(&mut world, |scope| {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
-        let status =
-            unsafe { acacia_mesh_create_primitive(PRIMITIVE_KIND_SPHERE, 16, 8, bytes.as_ptr()) };
+        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_SPHERE, 16, 8, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
@@ -67,7 +66,7 @@ fn create_primitive_rejects_unknown_kind() {
     enter_world(&mut world, |_| {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
-        let status = unsafe { acacia_mesh_create_primitive(99, 0, 0, bytes.as_ptr()) };
+        let status = acacia_mesh_create_primitive(99, 0, 0, Some(&bytes));
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -77,9 +76,9 @@ fn create_primitive_rejects_unknown_kind() {
 fn create_primitive_rejects_null_pointer() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let status =
-            unsafe { acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, std::ptr::null()) };
+        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, None);
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
     })
     .expect("no world is bound");
 }
@@ -108,11 +107,12 @@ fn triangle() -> (Vec<f32>, Vec<f32>, Vec<f32>, Vec<u32>) {
     (positions, normals, uvs, indices)
 }
 
-unsafe fn create_triangle(asset_bytes: &[u8; 16]) -> StatusCode {
+fn create_triangle(asset_bytes: &[u8; 16]) -> StatusCode {
     let (positions, normals, uvs, indices) = triangle();
+    // SAFETY: each channel pointer is a live array holding its count of elements.
     unsafe {
         acacia_mesh_create_from_data(
-            asset_bytes.as_ptr(),
+            Some(asset_bytes),
             positions.as_ptr(),
             3,
             normals.as_ptr(),
@@ -133,7 +133,7 @@ fn create_from_data_round_trips_geometry_and_bounds() {
     enter_world(&mut world, |scope| {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
-        assert_eq!(unsafe { create_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&bytes), StatusCode::Ok);
 
         scope.with_mut(|world| {
             let server = world.get_resource::<AssetServer>().unwrap();
@@ -162,9 +162,10 @@ fn create_from_data_derives_vertex_format_from_channels() {
         let indices = [0u32, 1, 2];
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_create_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 3,
                 std::ptr::null(),
@@ -205,9 +206,10 @@ fn create_from_data_round_trips_per_vertex_colors() {
         ];
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_create_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 3,
                 normals.as_ptr(),
@@ -242,7 +244,7 @@ fn update_from_data_replaces_geometry_in_place() {
     enter_world(&mut world, |scope| {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
-        assert_eq!(unsafe { create_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&bytes), StatusCode::Ok);
 
         // A larger quad (4 verts, 6 indices) with different bounds.
         let positions = vec![
@@ -254,9 +256,10 @@ fn update_from_data_replaces_geometry_in_place() {
         let normals = vec![0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0];
         let uvs = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0];
         let indices = [0u32, 1, 2, 2, 3, 0];
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_update_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 4,
                 normals.as_ptr(),
@@ -298,14 +301,14 @@ fn update_emits_reloaded_event_but_recreate_does_not() {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
         let asset_id = AssetId::from_uuid(id);
-        assert_eq!(unsafe { create_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&bytes), StatusCode::Ok);
 
         // Drain creation events so we observe only what follows.
         let _ = scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
 
         // Re-running create with the SAME id dedups (load_from_bytes returns the
         // existing handle WITHOUT reloading): no Reloaded event.
-        assert_eq!(unsafe { create_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&bytes), StatusCode::Ok);
         let after_recreate =
             scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
         assert!(
@@ -316,7 +319,7 @@ fn update_emits_reloaded_event_but_recreate_does_not() {
         );
 
         // Update goes through perform_reload, which DOES emit Reloaded.
-        assert_eq!(unsafe { create_update_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_update_triangle(&bytes), StatusCode::Ok);
         let after_update =
             scope.with_mut(|world| world.get_resource::<AssetServer>().unwrap().drain_events());
         assert!(
@@ -336,9 +339,9 @@ fn release_evicts_and_makes_use_after_fail() {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
         let asset_id = AssetId::from_uuid(id);
-        assert_eq!(unsafe { create_triangle(&bytes) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&bytes), StatusCode::Ok);
 
-        let status = unsafe { acacia_mesh_release(bytes.as_ptr()) };
+        let status = acacia_mesh_release(Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
         // The CPU entry is gone after release.
@@ -348,11 +351,11 @@ fn release_evicts_and_makes_use_after_fail() {
         });
 
         // Use-after-release of Update fails loudly.
-        let update_status = unsafe { create_update_triangle(&bytes) };
+        let update_status = create_update_triangle(&bytes);
         assert_eq!(update_status, StatusCode::InvalidArgument);
 
         // Releasing an unknown id also fails loudly.
-        let second_release = unsafe { acacia_mesh_release(bytes.as_ptr()) };
+        let second_release = acacia_mesh_release(Some(&bytes));
         assert_eq!(second_release, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -364,6 +367,7 @@ fn resident_count_tracks_script_mesh_create_and_release() {
     enter_world(&mut world, |_| {
         // The exact dogfood scenario for finding #43: script meshes are minted
         // by Mesh.Create and must be observable for leak detection.
+        // SAFETY: the type name is a live string of the length passed.
         let count = || unsafe {
             crate::ffi::asset::acacia_asset_resident_count(
                 "acacia.mesh.mesh".as_ptr(),
@@ -375,16 +379,13 @@ fn resident_count_tracks_script_mesh_create_and_release() {
 
         let ids: Vec<[u8; 16]> = (0..4).map(|_| uuid::Uuid::new_v4().into_bytes()).collect();
         for (i, bytes) in ids.iter().enumerate() {
-            assert_eq!(unsafe { create_triangle(bytes) }, StatusCode::Ok);
+            assert_eq!(create_triangle(bytes), StatusCode::Ok);
             assert_eq!(count(), (i + 1) as i32, "count rises by one per Create");
         }
 
         // Releasing meshes drops the resident count one-for-one.
         for (i, bytes) in ids.iter().enumerate() {
-            assert_eq!(
-                unsafe { acacia_mesh_release(bytes.as_ptr()) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_mesh_release(Some(bytes)), StatusCode::Ok);
             assert_eq!(
                 count(),
                 (ids.len() - i - 1) as i32,
@@ -397,11 +398,12 @@ fn resident_count_tracks_script_mesh_create_and_release() {
     .expect("no world is bound");
 }
 
-unsafe fn create_update_triangle(asset_bytes: &[u8; 16]) -> StatusCode {
+fn create_update_triangle(asset_bytes: &[u8; 16]) -> StatusCode {
     let (positions, normals, uvs, indices) = triangle();
+    // SAFETY: each channel pointer is a live array holding its count of elements.
     unsafe {
         acacia_mesh_update_from_data(
-            asset_bytes.as_ptr(),
+            Some(asset_bytes),
             positions.as_ptr(),
             3,
             normals.as_ptr(),
@@ -424,9 +426,10 @@ fn create_from_data_rejects_out_of_range_index() {
         let indices = [0u32, 1, 9]; // 9 >= 3 vertices
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_create_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 3,
                 std::ptr::null(),
@@ -461,9 +464,10 @@ fn create_from_data_rejects_non_multiple_of_three_indices() {
         let indices = [0u32, 1]; // 2 indices, not a triangle
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_create_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 3,
                 std::ptr::null(),
@@ -490,9 +494,10 @@ fn create_from_data_rejects_mismatched_optional_channel() {
         let indices = [0u32, 1, 2];
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
+        // SAFETY: each channel pointer is a live array holding its count of elements.
         let status = unsafe {
             acacia_mesh_create_from_data(
-                bytes.as_ptr(),
+                Some(&bytes),
                 positions.as_ptr(),
                 3,
                 normals.as_ptr(),
@@ -517,7 +522,7 @@ fn update_unknown_id_fails_loudly() {
         let id = uuid::Uuid::new_v4();
         let bytes = id.into_bytes();
         // Never created.
-        let status = unsafe { create_update_triangle(&bytes) };
+        let status = create_update_triangle(&bytes);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -561,8 +566,8 @@ fn two_create_calls_store_identical_bytes() {
     enter_world(&mut world, |scope| {
         let id_a = uuid::Uuid::new_v4().into_bytes();
         let id_b = uuid::Uuid::new_v4().into_bytes();
-        assert_eq!(unsafe { create_triangle(&id_a) }, StatusCode::Ok);
-        assert_eq!(unsafe { create_triangle(&id_b) }, StatusCode::Ok);
+        assert_eq!(create_triangle(&id_a), StatusCode::Ok);
+        assert_eq!(create_triangle(&id_b), StatusCode::Ok);
 
         scope.with_mut(|world| {
             let server = world.get_resource::<AssetServer>().unwrap();
@@ -581,3 +586,5 @@ fn two_create_calls_store_identical_bytes() {
     })
     .expect("no world is bound");
 }
+
+mod channels;

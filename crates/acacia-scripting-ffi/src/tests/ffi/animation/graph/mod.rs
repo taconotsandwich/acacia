@@ -1,7 +1,9 @@
+use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 
@@ -55,8 +57,8 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     assert_eq!(Arc::strong_count(&old_graph), 2);
     world.add_component(entity, animator);
 
-    let status = enter_world(&mut world, |_| unsafe {
-        acacia_animator3d_set_graph(FfiEntity::from(entity), new_id.uuid().as_bytes().as_ptr())
+    let status = enter_world(&mut world, |_| {
+        acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.uuid().as_bytes()))
     })
     .expect("no world is bound");
 
@@ -74,15 +76,16 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     assert_eq!(Arc::strong_count(&old_graph), 1);
     drop(animator);
 
-    let mut out = [0u8; 16];
+    let mut out = MaybeUninit::<[u8; 16]>::uninit();
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::Ok
     );
-    assert_eq!(out, *new_id.uuid().as_bytes());
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    assert_eq!(unsafe { out.assume_init() }, *new_id.uuid().as_bytes());
 }
 
 #[test]
@@ -101,11 +104,8 @@ fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
     world.add_component(entity, animator);
 
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(
-                FfiEntity::from(entity),
-                graph_id.uuid().as_bytes().as_ptr(),
-            )
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(graph_id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::Ok
@@ -134,31 +134,34 @@ fn graph_writes_nil_for_an_unbound_animator() {
         entity,
         Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
     );
-    let mut out = [0xff; 16];
+    let mut out = MaybeUninit::new([0xff; 16]);
 
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::Ok
     );
-    assert_eq!(out, [0; 16]);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    assert_eq!(unsafe { out.assume_init() }, [0; 16]);
 }
 
 #[test]
-fn graph_pointers_must_not_be_null() {
+fn graph_ids_must_not_be_null() {
     reset_dispatch_state();
     let _guard = DispatchStateGuard;
 
     assert_eq!(
-        unsafe { acacia_animator3d_set_graph(FfiEntity(1), std::ptr::null()) },
+        acacia_animator3d_set_graph(FfiEntity(1), None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
     assert_eq!(
-        unsafe { acacia_animator3d_graph(FfiEntity(1), std::ptr::null_mut()) },
+        acacia_animator3d_graph(FfiEntity(1), None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "out_asset_id_ptr: null pointer");
 }
 
 #[test]
@@ -169,18 +172,18 @@ fn graph_calls_reject_dead_entities() {
     let entity = world.spawn();
     assert!(world.despawn(entity));
     let id = AssetId::new();
-    let mut out = [0u8; 16];
+    let mut out = MaybeUninit::<[u8; 16]>::uninit();
 
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
     );
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
@@ -188,8 +191,8 @@ fn graph_calls_reject_dead_entities() {
 
     enter_deferred();
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
@@ -205,18 +208,18 @@ fn graph_calls_report_a_missing_animator() {
     let _guard = DispatchStateGuard;
     let entity = world.spawn();
     let id = AssetId::new();
-    let mut out = [0u8; 16];
+    let mut out = MaybeUninit::<[u8; 16]>::uninit();
 
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
     );
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
@@ -224,8 +227,8 @@ fn graph_calls_report_a_missing_animator() {
 
     enter_deferred();
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
@@ -239,20 +242,20 @@ fn graph_calls_report_a_missing_world() {
     reset_dispatch_state();
     let _guard = DispatchStateGuard;
     let id = AssetId::new();
-    let mut out = [0u8; 16];
+    let mut out = MaybeUninit::<[u8; 16]>::uninit();
 
     assert_eq!(
-        unsafe { acacia_animator3d_set_graph(FfiEntity(1), id.uuid().as_bytes().as_ptr()) },
+        acacia_animator3d_set_graph(FfiEntity(1), Some(id.uuid().as_bytes())),
         StatusCode::InternalError
     );
     assert_eq!(
-        unsafe { acacia_animator3d_graph(FfiEntity(1), out.as_mut_ptr()) },
+        acacia_animator3d_graph(FfiEntity(1), Some(&mut out)),
         StatusCode::InternalError
     );
 
     enter_deferred();
     assert_eq!(
-        unsafe { acacia_animator3d_set_graph(FfiEntity(1), id.uuid().as_bytes().as_ptr()) },
+        acacia_animator3d_set_graph(FfiEntity(1), Some(id.uuid().as_bytes())),
         StatusCode::InternalError
     );
     assert!(crate::domain_commands::take_domain_commands().is_empty());
@@ -273,8 +276,8 @@ fn deferred_set_graph_queues_without_mutating_until_applied() {
     enter_deferred();
 
     assert_eq!(
-        enter_world(&mut world, |_| unsafe {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), new_id.uuid().as_bytes().as_ptr())
+        enter_world(&mut world, |_| {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.uuid().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::Ok

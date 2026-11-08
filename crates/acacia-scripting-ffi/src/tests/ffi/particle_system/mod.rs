@@ -1,7 +1,11 @@
+use std::mem::MaybeUninit;
+
 use super::*;
 use acacia_ecs::world::World;
 #[cfg(feature = "acacia-particles3d")]
 use acacia_scripting_core::FfiParticleEmitParams;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -87,29 +91,24 @@ fn authored() -> FfiParticleSystem {
 }
 
 fn get(entity: FfiEntity, kind: u8) -> Result<FfiParticleSystem, StatusCode> {
-    let mut out = authored();
-    match unsafe { acacia_particle_system_get(entity, kind, &mut out) } {
-        StatusCode::Ok => Ok(out),
+    let mut out = MaybeUninit::<FfiParticleSystem>::uninit();
+    match acacia_particle_system_get(entity, kind, Some(&mut out)) {
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
         status => Err(status),
     }
 }
 
 fn set(entity: FfiEntity, kind: u8, data: FfiParticleSystem) -> StatusCode {
-    unsafe { acacia_particle_system_set(entity, kind, &data) }
+    acacia_particle_system_set(entity, kind, Some(&data))
 }
 
 fn status(entity: FfiEntity, kind: u8) -> FfiParticleSystemStatus {
-    let mut out = FfiParticleSystemStatus {
-        particle_count: u32::MAX,
-        pending_emit: u32::MAX,
-        playback_time: f32::NAN,
-        state: u8::MAX,
-        emitting: u8::MAX,
-        alive: u8::MAX,
-    };
-    let code = unsafe { acacia_particle_system_get_status(entity, kind, &mut out) };
+    let mut out = MaybeUninit::<FfiParticleSystemStatus>::uninit();
+    let code = acacia_particle_system_get_status(entity, kind, Some(&mut out));
     assert_eq!(code, StatusCode::Ok);
-    out
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 #[cfg(feature = "acacia-particles3d")]
@@ -242,21 +241,22 @@ fn emit_queues_particles_and_clear_drops_them() {
         params.position.y = 2.0;
         params.lifetime = 0.25;
         assert_eq!(
-            unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 2, &params) },
+            acacia_particle_system_emit_with(entity, CPU_3D, 2, Some(&params)),
             StatusCode::Ok
         );
         assert_eq!(status(entity, CPU_3D).pending_emit, 7);
 
         params.flags = 256;
         assert_eq!(
-            unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 1, &params) },
+            acacia_particle_system_emit_with(entity, CPU_3D, 1, Some(&params)),
             StatusCode::InvalidArgument,
             "unknown override bits are refused"
         );
         assert_eq!(
-            unsafe { acacia_particle_system_emit_with(entity, CPU_3D, 1, std::ptr::null()) },
+            acacia_particle_system_emit_with(entity, CPU_3D, 1, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "params: null pointer");
 
         assert_eq!(acacia_particle_system_clear(entity, CPU_3D), StatusCode::Ok);
         let cleared = status(entity, CPU_3D);
@@ -387,17 +387,20 @@ fn bad_targets_are_reported() {
         let bare = acacia_entity_create();
         assert_eq!(get(bare, CPU_3D), Err(StatusCode::ComponentNotFound));
         assert_eq!(
-            unsafe { acacia_particle_system_get(bare, CPU_3D, std::ptr::null_mut()) },
+            acacia_particle_system_get(bare, CPU_3D, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(
-            unsafe { acacia_particle_system_set(bare, CPU_3D, std::ptr::null()) },
+            acacia_particle_system_set(bare, CPU_3D, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "data: null pointer");
         assert_eq!(
-            unsafe { acacia_particle_system_get_status(bare, CPU_3D, std::ptr::null_mut()) },
+            acacia_particle_system_get_status(bare, CPU_3D, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "out: null pointer");
 
         let dead = create_system(CPU_3D);
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(dead);

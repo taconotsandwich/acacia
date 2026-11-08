@@ -1,7 +1,8 @@
 use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiLight, FfiLightType, StatusCode};
+use acacia_scripting_core::{FfiLight, FfiLightType, StatusCode, report};
 
 fn invalid_light<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -309,15 +310,12 @@ pub(crate) fn write_light(
     }
 }
 
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiLight`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -331,12 +329,12 @@ pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight)
         if acacia_scripting_core::script_commands::is_deferred()
             && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light(e)
         {
-            unsafe { *out = light };
+            out.write(light);
             return StatusCode::Ok;
         }
         match read_light(world, e) {
             Some(light) => {
-                unsafe { *out = light };
+                out.write(light);
                 StatusCode::Ok
             }
             None => {
@@ -353,17 +351,12 @@ pub unsafe extern "C" fn acacia_light_get(entity: FfiEntity, out: *mut FfiLight)
     }
 }
 
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiLight`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLight) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let mut ffi_light = unsafe { *data };
+pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) -> StatusCode {
+    let mut ffi_light = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if let Err(status) = validate_light(&ffi_light) {
         return status;
     }
