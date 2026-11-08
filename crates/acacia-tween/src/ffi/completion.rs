@@ -1,7 +1,8 @@
 use crate::completion::{CompletionQueueFfi, CompletionTable};
 use crate::pool::{TweenId, TweenPool};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, out_slice, required};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{StatusCode, report};
 
 use super::TweenCompletedFfi;
 
@@ -63,49 +64,38 @@ pub extern "C" fn acacia_tween_set_on_complete(
 ///
 /// # Safety
 ///
-/// `out_count` must be null or point to writable `u32` storage. `out_buffer`
-/// must be null or point to at least `buffer_capacity` writable entries.
+/// Unless `buffer_capacity` is zero, `out_buffer` must point to
+/// `buffer_capacity` writable entries.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_drain_completions(
     out_buffer: *mut TweenCompletedFfi,
     buffer_capacity: u32,
-    out_count: *mut u32,
+    out_count: Out<'_, u32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    if out_buffer.is_null() && buffer_capacity > 0 {
-        return StatusCode::InvalidArgument;
-    }
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return report("out_count", err),
+    };
+    // SAFETY: C# passes `out_buffer` as `buffer_capacity` writable entries.
+    let out = match unsafe { out_slice(out_buffer, buffer_capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buffer", err),
+    };
     let result = with_world_mut(|world| {
         let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() else {
-            // SAFETY: out_count was null-checked above.
-            unsafe {
-                core::ptr::write(out_count, 0);
-            }
+            out_count.write(0);
             return StatusCode::Ok;
         };
-        let take = (buffer_capacity as usize).min(queue.pending.len());
-        for (i, entry) in queue.pending.drain(..take).enumerate() {
-            // SAFETY: 0 <= i < take <= buffer_capacity, and out_buffer was
-            // either non-null with at least buffer_capacity entries (caller
-            // contract) or take == 0 (no writes happen).
-            unsafe {
-                core::ptr::write(
-                    out_buffer.add(i),
-                    TweenCompletedFfi {
-                        tween_id_index: entry.tween_id_index,
-                        tween_id_generation: entry.tween_id_generation,
-                        entity: entry.entity_bits,
-                        callback_id: entry.callback_id,
-                    },
-                );
-            }
+        let take = out.len().min(queue.pending.len());
+        for (slot, entry) in out.iter_mut().zip(queue.pending.drain(..take)) {
+            slot.write(TweenCompletedFfi {
+                tween_id_index: entry.tween_id_index,
+                tween_id_generation: entry.tween_id_generation,
+                entity: entry.entity_bits,
+                callback_id: entry.callback_id,
+            });
         }
-        // SAFETY: out_count is null-checked above.
-        unsafe {
-            core::ptr::write(out_count, take as u32);
-        }
+        out_count.write(take as u32);
         StatusCode::Ok
     });
     result.unwrap_or(StatusCode::InternalError)

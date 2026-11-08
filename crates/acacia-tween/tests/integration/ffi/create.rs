@@ -9,6 +9,7 @@
 
 use super::*;
 use acacia_core::ComponentTypeId;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tween::ffi::{
     acacia_tween_create_color, acacia_tween_create_float, acacia_tween_create_rotation,
     acacia_tween_create_scale, acacia_tween_create_uniform_scale,
@@ -16,13 +17,6 @@ use acacia_tween::ffi::{
 use glam::{Quat, Vec4};
 use std::alloc::Layout;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
-
-/// Calls one create entry point with its out parameters and returns its status.
-fn call(create: impl FnOnce(*mut u32, *mut u32) -> StatusCode) -> StatusCode {
-    let mut index = u32::MAX;
-    let mut generation = u32::MAX;
-    create(&mut index, &mut generation)
-}
 
 fn transform(world: &World, entity: Entity) -> LocalTransform3D {
     *world.get_component::<LocalTransform3D>(entity).unwrap()
@@ -62,10 +56,10 @@ fn create_rotation_drives_rotation_to_target() {
     let entity = spawn_with_transform(&mut world);
     enter_world(&mut world, |scope| {
         let to = Quat::from_rotation_y(FRAC_PI_2);
-        let status = call(|i, g| {
+        let status = create(|i, g| {
             acacia_tween_create_rotation(ffi_entity(entity), to.x, to.y, to.z, to.w, 1.0, i, g)
         });
-        assert_eq!(status, StatusCode::Ok);
+        assert!(status.is_ok(), "got {status:?}");
 
         scope.with_mut(|world| tween_system_tick(world, 0.5));
         let half = scope.with_mut(|world| transform(world, entity).rotation);
@@ -93,10 +87,10 @@ fn create_rotation_reports_dead_entity_and_missing_transform() {
             (dead, StatusCode::EntityDead),
             (bare, StatusCode::ComponentNotFound),
         ] {
-            let status = call(|i, g| {
+            let status = create(|i, g| {
                 acacia_tween_create_rotation(ffi_entity(entity), 0.0, 0.0, 0.0, 1.0, 1.0, i, g)
             });
-            assert_eq!(status, want);
+            assert_eq!(status, Err(want));
         }
     })
     .expect("no world is bound");
@@ -108,9 +102,10 @@ fn create_scale_drives_scale_to_target() {
     let entity = spawn_with_transform(&mut world);
     enter_world(&mut world, |scope| {
         let to = Vec3::new(2.0, 4.0, 0.5);
-        let status =
-            call(|i, g| acacia_tween_create_scale(ffi_entity(entity), to.x, to.y, to.z, 1.0, i, g));
-        assert_eq!(status, StatusCode::Ok);
+        let status = create(|i, g| {
+            acacia_tween_create_scale(ffi_entity(entity), to.x, to.y, to.z, 1.0, i, g)
+        });
+        assert!(status.is_ok(), "got {status:?}");
 
         scope.with_mut(|world| tween_system_tick(world, 0.5));
         let half = scope.with_mut(|world| transform(world, entity).scale);
@@ -138,10 +133,10 @@ fn create_scale_reports_dead_entity_and_missing_transform() {
             (dead, StatusCode::EntityDead),
             (bare, StatusCode::ComponentNotFound),
         ] {
-            let status = call(|i, g| {
+            let status = create(|i, g| {
                 acacia_tween_create_scale(ffi_entity(entity), 2.0, 2.0, 2.0, 1.0, i, g)
             });
-            assert_eq!(status, want);
+            assert_eq!(status, Err(want));
         }
     })
     .expect("no world is bound");
@@ -153,8 +148,8 @@ fn create_uniform_scale_drives_every_axis_to_target() {
     let entity = spawn_with_transform(&mut world);
     enter_world(&mut world, |scope| {
         let status =
-            call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 3.0, 1.0, i, g));
-        assert_eq!(status, StatusCode::Ok);
+            create(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 3.0, 1.0, i, g));
+        assert!(status.is_ok(), "got {status:?}");
 
         scope.with_mut(|world| tween_system_tick(world, 0.5));
         let half = scope.with_mut(|world| transform(world, entity).scale);
@@ -178,9 +173,10 @@ fn create_uniform_scale_reports_dead_entity_and_missing_transform() {
             (dead, StatusCode::EntityDead),
             (bare, StatusCode::ComponentNotFound),
         ] {
-            let status =
-                call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 2.0, 1.0, i, g));
-            assert_eq!(status, want);
+            let status = create(|i, g| {
+                acacia_tween_create_uniform_scale(ffi_entity(entity), 2.0, 1.0, i, g)
+            });
+            assert_eq!(status, Err(want));
         }
     })
     .expect("no world is bound");
@@ -196,8 +192,8 @@ fn create_float_drives_field_at_byte_offset_to_target() {
         .unwrap();
     enter_world(&mut world, |scope| {
         let status =
-            call(|i, g| acacia_tween_create_float(ffi_entity(entity), raw, 4, 6.0, 1.0, i, g));
-        assert_eq!(status, StatusCode::Ok);
+            create(|i, g| acacia_tween_create_float(ffi_entity(entity), raw, 4, 6.0, 1.0, i, g));
+        assert!(status.is_ok(), "got {status:?}");
 
         scope.with_mut(|world| tween_system_tick(world, 0.5));
         scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 4.0, -1.0]));
@@ -226,7 +222,7 @@ fn create_float_reports_dead_entity_and_missing_field() {
             (target, 0, 0, StatusCode::ComponentNotFound),
             (target, raw, 5, StatusCode::ComponentNotFound),
         ] {
-            let status = call(|i, g| {
+            let status = create(|i, g| {
                 acacia_tween_create_float(
                     ffi_entity(entity),
                     component_type,
@@ -238,7 +234,8 @@ fn create_float_reports_dead_entity_and_missing_field() {
                 )
             });
             assert_eq!(
-                status, want,
+                status,
+                Err(want),
                 "component {component_type} offset {byte_offset}"
             );
         }
@@ -256,7 +253,7 @@ fn create_color_drives_field_at_byte_offset_to_target() {
         .unwrap();
     enter_world(&mut world, |scope| {
         let to = Vec4::new(0.0, 0.0, 1.0, 0.5);
-        let status = call(|i, g| {
+        let status = create(|i, g| {
             acacia_tween_create_color(
                 ffi_entity(entity),
                 raw,
@@ -270,7 +267,7 @@ fn create_color_drives_field_at_byte_offset_to_target() {
                 g,
             )
         });
-        assert_eq!(status, StatusCode::Ok);
+        assert!(status.is_ok(), "got {status:?}");
 
         scope.with_mut(|world| tween_system_tick(world, 0.5));
         scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 0.5, 0.0, 0.5, 0.75]));
@@ -299,7 +296,7 @@ fn create_color_reports_dead_entity_and_missing_field() {
             (target, 0, 0, StatusCode::ComponentNotFound),
             (target, raw, 4, StatusCode::ComponentNotFound),
         ] {
-            let status = call(|i, g| {
+            let status = create(|i, g| {
                 acacia_tween_create_color(
                     ffi_entity(entity),
                     component_type,
@@ -314,10 +311,78 @@ fn create_color_reports_dead_entity_and_missing_field() {
                 )
             });
             assert_eq!(
-                status, want,
+                status,
+                Err(want),
                 "component {component_type} offset {byte_offset}"
             );
         }
+    })
+    .expect("no world is bound");
+}
+
+/// One create entry point, called with the given out parameters.
+type CreateCall = fn(FfiEntity, u32, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
+
+/// Every create entry point is a safe function, so a caller can pass a
+/// missing out parameter without `unsafe`. Each one reports the missing
+/// parameter by name and writes nothing, so a null slot from C# is refused
+/// rather than written through.
+#[test]
+fn create_entry_points_refuse_missing_out_params() {
+    let mut world = make_world(16);
+    let (id, raw) = register_bytes(&mut world, 16);
+    let entity = spawn_with_transform(&mut world);
+    world.add_component_by_id(entity, id, &[0; 16]).unwrap();
+    let entry_points: [(&str, CreateCall); 6] = [
+        ("position", |e, _, i, g| {
+            acacia_tween_create_position(e, 1.0, 0.0, 0.0, 1.0, i, g)
+        }),
+        ("rotation", |e, _, i, g| {
+            acacia_tween_create_rotation(e, 0.0, 0.0, 0.0, 1.0, 1.0, i, g)
+        }),
+        ("scale", |e, _, i, g| {
+            acacia_tween_create_scale(e, 2.0, 2.0, 2.0, 1.0, i, g)
+        }),
+        ("uniform scale", |e, _, i, g| {
+            acacia_tween_create_uniform_scale(e, 2.0, 1.0, i, g)
+        }),
+        ("float", |e, raw, i, g| {
+            acacia_tween_create_float(e, raw, 0, 1.0, 1.0, i, g)
+        }),
+        ("color", |e, raw, i, g| {
+            acacia_tween_create_color(e, raw, 0, 1.0, 1.0, 1.0, 1.0, 1.0, i, g)
+        }),
+    ];
+    enter_world(&mut world, |scope| {
+        for (name, entry_point) in entry_points {
+            let mut generation = MaybeUninit::new(u32::MAX);
+            assert_eq!(
+                entry_point(ffi_entity(entity), raw, None, Some(&mut generation)),
+                StatusCode::InvalidArgument,
+                "{name}"
+            );
+            assert_eq!(peek_last_error(), "out_index: null pointer", "{name}");
+            // SAFETY: the slot was initialized above and a refused call writes
+            // nothing.
+            assert_eq!(unsafe { generation.assume_init() }, u32::MAX, "{name}");
+
+            let mut index = MaybeUninit::new(u32::MAX);
+            assert_eq!(
+                entry_point(ffi_entity(entity), raw, Some(&mut index), None),
+                StatusCode::InvalidArgument,
+                "{name}"
+            );
+            assert_eq!(peek_last_error(), "out_generation: null pointer", "{name}");
+            // SAFETY: the slot was initialized above and a refused call writes
+            // nothing.
+            assert_eq!(unsafe { index.assume_init() }, u32::MAX, "{name}");
+
+            assert!(
+                create(|i, g| entry_point(ffi_entity(entity), raw, i, g)).is_ok(),
+                "{name}"
+            );
+        }
+        scope.with_mut(|world| assert_eq!(world.resource::<TweenPool>().live_count(), 6));
     })
     .expect("no world is bound");
 }
