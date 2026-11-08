@@ -7,6 +7,8 @@
 //! dev-dependency from the API crate onto its backend) would reintroduce
 //! exactly the cycle shape the physics API crates were split to remove.
 
+use std::mem::MaybeUninit;
+
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::ffi::rigidbody::{
@@ -18,6 +20,7 @@ use acacia_physics3d::{
     BodyType3D, Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -25,6 +28,16 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
+
+/// Calls an export with one output slot and returns what it wrote on `Ok`.
+fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
+    let mut slot = MaybeUninit::uninit();
+    match call(Some(&mut slot)) {
+        // SAFETY: the rigidbody exports write their output before returning Ok.
+        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
+        status => Err(status),
+    }
+}
 
 fn setup_world_with_physics() -> World {
     let mut world = World::new();
@@ -121,7 +134,7 @@ fn get_mass_prefers_live_physics_body() {
             );
         });
 
-        let mass = unsafe { acacia_rigidbody3d_get_mass(entity) };
+        let mass = acacia_rigidbody3d_get_mass(entity);
         assert!(mass > 2.0);
     })
     .expect("no world is bound");
@@ -144,13 +157,8 @@ fn center_of_mass_reads_live_physics_body() {
             );
         });
 
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe { acacia_rigidbody3d_get_center_of_mass(entity, &mut out) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = written(|out| acacia_rigidbody3d_get_center_of_mass(entity, out))
+            .expect("the body has a center of mass");
         assert_eq!((out.x, out.y, out.z), (2.0, 3.0, 4.0));
     })
     .expect("no world is bound");
@@ -166,13 +174,13 @@ fn sleep_and_wake_up_mutate_live_physics_body() {
             sync_body(world, e, Rigidbody3D::default(), Vec3::ZERO, None, None);
         });
 
-        let sleep_status = unsafe { acacia_rigidbody3d_sleep(entity) };
+        let sleep_status = acacia_rigidbody3d_sleep(entity);
         assert_eq!(sleep_status, StatusCode::Ok);
-        assert_eq!(unsafe { acacia_rigidbody3d_is_sleeping(entity) }, 1);
+        assert_eq!(acacia_rigidbody3d_is_sleeping(entity), 1);
 
-        let wake_status = unsafe { acacia_rigidbody3d_wake_up(entity) };
+        let wake_status = acacia_rigidbody3d_wake_up(entity);
         assert_eq!(wake_status, StatusCode::Ok);
-        assert_eq!(unsafe { acacia_rigidbody3d_is_sleeping(entity) }, 0);
+        assert_eq!(acacia_rigidbody3d_is_sleeping(entity), 0);
     })
     .expect("no world is bound");
 }
@@ -190,7 +198,7 @@ fn move_position_sets_kinematic_next_position() {
             y: 5.0,
             z: 6.0,
         };
-        let status = unsafe { acacia_rigidbody3d_move_position(entity, &target) };
+        let status = acacia_rigidbody3d_move_position(entity, Some(&target));
         assert_eq!(status, StatusCode::Ok);
 
         let (pos, _rot) = scope.with_mut(|world| stepped_pose(world, e));
@@ -209,7 +217,7 @@ fn move_rotation_sets_kinematic_next_rotation() {
 
         let target_quat = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let target = FfiQuat::from(target_quat);
-        let status = unsafe { acacia_rigidbody3d_move_rotation(entity, &target) };
+        let status = acacia_rigidbody3d_move_rotation(entity, Some(&target));
         assert_eq!(status, StatusCode::Ok);
 
         let (_pos, rot) = scope.with_mut(|world| stepped_pose(world, e));
@@ -239,11 +247,11 @@ fn move_position_and_rotation_preserve_same_step_target() {
         let target_quat = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let target_rotation = FfiQuat::from(target_quat);
         assert_eq!(
-            unsafe { acacia_rigidbody3d_move_position(entity, &target_position) },
+            acacia_rigidbody3d_move_position(entity, Some(&target_position)),
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody3d_move_rotation(entity, &target_rotation) },
+            acacia_rigidbody3d_move_rotation(entity, Some(&target_rotation)),
             StatusCode::Ok
         );
 
@@ -279,11 +287,11 @@ fn deferred_move_position_and_rotation_replay_preserves_same_step_target() {
         let target_rotation = FfiQuat::from(target_quat);
         enter_deferred();
         assert_eq!(
-            unsafe { acacia_rigidbody3d_move_position(entity, &target_position) },
+            acacia_rigidbody3d_move_position(entity, Some(&target_position)),
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody3d_move_rotation(entity, &target_rotation) },
+            acacia_rigidbody3d_move_rotation(entity, Some(&target_rotation)),
             StatusCode::Ok
         );
         exit_deferred();

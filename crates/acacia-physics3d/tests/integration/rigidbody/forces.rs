@@ -9,8 +9,9 @@ fn add_force_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_add_force(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_force(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "force: null pointer");
     })
     .expect("no world is bound");
 }
@@ -20,7 +21,7 @@ fn add_impulse_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_add_impulse(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_impulse(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -31,7 +32,7 @@ fn add_torque_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_add_torque(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_torque(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -42,7 +43,7 @@ fn add_torque_impulse_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_add_torque_impulse(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_torque_impulse(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -58,8 +59,7 @@ fn add_force_at_point_null_force_returns_invalid_argument() {
             y: 0.0,
             z: 0.0,
         };
-        let status =
-            unsafe { acacia_rigidbody3d_add_force_at_point(entity, std::ptr::null(), &point) };
+        let status = acacia_rigidbody3d_add_force_at_point(entity, None, Some(&point));
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -75,8 +75,7 @@ fn add_force_at_point_null_point_returns_invalid_argument() {
             y: 0.0,
             z: 0.0,
         };
-        let status =
-            unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -92,8 +91,7 @@ fn add_impulse_at_point_null_impulse_returns_invalid_argument() {
             y: 0.0,
             z: 0.0,
         };
-        let status =
-            unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, std::ptr::null(), &point) };
+        let status = acacia_rigidbody3d_add_impulse_at_point(entity, None, Some(&point));
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -109,8 +107,7 @@ fn add_impulse_at_point_null_point_returns_invalid_argument() {
             y: 0.0,
             z: 0.0,
         };
-        let status =
-            unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, std::ptr::null()) };
+        let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -130,7 +127,7 @@ fn add_force_at_point_non_finite_force_returns_invalid_argument() {
         z: 0.0,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody3d_add_force_at_point(entity, &nan_force, &point) },
+        acacia_rigidbody3d_add_force_at_point(entity, Some(&nan_force), Some(&point)),
         StatusCode::InvalidArgument
     );
 }
@@ -149,7 +146,7 @@ fn add_force_at_point_non_finite_point_returns_invalid_argument() {
         z: 0.0,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, &nan_point) },
+        acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&nan_point)),
         StatusCode::InvalidArgument
     );
 }
@@ -168,7 +165,7 @@ fn add_impulse_at_point_non_finite_impulse_returns_invalid_argument() {
         z: 0.0,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &nan_impulse, &point) },
+        acacia_rigidbody3d_add_impulse_at_point(entity, Some(&nan_impulse), Some(&point)),
         StatusCode::InvalidArgument
     );
 }
@@ -187,7 +184,7 @@ fn add_impulse_at_point_non_finite_point_returns_invalid_argument() {
         z: 0.0,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, &nan_point) },
+        acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&nan_point)),
         StatusCode::InvalidArgument
     );
 }
@@ -211,7 +208,7 @@ fn add_force_at_point_dead_entity_returns_entity_dead() {
             z: 0.0,
         };
         assert_eq!(
-            unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, &point) },
+            acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point)),
             StatusCode::EntityDead
         );
     })
@@ -237,7 +234,7 @@ fn add_impulse_at_point_dead_entity_returns_entity_dead() {
             z: 0.0,
         };
         assert_eq!(
-            unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, &point) },
+            acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point)),
             StatusCode::EntityDead
         );
     })
@@ -260,7 +257,7 @@ fn add_force_at_point_immediate_writes_to_buffer() {
             y: 5.0,
             z: 6.0,
         };
-        let status = unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, &point) };
+        let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point));
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
@@ -289,7 +286,7 @@ fn add_impulse_at_point_immediate_writes_to_buffer() {
             y: 5.0,
             z: 6.0,
         };
-        let status = unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, &point) };
+        let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point));
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
@@ -323,7 +320,7 @@ fn deferred_add_force_at_point_enqueues_command() {
         };
 
         enter_deferred();
-        let status = unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, &point) };
+        let status = acacia_rigidbody3d_add_force_at_point(entity, Some(&force), Some(&point));
         assert_eq!(status, StatusCode::Ok);
         exit_deferred();
 
@@ -373,7 +370,7 @@ fn deferred_add_impulse_at_point_enqueues_command() {
         };
 
         enter_deferred();
-        let status = unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, &point) };
+        let status = acacia_rigidbody3d_add_impulse_at_point(entity, Some(&impulse), Some(&point));
         assert_eq!(status, StatusCode::Ok);
         exit_deferred();
 
@@ -407,8 +404,9 @@ fn get_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_get_velocity(entity, std::ptr::null_mut()) };
+        let status = acacia_rigidbody3d_get_velocity(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out: null pointer");
     })
     .expect("no world is bound");
 }
@@ -418,7 +416,7 @@ fn set_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_set_velocity(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_set_velocity(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -429,8 +427,7 @@ fn get_angular_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status =
-            unsafe { acacia_rigidbody3d_get_angular_velocity(entity, std::ptr::null_mut()) };
+        let status = acacia_rigidbody3d_get_angular_velocity(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -441,7 +438,7 @@ fn set_angular_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_rigidbody3d_set_angular_velocity(entity, std::ptr::null()) };
+        let status = acacia_rigidbody3d_set_angular_velocity(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -459,7 +456,7 @@ fn add_force_dead_entity_returns_entity_dead() {
             y: 2.0,
             z: 3.0,
         };
-        let status = unsafe { acacia_rigidbody3d_add_force(entity, &force as *const FfiVec3) };
+        let status = acacia_rigidbody3d_add_force(entity, Some(&force));
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -472,13 +469,8 @@ fn get_velocity_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe { acacia_rigidbody3d_get_velocity(entity, &mut out as *mut FfiVec3) };
-        assert_eq!(status, StatusCode::EntityDead);
+        let status = written(|out| acacia_rigidbody3d_get_velocity(entity, out));
+        assert_eq!(status, Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
 }
@@ -495,7 +487,7 @@ fn set_velocity_dead_entity_returns_entity_dead() {
             y: 2.0,
             z: 3.0,
         };
-        let status = unsafe { acacia_rigidbody3d_set_velocity(entity, &vel as *const FfiVec3) };
+        let status = acacia_rigidbody3d_set_velocity(entity, Some(&vel));
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -508,17 +500,12 @@ fn add_force_no_world_returns_internal_error() {
         y: 0.0,
         z: 0.0,
     };
-    let status = unsafe { acacia_rigidbody3d_add_force(FfiEntity(1), &force as *const FfiVec3) };
+    let status = acacia_rigidbody3d_add_force(FfiEntity(1), Some(&force));
     assert_eq!(status, StatusCode::InternalError);
 }
 
 #[test]
 fn get_velocity_no_world_returns_internal_error() {
-    let mut out = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let status = unsafe { acacia_rigidbody3d_get_velocity(FfiEntity(1), &mut out as *mut FfiVec3) };
-    assert_eq!(status, StatusCode::InternalError);
+    let status = written(|out| acacia_rigidbody3d_get_velocity(FfiEntity(1), out));
+    assert_eq!(status, Err(StatusCode::InternalError));
 }

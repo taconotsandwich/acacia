@@ -1,9 +1,11 @@
 use crate::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use crate::{PhysicsConfig3D, PhysicsHit3D};
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
+use core::mem::MaybeUninit;
 use glam::{Quat, Vec3};
 
 /// FFI-safe physics query descriptor.
@@ -116,30 +118,25 @@ fn physics_query_filter(
     .resolve_global_triggers(queries_hit_triggers))
 }
 
-fn write_hit(out_hit: *mut FfiRaycastHit, hit: PhysicsHit3D) {
-    unsafe {
-        *out_hit = FfiRaycastHit {
+impl From<PhysicsHit3D> for FfiRaycastHit {
+    fn from(hit: PhysicsHit3D) -> Self {
+        Self {
             point: hit.point.into(),
             normal: hit.normal.into(),
             distance: hit.distance,
             entity: FfiEntity::from(hit.entity).0,
-        };
+        }
     }
 }
 
-fn copy_hits_to_buf(hits: Vec<PhysicsHit3D>, out_buf: *mut FfiRaycastHit, buf_len: i32) -> i32 {
-    let count = hits.len().min(buf_len as usize);
-    for (i, hit) in hits.into_iter().take(count).enumerate() {
-        unsafe {
-            *out_buf.add(i) = FfiRaycastHit {
-                point: hit.point.into(),
-                normal: hit.normal.into(),
-                distance: hit.distance,
-                entity: FfiEntity::from(hit.entity).0,
-            };
-        }
+/// Writes as many of `items` as fit into `out` and returns how many it wrote.
+fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
+    let mut written = 0;
+    for (slot, item) in out.iter_mut().zip(items) {
+        slot.write(item);
+        written += 1;
     }
-    count as i32
+    written
 }
 
 fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
@@ -157,15 +154,12 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 }
 
 /// Get the current physics gravity vector.
-///
-/// # Safety
-///
-/// `out_gravity` must point to a valid, writable `FfiVec3`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -> StatusCode {
-    if out_gravity.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
+    let out_gravity = match required(out_gravity) {
+        Ok(out_gravity) => out_gravity,
+        Err(err) => return report("out_gravity", err),
+    };
 
     match with_world(|world| {
         world
@@ -173,9 +167,7 @@ pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -
             .map(|config| config.gravity)
     }) {
         Some(Some(gravity)) => {
-            // SAFETY: the caller guarantees `out_gravity` points to a valid,
-            // writable `FfiVec3`; null returned above.
-            unsafe { *out_gravity = gravity.into() };
+            out_gravity.write(gravity.into());
             StatusCode::Ok
         }
         _ => StatusCode::InternalError,

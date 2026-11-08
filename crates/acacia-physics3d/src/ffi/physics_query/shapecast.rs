@@ -1,34 +1,35 @@
 use crate::PhysicsWorld3D;
 use crate::queries::QueryShape3D;
-use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3};
+use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
 use super::{
     FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked,
     physics_query_filter, quat_from_ffi_checked, require_non_negative, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked, write_hit,
+    require_positive_vec3, validate_query, vec3_from_ffi_checked,
 };
 
 /// Cast a sphere along a direction and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
+/// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_spherecast(
+pub extern "C" fn acacia_physics_spherecast(
     origin: FfiVec3,
     radius: f32,
     direction: FfiVec3,
     max_dist: f32,
     query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
+    out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
+    let out_hit = match required(out_hit) {
+        Ok(out_hit) => out_hit,
+        Err(err) => {
+            report("out_hit", err);
+            return FfiBool::FALSE;
+        }
+    };
 
     let origin = match vec3_from_ffi_checked(origin, "spherecast origin") {
         Ok(value) => value,
@@ -67,7 +68,7 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
     });
 
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit.into());
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -77,24 +78,24 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
 /// Cast a box along a direction and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
+/// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_boxcast(
+pub extern "C" fn acacia_physics_boxcast(
     center: FfiVec3,
     half_extents: FfiVec3,
     rotation: FfiQuat,
     direction: FfiVec3,
     max_dist: f32,
     query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
+    out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
+    let out_hit = match required(out_hit) {
+        Ok(out_hit) => out_hit,
+        Err(err) => {
+            report("out_hit", err);
+            return FfiBool::FALSE;
+        }
+    };
 
     let center = match vec3_from_ffi_checked(center, "boxcast center") {
         Ok(value) => value,
@@ -132,7 +133,7 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
     });
 
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit.into());
         FfiBool::TRUE
     } else {
         FfiBool::FALSE
@@ -142,24 +143,24 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
 /// Cast a capsule along a direction and return the closest hit.
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
+/// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_capsulecast(
+pub extern "C" fn acacia_physics_capsulecast(
     point_a: FfiVec3,
     point_b: FfiVec3,
     radius: f32,
     direction: FfiVec3,
     max_dist: f32,
     query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
+    out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
+    let out_hit = match required(out_hit) {
+        Ok(out_hit) => out_hit,
+        Err(err) => {
+            report("out_hit", err);
+            return FfiBool::FALSE;
+        }
+    };
 
     if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
         || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
@@ -198,7 +199,7 @@ pub unsafe extern "C" fn acacia_physics_capsulecast(
     });
 
     if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
+        out_hit.write(hit.into());
         FfiBool::TRUE
     } else {
         FfiBool::FALSE

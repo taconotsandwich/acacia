@@ -27,10 +27,7 @@ fn live_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
 }
 
 fn get_rb(entity: FfiEntity) -> FfiRigidbody3D {
-    let mut out = live_rigidbody(f32::NAN);
-    let status = unsafe { acacia_rigidbody3d_get(entity, &mut out as *mut FfiRigidbody3D) };
-    assert_eq!(status, StatusCode::Ok);
-    out
+    written(|out| acacia_rigidbody3d_get(entity, out)).expect("the body is readable")
 }
 
 /// Read-your-writes: in deferred mode, `acacia_rigidbody3d_set` then
@@ -50,9 +47,7 @@ fn deferred_read_your_writes_gravity_scale() {
         enter_deferred();
         begin_script_overlay();
 
-        let status = unsafe {
-            acacia_rigidbody3d_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody3D)
-        };
+        let status = acacia_rigidbody3d_set(entity, Some(&live_rigidbody(9.0)));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 9.0, "must read its own write");
 
@@ -92,7 +87,7 @@ fn deferred_rigidbody_write_merges_over_live() {
         // doing `rb.gravityScale = 5.0`).
         let mut next = get_rb(entity);
         next.gravity_scale = 5.0;
-        let status = unsafe { acacia_rigidbody3d_set(entity, &next as *const FfiRigidbody3D) };
+        let status = acacia_rigidbody3d_set(entity, Some(&next));
         assert_eq!(status, StatusCode::Ok);
 
         let read = get_rb(entity);
@@ -125,9 +120,7 @@ fn deferred_cross_script_rigidbody_sees_snapshot() {
         enter_deferred();
 
         begin_script_overlay();
-        let status = unsafe {
-            acacia_rigidbody3d_set(entity, &live_rigidbody(42.0) as *const FfiRigidbody3D)
-        };
+        let status = acacia_rigidbody3d_set(entity, Some(&live_rigidbody(42.0)));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 42.0, "A sees its own write");
         end_script_overlay();
@@ -165,9 +158,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush() {
 
         // Dispatch scope: write is deferred + overlaid, not applied to the world.
         begin_script_overlay();
-        let status = unsafe {
-            acacia_rigidbody3d_set(entity, &live_rigidbody(9.0) as *const FfiRigidbody3D)
-        };
+        let status = acacia_rigidbody3d_set(entity, Some(&live_rigidbody(9.0)));
         assert_eq!(status, StatusCode::Ok);
         end_script_overlay();
 
@@ -214,9 +205,7 @@ fn non_deferred_rigidbody_writes_are_immediate() {
         let entity = acacia_entity_create();
         // Deferred is OFF (editor path).
 
-        let status = unsafe {
-            acacia_rigidbody3d_set(entity, &live_rigidbody(6.0) as *const FfiRigidbody3D)
-        };
+        let status = acacia_rigidbody3d_set(entity, Some(&live_rigidbody(6.0)));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(get_rb(entity).gravity_scale, 6.0);
 

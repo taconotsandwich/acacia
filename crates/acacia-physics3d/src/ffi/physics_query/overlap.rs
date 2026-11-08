@@ -1,19 +1,16 @@
 use crate::{OverlapHit3D, PhysicsWorld3D};
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
+use acacia_scripting_core::abi::out_slice;
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
+use core::mem::MaybeUninit;
 
 use super::{
-    FfiPhysicsQuery, capsule_pose, physics_query_filter, quat_from_ffi_checked, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked,
+    FfiPhysicsQuery, capsule_pose, fill, physics_query_filter, quat_from_ffi_checked,
+    require_positive, require_positive_vec3, validate_query, vec3_from_ffi_checked,
 };
 
-fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
-    let count = hits.len().min(buf_len as usize);
-    for (i, hit) in hits.into_iter().take(count).enumerate() {
-        unsafe {
-            *out_buf.add(i) = FfiEntity::from(hit.entity);
-        }
-    }
-    count as i32
+/// Writes as many overlapped entities as fit into `out`.
+fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) -> i32 {
+    fill(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity)))
 }
 
 /// Find all entities whose colliders overlap a sphere.
@@ -23,8 +20,8 @@ fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_le
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
-/// elements.
+/// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
+/// writable `FfiEntity` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     center: FfiVec3,
@@ -45,7 +42,15 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
         return 0;
     }
 
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
 
@@ -60,7 +65,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     });
 
     match hits {
-        Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
+        Some(Some(hits)) => fill_entities(out, hits),
         _ => 0,
     }
 }
@@ -72,8 +77,8 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
-/// elements.
+/// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
+/// writable `FfiEntity` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_box(
     center: FfiVec3,
@@ -99,7 +104,15 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
         return 0;
     }
 
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
 
@@ -114,7 +127,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
     });
 
     match hits {
-        Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
+        Some(Some(hits)) => fill_entities(out, hits),
         _ => 0,
     }
 }
@@ -127,8 +140,8 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
-/// elements.
+/// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
+/// writable `FfiEntity` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     point_a: FfiVec3,
@@ -151,7 +164,15 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
         return 0;
     }
 
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
 
@@ -167,7 +188,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     });
 
     match hits {
-        Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
+        Some(Some(hits)) => fill_entities(out, hits),
         _ => 0,
     }
 }
@@ -179,8 +200,8 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
 ///
 /// # Safety
 ///
-/// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
-/// elements.
+/// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
+/// writable `FfiEntity` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_point_inside(
     point: FfiVec3,
@@ -196,7 +217,15 @@ pub unsafe extern "C" fn acacia_physics_point_inside(
         return 0;
     }
 
-    if out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
 
@@ -211,7 +240,7 @@ pub unsafe extern "C" fn acacia_physics_point_inside(
     });
 
     match hits {
-        Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
+        Some(Some(hits)) => fill_entities(out, hits),
         _ => 0,
     }
 }

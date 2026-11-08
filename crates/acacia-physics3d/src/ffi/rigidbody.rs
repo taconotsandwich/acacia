@@ -1,7 +1,8 @@
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3};
+use acacia_scripting_core::{StatusCode, report};
 
 fn invalid_rigidbody<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
@@ -29,19 +30,15 @@ pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::
 }
 
 /// Copy the entity's `Rigidbody3D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiRigidbody3D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_get(
+pub extern "C" fn acacia_rigidbody3d_get(
     entity: FfiEntity,
-    out: *mut FfiRigidbody3D,
+    out: Out<'_, FfiRigidbody3D>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -60,7 +57,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get(
                 } else {
                     crate::ffi::conversions::rigidbody_to_ffi(*rb)
                 };
-                unsafe { *out = ffi_rb };
+                out.write(ffi_rb);
                 StatusCode::Ok
             }
             None => {
@@ -79,21 +76,17 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get(
 
 /// Overwrite the entity's `Rigidbody3D` with the value at `data`.
 /// If the entity does not have a `Rigidbody3D`, one is added.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiRigidbody3D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_set(
+pub extern "C" fn acacia_rigidbody3d_set(
     entity: FfiEntity,
-    data: *const FfiRigidbody3D,
+    data: In<'_, FfiRigidbody3D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
 
-    let ffi_rb = unsafe { *data };
+    let ffi_rb = *data;
     let rb = match crate::ffi::conversions::rigidbody_from_ffi(ffi_rb) {
         Ok(rb) => rb,
         Err(status) => return status,
@@ -154,12 +147,8 @@ pub use motion::{
 
 /// Get the mass of the rigidbody. Returns `mass_override` if set, else 1.0
 /// (Rapier's default mass for a unit-density body).
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
+pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -180,19 +169,15 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
 }
 
 /// Read the center of mass for the rigidbody.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
+pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(
     entity: FfiEntity,
-    out: *mut FfiVec3,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -203,27 +188,23 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
             .get_resource::<crate::PhysicsWorld3D>()
             .and_then(|pw| pw.center_of_mass(e))
         {
-            unsafe { *out = FfiVec3::from(center) };
+            out.write(FfiVec3::from(center));
             return StatusCode::Ok;
         }
         match world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e) {
             Some(t) => {
-                unsafe {
-                    *out = FfiVec3 {
-                        x: t.position.x,
-                        y: t.position.y,
-                        z: t.position.z,
-                    }
-                };
+                out.write(FfiVec3 {
+                    x: t.position.x,
+                    y: t.position.y,
+                    z: t.position.z,
+                });
             }
             _ => {
-                unsafe {
-                    *out = FfiVec3 {
-                        x: 0.0,
-                        y: 0.0,
-                        z: 0.0,
-                    }
-                };
+                out.write(FfiVec3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                });
             }
         }
         StatusCode::Ok
@@ -239,12 +220,8 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
 /// Query whether the rigidbody is sleeping.
 ///
 /// Returns 1 if sleeping, 0 if awake or if no physics body exists.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
+pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -260,12 +237,8 @@ pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8
 }
 
 /// Wake the rigidbody from sleep.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -296,12 +269,8 @@ pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> Status
 }
 
 /// Put the rigidbody to sleep.
-///
-/// # Safety
-///
-/// The world pointer must be set before calling this function.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
