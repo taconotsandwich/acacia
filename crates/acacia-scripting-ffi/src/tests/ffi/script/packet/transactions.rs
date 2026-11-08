@@ -3,10 +3,11 @@ use super::support::*;
 #[test]
 fn absent_table_transactions_lock_the_entity_across_script_types() {
     let mut fixture = Fixture::new(true);
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let first = exchange(prepare_packet(fixture.owner_a, 1, 1, 512));
+    let first = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 1, 1, 512),
+    );
     assert_eq!(first.header().status, PacketStatus::Ok);
     assert_ne!(first.header().transaction_id, 0);
     assert!(
@@ -16,18 +17,22 @@ fn absent_table_transactions_lock_the_entity_across_script_types() {
             .is_none()
     );
 
-    let second = exchange(prepare_packet(fixture.owner_b.unwrap(), 1, 2, 512));
+    let second = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_b.unwrap(), 1, 2, 512),
+    );
     assert_eq!(second.header().status, PacketStatus::TransactionState);
     assert_eq!(second.header().transaction_id, 0);
 
-    let aborted = exchange(transaction_header(
-        Opcode::Abort,
-        3,
-        first.header().transaction_id,
-        64,
-    ));
+    let aborted = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::Abort, 3, first.header().transaction_id, 64),
+    );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
-    let retry = exchange(prepare_packet(fixture.owner_b.unwrap(), 1, 4, 512));
+    let retry = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_b.unwrap(), 1, 4, 512),
+    );
     assert_eq!(retry.header().status, PacketStatus::Ok);
 }
 
@@ -36,10 +41,11 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
     let mut fixture = Fixture::new(false);
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     let initial_fixed = fixture.fixed_a();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepare = exchange(prepare_packet(fixture.owner_a, 1, 10, 512));
+    let prepare = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 1, 10, 512),
+    );
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     assert_eq!(prepare.header().used_bytes, 112);
     assert_eq!(prepare.header().payload_offset, 0);
@@ -59,12 +65,10 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
             .is_none()
     );
 
-    let too_small = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        11,
-        transaction_id,
-        64,
-    ));
+    let too_small = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::FetchPrepared, 11, transaction_id, 64),
+    );
     assert_eq!(too_small.header().status, PacketStatus::BufferTooSmall);
     assert_eq!(too_small.header().used_bytes, 64);
     assert_eq!(too_small.header().required_bytes, 96);
@@ -79,12 +83,15 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
         PreparedTransactionState::Prepared
     );
 
-    let fetched = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        12,
-        transaction_id,
-        receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let fetched = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            12,
+            transaction_id,
+            receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(fetched.header().status, PacketStatus::Ok);
     assert_eq!(fetched.header().used_bytes, 96);
     assert_eq!(fetched.header().payload_offset, 0);
@@ -113,17 +120,20 @@ fn canonical_no_table_transaction_retries_fetch_and_commits_atomically() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let committed = exchange(commit_packet(
-        receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        transaction_id,
-        13,
-        0,
-        &[],
-    ));
+    let committed = exchange(
+        &mut fixture.world,
+        commit_packet(
+            receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            transaction_id,
+            13,
+            0,
+            &[],
+        ),
+    );
     assert_eq!(committed.header().status, PacketStatus::Ok);
     assert_eq!(committed.header().used_bytes, 112);
     let commit = committed
@@ -156,32 +166,29 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
     let graph_revision = table.graph_revision();
     let table_owner_id = table.owner().get();
     drop(table);
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepared = exchange(prepare_patch_packet(
-        fixture.owner_a,
-        1,
-        graph_revision,
-        table_owner_id,
-        2,
-        1,
-        0u64.to_le_bytes().to_vec(),
-        14,
-        512,
-    ));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_patch_packet(
+            fixture.owner_a,
+            1,
+            graph_revision,
+            table_owner_id,
+            2,
+            1,
+            0u64.to_le_bytes().to_vec(),
+            14,
+            512,
+        ),
+    );
     assert_eq!(prepared.header().status, PacketStatus::Ok);
     let transaction_id = prepared.header().transaction_id;
     let storage_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
 
-    let script_patch = exchange(patch_packet(
-        fixture.owner_a,
-        1,
-        3,
-        1,
-        &[1, 0, 0, 0, b'x'],
-        15,
-    ));
+    let script_patch = exchange(
+        &mut fixture.world,
+        patch_packet(fixture.owner_a, 1, 3, 1, &[1, 0, 0, 0, b'x'], 15),
+    );
     assert_eq!(script_patch.header().status, PacketStatus::TransactionState);
     assert!(fixture.dynamic_a().is_none());
     assert_eq!(
@@ -189,14 +196,10 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
         storage_epoch
     );
 
-    let reference_patch = exchange(patch_packet(
-        reference_owner,
-        1,
-        1,
-        1,
-        &42i32.to_le_bytes(),
-        16,
-    ));
+    let reference_patch = exchange(
+        &mut fixture.world,
+        patch_packet(reference_owner, 1, 1, 1, &42i32.to_le_bytes(), 16),
+    );
     assert_eq!(
         reference_patch.header().status,
         PacketStatus::TransactionState
@@ -216,16 +219,15 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
         storage_epoch
     );
 
-    let aborted = exchange(transaction_header(Opcode::Abort, 17, transaction_id, 64));
+    let aborted = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::Abort, 17, transaction_id, 64),
+    );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
 
-    let retry = exchange(patch_packet(
-        fixture.owner_a,
-        1,
-        3,
-        1,
-        &[1, 0, 0, 0, b'x'],
-        18,
-    ));
+    let retry = exchange(
+        &mut fixture.world,
+        patch_packet(fixture.owner_a, 1, 3, 1, &[1, 0, 0, 0, b'x'], 18),
+    );
     assert_eq!(retry.header().status, PacketStatus::Ok);
 }

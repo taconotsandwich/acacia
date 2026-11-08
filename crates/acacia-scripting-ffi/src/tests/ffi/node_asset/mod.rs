@@ -5,7 +5,7 @@ use super::{
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode};
 
 mod pending_root;
@@ -66,9 +66,9 @@ fn identity_transform() -> FfiTransform3D {
     }
 }
 
-/// Insert a loaded node asset into `world`, set the world pointer, and return a
-/// live node asset handle. The world pointer remains set on return so the caller
-/// can drive `acacia_node_asset_instantiate`.
+/// Insert a loaded node asset into `world` and return a live node asset handle.
+/// The world is bound only for the load, so the caller binds it again to drive
+/// `acacia_node_asset_instantiate`.
 fn load_handle(world: &mut World, toml: &str) -> u64 {
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
@@ -78,10 +78,12 @@ fn load_handle(world: &mut World, toml: &str) -> u64 {
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
     assert_eq!(loaded.state(), HandleState::Loaded);
     world.insert_resource(server);
-    assert!(set_world_ptr(world as *mut World));
-    let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
-    assert_ne!(handle, 0);
-    handle
+    enter_world(world, |_| {
+        let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
+        assert_ne!(handle, 0);
+        handle
+    })
+    .expect("no world is bound")
 }
 
 #[test]
@@ -105,7 +107,6 @@ fn node_asset_root_dimension_rejects_null_output() {
 
 #[test]
 fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
@@ -117,7 +118,6 @@ fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
 
     let mut dimension = 255u8;
     let status = unsafe { acacia_node_asset_root_dimension(handle, &mut dimension as *mut u8) };
-    clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
@@ -125,7 +125,6 @@ fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
 
 #[test]
 fn node_asset_load_ref_uses_asset_server_handle() {
-    clear_world_ptr();
     let mut world = World::new();
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
@@ -140,22 +139,21 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     assert_eq!(loaded.state(), HandleState::Loaded);
 
     world.insert_resource(server);
-    assert!(set_world_ptr(&mut world as *mut World));
-
-    let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
-    assert_ne!(handle, 0);
-    assert_eq!(
-        crate::ffi::asset::acacia_handle_state(handle),
-        HandleState::Loaded as u8
-    );
-    assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |_| {
+        let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
+        assert_ne!(handle, 0);
+        assert_eq!(
+            crate::ffi::asset::acacia_handle_state(handle),
+            HandleState::Loaded as u8
+        );
+        assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn node_asset_instantiate_uses_loaded_node_asset() {
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
@@ -173,33 +171,34 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     assert_eq!(loaded.state(), HandleState::Loaded);
 
     world.insert_resource(server);
-    assert!(set_world_ptr(&mut world as *mut World));
+    let entity = enter_world(&mut world, |_| {
+        let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
+        assert_ne!(handle, 0);
 
-    let handle = unsafe { acacia_node_asset_load_ref(id.uuid().as_bytes().as_ptr()) };
-    assert_ne!(handle, 0);
-
-    let transform = FfiTransform3D {
-        position: FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        rotation: FfiQuat {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-            w: 1.0,
-        },
-        scale: FfiVec3 {
-            x: 1.0,
-            y: 1.0,
-            z: 1.0,
-        },
-    };
-    let entity = acacia_node_asset_instantiate(handle, spawn_options(transform, 2));
-    assert_ne!(entity, FfiEntity(0));
-    assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
-    assert!(clear_world_ptr());
+        let transform = FfiTransform3D {
+            position: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            rotation: FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+            scale: FfiVec3 {
+                x: 1.0,
+                y: 1.0,
+                z: 1.0,
+            },
+        };
+        let entity = acacia_node_asset_instantiate(handle, spawn_options(transform, 2));
+        assert_ne!(entity, FfiEntity(0));
+        assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+        entity
+    })
+    .expect("no world is bound");
     let entity = acacia_core::Entity::from(entity);
     let source = world
         .get_component::<acacia_node::NodeInstanceSource>(entity)
@@ -213,7 +212,6 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
 /// A general-rooted asset instantiates when no world pose is requested.
 #[test]
 fn node_asset_instantiate_general_root_without_transform_succeeds() {
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
@@ -223,8 +221,10 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
-    clear_world_ptr();
+    let entity = enter_world(&mut world, |_| {
+        acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0))
+    })
+    .expect("no world is bound");
 
     assert_ne!(
         entity,
@@ -244,7 +244,6 @@ fn node_asset_instantiate_general_root_without_transform_succeeds() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn node_asset_instantiate_general_root_with_transform_rejected() {
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
     world.insert_resource(acacia_node::NodeComponentRegistry::default());
@@ -254,8 +253,10 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let entity = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 2));
-    clear_world_ptr();
+    let entity = enter_world(&mut world, |_| {
+        acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 2))
+    })
+    .expect("no world is bound");
 
     assert_eq!(
         entity,
@@ -321,35 +322,36 @@ fn spawn_options(
 #[test]
 fn node_asset_ffi_reserves_until_flush_and_keeps_data_after_unload() {
     use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::ensure_node_runtime(&mut world);
     let handle = load_handle(
         &mut world,
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
-    let scope = DeferredWorldScope::enter(&mut world);
-    let root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
-    assert_ne!(root.0, 0);
-    let mut dimension = 255;
-    assert_eq!(
-        unsafe { crate::ffi::node::acacia_node_get_dimension(root, &mut dimension) },
-        StatusCode::Ok
-    );
-    assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
-    assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+    let mut scope = DeferredWorldScope::enter(&mut world);
+    let root = enter_world(scope.world(), |_| {
+        let root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
+        assert_ne!(root.0, 0);
+        let mut dimension = 255;
+        assert_eq!(
+            unsafe { crate::ffi::node::acacia_node_get_dimension(root, &mut dimension) },
+            StatusCode::Ok
+        );
+        assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
+        assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
+        root
+    })
+    .expect("no world is bound");
     scope.commit();
     assert!(world.is_reserved_entity(root.into()));
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     assert!(acacia_node::is_node_entity(&world, root.into()));
     assert_eq!(world.alive_count(), 1);
-    clear_world_ptr();
 }
 
 #[test]
 fn node_asset_ffi_rollback_leaves_no_spawned_nodes() {
     use acacia_scripting_core::script_commands::DeferredWorldScope;
-    clear_world_ptr();
     let mut world = World::new();
     acacia_node::ensure_node_runtime(&mut world);
     let handle = load_handle(
@@ -358,12 +360,14 @@ fn node_asset_ffi_rollback_leaves_no_spawned_nodes() {
     );
     let root;
     {
-        let _scope = DeferredWorldScope::enter(&mut world);
-        root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        root = enter_world(scope.world(), |_| {
+            acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0))
+        })
+        .expect("no world is bound");
         assert_ne!(root.0, 0);
     }
     assert!(!world.is_alive(root.into()));
     assert_eq!(world.alive_count(), 0);
     assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
-    clear_world_ptr();
 }

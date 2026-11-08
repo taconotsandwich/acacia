@@ -4,7 +4,7 @@ mod dual_path_tests {
     //! happy-path read-your-writes tests above do not reach.
 
     use super::*;
-    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
@@ -14,7 +14,6 @@ mod dual_path_tests {
     /// Reset thread-local dispatch state and return an empty world with the
     /// transform component registered.
     fn fresh_world() -> World {
-        clear_world_ptr();
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();
@@ -57,24 +56,26 @@ mod dual_path_tests {
     fn set_position_null_pointer_returns_invalid_argument() {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
 
-        let status = unsafe { acacia_entity_set_position_3d(entity, std::ptr::null()) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+            let status = unsafe { acacia_entity_set_position_3d(entity, std::ptr::null()) };
+            assert_eq!(status, StatusCode::InvalidArgument);
 
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
     }
 
     #[test]
     fn get_position_null_pointer_returns_invalid_argument() {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
 
-        let status = unsafe { acacia_entity_get_position_3d(entity, std::ptr::null_mut()) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+            let status = unsafe { acacia_entity_get_position_3d(entity, std::ptr::null_mut()) };
+            assert_eq!(status, StatusCode::InvalidArgument);
 
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
     }
 
     #[test]
@@ -97,55 +98,58 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
         world.despawn(acacia_core::Entity::from(entity));
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
 
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
-        assert_eq!(status, StatusCode::EntityDead);
+            let mut out = FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            };
+            let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+            assert_eq!(status, StatusCode::EntityDead);
 
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
     }
 
     #[test]
     fn immediate_get_position_on_missing_component_returns_component_not_found() {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
 
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
-        assert_eq!(status, StatusCode::ComponentNotFound);
+            let mut out = FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            };
+            let status = unsafe { acacia_entity_get_position_3d(entity, &mut out) };
+            assert_eq!(status, StatusCode::ComponentNotFound);
 
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
     }
 
     #[test]
     fn immediate_set_position_on_missing_component_returns_component_not_found() {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
 
-        let pos = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
-        assert_eq!(status, StatusCode::ComponentNotFound);
-        assert!(
-            take_commands().is_empty(),
-            "immediate path must not enqueue"
-        );
+            let pos = FfiVec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            };
+            let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+            assert_eq!(status, StatusCode::ComponentNotFound);
+            assert!(
+                take_commands().is_empty(),
+                "immediate path must not enqueue"
+            );
 
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
     }
 
     /// Contrast with the immediate path: a deferred set_position only records an
@@ -155,25 +159,26 @@ mod dual_path_tests {
     fn deferred_set_position_on_missing_component_is_ok() {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        let pos = FfiVec3 {
-            x: 1.0,
-            y: 2.0,
-            z: 3.0,
-        };
-        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
-        assert_eq!(status, StatusCode::Ok);
-        assert!(
-            !take_commands().is_empty(),
-            "deferred path must enqueue a command"
-        );
+            let pos = FfiVec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            };
+            let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+            assert_eq!(status, StatusCode::Ok);
+            assert!(
+                !take_commands().is_empty(),
+                "deferred path must enqueue a command"
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+        })
+        .expect("no world is bound");
     }
 
     /// `set_transform_3d` inserts the component when it is missing (immediate).
@@ -182,12 +187,13 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let e = world.spawn();
         let entity = FfiEntity::from(e);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
+            let status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(status, StatusCode::Ok);
 
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(status, StatusCode::Ok);
-
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
 
         let live = world
             .get_component::<LocalTransform3D>(e)
@@ -229,12 +235,13 @@ mod dual_path_tests {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
+            let status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(status, StatusCode::DimensionMismatch);
 
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(status, StatusCode::DimensionMismatch);
-
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
         assert!(
             world
                 .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
@@ -250,12 +257,13 @@ mod dual_path_tests {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
+            let status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(status, StatusCode::DimensionMismatch);
 
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(status, StatusCode::DimensionMismatch);
-
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
         assert!(world
             .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
             .is_none());
@@ -267,12 +275,13 @@ mod dual_path_tests {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
-        set_world_ptr(&mut world as *mut World);
+        enter_world(&mut world, |_| {
+            let status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(status, StatusCode::Ok);
 
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(status, StatusCode::Ok);
-
-        clear_world_ptr();
+        })
+        .expect("no world is bound");
         assert!(world
             .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
             .is_some());
@@ -285,20 +294,22 @@ mod dual_path_tests {
         let mut world = fresh_world();
         insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(status, StatusCode::DimensionMismatch);
+            let status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(status, StatusCode::DimensionMismatch);
 
-        end_script_overlay();
-        exit_deferred();
-        assert!(
-            take_commands().is_empty(),
-            "a rejected deferred set_transform must not enqueue a command"
-        );
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            assert!(
+                take_commands().is_empty(),
+                "a rejected deferred set_transform must not enqueue a command"
+            );
+        })
+        .expect("no world is bound");
     }
 
     /// A deferred set_transform on a component-less entity returns Ok (queued),
@@ -308,39 +319,40 @@ mod dual_path_tests {
     fn deferred_set_transform_on_missing_component_ok_but_get_not_found() {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        let set_status =
-            unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
-        assert_eq!(set_status, StatusCode::Ok);
+            let set_status =
+                unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+            assert_eq!(set_status, StatusCode::Ok);
 
-        let mut out = FfiTransform3D {
-            position: FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-            rotation: FfiQuat {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-                w: 1.0,
-            },
-            scale: FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-        };
-        let get_status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
-        assert_eq!(get_status, StatusCode::ComponentNotFound);
+            let mut out = FfiTransform3D {
+                position: FfiVec3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                rotation: FfiQuat {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                    w: 1.0,
+                },
+                scale: FfiVec3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            };
+            let get_status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
+            assert_eq!(get_status, StatusCode::ComponentNotFound);
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
     #[test]
     fn teleport_rejects_wrong_dimension_without_a_command_or_reset() {
@@ -352,18 +364,21 @@ mod dual_path_tests {
                 let mut world = fresh_world();
                 insert_test_dim_hooks(&mut world);
                 let entity = spawn_dim(&mut world, dim);
-                set_world_ptr(&mut world as *mut World);
-                if deferred {
-                    enter_deferred();
-                    begin_script_overlay();
-                }
-                assert_eq!(
-                    unsafe { acacia_entity_teleport_transform_3d(entity, &identity_ffi_transform()) },
-                    StatusCode::DimensionMismatch
-                );
-                end_script_overlay();
-                exit_deferred();
-                clear_world_ptr();
+                enter_world(&mut world, |_| {
+                    if deferred {
+                        enter_deferred();
+                        begin_script_overlay();
+                    }
+                    assert_eq!(
+                        unsafe {
+                            acacia_entity_teleport_transform_3d(entity, &identity_ffi_transform())
+                        },
+                        StatusCode::DimensionMismatch
+                    );
+                    end_script_overlay();
+                    exit_deferred();
+                })
+                .expect("no world is bound");
                 assert!(take_commands().is_empty());
                 assert!(world.get_resource::<acacia_ecs::TransformMotionResets>().is_none());
                 assert!(world.get_component::<LocalTransform3D>(entity.into()).is_none());

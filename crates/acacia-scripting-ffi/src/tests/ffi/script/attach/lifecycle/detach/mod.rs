@@ -8,7 +8,7 @@ use acacia_behavior::{
 };
 use acacia_ecs::{Resource, World};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr, with_world};
+use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::managed_dispatch::{ActiveManagedDispatchSerial, ManagedDispatchState};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_packet::{
@@ -158,14 +158,13 @@ fn bound_world_detach_releases_borrow_before_teardown_callbacks() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(false);
     let (mut world, entity) = test_world();
-    assert!(set_world_ptr(&mut world));
-
-    assert_eq!(
-        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
-        StatusCode::Ok
-    );
-
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+            StatusCode::Ok
+        );
+    })
+    .expect("no world is bound");
     assert!(CALLBACK_WORLD_ACCESS.load(Ordering::Acquire));
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }
@@ -177,13 +176,13 @@ fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_de
     let (mut world, entity) = test_world();
     crate::systems::begin_managed_play_teardown(&mut world, &[(entity, TYPE_ID)])
         .expect("reserve managed play teardown target");
-    assert!(set_world_ptr(&mut world));
-
-    assert_eq!(
-        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true),
-        StatusCode::ScriptNotFound
-    );
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true),
+            StatusCode::ScriptNotFound
+        );
+    })
+    .expect("no world is bound");
     assert_eq!(
         detach_from_world(
             &mut world,
@@ -263,13 +262,13 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     reset_callback(true);
     let (mut world, entity) = test_world();
     QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
-    assert!(set_world_ptr(&mut world));
-
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true)
-    }));
-    assert!(result.is_err());
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |_| {
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true)
+        }));
+        assert!(result.is_err());
+    })
+    .expect("no world is bound");
 
     assert!(
         !world
@@ -287,12 +286,13 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     assert!(world.get_resource::<PostCleanupCommandApplied>().is_none());
 
     FAIL_TEARDOWN.store(false, Ordering::Release);
-    assert!(set_world_ptr(&mut world));
-    assert_eq!(
-        detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
-        StatusCode::ScriptNotFound
-    );
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+            StatusCode::ScriptNotFound
+        );
+    })
+    .expect("no world is bound");
     assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
 }
 

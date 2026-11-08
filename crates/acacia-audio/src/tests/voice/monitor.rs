@@ -141,7 +141,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
 #[test]
 fn managed_position_survives_completion_until_game_side_reconciliation() {
     use crate::ffi::{acacia_audio_voice_get_position, acacia_audio_voice_get_state};
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
 
     let config = AudioConfig::default();
     let mut engine = MixerEngine::new_from_config(&config);
@@ -151,17 +151,17 @@ fn managed_position_survives_completion_until_game_side_reconciliation() {
     let voice = state.play(&clip, &PlayOptions::default()).unwrap();
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(state);
-    set_world_ptr(&mut world);
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_audio_voice_get_state(voice.0), 1);
+        engine.apply_command(receiver.recv().unwrap()).unwrap();
+        engine.render(&mut [0.0; 8], 4, 2, 48_000);
+        assert_eq!(acacia_audio_voice_get_state(voice.0), 0);
+        assert_eq!(acacia_audio_voice_get_position(voice.0), 2.0 / 48_000.0);
 
-    assert_eq!(acacia_audio_voice_get_state(voice.0), 1);
-    engine.apply_command(receiver.recv().unwrap()).unwrap();
-    engine.render(&mut [0.0; 8], 4, 2, 48_000);
-    assert_eq!(acacia_audio_voice_get_state(voice.0), 0);
-    assert_eq!(acacia_audio_voice_get_position(voice.0), 2.0 / 48_000.0);
-
-    world.resource_mut::<AudioState>().reconcile_voices();
-    assert!(acacia_audio_voice_get_position(voice.0).is_nan());
-    clear_world_ptr();
+        scope.with_mut(|world| world.resource_mut::<AudioState>().reconcile_voices());
+        assert!(acacia_audio_voice_get_position(voice.0).is_nan());
+    })
+    .expect("no world is bound");
 }
 
 #[test]

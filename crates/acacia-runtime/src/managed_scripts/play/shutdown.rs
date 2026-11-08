@@ -224,7 +224,7 @@ fn finish_managed_play_shutdown_failure<T>(
 }
 
 fn discard_managed_play_gameplay(world: &mut acacia_ecs::World) -> Result<usize, String> {
-    acacia_script_cs::systems::discard_script_commands();
+    acacia_script_cs::systems::discard_script_commands(world);
     let discarded = acacia_script_cs::ffi::script::discard_all_managed_script_storage(world);
     acacia_scripting_core::script_teardown::discard_all_reference_handles(world);
     world.remove_resource::<acacia_script_cs::systems::ScriptDispatchIndex>();

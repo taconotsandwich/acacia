@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[test]
 fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
@@ -20,83 +20,93 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         culling_mask: 0x1234,
     };
     let mut data = encode(&authored);
-    assert!(set_world_ptr(&mut world));
-    assert_eq!(
-        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_reflection_probe_get(entity.into(), &mut data) },
-        StatusCode::Ok
-    );
-    assert_eq!(decode(data), Some(authored.clone()));
-    assert_eq!(
-        crate::ffi::component_probe::managed_component_exists(&world, entity, 70),
-        Some(true)
-    );
-    let count = crate::ffi::component_probe::managed_component_count(&world, entity, 0).unwrap();
-    assert!(
-        (0..count).any(|index| crate::ffi::component_probe::managed_component_at(
-            &world, entity, 0, index
-        ) == Some(70))
-    );
-    for invalid in [
-        FfiReflectionProbe {
-            radius: f32::NAN,
-            ..data
-        },
-        FfiReflectionProbe {
-            size_x: 0.0,
-            ..data
-        },
-        FfiReflectionProbe {
-            mode: FfiReflectionProbeMode(255),
-            ..data
-        },
-        FfiReflectionProbe {
-            blend_distance: -1.0,
-            ..data
-        },
-    ] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            unsafe { acacia_reflection_probe_set(entity.into(), &invalid) },
-            StatusCode::InvalidArgument
+            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            StatusCode::Ok
         );
-    }
-    script_commands::enter_deferred();
-    script_commands::begin_script_overlay();
-    data.importance = 9;
-    assert_eq!(
-        read_world(|_| unsafe { acacia_reflection_probe_set(entity.into(), &data) }).unwrap(),
-        StatusCode::Ok
-    );
-    let mut read = data;
-    assert_eq!(
-        unsafe { acacia_reflection_probe_get(entity.into(), &mut read) },
-        StatusCode::Ok
-    );
-    assert_eq!(read.importance, 9);
-    assert_eq!(
-        world
-            .get_component::<ReflectionProbe>(entity)
-            .unwrap()
-            .importance,
-        5
-    );
-    script_commands::end_script_overlay();
-    script_commands::exit_deferred();
-    assert_eq!(
-        script_commands::flush_core_commands(&mut world),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        world
-            .get_component::<ReflectionProbe>(entity)
-            .unwrap()
-            .importance,
-        9
-    );
-    assert!(clear_world_ptr());
+        assert_eq!(
+            unsafe { acacia_reflection_probe_get(entity.into(), &mut data) },
+            StatusCode::Ok
+        );
+        assert_eq!(decode(data), Some(authored.clone()));
+        scope.with_mut(|world| {
+            assert_eq!(
+                crate::ffi::component_probe::managed_component_exists(world, entity, 70),
+                Some(true)
+            );
+        });
+        let count = scope.with_mut(|world| {
+            crate::ffi::component_probe::managed_component_count(world, entity, 0).unwrap()
+        });
+        scope.with_mut(|world| {
+            assert!(
+                (0..count).any(|index| crate::ffi::component_probe::managed_component_at(
+                    world, entity, 0, index
+                ) == Some(70))
+            );
+        });
+        for invalid in [
+            FfiReflectionProbe {
+                radius: f32::NAN,
+                ..data
+            },
+            FfiReflectionProbe {
+                size_x: 0.0,
+                ..data
+            },
+            FfiReflectionProbe {
+                mode: FfiReflectionProbeMode(255),
+                ..data
+            },
+            FfiReflectionProbe {
+                blend_distance: -1.0,
+                ..data
+            },
+        ] {
+            assert_eq!(
+                unsafe { acacia_reflection_probe_set(entity.into(), &invalid) },
+                StatusCode::InvalidArgument
+            );
+        }
+        script_commands::enter_deferred();
+        script_commands::begin_script_overlay();
+        data.importance = 9;
+        assert_eq!(
+            read_world(|_| unsafe { acacia_reflection_probe_set(entity.into(), &data) }).unwrap(),
+            StatusCode::Ok
+        );
+        let mut read = data;
+        assert_eq!(
+            unsafe { acacia_reflection_probe_get(entity.into(), &mut read) },
+            StatusCode::Ok
+        );
+        assert_eq!(read.importance, 9);
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<ReflectionProbe>(entity)
+                    .unwrap()
+                    .importance,
+                5
+            );
+        });
+        script_commands::end_script_overlay();
+        script_commands::exit_deferred();
+        scope.with_mut(|world| {
+            assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .get_component::<ReflectionProbe>(entity)
+                    .unwrap()
+                    .importance,
+                9
+            );
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -157,68 +167,74 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
     let mut world = acacia_ecs::World::new();
     world.register_component::<ReflectionProbe>("ReflectionProbe");
     let entity = world.spawn();
-    assert!(set_world_ptr(&mut world));
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::ComponentNotFound
-    );
-    world.add_component(entity, ReflectionProbe::default());
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::InvalidArgument
-    );
-    let mut data = encode(&ReflectionProbe {
-        mode: ReflectionProbeMode::Realtime,
-        ..Default::default()
-    });
-    script_commands::enter_deferred();
-    script_commands::begin_script_overlay();
-    assert_eq!(
-        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::Ok
-    );
-    assert!(
-        world
-            .get_resource::<acacia_light3d::ReflectionProbeRequests>()
-            .is_none()
-    );
-    script_commands::end_script_overlay();
-    script_commands::exit_deferred();
-    assert_eq!(
-        script_commands::flush_core_commands(&mut world),
-        StatusCode::Ok
-    );
-    let requests = world
-        .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
-        .unwrap();
-    assert!(requests.contains(entity));
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::Ok
-    );
-    assert!(
-        world
-            .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
-            .unwrap()
-            .contains(entity)
-    );
-    data.mode = FfiReflectionProbeMode::BAKED;
-    assert_eq!(
-        unsafe { acacia_reflection_probe_set(entity.into(), &data) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::InvalidArgument
-    );
-    world.despawn(entity);
-    assert_eq!(
-        acacia_reflection_probe_request_capture(entity.into()),
-        StatusCode::EntityDead
-    );
-    assert!(clear_world_ptr());
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::ComponentNotFound
+        );
+        scope.with_mut(|world| world.add_component(entity, ReflectionProbe::default()));
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::InvalidArgument
+        );
+        let mut data = encode(&ReflectionProbe {
+            mode: ReflectionProbeMode::Realtime,
+            ..Default::default()
+        });
+        script_commands::enter_deferred();
+        script_commands::begin_script_overlay();
+        assert_eq!(
+            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| {
+            assert!(
+                world
+                    .get_resource::<acacia_light3d::ReflectionProbeRequests>()
+                    .is_none()
+            );
+        });
+        script_commands::end_script_overlay();
+        script_commands::exit_deferred();
+        scope.with_mut(|world| {
+            assert_eq!(script_commands::flush_core_commands(world), StatusCode::Ok);
+        });
+        let requests = scope.with_mut(|world| {
+            world
+                .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
+                .unwrap()
+        });
+        assert!(requests.contains(entity));
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| {
+            assert!(
+                world
+                    .remove_resource::<acacia_light3d::ReflectionProbeRequests>()
+                    .unwrap()
+                    .contains(entity)
+            );
+        });
+        data.mode = FfiReflectionProbeMode::BAKED;
+        assert_eq!(
+            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::InvalidArgument
+        );
+        scope.with_mut(|world| world.despawn(entity));
+        assert_eq!(
+            acacia_reflection_probe_request_capture(entity.into()),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
 }

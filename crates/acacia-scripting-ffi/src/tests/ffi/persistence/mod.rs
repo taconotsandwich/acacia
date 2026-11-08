@@ -2,24 +2,23 @@ use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_storage::{
     PersistenceFields, PersistenceManager, PersistenceValue, decode_fields, encode_fields,
 };
 use std::ffi::CString;
 use std::mem::MaybeUninit;
 
-fn with_temp_manager<T>(f: impl FnOnce(&mut World) -> T) -> T {
+fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
     let dir = tempfile::tempdir().unwrap();
     let mut world = World::new();
     world.insert_resource(PersistenceManager::filesystem(dir.path(), 3));
-    let _guard = enter_world_ptr(&mut world as *mut World).unwrap();
-    f(&mut world)
+    enter_world(&mut world, |_| f()).expect("no world is bound")
 }
 
 #[test]
 fn save_exists_reports_written_slot() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         let mut table = PersistenceFields::new();
         table.insert("score".to_string(), PersistenceValue::Integer(5));
         let encoded = encode_fields(&table).unwrap();
@@ -48,7 +47,7 @@ fn save_exists_reports_written_slot() {
 
 #[test]
 fn save_outputs_name_a_null_argument() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         assert_eq!(acacia_save_exists(0, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_exists: null pointer");
 
@@ -84,7 +83,7 @@ fn save_outputs_name_a_null_argument() {
 
 #[test]
 fn save_buffers_name_a_bad_argument() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         // SAFETY: a null `data` with a non-zero length is rejected unread.
         let status = unsafe { acacia_options_save(44, std::ptr::null(), 3) };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -151,7 +150,7 @@ fn save_buffers_name_a_bad_argument() {
 
 #[test]
 fn save_metadata_names_a_bad_key_or_value() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         let encoded = encode_fields(&PersistenceFields::new()).unwrap();
         let key = c"level".as_ptr().cast::<u8>();
         let bad_value = c"ab\xffc".as_ptr().cast::<u8>();
@@ -202,31 +201,33 @@ fn save_metadata_names_a_bad_key_or_value() {
 #[test]
 fn save_ffi_requires_explicit_persistence_manager() {
     let mut world = World::new();
-    let _guard = enter_world_ptr(&mut world as *mut World).unwrap();
-    let mut table = PersistenceFields::new();
-    table.insert("score".to_string(), PersistenceValue::Integer(5));
-    let encoded = encode_fields(&table).unwrap();
+    enter_world(&mut world, |scope| {
+        let mut table = PersistenceFields::new();
+        table.insert("score".to_string(), PersistenceValue::Integer(5));
+        let encoded = encode_fields(&table).unwrap();
 
-    // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
-    // metadata count is zero.
-    let status = unsafe {
-        acacia_save_write(
-            0,
-            encoded.as_ptr(),
-            encoded.len() as u32,
-            std::ptr::null(),
-            std::ptr::null(),
-            0,
-        )
-    };
+        // SAFETY: `encoded` is a live buffer of `encoded.len()` bytes and the
+        // metadata count is zero.
+        let status = unsafe {
+            acacia_save_write(
+                0,
+                encoded.as_ptr(),
+                encoded.len() as u32,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
 
-    assert_eq!(status, StatusCode::MissingRequiredComponent);
-    assert!(world.get_resource::<PersistenceManager>().is_none());
+        assert_eq!(status, StatusCode::MissingRequiredComponent);
+        scope.with_mut(|world| assert!(world.get_resource::<PersistenceManager>().is_none()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn options_ffi_round_trips_and_resets_type_data() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         let mut table = PersistenceFields::new();
         table.insert("master_volume".to_string(), PersistenceValue::Float(0.75));
         let encoded = encode_fields(&table).unwrap();
@@ -269,7 +270,7 @@ fn options_ffi_round_trips_and_resets_type_data() {
 
 #[test]
 fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         let mut table = PersistenceFields::new();
         table.insert("score".to_string(), PersistenceValue::Integer(42));
         let encoded = encode_fields(&table).unwrap();
@@ -360,7 +361,7 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 
 #[test]
 fn save_async_write_and_read_complete_through_handles() {
-    with_temp_manager(|_| {
+    with_temp_manager(|| {
         let mut table = PersistenceFields::new();
         table.insert("score".to_string(), PersistenceValue::Integer(99));
         let encoded = encode_fields(&table).unwrap();

@@ -4,30 +4,12 @@ use acacia_gpu::compute_shader::ComputeShaderRegistry;
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::{BufferStore, GpuDevice, ReadbackStatus};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use std::sync::{Mutex, MutexGuard};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::sync::Mutex;
 
 use super::*;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
-
-struct WorldPtrTestGuard {
-    _lock: MutexGuard<'static, ()>,
-}
-
-impl WorldPtrTestGuard {
-    fn new(world: &mut World) -> Self {
-        let lock = WORLD_PTR_LOCK.lock().unwrap();
-        set_world_ptr(world as *mut World);
-        Self { _lock: lock }
-    }
-}
-
-impl Drop for WorldPtrTestGuard {
-    fn drop(&mut self) {
-        clear_world_ptr();
-    }
-}
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -62,53 +44,62 @@ fn compute_shader_uniform_setters_reject_non_finite_values() {
 #[test]
 fn readback_ffi_requires_gpu_resources() {
     let mut world = setup_world();
-    let _guard = WorldPtrTestGuard::new(&mut world);
-    let mut buffer_handle = 0_u64;
-    let status = unsafe { acacia_compute_buffer_create(4, 1, 2, &mut buffer_handle as *mut u64) };
-    assert_eq!(status, StatusCode::Ok);
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |_| {
+        let mut buffer_handle = 0_u64;
+        let status =
+            unsafe { acacia_compute_buffer_create(4, 1, 2, &mut buffer_handle as *mut u64) };
+        assert_eq!(status, StatusCode::Ok);
 
-    let source = [9_u8, 8, 7, 6];
-    let status = unsafe {
-        acacia_compute_buffer_set_data(buffer_handle, source.as_ptr(), source.len() as i32)
-    };
-    assert_eq!(status, StatusCode::Ok);
+        let source = [9_u8, 8, 7, 6];
+        let status = unsafe {
+            acacia_compute_buffer_set_data(buffer_handle, source.as_ptr(), source.len() as i32)
+        };
+        assert_eq!(status, StatusCode::Ok);
 
-    let mut readback_handle = 0_u64;
-    let status =
-        unsafe { acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64) };
-    assert_eq!(status, StatusCode::InternalError);
-    assert_eq!(readback_handle, 0);
+        let mut readback_handle = 0_u64;
+        let status = unsafe {
+            acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64)
+        };
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(readback_handle, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn readback_ffi_rejects_invalid_arguments() {
     let mut world = setup_world();
-    let _guard = WorldPtrTestGuard::new(&mut world);
-    let mut readback_status = 0_u8;
-    let mut output = [0_u8; 4];
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |_| {
+        let mut readback_status = 0_u8;
+        let mut output = [0_u8; 4];
 
-    let status = unsafe { acacia_readback_request_buffer(123, std::ptr::null_mut()) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_request_buffer(123, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let mut readback_handle = 0_u64;
-    let status = unsafe { acacia_readback_request_buffer(123, &mut readback_handle as *mut u64) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let mut readback_handle = 0_u64;
+        let status =
+            unsafe { acacia_readback_request_buffer(123, &mut readback_handle as *mut u64) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let status = unsafe { acacia_readback_poll(123, std::ptr::null_mut()) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_poll(123, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let status = unsafe { acacia_readback_poll(123, &mut readback_status as *mut u8) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_poll(123, &mut readback_status as *mut u8) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let status = unsafe { acacia_readback_get_data(123, std::ptr::null_mut(), 4) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_get_data(123, std::ptr::null_mut(), 4) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let status = unsafe { acacia_readback_get_data(123, output.as_mut_ptr(), -1) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_get_data(123, output.as_mut_ptr(), -1) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    let status = unsafe { acacia_readback_get_data(123, output.as_mut_ptr(), 4) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(acacia_readback_release(123), StatusCode::InvalidArgument);
+        let status = unsafe { acacia_readback_get_data(123, output.as_mut_ptr(), 4) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_readback_release(123), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -121,57 +112,64 @@ fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
     world.insert_resource(BufferStore::new());
 
     {
-        let _guard = WorldPtrTestGuard::new(&mut world);
-        let mut buffer_handle = 0_u64;
-        let status =
-            unsafe { acacia_compute_buffer_create(3, 1, 2, &mut buffer_handle as *mut u64) };
-        assert_eq!(status, StatusCode::Ok);
-
-        let source = [4_u8, 5, 6];
-        let status = unsafe {
-            acacia_compute_buffer_set_data(buffer_handle, source.as_ptr(), source.len() as i32)
-        };
-        assert_eq!(status, StatusCode::Ok);
-
-        let mut readback_handle = 0_u64;
-        let status = unsafe {
-            acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64)
-        };
-        assert_eq!(status, StatusCode::Ok);
-        assert!(world.get_resource::<GpuDevice>().is_some());
-        assert!(world.get_resource::<BufferStore>().is_some());
-
-        // Completion is signalled by the registry's readback worker thread,
-        // so a fixed spin count can exhaust before that thread is scheduled
-        // when the host is saturated. Wait on a generous wall-clock deadline
-        // instead; the polls below still drive device progress each pass.
-        let mut readback_status = ReadbackStatus::Pending as u8;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-        loop {
-            world
-                .resource::<GpuDevice>()
-                .poll_wait()
-                .expect("readback submission completes");
-            let status = unsafe { acacia_readback_poll(readback_handle, &mut readback_status) };
+        let _lock = WORLD_PTR_LOCK.lock().unwrap();
+        enter_world(&mut world, |scope| {
+            let mut buffer_handle = 0_u64;
+            let status =
+                unsafe { acacia_compute_buffer_create(3, 1, 2, &mut buffer_handle as *mut u64) };
             assert_eq!(status, StatusCode::Ok);
-            assert!(world.get_resource::<GpuDevice>().is_some());
-            assert!(world.get_resource::<BufferStore>().is_some());
-            if readback_status != ReadbackStatus::Pending as u8
-                || std::time::Instant::now() >= deadline
-            {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(readback_status, ReadbackStatus::Done as u8);
 
-        let mut output = [0_u8; 3];
-        let status = unsafe {
-            acacia_readback_get_data(readback_handle, output.as_mut_ptr(), output.len() as i32)
-        };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(output, source);
-        assert_eq!(acacia_readback_release(readback_handle), StatusCode::Ok);
+            let source = [4_u8, 5, 6];
+            let status = unsafe {
+                acacia_compute_buffer_set_data(buffer_handle, source.as_ptr(), source.len() as i32)
+            };
+            assert_eq!(status, StatusCode::Ok);
+
+            let mut readback_handle = 0_u64;
+            let status = unsafe {
+                acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64)
+            };
+            assert_eq!(status, StatusCode::Ok);
+            scope.with_mut(|world| assert!(world.get_resource::<GpuDevice>().is_some()));
+            scope.with_mut(|world| assert!(world.get_resource::<BufferStore>().is_some()));
+
+            // Completion is signalled by the registry's readback worker thread,
+            // so a fixed spin count can exhaust before that thread is scheduled
+            // when the host is saturated. Wait on a generous wall-clock deadline
+            // instead; the polls below still drive device progress each pass.
+            let mut readback_status = ReadbackStatus::Pending as u8;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            loop {
+                scope.with_mut(|world| {
+                    world
+                        .resource::<GpuDevice>()
+                        .poll_wait()
+                        .expect("readback submission completes")
+                });
+                let status = unsafe { acacia_readback_poll(readback_handle, &mut readback_status) };
+                assert_eq!(status, StatusCode::Ok);
+                scope.with_mut(|world| {
+                    assert!(world.get_resource::<GpuDevice>().is_some());
+                    assert!(world.get_resource::<BufferStore>().is_some());
+                });
+                if readback_status != ReadbackStatus::Pending as u8
+                    || std::time::Instant::now() >= deadline
+                {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert_eq!(readback_status, ReadbackStatus::Done as u8);
+
+            let mut output = [0_u8; 3];
+            let status = unsafe {
+                acacia_readback_get_data(readback_handle, output.as_mut_ptr(), output.len() as i32)
+            };
+            assert_eq!(status, StatusCode::Ok);
+            assert_eq!(output, source);
+            assert_eq!(acacia_readback_release(readback_handle), StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
 
     let _ = world.remove_resource::<BufferStore>();

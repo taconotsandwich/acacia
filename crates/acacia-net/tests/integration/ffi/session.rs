@@ -16,15 +16,16 @@ fn local_client_id_server_returns_zero_sentinel() {
         .listen(addr(2701))
         .expect("listen");
 
-    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-    let mut id: u64 = 9999;
-    let st = call_local_client_id(&mut id);
-    assert_eq!(st, StatusCode::Ok as u32);
-    assert_eq!(
-        id, 0,
-        "server-side local_client_id must return the 0 sentinel; got {id}"
-    );
-    clear_world_ptr();
+    enter_world(&mut server.world, |_| {
+        let mut id: u64 = 9999;
+        let st = call_local_client_id(&mut id);
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert_eq!(
+            id, 0,
+            "server-side local_client_id must return the 0 sentinel; got {id}"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -41,12 +42,13 @@ fn local_client_id_client_returns_authoritative_server_id() {
         .expect("listen");
 
     // Pre-conn: client has no outbound; FFI should return 0.
-    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let mut id_pre: u64 = 0;
-    let st = call_local_client_id(&mut id_pre);
-    assert_eq!(st, StatusCode::Ok as u32);
-    assert_eq!(id_pre, 0, "client with no outbound link should report 0");
-    clear_world_ptr();
+    enter_world(&mut client.world, |_| {
+        let mut id_pre: u64 = 0;
+        let st = call_local_client_id(&mut id_pre);
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert_eq!(id_pre, 0, "client with no outbound link should report 0");
+    })
+    .expect("no world is bound");
 
     // Dial.
     let _conn = client
@@ -70,23 +72,24 @@ fn local_client_id_client_returns_authoritative_server_id() {
         std::thread::sleep(Duration::from_millis(1));
     }
 
-    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let mut id_post: u64 = 0;
-    let st = call_local_client_id(&mut id_post);
-    assert_eq!(st, StatusCode::Ok as u32);
-    assert!(
-        id_post != 0,
-        "client with an authority assignment should report a non-zero id; got {id_post}"
-    );
-    assert!(
-        server
-            .world
-            .resource::<NetworkSession>()
-            .connections()
-            .contains(&acacia_net::ConnectionId(id_post)),
-        "client id must be in the server's connection-id namespace"
-    );
-    clear_world_ptr();
+    enter_world(&mut client.world, |_| {
+        let mut id_post: u64 = 0;
+        let st = call_local_client_id(&mut id_post);
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert!(
+            id_post != 0,
+            "client with an authority assignment should report a non-zero id; got {id_post}"
+        );
+        assert!(
+            server
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .contains(&acacia_net::ConnectionId(id_post)),
+            "client id must be in the server's connection-id namespace"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -146,15 +149,19 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
         std::thread::sleep(Duration::from_millis(1));
     }
 
-    set_world_ptr(&mut first.world as *mut acacia_ecs::World);
-    let mut first_id = 0;
-    assert_eq!(call_local_client_id(&mut first_id), StatusCode::Ok as u32);
-    clear_world_ptr();
+    let first_id = enter_world(&mut first.world, |_| {
+        let mut first_id = 0;
+        assert_eq!(call_local_client_id(&mut first_id), StatusCode::Ok as u32);
+        first_id
+    })
+    .expect("no world is bound");
 
-    set_world_ptr(&mut second.world as *mut acacia_ecs::World);
-    let mut second_id = 0;
-    assert_eq!(call_local_client_id(&mut second_id), StatusCode::Ok as u32);
-    clear_world_ptr();
+    let second_id = enter_world(&mut second.world, |_| {
+        let mut second_id = 0;
+        assert_eq!(call_local_client_id(&mut second_id), StatusCode::Ok as u32);
+        second_id
+    })
+    .expect("no world is bound");
 
     let server_connections = server.world.resource::<NetworkSession>().connections();
     assert_eq!(first_local_link, second_local_link);
@@ -226,10 +233,11 @@ fn connect_same_addr_returns_same_conn_id() {
 fn invalid_channel_kind_returns_invalid_argument() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(2601, &fabric);
-    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
-    let st = ffi::acacia_net_register_send(0xABCD, 99);
-    assert_eq!(st, StatusCode::InvalidArgument as u32);
-    clear_world_ptr();
+    enter_world(&mut app.world, |_| {
+        let st = ffi::acacia_net_register_send(0xABCD, 99);
+        assert_eq!(st, StatusCode::InvalidArgument as u32);
+    })
+    .expect("no world is bound");
 }
 
 // ---------------------------------------------------------------------------

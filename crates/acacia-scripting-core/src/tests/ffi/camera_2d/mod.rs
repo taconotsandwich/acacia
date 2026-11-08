@@ -1,5 +1,5 @@
 use super::*;
-use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
     overlay_get_camera_2d, take_commands,
@@ -38,7 +38,6 @@ struct TestCamera2D {
 /// Reset all thread-local dispatch state and build a world with a single
 /// entity owning a "Camera2D" component with distinct, non-default fields.
 fn setup() -> (World, FfiEntity) {
-    clear_world_ptr();
     exit_deferred();
     let _ = take_commands();
     end_script_overlay();
@@ -119,25 +118,24 @@ fn live_camera(world: &World, entity: FfiEntity) -> TestCamera2D {
 #[test]
 fn camera_2d_set_rejects_invalid_ffi_values() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        let mut cam = camera(1.0, 0);
+        cam.zoom = 0.0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
-    let mut cam = camera(1.0, 0);
-    cam.zoom = 0.0;
-    assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+        cam = camera(1.0, 0);
+        cam.background_color_a = f32::NAN;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
-    cam = camera(1.0, 0);
-    cam.background_color_a = f32::NAN;
-    assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+        cam = camera(1.0, 0);
+        cam.viewport_width = 0.0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
-    cam = camera(1.0, 0);
-    cam.viewport_width = 0.0;
-    assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
-
-    cam = camera(1.0, 0);
-    cam.clear_mode = 4;
-    assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
-
-    clear_world_ptr();
+        cam = camera(1.0, 0);
+        cam.clear_mode = 4;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
 }
 
 /// Read-your-writes: in deferred mode, `acacia_camera2d_set` then
@@ -146,27 +144,28 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
 #[test]
 fn deferred_read_your_writes_camera_2d() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
-    enter_deferred();
-    begin_script_overlay();
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
 
-    assert_eq!(set_cam(entity, camera(3.5, 7)), StatusCode::Ok);
-    let read = get_cam(entity);
-    assert_eq!(read.zoom, 3.5, "must read its own write");
-    assert_eq!(read.priority, 7, "must read its own write");
-    assert_eq!(read.background_color_r, 0.4);
-    assert_eq!(read.viewport_width, 1.0);
-    assert_eq!(read.clear_mode, 1);
+        assert_eq!(set_cam(entity, camera(3.5, 7)), StatusCode::Ok);
+        let read = get_cam(entity);
+        assert_eq!(read.zoom, 3.5, "must read its own write");
+        assert_eq!(read.priority, 7, "must read its own write");
+        assert_eq!(read.background_color_r, 0.4);
+        assert_eq!(read.viewport_width, 1.0);
+        assert_eq!(read.clear_mode, 1);
 
-    // Live component is untouched (write was only deferred + overlaid).
-    let live = live_camera(&world, entity);
-    assert_eq!(live.zoom, 1.0, "live world must not be mutated");
-    assert_eq!(live.priority, 2, "live world must not be mutated");
+        // Live component is untouched (write was only deferred + overlaid).
+        let live = scope.with_mut(|world| live_camera(world, entity));
+        assert_eq!(live.zoom, 1.0, "live world must not be mutated");
+        assert_eq!(live.priority, 2, "live world must not be mutated");
 
-    end_script_overlay();
-    exit_deferred();
-    let _ = take_commands();
-    clear_world_ptr();
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+    })
+    .expect("no world is bound");
 }
 
 /// Cross-script snapshot: script A's pending camera write must NOT leak into
@@ -174,26 +173,27 @@ fn deferred_read_your_writes_camera_2d() {
 #[test]
 fn deferred_cross_script_camera_2d_sees_snapshot() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
-    enter_deferred();
+    enter_world(&mut world, |_| {
+        enter_deferred();
 
-    begin_script_overlay();
-    assert_eq!(set_cam(entity, camera(9.0, 5)), StatusCode::Ok);
-    assert_eq!(get_cam(entity).zoom, 9.0, "A sees its own write");
-    end_script_overlay();
+        begin_script_overlay();
+        assert_eq!(set_cam(entity, camera(9.0, 5)), StatusCode::Ok);
+        assert_eq!(get_cam(entity).zoom, 9.0, "A sees its own write");
+        end_script_overlay();
 
-    begin_script_overlay();
-    assert_eq!(
-        get_cam(entity).zoom,
-        1.0,
-        "B must see the start-of-phase snapshot, not A's pending write"
-    );
-    assert_eq!(get_cam(entity).priority, 2, "B sees the live snapshot");
-    end_script_overlay();
+        begin_script_overlay();
+        assert_eq!(
+            get_cam(entity).zoom,
+            1.0,
+            "B must see the start-of-phase snapshot, not A's pending write"
+        );
+        assert_eq!(get_cam(entity).priority, 2, "B sees the live snapshot");
+        end_script_overlay();
 
-    exit_deferred();
-    let _ = take_commands();
-    clear_world_ptr();
+        exit_deferred();
+        let _ = take_commands();
+    })
+    .expect("no world is bound");
 }
 
 /// Cross-phase visibility: a deferred camera write is NOT live during the
@@ -204,27 +204,30 @@ fn deferred_cross_script_camera_2d_sees_snapshot() {
 fn deferred_camera_2d_write_becomes_live_after_flush() {
     let (mut world, entity) = setup();
     let e = acacia_core::Entity::from(entity);
-    set_world_ptr(&mut world as *mut World);
-    enter_deferred();
+    enter_world(&mut world, |scope| {
+        enter_deferred();
 
-    // Dispatch scope: write is deferred + overlaid, not applied to the world.
-    begin_script_overlay();
-    assert_eq!(set_cam(entity, camera(4.25, 8)), StatusCode::Ok);
-    end_script_overlay();
+        // Dispatch scope: write is deferred + overlaid, not applied to the world.
+        begin_script_overlay();
+        assert_eq!(set_cam(entity, camera(4.25, 8)), StatusCode::Ok);
+        end_script_overlay();
 
-    // Overlay cleared at scope end; live component still at the old value.
-    assert!(
-        overlay_get_camera_2d(e).is_none(),
-        "overlay must be cleared after the script scope"
-    );
-    assert_eq!(
-        live_camera(&world, entity).zoom,
-        1.0,
-        "live world must not be mutated before flush"
-    );
+        // Overlay cleared at scope end; live component still at the old value.
+        assert!(
+            overlay_get_camera_2d(e).is_none(),
+            "overlay must be cleared after the script scope"
+        );
+        scope.with_mut(|world| {
+            assert_eq!(
+                live_camera(world, entity).zoom,
+                1.0,
+                "live world must not be mutated before flush"
+            );
+        });
 
-    // The world pointer must be released before flush takes &mut world.
-    clear_world_ptr();
+        // The world pointer must be released before flush takes &mut world.
+    })
+    .expect("no world is bound");
     exit_deferred();
     flush_core_commands(&mut world);
 
@@ -249,21 +252,21 @@ fn deferred_camera_2d_write_becomes_live_after_flush() {
 #[test]
 fn non_deferred_camera_2d_writes_are_immediate() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
-    // Deferred is OFF (editor path).
+    enter_world(&mut world, |scope| {
+        // Deferred is OFF (editor path).
 
-    assert_eq!(set_cam(entity, camera(2.5, 4)), StatusCode::Ok);
-    assert_eq!(get_cam(entity).zoom, 2.5);
+        assert_eq!(set_cam(entity, camera(2.5, 4)), StatusCode::Ok);
+        assert_eq!(get_cam(entity).zoom, 2.5);
 
-    let live = live_camera(&world, entity);
-    assert_eq!(live.zoom, 2.5, "live world reflects write immediately");
-    assert_eq!(live.priority, 4, "live world reflects write immediately");
-    assert!(
-        take_commands().is_empty(),
-        "immediate path must not defer a command"
-    );
-
-    clear_world_ptr();
+        let live = scope.with_mut(|world| live_camera(world, entity));
+        assert_eq!(live.zoom, 2.5, "live world reflects write immediately");
+        assert_eq!(live.priority, 4, "live world reflects write immediately");
+        assert!(
+            take_commands().is_empty(),
+            "immediate path must not defer a command"
+        );
+    })
+    .expect("no world is bound");
 }
 
 /// The renderer a camera names crosses the boundary as its asset id: a read
@@ -272,16 +275,16 @@ fn non_deferred_camera_2d_writes_are_immediate() {
 #[test]
 fn camera_2d_renderer_crosses_the_boundary() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(get_cam(entity).renderer_id, LIVE_RENDERER);
+    enter_world(&mut world, |_| {
+        assert_eq!(get_cam(entity).renderer_id, LIVE_RENDERER);
 
-    enter_deferred();
-    begin_script_overlay();
-    assert_eq!(set_cam(entity, camera(1.0, 0)), StatusCode::Ok);
-    assert_eq!(get_cam(entity).renderer_id, SCRIPT_RENDERER);
-    end_script_overlay();
-
-    clear_world_ptr();
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(set_cam(entity, camera(1.0, 0)), StatusCode::Ok);
+        assert_eq!(get_cam(entity).renderer_id, SCRIPT_RENDERER);
+        end_script_overlay();
+    })
+    .expect("no world is bound");
     exit_deferred();
     flush_core_commands(&mut world);
     assert_eq!(live_camera(&world, entity).renderer, asset(SCRIPT_RENDERER));
@@ -290,22 +293,23 @@ fn camera_2d_renderer_crosses_the_boundary() {
 #[test]
 fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
     let (mut world, entity) = setup();
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(get_cam(entity).zone_layers, u32::MAX);
+    enter_world(&mut world, |scope| {
+        assert_eq!(get_cam(entity).zone_layers, u32::MAX);
 
-    let mut camera = camera(1.0, 0);
-    camera.zone_layers = 0b1010;
-    assert_eq!(set_cam(entity, camera), StatusCode::Ok);
-    assert_eq!(live_camera(&world, entity).zone_layers, 0b1010);
+        let mut camera = camera(1.0, 0);
+        camera.zone_layers = 0b1010;
+        assert_eq!(set_cam(entity, camera), StatusCode::Ok);
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers, 0b1010));
 
-    enter_deferred();
-    begin_script_overlay();
-    camera.zone_layers = 0b0101;
-    assert_eq!(set_cam(entity, camera), StatusCode::Ok);
-    assert_eq!(get_cam(entity).zone_layers, 0b0101);
-    assert_eq!(live_camera(&world, entity).zone_layers, 0b1010);
-    end_script_overlay();
-    clear_world_ptr();
+        enter_deferred();
+        begin_script_overlay();
+        camera.zone_layers = 0b0101;
+        assert_eq!(set_cam(entity, camera), StatusCode::Ok);
+        assert_eq!(get_cam(entity).zone_layers, 0b0101);
+        scope.with_mut(|world| assert_eq!(live_camera(world, entity).zone_layers, 0b1010));
+        end_script_overlay();
+    })
+    .expect("no world is bound");
     exit_deferred();
     flush_core_commands(&mut world);
     assert_eq!(live_camera(&world, entity).zone_layers, 0b0101);

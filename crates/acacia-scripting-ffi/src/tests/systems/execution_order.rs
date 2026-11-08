@@ -24,7 +24,6 @@ fn hook_update_tracking(gc: u64, _entity: u64, _dt: f32) {
 
 #[test]
 fn script_update_respects_execution_order() {
-    clear_world_ptr();
     reset_counts();
     reset_update_order();
 
@@ -66,7 +65,6 @@ fn script_update_respects_execution_order() {
 
 #[test]
 fn script_update_respects_global_execution_order_across_entities() {
-    clear_world_ptr();
     reset_counts();
     reset_update_order();
 
@@ -134,7 +132,6 @@ fn script_update_respects_global_execution_order_across_entities() {
 
 #[test]
 fn script_all_callbacks_fire_with_all_mask() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();

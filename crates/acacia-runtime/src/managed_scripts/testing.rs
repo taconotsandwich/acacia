@@ -35,16 +35,18 @@ pub fn dispatch_managed_test(world: &mut World, request: &str) -> Result<String,
     #[cfg(not(target_arch = "wasm32"))]
     let dispatch = resolve_dispatch(world)?;
     let mut result = Err("managed test callback did not execute".to_owned());
-    super::run_registered_script_dispatch_scope(world, |_| {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            result = dispatch_native(dispatch, request);
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            result = dispatch_browser(request)
-                .map_err(|error| format!("managed browser test dispatch failed: {error:?}"));
-        }
+    super::run_registered_script_dispatch_scope(world, |world| {
+        acacia_script_cs::ffi::world_ptr::cross_world(world, || {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                result = dispatch_native(dispatch, request);
+            }
+            #[cfg(target_arch = "wasm32")]
+            {
+                result = dispatch_browser(request)
+                    .map_err(|error| format!("managed browser test dispatch failed: {error:?}"));
+            }
+        });
     })
     .map_err(str::to_owned)?;
     result

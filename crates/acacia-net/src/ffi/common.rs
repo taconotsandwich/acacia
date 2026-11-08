@@ -1,7 +1,6 @@
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::ffi::world_ptr::claim_world_ptr;
 
 use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
@@ -137,22 +136,6 @@ pub(super) unsafe fn str_arg<'a>(
 ) -> Result<&'a str, std::str::Utf8Error> {
     // SAFETY: The caller upholds the managed FFI byte-input contract above.
     std::str::from_utf8(unsafe { slice_arg(ptr, len) })
-}
-
-/// Claim a standalone app's stable world address and transfer both owners into
-/// one session whose field drop order keeps the claim alive through world
-/// destruction.
-pub(super) fn claim_standalone_session(
-    mut app: Box<acacia_app::App>,
-) -> Result<super::standalone::StandaloneSession, Box<acacia_app::App>> {
-    // SAFETY: The boxed app keeps its world stable and exclusively owned until
-    // the returned session clears the claim, destroys the world, and finally
-    // drops the claim guard.
-    let Some(world_claim) = (unsafe { claim_world_ptr(&mut app.world as *mut acacia_ecs::World) })
-    else {
-        return Err(app);
-    };
-    super::standalone::StandaloneSession::with_world_claim(app, world_claim)
 }
 
 #[cfg(any(feature = "quic", feature = "websocket"))]

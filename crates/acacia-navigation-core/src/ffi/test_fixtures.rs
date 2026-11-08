@@ -136,53 +136,29 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
 
 /// Allocate a fresh `World`, populate it with a default `NavigationWorld`
 /// resource, install it on the script thread-local world pointer, and return
-/// the leaked pointer as an opaque handle. Returns zero if a world is
-/// already pinned on this thread.
+/// an opaque handle. Returns zero if a world is already pinned on this thread.
 ///
 /// Intended only for cross-process test fixtures (the C# host-process
 /// integration suite). Production callers route through
-/// [`acacia_scripting_core::ffi::world_ptr::enter_world_ptr`] instead.
+/// [`acacia_scripting_core::ffi::world_ptr::enter_world`] instead.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
     use acacia_ecs::world::World;
-    use acacia_scripting_core::ffi::world_ptr::set_world_ptr;
+    use acacia_scripting_core::ffi::world_ptr::install_owned_world;
 
     let mut world = Box::new(World::new());
     world.insert_resource(NavigationWorld::new());
-    let ptr = Box::into_raw(world);
-    if !set_world_ptr(ptr) {
-        unsafe {
-            drop(Box::from_raw(ptr));
-        }
+    install_owned_world(world).unwrap_or_else(|| {
         set_last_error("script world pointer already set");
-        return 0;
-    }
-    ptr as u64
+        0
+    })
 }
 
 /// Tear down a world previously installed via
 /// [`acacia_test_world_install`]. Clears the thread-local world pointer and
-/// frees the leaked `Box<World>`. Returns `false` if `handle` is zero, does
-/// not match the currently-pinned world, or no world is currently pinned.
-///
-/// # Safety
-///
-/// `handle` must be the value returned by [`acacia_test_world_install`] on
-/// the same thread, or zero (in which case the call is a no-op).
+/// frees the world. Returns `false` if `handle` is zero, does not match the
+/// currently-pinned world, or no world is currently pinned.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
-    use acacia_ecs::world::World;
-    use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
-
-    if handle == 0 {
-        return false;
-    }
-    if !clear_world_ptr() {
-        return false;
-    }
-    let ptr = handle as *mut World;
-    unsafe {
-        drop(Box::from_raw(ptr));
-    }
-    true
+pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
+    acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle)
 }

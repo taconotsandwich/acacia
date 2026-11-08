@@ -80,7 +80,6 @@ enabled = true
 
 #[test]
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
-    clear_world_ptr();
     let mut baseline = RenderPipeline::new();
     for id in PLUGIN_BASELINE
         .into_iter()
@@ -127,17 +126,19 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let mut world = World::new();
     world.insert_resource(baseline);
     world.insert_resource(registry);
-    set_world_ptr(&mut world as *mut World);
-    let status = unsafe {
-        acacia_render_pipeline_apply_config(
-            BUILTIN_RENDERER.as_ptr(),
-            BUILTIN_RENDERER.len() as i32,
-        )
-    };
-    let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
-        .map(feature_id)
-        .collect();
-    clear_world_ptr();
+    let (replaced, status) = enter_world(&mut world, |_| {
+        let status = unsafe {
+            acacia_render_pipeline_apply_config(
+                BUILTIN_RENDERER.as_ptr(),
+                BUILTIN_RENDERER.len() as i32,
+            )
+        };
+        let replaced: Vec<String> = (0..acacia_render_pipeline_get_feature_count())
+            .map(feature_id)
+            .collect();
+        (replaced, status)
+    })
+    .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
     let merged: Vec<&str> = merged.feature_info().iter().map(|f| f.id).collect();
@@ -158,7 +159,6 @@ fn renderer_naming_world_sprites_off() -> String {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn apply_config_takes_the_state_of_a_plugin_feature_it_names() {
-    clear_world_ptr();
     let mut baseline = RenderPipeline::new();
     for id in PLUGIN_BASELINE {
         baseline.add_feature(Box::new(TestFeature {
@@ -171,18 +171,20 @@ fn apply_config_takes_the_state_of_a_plugin_feature_it_names() {
     let mut world = World::new();
     world.insert_resource(baseline);
     world.insert_resource(populated_registry());
-    set_world_ptr(&mut world as *mut World);
-    let status =
-        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
-    let replaced: Vec<(String, bool)> = (0..acacia_render_pipeline_get_feature_count())
-        .map(|index| {
-            (
-                feature_id(index),
-                acacia_render_pipeline_get_feature_enabled(index) == 1,
-            )
-        })
-        .collect();
-    clear_world_ptr();
+    let (replaced, status) = enter_world(&mut world, |_| {
+        let status =
+            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+        let replaced: Vec<(String, bool)> = (0..acacia_render_pipeline_get_feature_count())
+            .map(|index| {
+                (
+                    feature_id(index),
+                    acacia_render_pipeline_get_feature_enabled(index) == 1,
+                )
+            })
+            .collect();
+        (replaced, status)
+    })
+    .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
     let ids: Vec<&str> = replaced.iter().map(|(id, _)| id.as_str()).collect();

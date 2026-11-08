@@ -27,7 +27,6 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .read_events::<acacia_input::InputUnpairedDeviceUse>()
         .unwrap()
         .to_vec();
-    set_world_ptr(&mut app.world);
     let mut required = MaybeUninit::new(0);
     let mut records = [acacia_scripting_core::FfiInputDeviceEvent {
         device_id: 0,
@@ -39,43 +38,46 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         name_len: 0,
     }; 2];
     let mut text = [0u8; 16];
-    let query = unsafe {
-        acacia_input_drain_device_events(
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            0,
-            Some(&mut required),
-        )
-    };
-    let short = unsafe {
-        acacia_input_drain_device_events(
-            records.as_mut_ptr(),
-            1,
-            text.as_mut_ptr(),
-            16,
-            Some(&mut required),
-        )
-    };
-    let copied = unsafe {
-        acacia_input_drain_device_events(
-            records.as_mut_ptr(),
-            2,
-            text.as_mut_ptr(),
-            16,
-            Some(&mut required),
-        )
-    };
-    let repeated = unsafe {
-        acacia_input_drain_device_events(
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            0,
-            Some(&mut required),
-        )
-    };
-    clear_world_ptr();
+    let (query, short, copied, repeated) = enter_world(&mut app.world, |_| {
+        let query = unsafe {
+            acacia_input_drain_device_events(
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut required),
+            )
+        };
+        let short = unsafe {
+            acacia_input_drain_device_events(
+                records.as_mut_ptr(),
+                1,
+                text.as_mut_ptr(),
+                16,
+                Some(&mut required),
+            )
+        };
+        let copied = unsafe {
+            acacia_input_drain_device_events(
+                records.as_mut_ptr(),
+                2,
+                text.as_mut_ptr(),
+                16,
+                Some(&mut required),
+            )
+        };
+        let repeated = unsafe {
+            acacia_input_drain_device_events(
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut required),
+            )
+        };
+        (query, short, copied, repeated)
+    })
+    .expect("no world is bound");
     assert_eq!((query, short, copied, repeated), (2, 2, 2, 0));
     assert_eq!(records[0].kind, 0);
     assert_eq!(records[1].kind, 2);
@@ -102,8 +104,7 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
         .resource_mut::<InputResource>()
         .set_provider(Box::new(MockProvider::with_devices(vec![])));
     app.update();
-    set_world_ptr(&mut app.world);
-    let disconnected_copy = unsafe {
+    let disconnected_copy = enter_world(&mut app.world, |_| unsafe {
         acacia_input_drain_device_events(
             records.as_mut_ptr(),
             2,
@@ -111,8 +112,8 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
             16,
             Some(&mut required),
         )
-    };
-    clear_world_ptr();
+    })
+    .expect("no world is bound");
     assert_eq!(disconnected_copy, 1);
     assert_eq!(records[0].kind, 1);
     assert_eq!(records[0].platform_user, 42);
@@ -155,8 +156,7 @@ fn scheme_events_reach_both_consumers_once() {
     }; 2];
     let mut text = [0u8; 64];
     let mut required = MaybeUninit::new(0);
-    set_world_ptr(&mut app.world);
-    let copied = unsafe {
+    let copied = enter_world(&mut app.world, |_| unsafe {
         acacia_input_drain_scheme_changes(
             0,
             records.as_mut_ptr(),
@@ -165,8 +165,8 @@ fn scheme_events_reach_both_consumers_once() {
             64,
             Some(&mut required),
         )
-    };
-    clear_world_ptr();
+    })
+    .expect("no world is bound");
     assert_eq!(copied, 2);
     let events = app
         .world

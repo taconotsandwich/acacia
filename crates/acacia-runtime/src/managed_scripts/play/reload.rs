@@ -148,18 +148,15 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             reset_native_play_administrative_state()?;
             invoke_managed_play_exit(world)?;
 
-            let complete = {
-                let Some(world_guard) = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-                    world as *mut acacia_ecs::World,
-                ) else {
-                    return Err(
-                        "failed to enter world pointer while completing script reload".to_string(),
-                    );
-                };
-                let status = unsafe { (callbacks.complete_reload)() };
-                drop(world_guard);
-                status
-            };
+            let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+                // SAFETY: `complete_reload` is the argument-free reload entry
+                // point the managed runtime resolved, and the world it may
+                // re-enter is bound with no host borrow live.
+                unsafe { (callbacks.complete_reload)() }
+            })
+            .ok_or_else(|| {
+                "failed to enter world pointer while completing script reload".to_string()
+            })?;
             if complete != 0 {
                 return Err(format!("reload complete failed with code {complete}"));
             }
@@ -187,16 +184,10 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             world.insert_resource(data_dispatcher);
             world.insert_resource(play_dispatcher);
 
-            let Some(world_guard) =
-                acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-            else {
-                return Err(
-                    "failed to enter world pointer while activating script reload".to_string(),
-                );
-            };
-            let activation = activate_managed_play_generation(world);
-            drop(world_guard);
-            activation?;
+            acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
+                .ok_or_else(|| {
+                    "failed to enter world pointer while activating script reload".to_string()
+                })??;
 
             super::cache_play_data(world)?;
             let attach = attach_pending_managed_scripts_report(world);

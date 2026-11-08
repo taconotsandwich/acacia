@@ -43,7 +43,6 @@ fn add_signal_script(
 
 #[test]
 fn a_signal_reaches_every_started_script_that_opted_in() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -81,7 +80,6 @@ fn a_signal_reaches_every_started_script_that_opted_in() {
 
 #[test]
 fn a_signal_skips_unstarted_and_disabled_scripts() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -122,7 +120,6 @@ fn a_signal_skips_unstarted_and_disabled_scripts() {
 
 #[test]
 fn a_signal_with_no_recipient_makes_no_crossing() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -161,7 +158,6 @@ fn app_with_signal_script(gc_handle: u64) -> App {
 
 #[test]
 fn quit_fires_once_however_often_exit_is_requested() {
-    clear_world_ptr();
     reset_counts();
 
     let mut app = app_with_signal_script(970);
@@ -186,7 +182,6 @@ fn quit_fires_once_however_often_exit_is_requested() {
 
 #[test]
 fn focus_signals_follow_the_edges_of_application_focus() {
-    clear_world_ptr();
     reset_counts();
 
     let mut app = app_with_signal_script(980);

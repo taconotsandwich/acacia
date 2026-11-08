@@ -189,8 +189,9 @@ fn pump_managed_http(world: &mut World) {
     };
     let mut callback_status = None;
     let scope_result = {
-        let mut pump = |_world: &mut World| {
-            let status = unsafe { callback() };
+        let mut pump = |world: &mut World| {
+            let status =
+                acacia_scripting_core::ffi::world_ptr::cross_world(world, || unsafe { callback() });
             callback_status = Some(status);
             if status != 0 {
                 acacia_scripting_core::script_fatal::report(

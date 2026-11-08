@@ -33,7 +33,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
                 .get()
         })
         .unwrap();
-        let prepare = exchange(prepare_adoption_packet(
+        let prepare = managed_exchange(prepare_adoption_packet(
             owner,
             1,
             1,
@@ -46,7 +46,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
         let receipt = prepare
             .records::<PrepareReceipt>(64, 1, "reverse prepare receipt")
             .unwrap()[0];
-        let fetched = exchange(transaction_header(
+        let fetched = managed_exchange(transaction_header(
             Opcode::FetchPrepared,
             request_id + 1,
             transaction_id,
@@ -72,7 +72,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(
                 .retirement_digest()
         })
         .unwrap();
-        let committed = exchange(commit_packet(
+        let committed = managed_exchange(commit_packet(
             receipt.plan_digest,
             Digest128 {
                 low: retirement_digest.low(),

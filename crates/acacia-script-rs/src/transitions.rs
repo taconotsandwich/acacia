@@ -158,10 +158,7 @@ pub(crate) fn settle(
     } else {
         (transitions.on_disable?, Callback::OnDisable)
     };
-    let (name, deferred) = (
-        transitions.name,
-        script_commands::is_deferred_for(world as *mut World),
-    );
+    let (name, deferred) = (transitions.name, script_commands::is_deferred_for(world));
     if deferred {
         return Some(invoke_callback(
             world, seams, entity, cid, thunk, timing, name, callback,

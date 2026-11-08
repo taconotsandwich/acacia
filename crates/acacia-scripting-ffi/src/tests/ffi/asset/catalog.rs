@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::StatusCode;
 
-use super::support::WorldPtrTestGuard;
+use super::support::with_bound_world;
 use crate::ffi::asset::{
     acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_type_compatible_ref,
     acacia_asset_type_name_ref, acacia_asset_unload_label,
@@ -59,13 +59,13 @@ fn asset_resident_count_rejects_null_and_empty() {
     let mut world = World::new();
     let server = AssetServer::new();
     world.insert_resource(server);
-    let _guard = WorldPtrTestGuard::new(&mut world);
-
-    assert_eq!(
-        unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
-        -1
-    );
-    assert_eq!(resident_count("   "), -1);
+    with_bound_world(&mut world, || {
+        assert_eq!(
+            unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
+            -1
+        );
+        assert_eq!(resident_count("   "), -1);
+    });
 }
 
 #[test]
@@ -144,32 +144,35 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     let mut server = AssetServer::new();
     server.add_catalog(catalog);
     world.insert_resource(server);
-    let _guard = WorldPtrTestGuard::new(&mut world);
-    let mut output = [0xA5; 18];
-    let status = unsafe {
-        acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, output[1..].as_mut_ptr())
-    };
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(&output[1..17], id.uuid().as_bytes());
-    assert_eq!((output[0], output[17]), (0xA5, 0xA5));
-    assert_eq!(resident_count("acacia.render2d.sprite"), 0);
-    let before = output;
-    let missing = "project://assets/missing.png";
-    let status = unsafe {
-        acacia_asset_resolve_key(missing.as_ptr(), missing.len() as i32, output.as_mut_ptr())
-    };
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(output, before);
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, output.as_mut_ptr()) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, output.as_mut_ptr()) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe { acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, std::ptr::null_mut()) },
-        StatusCode::InvalidArgument
-    );
+    with_bound_world(&mut world, || {
+        let mut output = [0xA5; 18];
+        let status = unsafe {
+            acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, output[1..].as_mut_ptr())
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(&output[1..17], id.uuid().as_bytes());
+        assert_eq!((output[0], output[17]), (0xA5, 0xA5));
+        assert_eq!(resident_count("acacia.render2d.sprite"), 0);
+        let before = output;
+        let missing = "project://assets/missing.png";
+        let status = unsafe {
+            acacia_asset_resolve_key(missing.as_ptr(), missing.len() as i32, output.as_mut_ptr())
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(output, before);
+        assert_eq!(
+            unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, output.as_mut_ptr()) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, output.as_mut_ptr()) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_asset_resolve_key(key.as_ptr(), key.len() as i32, std::ptr::null_mut())
+            },
+            StatusCode::InvalidArgument
+        );
+    });
 }

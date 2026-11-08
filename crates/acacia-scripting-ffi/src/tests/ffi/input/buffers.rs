@@ -30,101 +30,104 @@ fn untouched_entry() -> FfiIntentEntry {
 #[test]
 fn read_history_negative_capacity_names_the_buffer_and_writes_nothing() {
     let (mut world, action_id) = world_with_one_intent();
-    set_world_ptr(&mut world as *mut World);
-    let mut entry = untouched_entry();
-    // SAFETY: `entry` is one writable entry; the export rejects the length first.
-    let count = unsafe { acacia_input_read_history(0, action_id, 1.0, &mut entry, -1) };
-    assert_eq!(count, 0);
-    assert_eq!(peek_last_error(), "out_ptr: negative length -1");
-    assert_eq!(entry, untouched_entry());
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut entry = untouched_entry();
+        // SAFETY: `entry` is one writable entry; the export rejects the length first.
+        let count = unsafe { acacia_input_read_history(0, action_id, 1.0, &mut entry, -1) };
+        assert_eq!(count, 0);
+        assert_eq!(peek_last_error(), "out_ptr: negative length -1");
+        assert_eq!(entry, untouched_entry());
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn history_and_trace_with_payloads_reject_negative_capacities() {
     let (mut world, action_id) = world_with_one_intent();
-    set_world_ptr(&mut world as *mut World);
-    let mut entry = untouched_entry();
-    let mut payload = [0u8; 4];
-    let mut required = MaybeUninit::new(-1);
+    enter_world(&mut world, |_| {
+        let mut entry = untouched_entry();
+        let mut payload = [0u8; 4];
+        let mut required = MaybeUninit::new(-1);
 
-    // SAFETY: `entry` is one writable entry and `payload` four writable bytes.
-    let count = unsafe {
-        acacia_input_read_history_with_payloads(
-            0,
-            action_id,
-            1.0,
-            &mut entry,
-            -1,
-            payload.as_mut_ptr(),
-            4,
-            Some(&mut required),
-        )
-    };
-    assert_eq!(count, 0);
-    assert_eq!(peek_last_error(), "out_ptr: negative length -1");
+        // SAFETY: `entry` is one writable entry and `payload` four writable bytes.
+        let count = unsafe {
+            acacia_input_read_history_with_payloads(
+                0,
+                action_id,
+                1.0,
+                &mut entry,
+                -1,
+                payload.as_mut_ptr(),
+                4,
+                Some(&mut required),
+            )
+        };
+        assert_eq!(count, 0);
+        assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 
-    // SAFETY: as above.
-    let count = unsafe {
-        acacia_input_read_trace_with_payloads(
-            0,
-            0,
-            &mut entry,
-            1,
-            payload.as_mut_ptr(),
-            -1,
-            Some(&mut required),
-        )
-    };
-    assert_eq!(count, 0);
-    assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
+        // SAFETY: as above.
+        let count = unsafe {
+            acacia_input_read_trace_with_payloads(
+                0,
+                0,
+                &mut entry,
+                1,
+                payload.as_mut_ptr(),
+                -1,
+                Some(&mut required),
+            )
+        };
+        assert_eq!(count, 0);
+        assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
 
-    assert_eq!(entry, untouched_entry());
-    assert_eq!(payload, [0; 4]);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { required.assume_init() }, 0);
-    clear_world_ptr();
+        assert_eq!(entry, untouched_entry());
+        assert_eq!(payload, [0; 4]);
+        // SAFETY: the slot starts initialized and the export only stores whole values.
+        assert_eq!(unsafe { required.assume_init() }, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn drain_events_and_fixed_sample_reject_negative_capacities() {
     let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    // SAFETY: a null buffer is never written.
-    let count = unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), -1) };
-    assert_eq!(count, 0);
-    assert_eq!(peek_last_error(), "out_ptr: negative length -1");
+    enter_world(&mut world, |_| {
+        // SAFETY: a null buffer is never written.
+        let count = unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), -1) };
+        assert_eq!(count, 0);
+        assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 
-    // SAFETY: null buffers are never written.
-    let count = unsafe {
-        acacia_input_drain_events_with_payloads(
-            0,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            -1,
-            None,
-        )
-    };
-    assert_eq!(count, 0);
-    assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
+        // SAFETY: null buffers are never written.
+        let count = unsafe {
+            acacia_input_drain_events_with_payloads(
+                0,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                -1,
+                None,
+            )
+        };
+        assert_eq!(count, 0);
+        assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
 
-    // SAFETY: null buffers are never written.
-    let count = unsafe {
-        acacia_input_fixed_reader_sample(
-            1,
-            std::ptr::null_mut(),
-            -1,
-            std::ptr::null_mut(),
-            0,
-            None,
-            None,
-            None,
-        )
-    };
-    assert_eq!(count, -1);
-    assert_eq!(peek_last_error(), "out_ptr: negative length -1");
-    clear_world_ptr();
+        // SAFETY: null buffers are never written.
+        let count = unsafe {
+            acacia_input_fixed_reader_sample(
+                1,
+                std::ptr::null_mut(),
+                -1,
+                std::ptr::null_mut(),
+                0,
+                None,
+                None,
+                None,
+            )
+        };
+        assert_eq!(count, -1);
+        assert_eq!(peek_last_error(), "out_ptr: negative length -1");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -233,19 +236,20 @@ fn custom_reads_and_override_issues_name_negative_capacities() {
     assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 
     let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let mut summary = MaybeUninit::uninit();
-    // SAFETY: the empty text is never read; the null issue buffer is rejected by length.
-    let status = unsafe {
-        acacia_input_binding_overrides_parse(
-            std::ptr::null(),
-            0,
-            Some(&mut summary),
-            std::ptr::null_mut(),
-            -1,
-        )
-    };
-    clear_world_ptr();
+    let status = enter_world(&mut world, |_| {
+        let mut summary = MaybeUninit::uninit();
+        // SAFETY: the empty text is never read; the null issue buffer is rejected by length.
+        unsafe {
+            acacia_input_binding_overrides_parse(
+                std::ptr::null(),
+                0,
+                Some(&mut summary),
+                std::ptr::null_mut(),
+                -1,
+            )
+        }
+    })
+    .expect("no world is bound");
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_issues: negative length -1");
 }
@@ -259,10 +263,11 @@ fn null_empty_strings_read_as_empty() {
     assert_eq!(peek_last_error(), "input context requires one map");
 
     let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    // SAFETY: as above.
-    let status = unsafe { acacia_input_test_world_declare_scheme(std::ptr::null(), 0) };
-    clear_world_ptr();
+    let status = enter_world(&mut world, |_| {
+        // SAFETY: as above.
+        unsafe { acacia_input_test_world_declare_scheme(std::ptr::null(), 0) }
+    })
+    .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(
         world.resource::<InputResource>().action_maps.schemes[0].name,

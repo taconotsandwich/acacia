@@ -1,5 +1,5 @@
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;
 use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
@@ -282,24 +282,16 @@ fn attach_script_storage(
 
 /// Attach a script from Rust code that already owns the world.
 ///
-/// # Safety
-///
-/// `world` must be non-null and valid for the duration of the call. If script
-/// callbacks re-enter FFI, the caller must already have installed the same
-/// world pointer in the scripting dispatch context.
-pub unsafe fn acacia_script_attach_to_world(
-    world: *mut acacia_ecs::World,
+/// Script callbacks re-enter FFI only when the caller holds `world` through
+/// the world scope it bound for them.
+pub fn acacia_script_attach_to_world(
+    world: &mut acacia_ecs::World,
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
 ) -> StatusCode {
-    if world.is_null() {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
-    }
-
     match batch::attach_script_requests(
-        unsafe { &mut *world },
+        world,
         &[(entity, type_id, gc_handle)],
         batch::AttachPanicCleanup::ReleaseManaged,
     ) {
@@ -329,25 +321,23 @@ pub extern "C" fn acacia_script_attach(
             entity,
             type_id
         );
-        let (world, dispatch) = match with_world_mut(|world| {
-            attach_script_storage(world, entity, type_id, gc_handle)
-                .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
-        }) {
-            Some(Ok(staged)) => staged,
-            Some(Err(status)) => return status,
-            None => {
-                set_last_error("no world pointer set");
-                return StatusCode::InternalError;
+        with_active_world(|world| {
+            let dispatch = match attach_script_storage(world, entity, type_id, gc_handle) {
+                Ok(dispatch) => dispatch,
+                Err(status) => return status,
+            };
+            match batch::finish_staged_attachments(
+                world,
+                vec![dispatch],
+                batch::AttachPanicCleanup::ReleaseManaged,
+            ) {
+                Ok(()) => StatusCode::Ok,
+                Err(status) => status,
             }
-        };
-
-        match batch::finish_staged_attachments(
-            unsafe { &mut *world },
-            vec![dispatch],
-            batch::AttachPanicCleanup::ReleaseManaged,
-        ) {
-            Ok(()) => StatusCode::Ok,
-            Err(status) => status,
-        }
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

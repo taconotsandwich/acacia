@@ -3,7 +3,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::{
     acacia_clear_error, acacia_get_last_error, peek_last_error,
 };
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::types::FfiColor;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
@@ -147,100 +147,98 @@ fn debug_log_invalid_utf8_does_not_panic() {
 #[test]
 fn draw_line_adds_to_buffer() {
     let mut world = World::new();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let from = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let to = FfiVec3 {
+            x: 1.0,
+            y: 1.0,
+            z: 1.0,
+        };
+        let color = FfiColor {
+            r: 1.0,
+            g: 0.0,
+            b: 0.0,
+            a: 1.0,
+        };
 
-    let from = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let to = FfiVec3 {
-        x: 1.0,
-        y: 1.0,
-        z: 1.0,
-    };
-    let color = FfiColor {
-        r: 1.0,
-        g: 0.0,
-        b: 0.0,
-        a: 1.0,
-    };
+        let status = acacia_debug_draw_line(from, to, color, 0.0);
+        assert_eq!(status, StatusCode::Ok);
 
-    let status = acacia_debug_draw_line(from, to, color, 0.0);
-    assert_eq!(status, StatusCode::Ok);
-
-    let buf = world.resource::<DebugDrawBuffer>();
-    assert_eq!(buf.lines.len(), 1);
-    assert_eq!(buf.lines[0].from, from);
-    assert_eq!(buf.lines[0].to, to);
-    assert_eq!(buf.lines[0].color, color);
-    assert_eq!(buf.lines[0].duration, 0.0);
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let buf = world.resource::<DebugDrawBuffer>();
+            assert_eq!(buf.lines.len(), 1);
+            assert_eq!(buf.lines[0].from, from);
+            assert_eq!(buf.lines[0].to, to);
+            assert_eq!(buf.lines[0].color, color);
+            assert_eq!(buf.lines[0].duration, 0.0);
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn draw_line_auto_inserts_buffer_resource() {
     let mut world = World::new();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        scope.with_mut(|world| assert!(world.get_resource::<DebugDrawBuffer>().is_none()));
 
-    assert!(world.get_resource::<DebugDrawBuffer>().is_none());
-
-    let status = acacia_debug_draw_line(
-        FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        FfiVec3 {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        FfiColor {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 1.0,
-        },
-        1.0,
-    );
-    assert_eq!(status, StatusCode::Ok);
-    assert!(world.get_resource::<DebugDrawBuffer>().is_some());
-
-    clear_world_ptr();
+        let status = acacia_debug_draw_line(
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            FfiVec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            FfiColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                a: 1.0,
+            },
+            1.0,
+        );
+        assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| assert!(world.get_resource::<DebugDrawBuffer>().is_some()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn draw_line_multiple_lines_accumulate() {
     let mut world = World::new();
     world.insert_resource(DebugDrawBuffer::default());
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let v = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let c = FfiColor {
+            r: 1.0,
+            g: 1.0,
+            b: 1.0,
+            a: 1.0,
+        };
 
-    let v = FfiVec3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let c = FfiColor {
-        r: 1.0,
-        g: 1.0,
-        b: 1.0,
-        a: 1.0,
-    };
+        acacia_debug_draw_line(v, v, c, 0.0);
+        acacia_debug_draw_line(v, v, c, 0.0);
+        acacia_debug_draw_line(v, v, c, 0.0);
 
-    acacia_debug_draw_line(v, v, c, 0.0);
-    acacia_debug_draw_line(v, v, c, 0.0);
-    acacia_debug_draw_line(v, v, c, 0.0);
-
-    assert_eq!(world.resource::<DebugDrawBuffer>().lines.len(), 3);
-
-    clear_world_ptr();
+        scope.with_mut(|world| assert_eq!(world.resource::<DebugDrawBuffer>().lines.len(), 3));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn draw_line_no_world_returns_internal_error() {
-    clear_world_ptr();
     let v = FfiVec3 {
         x: 0.0,
         y: 0.0,
@@ -258,7 +256,6 @@ fn draw_line_no_world_returns_internal_error() {
 
 #[test]
 fn draw_line_rejects_invalid_values_before_world_access() {
-    clear_world_ptr();
     let v = FfiVec3 {
         x: 0.0,
         y: 0.0,

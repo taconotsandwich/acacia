@@ -16,7 +16,7 @@ mod cases {
 
     use super::*;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiEntity, StatusCode};
 
     fn setup_world() -> World {

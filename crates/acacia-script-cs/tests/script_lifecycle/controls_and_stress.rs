@@ -96,10 +96,10 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     world.set_active(entity, false);
     acacia_script_cs::systems::script_active_transitions(&mut world);
     {
-        let _world_guard =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("managed setter must enter the world pointer");
-        assert_eq!(set_enabled(gc_handle, 1), 0);
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+            assert_eq!(set_enabled(gc_handle, 1), 0);
+        })
+        .expect("no world is bound");
     }
     assert_eq!(disabled_cancelled(gc_handle), 1);
     {
@@ -119,15 +119,16 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         "the real hierarchy Enable control must reset the disable token"
     );
 
-    let _world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("managed detach must enter the world pointer");
-    assert_eq!(
-        acacia_script_cs::ffi::script::acacia_script_detach(
-            acacia_script_cs::types::FfiEntity::from(entity),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        ),
-        acacia_script_cs::StatusCode::Ok
-    );
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_script_cs::ffi::script::acacia_script_detach(
+                acacia_script_cs::types::FfiEntity::from(entity),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            ),
+            acacia_script_cs::StatusCode::Ok
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "dimension-3d")]

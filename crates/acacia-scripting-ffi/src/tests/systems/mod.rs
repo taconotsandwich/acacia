@@ -19,7 +19,7 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use super::slots::ScriptDispatchScratch;
 use super::*;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
+use acacia_scripting_core::ffi::world_ptr;
 
 // ---------------------------------------------------------------------------
 // Mock managed batch loop.

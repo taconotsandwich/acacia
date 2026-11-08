@@ -12,7 +12,7 @@ pub(crate) use crate::ffi::node::{acacia_node_destroy, acacia_node_destroy_defer
 pub(crate) use crate::ffi::script::*;
 pub(crate) use acacia_scripting_core::dispatch::ScriptDispatcher;
 pub(crate) use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
-pub(crate) use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+pub(crate) use acacia_scripting_core::ffi::world_ptr::{WorldScope, cross_world, enter_world};
 pub(crate) use acacia_scripting_core::field_map::{
     AggregateLeaf, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DynamicFieldDefault,
     DynamicFieldEntry, DynamicFieldKind, FIELD_MAP_V1, FieldBlobEntry, FieldEntry,

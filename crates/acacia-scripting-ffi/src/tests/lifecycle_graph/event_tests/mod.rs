@@ -1,6 +1,5 @@
 use std::sync::atomic::Ordering;
 
-use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
 use acacia_scripting_core::script_host::CallbackMask;
@@ -146,27 +145,29 @@ fn active_dispatch_defers_leading_controls_when_event_waves_are_empty() {
     reset_capture();
     let mut world = test_world();
     REENTER_ATTACHMENT.store(true, Ordering::Release);
-    let raw_world = &mut world as *mut World;
-    let _world_guard = world_ptr::enter_world_ptr(raw_world).expect("test world context");
+    world_ptr::enter_world(&mut world, |scope| {
+        scope.with_mut(|world| {
+            assert!(dispatch_lifecycle_transition(
+                world,
+                vec![DispatchControlBatch::Attachments {
+                    entries: vec![attachment_entry(101)],
+                }],
+                &[],
+            ));
+        });
 
-    assert!(dispatch_lifecycle_transition(
-        &mut world,
-        vec![DispatchControlBatch::Attachments {
-            entries: vec![attachment_entry(101)],
-        }],
-        &[],
-    ));
-
-    let calls = calls();
-    assert!(NESTED_DEFERRED.load(Ordering::Acquire));
-    assert_eq!(MAX_ACTIVE.load(Ordering::Acquire), 1);
-    assert_eq!(
-        calls
-            .iter()
-            .map(|call| call.attachment_identity)
-            .collect::<Vec<_>>(),
-        vec![101, 202]
-    );
+        let calls = calls();
+        assert!(NESTED_DEFERRED.load(Ordering::Acquire));
+        assert_eq!(MAX_ACTIVE.load(Ordering::Acquire), 1);
+        assert_eq!(
+            calls
+                .iter()
+                .map(|call| call.attachment_identity)
+                .collect::<Vec<_>>(),
+            vec![101, 202]
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]

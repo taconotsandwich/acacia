@@ -78,12 +78,8 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
 }
 
 fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<(), String> {
-    let world_ptr = world as *mut acacia_ecs::World;
-    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
-        .expect("enter test generation world context");
-    let activation = activate_managed_play_generation(world);
-    drop(world_guard);
-    activation
+    acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation)
+        .expect("no world is bound")
 }
 
 fn start_test_generation(world: &mut acacia_ecs::World) -> u64 {
@@ -109,15 +105,14 @@ fn attach_generation_test_script(
     script_type_id: ScriptTypeId,
     gc_handle: u64,
 ) -> u64 {
-    let world_ptr = world as *mut acacia_ecs::World;
-    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
-        .expect("enter generation attach world context");
-    let status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits(entity)),
-        acacia_script_cs::types::FfiScriptTypeId(script_type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    drop(world_guard);
+    let status = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+        acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits(entity)),
+            acacia_script_cs::types::FfiScriptTypeId(script_type_id.0),
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
+        )
+    })
+    .expect("no world is bound");
     assert_eq!(status, acacia_script_cs::StatusCode::Ok);
     world
         .resource::<ManagedScriptStore>()
@@ -127,42 +122,54 @@ fn attach_generation_test_script(
 }
 
 unsafe extern "C" fn world_context_probe() -> i32 {
-    i32::from(acacia_script_cs::ffi::world_ptr::has_active_world_ptr())
+    i32::from(acacia_script_cs::ffi::world_ptr::current_world_address().is_some())
 }
 
 #[test]
 fn managed_play_administration_owns_world_context_for_the_operation() {
     let mut world = acacia_ecs::World::new();
-    let world_ptr = &mut world as *mut acacia_ecs::World;
+    let world_address = &raw const world as usize;
 
-    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
+    assert_eq!(
+        acacia_script_cs::ffi::world_ptr::current_world_address(),
+        None
+    );
     assert_eq!(
         invoke_managed_play_administration(&mut world, world_context_probe)
             .expect("invoke managed play administration"),
         1
     );
-    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
-    assert!(!acacia_script_cs::ffi::world_ptr::is_active_world_ptr(
-        world_ptr
-    ));
+    assert_ne!(
+        acacia_script_cs::ffi::world_ptr::current_world_address(),
+        Some(world_address)
+    );
+    assert_eq!(
+        acacia_script_cs::ffi::world_ptr::current_world_address(),
+        None
+    );
 }
 
 #[test]
 fn managed_play_administration_rejects_reentrant_world_context() {
     let mut world = acacia_ecs::World::new();
-    let world_ptr = &mut world as *mut acacia_ecs::World;
-    let ambient = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world_ptr)
-        .expect("enter ambient world context");
-
+    let world_address = &raw const world as usize;
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+        scope.with_mut(|world| {
+            assert_eq!(
+                invoke_managed_play_administration(world, world_context_probe),
+                Err("managed play administration could not enter the world context".to_string())
+            );
+        });
+        assert_eq!(
+            acacia_script_cs::ffi::world_ptr::current_world_address(),
+            Some(world_address)
+        );
+    })
+    .expect("no world is bound");
     assert_eq!(
-        invoke_managed_play_administration(&mut world, world_context_probe),
-        Err("managed play administration could not enter the world context".to_string())
+        acacia_script_cs::ffi::world_ptr::current_world_address(),
+        None
     );
-    assert!(acacia_script_cs::ffi::world_ptr::is_active_world_ptr(
-        world_ptr
-    ));
-    drop(ambient);
-    assert!(!acacia_script_cs::ffi::world_ptr::has_active_world_ptr());
 }
 
 #[test]

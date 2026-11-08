@@ -120,23 +120,24 @@ fn set_height_modifies_terrain() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    // Sample first — should be midpoint (~50).
-    let before = sample_height_value(entity, 32.0, 32.0).unwrap();
-    assert!((before - 50.0).abs() < 0.1, "baseline midpoint: {before}");
-    // Drive the centre toward 10.0 with a wide brush.
-    let status = acacia_terrain_editor_set_height(entity, 32.0, 32.0, 32.0, 10.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
-    let after = sample_height_value(entity, 32.0, 32.0).unwrap();
-    assert!(
-        after < before - 10.0,
-        "set_height should drive centre down: before={before}, after={after}",
-    );
-    assert!(
-        (after - 10.0).abs() < 1.5,
-        "set_height should hit target within bilinear slop: {after}",
-    );
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        // Sample first — should be midpoint (~50).
+        let before = sample_height_value(entity, 32.0, 32.0).unwrap();
+        assert!((before - 50.0).abs() < 0.1, "baseline midpoint: {before}");
+        // Drive the centre toward 10.0 with a wide brush.
+        let status = acacia_terrain_editor_set_height(entity, 32.0, 32.0, 32.0, 10.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
+        let after = sample_height_value(entity, 32.0, 32.0).unwrap();
+        assert!(
+            after < before - 10.0,
+            "set_height should drive centre down: before={before}, after={after}",
+        );
+        assert!(
+            (after - 10.0).abs() < 1.5,
+            "set_height should hit target within bilinear slop: {after}",
+        );
+    });
 }
 
 #[test]
@@ -144,27 +145,28 @@ fn set_height_respects_terrain_world_origin() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain_at(&mut world, glam::Vec2::new(100.0, 50.0));
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
 
-    let before = sample_height_value(entity, 132.0, 82.0).unwrap();
-    assert!(
-        (before - 50.0).abs() < 0.1,
-        "baseline midpoint at world-origin offset: {before}",
-    );
+        let before = sample_height_value(entity, 132.0, 82.0).unwrap();
+        assert!(
+            (before - 50.0).abs() < 0.1,
+            "baseline midpoint at world-origin offset: {before}",
+        );
 
-    let status = acacia_terrain_editor_set_height(entity, 132.0, 82.0, 32.0, 10.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
+        let status = acacia_terrain_editor_set_height(entity, 132.0, 82.0, 32.0, 10.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
 
-    let after = sample_height_value(entity, 132.0, 82.0).unwrap();
-    assert!(
-        (after - 10.0).abs() < 1.5,
-        "set_height should edit the world-offset terrain centre: {after}",
-    );
-    assert_eq!(
-        sample_height_value(entity, 32.0, 32.0),
-        Err(StatusCode::InvalidArgument),
-    );
+        let after = sample_height_value(entity, 132.0, 82.0).unwrap();
+        assert!(
+            (after - 10.0).abs() < 1.5,
+            "set_height should edit the world-offset terrain centre: {after}",
+        );
+        assert_eq!(
+            sample_height_value(entity, 32.0, 32.0),
+            Err(StatusCode::InvalidArgument),
+        );
+    });
 }
 
 /// Two AddHeight strokes of equal sign should produce a strictly
@@ -175,23 +177,24 @@ fn add_height_accumulates() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    let baseline = sample_height_value(entity, 32.0, 32.0).unwrap();
-    let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
-    let after_one = sample_height_value(entity, 32.0, 32.0).unwrap();
-    assert!(
-        after_one > baseline + 4.0,
-        "first add should raise ~5m: baseline={baseline}, after_one={after_one}",
-    );
-    let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
-    let after_two = sample_height_value(entity, 32.0, 32.0).unwrap();
-    assert!(
-        after_two > after_one + 4.0,
-        "second add should accumulate ~5m more: after_one={after_one}, after_two={after_two}",
-    );
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        let baseline = sample_height_value(entity, 32.0, 32.0).unwrap();
+        let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
+        let after_one = sample_height_value(entity, 32.0, 32.0).unwrap();
+        assert!(
+            after_one > baseline + 4.0,
+            "first add should raise ~5m: baseline={baseline}, after_one={after_one}",
+        );
+        let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
+        let after_two = sample_height_value(entity, 32.0, 32.0).unwrap();
+        assert!(
+            after_two > after_one + 4.0,
+            "second add should accumulate ~5m more: after_one={after_one}, after_two={after_two}",
+        );
+    });
 }
 
 /// Paint into channel 1 (layer index 1) and verify the splatmap
@@ -224,24 +227,25 @@ fn paint_modifies_splatmap() {
         ));
     }
     terrain.terrain_data.reload_with(data);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    // Paint layer 1 (R channel idx 1) at full strength.
-    let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 1, 1.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
-    // Sample weights — layer 1 should now have non-zero weight,
-    // layer 0 should have less than its starting full weight.
-    let mut weights = [0.0_f32; 4];
-    let n = unsafe { acacia_terrain_sample_splat(entity, 32.0, 32.0, weights.as_mut_ptr(), 4) };
-    assert_eq!(n, 4, "expected 4 weights");
-    assert!(
-        weights[1] > 0.1,
-        "layer 1 should have gained weight: {weights:?}",
-    );
-    assert!(
-        weights[0] < 0.95,
-        "layer 0 should have lost weight: {weights:?}",
-    );
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        // Paint layer 1 (R channel idx 1) at full strength.
+        let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 1, 1.0, 0.0);
+        assert_eq!(status, StatusCode::Ok);
+        // Sample weights — layer 1 should now have non-zero weight,
+        // layer 0 should have less than its starting full weight.
+        let mut weights = [0.0_f32; 4];
+        let n = unsafe { acacia_terrain_sample_splat(entity, 32.0, 32.0, weights.as_mut_ptr(), 4) };
+        assert_eq!(n, 4, "expected 4 weights");
+        assert!(
+            weights[1] > 0.1,
+            "layer 1 should have gained weight: {weights:?}",
+        );
+        assert!(
+            weights[0] < 0.95,
+            "layer 0 should have lost weight: {weights:?}",
+        );
+    });
 }
 
 /// Punch a hole at the brush centre and confirm `is_hole`
@@ -251,20 +255,21 @@ fn set_hole_punches_terrain() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    // Pre-condition: solid terrain.
-    let before = acacia_terrain_is_hole(entity, 32.0, 32.0);
-    assert_eq!(before, 0, "should be solid before punch");
-    let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 1);
-    assert_eq!(status, StatusCode::Ok);
-    let after = acacia_terrain_is_hole(entity, 32.0, 32.0);
-    assert_eq!(after, 1, "should report hole after punch");
-    // Clearing the hole returns the vertex to "solid".
-    let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 0);
-    assert_eq!(status, StatusCode::Ok);
-    let cleared = acacia_terrain_is_hole(entity, 32.0, 32.0);
-    assert_eq!(cleared, 0, "should be solid again after clear");
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        // Pre-condition: solid terrain.
+        let before = acacia_terrain_is_hole(entity, 32.0, 32.0);
+        assert_eq!(before, 0, "should be solid before punch");
+        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 1);
+        assert_eq!(status, StatusCode::Ok);
+        let after = acacia_terrain_is_hole(entity, 32.0, 32.0);
+        assert_eq!(after, 1, "should report hole after punch");
+        // Clearing the hole returns the vertex to "solid".
+        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 0);
+        assert_eq!(status, StatusCode::Ok);
+        let cleared = acacia_terrain_is_hole(entity, 32.0, 32.0);
+        assert_eq!(cleared, 0, "should be solid again after clear");
+    });
 }
 
 /// Dead entity must yield `EntityDead` without touching any tile
@@ -274,10 +279,11 @@ fn set_hole_punches_terrain() {
 fn editor_dead_entity_returns_entity_dead() {
     let mut world = World::new();
     register_components(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(Entity::new(99_999, 1));
-    let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, 4.0, 50.0, 0.0);
-    assert_eq!(status, StatusCode::EntityDead);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(Entity::new(99_999, 1));
+        let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, 4.0, 50.0, 0.0);
+        assert_eq!(status, StatusCode::EntityDead);
+    });
 }
 
 /// Marking dirty: after a stroke step, the parent tile component's
@@ -290,16 +296,19 @@ fn editor_marks_tile_dirty() {
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
     // Pre-condition: no dirty region.
     let child = world.get_component::<Children>(terrain_entity).unwrap().0[0];
-    assert!(world
-        .get_component::<TerrainTile>(child)
-        .unwrap()
-        .dirty_region
-        .is_none());
+    assert!(
+        world
+            .get_component::<TerrainTile>(child)
+            .unwrap()
+            .dirty_region
+            .is_none()
+    );
     {
-        let _guard = ScopedWorld::new(&mut world);
-        let entity = FfiEntity::from(terrain_entity);
-        let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 16.0, 5.0, 0.0);
-        assert_eq!(status, StatusCode::Ok);
+        with_scoped_world(&mut world, || {
+            let entity = FfiEntity::from(terrain_entity);
+            let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 16.0, 5.0, 0.0);
+            assert_eq!(status, StatusCode::Ok);
+        });
     }
     // Post-condition: dirty_region populated.
     assert!(
@@ -319,14 +328,15 @@ fn editor_rejects_invalid_brush_radius() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, 0.0, 50.0, 0.0);
-    assert_eq!(status, StatusCode::InvalidArgument);
-    let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, f32::NAN, 50.0, 0.0);
-    assert_eq!(status, StatusCode::InvalidArgument);
-    let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, -1.0, 50.0, 0.0);
-    assert_eq!(status, StatusCode::InvalidArgument);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, 0.0, 50.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, f32::NAN, 50.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        let status = acacia_terrain_editor_set_height(entity, 0.0, 0.0, -1.0, 50.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+    });
 }
 
 /// `layer_index` past `MAX_LAYERS` must be rejected up front: the
@@ -339,14 +349,16 @@ fn paint_rejects_layer_index_past_max() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    // MAX_LAYERS = 16; index 17 is unambiguously past the cap.
-    let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 17, 1.0, 0.0);
-    assert_eq!(status, StatusCode::InvalidArgument);
-    // The boundary case (index == MAX_LAYERS) is also rejected.
-    let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, MAX_LAYERS as i32, 1.0, 0.0);
-    assert_eq!(status, StatusCode::InvalidArgument);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        // MAX_LAYERS = 16; index 17 is unambiguously past the cap.
+        let status = acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, 17, 1.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        // The boundary case (index == MAX_LAYERS) is also rejected.
+        let status =
+            acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, MAX_LAYERS as i32, 1.0, 0.0);
+        assert_eq!(status, StatusCode::InvalidArgument);
+    });
 }
 
 /// The largest valid `layer_index` (`MAX_LAYERS - 1`) must pass
@@ -360,9 +372,17 @@ fn paint_accepts_layer_index_15() {
     let mut world = World::new();
     register_components(&mut world);
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
-    let _guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain_entity);
-    let status =
-        acacia_terrain_editor_paint(entity, 32.0, 32.0, 32.0, (MAX_LAYERS - 1) as i32, 1.0, 0.0);
-    assert_eq!(status, StatusCode::Ok);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        let status = acacia_terrain_editor_paint(
+            entity,
+            32.0,
+            32.0,
+            32.0,
+            (MAX_LAYERS - 1) as i32,
+            1.0,
+            0.0,
+        );
+        assert_eq!(status, StatusCode::Ok);
+    });
 }

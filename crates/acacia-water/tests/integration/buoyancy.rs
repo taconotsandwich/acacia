@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
@@ -99,13 +99,12 @@ fn buoyancy_ffi_rejects_invalid_values_before_world_access() {
 #[test]
 fn buoyancy_round_trips_through_the_ffi() {
     let (mut world, entity) = world_with_buoyancy();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(get(entity), Ok(FfiBuoyancy::from(&Buoyancy::default())));
-    assert_eq!(set(entity, hull()), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(hull()));
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(get(entity), Ok(FfiBuoyancy::from(&Buoyancy::default())));
+        assert_eq!(set(entity, hull()), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(hull()));
+    })
+    .expect("no world is bound");
     assert_eq!(
         stored(&world, entity),
         Some(Buoyancy::try_from(hull()).unwrap())
@@ -115,19 +114,18 @@ fn buoyancy_round_trips_through_the_ffi() {
 #[test]
 fn a_rejected_buoyancy_leaves_the_component_unchanged() {
     let (mut world, entity) = world_with_buoyancy();
-    set_world_ptr(&mut world as *mut World);
-
-    let shapeless = FfiBuoyancy {
-        size: FfiVec3 {
-            x: -1.0,
-            y: 1.0,
-            z: 1.0,
-        },
-        ..hull()
-    };
-    assert_eq!(set(entity, shapeless), StatusCode::InvalidArgument);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let shapeless = FfiBuoyancy {
+            size: FfiVec3 {
+                x: -1.0,
+                y: 1.0,
+                z: 1.0,
+            },
+            ..hull()
+        };
+        assert_eq!(set(entity, shapeless), StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
     assert_eq!(stored(&world, entity), Some(Buoyancy::default()));
 }
 
@@ -138,36 +136,37 @@ fn an_entity_without_a_buoyancy_is_reported() {
     let entity = world.spawn();
     let dead = world.spawn();
     world.despawn(dead);
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
-    assert_eq!(set(entity, hull()), StatusCode::ComponentNotFound);
-    assert_eq!(get(dead), Err(StatusCode::EntityDead));
-    assert_eq!(set(dead, hull()), StatusCode::EntityDead);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
+        assert_eq!(set(entity, hull()), StatusCode::ComponentNotFound);
+        assert_eq!(get(dead), Err(StatusCode::EntityDead));
+        assert_eq!(set(dead, hull()), StatusCode::EntityDead);
+    })
+    .expect("no world is bound");
     assert!(stored(&world, entity).is_none());
 }
 
 #[test]
 fn a_deferred_buoyancy_write_reads_through_and_flushes() {
     let (mut world, entity) = world_with_buoyancy();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        enter_deferred();
+        begin_script_overlay();
 
-    enter_deferred();
-    begin_script_overlay();
+        assert_eq!(set(entity, hull()), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(hull()));
+        scope.with_mut(|world| assert_eq!(stored(world, entity), Some(Buoyancy::default())));
 
-    assert_eq!(set(entity, hull()), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(hull()));
-    assert_eq!(stored(&world, entity), Some(Buoyancy::default()));
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
 
-    end_script_overlay();
-    exit_deferred();
-    flush_core_commands(&mut world);
-
-    assert_eq!(
-        stored(&world, entity),
-        Some(Buoyancy::try_from(hull()).unwrap())
-    );
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            assert_eq!(
+                stored(world, entity),
+                Some(Buoyancy::try_from(hull()).unwrap())
+            );
+        });
+    })
+    .expect("no world is bound");
 }

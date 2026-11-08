@@ -67,31 +67,30 @@ fn settings_read_and_write_the_terrain_component() {
     let mut world = World::new();
     register_components(&mut world);
     let terrain = spawn_settings_terrain(&mut world);
-    let guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain);
 
-    assert_eq!(
-        read_settings(entity),
-        Ok(FfiTerrainSettings {
-            clipmap_levels: 6,
-            clipmap_base_resolution: 64,
-            collision_resolution: 0,
-            load_distance: 1_000.0,
-            hysteresis_margin: 100.0,
-            memory_budget_mb: 0,
-            max_concurrent_loads: 0,
-            mip_streaming: 1,
-        }),
-        "a read must report the component's settings",
-    );
-    let written = settings_written();
-    assert_eq!(
-        unsafe { acacia_terrain_set_settings(entity, &written) },
-        StatusCode::Ok
-    );
-    assert_eq!(read_settings(entity), Ok(written));
-
-    drop(guard);
+        assert_eq!(
+            read_settings(entity),
+            Ok(FfiTerrainSettings {
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+                load_distance: 1_000.0,
+                hysteresis_margin: 100.0,
+                memory_budget_mb: 0,
+                max_concurrent_loads: 0,
+                mip_streaming: 1,
+            }),
+            "a read must report the component's settings",
+        );
+        let written = settings_written();
+        assert_eq!(
+            unsafe { acacia_terrain_set_settings(entity, &written) },
+            StatusCode::Ok
+        );
+        assert_eq!(read_settings(entity), Ok(written));
+    });
     assert_eq!(
         component_settings(&world, terrain),
         (
@@ -117,49 +116,48 @@ fn settings_write_rejects_out_of_range_values_and_changes_nothing() {
     register_components(&mut world);
     let terrain = spawn_settings_terrain(&mut world);
     let before = component_settings(&world, terrain);
-    let guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain);
 
-    type Corrupt = fn(&mut FfiTerrainSettings);
-    let rejected: [(&str, Corrupt); 13] = [
-        ("no clipmap levels", |s| s.clipmap_levels = 0),
-        ("too many clipmap levels", |s| s.clipmap_levels = 17),
-        ("base resolution below 2", |s| s.clipmap_base_resolution = 1),
-        ("base resolution above 1024", |s| {
-            s.clipmap_base_resolution = 1025
-        }),
-        ("collider below 8", |s| s.collision_resolution = 4),
-        ("collider not a power of two", |s| {
-            s.collision_resolution = 12
-        }),
-        ("collider above the heightmap", |s| {
-            s.collision_resolution = 64
-        }),
-        ("NaN load distance", |s| s.load_distance = f32::NAN),
-        ("negative load distance", |s| s.load_distance = -1.0),
-        ("infinite hysteresis", |s| {
-            s.hysteresis_margin = f32::INFINITY
-        }),
-        ("negative hysteresis", |s| s.hysteresis_margin = -1.0),
-        ("overflowing unload distance", |s| {
-            s.load_distance = f32::MAX;
-            s.hysteresis_margin = f32::MAX;
-        }),
-        ("infinite load distance", |s| {
-            s.load_distance = f32::INFINITY
-        }),
-    ];
-    for (case, corrupt) in rejected {
-        let mut settings = settings_written();
-        corrupt(&mut settings);
-        assert_eq!(
-            unsafe { acacia_terrain_set_settings(entity, &settings) },
-            StatusCode::InvalidArgument,
-            "{case} must be rejected",
-        );
-    }
-
-    drop(guard);
+        type Corrupt = fn(&mut FfiTerrainSettings);
+        let rejected: [(&str, Corrupt); 13] = [
+            ("no clipmap levels", |s| s.clipmap_levels = 0),
+            ("too many clipmap levels", |s| s.clipmap_levels = 17),
+            ("base resolution below 2", |s| s.clipmap_base_resolution = 1),
+            ("base resolution above 1024", |s| {
+                s.clipmap_base_resolution = 1025
+            }),
+            ("collider below 8", |s| s.collision_resolution = 4),
+            ("collider not a power of two", |s| {
+                s.collision_resolution = 12
+            }),
+            ("collider above the heightmap", |s| {
+                s.collision_resolution = 64
+            }),
+            ("NaN load distance", |s| s.load_distance = f32::NAN),
+            ("negative load distance", |s| s.load_distance = -1.0),
+            ("infinite hysteresis", |s| {
+                s.hysteresis_margin = f32::INFINITY
+            }),
+            ("negative hysteresis", |s| s.hysteresis_margin = -1.0),
+            ("overflowing unload distance", |s| {
+                s.load_distance = f32::MAX;
+                s.hysteresis_margin = f32::MAX;
+            }),
+            ("infinite load distance", |s| {
+                s.load_distance = f32::INFINITY
+            }),
+        ];
+        for (case, corrupt) in rejected {
+            let mut settings = settings_written();
+            corrupt(&mut settings);
+            assert_eq!(
+                unsafe { acacia_terrain_set_settings(entity, &settings) },
+                StatusCode::InvalidArgument,
+                "{case} must be rejected",
+            );
+        }
+    });
     assert_eq!(
         component_settings(&world, terrain),
         before,
@@ -173,30 +171,31 @@ fn settings_report_missing_terrain_dead_entity_and_null_pointers() {
     register_components(&mut world);
     let terrain = spawn_settings_terrain(&mut world);
     let bare = world.spawn();
-    let _guard = ScopedWorld::new(&mut world);
-    let written = settings_written();
+    with_scoped_world(&mut world, || {
+        let written = settings_written();
 
-    let bare = FfiEntity::from(bare);
-    assert_eq!(read_settings(bare), Err(StatusCode::ComponentNotFound));
-    assert_eq!(
-        unsafe { acacia_terrain_set_settings(bare, &written) },
-        StatusCode::ComponentNotFound
-    );
-    let dead = FfiEntity::from(Entity::new(99_999, 1));
-    assert_eq!(read_settings(dead), Err(StatusCode::EntityDead));
-    assert_eq!(
-        unsafe { acacia_terrain_set_settings(dead, &written) },
-        StatusCode::EntityDead
-    );
-    let entity = FfiEntity::from(terrain);
-    assert_eq!(
-        unsafe { acacia_terrain_get_settings(entity, std::ptr::null_mut()) },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe { acacia_terrain_set_settings(entity, std::ptr::null()) },
-        StatusCode::InvalidArgument
-    );
+        let bare = FfiEntity::from(bare);
+        assert_eq!(read_settings(bare), Err(StatusCode::ComponentNotFound));
+        assert_eq!(
+            unsafe { acacia_terrain_set_settings(bare, &written) },
+            StatusCode::ComponentNotFound
+        );
+        let dead = FfiEntity::from(Entity::new(99_999, 1));
+        assert_eq!(read_settings(dead), Err(StatusCode::EntityDead));
+        assert_eq!(
+            unsafe { acacia_terrain_set_settings(dead, &written) },
+            StatusCode::EntityDead
+        );
+        let entity = FfiEntity::from(terrain);
+        assert_eq!(
+            unsafe { acacia_terrain_get_settings(entity, std::ptr::null_mut()) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_terrain_set_settings(entity, std::ptr::null()) },
+            StatusCode::InvalidArgument
+        );
+    });
 }
 
 #[test]
@@ -210,24 +209,24 @@ fn deferred_settings_write_reads_through_and_lands_on_flush() {
     register_components(&mut world);
     let terrain = spawn_settings_terrain(&mut world);
     let before = component_settings(&world, terrain);
-    let guard = ScopedWorld::new(&mut world);
-    let entity = FfiEntity::from(terrain);
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain);
 
-    enter_deferred();
-    begin_script_overlay();
-    let written = settings_written();
-    assert_eq!(
-        unsafe { acacia_terrain_set_settings(entity, &written) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        read_settings(entity),
-        Ok(written),
-        "a read in the same callback must see the queued write",
-    );
-    end_script_overlay();
-    exit_deferred();
-    drop(guard);
+        enter_deferred();
+        begin_script_overlay();
+        let written = settings_written();
+        assert_eq!(
+            unsafe { acacia_terrain_set_settings(entity, &written) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            read_settings(entity),
+            Ok(written),
+            "a read in the same callback must see the queued write",
+        );
+        end_script_overlay();
+        exit_deferred();
+    });
     assert_eq!(
         component_settings(&world, terrain),
         before,

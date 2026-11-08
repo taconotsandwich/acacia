@@ -56,27 +56,30 @@ fn timer_teardown_nested_destroy_cannot_lookup_destroyed_source() {
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_despawns_victim)));
-    set_world_ptr(&mut world as *mut World);
+    let (a, b) = enter_world(&mut world, |scope| {
+        register_type(TYPE_ID);
+        let a = acacia_entity_create();
+        let b = acacia_entity_create();
+        acacia_script_attach(a, TYPE_ID, GC_HANDLE);
+        acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF));
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .resource::<crate::systems::ScriptDispatchIndex>()
+                    .len(),
+                2
+            );
+        });
 
-    register_type(TYPE_ID);
-    let a = acacia_entity_create();
-    let b = acacia_entity_create();
-    acacia_script_attach(a, TYPE_ID, GC_HANDLE);
-    acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF));
-    assert_eq!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .len(),
-        2
-    );
+        // A's OnDestroy will despawn B.
+        TEARDOWN_VICTIM.with(|v| v.set(Some(b)));
+        TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(a)));
 
-    // A's OnDestroy will despawn B.
-    TEARDOWN_VICTIM.with(|v| v.set(Some(b)));
-    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(a)));
+        assert_eq!(acacia_entity_destroy_deferred(a, 1.0), StatusCode::Ok);
 
-    assert_eq!(acacia_entity_destroy_deferred(a, 1.0), StatusCode::Ok);
-
-    clear_world_ptr();
+        (a, b)
+    })
+    .expect("no world is bound");
     world.tick_delayed_destroys(1.0);
 
     assert!(
@@ -115,31 +118,33 @@ fn later_destroy_callback_cannot_lookup_retiring_sibling_handle() {
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_second_destroy_looks_up_entity)));
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        const TYPE_A: FfiScriptTypeId = FfiScriptTypeId(52);
+        const TYPE_B: FfiScriptTypeId = FfiScriptTypeId(53);
+        assert_eq!(register_named_type(TYPE_A, "RetiringA"), StatusCode::Ok);
+        assert_eq!(register_named_type(TYPE_B, "RetiringB"), StatusCode::Ok);
+        let entity = acacia_entity_create();
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_A, FfiGCHandle(0xA11CE)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_B, FfiGCHandle(0xB0B)),
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| {
+            assert_eq!(
+                world
+                    .resource::<crate::systems::ScriptDispatchIndex>()
+                    .len(),
+                2
+            );
+        });
+        TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(entity)));
 
-    const TYPE_A: FfiScriptTypeId = FfiScriptTypeId(52);
-    const TYPE_B: FfiScriptTypeId = FfiScriptTypeId(53);
-    assert_eq!(register_named_type(TYPE_A, "RetiringA"), StatusCode::Ok);
-    assert_eq!(register_named_type(TYPE_B, "RetiringB"), StatusCode::Ok);
-    let entity = acacia_entity_create();
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_A, FfiGCHandle(0xA11CE)),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_B, FfiGCHandle(0xB0B)),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        world
-            .resource::<crate::systems::ScriptDispatchIndex>()
-            .len(),
-        2
-    );
-    TEARDOWN_LOOKUP_TARGET.with(|value| value.set(Some(entity)));
-
-    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
-    clear_world_ptr();
+        assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+    })
+    .expect("no world is bound");
     world.tick_delayed_destroys(1.0);
     assert_eq!(REENTRANT_DESTROY_COUNT.with(|value| value.get()), 2);
     assert_eq!(TEARDOWN_LOOKUP_STATUS.with(Cell::get), Some(StatusCode::Ok));
@@ -165,16 +170,17 @@ fn reentrant_same_entity_destroy_notifies_managed_once() {
 
     let mut world = setup_world_with_lifecycle();
     DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_despawns_victim)));
-    set_world_ptr(&mut world as *mut World);
+    let entity = enter_world(&mut world, |_| {
+        register_type(TYPE_ID);
+        let entity = acacia_entity_create();
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+        reset_lifecycle_counts();
+        TEARDOWN_VICTIM.with(|victim| victim.set(Some(entity)));
 
-    register_type(TYPE_ID);
-    let entity = acacia_entity_create();
-    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
-    reset_lifecycle_counts();
-    TEARDOWN_VICTIM.with(|victim| victim.set(Some(entity)));
-
-    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
-    clear_world_ptr();
+        assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+        entity
+    })
+    .expect("no world is bound");
     world.tick_delayed_destroys(1.0);
 
     assert_eq!(REENTRANT_DESTROY_COUNT.with(|count| count.get()), 1);

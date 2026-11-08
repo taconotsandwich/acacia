@@ -39,6 +39,7 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
     };
 
     let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+    let world = &mut *gpu_resources.world;
     let (Some(gpu), Some(texture_store)) = (
         gpu_resources.gpu.as_ref(),
         gpu_resources.texture_store.as_mut(),

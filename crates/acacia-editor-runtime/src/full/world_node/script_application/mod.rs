@@ -179,26 +179,26 @@ pub(super) fn apply_script_application(
         .collect::<Vec<_>>();
 
     if removals.iter().any(|script| script.gc_handle != 0) {
-        let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
-            .ok_or_else(|| {
-                PlayError::backend("could not enter the managed world while detaching scripts")
-            })?;
-        for script in removals.iter().filter(|script| script.gc_handle != 0) {
-            let status = acacia_scripting_ffi::ffi::script::acacia_script_detach(
-                FfiEntity::from(entity),
-                FfiScriptTypeId(script.type_id.0),
-            );
-            require_script_status(status, "detach", script.type_id)?;
-        }
+        acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| {
+            for script in removals.iter().filter(|script| script.gc_handle != 0) {
+                let status = acacia_scripting_ffi::ffi::script::acacia_script_detach(
+                    FfiEntity::from(entity),
+                    FfiScriptTypeId(script.type_id.0),
+                );
+                require_script_status(status, "detach", script.type_id)?;
+            }
+            Ok(())
+        })
+        .ok_or_else(|| {
+            PlayError::backend("could not enter the managed world while detaching scripts")
+        })??;
     }
     for script in removals.iter().filter(|script| script.gc_handle == 0) {
-        let status = unsafe {
-            acacia_scripting_ffi::ffi::script::acacia_script_remove_placeholder_from_world(
-                world as *mut World,
-                FfiEntity::from(entity),
-                FfiScriptTypeId(script.type_id.0),
-            )
-        };
+        let status = acacia_scripting_ffi::ffi::script::acacia_script_remove_placeholder_from_world(
+            world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(script.type_id.0),
+        );
         require_script_status(status, "remove placeholder", script.type_id)?;
     }
 
@@ -291,19 +291,21 @@ pub(super) fn apply_script_application(
         })?;
     }
     if !enable_updates.is_empty() {
-        let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
-            .ok_or_else(|| {
-                PlayError::backend("could not enter the managed world while enabling scripts")
-            })?;
-        for (type_id, attachment_identity, enabled) in enable_updates {
-            let status = acacia_scripting_ffi::ffi::script::acacia_script_set_enabled(
-                FfiEntity::from(entity),
-                FfiScriptTypeId(type_id.0),
-                attachment_identity,
-                FfiBool::from(enabled),
-            );
-            require_script_status(status, "set enabled state for", type_id)?;
-        }
+        acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| {
+            for (type_id, attachment_identity, enabled) in enable_updates {
+                let status = acacia_scripting_ffi::ffi::script::acacia_script_set_enabled(
+                    FfiEntity::from(entity),
+                    FfiScriptTypeId(type_id.0),
+                    attachment_identity,
+                    FfiBool::from(enabled),
+                );
+                require_script_status(status, "set enabled state for", type_id)?;
+            }
+            Ok(())
+        })
+        .ok_or_else(|| {
+            PlayError::backend("could not enter the managed world while enabling scripts")
+        })??;
     }
     #[cfg(feature = "native-play")]
     native::apply(world, entity, application.native)?;

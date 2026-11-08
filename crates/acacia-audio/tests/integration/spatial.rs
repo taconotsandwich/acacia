@@ -3,111 +3,112 @@ use super::support::{
 };
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, enter_deferred};
 use acacia_scripting_core::{FfiAudioCone, FfiAudioSource, FfiVec3, StatusCode};
 
 #[test]
 fn play_options_and_voice_controls_preserve_spatial_values_and_report_backpressure() {
     let (mut world, rx) = audio_world_with_queue_capacity(1);
-    set_world_ptr(&mut world);
-    let asset = make_audio_handle();
-    let mut options = FfiAudioPlayOptions {
-        flags: (1 << 9) | (1 << 10),
-        cone_inner_angle: 30.0,
-        cone_outer_angle: 90.0,
-        cone_outer_gain: 0.25,
-        cone_forward_x: 1.0,
-        occlusion: 0.4,
-        obstruction: 0.6,
-        ..Default::default()
-    };
-    let mut voice = 99;
-    unsafe {
-        assert_eq!(
-            acacia_audio_play_at(
-                asset,
-                FfiVec3 {
-                    x: 1.0,
-                    y: 2.0,
-                    z: 3.0
-                },
-                &options,
-                &mut voice
-            ),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_audio_voice_set_cone(voice, std::ptr::null()),
-            StatusCode::PoolFull
-        );
-    }
-    let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
-        panic!("play command")
-    };
-    let spatial = start.spatial.unwrap();
-    let cone = spatial.cone.unwrap();
-    assert_eq!(
-        (cone.inner_angle, cone.outer_angle, cone.outer_gain),
-        (30.0, 90.0, 0.25)
-    );
-    assert_eq!(cone.forward, glam::Vec3::X);
-    assert_eq!(
-        (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
-        (0.4, 0.6)
-    );
-    unsafe {
-        assert_eq!(
-            acacia_audio_voice_set_cone(voice, std::ptr::null()),
-            StatusCode::Ok
-        );
-    }
-    assert!(matches!(
-        rx.recv().unwrap(),
-        AudioCommand::SetVoiceCone { cone: None, .. }
-    ));
-    assert_eq!(
-        acacia_audio_voice_set_occlusion(voice, 0.8, 0.2),
-        StatusCode::Ok
-    );
-    let AudioCommand::SetVoiceOcclusion { occlusion, .. } = rx.recv().unwrap() else {
-        panic!("occlusion command")
-    };
-    assert_eq!((occlusion.occlusion, occlusion.obstruction), (0.8, 0.2));
-    options.cone_outer_angle = 10.0;
-    unsafe {
-        assert_eq!(
-            acacia_audio_play_at(
-                asset,
-                FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0
-                },
-                &options,
-                &mut voice
-            ),
-            StatusCode::InvalidArgument
-        );
-        let bad = FfiAudioCone {
-            inner_angle: 10.0,
-            outer_angle: 20.0,
-            outer_gain: 0.0,
-            forward_x: 0.0,
-            forward_y: 0.0,
-            forward_z: 0.0,
+    enter_world(&mut world, |_| {
+        let asset = make_audio_handle();
+        let mut options = FfiAudioPlayOptions {
+            flags: (1 << 9) | (1 << 10),
+            cone_inner_angle: 30.0,
+            cone_outer_angle: 90.0,
+            cone_outer_gain: 0.25,
+            cone_forward_x: 1.0,
+            occlusion: 0.4,
+            obstruction: 0.6,
+            ..Default::default()
         };
+        let mut voice = 99;
+        unsafe {
+            assert_eq!(
+                acacia_audio_play_at(
+                    asset,
+                    FfiVec3 {
+                        x: 1.0,
+                        y: 2.0,
+                        z: 3.0
+                    },
+                    &options,
+                    &mut voice
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_audio_voice_set_cone(voice, std::ptr::null()),
+                StatusCode::PoolFull
+            );
+        }
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("play command")
+        };
+        let spatial = start.spatial.unwrap();
+        let cone = spatial.cone.unwrap();
         assert_eq!(
-            acacia_audio_voice_set_cone(voice, &bad),
+            (cone.inner_angle, cone.outer_angle, cone.outer_gain),
+            (30.0, 90.0, 0.25)
+        );
+        assert_eq!(cone.forward, glam::Vec3::X);
+        assert_eq!(
+            (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
+            (0.4, 0.6)
+        );
+        unsafe {
+            assert_eq!(
+                acacia_audio_voice_set_cone(voice, std::ptr::null()),
+                StatusCode::Ok
+            );
+        }
+        assert!(matches!(
+            rx.recv().unwrap(),
+            AudioCommand::SetVoiceCone { cone: None, .. }
+        ));
+        assert_eq!(
+            acacia_audio_voice_set_occlusion(voice, 0.8, 0.2),
+            StatusCode::Ok
+        );
+        let AudioCommand::SetVoiceOcclusion { occlusion, .. } = rx.recv().unwrap() else {
+            panic!("occlusion command")
+        };
+        assert_eq!((occlusion.occlusion, occlusion.obstruction), (0.8, 0.2));
+        options.cone_outer_angle = 10.0;
+        unsafe {
+            assert_eq!(
+                acacia_audio_play_at(
+                    asset,
+                    FfiVec3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0
+                    },
+                    &options,
+                    &mut voice
+                ),
+                StatusCode::InvalidArgument
+            );
+            let bad = FfiAudioCone {
+                inner_angle: 10.0,
+                outer_angle: 20.0,
+                outer_gain: 0.0,
+                forward_x: 0.0,
+                forward_y: 0.0,
+                forward_z: 0.0,
+            };
+            assert_eq!(
+                acacia_audio_voice_set_cone(voice, &bad),
+                StatusCode::InvalidArgument
+            );
+        }
+        assert_eq!(
+            acacia_audio_voice_set_occlusion(voice, 1.1, 0.0),
             StatusCode::InvalidArgument
         );
-    }
-    assert_eq!(
-        acacia_audio_voice_set_occlusion(voice, 1.1, 0.0),
-        StatusCode::InvalidArgument
-    );
-    assert!(rx.is_empty());
-    clear_world_ptr();
+        assert!(rx.is_empty());
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -133,74 +134,75 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 ..Default::default()
             },
         );
-        set_world_ptr(&mut world);
-        let data = FfiAudioSource {
-            bus_id: 0,
-            volume: 0.25,
-            pitch: 1.0,
-            pan: 0.0,
-            min_distance: 1.0,
-            max_distance: 10.0,
-            falloff_model: 2,
-            loop_enabled: 0,
-            is_playing: 0,
-            cone_enabled: 1,
-            cone_inner_angle: 30.0,
-            cone_outer_angle: 60.0,
-            cone_outer_gain: 0.5,
-            occlusion: 0.3,
-            obstruction: 0.4,
-        };
-        enter_deferred();
-        begin_script_overlay();
-        let asset = make_audio_handle();
-        let mut voice = 99;
-        let mut output = data;
-        unsafe {
-            let status = if is_3d {
-                acacia_audio_source3d_set(ffi_entity, &data)
-            } else {
-                acacia_audio_source2d_set(ffi_entity, &data)
+        enter_world(&mut world, |_| {
+            let data = FfiAudioSource {
+                bus_id: 0,
+                volume: 0.25,
+                pitch: 1.0,
+                pan: 0.0,
+                min_distance: 1.0,
+                max_distance: 10.0,
+                falloff_model: 2,
+                loop_enabled: 0,
+                is_playing: 0,
+                cone_enabled: 1,
+                cone_inner_angle: 30.0,
+                cone_outer_angle: 60.0,
+                cone_outer_gain: 0.5,
+                occlusion: 0.3,
+                obstruction: 0.4,
             };
-            assert_eq!(status, StatusCode::Ok);
-            let status = if is_3d {
-                acacia_audio_source3d_get(ffi_entity, &mut output)
-            } else {
-                acacia_audio_source2d_get(ffi_entity, &mut output)
+            enter_deferred();
+            begin_script_overlay();
+            let asset = make_audio_handle();
+            let mut voice = 99;
+            let mut output = data;
+            unsafe {
+                let status = if is_3d {
+                    acacia_audio_source3d_set(ffi_entity, &data)
+                } else {
+                    acacia_audio_source2d_set(ffi_entity, &data)
+                };
+                assert_eq!(status, StatusCode::Ok);
+                let status = if is_3d {
+                    acacia_audio_source3d_get(ffi_entity, &mut output)
+                } else {
+                    acacia_audio_source2d_get(ffi_entity, &mut output)
+                };
+                assert_eq!(status, StatusCode::Ok);
+                assert_eq!(output, data);
+                let status = if is_3d {
+                    acacia_audio_source3d_play(ffi_entity, asset, std::ptr::null(), &mut voice)
+                } else {
+                    acacia_audio_source2d_play(ffi_entity, asset, std::ptr::null(), &mut voice)
+                };
+                assert_eq!(status, StatusCode::Ok);
+            }
+            let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+                panic!("source play command")
             };
-            assert_eq!(status, StatusCode::Ok);
-            assert_eq!(output, data);
-            let status = if is_3d {
-                acacia_audio_source3d_play(ffi_entity, asset, std::ptr::null(), &mut voice)
-            } else {
-                acacia_audio_source2d_play(ffi_entity, asset, std::ptr::null(), &mut voice)
+            assert_eq!(start.volume, 0.25);
+            let spatial = start.spatial.unwrap();
+            assert!((spatial.cone.unwrap().forward - glam::Vec3::X).length() < 1e-5);
+            assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);
+            assert_eq!(
+                (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
+                (0.3, 0.4)
+            );
+            let invalid = FfiAudioSource {
+                cone_outer_gain: f32::NAN,
+                ..data
             };
-            assert_eq!(status, StatusCode::Ok);
-        }
-        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
-            panic!("source play command")
-        };
-        assert_eq!(start.volume, 0.25);
-        let spatial = start.spatial.unwrap();
-        assert!((spatial.cone.unwrap().forward - glam::Vec3::X).length() < 1e-5);
-        assert_eq!(spatial.cone.unwrap().inner_angle, 30.0);
-        assert_eq!(
-            (spatial.occlusion.occlusion, spatial.occlusion.obstruction),
-            (0.3, 0.4)
-        );
-        let invalid = FfiAudioSource {
-            cone_outer_gain: f32::NAN,
-            ..data
-        };
-        unsafe {
-            let status = if is_3d {
-                acacia_audio_source3d_set(ffi_entity, &invalid)
-            } else {
-                acacia_audio_source2d_set(ffi_entity, &invalid)
-            };
-            assert_eq!(status, StatusCode::InvalidArgument);
-        }
-        reset_dispatch_state();
-        clear_world_ptr();
+            unsafe {
+                let status = if is_3d {
+                    acacia_audio_source3d_set(ffi_entity, &invalid)
+                } else {
+                    acacia_audio_source2d_set(ffi_entity, &invalid)
+                };
+                assert_eq!(status, StatusCode::InvalidArgument);
+            }
+            reset_dispatch_state();
+        })
+        .expect("no world is bound");
     }
 }

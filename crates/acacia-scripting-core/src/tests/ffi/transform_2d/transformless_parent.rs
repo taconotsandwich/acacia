@@ -4,7 +4,7 @@ mod transformless_parent_read_through_tests_2d {
     //! propagation does.
 
     use super::*;
-    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
@@ -24,7 +24,6 @@ mod transformless_parent_read_through_tests_2d {
     /// reach the child's world read.
     #[test]
     fn world_read_stops_at_a_transformless_parent_2d() {
-        clear_world_ptr();
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();
@@ -44,22 +43,24 @@ mod transformless_parent_read_through_tests_2d {
         world.set_parent(child, general);
         world.propagate_transforms_2d();
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
-        let moved = FfiVec2 { x: 50.0, y: 0.0 };
-        let status = unsafe { acacia_entity_set_position_2d(FfiEntity::from(top), &moved) };
-        assert_eq!(status, StatusCode::Ok);
-        let mut read = FfiVec2 {
-            x: f32::NAN,
-            y: f32::NAN,
-        };
-        let status =
-            unsafe { acacia_entity_get_global_position_2d(FfiEntity::from(child), &mut read) };
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+        let (read, status) = enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
+            let moved = FfiVec2 { x: 50.0, y: 0.0 };
+            let status = unsafe { acacia_entity_set_position_2d(FfiEntity::from(top), &moved) };
+            assert_eq!(status, StatusCode::Ok);
+            let mut read = FfiVec2 {
+                x: f32::NAN,
+                y: f32::NAN,
+            };
+            let status =
+                unsafe { acacia_entity_get_global_position_2d(FfiEntity::from(child), &mut read) };
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+            (read, status)
+        })
+        .expect("no world is bound");
 
         assert_eq!(status, StatusCode::Ok);
         let read = Vec2::new(read.x, read.y);

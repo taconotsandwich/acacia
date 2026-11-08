@@ -4,7 +4,7 @@ use acacia_input::{
     QueuedInputEvent, RawInputEvent,
 };
 
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiIntentEntry, FfiVec2, StatusCode,
 };

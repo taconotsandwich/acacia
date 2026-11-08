@@ -6,12 +6,12 @@ use acacia_input::{ActionPhase, ActionValue, FrameActionState, FrameInput, Input
 use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world as with_world_mut};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::{install_owned_world, uninstall_owned_world};
 use acacia_scripting_core::{FfiActionPhase, StatusCode, report};
 
 /// Allocates a `World` holding a default `InputResource` and a fixed clock at
-/// tick zero, sets it as the calling thread's script world, and returns it as
-/// an opaque handle. Returns zero when a world is already set on this thread.
+/// tick zero, binds it as the calling thread's script world, and returns it as
+/// an opaque handle. Returns zero when a world is already bound on this thread.
 ///
 /// For the managed test suite, which has no engine world of its own; pair
 /// every install with [`acacia_input_test_world_uninstall`].
@@ -21,28 +21,18 @@ pub extern "C" fn acacia_input_test_world_install() -> u64 {
     world.insert_resource(InputResource::new());
     world.insert_resource(super::test_haptics::HapticLog::default());
     world.insert_resource(acacia_ecs::FixedTimestep::new());
-    let ptr = Box::into_raw(world);
-    if !set_world_ptr(ptr) {
-        drop(unsafe { Box::from_raw(ptr) });
+    install_owned_world(world).unwrap_or_else(|| {
         set_last_error("script world pointer already set");
-        return 0;
-    }
-    ptr as u64
+        0
+    })
 }
 
-/// Clears the script world set by [`acacia_input_test_world_install`] and
-/// frees it. Returns 0 when `handle` is zero or the world could not be cleared.
-///
-/// # Safety
-/// `handle` must be zero or a value [`acacia_input_test_world_install`]
-/// returned on this thread and not yet uninstalled.
+/// Unbinds the script world [`acacia_input_test_world_install`] returned
+/// `handle` for and frees it. Returns 0 when `handle` is not that world's
+/// handle or the world could not be unbound.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
-    if handle == 0 || !clear_world_ptr() {
-        return 0;
-    }
-    drop(unsafe { Box::from_raw(handle as *mut World) });
-    1
+pub extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
+    u8::from(uninstall_owned_world(handle))
 }
 
 /// Injects one frame in which the Button action `action_id` (an FFI action

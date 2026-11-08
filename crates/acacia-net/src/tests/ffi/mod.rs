@@ -11,7 +11,6 @@ fn reset_standalone_test_state() {
         standalone::shutdown_and_drop_standalone_session(handle, session, &mut failures);
         assert!(failures.is_empty(), "{}", failures.join("; "));
     }
-    let _ = clear_world_ptr();
     ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
     STANDALONE_SESSION_INVARIANT_BROKEN.store(false, Ordering::SeqCst);
     acacia_scripting_core::dispatch::finish_managed_play();
@@ -196,12 +195,13 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
         .resource::<crate::core::net::NetworkSession>()
         .runtime
         .record_stats(|stats| *stats = expected_stats);
-    assert!(set_world_ptr(&mut app.world));
-
-    let mut actual = FfiNetStats::default();
-    // SAFETY: `actual` is aligned, writable, and exclusively borrowed for the call.
-    let status = unsafe { acacia_net_session_stats(&mut actual) };
-    assert!(clear_world_ptr());
+    let (actual, status) = enter_world(&mut app.world, |_| {
+        let mut actual = FfiNetStats::default();
+        // SAFETY: `actual` is aligned, writable, and exclusively borrowed for the call.
+        let status = unsafe { acacia_net_session_stats(&mut actual) };
+        (actual, status)
+    })
+    .expect("no world is bound");
     // SAFETY: The null pointer is intentionally rejected before any access.
     let null_status = unsafe { acacia_net_session_stats(std::ptr::null_mut()) };
     app.shutdown().expect("network test app shutdown");
@@ -368,7 +368,6 @@ fn accepted_callback_cannot_bypass_structural_join_ticket_validation() {
 #[test]
 #[cfg(feature = "quic")]
 fn failed_authority_start_returns_only_after_validator_revocation() {
-    let _ = clear_world_ptr();
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
@@ -428,18 +427,19 @@ fn standalone_create_world_pointer_conflict_cleans_up_before_returning() {
     reset_standalone_test_state();
 
     let mut occupied_world = acacia_ecs::World::new();
-    assert!(set_world_ptr(&mut occupied_world));
-    let mut handle = u64::MAX;
+    enter_world(&mut occupied_world, |_| {
+        let mut handle = u64::MAX;
 
-    let status = call_standalone_create(&mut handle);
+        let status = call_standalone_create(&mut handle);
 
-    assert_eq!(status, net_status::Conflict);
-    assert_eq!(handle, 0);
-    assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
-    assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
-    assert!(with_world(|world| std::ptr::eq(world, &occupied_world)).unwrap_or(false));
-    assert!(peek_last_error().contains("thread-local world pointer is already active"));
-    assert!(clear_world_ptr());
+        assert_eq!(status, net_status::Conflict);
+        assert_eq!(handle, 0);
+        assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
+        assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
+        assert!(with_world(|_| ()).is_some());
+        assert!(peek_last_error().contains("thread-local world pointer is already active"));
+    })
+    .expect("no world is bound");
     acacia_scripting_core::error_buffer::acacia_clear_error();
 }
 

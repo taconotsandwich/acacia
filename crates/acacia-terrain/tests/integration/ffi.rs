@@ -18,7 +18,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, FfiTerrainSettings, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
@@ -129,25 +129,9 @@ fn spawn_active_tile(world: &mut World, parent: Entity) {
     world.add_component(parent, Children(existing_kids.into()));
 }
 
-/// RAII wrapper that installs `world` as the FFI's current
-/// world pointer for the lifetime of the test scope.
-struct ScopedWorld<'a> {
-    _marker: std::marker::PhantomData<&'a mut World>,
-}
-
-impl<'a> ScopedWorld<'a> {
-    fn new(world: &'a mut World) -> Self {
-        set_world_ptr(world as *mut World);
-        Self {
-            _marker: std::marker::PhantomData,
-        }
-    }
-}
-
-impl<'a> Drop for ScopedWorld<'a> {
-    fn drop(&mut self) {
-        clear_world_ptr();
-    }
+/// Binds `world` as the FFI's current world while `test` runs.
+fn with_scoped_world<R>(world: &mut World, test: impl FnOnce() -> R) -> R {
+    enter_world(world, |_| test()).expect("no world is bound")
 }
 
 fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<f32, StatusCode> {

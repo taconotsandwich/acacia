@@ -24,7 +24,6 @@ fn message_type_id_rejects_bad_utf8() {
 
 #[test]
 fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
-    clear_world_ptr();
     let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
     let status =
         call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
@@ -40,18 +39,18 @@ fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
 fn net_missing_when_plugin_not_installed() {
     let mut app = App::new();
     // No NetPlugin -> no NetworkSession resource.
-    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
-    let mut buf = [0u64; 4];
-    let mut count: i32 = 0;
-    let st = call_connections(&mut buf, &mut count);
-    assert_eq!(st, net_status::NetMissing);
-    clear_world_ptr();
+    enter_world(&mut app.world, |_| {
+        let mut buf = [0u64; 4];
+        let mut count: i32 = 0;
+        let st = call_connections(&mut buf, &mut count);
+        assert_eq!(st, net_status::NetMissing);
+    })
+    .expect("no world is bound");
     acacia_clear_error();
 }
 
 #[test]
 fn world_unavailable_when_pointer_not_set() {
-    clear_world_ptr();
     let mut buf = [0u64; 4];
     let mut count: i32 = 0;
     let st = call_connections(&mut buf, &mut count);
@@ -63,16 +62,15 @@ fn world_unavailable_when_pointer_not_set() {
 fn register_recv_rejects_channel_conflict_even_when_inbox_exists() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(2000, &fabric);
-    set_world_ptr(&mut app.world as *mut acacia_ecs::World);
+    enter_world(&mut app.world, |_| {
+        let type_id = 0xCAFE_BABE_u64;
+        let first = ffi::acacia_net_register_recv(type_id, ChannelKind::ReliableOrdered as u8);
+        assert_eq!(first, StatusCode::Ok as u32);
 
-    let type_id = 0xCAFE_BABE_u64;
-    let first = ffi::acacia_net_register_recv(type_id, ChannelKind::ReliableOrdered as u8);
-    assert_eq!(first, StatusCode::Ok as u32);
-
-    let second = ffi::acacia_net_register_recv(type_id, ChannelKind::Unreliable as u8);
-    assert_eq!(second, net_status::Conflict);
-
-    clear_world_ptr();
+        let second = ffi::acacia_net_register_recv(type_id, ChannelKind::Unreliable as u8);
+        assert_eq!(second, net_status::Conflict);
+    })
+    .expect("no world is bound");
     acacia_clear_error();
 }
 
@@ -104,13 +102,14 @@ fn connections_snapshot_via_ffi() {
 
     // Park the client's world on the thread-local pointer; ask for the
     // current connections via the FFI.
-    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let mut buf = [0u64; 4];
-    let mut count: i32 = 0;
-    let st = call_connections(&mut buf, &mut count);
-    assert_eq!(st, StatusCode::Ok as u32);
-    assert!(count >= 1, "expected at least one connection, got {count}");
-    clear_world_ptr();
+    enter_world(&mut client.world, |_| {
+        let mut buf = [0u64; 4];
+        let mut count: i32 = 0;
+        let st = call_connections(&mut buf, &mut count);
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert!(count >= 1, "expected at least one connection, got {count}");
+    })
+    .expect("no world is bound");
 }
 
 // ---------------------------------------------------------------------------
@@ -133,16 +132,18 @@ fn send_recv_raw_bytes_round_trip() {
     let channel = ChannelKind::ReliableOrdered as u8;
 
     // Register recv on the server side via the FFI.
-    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-    let st = ffi::acacia_net_register_recv(type_id, channel);
-    assert_eq!(st, StatusCode::Ok as u32);
-    clear_world_ptr();
+    enter_world(&mut server.world, |_| {
+        let st = ffi::acacia_net_register_recv(type_id, channel);
+        assert_eq!(st, StatusCode::Ok as u32);
+    })
+    .expect("no world is bound");
 
     // Register send on the client side via the FFI.
-    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let st = ffi::acacia_net_register_send(type_id, channel);
-    assert_eq!(st, StatusCode::Ok as u32);
-    clear_world_ptr();
+    enter_world(&mut client.world, |_| {
+        let st = ffi::acacia_net_register_send(type_id, channel);
+        assert_eq!(st, StatusCode::Ok as u32);
+    })
+    .expect("no world is bound");
 
     // Drive connect from the client.
     let _conn = client
@@ -172,10 +173,11 @@ fn send_recv_raw_bytes_round_trip() {
     let payload = acacia_net::core::codec::encode_bounded_str(&msg).unwrap();
 
     // Send via the FFI.
-    set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let st = call_send_bytes(conn.0, type_id, channel, &payload);
-    assert_eq!(st, StatusCode::Ok as u32);
-    clear_world_ptr();
+    enter_world(&mut client.world, |_| {
+        let st = call_send_bytes(conn.0, type_id, channel, &payload);
+        assert_eq!(st, StatusCode::Ok as u32);
+    })
+    .expect("no world is bound");
 
     // Pump until the server side has the frame.
     let mut got_payload: Option<Vec<u8>> = None;
@@ -183,11 +185,13 @@ fn send_recv_raw_bytes_round_trip() {
         server.update();
         client.update();
 
-        set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-        let mut len_out: i32 = 0;
-        let st = call_inbox_len(type_id, &mut len_out);
-        assert_eq!(st, StatusCode::Ok as u32);
-        if len_out > 0 {
+        got_payload = enter_world(&mut server.world, |_| {
+            let mut len_out: i32 = 0;
+            let st = call_inbox_len(type_id, &mut len_out);
+            assert_eq!(st, StatusCode::Ok as u32);
+            if len_out == 0 {
+                return None;
+            }
             let mut next_payload_len = 0;
             let st = call_inbox_next_payload_len(type_id, &mut next_payload_len);
             assert_eq!(st, StatusCode::Ok as u32);
@@ -236,11 +240,12 @@ fn send_recv_raw_bytes_round_trip() {
             assert_eq!(rec.channel, channel);
             let off = rec.payload_offset as usize;
             let n = rec.payload_len as usize;
-            got_payload = Some(payload_buf[off..off + n].to_vec());
-            clear_world_ptr();
+            Some(payload_buf[off..off + n].to_vec())
+        })
+        .expect("no world is bound");
+        if got_payload.is_some() {
             break;
         }
-        clear_world_ptr();
         std::thread::sleep(Duration::from_millis(1));
     }
 

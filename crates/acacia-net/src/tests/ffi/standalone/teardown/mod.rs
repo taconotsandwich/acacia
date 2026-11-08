@@ -5,7 +5,7 @@ use std::time::Duration;
 use acacia_app::App;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{
-    clear_world_ptr, current_world_address, set_world_ptr, with_world, with_world_mut,
+    current_world_address, enter_world, with_world, with_world_mut,
 };
 
 use super::super::super::common::status_ok;
@@ -28,7 +28,6 @@ fn reset_standalone_test_state() {
         shutdown_and_drop_standalone_session(handle, session, &mut failures);
         assert!(failures.is_empty(), "{}", failures.join("; "));
     }
-    let _ = clear_world_ptr();
     ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
     STANDALONE_SESSION_INVARIANT_BROKEN.store(false, Ordering::SeqCst);
     acacia_scripting_core::dispatch::finish_managed_play();
@@ -155,7 +154,7 @@ fn destroy_all_retains_borrowed_session_until_retry() {
 }
 
 #[test]
-fn claimed_session_prevents_world_clear_or_replacement() {
+fn claimed_session_prevents_world_replacement() {
     let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
     reset_standalone_test_state();
 
@@ -163,11 +162,9 @@ fn claimed_session_prevents_world_clear_or_replacement() {
     let mut app = counted_app(&shutdown_calls, "counted");
     let standalone_world: *mut acacia_ecs::World = &mut app.world;
     let mut handle = register_test_session(app);
-    assert!(!clear_world_ptr());
 
     let mut ambient_world = acacia_ecs::World::new();
-    let ambient_world_ptr = &mut ambient_world as *mut acacia_ecs::World;
-    assert!(!set_world_ptr(ambient_world_ptr));
+    assert!(enter_world(&mut ambient_world, |_| ()).is_none());
     assert_eq!(current_world_address(), Some(standalone_world as usize));
 
     assert_eq!(call_standalone_destroy(&mut handle), status_ok());

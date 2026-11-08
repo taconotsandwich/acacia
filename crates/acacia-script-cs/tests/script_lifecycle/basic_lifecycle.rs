@@ -6,7 +6,7 @@ fn managed_runtime_init_succeeds() {
 #[test]
 fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
     use acacia_script_cs::data_dispatch::{DataDispatcher, DataLoadFn};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
 
     struct AssetCacheGuard {
         root: std::path::PathBuf,
@@ -77,20 +77,22 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
         reload: None,
     });
 
-    let _world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+    enter_world(&mut world, |_| {
+        let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
 
-    assert_eq!(
-        result, 0,
-        "Assets.Load<TestStats>(AssetRef<TestStats>) must load the .acaciadata through the asset database path"
-    );
+        assert_eq!(
+            result, 0,
+            "Assets.Load<TestStats>(AssetRef<TestStats>) must load the .acaciadata through the asset database path"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
     use acacia_loader::{AssetServer, HandleState};
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::{cross_world, enter_world};
+    use acacia_scripting_core::script_commands::DeferredWorldScope;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -152,72 +154,80 @@ dimension = "general"
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(server);
 
-    let _world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
-    let type_id = managed_script_type_id(type_name);
-    let mask = CallbackMask::NONE;
-    let register_status = unsafe {
-        acacia_script_cs::ffi::script::acacia_script_register_type(
+    enter_world(&mut world, |scope| {
+        let type_name = "ScriptTestAssembly.SerializedNodeSpawner";
+        let type_id = managed_script_type_id(type_name);
+        let mask = CallbackMask::NONE;
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        let register_status = unsafe {
+            acacia_script_cs::ffi::script::acacia_script_register_type(
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                fingerprint,
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+        let entity = scope.with_mut(|world| world.spawn());
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let gc_handle = create();
+        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
             acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            script_layout_fingerprint(&world, type_id),
-            type_name.as_ptr(),
-            type_name.len() as i32,
-            mask.0,
-        )
-    };
-    assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
-    let entity = world.spawn();
-    let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let gc_handle = create();
-    let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        acacia_script_cs::types::FfiGCHandle(gc_handle),
-    );
-    assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-    let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
-    assert_eq!(result, 0);
-    let alive = world.alive_count();
-    {
-        let _scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
-        assert_eq!(
-            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
-            0
+            acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
-    }
-    assert_eq!(
-        world.alive_count(),
-        alive,
-        "aborted CLR spawn must release its reservation"
-    );
-    {
-        let scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(&mut world);
-        assert_eq!(
-            unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) },
-            0
+        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+        let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
+        assert_eq!(result, 0);
+        let alive = scope.with_mut(|world| world.alive_count());
+        scope.with_mut(|world| {
+            let mut deferred = DeferredWorldScope::enter(world);
+            let status = cross_world(deferred.world(), || unsafe {
+                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+            });
+            assert_eq!(status, 0);
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.alive_count(),
+                alive,
+                "aborted CLR spawn must release its reservation"
+            );
+        });
+        scope.with_mut(|world| {
+            let mut deferred = DeferredWorldScope::enter(world);
+            let status = cross_world(deferred.world(), || unsafe {
+                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+            });
+            assert_eq!(status, 0);
+            deferred.commit();
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                acacia_scripting_core::script_commands::flush_core_commands(world),
+                acacia_script_cs::StatusCode::Ok
+            );
+        });
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.alive_count(),
+                alive + 1,
+                "committed CLR spawn must materialize once"
+            );
+        });
+        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+            acacia_script_cs::types::FfiEntity(entity_bits),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
         );
-        scope.commit();
-    }
-    assert_eq!(
-        acacia_scripting_core::script_commands::flush_core_commands(&mut world),
-        acacia_script_cs::StatusCode::Ok
-    );
-    assert_eq!(
-        world.alive_count(),
-        alive + 1,
-        "committed CLR spawn must materialize once"
-    );
-    let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-        acacia_script_cs::types::FfiEntity(entity_bits),
-        acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-    );
-    assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 
-    assert_eq!(
-        result, 0,
-        "[SerializeField] AssetRef<NodeAsset> woven into the field blob must round-trip through the reference accessors, load through Assets.Load, and instantiate"
-    );
+        assert_eq!(
+            result, 0,
+            "[SerializeField] AssetRef<NodeAsset> woven into the field blob must round-trip through the reference accessors, load through Assets.Load, and instantiate"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]

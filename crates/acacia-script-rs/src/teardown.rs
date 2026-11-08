@@ -89,7 +89,7 @@ pub fn run_native_despawn_teardown(
     // below (`CoreCommand` apply checks `is_entity_retiring`), so teardown never
     // re-enters the in-progress despawn. Mirrors the managed observer.
     with_script_entity_retiring(world, entity, |world| {
-        if script_commands::is_deferred_for(world as *mut World) {
+        if script_commands::is_deferred_for(world) {
             // Ambient deferred window already open (e.g. a runner's command flush
             // re-entered despawn): fire directly and let the outer owner flush.
             fire_native_entity_teardown(world, registry, entity, None);
@@ -120,7 +120,7 @@ pub fn detach_native_script(
         return Err("native script is not attached");
     }
     with_script_entity_retiring(world, entity, |world| {
-        let owns_scope = !script_commands::is_deferred_for(world as *mut World);
+        let owns_scope = !script_commands::is_deferred_for(world);
         let mut scope = script_commands::DeferredWorldScope::enter(world);
         fire_native_entity_teardown(scope.world(), registry, entity, Some(component));
         let result = scope.world().remove_component_by_id(entity, component);

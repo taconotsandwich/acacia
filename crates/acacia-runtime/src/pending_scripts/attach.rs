@@ -2,9 +2,11 @@ use super::ManagedScriptAttachReport;
 use super::entries::{
     PendingManagedScriptEntry, collect_finalized_script_references, consume_pending_script_records,
 };
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+
 use super::response::{
-    MANAGED_PLAY_RESPONSE_RECORD_SIZE, ManagedPlayResponseGuard, PendingScriptAttachKey,
-    PendingScriptOmission, acacia_last_error_detail, classify_pending_script_omission,
+    MANAGED_PLAY_RESPONSE_RECORD_SIZE, PendingScriptAttachKey, PendingScriptOmission,
+    acacia_last_error_detail, classify_pending_script_omission, free_managed_play_response,
     pending_script_attach_keys, record_pending_script_attach_failures, take_pending_script_key,
     validate_managed_play_response_records, validate_managed_play_response_shape,
 };
@@ -59,15 +61,34 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
 
     let mut out_ptr: *mut u8 = std::ptr::null_mut();
     let mut out_len = 0i32;
-    let created = unsafe {
-        (play.enter)(
-            buffer.as_ptr(),
-            buffer.len() as i32,
-            &mut out_ptr,
-            &mut out_len,
-        )
-    };
-    let _response_guard = ManagedPlayResponseGuard::new(out_ptr, play.free);
+    let created = acacia_script_cs::ffi::world_ptr::cross_world(world, || {
+        // SAFETY: `buffer` stays readable for its length across the call, and
+        // the out parameters are live locals the callback writes before it
+        // returns.
+        unsafe {
+            (play.enter)(
+                buffer.as_ptr(),
+                buffer.len() as i32,
+                &mut out_ptr,
+                &mut out_len,
+            )
+        }
+    });
+    let attached = catch_unwind(AssertUnwindSafe(|| {
+        attach_managed_play_response(world, created, out_ptr, out_len, entries, report)
+    }));
+    free_managed_play_response(world, play.free, out_ptr);
+    attached.unwrap_or_else(|payload| resume_unwind(payload))
+}
+
+fn attach_managed_play_response(
+    world: &mut acacia_ecs::World,
+    created: i32,
+    out_ptr: *mut u8,
+    out_len: i32,
+    entries: &[PendingManagedScriptEntry],
+    report: &mut ManagedScriptAttachReport,
+) -> ManagedScriptAttachScopeResult {
     if created < 0 {
         tracing::error!("managed play enter failed while attaching node scripts");
         report.failed += entries.len();
@@ -202,12 +223,7 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         .iter()
         .map(|(_, _, entity, type_id, gc_handle)| (*entity, *type_id, *gc_handle))
         .collect::<Vec<_>>();
-    match unsafe {
-        acacia_script_cs::ffi::script::acacia_script_attach_batch_to_world(
-            world as *mut acacia_ecs::World,
-            &requests,
-        )
-    } {
+    match acacia_script_cs::ffi::script::acacia_script_attach_batch_to_world(world, &requests) {
         Ok(()) => {
             let successful = returned
                 .iter()

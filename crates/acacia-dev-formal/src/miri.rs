@@ -26,6 +26,8 @@ const MIRIFLAGS: &str = "-Zmiri-disable-isolation -Zmiri-ignore-leaks";
 #[derive(Debug)]
 struct Package {
     name: &'static str,
+    /// The crate features its suites need.
+    features: &'static [&'static str],
     /// The libtest filters naming the suites to interpret; empty runs every
     /// library test.
     suites: &'static [&'static str],
@@ -35,11 +37,23 @@ struct Package {
 const PACKAGES: &[Package] = &[
     Package {
         name: "acacia-ffi-abi",
+        features: &[],
         suites: &[],
     },
     Package {
         name: "acacia-script-rs",
+        features: &[],
         suites: SCRIPT_RS_SUITES,
+    },
+    Package {
+        name: "acacia-scripting-core",
+        features: &["managed"],
+        suites: &["ffi::world_ptr::", "script_commands::"],
+    },
+    Package {
+        name: "acacia-scripting-ffi",
+        features: &[],
+        suites: &["systems::teardown::"],
     },
 ];
 
@@ -247,8 +261,12 @@ fn runner(host: &str) -> Result<(String, String), String> {
 
 fn test_args(package: &Package) -> Vec<String> {
     let mut args = vec![toolchain()];
+    args.extend(["miri", "test", "-p", package.name].map(str::to_owned));
+    for &feature in package.features {
+        args.extend(["--features", feature].map(str::to_owned));
+    }
     args.extend(
-        ["miri", "test", "-p", package.name, "--lib", "--"]
+        ["--lib", "--"]
             .into_iter()
             .chain(package.suites.iter().copied())
             .map(str::to_owned),

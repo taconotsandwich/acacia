@@ -24,7 +24,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::{ffi_entity, read_world};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 #[test]
@@ -126,46 +126,46 @@ fn referenced_entities(cloth: Entity) -> Vec<Entity> {
 #[test]
 fn cloth_colliders_are_removed_by_the_entity_they_reference() {
     let (mut world, cloth, first, second) = cloth_and_two_bodies();
-    set_world_ptr(&mut world as *mut World);
-    let cloth_ffi = ffi_entity(cloth);
+    enter_world(&mut world, |_| {
+        let cloth_ffi = ffi_entity(cloth);
 
-    assert_eq!(
-        unsafe {
-            acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
-        },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe {
-            acacia_cloth_add_capsule_collider(
-                cloth_ffi,
-                ffi_entity(second),
-                0.0,
-                -1.0,
-                0.0,
-                0.0,
-                1.0,
-                0.0,
-                0.5,
-            )
-        },
-        StatusCode::Ok
-    );
-    assert_eq!(referenced_entities(cloth), vec![second, first]);
+        assert_eq!(
+            unsafe {
+                acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe {
+                acacia_cloth_add_capsule_collider(
+                    cloth_ffi,
+                    ffi_entity(second),
+                    0.0,
+                    -1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.5,
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(referenced_entities(cloth), vec![second, first]);
 
-    assert_eq!(
-        unsafe { acacia_cloth_remove_collider(cloth_ffi, ffi_entity(first)) },
-        StatusCode::Ok
-    );
-    assert_eq!(referenced_entities(cloth), vec![second]);
+        assert_eq!(
+            unsafe { acacia_cloth_remove_collider(cloth_ffi, ffi_entity(first)) },
+            StatusCode::Ok
+        );
+        assert_eq!(referenced_entities(cloth), vec![second]);
 
-    assert_eq!(
-        unsafe { acacia_cloth_clear_colliders(cloth_ffi) },
-        StatusCode::Ok
-    );
-    assert!(referenced_entities(cloth).is_empty());
-
-    clear_world_ptr();
+        assert_eq!(
+            unsafe { acacia_cloth_clear_colliders(cloth_ffi) },
+            StatusCode::Ok
+        );
+        assert!(referenced_entities(cloth).is_empty());
+    })
+    .expect("no world is bound");
 }
 
 /// A reference to an entity that is not there resolves to nothing on every
@@ -174,18 +174,18 @@ fn cloth_colliders_are_removed_by_the_entity_they_reference() {
 fn cloth_refuses_a_collider_reference_to_a_dead_entity() {
     let (mut world, cloth, first, _second) = cloth_and_two_bodies();
     world.despawn(first);
-    set_world_ptr(&mut world as *mut World);
-    let cloth_ffi = ffi_entity(cloth);
+    enter_world(&mut world, |_| {
+        let cloth_ffi = ffi_entity(cloth);
 
-    assert_eq!(
-        unsafe {
-            acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
-        },
-        StatusCode::EntityDead
-    );
-    assert!(referenced_entities(cloth).is_empty());
-
-    clear_world_ptr();
+        assert_eq!(
+            unsafe {
+                acacia_cloth_add_sphere_collider(cloth_ffi, ffi_entity(first), 0.0, 0.0, 0.0, 1.0)
+            },
+            StatusCode::EntityDead
+        );
+        assert!(referenced_entities(cloth).is_empty());
+    })
+    .expect("no world is bound");
 }
 
 /// The domain FFI contract: the export table is complete by construction, so

@@ -1,7 +1,7 @@
 use acacia_app::App;
 
 pub(super) struct ManagedNativeRuntimeResource {
-    pub(super) runtime: acacia_script_cs::hosting::nativeaot::NativeAotRuntime,
+    pub(super) runtime: std::sync::Arc<acacia_script_cs::hosting::nativeaot::NativeAotRuntime>,
 }
 
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
@@ -40,44 +40,26 @@ pub(super) fn load_native_scripts(
     let play_dispatcher = runtime.play_dispatcher();
     let (register, unregister) = runtime.plugin_library_hooks();
     app.world.insert_resource(play_dispatcher);
-    app.world
-        .insert_resource(ManagedNativeRuntimeResource { runtime });
+    app.world.insert_resource(ManagedNativeRuntimeResource {
+        runtime: std::sync::Arc::new(runtime),
+    });
+    let runtime =
+        std::sync::Arc::clone(&app.world.resource::<ManagedNativeRuntimeResource>().runtime);
 
-    let Some(_world_guard) =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
-    else {
-        app.world
-            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
-        app.world.remove_resource::<ManagedNativeRuntimeResource>();
-        super::play::cancel_managed_play_session_start(&mut app.world, owner);
-        return Err("failed to load NativeAOT scripts: world pointer is unavailable".to_string());
-    };
-    if let Err(error) = super::play::activate_managed_play_generation(&app.world) {
-        drop(_world_guard);
-        let cleanup = super::play::teardown_managed_play(&mut app.world);
-        if cleanup.is_ok() {
-            app.world
-                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
-            app.world.remove_resource::<ManagedNativeRuntimeResource>();
-        }
-        return Err(format!(
-            "failed to activate NativeAOT managed play generation: {error}{}",
-            cleanup
-                .err()
-                .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
-                .unwrap_or_default()
-        ));
-    }
-
-    let initialization = app
-        .world
-        .resource::<ManagedNativeRuntimeResource>()
-        .runtime
-        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player);
-    drop(_world_guard);
-    let (dispatcher, data_dispatcher) = match initialization {
-        Ok(dispatchers) => dispatchers,
-        Err(error) => {
+    // The runtime is reached through its own handle, so no borrow of the world
+    // is live while managed initialization re-enters it.
+    let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
+        super::play::activate_managed_play_generation(scope).map_err(|error| {
+            format!("failed to activate NativeAOT managed play generation: {error}")
+        })?;
+        runtime
+            .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
+            .map_err(|error| format!("failed to initialize NativeAOT scripts: {error}"))
+    });
+    drop(runtime);
+    let (dispatcher, data_dispatcher) = match loaded {
+        Some(Ok(dispatchers)) => dispatchers,
+        Some(Err(error)) => {
             let cleanup = super::play::teardown_managed_play(&mut app.world);
             if cleanup.is_ok() {
                 app.world
@@ -85,12 +67,21 @@ pub(super) fn load_native_scripts(
                 app.world.remove_resource::<ManagedNativeRuntimeResource>();
             }
             return Err(format!(
-                "failed to initialize NativeAOT scripts: {error}{}",
+                "{error}{}",
                 cleanup
                     .err()
                     .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
                     .unwrap_or_default()
             ));
+        }
+        None => {
+            app.world
+                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
+            app.world.remove_resource::<ManagedNativeRuntimeResource>();
+            super::play::cancel_managed_play_session_start(&mut app.world, owner);
+            return Err(
+                "failed to load NativeAOT scripts: world pointer is unavailable".to_string(),
+            );
         }
     };
     app.world.insert_resource(dispatcher);

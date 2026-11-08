@@ -2,7 +2,7 @@ use acacia_audio::config::VcaConfig;
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioConfig, AudioMixer, AudioState, BusConfig, Fade};
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioBusInfo, FfiAudioBusMeter, StatusCode};
 
 #[test]
@@ -31,8 +31,7 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
     let audio = AudioState::new(tx, &config);
     let mut world = World::new();
     world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
-    set_world_ptr(&mut world);
-    unsafe {
+    enter_world(&mut world, |_| unsafe {
         assert_eq!(acacia_audio_mixer_get_bus_count(), 3);
         let mut id = u32::MAX;
         assert_eq!(acacia_audio_mixer_get_bus_at(2, &mut id), StatusCode::Ok);
@@ -115,13 +114,12 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
             acacia_audio_mixer_get_bus_meter(1, &mut meter),
             StatusCode::InvalidArgument
         );
-    }
-    clear_world_ptr();
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn discovery_reports_missing_resources_and_rejects_invalid_pointer_arguments() {
-    clear_world_ptr();
     let mut id = 72;
     assert_eq!(acacia_audio_mixer_get_bus_count(), -1);
     assert_eq!(acacia_audio_vca_count(), -1);

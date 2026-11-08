@@ -4,31 +4,46 @@ use super::*;
 #[test]
 #[cfg(feature = "quic")]
 fn quic_host_ffi_starts_host_without_self_dial() {
-    clear_world_ptr();
     acacia_clear_error();
 
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
-    let world_ptr: *mut acacia_ecs::World = &mut app.world;
-    assert!(set_world_ptr(world_ptr));
 
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
-    let mut validator_lease = 0;
-    let status = call_quic_host_authenticated(
-        address,
-        certificate,
-        private_key,
-        Some(accept_bounded_join_ticket),
-        1,
-        &mut validator_lease,
-    );
-    assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
-    assert_ne!(validator_lease, 0);
+    let host = |world: &mut acacia_ecs::World| {
+        enter_world(world, |_| {
+            let mut validator_lease = 0;
+            let status = call_quic_host_authenticated(
+                address,
+                certificate,
+                private_key,
+                Some(accept_bounded_join_ticket),
+                1,
+                &mut validator_lease,
+            );
+            assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+            assert_ne!(validator_lease, 0);
+            validator_lease
+        })
+        .expect("no world is bound")
+    };
+    let stop = |world: &mut acacia_ecs::World, validator_lease| {
+        enter_world(world, |_| {
+            let stop_status = ffi::acacia_net_stop();
+            assert_eq!(stop_status, StatusCode::Ok as u32, "{}", read_error());
+            assert_eq!(
+                ffi::acacia_net_managed_validator_revoke_v1(validator_lease),
+                StatusCode::Ok as u32
+            );
+        })
+        .expect("no world is bound")
+    };
 
+    let validator_lease = host(&mut app.world);
     app.run_once();
     let session = app.world.resource::<NetworkSession>();
     let status = session.status();
@@ -38,90 +53,66 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     let first_generation = status.generation;
     drop(session);
 
-    let stop_status = ffi::acacia_net_stop();
-    assert_eq!(stop_status, StatusCode::Ok as u32, "{}", read_error());
-    assert_eq!(
-        ffi::acacia_net_managed_validator_revoke_v1(validator_lease),
-        StatusCode::Ok as u32
-    );
+    stop(&mut app.world, validator_lease);
     assert_eq!(
         app.world.resource::<NetworkSession>().status().state,
         SessionState::Stopped
     );
 
-    validator_lease = 0;
-    let restart_status = call_quic_host_authenticated(
-        address,
-        certificate,
-        private_key,
-        Some(accept_bounded_join_ticket),
-        1,
-        &mut validator_lease,
-    );
-    assert_eq!(restart_status, StatusCode::Ok as u32, "{}", read_error());
-    assert_ne!(validator_lease, 0);
+    let validator_lease = host(&mut app.world);
     app.run_once();
     let restarted = app.world.resource::<NetworkSession>().status();
     assert_eq!(restarted.role, SessionRole::Host);
     assert_eq!(restarted.state, SessionState::Listening);
     assert_ne!(restarted.generation, first_generation);
 
-    assert_eq!(ffi::acacia_net_stop(), StatusCode::Ok as u32);
-    assert_eq!(
-        ffi::acacia_net_managed_validator_revoke_v1(validator_lease),
-        StatusCode::Ok as u32
-    );
-
-    clear_world_ptr();
+    stop(&mut app.world, validator_lease);
     acacia_clear_error();
 }
 
 #[test]
 #[cfg(feature = "quic")]
 fn quic_ffi_has_no_credentialless_server_or_client_path() {
-    clear_world_ptr();
     acacia_clear_error();
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
-    assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
+    enter_world(&mut app.world, |_| {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let certificate = development.certificate_der();
+        let private_key = development.private_key_der();
+        let address = b"127.0.0.1:9";
+        let mut validator_lease = 0;
+        let server_status = call_quic_host_authenticated(
+            address,
+            certificate,
+            private_key,
+            None,
+            0,
+            &mut validator_lease,
+        );
+        assert_eq!(server_status, StatusCode::InvalidArgument as u32);
+        assert_eq!(validator_lease, 0);
 
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let certificate = development.certificate_der();
-    let private_key = development.private_key_der();
-    let address = b"127.0.0.1:9";
-    let mut validator_lease = 0;
-    let server_status = call_quic_host_authenticated(
-        address,
-        certificate,
-        private_key,
-        None,
-        0,
-        &mut validator_lease,
-    );
-    assert_eq!(server_status, StatusCode::InvalidArgument as u32);
-    assert_eq!(validator_lease, 0);
-
-    let server_name = b"localhost";
-    let mut connection = 0;
-    let client_status = call_quic_connect_pinned_certificate_authenticated(
-        address,
-        server_name,
-        certificate,
-        None,
-        &mut connection,
-    );
-    assert_eq!(client_status, StatusCode::InvalidArgument as u32);
-    assert_eq!(connection, 0);
-
-    clear_world_ptr();
+        let server_name = b"localhost";
+        let mut connection = 0;
+        let client_status = call_quic_connect_pinned_certificate_authenticated(
+            address,
+            server_name,
+            certificate,
+            None,
+            &mut connection,
+        );
+        assert_eq!(client_status, StatusCode::InvalidArgument as u32);
+        assert_eq!(connection, 0);
+    })
+    .expect("no world is bound");
     acacia_clear_error();
 }
 
 #[test]
 #[cfg(feature = "quic")]
 fn quic_authority_ffi_reports_bind_failure_before_returning() {
-    clear_world_ptr();
     acacia_clear_error();
 
     let occupied = std::net::UdpSocket::bind("127.0.0.1:0").expect("reserve UDP port");
@@ -130,46 +121,45 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
 
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
-    assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
+    enter_world(&mut app.world, |_| {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let certificate = development.certificate_der();
+        let private_key = development.private_key_der();
+        let started = std::time::Instant::now();
+        let mut validator_lease = 0;
+        let status = call_quic_host_authenticated(
+            address.as_bytes(),
+            certificate,
+            private_key,
+            Some(accept_bounded_join_ticket),
+            1,
+            &mut validator_lease,
+        );
+        assert_eq!(status, net_status::Transport, "{}", read_error());
+        assert_eq!(validator_lease, 0);
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "authority bind acknowledgement exceeded its bounded wait"
+        );
 
-    let development =
-        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
-    let certificate = development.certificate_der();
-    let private_key = development.private_key_der();
-    let started = std::time::Instant::now();
-    let mut validator_lease = 0;
-    let status = call_quic_host_authenticated(
-        address.as_bytes(),
-        certificate,
-        private_key,
-        Some(accept_bounded_join_ticket),
-        1,
-        &mut validator_lease,
-    );
-    assert_eq!(status, net_status::Transport, "{}", read_error());
-    assert_eq!(validator_lease, 0);
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "authority bind acknowledgement exceeded its bounded wait"
-    );
+        let mut snapshot = FfiSessionStatus::default();
+        assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
+        assert_eq!(snapshot.role, FfiSessionRole::Offline as u8);
+        assert_eq!(snapshot.state, FfiSessionState::Stopped as u8);
+        assert!(snapshot.generation > 0);
 
-    let mut snapshot = FfiSessionStatus::default();
-    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
-    assert_eq!(snapshot.role, FfiSessionRole::Offline as u8);
-    assert_eq!(snapshot.state, FfiSessionState::Stopped as u8);
-    assert!(snapshot.generation > 0);
-
-    let mut event = FfiNetEvent::default();
-    let mut count = 0;
-    assert_eq!(
-        call_drain_events(std::slice::from_mut(&mut event), &mut count),
-        StatusCode::Ok as u32
-    );
-    assert_eq!(count, 1);
-    assert_eq!(event.kind, FfiNetEventKind::Error as u8);
-    assert!(!event_detail(&event).is_empty());
-
-    clear_world_ptr();
+        let mut event = FfiNetEvent::default();
+        let mut count = 0;
+        assert_eq!(
+            call_drain_events(std::slice::from_mut(&mut event), &mut count),
+            StatusCode::Ok as u32
+        );
+        assert_eq!(count, 1);
+        assert_eq!(event.kind, FfiNetEventKind::Error as u8);
+        assert!(!event_detail(&event).is_empty());
+    })
+    .expect("no world is bound");
     drop(occupied);
     acacia_clear_error();
 }

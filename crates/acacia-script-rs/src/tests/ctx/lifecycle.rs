@@ -58,7 +58,7 @@ fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
     let now = world.spawn();
 
     let seams = ScriptSeams::default();
-    script_commands::enter_deferred_for(&mut world);
+    script_commands::enter_deferred();
     {
         let mut ctx = ScriptCtx::new(
             self_entity,
@@ -96,7 +96,7 @@ fn destroy_delayed_covers_a_child_reparented_earlier_in_the_callback() {
     let child = world.spawn();
 
     let seams = ScriptSeams::default();
-    script_commands::enter_deferred_for(&mut world);
+    script_commands::enter_deferred();
     {
         let mut ctx = ScriptCtx::new(
             self_entity,
@@ -129,7 +129,7 @@ fn destroy_delayed_non_finite_delay_destroys_at_the_flush() {
     let forever = world.spawn();
 
     let seams = ScriptSeams::default();
-    script_commands::enter_deferred_for(&mut world);
+    script_commands::enter_deferred();
     {
         let mut ctx = ScriptCtx::new(
             self_entity,
@@ -162,7 +162,7 @@ fn set_enabled_toggles_disabled_marker() {
     let self_entity = world.spawn();
     let node = world.spawn();
 
-    script_commands::enter_deferred_for(&mut world);
+    script_commands::enter_deferred();
 
     let seams = ScriptSeams::default();
     {

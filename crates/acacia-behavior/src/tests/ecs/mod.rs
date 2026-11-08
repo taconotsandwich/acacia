@@ -38,28 +38,29 @@ fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
     app.world.add_component(entity, runtimes);
     app.world.add_component(entity, LeafSideEffect::default());
 
-    let _world = world_ptr::enter_world_ptr(&mut app.world as *mut _).expect("world context");
+    world_ptr::enter_world(&mut app.world, |_| {
+        let request = begin_tick(entity, id);
+        assert!(matches!(request, VmYield::Leaf(request) if request.index == 0));
 
-    let request = begin_tick(entity, id);
-    assert!(matches!(request, VmYield::Leaf(request) if request.index == 0));
+        access::write_component::<LeafSideEffect, _>(entity, |effect| effect.0 += 1)
+            .expect("leaf-side ECS mutation after VM yielded");
 
-    access::write_component::<LeafSideEffect, _>(entity, |effect| effect.0 += 1)
-        .expect("leaf-side ECS mutation after VM yielded");
+        let completed = access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
+            set.get_mut(id)
+                .expect("same behavior instance")
+                .vm_mut()
+                .submit(LeafResult::Condition(true))
+                .expect("condition result")
+        })
+        .expect("resume world access");
 
-    let completed = access::write_component::<BehaviorRuntimeSet, _>(entity, |set| {
-        set.get_mut(id)
-            .expect("same behavior instance")
-            .vm_mut()
-            .submit(LeafResult::Condition(true))
-            .expect("condition result")
+        assert_eq!(completed, VmYield::Complete(LayerStatus::Success));
+        assert_eq!(
+            access::read_component::<LeafSideEffect, _>(entity, |effect| *effect),
+            Ok(LeafSideEffect(1))
+        );
     })
-    .expect("resume world access");
-
-    assert_eq!(completed, VmYield::Complete(LayerStatus::Success));
-    assert_eq!(
-        access::read_component::<LeafSideEffect, _>(entity, |effect| *effect),
-        Ok(LeafSideEffect(1))
-    );
+    .expect("no world is bound");
 }
 
 #[test]

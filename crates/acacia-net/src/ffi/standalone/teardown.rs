@@ -29,7 +29,7 @@ fn clear_before_teardown(
     handle: u64,
     mut session: StandaloneSession,
 ) -> Result<ClearedStandaloneSession, StandaloneSession> {
-    if session._world_claim.try_clear_context() {
+    if session.app.try_uninstall() {
         Ok(ClearedStandaloneSession { handle, session })
     } else {
         Err(session)
@@ -41,7 +41,12 @@ fn retryable_clear_error(handle: u64) -> String {
 }
 
 fn stop_session(ready: &ClearedStandaloneSession, timeout: Duration, failures: &mut Vec<String>) {
-    if let Some(net) = ready.session.app.world.get_resource::<NetworkSession>() {
+    if let Some(net) = ready
+        .session
+        .app
+        .owner()
+        .and_then(|app| app.world.get_resource::<NetworkSession>())
+    {
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| net.stop_and_wait(timeout)))
         {
             Ok(Ok(())) => {}

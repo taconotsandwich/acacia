@@ -3,24 +3,21 @@ use super::{ManagedScriptAttachReport, script_type_id_from_name};
 
 pub(super) const MANAGED_PLAY_RESPONSE_RECORD_SIZE: usize = 32;
 
-pub(super) struct ManagedPlayResponseGuard {
-    ptr: *mut u8,
+/// Return a play-enter response to managed code. Releasing it can run managed
+/// cancellation callbacks, so the call crosses out of the host borrow.
+pub(super) fn free_managed_play_response(
+    world: &mut acacia_ecs::World,
     free: acacia_script_cs::dispatch::ManagedPlayFreeFn,
-}
-
-impl ManagedPlayResponseGuard {
-    pub(super) fn new(ptr: *mut u8, free: acacia_script_cs::dispatch::ManagedPlayFreeFn) -> Self {
-        Self { ptr, free }
+    ptr: *mut u8,
+) {
+    if ptr.is_null() {
+        return;
     }
-}
-
-impl Drop for ManagedPlayResponseGuard {
-    fn drop(&mut self) {
-        if !self.ptr.is_null() {
-            unsafe { (self.free)(self.ptr) };
-            self.ptr = std::ptr::null_mut();
-        }
-    }
+    acacia_script_cs::ffi::world_ptr::cross_world(world, || {
+        // SAFETY: `ptr` is the response the matching play-enter call returned,
+        // and it is released exactly once here.
+        unsafe { free(ptr) }
+    });
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

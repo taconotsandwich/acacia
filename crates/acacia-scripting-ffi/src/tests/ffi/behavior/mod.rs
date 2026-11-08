@@ -4,7 +4,7 @@ use acacia_behavior::{
 };
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     CallbackMask, FfiBehaviorState, FfiBehaviorYield, FfiEntity, GCHandle, ManagedScriptEntry,
     ManagedScriptStore, ScriptSlot, ScriptTypeId, StatusCode,
@@ -128,128 +128,129 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
     let mut world = World::new();
     let (entity, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
 
-    let world_context = enter_world_ptr(&mut world as *mut World).expect("bind behavior world");
-    let handle = create_condition_behavior(ffi_entity, script_type_id, attachment_identity);
+    enter_world(&mut world, |_| {
+        let handle = create_condition_behavior(ffi_entity, script_type_id, attachment_identity);
 
-    let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
-    assert_eq!(
-        acacia_behavior_tick(
-            ffi_entity,
-            script_type_id.0,
-            attachment_identity,
-            handle,
-            0.0,
-            Some(&mut yielded),
-        ),
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let yielded = unsafe { yielded.assume_init() };
-    assert_eq!(yielded.kind, 0);
-    assert_eq!(yielded.leaf_index, 0);
-    assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
-
-    let mut completed = MaybeUninit::<FfiBehaviorYield>::uninit();
-    assert_eq!(
-        acacia_behavior_resume_condition(
-            ffi_entity,
-            script_type_id.0,
-            attachment_identity,
-            handle,
-            1,
-            Some(&mut completed),
-        ),
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let completed = unsafe { completed.assume_init() };
-    assert_eq!(completed.kind, 3);
-    assert_eq!(completed.status, LayerStatus::Success as u8);
-
-    let mut state = MaybeUninit::<FfiBehaviorState>::uninit();
-    assert_eq!(
-        acacia_behavior_get_state(
-            ffi_entity,
-            script_type_id.0,
-            attachment_identity,
-            handle,
-            Some(&mut state),
-        ),
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let state = unsafe { state.assume_init() };
-    assert_eq!(state.graph_revision, 1);
-    assert_eq!(state.status, LayerStatus::Success as u8);
-
-    let mut snapshot_len = MaybeUninit::uninit();
-    assert_eq!(
-        acacia_behavior_snapshot_len(
-            ffi_entity,
-            script_type_id.0,
-            attachment_identity,
-            handle,
-            Some(&mut snapshot_len),
-        ),
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let snapshot_len = unsafe { snapshot_len.assume_init() };
-    let mut snapshot = vec![0; snapshot_len as usize];
-    let mut written = MaybeUninit::uninit();
-    assert_eq!(
-        // SAFETY: `snapshot` is writable for `snapshot_len` bytes.
-        unsafe {
-            acacia_behavior_snapshot_copy(
+        let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
+        assert_eq!(
+            acacia_behavior_tick(
                 ffi_entity,
                 script_type_id.0,
                 attachment_identity,
                 handle,
-                snapshot.as_mut_ptr(),
-                snapshot_len,
-                Some(&mut written),
-            )
-        },
-        StatusCode::Ok
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let written = unsafe { written.assume_init() };
-    assert_eq!(written, snapshot_len);
-    assert_eq!(&snapshot[..4], b"ACBS");
-    let mut written = MaybeUninit::uninit();
-    assert_eq!(
-        // SAFETY: a zero length never touches the buffer.
-        unsafe {
-            acacia_behavior_snapshot_copy(
+                0.0,
+                Some(&mut yielded),
+            ),
+            StatusCode::Ok
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let yielded = unsafe { yielded.assume_init() };
+        assert_eq!(yielded.kind, 0);
+        assert_eq!(yielded.leaf_index, 0);
+        assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
+
+        let mut completed = MaybeUninit::<FfiBehaviorYield>::uninit();
+        assert_eq!(
+            acacia_behavior_resume_condition(
                 ffi_entity,
                 script_type_id.0,
                 attachment_identity,
                 handle,
-                std::ptr::null_mut(),
-                0,
-                Some(&mut written),
-            )
-        },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(peek_last_error(), "behavior snapshot buffer is too small");
+                1,
+                Some(&mut completed),
+            ),
+            StatusCode::Ok
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let completed = unsafe { completed.assume_init() };
+        assert_eq!(completed.kind, 3);
+        assert_eq!(completed.status, LayerStatus::Success as u8);
 
-    assert_eq!(
-        acacia_behavior_destroy(ffi_entity, script_type_id.0, attachment_identity, handle),
-        StatusCode::Ok
-    );
-    let mut stale_state = MaybeUninit::<FfiBehaviorState>::uninit();
-    assert_eq!(
-        acacia_behavior_get_state(
-            ffi_entity,
-            script_type_id.0,
-            attachment_identity,
-            handle,
-            Some(&mut stale_state),
-        ),
-        StatusCode::InvalidHandle
-    );
-    drop(world_context);
+        let mut state = MaybeUninit::<FfiBehaviorState>::uninit();
+        assert_eq!(
+            acacia_behavior_get_state(
+                ffi_entity,
+                script_type_id.0,
+                attachment_identity,
+                handle,
+                Some(&mut state),
+            ),
+            StatusCode::Ok
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let state = unsafe { state.assume_init() };
+        assert_eq!(state.graph_revision, 1);
+        assert_eq!(state.status, LayerStatus::Success as u8);
+
+        let mut snapshot_len = MaybeUninit::uninit();
+        assert_eq!(
+            acacia_behavior_snapshot_len(
+                ffi_entity,
+                script_type_id.0,
+                attachment_identity,
+                handle,
+                Some(&mut snapshot_len),
+            ),
+            StatusCode::Ok
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let snapshot_len = unsafe { snapshot_len.assume_init() };
+        let mut snapshot = vec![0; snapshot_len as usize];
+        let mut written = MaybeUninit::uninit();
+        assert_eq!(
+            // SAFETY: `snapshot` is writable for `snapshot_len` bytes.
+            unsafe {
+                acacia_behavior_snapshot_copy(
+                    ffi_entity,
+                    script_type_id.0,
+                    attachment_identity,
+                    handle,
+                    snapshot.as_mut_ptr(),
+                    snapshot_len,
+                    Some(&mut written),
+                )
+            },
+            StatusCode::Ok
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let written = unsafe { written.assume_init() };
+        assert_eq!(written, snapshot_len);
+        assert_eq!(&snapshot[..4], b"ACBS");
+        let mut written = MaybeUninit::uninit();
+        assert_eq!(
+            // SAFETY: a zero length never touches the buffer.
+            unsafe {
+                acacia_behavior_snapshot_copy(
+                    ffi_entity,
+                    script_type_id.0,
+                    attachment_identity,
+                    handle,
+                    std::ptr::null_mut(),
+                    0,
+                    Some(&mut written),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "behavior snapshot buffer is too small");
+
+        assert_eq!(
+            acacia_behavior_destroy(ffi_entity, script_type_id.0, attachment_identity, handle),
+            StatusCode::Ok
+        );
+        let mut stale_state = MaybeUninit::<FfiBehaviorState>::uninit();
+        assert_eq!(
+            acacia_behavior_get_state(
+                ffi_entity,
+                script_type_id.0,
+                attachment_identity,
+                handle,
+                Some(&mut stale_state),
+            ),
+            StatusCode::InvalidHandle
+        );
+    })
+    .expect("no world is bound");
     assert!(world.get_component::<BehaviorRuntimeSet>(entity).is_none());
 }
 
@@ -330,81 +331,83 @@ fn bad_buffers_name_the_argument() {
 fn null_empty_values_reach_the_vm_like_live_empty_values() {
     let mut world = World::new();
     let (_, entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let _world_context = enter_world_ptr(&mut world as *mut World).expect("bind behavior world");
-    let handle = create_condition_behavior(entity, script_type_id, attachment_identity);
-    let script_type_id = script_type_id.0;
-    let pointers = [std::ptr::null(), b"Root".as_ptr()];
+    enter_world(&mut world, |_| {
+        let handle = create_condition_behavior(entity, script_type_id, attachment_identity);
+        let script_type_id = script_type_id.0;
+        let pointers = [std::ptr::null(), b"Root".as_ptr()];
 
-    let Err(vm_error) = condition_vm().begin_force_state("", "") else {
-        panic!("the VM forces no state into an unnamed region");
-    };
-    let expected = (
-        StatusCode::InvalidArgument,
-        format!("behavior operation failed: {vm_error}"),
-    );
-    for region_ptr in pointers {
-        for state_ptr in pointers {
+        let Err(vm_error) = condition_vm().begin_force_state("", "") else {
+            panic!("the VM forces no state into an unnamed region");
+        };
+        let expected = (
+            StatusCode::InvalidArgument,
+            format!("behavior operation failed: {vm_error}"),
+        );
+        for region_ptr in pointers {
+            for state_ptr in pointers {
+                let mut yielded = MaybeUninit::uninit();
+                // SAFETY: both lengths are zero, so neither pointer is read.
+                let status = unsafe {
+                    acacia_behavior_force_state(
+                        entity,
+                        script_type_id,
+                        attachment_identity,
+                        handle,
+                        region_ptr,
+                        0,
+                        state_ptr,
+                        0,
+                        Some(&mut yielded),
+                    )
+                };
+                assert_eq!((status, peek_last_error()), expected);
+            }
+        }
+
+        let Err(graph_error) = BehaviorGraph::from_runtime_bytes(&[]) else {
+            panic!("the empty graph does not parse");
+        };
+        let expected = (
+            StatusCode::InvalidArgument,
+            format!("invalid behavior graph: {graph_error}"),
+        );
+        for graph_ptr in pointers {
             let mut yielded = MaybeUninit::uninit();
-            // SAFETY: both lengths are zero, so neither pointer is read.
+            // SAFETY: the length is zero, so `graph_ptr` is not read.
             let status = unsafe {
-                acacia_behavior_force_state(
+                acacia_behavior_swap(
                     entity,
                     script_type_id,
                     attachment_identity,
                     handle,
-                    region_ptr,
+                    graph_ptr,
                     0,
-                    state_ptr,
-                    0,
+                    1,
                     Some(&mut yielded),
                 )
             };
             assert_eq!((status, peek_last_error()), expected);
         }
-    }
 
-    let Err(graph_error) = BehaviorGraph::from_runtime_bytes(&[]) else {
-        panic!("the empty graph does not parse");
-    };
-    let expected = (
-        StatusCode::InvalidArgument,
-        format!("invalid behavior graph: {graph_error}"),
-    );
-    for graph_ptr in pointers {
-        let mut yielded = MaybeUninit::uninit();
-        // SAFETY: the length is zero, so `graph_ptr` is not read.
-        let status = unsafe {
-            acacia_behavior_swap(
+        let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
+        assert_eq!(
+            acacia_behavior_tick(
                 entity,
                 script_type_id,
                 attachment_identity,
                 handle,
-                graph_ptr,
-                0,
-                1,
+                0.0,
                 Some(&mut yielded),
-            )
-        };
-        assert_eq!((status, peek_last_error()), expected);
-    }
-
-    let mut yielded = MaybeUninit::<FfiBehaviorYield>::uninit();
-    assert_eq!(
-        acacia_behavior_tick(
-            entity,
-            script_type_id,
-            attachment_identity,
-            handle,
-            0.0,
-            Some(&mut yielded),
-        ),
-        StatusCode::Ok,
-        "the refused calls leave the VM idle"
-    );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let yielded = unsafe { yielded.assume_init() };
-    assert_eq!(yielded.kind, 0);
-    assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
+            ),
+            StatusCode::Ok,
+            "the refused calls leave the VM idle"
+        );
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let yielded = unsafe { yielded.assume_init() };
+        assert_eq!(yielded.kind, 0);
+        assert_eq!(yielded.leaf_kind, LeafKind::Condition as u8);
+    })
+    .expect("no world is bound");
 }
 
 /// Attaches a live script to a new entity of `world`, returning the entity,

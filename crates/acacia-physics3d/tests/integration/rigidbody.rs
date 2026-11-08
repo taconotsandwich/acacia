@@ -9,7 +9,7 @@ use acacia_physics3d::ffi::rigidbody::{
     acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
 };
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
     FfiBVec3, FfiBodyType3D, FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3, StatusCode,
 };

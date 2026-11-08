@@ -44,49 +44,44 @@ fn disable_self_detach_drains_one_destroy_and_rejects_duplicate_terminal_mutatio
     reset_lifecycle_counts();
     reset_terminal_reentry();
     let mut world = setup_world_with_lifecycle();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        register_type(TYPE_ID);
+        let entity = acacia_entity_create();
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        reset_lifecycle_counts();
+        reset_terminal_reentry();
+        DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));
+        DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_reenters_terminal_apis)));
 
-    register_type(TYPE_ID);
-    let entity = acacia_entity_create();
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    reset_lifecycle_counts();
-    reset_terminal_reentry();
-    DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));
-    DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_reenters_terminal_apis)));
+        let identity = scope.with_mut(|world| script_attachment_identity(world, entity, TYPE_ID));
+        assert_eq!(
+            acacia_script_set_enabled(entity, TYPE_ID, identity, FfiBool::FALSE),
+            StatusCode::Ok
+        );
 
-    assert_eq!(
-        acacia_script_set_enabled(
-            entity,
-            TYPE_ID,
-            script_attachment_identity(&world, entity, TYPE_ID),
-            FfiBool::FALSE,
-        ),
-        StatusCode::Ok
-    );
-
-    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
-    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
-    assert_eq!(
-        CALLBACK_ORDER.with(|order| order.borrow().clone()),
-        vec!["bind", "disable", "destroy"]
-    );
-    assert_eq!(
-        TERMINAL_REENTRY_STATUSES.with(|statuses| statuses.borrow().clone()),
-        vec![
-            StatusCode::Ok,
-            StatusCode::ScriptNotFound,
-            StatusCode::ScriptNotFound,
-            StatusCode::ScriptNotFound,
-            StatusCode::ScriptNotFound,
-        ]
-    );
-    assert!(world.is_alive(acacia_core::Entity::from(entity)));
-    assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
-
-    clear_world_ptr();
+        assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+        assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+        assert_eq!(
+            CALLBACK_ORDER.with(|order| order.borrow().clone()),
+            vec!["bind", "disable", "destroy"]
+        );
+        assert_eq!(
+            TERMINAL_REENTRY_STATUSES.with(|statuses| statuses.borrow().clone()),
+            vec![
+                StatusCode::Ok,
+                StatusCode::ScriptNotFound,
+                StatusCode::ScriptNotFound,
+                StatusCode::ScriptNotFound,
+                StatusCode::ScriptNotFound,
+            ]
+        );
+        scope.with_mut(|world| assert!(world.is_alive(acacia_core::Entity::from(entity))));
+        assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -94,33 +89,32 @@ fn detach_terminal_callbacks_reject_reentry_and_release_handle_once() {
     reset_lifecycle_counts();
     reset_terminal_reentry();
     let mut world = setup_world_with_lifecycle();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        register_type(TYPE_ID);
+        let entity = acacia_entity_create();
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+            StatusCode::Ok
+        );
+        reset_lifecycle_counts();
+        reset_terminal_reentry();
+        DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));
+        DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_reenters_terminal_apis)));
 
-    register_type(TYPE_ID);
-    let entity = acacia_entity_create();
-    assert_eq!(
-        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
-        StatusCode::Ok
-    );
-    reset_lifecycle_counts();
-    reset_terminal_reentry();
-    DISABLE_HOOK.with(|hook| hook.set(Some(mock_disable_reenters_terminal_apis)));
-    DESTROY_HOOK.with(|hook| hook.set(Some(mock_destroy_reenters_terminal_apis)));
+        assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
 
-    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
-
-    assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
-    assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
-    assert_eq!(
-        CALLBACK_ORDER.with(|order| order.borrow().clone()),
-        vec!["disable", "destroy"]
-    );
-    assert_eq!(
-        TERMINAL_REENTRY_STATUSES.with(|statuses| statuses.borrow().clone()),
-        vec![StatusCode::ScriptNotFound; 5]
-    );
-    assert!(world.is_alive(acacia_core::Entity::from(entity)));
-    assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
-
-    clear_world_ptr();
+        assert_eq!(DISABLE_COUNT.with(Cell::get), 1);
+        assert_eq!(DESTROY_COUNT.with(Cell::get), 1);
+        assert_eq!(
+            CALLBACK_ORDER.with(|order| order.borrow().clone()),
+            vec!["disable", "destroy"]
+        );
+        assert_eq!(
+            TERMINAL_REENTRY_STATUSES.with(|statuses| statuses.borrow().clone()),
+            vec![StatusCode::ScriptNotFound; 5]
+        );
+        scope.with_mut(|world| assert!(world.is_alive(acacia_core::Entity::from(entity))));
+        assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
+    })
+    .expect("no world is bound");
 }

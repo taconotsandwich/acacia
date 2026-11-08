@@ -17,10 +17,11 @@ fn device_platform_user_reads_the_provider_value_and_zero_for_none() {
                     .collect(),
             ),
         ));
-    set_world_ptr(&mut world);
-    assert_eq!(acacia_input_device_platform_user(10), 7);
-    assert_eq!(acacia_input_device_platform_user(11), 0);
-    assert_eq!(acacia_input_device_platform_user(99), 0);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_device_platform_user(10), 7);
+        assert_eq!(acacia_input_device_platform_user(11), 0);
+        assert_eq!(acacia_input_device_platform_user(99), 0);
+    })
+    .expect("no world is bound");
     assert_eq!(acacia_input_device_platform_user(10), 0);
 }

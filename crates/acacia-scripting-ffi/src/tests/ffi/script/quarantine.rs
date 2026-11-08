@@ -2,7 +2,7 @@ use super::support::*;
 
 /// Stage two script types against a field map that ships only the first, so the
 /// commit registers the shipped one and quarantines the other.
-fn commit_one_quarantined_script(world: &mut World, shipped: &str, quarantined: &str) {
+fn commit_one_quarantined_script(scope: &mut WorldScope, shipped: &str, quarantined: &str) {
     let shipped_entry = fixed_i32_field_map_entry(shipped, "Value");
     let quarantined_entry = fixed_i32_field_map_entry(quarantined, "Value");
 
@@ -29,7 +29,7 @@ fn commit_one_quarantined_script(world: &mut World, shipped: &str, quarantined: 
     );
     remove_field_map_pair(&path);
 
-    assert_eq!(world.resource::<ScriptQuarantine>().len(), 1);
+    scope.with_mut(|world| assert_eq!(world.resource::<ScriptQuarantine>().len(), 1));
 }
 
 fn read_name(index: i32, capacity: usize) -> (i32, Vec<u8>) {
@@ -42,69 +42,66 @@ fn read_name(index: i32, capacity: usize) -> (i32, Vec<u8>) {
 #[test]
 fn quarantine_inventory_reports_the_refused_script_name() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-    let quarantined = "Game.QuarantinedInventoryScript";
-    commit_one_quarantined_script(&mut world, "Game.ShippedInventoryScript", quarantined);
+    enter_world(&mut world, |scope| {
+        let quarantined = "Game.QuarantinedInventoryScript";
+        commit_one_quarantined_script(scope, "Game.ShippedInventoryScript", quarantined);
 
-    assert_eq!(acacia_script_quarantine_count(), 1);
-    let (written, buffer) = read_name(0, quarantined.len());
-    assert_eq!(written, quarantined.len() as i32);
-    assert_eq!(&buffer[..written as usize], quarantined.as_bytes());
-
-    clear_world_ptr();
+        assert_eq!(acacia_script_quarantine_count(), 1);
+        let (written, buffer) = read_name(0, quarantined.len());
+        assert_eq!(written, quarantined.len() as i32);
+        assert_eq!(&buffer[..written as usize], quarantined.as_bytes());
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn quarantine_name_probe_reports_the_required_length_without_writing() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-    let quarantined = "Game.QuarantinedProbeScript";
-    commit_one_quarantined_script(&mut world, "Game.ShippedProbeScript", quarantined);
+    enter_world(&mut world, |scope| {
+        let quarantined = "Game.QuarantinedProbeScript";
+        commit_one_quarantined_script(scope, "Game.ShippedProbeScript", quarantined);
 
-    let required = unsafe { acacia_script_quarantine_get_name(0, std::ptr::null_mut(), 0) };
-    assert_eq!(required, -(quarantined.len() as i32));
+        let required = unsafe { acacia_script_quarantine_get_name(0, std::ptr::null_mut(), 0) };
+        assert_eq!(required, -(quarantined.len() as i32));
 
-    let (truncated, buffer) = read_name(0, quarantined.len() - 1);
-    assert_eq!(truncated, -(quarantined.len() as i32));
-    assert!(
-        buffer.iter().all(|byte| *byte == 0),
-        "a too-small buffer must be left untouched"
-    );
-
-    clear_world_ptr();
+        let (truncated, buffer) = read_name(0, quarantined.len() - 1);
+        assert_eq!(truncated, -(quarantined.len() as i32));
+        assert!(
+            buffer.iter().all(|byte| *byte == 0),
+            "a too-small buffer must be left untouched"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn quarantine_name_index_past_the_inventory_reports_nothing() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-    commit_one_quarantined_script(
-        &mut world,
-        "Game.ShippedIndexScript",
-        "Game.QuarantinedIndexScript",
-    );
+    enter_world(&mut world, |scope| {
+        commit_one_quarantined_script(
+            scope,
+            "Game.ShippedIndexScript",
+            "Game.QuarantinedIndexScript",
+        );
 
-    assert_eq!(read_name(1, 64).0, 0);
-    assert_eq!(read_name(-1, 64).0, 0);
-
-    clear_world_ptr();
+        assert_eq!(read_name(1, 64).0, 0);
+        assert_eq!(read_name(-1, 64).0, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn a_world_without_a_quarantine_reports_an_empty_inventory() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_script_quarantine_count(), 0);
-    assert_eq!(read_name(0, 64).0, 0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_script_quarantine_count(), 0);
+        assert_eq!(read_name(0, 64).0, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn quarantine_inventory_reports_an_absent_world_distinctly_from_an_empty_one() {
-    clear_world_ptr();
-
     assert_eq!(acacia_script_quarantine_count(), -1);
     assert_eq!(read_name(0, 64).0, i32::MIN);
 }

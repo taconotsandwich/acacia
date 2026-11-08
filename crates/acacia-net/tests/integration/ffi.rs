@@ -31,7 +31,7 @@ use acacia_net::{
 use acacia_net::{QuicLocalDevelopmentIdentity, SessionRole, SessionState};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use serde::{Deserialize, Serialize};
 
 mod bridge;

@@ -6,7 +6,7 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_zone::ZoneProfile;
 use glam::Vec3;
 use std::mem::MaybeUninit;
@@ -80,168 +80,178 @@ fn with_profile(id: AssetId) -> FfiZone3D {
 #[test]
 fn a_zone_reads_its_authored_fields() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
 
-    assert_eq!(get(entity), Ok(defaults()));
+        assert_eq!(get(entity), Ok(defaults()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn authored_fields_written_through_the_boundary_reach_the_zone() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
-    let profile = AssetId::new();
-    let data = FfiZone3D {
-        profile: AssetRef::<ZoneProfile>::new(profile).to_bytes(),
-        box_size: Vec3::new(2.0, 3.0, 4.0),
-        sphere_radius: 5.0,
-        priority: -2,
-        blend_distance: 1.5,
-        weight: 0.25,
-        layers: 0b110,
-        shape: FfiZoneShape3D::SPHERE,
-    };
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        let profile = AssetId::new();
+        let data = FfiZone3D {
+            profile: AssetRef::<ZoneProfile>::new(profile).to_bytes(),
+            box_size: Vec3::new(2.0, 3.0, 4.0),
+            sphere_radius: 5.0,
+            priority: -2,
+            blend_distance: 1.5,
+            weight: 0.25,
+            layers: 0b110,
+            shape: FfiZoneShape3D::SPHERE,
+        };
 
-    assert_eq!(set(entity, data), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(data));
-    read_world(|world| {
-        let zone = world.get_component::<Zone3D>(Entity::from(entity)).unwrap();
-        assert_eq!(zone.shape, ZoneShape3D::Sphere);
-        assert_eq!(zone.box_size, Vec3::new(2.0, 3.0, 4.0));
-        assert_eq!(zone.sphere_radius, 5.0);
-        assert_eq!(zone.priority, -2);
-        assert_eq!(zone.blend_distance, 1.5);
-        assert_eq!(zone.weight, 0.25);
-        assert_eq!(zone.layers, 0b110);
-        assert_eq!(zone.profile.id(), profile);
+        assert_eq!(set(entity, data), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(data));
+        read_world(|world| {
+            let zone = world.get_component::<Zone3D>(Entity::from(entity)).unwrap();
+            assert_eq!(zone.shape, ZoneShape3D::Sphere);
+            assert_eq!(zone.box_size, Vec3::new(2.0, 3.0, 4.0));
+            assert_eq!(zone.sphere_radius, 5.0);
+            assert_eq!(zone.priority, -2);
+            assert_eq!(zone.blend_distance, 1.5);
+            assert_eq!(zone.weight, 0.25);
+            assert_eq!(zone.layers, 0b110);
+            assert_eq!(zone.profile.id(), profile);
+        })
+        .unwrap();
+
+        let data = FfiZone3D {
+            shape: FfiZoneShape3D::BOX,
+            ..data
+        };
+        assert_eq!(set(entity, data), StatusCode::Ok);
+        assert_eq!(get(entity), Ok(data));
     })
-    .unwrap();
-
-    let data = FfiZone3D {
-        shape: FfiZoneShape3D::BOX,
-        ..data
-    };
-    assert_eq!(set(entity, data), StatusCode::Ok);
-    assert_eq!(get(entity), Ok(data));
+    .expect("no world is bound");
 }
 
 #[test]
 fn invalid_fields_are_refused_and_leave_the_zone_unchanged() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
-    let valid = defaults();
-    let cases: [(FfiZone3D, &str); 10] = [
-        (
-            FfiZone3D {
-                shape: FfiZoneShape3D(3),
-                ..valid
-            },
-            "shape must be 0 (Global), 1 (Box) or 2 (Sphere)",
-        ),
-        (
-            FfiZone3D {
-                box_size: Vec3::new(1.0, -1.0, 1.0),
-                ..valid
-            },
-            "box_size must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                box_size: Vec3::new(1.0, 1.0, f32::NAN),
-                ..valid
-            },
-            "box_size must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                sphere_radius: -0.5,
-                ..valid
-            },
-            "sphere_radius must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                sphere_radius: f32::INFINITY,
-                ..valid
-            },
-            "sphere_radius must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                blend_distance: -1.0,
-                ..valid
-            },
-            "blend_distance must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                blend_distance: f32::NAN,
-                ..valid
-            },
-            "blend_distance must be finite and not negative",
-        ),
-        (
-            FfiZone3D {
-                weight: 1.5,
-                ..valid
-            },
-            "weight must be in [0, 1]",
-        ),
-        (
-            FfiZone3D {
-                weight: -0.1,
-                ..valid
-            },
-            "weight must be in [0, 1]",
-        ),
-        (
-            FfiZone3D {
-                weight: f32::NAN,
-                ..valid
-            },
-            "weight must be in [0, 1]",
-        ),
-    ];
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        let valid = defaults();
+        let cases: [(FfiZone3D, &str); 10] = [
+            (
+                FfiZone3D {
+                    shape: FfiZoneShape3D(3),
+                    ..valid
+                },
+                "shape must be 0 (Global), 1 (Box) or 2 (Sphere)",
+            ),
+            (
+                FfiZone3D {
+                    box_size: Vec3::new(1.0, -1.0, 1.0),
+                    ..valid
+                },
+                "box_size must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    box_size: Vec3::new(1.0, 1.0, f32::NAN),
+                    ..valid
+                },
+                "box_size must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    sphere_radius: -0.5,
+                    ..valid
+                },
+                "sphere_radius must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    sphere_radius: f32::INFINITY,
+                    ..valid
+                },
+                "sphere_radius must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    blend_distance: -1.0,
+                    ..valid
+                },
+                "blend_distance must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    blend_distance: f32::NAN,
+                    ..valid
+                },
+                "blend_distance must be finite and not negative",
+            ),
+            (
+                FfiZone3D {
+                    weight: 1.5,
+                    ..valid
+                },
+                "weight must be in [0, 1]",
+            ),
+            (
+                FfiZone3D {
+                    weight: -0.1,
+                    ..valid
+                },
+                "weight must be in [0, 1]",
+            ),
+            (
+                FfiZone3D {
+                    weight: f32::NAN,
+                    ..valid
+                },
+                "weight must be in [0, 1]",
+            ),
+        ];
 
-    for (data, message) in cases {
-        assert_eq!(set(entity, data), StatusCode::InvalidArgument, "{message}");
-        assert_eq!(peek_last_error(), message);
-        assert_eq!(get(entity), Ok(valid), "a refused write changed the zone");
-    }
+        for (data, message) in cases {
+            assert_eq!(set(entity, data), StatusCode::InvalidArgument, "{message}");
+            assert_eq!(peek_last_error(), message);
+            assert_eq!(get(entity), Ok(valid), "a refused write changed the zone");
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn an_entity_without_a_zone_is_reported() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = acacia_entity_create();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
 
-    assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
-    assert_eq!(peek_last_error(), "entity has no Zone3D");
-    assert_eq!(set(entity, defaults()), StatusCode::ComponentNotFound);
-    assert_eq!(peek_last_error(), "entity has no Zone3D");
-    assert!(
-        read_world(|world| world
-            .get_component::<Zone3D>(Entity::from(entity))
-            .is_none())
-        .unwrap()
-    );
+        assert_eq!(get(entity), Err(StatusCode::ComponentNotFound));
+        assert_eq!(peek_last_error(), "entity has no Zone3D");
+        assert_eq!(set(entity, defaults()), StatusCode::ComponentNotFound);
+        assert_eq!(peek_last_error(), "entity has no Zone3D");
+        assert!(
+            read_world(|world| world
+                .get_component::<Zone3D>(Entity::from(entity))
+                .is_none())
+            .unwrap()
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn null_pointers_are_refused() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
 
-    let status = acacia_zone3d_get(entity, None);
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "out: null pointer");
-    let status = acacia_zone3d_set(entity, None);
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(peek_last_error(), "data: null pointer");
+        let status = acacia_zone3d_get(entity, None);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out: null pointer");
+        let status = acacia_zone3d_set(entity, None);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "data: null pointer");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -253,24 +263,28 @@ fn a_new_profile_starts_loading_through_the_asset_server() {
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &empty);
     assert_eq!(loaded.state(), HandleState::Loaded);
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
 
-    assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
-    assert_eq!(profile_of(entity), (id, HandleState::Loaded));
+        assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
+        assert_eq!(profile_of(entity), (id, HandleState::Loaded));
 
-    // Clearing the profile leaves the zone without one.
-    assert_eq!(set(entity, with_profile(AssetId::NIL)), StatusCode::Ok);
-    assert_eq!(profile_of(entity), (AssetId::NIL, HandleState::NotLoaded));
+        // Clearing the profile leaves the zone without one.
+        assert_eq!(set(entity, with_profile(AssetId::NIL)), StatusCode::Ok);
+        assert_eq!(profile_of(entity), (AssetId::NIL, HandleState::NotLoaded));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn without_an_asset_server_the_zone_keeps_the_profile_id() {
     let mut world = zone_world();
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let entity = create_zone();
-    let id = AssetId::new();
+    enter_world(&mut world, |_| {
+        let entity = create_zone();
+        let id = AssetId::new();
 
-    assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
-    assert_eq!(profile_of(entity), (id, HandleState::NotLoaded));
+        assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
+        assert_eq!(profile_of(entity), (id, HandleState::NotLoaded));
+    })
+    .expect("no world is bound");
 }

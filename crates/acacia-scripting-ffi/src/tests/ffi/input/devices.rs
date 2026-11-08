@@ -8,7 +8,6 @@ fn keyboard_is_down_null_returns_false() {
 
 #[test]
 fn keyboard_is_down_no_world_returns_false() {
-    clear_world_ptr();
     let key = b"Space";
     let result = unsafe { acacia_input_keyboard_is_down(key.as_ptr(), key.len() as i32) };
     assert_eq!(result, FfiBool::FALSE);
@@ -42,7 +41,6 @@ fn mouse_position_null_returns_invalid_argument() {
 
 #[test]
 fn mouse_position_no_world_writes_zero() {
-    clear_world_ptr();
     let mut v = MaybeUninit::new(FfiVec2 { x: 99.0, y: 99.0 });
     let status = acacia_input_mouse_position(Some(&mut v));
     assert_eq!(status, StatusCode::Ok);
@@ -75,13 +73,11 @@ fn get_touch_null_out_returns_zero_and_names_the_argument() {
 
 #[test]
 fn mouse_locked_no_world_returns_false() {
-    clear_world_ptr();
     assert_eq!(acacia_input_mouse_locked(), FfiBool::FALSE);
 }
 
 #[test]
 fn mouse_visible_no_world_returns_true() {
-    clear_world_ptr();
     assert_eq!(acacia_input_mouse_visible(), FfiBool::TRUE);
 }
 
@@ -89,7 +85,6 @@ fn mouse_visible_no_world_returns_true() {
 
 #[test]
 fn active_scheme_no_world_returns_zero() {
-    clear_world_ptr();
     let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
     assert_eq!(len, 0);
 }
@@ -97,10 +92,11 @@ fn active_scheme_no_world_returns_zero() {
 #[test]
 fn active_scheme_with_world_no_scheme_returns_zero() {
     let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-    let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
-    assert_eq!(len, 0);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let len = unsafe { acacia_input_active_scheme(0, std::ptr::null_mut(), 0) };
+        assert_eq!(len, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -109,9 +105,10 @@ fn has_keyboard_returns_true() {
     world.resource_mut::<InputResource>().add_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
-    set_world_ptr(&mut world);
-    assert_eq!(acacia_input_has_keyboard(), FfiBool::TRUE);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_has_keyboard(), FfiBool::TRUE);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -120,9 +117,10 @@ fn has_mouse_returns_true() {
     world.resource_mut::<InputResource>().add_provider(Box::new(
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
-    set_world_ptr(&mut world);
-    assert_eq!(acacia_input_has_mouse(), FfiBool::TRUE);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_has_mouse(), FfiBool::TRUE);
+    })
+    .expect("no world is bound");
 }
 
 // --- provider device descriptors ---
@@ -135,29 +133,30 @@ fn device_descriptors_read_provider_devices_and_controls() {
         acacia_input::provider::MockProvider::with_keyboard_and_mouse(),
     ));
     world.insert_resource(input);
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_device_count(), 2);
+        let keyboard_id = acacia_input_device_id(0);
+        assert_ne!(keyboard_id, u32::MAX);
 
-    assert_eq!(acacia_input_device_count(), 2);
-    let keyboard_id = acacia_input_device_id(0);
-    assert_ne!(keyboard_id, u32::MAX);
+        let mut device_type = [0u8; 32];
+        let type_len =
+            unsafe { acacia_input_device_type(keyboard_id, device_type.as_mut_ptr(), 32) };
+        assert_eq!(&device_type[..type_len as usize], b"Keyboard");
 
-    let mut device_type = [0u8; 32];
-    let type_len = unsafe { acacia_input_device_type(keyboard_id, device_type.as_mut_ptr(), 32) };
-    assert_eq!(&device_type[..type_len as usize], b"Keyboard");
-
-    let control_count = acacia_input_device_control_count(keyboard_id);
-    assert!(control_count > 0);
-    let mut control_name = [0u8; 32];
-    let control_len =
-        unsafe { acacia_input_device_control_name(keyboard_id, 0, control_name.as_mut_ptr(), 32) };
-    assert_eq!(&control_name[..control_len as usize], b"Space");
-    assert_eq!(acacia_input_device_control_value_kind(keyboard_id, 0), 1);
-    assert_eq!(
-        acacia_input_device_control_binding_kind(keyboard_id, 0),
-        acacia_input::ControlBindingKind::Button.ffi_kind()
-    );
-
-    clear_world_ptr();
+        let control_count = acacia_input_device_control_count(keyboard_id);
+        assert!(control_count > 0);
+        let mut control_name = [0u8; 32];
+        let control_len = unsafe {
+            acacia_input_device_control_name(keyboard_id, 0, control_name.as_mut_ptr(), 32)
+        };
+        assert_eq!(&control_name[..control_len as usize], b"Space");
+        assert_eq!(acacia_input_device_control_value_kind(keyboard_id, 0), 1);
+        assert_eq!(
+            acacia_input_device_control_binding_kind(keyboard_id, 0),
+            acacia_input::ControlBindingKind::Button.ffi_kind()
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -179,28 +178,26 @@ fn device_descriptors_report_custom_value_type_id() {
         }],
     }));
     world.insert_resource(input);
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_input_device_count(), 1);
-    assert_eq!(acacia_input_device_control_value_kind(7, 0), 255);
-    assert_eq!(acacia_input_device_control_value_type_id(7, 0), type_id);
-    assert_eq!(acacia_input_device_control_binding_kind(7, 0), 0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_device_count(), 1);
+        assert_eq!(acacia_input_device_control_value_kind(7, 0), 255);
+        assert_eq!(acacia_input_device_control_value_type_id(7, 0), type_id);
+        assert_eq!(acacia_input_device_control_binding_kind(7, 0), 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn device_descriptor_invalid_indices_return_empty_values() {
     let mut world = setup_world_with_input();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_input_device_id(-1), u32::MAX);
-    assert_eq!(acacia_input_device_control_count(999), 0);
-    assert_eq!(acacia_input_device_control_value_kind(999, 0), 0);
-    assert_eq!(acacia_input_device_control_binding_kind(999, 0), 0);
-    assert_eq!(acacia_input_device_control_value_type_id(999, 0), 0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_input_device_id(-1), u32::MAX);
+        assert_eq!(acacia_input_device_control_count(999), 0);
+        assert_eq!(acacia_input_device_control_value_kind(999, 0), 0);
+        assert_eq!(acacia_input_device_control_binding_kind(999, 0), 0);
+        assert_eq!(acacia_input_device_control_value_type_id(999, 0), 0);
+    })
+    .expect("no world is bound");
 }
 
 // --- raw control read ---
@@ -208,9 +205,7 @@ fn device_descriptor_invalid_indices_return_empty_values() {
 #[test]
 fn read_control_null_out_returns_invalid_argument() {
     let path = b"Keyboard/Space";
-    let status = unsafe {
-        acacia_input_read_control(path.as_ptr(), path.len() as i32, None)
-    };
+    let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, None) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -227,20 +222,20 @@ fn read_control_custom_provider_path_returns_tagged_value() {
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
-    set_world_ptr(&mut world as *mut World);
-
-    let path = b"VRController/Left/Trigger";
-    let mut value = MaybeUninit::uninit();
-    let status =
-        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let value: FfiControlValue = unsafe { value.assume_init() };
-    assert_eq!(value.value_type, 2);
-    assert!((value.value_f0 - 0.75).abs() < 1e-6);
-    assert_eq!(value.value_f1, 0.0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let path = b"VRController/Left/Trigger";
+        let mut value = MaybeUninit::uninit();
+        let status = unsafe {
+            acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let value: FfiControlValue = unsafe { value.assume_init() };
+        assert_eq!(value.value_type, 2);
+        assert!((value.value_f0 - 0.75).abs() < 1e-6);
+        assert_eq!(value.value_f1, 0.0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -260,40 +255,40 @@ fn read_control_custom_provider_path_returns_payload() {
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        let path = b"XRController/Left/Joint";
+        let mut value = MaybeUninit::uninit();
+        let status = unsafe {
+            acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let value: FfiControlValue = unsafe { value.assume_init() };
+        assert_eq!(value.value_type, 255);
+        assert_eq!(value.custom_type_id, type_id);
+        assert_eq!(value.custom_schema_hash, schema_hash);
+        assert_eq!(value.custom_actuated, 1);
+        assert_eq!(value.payload_len, 4);
 
-    let path = b"XRController/Left/Joint";
-    let mut value = MaybeUninit::uninit();
-    let status =
-        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let value: FfiControlValue = unsafe { value.assume_init() };
-    assert_eq!(value.value_type, 255);
-    assert_eq!(value.custom_type_id, type_id);
-    assert_eq!(value.custom_schema_hash, schema_hash);
-    assert_eq!(value.custom_actuated, 1);
-    assert_eq!(value.payload_len, 4);
-
-    let mut payload = [0u8; 4];
-    let mut required = MaybeUninit::new(-1);
-    let status = unsafe {
-        acacia_input_read_control_custom(
-            path.as_ptr(),
-            path.len() as i32,
-            type_id,
-            schema_hash,
-            payload.as_mut_ptr(),
-            payload.len() as i32,
-            Some(&mut required),
-        )
-    };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { required.assume_init() }, 4);
-    assert_eq!(payload, [5, 6, 7, 8]);
-
-    clear_world_ptr();
+        let mut payload = [0u8; 4];
+        let mut required = MaybeUninit::new(-1);
+        let status = unsafe {
+            acacia_input_read_control_custom(
+                path.as_ptr(),
+                path.len() as i32,
+                type_id,
+                schema_hash,
+                payload.as_mut_ptr(),
+                payload.len() as i32,
+                Some(&mut required),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the slot starts initialized and the export only stores whole values.
+        assert_eq!(unsafe { required.assume_init() }, 4);
+        assert_eq!(payload, [5, 6, 7, 8]);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -306,26 +301,25 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
         register_zero_byte_custom_schema(input, "Marker");
         schema_hash = input.action_maps.custom_value_schema_hash(type_id);
     }
-    set_world_ptr(&mut world as *mut World);
-
     let path = b"XRController/Left/Marker";
-    let mut required = MaybeUninit::new(-1);
-    let status = unsafe {
-        acacia_input_read_control_custom(
-            path.as_ptr(),
-            path.len() as i32,
-            type_id,
-            schema_hash,
-            std::ptr::null_mut(),
-            0,
-            Some(&mut required),
-        )
-    };
-    assert_eq!(status, StatusCode::ComponentNotFound);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { required.assume_init() }, 0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut required = MaybeUninit::new(-1);
+        let status = unsafe {
+            acacia_input_read_control_custom(
+                path.as_ptr(),
+                path.len() as i32,
+                type_id,
+                schema_hash,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut required),
+            )
+        };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        // SAFETY: the slot starts initialized and the export only stores whole values.
+        assert_eq!(unsafe { required.assume_init() }, 0);
+    })
+    .expect("no world is bound");
     {
         let input = world.resource_mut::<InputResource>();
         let event = QueuedInputEvent {
@@ -336,25 +330,24 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
-    set_world_ptr(&mut world as *mut World);
-
-    required = MaybeUninit::new(-1);
-    let status = unsafe {
-        acacia_input_read_control_custom(
-            path.as_ptr(),
-            path.len() as i32,
-            type_id,
-            schema_hash,
-            std::ptr::null_mut(),
-            0,
-            Some(&mut required),
-        )
-    };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { required.assume_init() }, 0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut required = MaybeUninit::new(-1);
+        let status = unsafe {
+            acacia_input_read_control_custom(
+                path.as_ptr(),
+                path.len() as i32,
+                type_id,
+                schema_hash,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut required),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the slot starts initialized and the export only stores whole values.
+        assert_eq!(unsafe { required.assume_init() }, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -370,21 +363,21 @@ fn read_control_custom_provider_path_returns_vector3() {
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
-    set_world_ptr(&mut world as *mut World);
-
-    let path = b"XRController/Left/Velocity";
-    let mut value = MaybeUninit::uninit();
-    let status =
-        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let value: FfiControlValue = unsafe { value.assume_init() };
-    assert_eq!(value.value_type, 4);
-    assert_eq!(value.value_f0, 1.0);
-    assert_eq!(value.value_f1, 2.0);
-    assert_eq!(value.value_f2, 3.0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let path = b"XRController/Left/Velocity";
+        let mut value = MaybeUninit::uninit();
+        let status = unsafe {
+            acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let value: FfiControlValue = unsafe { value.assume_init() };
+        assert_eq!(value.value_type, 4);
+        assert_eq!(value.value_f0, 1.0);
+        assert_eq!(value.value_f1, 2.0);
+        assert_eq!(value.value_f2, 3.0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -400,20 +393,20 @@ fn read_control_mouse_scroll_delta_uses_public_control_name() {
         .intern(&mut input.interner);
         acacia_input::plugin::process_raw_event(&event, &mut input.raw_state, &input.interner);
     }
-    set_world_ptr(&mut world as *mut World);
-
-    let path = b"Mouse/ScrollDelta";
-    let mut value = MaybeUninit::uninit();
-    let status =
-        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
-    assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let value: FfiControlValue = unsafe { value.assume_init() };
-    assert_eq!(value.value_type, 3);
-    assert_eq!(value.value_f0, 0.0);
-    assert_eq!(value.value_f1, 2.0);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let path = b"Mouse/ScrollDelta";
+        let mut value = MaybeUninit::uninit();
+        let status = unsafe {
+            acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value))
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let value: FfiControlValue = unsafe { value.assume_init() };
+        assert_eq!(value.value_type, 3);
+        assert_eq!(value.value_f0, 0.0);
+        assert_eq!(value.value_f1, 2.0);
+    })
+    .expect("no world is bound");
 }
 
 // --- push/pop context ---

@@ -2,6 +2,7 @@ use acacia_ecs::World;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use crate::dispatch::ScriptDispatcher;
+use crate::ffi::world_ptr::cross_world;
 use crate::script_packet::{
     DispatchPhaseEntry, DispatchPhaseRecord, MAX_PHASE_ENTRIES, Opcode, PACKET_HEADER_BYTES,
     PacketBuilder, PacketView, ScriptDispatchPhase, WireRange, WireRecord,
@@ -111,9 +112,11 @@ pub fn dispatch_phase_unflushed(
     };
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        invoke(callback, &mut state, request_header, storage_epoch)
+        cross_world(world, || {
+            invoke(callback, &mut state, request_header, storage_epoch)
+        })
     }));
-    drop(active_dispatch);
+    active_dispatch.exit(world);
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {

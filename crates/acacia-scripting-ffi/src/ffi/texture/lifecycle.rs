@@ -56,6 +56,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let destroyed = {
             let reg = world.resource_mut::<Tex2DRegistry>();
             if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
@@ -85,6 +86,7 @@ pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> St
     match with_world_mut(|world| {
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         {
             let reg = world.resource_mut::<Tex2DRegistry>();
             if let (Some(gpu), Some(texture_store)) = (

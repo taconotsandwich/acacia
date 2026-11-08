@@ -23,6 +23,8 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 use super::*;
 use crate::systems::index::{ScriptDispatchIndex, ensure_dispatch_index};
 
+mod reentry;
+
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x98ef_6c84_043d_8621;
 const ROOT_FATAL_MESSAGE: &str = "despawn teardown root fatal";
 
@@ -309,7 +311,6 @@ fn reset_test_state(behavior: Behavior) {
     let _ = script_commands::take_commands();
     let _ = crate::domain_commands::take_domain_commands();
     script_fatal::clear();
-    world_ptr::clear_world_ptr();
 }
 
 fn destroy_releases() -> u32 {

@@ -51,7 +51,6 @@ fn hook_update_toggles_script(_gc: u64, _entity: u64, _dt: f32) {
 
 #[test]
 fn update_node_destroy_flushes_after_reverse_dispatch_and_then_fires_teardown() {
-    clear_world_ptr();
     reset_counts();
     UPDATE_DESTROY_TARGET.with(|value| value.set(None));
     UPDATE_DESTROY_STATUS.with(|value| value.set(None));
@@ -94,7 +93,6 @@ fn update_node_destroy_flushes_after_reverse_dispatch_and_then_fires_teardown() 
 
 #[test]
 fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
-    clear_world_ptr();
     reset_counts();
     UPDATE_TOGGLE_TARGET.with(|value| value.set(None));
     UPDATE_TOGGLE_STATUSES.with(|statuses| statuses.borrow_mut().clear());
@@ -170,8 +168,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     struct WorldCommandCount(u32);
     impl acacia_ecs::Resource for WorldCommandCount {}
 
-    clear_world_ptr();
-    discard_script_commands();
+    discard_script_commands(&mut World::new());
     let mut outer_world = World::new();
     let target = outer_world.spawn();
     outer_world.insert_resource(WorldCommandCount::default());
@@ -222,16 +219,14 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
         );
         assert!(crate::domain_commands::take_domain_commands().is_empty());
     }
-    discard_script_commands();
-    clear_world_ptr();
+    discard_script_commands(&mut outer_world);
 }
 
 #[test]
 fn nested_dispatch_effects_follow_the_outer_transaction() {
     use acacia_scripting_core::script_commands::DeferredWorldScope;
 
-    clear_world_ptr();
-    discard_script_commands();
+    discard_script_commands(&mut World::new());
     for commit in [false, true] {
         let mut world = World::new();
         let target = world.spawn();
@@ -273,7 +268,6 @@ fn nested_dispatch_effects_follow_the_outer_transaction() {
             }
         }
     }
-    clear_world_ptr();
 }
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -319,8 +313,7 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
-    clear_world_ptr();
-    discard_script_commands();
+    discard_script_commands(&mut World::new());
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     acacia_node::register_node_runtime_components(&mut world);
@@ -387,7 +380,41 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
             .get_resource::<acacia_render3d::CameraOverlayStack>()
             .is_none_or(|stack| stack.overlays(entity).is_empty())
     );
-    discard_script_commands();
-    clear_world_ptr();
+    discard_script_commands(&mut world);
     acacia_scripting_core::script_fatal::clear();
+}
+
+#[test]
+fn dispatch_window_panic_releases_a_pending_recursive_clone_root() {
+    use script_commands::{CoreCommand, push_command, take_leaked_reserved_roots};
+
+    discard_script_commands(&mut World::new());
+    let _ = take_leaked_reserved_roots();
+    let mut world = World::new();
+    let source = world.spawn();
+    let mut root = None;
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut window = crate::systems::guards::ScriptDispatchWindow::open(&mut world)
+            .expect("no script world is bound");
+        window.dispatch(|world| {
+            let reserved = world.reserve_entity();
+            root = Some(reserved);
+            push_command(CoreCommand::CloneRecursiveInto {
+                source,
+                root: reserved,
+            });
+        });
+        panic!("dispatch pass failed before its commit");
+    }));
+
+    assert_eq!(
+        failure.unwrap_err().downcast_ref::<&str>(),
+        Some(&"dispatch pass failed before its commit")
+    );
+    let root = root.expect("the dispatch ran");
+    assert!(!world.is_reserved_entity(root));
+    assert_eq!(world.alive_count(), 1);
+    assert!(script_commands::take_commands().is_empty());
+    assert!(take_leaked_reserved_roots().is_empty());
+    assert!(!script_commands::is_deferred());
 }
