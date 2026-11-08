@@ -26,10 +26,9 @@ pub static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// The directory the CoreCLR producer loads the managed editor from.
 ///
 /// A test is self-sufficient: when the workspace has no managed editor the
-/// host will accept, it builds one with the pinned SDK first. `resolve_dotnet_dir`
-/// looks under the current directory, which for a cargo test is the crate
-/// directory and never the workspace root, so the workspace's build is handed to
-/// the host through the environment variable that same function reads.
+/// host will accept, it builds one with the pinned SDK first. The workspace's
+/// editor build directory is one of the places `resolve_dotnet_dir` looks, so
+/// the host finds what this builds without being told.
 pub fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -39,12 +38,6 @@ pub fn managed_editor_dir() -> PathBuf {
 
         let workspace = workspace_root();
         let editor_dir = workspace.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0");
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("ACACIA_EDITOR_DOTNET_DIR", &editor_dir) };
-        if let Some(dir) = resolve_dotnet_dir() {
-            return dir;
-        }
-
         // Either nothing is built there yet or what is built is not an editor
         // build: `Acacia.Engine`'s editor-only surface exists only under
         // `AcaciaEditor`, and the host refuses a directory whose engine assembly
