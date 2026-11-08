@@ -285,12 +285,10 @@ fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) 
         ..Default::default()
     }
     .into();
-    let status = unsafe {
-        acacia_scripting_core::ffi::transform3d::acacia_entity_teleport_transform_3d(
-            entity.into(),
-            &destination,
-        )
-    };
+    let status = acacia_scripting_core::ffi::transform3d::acacia_entity_teleport_transform_3d(
+        entity.into(),
+        Some(&destination),
+    );
     SEALED_TELEPORT_STATUS.with(|value| value.set(Some(status)));
     assert_eq!(
         status,

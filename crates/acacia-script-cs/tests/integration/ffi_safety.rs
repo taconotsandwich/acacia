@@ -275,7 +275,7 @@ fn get_component_on_dead_entity_returns_entity_dead() {
                 z: 1.0,
             },
         };
-        unsafe { acacia_entity_set_transform_3d(entity, &transform as *const FfiTransform3D) };
+        acacia_entity_set_transform_3d(entity, Some(&transform));
 
         // Destroy the entity.
         let status = acacia_entity_destroy(entity);

@@ -68,8 +68,7 @@ fn has_component_true_after_adding() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        // SAFETY: the pointer is a live local value of the length passed with it.
-        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
+        acacia_entity_set_transform_3d(entity, Some(&t));
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
         assert_eq!(result, FfiBool::TRUE);
@@ -83,8 +82,7 @@ fn has_component_false_for_dead_entity() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        // SAFETY: the pointer is a live local value of the length passed with it.
-        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
+        acacia_entity_set_transform_3d(entity, Some(&t));
         crate::ffi::entity::acacia_entity_destroy(entity);
 
         let result = acacia_entity_has_component(entity, local_transform_type_id());
@@ -351,8 +349,7 @@ fn remove_component_success() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let t = identity_transform();
-        // SAFETY: the pointer is a live local value of the length passed with it.
-        unsafe { acacia_entity_set_transform_3d(entity, &t as *const FfiTransform3D) };
+        acacia_entity_set_transform_3d(entity, Some(&t));
         let status = acacia_entity_remove_component(entity, local_transform_type_id());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(

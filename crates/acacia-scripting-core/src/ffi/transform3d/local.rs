@@ -1,78 +1,57 @@
-/// Copy the entity's `LocalTransform3D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiTransform3D`. Must not be null.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_transform_3d(
-    entity: FfiEntity,
-    out: *mut FfiTransform3D,
-) -> StatusCode {
-    tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
+/// The entity's `LocalTransform3D`. During deferred dispatch this script's own
+/// pending writes are merged over the live component field-wise, so it
+/// observes its own writes.
+fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode> {
+    access::with_world_status(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+            return Err(StatusCode::EntityDead);
         }
-        match world.get_component::<LocalTransform3D>(e) {
-            Some(lt) => {
-                let mut lt = *lt;
-                // Read-through overlay: during deferred dispatch, return this
-                // script's own pending writes merged field-wise over the live
-                // component so it observes its own writes.
-                if crate::script_commands::is_deferred()
-                    && let Some(pending) = crate::script_commands::overlay_get(e)
-                {
-                    if let Some(p) = pending.position {
-                        lt.position = p;
-                    }
-                    if let Some(r) = pending.rotation {
-                        lt.rotation = r;
-                    }
-                    if let Some(s) = pending.scale {
-                        lt.scale = s;
-                    }
-                }
-                unsafe { *out = FfiTransform3D::from(lt) };
-                StatusCode::Ok
+        let Some(lt) = world.get_component::<LocalTransform3D>(e) else {
+            set_last_error("entity has no LocalTransform3D");
+            return Err(StatusCode::ComponentNotFound);
+        };
+        let mut lt = *lt;
+        if crate::script_commands::is_deferred()
+            && let Some(pending) = crate::script_commands::overlay_get(e)
+        {
+            if let Some(p) = pending.position {
+                lt.position = p;
             }
-            None => {
-                set_last_error("entity has no LocalTransform3D");
-                StatusCode::ComponentNotFound
+            if let Some(r) = pending.rotation {
+                lt.rotation = r;
+            }
+            if let Some(s) = pending.scale {
+                lt.scale = s;
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Ok(lt)
+    })
+}
+
+/// Copy the entity's `LocalTransform3D` into `out`.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_entity_get_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
+    tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
+    match required(out) {
+        Ok(out) => write_result(out, local_transform_3d(entity).map(FfiTransform3D::from)),
+        Err(err) => report("out", err),
     }
 }
 
 /// Overwrite the entity's `LocalTransform3D` with the value at `transform`.
 /// If the entity does not have a `LocalTransform3D`, one is added.
-///
-/// # Safety
-///
-/// `transform` must point to a valid, readable `FfiTransform3D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_transform_3d(
-    entity: FfiEntity,
-    transform: *const FfiTransform3D,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_set_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
     tracing::trace!("acacia_entity_set_transform_3d called entity={:?}", entity);
-    if transform.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
+    match required(transform) {
+        Ok(&transform) => set_transform_3d(entity, transform),
+        Err(err) => report("transform", err),
     }
+}
 
+fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
     let e = acacia_core::Entity::from(entity);
 
     // The dimension marker is authoritative: refuse to insert a 3D transform
@@ -83,7 +62,6 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
     }
 
     if crate::script_commands::is_deferred() {
-        let ffi_t = unsafe { *transform };
         crate::script_commands::overlay_record_transform(e, ffi_t);
         access::enqueue(crate::script_commands::CoreCommand::SetTransform {
             entity: e,
@@ -92,7 +70,6 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
         return StatusCode::Ok;
     }
 
-    let ffi_t = unsafe { *transform };
     match access::insert_component(e, LocalTransform3D::from(ffi_t)) {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
@@ -108,19 +85,15 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
 }
 
 /// Set the entity's local pose without its jump contributing object motion.
-///
-/// # Safety
-///
-/// `transform` must point to a valid, readable `FfiTransform3D`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_teleport_transform_3d(
-    entity: FfiEntity,
-    transform: *const FfiTransform3D,
-) -> StatusCode {
-    if transform.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
+pub extern "C" fn acacia_entity_teleport_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
+    match required(transform) {
+        Ok(&transform) => teleport_transform_3d(entity, transform),
+        Err(err) => report("transform", err),
     }
+}
+
+fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> StatusCode {
     let entity = acacia_core::Entity::from(entity);
     // Refusal must precede overlay/enqueue, not merely the eventual flush.
     match with_world(|world| world.validate_transform_motion_write(entity)) {
@@ -134,7 +107,6 @@ pub unsafe extern "C" fn acacia_entity_teleport_transform_3d(
     if let Some(status) = access::guard_transform_insert(entity, crate::node_guard::DIMENSION_3D) {
         return status;
     }
-    let transform = unsafe { *transform };
     if crate::script_commands::is_deferred() {
         crate::script_commands::overlay_record_transform(entity, transform);
         access::enqueue(crate::script_commands::CoreCommand::TeleportTransform { entity, transform });
@@ -168,107 +140,49 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if transforms.is_null() {
-        set_last_error("null transforms pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let transforms = unsafe { std::slice::from_raw_parts(transforms, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, transform)) in entities.iter().zip(transforms.iter()).enumerate() {
-        let status = unsafe { acacia_entity_set_transform_3d(entity, transform) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `transforms` as `count` readable transforms.
+    let transforms = match unsafe { slice(transforms, count) } {
+        Ok(transforms) => transforms,
+        Err(err) => return report("transforms", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(transforms.iter().copied());
+    each_status(items, statuses, |(entity, value)| set_transform_3d(entity, value))
 }
 
 /// Copy the entity's position (from its `LocalTransform3D`) into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_position_3d(
-    entity: FfiEntity,
-    out: *mut FfiVec3,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_get_position_3d(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     tracing::trace!("acacia_entity_get_position_3d called entity={:?}", entity);
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<LocalTransform3D>(e) {
-            Some(lt) => {
-                let mut position = lt.position;
-                // Read-through overlay: return this script's own pending
-                // position write during deferred dispatch.
-                if crate::script_commands::is_deferred()
-                    && let Some(pending) = crate::script_commands::overlay_get(e)
-                    && let Some(p) = pending.position
-                {
-                    position = p;
-                }
-                unsafe { *out = FfiVec3::from(position) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no LocalTransform3D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+    match required(out) {
+        Ok(out) => write_result(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position))),
+        Err(err) => report("out", err),
     }
 }
 
 /// Set only the position field of the entity's `LocalTransform3D`.
 /// The entity must already have a `LocalTransform3D` component.
-///
-/// # Safety
-///
-/// `position` must point to a valid, readable `FfiVec3`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_position_3d(
-    entity: FfiEntity,
-    position: *const FfiVec3,
-) -> StatusCode {
+pub extern "C" fn acacia_entity_set_position_3d(entity: FfiEntity, position: In<'_, FfiVec3>) -> StatusCode {
     tracing::trace!("acacia_entity_set_position_3d called entity={:?}", entity);
-    if position.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
+    match required(position) {
+        Ok(&position) => set_position_3d(entity, position),
+        Err(err) => report("position", err),
     }
+}
 
+fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
+    let e = acacia_core::Entity::from(entity);
     if crate::script_commands::is_deferred() {
-        let pos = unsafe { *position };
-        let e = acacia_core::Entity::from(entity);
         crate::script_commands::overlay_record_position(e, glam::Vec3::new(pos.x, pos.y, pos.z));
         access::enqueue(crate::script_commands::CoreCommand::SetPosition {
             entity: e,
@@ -277,8 +191,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_3d(
         return StatusCode::Ok;
     }
 
-    let e = acacia_core::Entity::from(entity);
-    let pos: glam::Vec3 = unsafe { (*position).into() };
+    let pos: glam::Vec3 = pos.into();
     match access::write_component::<LocalTransform3D, _>(e, |lt| {
         lt.position = pos;
     }) {
@@ -319,35 +232,25 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
-        let status = unsafe { acacia_entity_get_position_3d(entity, out_position) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out` as `count` writable positions.
+    let out = match unsafe { out_slice(out, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(out);
+    each_status(items, statuses, |(entity, slot)| {
+        write_result(slot, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
+    })
 }
 
 /// Set local 3D positions for a batch of entities.
@@ -370,33 +273,21 @@ pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if positions.is_null() {
-        set_last_error("null positions pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let positions = unsafe { std::slice::from_raw_parts(positions, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&entity, position)) in entities.iter().zip(positions.iter()).enumerate() {
-        let status = unsafe { acacia_entity_set_position_3d(entity, position) };
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `positions` as `count` readable positions.
+    let positions = match unsafe { slice(positions, count) } {
+        Ok(positions) => positions,
+        Err(err) => return report("positions", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = entities.iter().copied().zip(positions.iter().copied());
+    each_status(items, statuses, |(entity, value)| set_position_3d(entity, value))
 }
