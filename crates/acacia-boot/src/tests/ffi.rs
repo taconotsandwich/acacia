@@ -59,6 +59,16 @@ fn init_null_content_is_an_error() {
 }
 
 #[test]
+fn init_rejects_a_content_length_past_isize_max() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let byte = 0u8;
+    // SAFETY: a length past isize::MAX is rejected before any read.
+    let status = unsafe { acacia_host_init(&byte, usize::MAX, core::ptr::null()) };
+    assert_eq!(status, ACACIA_HOST_ERR_NULL);
+}
+
+#[test]
 fn init_reads_the_sixteen_seed_bytes() {
     let _guard = TEST_LOCK.lock();
     __reset_for_tests();

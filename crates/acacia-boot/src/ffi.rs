@@ -1,5 +1,4 @@
 use core::fmt::{self, Write};
-use core::slice;
 use core::time::Duration;
 
 use crate::{Host, TickStatus};
@@ -59,8 +58,9 @@ fn report_error(error: &impl fmt::Display) {
 
 /// Boots the host from a content image and an optional 16-byte seed.
 ///
-/// A null `content_ptr` or a zero `content_len` returns
-/// `ACACIA_HOST_ERR_NULL`; a null `seed_ptr` boots with the all-zero seed.
+/// A null `content_ptr`, a zero `content_len` or a `content_len` above
+/// `isize::MAX` returns `ACACIA_HOST_ERR_NULL`; a null `seed_ptr` boots with
+/// the all-zero seed.
 ///
 /// # Safety
 ///
@@ -78,19 +78,21 @@ pub unsafe extern "C" fn acacia_host_init(
     if host.is_some() {
         return ACACIA_HOST_ERR_ALREADY_INIT;
     }
-    if content_ptr.is_null() || content_len == 0 {
-        return ACACIA_HOST_ERR_NULL;
-    }
 
     // SAFETY: acacia_host.h: a non-null content_ptr names content_len readable
     // bytes that stay unmodified for this call.
-    let content = unsafe { slice::from_raw_parts(content_ptr, content_len) };
+    let content = match unsafe { acacia_ffi_abi::slice(content_ptr, content_len) } {
+        Ok(content) if !content.is_empty() => content,
+        _ => return ACACIA_HOST_ERR_NULL,
+    };
     let mut seed = [0; 16];
     if !seed_ptr.is_null() {
         // SAFETY: acacia_host.h: a non-null seed_ptr names 16 readable bytes
         // that stay unmodified for this call.
-        let bytes = unsafe { slice::from_raw_parts(seed_ptr, seed.len()) };
-        seed.copy_from_slice(bytes);
+        match unsafe { acacia_ffi_abi::slice(seed_ptr, seed.len()) } {
+            Ok(bytes) => seed.copy_from_slice(bytes),
+            Err(_) => return ACACIA_HOST_ERR_NULL,
+        }
     }
 
     match Host::boot(content, seed) {

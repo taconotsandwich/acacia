@@ -54,6 +54,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-ffi-abi",
  "acacia-loader",
  "acacia-node",
  "acacia-script-rs",
