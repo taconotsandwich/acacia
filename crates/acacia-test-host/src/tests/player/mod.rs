@@ -136,6 +136,7 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
         user: Some(user),
         remote: None,
         data_dir: None,
+        overrides: EnvOverrides::default(),
     };
     let failure = worker.shutdown_test_worker().unwrap_err();
     assert_eq!(failure.kind, FailureKind::Teardown);

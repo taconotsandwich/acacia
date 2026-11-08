@@ -5,7 +5,7 @@ fn main() {
         // SAFETY: the first statement of `main`, before any thread starts.
         unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
     }
-    match acacia_runtime::run_server() {
+    match acacia_runtime::run_server(boot()) {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
         Err(err) => {
@@ -26,7 +26,7 @@ fn main() {
         // SAFETY: the first statement of `main`, before any thread starts.
         unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
     }
-    match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {
+    match acacia_runtime::run_native(boot()) {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
         Err(err) => {
@@ -48,7 +48,7 @@ fn main() {
         unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
     }
     acacia_runtime::init_logging();
-    match acacia_runtime::run_headless_once() {
+    match acacia_runtime::run_headless_once(boot()) {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
         Err(error) => {
@@ -56,6 +56,14 @@ fn main() {
             std::process::exit(1);
         }
     }
+}
+
+/// Boot with the user overrides this process was started with.
+#[cfg(not(target_arch = "wasm32"))]
+fn boot() -> acacia_runtime::AppBoot<'static> {
+    acacia_runtime::AppBoot::default().overrides(acacia_runtime::EnvOverrides::read(|name| {
+        std::env::var_os(name)
+    }))
 }
 
 // The bin target has no browser boot path (the wasm build ships the cdylib's

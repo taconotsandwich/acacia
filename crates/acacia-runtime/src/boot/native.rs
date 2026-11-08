@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use acacia_app::App;
 
 use super::AppBootInfo;
-use crate::{AppPreparationError, PlayerGraphics, StartupFailure, prepare_app_for_execution};
+use crate::{
+    AppPreparationError, EnvOverrides, PlayerGraphics, StartupFailure, prepare_app_for_execution,
+};
 
 pub(crate) type AppBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), String> + 'a>;
@@ -13,6 +15,7 @@ pub(crate) type AppBootHook<'a> =
 #[derive(Default)]
 pub struct AppBoot<'a> {
     data_dir: Option<PathBuf>,
+    overrides: EnvOverrides,
     prepare: Option<AppBootHook<'a>>,
     graphics: PlayerGraphics,
 }
@@ -25,6 +28,14 @@ impl<'a> AppBoot<'a> {
             data_dir: Some(data_dir.into()),
             ..Self::default()
         }
+    }
+
+    /// Apply the user overrides the entry point read from its environment.
+    /// Data discovery prefers `overrides.data_dir` when it exists; data
+    /// selected with [`AppBoot::at`] ignores it.
+    pub fn overrides(mut self, overrides: EnvOverrides) -> Self {
+        self.overrides = overrides;
+        self
     }
 
     /// Draw with `graphics` in place of the device the project's graphics
@@ -55,15 +66,18 @@ pub fn build_app(boot: AppBoot<'_>) -> Result<App, AppPreparationError> {
 }
 
 /// Boot the project for a test session. `data_dir` selects packed project data
-/// as [`AppBoot::at`] does; `None` discovers it as [`AppBoot::default`] does.
+/// as [`AppBoot::at`] does; `None` discovers it as [`AppBoot::default`] does,
+/// applying `overrides` as [`AppBoot::overrides`] does.
 #[cfg(feature = "project-tests")]
 pub fn build_test_app(
     data_dir: Option<PathBuf>,
+    overrides: EnvOverrides,
     options: crate::TestAppOptions,
     before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String>,
 ) -> Result<App, AppPreparationError> {
     let boot = AppBoot {
         data_dir,
+        overrides,
         ..AppBoot::default()
     };
     prepare_app_for_execution(assemble_app(
@@ -98,7 +112,9 @@ fn assemble_app(
     app.add_plugins(acacia_app::ServerPlugins);
     #[cfg(feature = "server")]
     crate::world_boot::install_server_node_load_policy(&mut app);
-    if let Some((data_dir, config)) = crate::project_boot::load_project(&mut app, boot.data_dir) {
+    if let Some((data_dir, config)) =
+        crate::project_boot::load_project(&mut app, boot.data_dir, &boot.overrides)
+    {
         #[cfg(feature = "project-tests")]
         let config = {
             let mut config = config;

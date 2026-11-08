@@ -12,10 +12,13 @@ const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
 /// `AAssetManager` cannot recursively enumerate asset directories, so the
 /// bundler writes an explicit file list (`acacia_asset_manifest.txt`) that we
 /// replay here. Returns `None` when there is no internal storage path or no
-/// manifest (e.g. an assetless project), and when the user set
-/// `ACACIA_DATA_DIR`: boot's own data discovery reads that override, as it does
-/// on every platform.
-pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
+/// manifest (e.g. an assetless project), and when `overrides` names a data
+/// directory: boot's own data discovery applies that override, as it does on
+/// every platform.
+pub fn prepare_assets(
+    android_app: &AndroidApp,
+    overrides: &crate::EnvOverrides,
+) -> Option<std::path::PathBuf> {
     use std::ffi::CString;
 
     let base = android_app.internal_data_path()?;
@@ -72,7 +75,7 @@ pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
         base.display()
     );
 
-    if std::env::var_os("ACACIA_DATA_DIR").is_some() {
+    if overrides.data_dir.is_some() {
         return None;
     }
     Some(base.join("data"))

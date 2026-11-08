@@ -4,11 +4,13 @@ use acacia_app::App;
 use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn discover_data_dir() -> Option<std::path::PathBuf> {
-    if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from)
+pub(crate) fn discover_data_dir(
+    data_dir_override: Option<&std::path::Path>,
+) -> Option<std::path::PathBuf> {
+    if let Some(path) = data_dir_override
         && path.exists()
     {
-        return Some(path);
+        return Some(path.to_owned());
     }
 
     let exe = std::env::current_exe().ok();

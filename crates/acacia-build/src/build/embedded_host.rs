@@ -401,7 +401,9 @@ fn render_host_main_rs(
 }
 
 const WINDOWED_MAIN: &str = "fn main() {\n\
-     \x20   match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
+     \x20   match acacia_runtime::run_native(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(err) => {\n\
@@ -412,8 +414,10 @@ const WINDOWED_MAIN: &str = "fn main() {\n\
      }\n";
 
 const HEADLESS_MAIN: &str = "fn main() {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
      \x20   acacia_runtime::init_logging();\n\
-     \x20   match acacia_runtime::run_headless_once() {\n\
+     \x20   match acacia_runtime::run_headless_once(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\
@@ -424,7 +428,9 @@ const HEADLESS_MAIN: &str = "fn main() {\n\
      }\n";
 
 const SERVER_MAIN: &str = "fn main() {\n\
-     \x20   match acacia_runtime::run_server() {\n\
+     \x20   let boot = acacia_runtime::AppBoot::default()\n\
+     \x20       .overrides(acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name)));\n\
+     \x20   match acacia_runtime::run_server(boot) {\n\
      \x20       Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),\n\
      \x20       Ok(_) => {}\n\
      \x20       Err(error) => {\n\
