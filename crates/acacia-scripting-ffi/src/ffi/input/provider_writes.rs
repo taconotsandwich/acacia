@@ -4,8 +4,9 @@ use super::provider_state::lock;
 use super::providers::stream;
 use acacia_input::provider::InputProvider;
 use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
+use acacia_scripting_core::abi::{IdIn, In, required};
 use acacia_scripting_core::ffi::access::read_resource;
-use acacia_scripting_core::{FfiControlValue, StatusCode};
+use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 fn control(
     context: u64,
@@ -35,19 +36,17 @@ fn control(
     Some((shared, path, kind))
 }
 
-/// # Safety
-/// `value` points to a readable control value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_write(
+pub extern "C" fn acacia_input_provider_write(
     context: u64,
     device: u32,
     path: u32,
-    value: *const FfiControlValue,
+    value: In<'_, FfiControlValue>,
 ) -> StatusCode {
-    if value.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let value = unsafe { &*value };
+    let value = match required(value) {
+        Ok(value) => value,
+        Err(err) => return report("value", err),
+    };
     let Some(shared) = stream(context, device) else {
         return StatusCode::InvalidHandle;
     };
@@ -71,6 +70,8 @@ pub unsafe extern "C" fn acacia_input_provider_write(
     if value.value_type != kind.ffi_kind() {
         return StatusCode::InvalidArgument;
     }
+    // SAFETY: a null payload is never read; decode_value rejects a custom value
+    // that declares payload bytes when the payload pointer is null.
     let Some(value) = (unsafe { super::provider_actions::decode_value(value, std::ptr::null()) })
     else {
         return StatusCode::InvalidArgument;
@@ -84,8 +85,7 @@ pub unsafe extern "C" fn acacia_input_provider_write(
 }
 
 /// # Safety
-/// `label` points to `label_len` UTF-8 bytes, or null for no label; `glyph`
-/// is null or points to a 16-byte asset ID.
+/// `label` points to `label_len` UTF-8 bytes, or null for no label.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_display(
     context: u64,
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_input_provider_display(
     path: u32,
     label: *const u8,
     label_len: i32,
-    glyph: *const u8,
+    glyph: IdIn<'_>,
 ) -> StatusCode {
     let Some((shared, path, _)) = control(context, device, path) else {
         return StatusCode::InvalidArgument;
@@ -106,16 +106,8 @@ pub unsafe extern "C" fn acacia_input_provider_display(
         };
         Some(text)
     };
-    let glyph = if glyph.is_null() {
-        None
-    } else {
-        let bytes: [u8; 16] = unsafe { std::slice::from_raw_parts(glyph, 16) }
-            .try_into()
-            .expect("fixed length");
-        Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
-            bytes,
-        )))
-    };
+    let glyph =
+        glyph.map(|bytes| acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)));
     let mut state = lock(&shared);
     if let Some(label) = label {
         state.metadata.labels.insert(path.clone(), label.to_owned());

@@ -1,5 +1,6 @@
 use super::helpers::decode_str;
 use super::user_access::{read_user, write_user};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiSchemeChange, StatusCode};
 
@@ -57,7 +58,6 @@ pub unsafe extern "C" fn acacia_input_set_scheme(
 /// an insufficient buffer. A successful copy consumes the complete ordered batch.
 /// # Safety
 /// Output pointers must be null or writable for their corresponding capacities.
-/// `out_utf8_required` must be null or point to a writable i32.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
     user_index: i32,
@@ -65,15 +65,13 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
     out_capacity: i32,
     utf8_ptr: *mut u8,
     utf8_capacity: i32,
-    out_utf8_required: *mut i32,
+    mut out_utf8_required: Out<'_, i32>,
 ) -> i32 {
     if out_capacity < 0 || utf8_capacity < 0 {
         return 0;
     }
-    if !out_utf8_required.is_null() {
-        unsafe {
-            *out_utf8_required = 0;
-        }
+    if let Some(out) = out_utf8_required.as_deref_mut() {
+        out.write(0);
     }
     write_user(user_index, |input, handle| {
         let frame = input.frame;
@@ -95,10 +93,8 @@ pub unsafe extern "C" fn acacia_input_drain_scheme_changes(
         else {
             return 0;
         };
-        if !out_utf8_required.is_null() {
-            unsafe {
-                *out_utf8_required = required;
-            }
+        if let Some(out) = out_utf8_required {
+            out.write(required);
         }
         if count == 0
             || out_ptr.is_null()

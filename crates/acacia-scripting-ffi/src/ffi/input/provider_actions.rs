@@ -3,23 +3,24 @@ use super::provider_state::{Providers, lock};
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
-use acacia_scripting_core::{FfiControlValue, StatusCode};
+use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 /// # Safety
-/// `value` is readable; payload points to the value's payload_len bytes, if nonzero.
+/// `payload` points to the value's payload_len bytes, if nonzero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write_action(
     context: u64,
     user: i32,
     action: u64,
-    value: *const FfiControlValue,
+    value: In<'_, FfiControlValue>,
     payload: *const u8,
 ) -> StatusCode {
-    if value.is_null() {
-        return StatusCode::InvalidArgument;
-    }
-    let value = unsafe { &*value };
+    let value = match required(value) {
+        Ok(value) => value,
+        Err(err) => return report("value", err),
+    };
     let Some(decoded) = (unsafe { decode_value(value, payload) }) else {
         return StatusCode::InvalidArgument;
     };
@@ -128,12 +129,12 @@ pub(super) unsafe fn decode_value(
 }
 
 /// # Safety
-/// Non-null outputs are writable for their indicated capacities. A null user
-/// output peeks; a complete copy consumes only this managed notification.
+/// A non-null `out_maps` is writable for `capacity` ids. A null user output
+/// peeks; a complete copy consumes only this managed notification.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_maps(
     context: u64,
-    out_user: *mut i32,
+    out_user: Out<'_, i32>,
     out_maps: *mut u64,
     capacity: i32,
 ) -> i32 {
@@ -146,15 +147,18 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
             return -1;
         };
         let count = maps.len() as i32;
-        if out_user.is_null() || capacity < count || (count > 0 && out_maps.is_null()) {
+        let Some(out_user) = out_user else {
+            return count;
+        };
+        if capacity < count || (count > 0 && out_maps.is_null()) {
             return count;
         }
+        out_user.write(
+            user.index()
+                .and_then(|index| i32::try_from(index).ok())
+                .unwrap_or(-1),
+        );
         unsafe {
-            out_user.write(
-                user.index()
-                    .and_then(|index| i32::try_from(index).ok())
-                    .unwrap_or(-1),
-            );
             for (index, map) in maps.iter().enumerate() {
                 out_maps.add(index).write(map.0);
             }
@@ -186,16 +190,13 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(
     .unwrap_or(0)
 }
 
-/// # Safety
-/// out_opened is writable. The panel opens after releasing the world borrow.
+/// The panel opens after releasing the world borrow.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_open_binding_panel(
-    user: i32,
-    out_opened: *mut u8,
-) -> StatusCode {
-    if out_opened.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_input_open_binding_panel(user: i32, out_opened: Out<'_, u8>) -> StatusCode {
+    let out_opened = match required(out_opened) {
+        Ok(out) => out,
+        Err(err) => return report("out_opened", err),
+    };
     let prepared = write_resource::<InputResource, _>(|input| {
         let user = u32::try_from(user)
             .ok()
@@ -206,8 +207,6 @@ pub unsafe extern "C" fn acacia_input_open_binding_panel(
         return StatusCode::InvalidHandle;
     };
     let opened = panel.is_some_and(acacia_input::provider::InputBindingPanel::open);
-    unsafe {
-        out_opened.write(u8::from(opened));
-    }
+    out_opened.write(u8::from(opened));
     StatusCode::Ok
 }

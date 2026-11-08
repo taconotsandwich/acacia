@@ -5,6 +5,7 @@ use acacia_input::{
     snapshot::{FrameActionState, FrameInput},
 };
 use acacia_scripting_core::FfiActionEvent;
+use acacia_scripting_core::abi::Out;
 
 // ---------------------------------------------------------------------------
 // Drain events (for callback dispatch)
@@ -64,7 +65,6 @@ pub unsafe extern "C" fn acacia_input_drain_events(
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
 /// `payload_ptr` must point to a writable byte buffer of `payload_capacity`, or be null.
-/// `out_payload_required` must point to writable storage, or be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
     user_index: i32,
@@ -72,25 +72,25 @@ pub unsafe extern "C" fn acacia_input_drain_events_with_payloads(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
+    if let Some(out) = out_payload_required.as_deref_mut() {
+        out.write(0);
     }
     if out_capacity < 0 || payload_capacity < 0 {
         return 0;
     }
     read_user(user_index, |_input, user| {
         let Some(snapshot) = user.last_snapshot() else {
-            if !out_payload_required.is_null() {
-                unsafe { *out_payload_required = 0 };
+            if let Some(out) = out_payload_required.as_deref_mut() {
+                out.write(0);
             }
             return 0;
         };
         let payload_required =
             custom_payload_required(frame_events(snapshot).map(|(state, _)| &state.value));
-        if !out_payload_required.is_null() {
-            unsafe { *out_payload_required = payload_required };
+        if let Some(out) = out_payload_required {
+            out.write(payload_required);
         }
 
         let actions = frame_events(snapshot);

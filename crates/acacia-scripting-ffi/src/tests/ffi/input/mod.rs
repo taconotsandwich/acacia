@@ -9,8 +9,8 @@ use acacia_scripting_core::{
     FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiIntentEntry, FfiVec2, StatusCode,
 };
 
-use super::common::ffi_control_value_none;
 use super::*;
+use std::mem::MaybeUninit;
 
 fn setup_world_with_input() -> World {
     let mut world = World::new();

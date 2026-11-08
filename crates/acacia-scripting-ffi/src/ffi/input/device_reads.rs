@@ -1,8 +1,9 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::names::name;
 use acacia_input::{ActionValue, ControlId, DeviceId, InputProvider, InputResource};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
-use acacia_scripting_core::{FfiControlValue, StatusCode};
+use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
@@ -134,17 +135,16 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
     .unwrap_or(0)
 }
 
-/// # Safety
-/// `out_value` points to a writable control value.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_read_device_control(
+pub extern "C" fn acacia_input_read_device_control(
     device: u32,
     control: u32,
-    out_value: *mut FfiControlValue,
+    out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    if out_value.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+    let out_value = match required(out_value) {
+        Ok(out) => out,
+        Err(err) => return report("out_value", err),
+    };
     let value = read_resource::<InputResource, _>(|input| {
         let value = control.checked_sub(1).map_or(ActionValue::None, |id| {
             input.device_control_value(DeviceId(device), ControlId(id))
@@ -152,6 +152,6 @@ pub unsafe extern "C" fn acacia_input_read_device_control(
         action_value_to_ffi_control_value(&validated_control_value(input, value))
     })
     .unwrap_or_else(|_| action_value_to_ffi_control_value(&ActionValue::None));
-    unsafe { *out_value = value };
+    out_value.write(value);
     StatusCode::Ok
 }

@@ -1,5 +1,6 @@
 use acacia_input::{InputProvider, InputResource};
 use acacia_scripting_core::FfiInputDeviceEvent;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::access::write_resource;
 
 struct DeviceEvent {
@@ -55,18 +56,17 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
 
 /// Copies the current poll's device events and consumes them only on a successful copy.
 /// # Safety
-/// Output pointers are null or writable for their capacities. `out_utf8_required`
-/// is null or points to a writable i32.
+/// Output pointers are null or writable for their capacities.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_device_events(
     out_ptr: *mut FfiInputDeviceEvent,
     out_capacity: i32,
     utf8_ptr: *mut u8,
     utf8_capacity: i32,
-    out_utf8_required: *mut i32,
+    mut out_utf8_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_utf8_required.is_null() {
-        unsafe { *out_utf8_required = 0 };
+    if let Some(out) = out_utf8_required.as_deref_mut() {
+        out.write(0);
     }
     if out_capacity < 0 || utf8_capacity < 0 {
         return 0;
@@ -83,8 +83,8 @@ pub unsafe extern "C" fn acacia_input_drain_device_events(
         else {
             return 0;
         };
-        if !out_utf8_required.is_null() {
-            unsafe { *out_utf8_required = required };
+        if let Some(out) = out_utf8_required {
+            out.write(required);
         }
         if count == 0
             || out_ptr.is_null()

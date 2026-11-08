@@ -1,8 +1,10 @@
 use super::bindings::{intern, resolve};
 use super::names::name;
 use acacia_input::{DeviceId, InputProvider, InputResource};
-use acacia_scripting_core::FfiInputBindingKey;
+use acacia_scripting_core::abi::{IdOut, In, required};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
+use acacia_scripting_core::{FfiInputBindingKey, report};
+use std::mem::MaybeUninit;
 
 pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &str) -> String {
     device
@@ -29,50 +31,58 @@ pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) ->
     .unwrap_or(0)
 }
 
-unsafe fn glyph(input: &InputResource, device: DeviceId, path: &str, out: *mut u8) -> u8 {
+fn glyph(
+    input: &InputResource,
+    device: DeviceId,
+    path: &str,
+    out: &mut MaybeUninit<[u8; 16]>,
+) -> u8 {
     let Some(glyph) = input.providers.glyph(device, path) else {
         return 0;
     };
-    if out.is_null() {
-        return 0;
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(glyph.uuid().as_bytes().as_ptr(), out, 16);
-    }
+    out.write(*glyph.uuid().as_bytes());
     1
 }
 
-/// # Safety
-/// `out_glyph` points to writable storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_device_glyph(
-    device_id: u32,
-    path: u32,
-    out_glyph: *mut u8,
-) -> u8 {
+pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph: IdOut<'_>) -> u8 {
+    let out_glyph = match required(out_glyph) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_glyph", err);
+            return 0;
+        }
+    };
     read_resource::<InputResource, _>(|input| {
-        name(input, path).map_or(0, |path| unsafe {
-            glyph(input, DeviceId(device_id), path, out_glyph)
-        })
+        name(input, path).map_or(0, |path| glyph(input, DeviceId(device_id), path, out_glyph))
     })
     .unwrap_or(0)
 }
 
-/// # Safety
-/// `key` is readable and `out_glyph` points to writable storage.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_binding_glyph(
-    key: *const FfiInputBindingKey,
-    out_glyph: *mut u8,
+pub extern "C" fn acacia_input_binding_glyph(
+    key: In<'_, FfiInputBindingKey>,
+    out_glyph: IdOut<'_>,
 ) -> u8 {
-    if key.is_null() {
-        return 0;
-    }
+    let key = match required(key) {
+        Ok(key) => key,
+        Err(err) => {
+            report("key", err);
+            return 0;
+        }
+    };
+    let out_glyph = match required(out_glyph) {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_glyph", err);
+            return 0;
+        }
+    };
     read_resource::<InputResource, _>(|input| {
-        let slot = resolve(input, unsafe { &*key }).ok()?;
+        let slot = resolve(input, key).ok()?;
         let device = input.binding_device(&slot).ok()??;
         let path = input.binding_path(&slot).ok()?;
-        Some(unsafe { glyph(input, device, path, out_glyph) })
+        Some(glyph(input, device, path, out_glyph))
     })
     .ok()
     .flatten()

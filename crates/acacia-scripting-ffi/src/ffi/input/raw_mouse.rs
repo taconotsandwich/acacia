@@ -1,7 +1,8 @@
 use super::helpers::{control_id_for, decode_str};
 use acacia_input::InputResource;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
 // ---------------------------------------------------------------------------
 // Raw mouse queries
@@ -70,64 +71,61 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
     .unwrap_or(FfiBool::FALSE)
 }
 
-/// # Safety
-/// `out` must point to a valid writable `FfiVec2`, or be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_position(out: *mut FfiVec2) -> StatusCode {
-    if out.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let p = input.raw_state.mouse.position;
-        unsafe { *out = FfiVec2 { x: p[0], y: p[1] } };
+        out.write(FfiVec2 { x: p[0], y: p[1] });
         StatusCode::Ok
     }) {
         Some(s) => s,
         None => {
-            unsafe { *out = FfiVec2 { x: 0.0, y: 0.0 } };
+            out.write(FfiVec2 { x: 0.0, y: 0.0 });
             StatusCode::Ok
         }
     }
 }
 
-/// # Safety
-/// `out` must point to a valid writable `FfiVec2`, or be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_delta(out: *mut FfiVec2) -> StatusCode {
-    if out.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let d = input.raw_state.mouse.delta;
-        unsafe { *out = FfiVec2 { x: d[0], y: d[1] } };
+        out.write(FfiVec2 { x: d[0], y: d[1] });
         StatusCode::Ok
     }) {
         Some(s) => s,
         None => {
-            unsafe { *out = FfiVec2 { x: 0.0, y: 0.0 } };
+            out.write(FfiVec2 { x: 0.0, y: 0.0 });
             StatusCode::Ok
         }
     }
 }
 
-/// # Safety
-/// `out` must point to a valid writable `FfiVec2`, or be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_mouse_scroll_delta(out: *mut FfiVec2) -> StatusCode {
-    if out.is_null() {
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let s = input.raw_state.mouse.scroll_delta;
-        unsafe { *out = FfiVec2 { x: s[0], y: s[1] } };
+        out.write(FfiVec2 { x: s[0], y: s[1] });
         StatusCode::Ok
     }) {
         Some(s) => s,
         None => {
-            unsafe { *out = FfiVec2 { x: 0.0, y: 0.0 } };
+            out.write(FfiVec2 { x: 0.0, y: 0.0 });
             StatusCode::Ok
         }
     }

@@ -1,6 +1,7 @@
 use super::common::{action_value_to_ffi_control_value, write_custom_payload};
 use super::user_access::write_user;
 use acacia_input::{InputResource, MapId};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{write_resource, write_world};
 use acacia_scripting_core::ffi::time::acacia_time_get_fixed_tick_count;
@@ -27,7 +28,6 @@ pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
 
 /// # Safety
 /// Output pointers are null or writable for their stated element capacities.
-/// The scalar outputs are null or point to writable storage.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     reader: u64,
@@ -35,18 +35,18 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_tick: *mut u32,
-    out_overrun: *mut u8,
-    out_payload_required: *mut i32,
+    mut out_tick: Out<'_, u32>,
+    mut out_overrun: Out<'_, u8>,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_tick.is_null() {
-        unsafe { *out_tick = 0 };
+    if let Some(out) = out_tick.as_deref_mut() {
+        out.write(0);
     }
-    if !out_overrun.is_null() {
-        unsafe { *out_overrun = 0 };
+    if let Some(out) = out_overrun.as_deref_mut() {
+        out.write(0);
     }
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
+    if let Some(out) = out_payload_required.as_deref_mut() {
+        out.write(0);
     }
     if out_capacity < 0 || payload_capacity < 0 {
         return -1;
@@ -65,14 +65,14 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
                     _ => 0,
                 },
             ))?;
-        if !out_tick.is_null() {
-            unsafe { *out_tick = prepared.frame.tick };
+        if let Some(out) = out_tick {
+            out.write(prepared.frame.tick);
         }
-        if !out_overrun.is_null() {
-            unsafe { *out_overrun = u8::from(prepared.frame.overrun) };
+        if let Some(out) = out_overrun {
+            out.write(u8::from(prepared.frame.overrun));
         }
-        if !out_payload_required.is_null() {
-            unsafe { *out_payload_required = required };
+        if let Some(out) = out_payload_required {
+            out.write(required);
         }
         if out_ptr.is_null()
             || out_capacity < count

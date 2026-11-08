@@ -6,8 +6,9 @@ fn u8_ffi_sample(
     payload_capacity: i32,
     tick: &mut u32,
 ) -> (i32, u8, i32) {
-    let mut overrun = 0;
-    let mut required = 0;
+    let mut tick_slot = MaybeUninit::new(*tick);
+    let mut overrun = MaybeUninit::new(0);
+    let mut required = MaybeUninit::new(0);
     let count = unsafe {
         acacia_input_fixed_reader_sample(
             reader,
@@ -15,12 +16,16 @@ fn u8_ffi_sample(
             capacity,
             payload,
             payload_capacity,
-            tick,
-            &mut overrun,
-            &mut required,
+            Some(&mut tick_slot),
+            Some(&mut overrun),
+            Some(&mut required),
         )
     };
-    (count, overrun, required)
+    // SAFETY: the slots start initialized and the export only stores whole values.
+    unsafe {
+        *tick = tick_slot.assume_init();
+        (count, overrun.assume_init(), required.assume_init())
+    }
 }
 
 #[test]

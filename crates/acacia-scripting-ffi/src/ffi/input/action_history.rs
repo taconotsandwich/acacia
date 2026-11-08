@@ -1,5 +1,6 @@
 use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 use super::user_access::read_user;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry};
 
 #[unsafe(no_mangle)]
@@ -130,7 +131,6 @@ pub unsafe extern "C" fn acacia_input_read_history(
 /// # Safety
 /// `out_ptr` must point to a writable buffer of at least `out_capacity` entries, or be null.
 /// `payload_ptr` must point to a writable byte buffer of `payload_capacity`, or be null.
-/// `out_payload_required` must point to writable storage, or be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     user_index: i32,
@@ -140,17 +140,17 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
+    if let Some(out) = out_payload_required.as_deref_mut() {
+        out.write(0);
     }
     if out_capacity < 0 || payload_capacity < 0 {
         return 0;
     }
     let Some(action_id) = action_id_from_ffi(action_id) else {
-        if !out_payload_required.is_null() {
-            unsafe { *out_payload_required = 0 };
+        if let Some(out) = out_payload_required {
+            out.write(0);
         }
         return 0;
     };
@@ -173,7 +173,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
 }
 
 /// # Safety
-/// Buffers must be writable for their capacities and the optional size output for one i32.
+/// Buffers must be writable for their capacities, or be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     user_index: i32,
@@ -182,10 +182,10 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = 0 };
+    if let Some(out) = out_payload_required.as_deref_mut() {
+        out.write(0);
     }
     if out_capacity < 0 || payload_capacity < 0 {
         return 0;
@@ -203,17 +203,20 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     .unwrap_or(0)
 }
 
+/// # Safety
+/// `out_ptr` holds `out_capacity` writable entries and `payload_ptr` holds
+/// `payload_capacity` writable bytes, each or null.
 unsafe fn copy_intents(
     history: &[acacia_input::ActionIntent],
     out_ptr: *mut FfiIntentEntry,
     out_capacity: i32,
     payload_ptr: *mut u8,
     payload_capacity: i32,
-    out_payload_required: *mut i32,
+    out_payload_required: Out<'_, i32>,
 ) -> i32 {
     let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
-    if !out_payload_required.is_null() {
-        unsafe { *out_payload_required = payload_required };
+    if let Some(out) = out_payload_required {
+        out.write(payload_required);
     }
 
     let count = history.len() as i32;

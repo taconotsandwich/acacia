@@ -12,6 +12,7 @@ use super::helpers::write_str_to_buffer;
 use acacia_ecs::{Resource, World};
 use acacia_input::InputResource;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 
@@ -215,25 +216,22 @@ pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode 
 ///
 /// # Safety
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be
-/// null; `out_selection` must point to two writable `i32`s, or be null.
+/// null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_text_composition(
     out_ptr: *mut u8,
     out_capacity: i32,
-    out_selection: *mut i32,
+    out_selection: Out<'_, [i32; 2]>,
 ) -> i32 {
     read_world(|world| {
         let input = world.get_resource::<InputResource>()?;
         let composition = input.raw_state.keyboard.composition();
-        if !out_selection.is_null() {
+        if let Some(out) = out_selection {
             let (start, end) = composition
                 .selection
                 .map(|(start, end)| (to_i32(start), to_i32(end)))
                 .unwrap_or((-1, -1));
-            unsafe {
-                out_selection.write(start);
-                out_selection.add(1).write(end);
-            }
+            out.write([start, end]);
         }
         Some(unsafe { write_str_to_buffer(&composition.preedit, out_ptr, out_capacity) })
     })

@@ -36,30 +36,41 @@ fn mouse_is_down_null_returns_false() {
 
 #[test]
 fn mouse_position_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_mouse_position(std::ptr::null_mut()) };
+    let status = acacia_input_mouse_position(None);
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn mouse_position_no_world_writes_zero() {
     clear_world_ptr();
-    let mut v = FfiVec2 { x: 99.0, y: 99.0 };
-    let status = unsafe { acacia_input_mouse_position(&mut v as *mut FfiVec2) };
+    let mut v = MaybeUninit::new(FfiVec2 { x: 99.0, y: 99.0 });
+    let status = acacia_input_mouse_position(Some(&mut v));
     assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let v = unsafe { v.assume_init() };
     assert_eq!(v.x, 0.0);
     assert_eq!(v.y, 0.0);
 }
 
 #[test]
 fn mouse_delta_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_mouse_delta(std::ptr::null_mut()) };
+    let status = acacia_input_mouse_delta(None);
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn mouse_scroll_delta_null_returns_invalid_argument() {
-    let status = unsafe { acacia_input_mouse_scroll_delta(std::ptr::null_mut()) };
+    let status = acacia_input_mouse_scroll_delta(None);
     assert_eq!(status, StatusCode::InvalidArgument);
+}
+
+#[test]
+fn get_touch_null_out_returns_zero_and_names_the_argument() {
+    assert_eq!(acacia_input_get_touch(0, None), 0);
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "out_touch: null pointer"
+    );
 }
 
 #[test]
@@ -198,7 +209,7 @@ fn device_descriptor_invalid_indices_return_empty_values() {
 fn read_control_null_out_returns_invalid_argument() {
     let path = b"Keyboard/Space";
     let status = unsafe {
-        acacia_input_read_control(path.as_ptr(), path.len() as i32, std::ptr::null_mut())
+        acacia_input_read_control(path.as_ptr(), path.len() as i32, None)
     };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -219,22 +230,12 @@ fn read_control_custom_provider_path_returns_tagged_value() {
     set_world_ptr(&mut world as *mut World);
 
     let path = b"VRController/Left/Trigger";
-    let mut value = FfiControlValue {
-        value_type: 0,
-        value_f0: 0.0,
-        value_f1: 0.0,
-        value_f2: 0.0,
-        value_f3: 0.0,
-        value_f4: 0.0,
-        value_f5: 0.0,
-        value_f6: 0.0,
-        custom_type_id: 0,
-        custom_schema_hash: 0,
-        custom_actuated: 0,
-        payload_len: 0,
-    };
-    let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, &mut value) };
+    let mut value = MaybeUninit::uninit();
+    let status =
+        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
     assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let value: FfiControlValue = unsafe { value.assume_init() };
     assert_eq!(value.value_type, 2);
     assert!((value.value_f0 - 0.75).abs() < 1e-6);
     assert_eq!(value.value_f1, 0.0);
@@ -262,22 +263,12 @@ fn read_control_custom_provider_path_returns_payload() {
     set_world_ptr(&mut world as *mut World);
 
     let path = b"XRController/Left/Joint";
-    let mut value = FfiControlValue {
-        value_type: 0,
-        value_f0: 0.0,
-        value_f1: 0.0,
-        value_f2: 0.0,
-        value_f3: 0.0,
-        value_f4: 0.0,
-        value_f5: 0.0,
-        value_f6: 0.0,
-        custom_type_id: 0,
-        custom_schema_hash: 0,
-        custom_actuated: 0,
-        payload_len: 0,
-    };
-    let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, &mut value) };
+    let mut value = MaybeUninit::uninit();
+    let status =
+        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
     assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let value: FfiControlValue = unsafe { value.assume_init() };
     assert_eq!(value.value_type, 255);
     assert_eq!(value.custom_type_id, type_id);
     assert_eq!(value.custom_schema_hash, schema_hash);
@@ -285,7 +276,7 @@ fn read_control_custom_provider_path_returns_payload() {
     assert_eq!(value.payload_len, 4);
 
     let mut payload = [0u8; 4];
-    let mut required = -1;
+    let mut required = MaybeUninit::new(-1);
     let status = unsafe {
         acacia_input_read_control_custom(
             path.as_ptr(),
@@ -294,11 +285,12 @@ fn read_control_custom_provider_path_returns_payload() {
             schema_hash,
             payload.as_mut_ptr(),
             payload.len() as i32,
-            &mut required,
+            Some(&mut required),
         )
     };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(required, 4);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 4);
     assert_eq!(payload, [5, 6, 7, 8]);
 
     clear_world_ptr();
@@ -317,7 +309,7 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     set_world_ptr(&mut world as *mut World);
 
     let path = b"XRController/Left/Marker";
-    let mut required = -1;
+    let mut required = MaybeUninit::new(-1);
     let status = unsafe {
         acacia_input_read_control_custom(
             path.as_ptr(),
@@ -326,11 +318,12 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
             schema_hash,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     assert_eq!(status, StatusCode::ComponentNotFound);
-    assert_eq!(required, 0);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 0);
 
     clear_world_ptr();
     {
@@ -345,7 +338,7 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
     }
     set_world_ptr(&mut world as *mut World);
 
-    required = -1;
+    required = MaybeUninit::new(-1);
     let status = unsafe {
         acacia_input_read_control_custom(
             path.as_ptr(),
@@ -354,11 +347,12 @@ fn read_control_custom_distinguishes_empty_payload_from_missing_value() {
             schema_hash,
             std::ptr::null_mut(),
             0,
-            &mut required,
+            Some(&mut required),
         )
     };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(required, 0);
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    assert_eq!(unsafe { required.assume_init() }, 0);
 
     clear_world_ptr();
 }
@@ -379,9 +373,12 @@ fn read_control_custom_provider_path_returns_vector3() {
     set_world_ptr(&mut world as *mut World);
 
     let path = b"XRController/Left/Velocity";
-    let mut value = ffi_control_value_none();
-    let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, &mut value) };
+    let mut value = MaybeUninit::uninit();
+    let status =
+        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
     assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let value: FfiControlValue = unsafe { value.assume_init() };
     assert_eq!(value.value_type, 4);
     assert_eq!(value.value_f0, 1.0);
     assert_eq!(value.value_f1, 2.0);
@@ -406,22 +403,12 @@ fn read_control_mouse_scroll_delta_uses_public_control_name() {
     set_world_ptr(&mut world as *mut World);
 
     let path = b"Mouse/ScrollDelta";
-    let mut value = FfiControlValue {
-        value_type: 0,
-        value_f0: 0.0,
-        value_f1: 0.0,
-        value_f2: 0.0,
-        value_f3: 0.0,
-        value_f4: 0.0,
-        value_f5: 0.0,
-        value_f6: 0.0,
-        custom_type_id: 0,
-        custom_schema_hash: 0,
-        custom_actuated: 0,
-        payload_len: 0,
-    };
-    let status = unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, &mut value) };
+    let mut value = MaybeUninit::uninit();
+    let status =
+        unsafe { acacia_input_read_control(path.as_ptr(), path.len() as i32, Some(&mut value)) };
     assert_eq!(status, StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let value: FfiControlValue = unsafe { value.assume_init() };
     assert_eq!(value.value_type, 3);
     assert_eq!(value.value_f0, 0.0);
     assert_eq!(value.value_f1, 2.0);
