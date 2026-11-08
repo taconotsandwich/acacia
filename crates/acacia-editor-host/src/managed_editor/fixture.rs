@@ -23,6 +23,13 @@ pub const FIXTURE_ASSEMBLY: &str = "acacia_editor_host_fixture";
 /// Tests loading editor code share one process-wide managed startup session.
 pub static MANAGED_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Install the overrides the test harness staged for this test process: the
+/// verify recipes name the managed editor build they made through
+/// `ACACIA_EDITOR_DOTNET_DIR`, the variable an editor entry point reads.
+pub fn install_harness_overrides() {
+    acacia_editor::project::EnvOverrides::read(|name| std::env::var_os(name)).install();
+}
+
 /// The directory the CoreCLR producer loads the managed editor from.
 ///
 /// A test is self-sufficient: when the workspace has no managed editor the

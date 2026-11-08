@@ -391,6 +391,7 @@ fn main() {
     {
         // SAFETY: the first statement of `main`, before any thread starts.
         unsafe { acacia_editor_cli::enable_modifiable_assemblies() };
+        acacia_editor_cli::EnvOverrides::read(|name| std::env::var_os(name)).install();
     }
     let cli = Cli::parse();
 
