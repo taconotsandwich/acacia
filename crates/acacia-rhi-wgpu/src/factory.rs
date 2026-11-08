@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use crate::{
     capabilities::{adapter_info, requested_limits, required_format_features, wgpu_features},
     device::WgpuDevice,
-    surface::OwnedSurface,
+    surface::create_surface,
 };
 
 pub struct WgpuBackendFactory {
@@ -54,7 +54,7 @@ impl WgpuBackendFactory {
         target: Option<SharedSurfaceTarget>,
     ) -> RhiResult<Vec<(wgpu::Adapter, bool)>> {
         let surface = target
-            .map(|target| OwnedSurface::new(&self.data.instance, target))
+            .map(|target| create_surface(&self.data.instance, target))
             .transpose()?;
         let mut matching = Vec::new();
         for adapter in self
@@ -65,7 +65,7 @@ impl WgpuBackendFactory {
         {
             let can_present = surface
                 .as_ref()
-                .is_some_and(|surface| adapter.is_surface_supported(&surface.surface));
+                .is_some_and(|surface| adapter.is_surface_supported(surface));
             if surface.is_none() || can_present {
                 matching.push((adapter, can_present));
             }
