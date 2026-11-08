@@ -1,48 +1,29 @@
 use std::panic;
 
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
-
-/// Read a required UTF-8 name from a pointer+length pair.
-unsafe fn read_required_str<'a>(ptr: *const u8, len: u32) -> Result<&'a str, StatusCode> {
-    if ptr.is_null() {
-        set_last_error("profiler scope name pointer must not be null");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if len == 0 {
-        set_last_error("profiler scope name must not be empty");
-        return Err(StatusCode::InvalidArgument);
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    let name = match std::str::from_utf8(bytes) {
-        Ok(value) => value,
-        Err(_) => {
-            set_last_error("profiler scope name must be valid UTF-8");
-            return Err(StatusCode::InvalidArgument);
-        }
-    };
-    if name.trim().is_empty() {
-        set_last_error("profiler scope name must not be empty");
-        return Err(StatusCode::InvalidArgument);
-    }
-    Ok(name)
-}
+use acacia_scripting_core::{StatusCode, report};
 
 /// Begin a named profiling scope from C#.
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+/// `name_ptr` must point to `name_len` bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_profiler_begin_scope(
     name_ptr: *const u8,
     name_len: u32,
 ) -> StatusCode {
+    // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
+    let name = match unsafe { utf8(name_ptr, name_len) } {
+        Ok(name) => name,
+        Err(err) => return report("name_ptr", err),
+    };
+    if name.trim().is_empty() {
+        set_last_error("profiler scope name must not be empty");
+        return StatusCode::InvalidArgument;
+    }
     let result = panic::catch_unwind(|| {
-        let name = match unsafe { read_required_str(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(status) => return status,
-        };
         acacia_profiler::begin(name);
         StatusCode::Ok
     });

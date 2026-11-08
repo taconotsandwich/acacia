@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use std::mem::MaybeUninit;
 
@@ -116,5 +117,68 @@ fn zone_layers_resolve_as_their_own_namespace() {
     let mut buf = [0u8; 16];
     let len = unsafe { acacia_layer_get_name(2, 1, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(&buf[..len.max(0) as usize], b"Water");
+    clear_world_ptr();
+}
+
+#[test]
+fn layer_names_size_query_and_short_buffers_write_nothing() {
+    let mut world = World::new();
+    world.insert_resource(RenderLayerNames::default());
+    set_world_ptr(&mut world);
+    let len = unsafe { acacia_layer_get_name(0, 0, std::ptr::null_mut(), 16) };
+    assert_eq!(len, -7);
+    let mut buf = [0u8; 4];
+    let len = unsafe { acacia_layer_get_name(0, 0, buf.as_mut_ptr(), buf.len() as i32) };
+    assert_eq!(len, -7);
+    assert_eq!(buf, [0; 4]);
+    clear_world_ptr();
+}
+
+#[test]
+fn layer_name_negative_length_names_the_buffer() {
+    let mut buf = [0u8; 4];
+    let len = unsafe { acacia_layer_get_name(0, 0, buf.as_mut_ptr(), -1) };
+    assert_eq!(len, 0);
+    assert_eq!(peek_last_error(), "out_buf: negative length -1");
+    assert_eq!(buf, [0; 4]);
+}
+
+#[test]
+fn layer_lookup_rejects_bad_names_by_pointer() {
+    let layer = unsafe { acacia_layer_get_by_name(0, std::ptr::null(), 3) };
+    assert_eq!(layer, -1);
+    assert_eq!(peek_last_error(), "name_ptr: null pointer with length 3");
+    let layer = unsafe { acacia_layer_get_by_name(0, b"UI".as_ptr(), -1) };
+    assert_eq!(layer, -1);
+    assert_eq!(peek_last_error(), "name_ptr: negative length -1");
+    let bad = [0xFF];
+    let layer = unsafe { acacia_layer_get_by_name(0, bad.as_ptr(), 1) };
+    assert_eq!(layer, -1);
+    assert_eq!(peek_last_error(), "name_ptr: invalid UTF-8 at byte 0");
+}
+
+#[test]
+fn collision_preset_names_its_bad_arguments() {
+    let mut world = World::new();
+    world.insert_resource(acacia_app::CollisionSettings::default());
+    set_world_ptr(&mut world);
+    let (mut membership, mut mask) = (MaybeUninit::new(0), MaybeUninit::new(0));
+    // SAFETY: a null pointer with length 0 is the empty name.
+    let status = unsafe {
+        acacia_collision_preset_get(std::ptr::null(), 0, Some(&mut membership), Some(&mut mask))
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "unknown collision preset");
+    // SAFETY: the export checks the pointer before reading it.
+    let status = unsafe {
+        acacia_collision_preset_get(std::ptr::null(), 4, Some(&mut membership), Some(&mut mask))
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "ptr: null pointer with length 4");
+    // SAFETY: the name is 5 readable bytes.
+    let status =
+        unsafe { acacia_collision_preset_get(b"Actor".as_ptr(), 5, None, Some(&mut mask)) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "membership: null pointer");
     clear_world_ptr();
 }
