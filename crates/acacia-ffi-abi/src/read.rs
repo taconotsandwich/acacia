@@ -115,6 +115,34 @@ pub unsafe fn out_slice<'a, T>(
     Ok(unsafe { from_raw_parts_mut(ptr.cast::<MaybeUninit<T>>(), len) })
 }
 
+/// Borrows an output buffer for an export that also answers size queries.
+///
+/// A null `ptr` is a size query: the result is an empty slice for any valid
+/// `len`, so the export writes nothing and still returns the required length.
+/// A non-null `ptr` is checked as by [`out_slice`].
+///
+/// # Errors
+///
+/// [`ArgError::NegativeLength`] for a negative `len`. For a non-null `ptr`,
+/// the errors of [`out_slice`].
+///
+/// # Safety
+///
+/// The contract of [`out_slice`] when `ptr` is non-null. A null `ptr` is never
+/// touched.
+pub unsafe fn query_out_slice<'a, T>(
+    ptr: *mut T,
+    len: impl Len,
+) -> Result<&'a mut [MaybeUninit<T>], ArgError> {
+    let len = len.to_usize()?;
+    if ptr.is_null() {
+        return Ok(&mut []);
+    }
+    // SAFETY: `ptr` is non-null and the caller upholds the contract of
+    // `out_slice` for it.
+    unsafe { out_slice(ptr, len) }
+}
+
 /// Borrows a caller-owned UTF-8 string of `len` bytes, not NUL-terminated.
 ///
 /// A zero `len` is the empty string for any `ptr`, null included.

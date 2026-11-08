@@ -1,6 +1,6 @@
 use core::ptr;
 
-use crate::{ArgError, copy_truncating, out_slice, slice, slice_mut, utf8};
+use crate::{ArgError, copy_truncating, out_slice, query_out_slice, slice, slice_mut, utf8};
 
 /// A `u32` pointer one byte past the start of `buf`.
 fn misaligned(buf: &mut [u32; 2]) -> *mut u32 {
@@ -154,4 +154,41 @@ fn utf8_borrows_valid_text_and_reports_the_valid_prefix() {
     // SAFETY: `bytes` holds 4 initialized, immutable bytes.
     let invalid = unsafe { utf8(bytes.as_ptr(), 4i32) };
     assert_eq!(invalid, Err(ArgError::InvalidUtf8 { valid_up_to: 2 }));
+}
+
+#[test]
+fn a_null_query_buffer_is_empty_for_any_valid_length() {
+    for len in [0usize, 3, usize::MAX] {
+        // SAFETY: A null pointer is a size query and is never touched.
+        let out = unsafe { query_out_slice(ptr::null_mut::<u8>(), len) };
+        let slots = out.expect("a size query");
+        assert_eq!(copy_truncating(slots, b"acacia").required, 6);
+        assert!(slots.is_empty());
+    }
+}
+
+#[test]
+fn a_query_buffer_still_rejects_a_negative_length() {
+    // SAFETY: The reader rejects the length before looking at the pointer.
+    let out = unsafe { query_out_slice(ptr::null_mut::<u8>(), -1i32) };
+    assert_eq!(out.err(), Some(ArgError::NegativeLength { len: -1 }));
+}
+
+#[test]
+fn a_non_null_query_buffer_is_checked_like_an_output_buffer() {
+    let mut buf = [0u32; 2];
+    let ptr = misaligned(&mut buf);
+    // SAFETY: The reader rejects the misaligned pointer before writing.
+    let out = unsafe { query_out_slice(ptr, 1i32) };
+    assert_eq!(
+        out.err(),
+        Some(ArgError::Misaligned {
+            align: align_of::<u32>()
+        })
+    );
+    let mut bytes = [0u8; 4];
+    // SAFETY: `bytes` is a live, unaliased buffer of four writable bytes.
+    let out = unsafe { query_out_slice(bytes.as_mut_ptr(), 4i32) }.expect("a valid buffer");
+    assert_eq!(copy_truncating(out, b"acacia").written, 4);
+    assert_eq!(&bytes, b"acac");
 }
