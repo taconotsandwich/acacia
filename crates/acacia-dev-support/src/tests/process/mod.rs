@@ -152,6 +152,9 @@ fn spawn_failure_resets_signal_state() {
             .unwrap(),
     );
     wait_for_file(&ready, Duration::from_secs(5));
+    // SAFETY: `kill` takes integers only; `helper` is the spawn-failure helper this guard spawned
+    // and has not reaped yet (`mark_reaped` comes after the wait below), so its PID still names
+    // that process.
     assert_eq!(unsafe { libc::kill(helper.id() as i32, libc::SIGTERM) }, 0);
     let status = helper
         .wait_timeout(Duration::from_secs(5))
@@ -190,6 +193,11 @@ fn signal_during_spawn_is_cleaned_after_registration() {
         .unwrap();
         let mut command = Command::new("sh");
         command.args(["-c", "sleep 60"]);
+        // SAFETY: The closure runs in the forked child before `exec` and uses only
+        // async-signal-safe `open`, `write`, `close`, and `access`. `ready` and `release` are
+        // `CString`s moved into the closure, so their pointers are NUL-terminated paths for every
+        // call, `bytes` is a 5-byte literal passed with its own length, and `last_os_error` only
+        // reads `errno` without allocating.
         unsafe {
             command.pre_exec(move || {
                 let descriptor = libc::open(
@@ -237,6 +245,9 @@ fn signal_during_spawn_is_cleaned_after_registration() {
             .unwrap(),
     );
     wait_for_file(&ready, Duration::from_secs(5));
+    // SAFETY: The spawn-window helper was spawned above and the guard has not reaped it, so
+    // `helper.id()` still names that live child; `kill` passes no memory, only the PID and
+    // `SIGTERM`.
     assert_eq!(unsafe { libc::kill(helper.id() as i32, libc::SIGTERM) }, 0);
     std::fs::write(&release, "release").unwrap();
     let status = helper
@@ -294,6 +305,8 @@ fn termination_signal_cleans_captured_helper_descendants() {
             .unwrap(),
     );
     wait_for_file(&pid_file, Duration::from_secs(5));
+    // SAFETY: `helper` is still unreaped when it is signalled (the guard reaps it only after the
+    // wait below), so the PID cannot have been reused, and `kill` takes integer arguments only.
     assert_eq!(unsafe { libc::kill(helper.id() as i32, libc::SIGTERM) }, 0);
     let status = helper
         .wait_timeout(Duration::from_secs(5))

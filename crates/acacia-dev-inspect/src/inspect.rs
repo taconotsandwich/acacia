@@ -186,7 +186,13 @@ fn isolate_process_group(command: &mut Command) {
 
         #[cfg(target_os = "linux")]
         {
+            // SAFETY: `getpid` takes no arguments, reads no memory, and cannot fail.
             let parent_pid = unsafe { libc::getpid() };
+            // SAFETY: The closure runs in the forked child before `exec`, so it may only use
+            // async-signal-safe calls: it calls only `prctl`, `getppid`, and `_exit`, compares
+            // against the copied `parent_pid`, and `last_os_error` just reads `errno` without
+            // allocating. It captures nothing but that integer, so no parent memory or lock is
+            // touched.
             unsafe {
                 command.pre_exec(move || {
                     if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) == -1 {
@@ -206,6 +212,10 @@ fn terminate_process_group(child: &mut std::process::Child) {
     #[cfg(unix)]
     {
         let process_group = -(child.id() as i32);
+        // SAFETY: `kill` receives integers only. Every caller passes a child spawned through
+        // `isolate_process_group` (`process_group(0)`) and not yet reaped (each call is followed by
+        // `child.wait()`), so `-(child.id())` names that child's own process group, not a recycled
+        // PID or the `-1` broadcast.
         unsafe {
             libc::kill(process_group, libc::SIGKILL);
         }
@@ -274,6 +284,9 @@ impl Drop for InspectionSignalScope {
         {
             self.clear();
             for (signal, previous) in self.previous.iter().rev() {
+                // SAFETY: Each `previous` is the disposition `sigaction` reported for this same
+                // `signal` when the scope installed its handler, borrowed from `self.previous` for
+                // the call; a null old-action pointer is allowed and means nothing is written back.
                 unsafe {
                     libc::sigaction(*signal, previous, std::ptr::null_mut());
                 }
@@ -284,10 +297,18 @@ impl Drop for InspectionSignalScope {
 
 #[cfg(unix)]
 fn install_inspection_signal_handler(signal: libc::c_int) -> Result<libc::sigaction, String> {
+    // SAFETY: `libc::sigaction` is a plain C struct of integers, a handler address, and a signal
+    // mask, for which all-zero bytes are valid: `SIG_DFL`, no flags, and an empty mask.
     let mut action = unsafe { std::mem::zeroed::<libc::sigaction>() };
     action.sa_sigaction = inspection_signal_handler as *const () as usize;
     action.sa_flags = 0;
+    // SAFETY: All-zero bytes are a valid `libc::sigaction` (default disposition, no flags, empty
+    // mask), and on success `sigaction` overwrites this value with the previous disposition.
     let mut previous = unsafe { std::mem::zeroed::<libc::sigaction>() };
+    // SAFETY: `sigemptyset` initializes the mask field of the live local `action` in place.
+    // `sigaction` only reads `action` and writes `previous`, both stack values that outlive the
+    // call; the handler is an `extern "C" fn(c_int)`, the signature required without `SA_SIGINFO`,
+    // and every caller passes a catchable signal (`SIGINT`, `SIGTERM`, or `SIGHUP`).
     unsafe {
         libc::sigemptyset(&mut action.sa_mask);
         if libc::sigaction(signal, &action, &mut previous) == -1 {
@@ -303,6 +324,9 @@ fn install_inspection_signal_handler(signal: libc::c_int) -> Result<libc::sigact
 #[cfg(unix)]
 extern "C" fn inspection_signal_handler(signal: libc::c_int) {
     let process_group = ACTIVE_INSPECTION_PROCESS_GROUP.load(Ordering::SeqCst);
+    // SAFETY: Only async-signal-safe `kill` and `_exit` run here. A positive `process_group` is the
+    // child PID that `activate` stored after spawning it as its own group leader, never `1`, so
+    // `-process_group` signals exactly that group and never the `-1` broadcast.
     unsafe {
         if process_group > 0 {
             libc::kill(-process_group, libc::SIGKILL);

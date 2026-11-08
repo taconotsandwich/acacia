@@ -28,23 +28,40 @@ fn record_allocation(bytes: usize) {
     });
 }
 
+// SAFETY: Every method forwards its exact arguments to `System` and returns `System`'s result, so
+// each block returned meets the `GlobalAlloc` contract (valid for the requested layout, or null on
+// failure) and every pointer freed or resized came from `System`. Counting only touches the
+// const-initialized thread-local `Cell`s through `try_with`, which neither allocates nor
+// re-enters the allocator, and the `usize` sums cover one measured closure on the 64-bit hosts
+// these benchmarks run on, so they cannot realistically overflow and unwind out of the allocator.
 unsafe impl GlobalAlloc for ThreadCountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
+        // SAFETY: `layout` is the caller's request passed through unchanged; the
+        // `GlobalAlloc::alloc` contract this method was called under (non-zero size) is the same
+        // one `System.alloc` requires.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: Every block this allocator hands out comes from `System`, so `ptr` was allocated
+        // by `System` with this same `layout`, as the caller's `GlobalAlloc::dealloc` contract
+        // guarantees and `System.dealloc` requires.
         unsafe { System.dealloc(ptr, layout) };
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         record_allocation(layout.size());
+        // SAFETY: `layout` is forwarded unchanged under the same non-zero-size `GlobalAlloc`
+        // contract this method was called with, which is all `System.alloc_zeroed` requires.
         unsafe { System.alloc_zeroed(layout) }
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         record_allocation(new_size);
+        // SAFETY: `ptr` came from `System` (all blocks here do) with `layout`, and the caller's
+        // `GlobalAlloc::realloc` contract makes `new_size` non-zero and valid for `layout.align()`;
+        // those exact arguments go to `System.realloc`.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }
