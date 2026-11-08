@@ -34,10 +34,20 @@ fn stalled_signing_tools_preserve_the_previous_bundle_and_leave_no_descendants()
         module_path!().strip_prefix("acacia_build::").unwrap()
     );
     for tool in ["security", "codesign"] {
+        let directory = tempfile::tempdir().unwrap();
+        let mut paths = vec![directory.path().join("tools")];
+        paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args(["--ignored", "--exact", &helper, "--nocapture"])
-            .env("ACACIA_SIGNING_CONTROL_TOOL", tool);
+            .env("ACACIA_SIGNING_CONTROL_TOOL", tool)
+            .env("ACACIA_SIGNING_CONTROL_DIR", directory.path())
+            .env("PATH", std::env::join_paths(paths).unwrap());
+        if tool == "codesign" {
+            command.env("ACACIA_CODESIGN_IDENTITY", "-");
+        } else {
+            command.env_remove("ACACIA_CODESIGN_IDENTITY");
+        }
         let output = acacia_process_supervisor::run_captured(
             &mut command,
             "qualify contained signing tool",
@@ -60,15 +70,17 @@ fn signing_control_child() {
     let Ok(tool) = std::env::var("ACACIA_SIGNING_CONTROL_TOOL") else {
         return;
     };
-    let directory = tempfile::tempdir().unwrap();
-    write_bundle_manifest(directory.path(), "");
-    let executable = fake_linked_executable(directory.path(), "aarch64-apple-darwin", "TestGame");
+    // The parent owns this directory and put its tools folder first on PATH.
+    let directory =
+        std::path::PathBuf::from(std::env::var_os("ACACIA_SIGNING_CONTROL_DIR").unwrap());
+    write_bundle_manifest(&directory, "");
+    let executable = fake_linked_executable(&directory, "aarch64-apple-darwin", "TestGame");
     // Enough to enter the signing path; the isolated fake signer never parses it.
     std::fs::write(&executable, [0xCF, 0xFA, 0xED, 0xFE]).unwrap();
-    let tools = directory.path().join("tools");
+    let tools = directory.join("tools");
     std::fs::create_dir(&tools).unwrap();
     let binary = tools.join(&tool);
-    let running = directory.path().join("tool-running");
+    let running = directory.join("tool-running");
     std::fs::write(
         &binary,
         format!(
@@ -78,19 +90,7 @@ fn signing_control_child() {
     )
     .unwrap();
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let mut paths = vec![tools];
-    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    // SAFETY: this test runs alone in a child process started with --exact, so
-    // no other thread reads the environment while it changes.
-    unsafe {
-        std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
-        if tool == "codesign" {
-            std::env::set_var("ACACIA_CODESIGN_IDENTITY", "-");
-        } else {
-            std::env::remove_var("ACACIA_CODESIGN_IDENTITY");
-        }
-    }
-    let output = directory.path().join("bundle");
+    let output = directory.join("bundle");
     let previous = output.join("TestGame.app/previous.txt");
     std::fs::create_dir_all(previous.parent().unwrap()).unwrap();
     std::fs::write(&previous, "last good bundle").unwrap();
