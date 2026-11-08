@@ -94,8 +94,8 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
             .fade_in_seconds,
         2.0
     );
-    // SAFETY: `name` is readable for the length passed with it.
     assert_eq!(
+        // SAFETY: `name` is a `&str` of 6 UTF-8 bytes, readable for the length 6 passed with it.
         unsafe { acacia_audio_snapshot_is_active(name.as_ptr(), 6) },
         255
     );
@@ -111,8 +111,9 @@ fn snapshot_registration_rejects_wrong_assets_without_mutating_the_registry() {
                 acacia_audio_snapshot_register(handle),
                 StatusCode::InvalidArgument
             );
-            // SAFETY: a null output with capacity 0 is never written.
             assert_eq!(
+                // SAFETY: a null output with capacity 0 is an empty buffer, which the export
+                // never writes.
                 unsafe { acacia_audio_snapshot_get_name(handle, std::ptr::null_mut(), 0) },
                 -1
             );
