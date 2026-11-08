@@ -25,7 +25,7 @@ const WORKFLOW_DECLARATION: &[u8] = br#"{
     "settings_schema":{}
 }"#;
 
-static IMPORTERS: [NativeImporterDeclaration; 1] = [NativeImporterDeclaration {
+const IMPORTERS: &[NativeImporterDeclaration] = &[NativeImporterDeclaration {
     declaration: NativeBytes::from_static(WORKFLOW_DECLARATION),
     invoke: Some(invoke),
 }];

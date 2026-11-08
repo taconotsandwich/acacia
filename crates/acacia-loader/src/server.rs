@@ -151,9 +151,6 @@ impl<T> Clone for AssetWorkSender<T> {
     }
 }
 
-// SAFETY: Box<dyn Any + Send + Sync> is Send, UntypedHandle is Send+Sync.
-unsafe impl Send for PendingLoad {}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum PendingCompletion {
     Load,

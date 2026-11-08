@@ -145,7 +145,9 @@ fn desktop_shell_main_is_no_std_no_main_and_links_the_plugin() {
     assert!(main.contains("extern crate project_plugin_0;"));
     assert!(!main.contains("acacia_host_scripts_manifest"));
     assert!(!main.contains("_acacia_scripts"));
-    assert!(main.contains("acacia_boot::shell_libc::run(argc, argv)"));
+    assert!(main.contains("/// # Safety\n"));
+    assert!(main.contains("pub unsafe extern \"C\" fn main(argc"));
+    assert!(main.contains("unsafe { acacia_boot::shell_libc::run(argc, argv) }"));
 }
 
 #[test]
@@ -154,7 +156,8 @@ fn host_without_scripts_links_no_plugin_crate() {
 
     assert!(!main.contains("game_scripts"));
     assert!(!main.contains("acacia_host_scripts_manifest"));
-    assert!(main.contains("acacia_boot::shell_libc::run(argc, argv)"));
+    assert!(main.contains("pub unsafe extern \"C\" fn main(argc"));
+    assert!(main.contains("unsafe { acacia_boot::shell_libc::run(argc, argv) }"));
 }
 
 #[test]
@@ -202,13 +205,18 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_on_panic("));
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_log("));
     assert!(linkcheck.contains("extern \"C\" fn _start() -> !"));
-    assert!(linkcheck.contains("acacia_host_init(core::ptr::null(), 0, core::ptr::null())"));
+    assert!(
+        linkcheck.contains("unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) }")
+    );
     assert!(linkcheck.contains("acacia_host_tick(0)"));
     assert!(linkcheck.contains("acacia_host_shutdown()"));
-    assert!(
-        !linkcheck
+    // The init call is the only unsafe operation the generated linkcheck makes.
+    assert_eq!(
+        linkcheck
             .replace("#[unsafe(no_mangle)]", "")
-            .contains("unsafe")
+            .matches("unsafe")
+            .count(),
+        1
     );
 }
 

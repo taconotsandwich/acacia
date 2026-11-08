@@ -23,7 +23,8 @@ extern "C" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) 
 #[unsafe(no_mangle)]
 #[cfg(target_os = "none")]
 extern "C" fn _start() -> ! {
-    let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());
+    // SAFETY: a null content pointer is rejected before any read.
+    let _ = unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) };
     let _ = acacia_host_tick(0);
     let _ = acacia_host_exit_code();
     let _ = acacia_host_shutdown();

@@ -42,7 +42,8 @@ fn parse_args_reads_ticks_and_delta() {
         "--seed",
         "00112233445566778899aabbccddeeff",
     ]);
-    let parsed = parse_args(arguments.len() as i32, pointers.as_ptr())
+    // SAFETY: pointers holds arguments.len() pointers to the live CStrings in arguments.
+    let parsed = unsafe { parse_args(arguments.len() as i32, pointers.as_ptr()) }
         .expect("valid desktop arguments should parse");
     assert_eq!(parsed.ticks, Some(17));
     assert_eq!(parsed.delta_ns, 42_000);
@@ -60,10 +61,35 @@ fn parse_args_reads_ticks_and_delta() {
 fn parse_args_rejects_bad_seed() {
     let (arguments, pointers) =
         arguments(&["acacia-host", "--seed", "00112233445566778899aabbccddeefg"]);
-    assert_eq!(
-        parse_args(arguments.len() as i32, pointers.as_ptr()),
-        Err(ParseArgsError::InvalidValue("--seed"))
-    );
+    // SAFETY: pointers holds arguments.len() pointers to the live CStrings in arguments.
+    let parsed = unsafe { parse_args(arguments.len() as i32, pointers.as_ptr()) };
+    assert_eq!(parsed, Err(ParseArgsError::InvalidValue("--seed")));
+}
+
+#[test]
+fn parse_args_reads_no_entry_past_argc() {
+    let (_arguments, pointers) = arguments(&["acacia-host", "--ticks", "17"]);
+    // SAFETY: the first two pointers name live CStrings, and argc 2 stops every
+    // read before the third.
+    let parsed = unsafe { parse_args(2, pointers.as_ptr()) };
+    assert_eq!(parsed, Err(ParseArgsError::MissingValue("--ticks")));
+}
+
+#[test]
+fn parse_args_rejects_an_empty_or_null_vector() {
+    let (_arguments, pointers) = arguments(&["acacia-host"]);
+    // SAFETY: argc 0 and a negative argc are rejected before any read.
+    let (empty, negative) = unsafe {
+        (
+            parse_args(0, pointers.as_ptr()),
+            parse_args(-1, pointers.as_ptr()),
+        )
+    };
+    assert_eq!(empty, Err(ParseArgsError::InvalidArgv));
+    assert_eq!(negative, Err(ParseArgsError::InvalidArgv));
+    // SAFETY: a null argv is rejected before any read.
+    let null = unsafe { parse_args(1, core::ptr::null()) };
+    assert_eq!(null, Err(ParseArgsError::InvalidArgv));
 }
 
 #[test]

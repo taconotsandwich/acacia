@@ -5,7 +5,7 @@ pub extern "C" fn dummy() -> i32 {
     0
 }
 
-static EXPORTS: [ExportEntry; 1] = [ExportEntry {
+const EXPORTS: &[ExportEntry] = &[ExportEntry {
     name: b"dummy\0".as_ptr(),
 }];
 

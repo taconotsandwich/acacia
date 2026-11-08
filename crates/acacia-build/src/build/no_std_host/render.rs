@@ -95,7 +95,8 @@ pub(super) fn linkcheck_rs() -> &'static str {
      extern \"C\" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}\n\
      #[unsafe(no_mangle)]\n\
      extern \"C\" fn _start() -> ! {\n\
-     \x20   let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());\n\
+     \x20   // SAFETY: a null content pointer is rejected before any read.\n\
+     \x20   let _ = unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) };\n\
      \x20   let _ = acacia_host_tick(0);\n\
      \x20   let _ = acacia_host_shutdown();\n\
      \x20   loop {\n\
@@ -109,9 +110,13 @@ pub(super) fn main_rs(plugins: &[super::EmbeddedNativePlugin]) -> String {
         "#![no_std]\n\
          #![no_main]\n\
          {plugin_link}\
+         /// # Safety\n\
+         ///\n\
+         /// Only the C runtime calls this, with argc and an argv of argc NUL-terminated strings that outlive main.\n\
          #[unsafe(no_mangle)]\n\
-         pub extern \"C\" fn main(argc: core::ffi::c_int, argv: *const *const core::ffi::c_char) -> core::ffi::c_int {{\n\
-         \x20   acacia_boot::shell_libc::run(argc, argv)\n\
+         pub unsafe extern \"C\" fn main(argc: core::ffi::c_int, argv: *const *const core::ffi::c_char) -> core::ffi::c_int {{\n\
+         \x20   // SAFETY: the C runtime passes argc and an argv of argc NUL-terminated strings that outlive main.\n\
+         \x20   unsafe {{ acacia_boot::shell_libc::run(argc, argv) }}\n\
          }}\n",
         plugin_link = plugin_extern_crate(plugins),
     )

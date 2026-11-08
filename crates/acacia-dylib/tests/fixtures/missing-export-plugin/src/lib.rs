@@ -5,7 +5,7 @@ pub extern "C" fn real_fn() -> i32 {
     42
 }
 
-static EXPORTS: [ExportEntry; 1] = [ExportEntry {
+const EXPORTS: &[ExportEntry] = &[ExportEntry {
     name: b"nonexistent_fn\0".as_ptr(),
 }];
 
