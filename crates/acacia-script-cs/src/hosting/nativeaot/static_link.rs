@@ -1,6 +1,4 @@
-use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
-use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
-use crate::dispatch::{ManagedPlayEnterFn, ManagedPlayFreeFn, ManagedScriptDispatchPacketFn};
+use super::NativeAotRuntime;
 use crate::hosting::runtime::ScriptingError;
 
 impl NativeAotRuntime {
@@ -24,52 +22,52 @@ impl NativeAotRuntime {
         // undefined symbols. They stay `None` -- exactly the state the `dlopen`
         // loader produces when a managed build omits the pair.
         unsafe extern "C" {
-            fn acacia_managed_init();
-            fn acacia_managed_version();
-            fn managed_script_dispatch_packet();
-            fn managed_data_load();
-            fn managed_data_evict();
-            fn managed_data_reload();
-            fn managed_play_enter();
+            fn acacia_managed_init() -> i32;
+            fn acacia_managed_version() -> i32;
+            fn managed_script_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32;
+            fn managed_data_load(
+                asset_id_ptr: *const u8,
+                asset_id_len: i32,
+                type_id: u64,
+                payload_ptr: *const u8,
+                payload_len: i32,
+            ) -> i32;
+            fn managed_data_evict(asset_id_ptr: *const u8, asset_id_len: i32) -> i32;
+            fn managed_data_reload(
+                asset_id_ptr: *const u8,
+                asset_id_len: i32,
+                payload_ptr: *const u8,
+                payload_len: i32,
+            ) -> i32;
+            fn managed_play_enter(
+                buf_ptr: *const u8,
+                buf_len: i32,
+                out_buf_ptr: *mut *mut u8,
+                out_buf_len: *mut i32,
+            ) -> i32;
             fn managed_play_begin_generation() -> i32;
             fn managed_play_begin_exit() -> i32;
             fn managed_play_exit() -> i32;
-            fn managed_play_free();
+            fn managed_play_free(ptr: *mut u8);
         }
 
-        // Reinterpret each linked symbol as its typed function-pointer alias.
-        // The `as` cast coerces the zero-sized fn item to a pointer, and
-        // `transmute` retypes it to the alias (a same-size fn pointer; the size
-        // equality is checked at compile time).
-        macro_rules! bind {
-            ($sym:ident as $ty:ty) => {
-                std::mem::transmute::<unsafe extern "C" fn(), $ty>($sym as unsafe extern "C" fn())
-            };
-        }
-
-        // Safety: every managed export uses the C ABI described by its alias —
-        // the same contract the `dlopen` loader resolves against — so the
-        // reinterpretation is sound, and the linker guarantees non-null
-        // addresses.
-        unsafe {
-            Ok(Self {
-                init: bind!(acacia_managed_init as ManagedInitFn),
-                version: bind!(acacia_managed_version as ManagedVersionFn),
-                dispatch_packet: bind!(
-                    managed_script_dispatch_packet as ManagedScriptDispatchPacketFn
-                ),
-                data_load: bind!(managed_data_load as DataLoadFn),
-                data_evict: bind!(managed_data_evict as DataEvictFn),
-                data_reload: bind!(managed_data_reload as DataReloadFn),
-                play_enter: bind!(managed_play_enter as ManagedPlayEnterFn),
-                play_begin_generation: managed_play_begin_generation,
-                play_begin_exit: managed_play_begin_exit,
-                play_exit: managed_play_exit,
-                play_free: bind!(managed_play_free as ManagedPlayFreeFn),
-                // No dynamic native-plugin loading on iOS -- see the note above.
-                register_plugin_library: None,
-                unregister_plugin_library: None,
-            })
-        }
+        // Each declaration above has the signature of the field it fills, so
+        // the items coerce to the field types without a cast.
+        Ok(Self {
+            init: acacia_managed_init,
+            version: acacia_managed_version,
+            dispatch_packet: managed_script_dispatch_packet,
+            data_load: managed_data_load,
+            data_evict: managed_data_evict,
+            data_reload: managed_data_reload,
+            play_enter: managed_play_enter,
+            play_begin_generation: managed_play_begin_generation,
+            play_begin_exit: managed_play_begin_exit,
+            play_exit: managed_play_exit,
+            play_free: managed_play_free,
+            // No dynamic native-plugin loading on iOS -- see the note above.
+            register_plugin_library: None,
+            unregister_plugin_library: None,
+        })
     }
 }
