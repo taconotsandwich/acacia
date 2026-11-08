@@ -177,9 +177,11 @@ unsafe fn client_target(
     server_name_ptr: *const u8,
     server_name_len: i32,
 ) -> Result<(SocketAddr, String), u32> {
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `addr_ptr`/`addr_len` are this function's address argument, which its
+    // contract requires to meet `socket_addr_from_ffi`.
     let addr = unsafe { socket_addr_from_ffi(addr_ptr, addr_len) }?;
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: `server_name_ptr`/`server_name_len` are this function's server-name argument,
+    // which its contract requires to meet `server_name_from_ffi`.
     let server_name = unsafe { server_name_from_ffi(server_name_ptr, server_name_len) }?;
     Ok((addr, server_name))
 }
@@ -192,7 +194,9 @@ unsafe fn client_target(
 /// point to `len` initialized bytes readable during the call.
 #[cfg(feature = "quic")]
 unsafe fn credentials_from_ffi(ptr: *const u8, len: i32) -> Result<NetworkCredentials, u32> {
-    // SAFETY: forwarded from this function's contract.
+    // SAFETY: when `ptr` is non-null and `len` is in `1..=MAX_JOIN_TICKET_BYTES`, this
+    // function's contract makes it point to `len` readable bytes, as `bounded_bytes_from_ffi`
+    // asks.
     let ticket = unsafe { bounded_bytes_from_ffi(ptr, len, MAX_JOIN_TICKET_BYTES, "join_ticket") }?;
     NetworkCredentials::join_ticket(ticket).map_err(|error| status_invalid(&error.to_string()))
 }
