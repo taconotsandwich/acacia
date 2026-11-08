@@ -66,3 +66,11 @@ fn peek_empty_returns_empty_string() {
     acacia_clear_error();
     assert_eq!(peek_last_error(), "");
 }
+
+#[test]
+fn report_names_the_argument_and_returns_invalid_argument() {
+    acacia_clear_error();
+    let status = report("name", acacia_ffi_abi::ArgError::Null { len: Some(3) });
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(read_error(), "name: null pointer with length 3");
+}

@@ -1,5 +1,8 @@
+use acacia_ffi_abi::ArgError;
 use alloc::string::String;
 use core::cell::RefCell;
+
+use crate::StatusCode;
 
 #[cfg(feature = "std")]
 thread_local! {
@@ -31,6 +34,13 @@ pub fn set_last_error(msg: &str) {
         buf.clear();
         buf.push_str(msg);
     });
+}
+
+/// Record a rejected FFI argument as the last error, `"<arg>: <reason>"`, and
+/// return its status, [`StatusCode::InvalidArgument`].
+pub fn report(arg: &'static str, err: ArgError) -> StatusCode {
+    set_last_error(&alloc::format!("{arg}: {err}"));
+    err.into()
 }
 
 /// Read the current thread-local error message as a clone, leaving the buffer intact.

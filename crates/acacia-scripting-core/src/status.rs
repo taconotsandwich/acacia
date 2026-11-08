@@ -29,6 +29,13 @@ pub enum StatusCode {
     Unsupported = 17,
 }
 
+impl From<acacia_ffi_abi::ArgError> for StatusCode {
+    /// A rejected FFI argument is always [`StatusCode::InvalidArgument`].
+    fn from(_: acacia_ffi_abi::ArgError) -> Self {
+        Self::InvalidArgument
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/status/mod.rs"]
 mod tests;
