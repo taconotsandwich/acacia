@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::abi::ManagedHostKind;
-use super::hostfxr::{Hostfxr, discover_hostfxr};
+use super::hostfxr::{Hostfxr, HostfxrError, discover_hostfxr};
 use super::runtime::{CoreClrRuntime, ScriptingError};
 use crate::data_dispatch::DataDispatcher;
 use crate::dispatch::ScriptDispatcher;
@@ -33,7 +33,13 @@ pub struct CoreClrHost {
 
 impl CoreClrHost {
     pub fn init(runtime_config: &Path, host_kind: ManagedHostKind) -> Result<Self, ScriptingError> {
-        let hostfxr_path = discover_hostfxr(runtime_config.parent())?;
+        let app_dir = runtime_config.parent().ok_or_else(|| {
+            HostfxrError::NotFound(format!(
+                "the runtime config {} has no parent directory",
+                runtime_config.display()
+            ))
+        })?;
+        let hostfxr_path = discover_hostfxr(app_dir)?;
         Self::init_with_hostfxr(runtime_config, &hostfxr_path, host_kind)
     }
 

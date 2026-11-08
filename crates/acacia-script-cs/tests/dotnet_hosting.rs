@@ -5,7 +5,7 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
-use acacia_script_cs::hosting::hostfxr::{Hostfxr, discover_hostfxr};
+use acacia_script_cs::hosting::hostfxr::{Hostfxr, discover_hostfxr, discover_hostfxr_in};
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -61,7 +61,8 @@ fn shared_runtime() -> &'static CoreClrRuntime {
             build_test_assembly();
             let config = runtime_config_path();
             let hostfxr = Hostfxr::load(
-                &discover_hostfxr(config.parent()).expect("hostfxr must be discoverable"),
+                &discover_hostfxr(config.parent().expect("runtime config has a directory"))
+                    .expect("hostfxr must be discoverable"),
             )
             .expect("hostfxr must load");
             let runtime =
@@ -85,7 +86,7 @@ fn discover_hostfxr_uses_exact_recorded_path() {
     .unwrap();
 
     assert_eq!(
-        discover_hostfxr(Some(dir.path())).unwrap(),
+        discover_hostfxr(dir.path()).unwrap(),
         recorded.canonicalize().unwrap()
     );
 }
@@ -127,7 +128,7 @@ fn coreclr_host_explicit_path_does_not_consult_the_runtime_marker() {
 fn load_hostfxr_succeeds() {
     build_test_assembly();
     let config = runtime_config_path();
-    let path = discover_hostfxr(config.parent()).unwrap();
+    let path = discover_hostfxr(config.parent().expect("runtime config has a directory")).unwrap();
     let _hostfxr = Hostfxr::load(&path).expect("should load hostfxr");
 }
 
@@ -147,7 +148,7 @@ fn discover_hostfxr_prefers_bundled_app_dir() {
         format!("{}\n", recorded.display()),
     )
     .unwrap();
-    let resolved = discover_hostfxr(Some(dir)).expect("bundled hostfxr should resolve");
+    let resolved = discover_hostfxr(dir).expect("bundled hostfxr should resolve");
     assert_eq!(resolved, bundled);
 }
 
@@ -161,7 +162,7 @@ fn discover_hostfxr_rejects_malformed_marker() {
     )
     .unwrap();
 
-    assert!(discover_hostfxr(Some(dir.path())).is_err());
+    assert!(discover_hostfxr(dir.path()).is_err());
 }
 
 #[test]
@@ -175,54 +176,27 @@ fn discover_hostfxr_rejects_missing_recorded_library() {
     )
     .unwrap();
 
-    assert!(discover_hostfxr(Some(dir.path())).is_err());
+    assert!(discover_hostfxr(dir.path()).is_err());
 }
 
 #[test]
 fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
-    let _guard = BUILD_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("hostfxr discovery lock must not be poisoned");
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("pinned dotnet SDK must be available");
-    let previous = std::env::var_os("DOTNET_ROOT");
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::set_var("DOTNET_ROOT", dotnet.root()) };
-    let resolved = discover_hostfxr(None);
-    match previous {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        Some(value) => unsafe { std::env::set_var("DOTNET_ROOT", value) },
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        None => unsafe { std::env::remove_var("DOTNET_ROOT") },
-    }
 
     assert_eq!(
-        resolved.unwrap().canonicalize().unwrap(),
+        discover_hostfxr_in(dotnet.root())
+            .unwrap()
+            .canonicalize()
+            .unwrap(),
         dotnet.hostfxr_path().unwrap()
     );
 }
 
 #[test]
 fn discover_hostfxr_has_no_implicit_system_fallback() {
-    let _guard = BUILD_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("hostfxr discovery lock must not be poisoned");
-    let previous = std::env::var_os("DOTNET_ROOT");
-    // FIXME: Audit that the environment access only happens in single-threaded code.
-    unsafe { std::env::remove_var("DOTNET_ROOT") };
-    let tooling_result = discover_hostfxr(None);
-    match previous {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        Some(value) => unsafe { std::env::set_var("DOTNET_ROOT", value) },
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        None => unsafe { std::env::remove_var("DOTNET_ROOT") },
-    }
-
-    assert!(tooling_result.is_err());
     let dir = tempfile::tempdir().unwrap();
-    assert!(discover_hostfxr(Some(dir.path())).is_err());
+    assert!(discover_hostfxr(dir.path()).is_err());
 }
 
 fn hostfxr_lib_name_for_test() -> &'static str {
