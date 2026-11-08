@@ -105,19 +105,12 @@ fn resize_bounds_rejects_bounds_it_cannot_hold() {
             StatusCode::ComponentNotFound
         );
 
-        let (mut x, mut y, mut width) = (0, 0, 0);
+        let [mut x, mut y, mut width] = [Slot::new(0), Slot::new(0), Slot::new(0)];
         assert_eq!(
-            unsafe {
-                acacia_tilemap_get_cell_bounds(
-                    entity,
-                    &mut x,
-                    &mut y,
-                    &mut width,
-                    std::ptr::null_mut(),
-                )
-            },
+            acacia_tilemap_get_cell_bounds(entity, x.out(), y.out(), width.out(), None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "out_height: null pointer");
     })
     .expect("no world is bound");
 }

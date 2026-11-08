@@ -1,8 +1,9 @@
 use acacia_ecs::World;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use glam::{IVec2, Vec2};
 
 use crate::{Projection, Tilemap2D};
@@ -49,21 +50,21 @@ fn map_frame(
 /// Convert a world position to the containing cell using the tilemap's global
 /// transform, projection, and tile size. Pure math: out-of-range cells are
 /// returned, not clamped, so callers range-check against the grid size.
-///
-/// # Safety
-///
-/// `out_x` and `out_y` must be valid, writable `i32` pointers.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_world_to_tile(
+pub extern "C" fn acacia_tilemap_world_to_tile(
     entity: FfiEntity,
     world_position: FfiVec2,
-    out_x: *mut i32,
-    out_y: *mut i32,
+    out_x: Out<'_, i32>,
+    out_y: Out<'_, i32>,
 ) -> StatusCode {
-    if out_x.is_null() || out_y.is_null() {
-        set_last_error("null cell output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_x = match required(out_x) {
+        Ok(out) => out,
+        Err(err) => return report("out_x", err),
+    };
+    let out_y = match required(out_y) {
+        Ok(out) => out,
+        Err(err) => return report("out_y", err),
+    };
     with_tilemap(entity, |world, e, tilemap| {
         let frame = match map_frame(world, e, tilemap) {
             Ok(frame) => frame,
@@ -73,10 +74,8 @@ pub unsafe extern "C" fn acacia_tilemap_world_to_tile(
         let cell = frame
             .projection
             .cell_from_local(local, frame.tile_world_size);
-        unsafe {
-            *out_x = cell.x;
-            *out_y = cell.y;
-        }
+        out_x.write(cell.x);
+        out_y.write(cell.y);
         StatusCode::Ok
     })
 }
@@ -84,21 +83,17 @@ pub unsafe extern "C" fn acacia_tilemap_world_to_tile(
 /// Convert a cell to its world-space centre using the tilemap's global
 /// transform, projection, and tile size. Pure math: out-of-range cells are
 /// accepted.
-///
-/// # Safety
-///
-/// `out_world_position` must be a valid, writable `FfiVec2` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_to_world(
+pub extern "C" fn acacia_tilemap_tile_to_world(
     entity: FfiEntity,
     cell_x: i32,
     cell_y: i32,
-    out_world_position: *mut FfiVec2,
+    out_world_position: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    if out_world_position.is_null() {
-        set_last_error("null world output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_world_position = match required(out_world_position) {
+        Ok(out) => out,
+        Err(err) => return report("out_world_position", err),
+    };
     with_tilemap(entity, |world, e, tilemap| {
         let frame = match map_frame(world, e, tilemap) {
             Ok(frame) => frame,
@@ -108,12 +103,10 @@ pub unsafe extern "C" fn acacia_tilemap_tile_to_world(
             + frame
                 .projection
                 .cell_centre_local(IVec2::new(cell_x, cell_y), frame.tile_world_size);
-        unsafe {
-            *out_world_position = FfiVec2 {
-                x: centre.x,
-                y: centre.y,
-            };
-        }
+        out_world_position.write(FfiVec2 {
+            x: centre.x,
+            y: centre.y,
+        });
         StatusCode::Ok
     })
 }

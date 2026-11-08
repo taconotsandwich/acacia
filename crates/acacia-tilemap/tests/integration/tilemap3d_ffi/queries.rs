@@ -8,41 +8,53 @@ use acacia_tilemap::tilemap3d::ffi::{
     acacia_tilemap3d_tile_property_string,
 };
 
+use crate::property::{scalar, scalar_raw, string, string_raw};
+
 use super::*;
 
 /// The outputs of one raycast: the cell, normal, distance, tile id and
 /// orientation of the hit, or `None` for a miss.
 type Hit = Option<(IVec3, IVec3, f32, i32, u8)>;
 
-fn raycast(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> Hit {
-    let (mut cell, mut normal) = ([i32::MIN; 3], [i32::MIN; 3]);
-    let (mut distance, mut tile, mut turn, mut found) = (f32::NAN, i32::MIN, u8::MAX, u8::MAX);
-    let status = unsafe {
-        acacia_tilemap3d_raycast(
-            entity,
-            ffi(origin),
-            ffi(direction),
-            max_distance,
-            cell.as_mut_ptr(),
-            normal.as_mut_ptr(),
-            &mut distance,
-            &mut tile,
-            &mut turn,
-            &mut found,
-        )
-    };
-    assert_eq!(status, StatusCode::Ok);
-    match found {
-        0 => None,
-        1 => Some((
-            IVec3::from_array(cell),
-            IVec3::from_array(normal),
-            distance,
-            tile,
-            turn,
-        )),
+fn raycast_result(
+    entity: FfiEntity,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+) -> Result<Hit, StatusCode> {
+    let (mut cell, mut normal) = (Slot::new([i32::MIN; 3]), Slot::new([i32::MIN; 3]));
+    let (mut distance, mut tile) = (Slot::new(f32::NAN), Slot::new(i32::MIN));
+    let (mut turn, mut found) = (Slot::new(u8::MAX), Slot::new(u8::MAX));
+    let status = acacia_tilemap3d_raycast(
+        entity,
+        ffi(origin),
+        ffi(direction),
+        max_distance,
+        cell.out(),
+        normal.out(),
+        distance.out(),
+        tile.out(),
+        turn.out(),
+        found.out(),
+    );
+    if status != StatusCode::Ok {
+        return Err(status);
+    }
+    match found.get() {
+        0 => Ok(None),
+        1 => Ok(Some((
+            IVec3::from_array(cell.get()),
+            IVec3::from_array(normal.get()),
+            distance.get(),
+            tile.get(),
+            turn.get(),
+        ))),
         other => panic!("found is {other}"),
     }
+}
+
+fn raycast(entity: FfiEntity, origin: Vec3, direction: Vec3, max_distance: f32) -> Hit {
+    raycast_result(entity, origin, direction, max_distance).expect("the raycast runs")
 }
 
 fn raycast_status(
@@ -51,22 +63,9 @@ fn raycast_status(
     direction: Vec3,
     max_distance: f32,
 ) -> StatusCode {
-    let (mut cell, mut normal) = ([0i32; 3], [0i32; 3]);
-    let (mut distance, mut tile, mut turn, mut found) = (0f32, 0i32, 0u8, 0u8);
-    unsafe {
-        acacia_tilemap3d_raycast(
-            entity,
-            ffi(origin),
-            ffi(direction),
-            max_distance,
-            cell.as_mut_ptr(),
-            normal.as_mut_ptr(),
-            &mut distance,
-            &mut tile,
-            &mut turn,
-            &mut found,
-        )
-    }
+    raycast_result(entity, origin, direction, max_distance)
+        .err()
+        .unwrap_or(StatusCode::Ok)
 }
 
 #[test]
@@ -153,37 +152,40 @@ fn ffi_collision_queries_read_the_tileset_defs() {
         );
 
         let cell_has = |cell: IVec3| {
-            let mut has = u8::MAX;
+            let mut has = Slot::new(u8::MAX);
             assert_eq!(
-                unsafe {
-                    acacia_tilemap3d_cell_has_collision(entity, cell.x, cell.y, cell.z, &mut has)
-                },
+                acacia_tilemap3d_cell_has_collision(entity, cell.x, cell.y, cell.z, has.out()),
                 StatusCode::Ok
             );
-            has
+            has.get()
         };
         assert_eq!(cell_has(solid), 1);
         assert_eq!(cell_has(open), 0);
         assert_eq!(cell_has(IVec3::new(0, 1, 0)), 0);
         assert_eq!(cell_has(IVec3::new(90, 0, 0)), 0);
 
-        let mut has = u8::MAX;
+        let mut has = Slot::new(u8::MAX);
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_has_collision(entity, 0, &mut has) },
+            acacia_tilemap3d_tile_has_collision(entity, 0, has.out()),
             StatusCode::Ok
         );
-        assert_eq!(has, 1);
+        assert_eq!(has.get(), 1);
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_has_collision(entity, 1, &mut has) },
+            acacia_tilemap3d_tile_has_collision(entity, 1, has.out()),
             StatusCode::Ok
         );
-        assert_eq!(has, 0);
+        assert_eq!(has.get(), 0);
         for bad in [2, -1] {
             assert_eq!(
-                unsafe { acacia_tilemap3d_tile_has_collision(entity, bad, &mut has) },
+                acacia_tilemap3d_tile_has_collision(entity, bad, has.out()),
                 StatusCode::InvalidArgument
             );
         }
+        assert_eq!(
+            acacia_tilemap3d_tile_has_collision(entity, 0, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_has_collision: null pointer");
 
         // The pending write is what the calling script sees.
         enter_deferred();
@@ -197,7 +199,7 @@ fn ffi_collision_queries_read_the_tileset_defs() {
 
         let unloaded = spawn_tilemap(Handle::new(AssetId::new()), &[]);
         assert_eq!(
-            unsafe { acacia_tilemap3d_cell_has_collision(unloaded, 0, 0, 0, &mut has) },
+            acacia_tilemap3d_cell_has_collision(unloaded, 0, 0, 0, has.out()),
             StatusCode::InvalidArgument
         );
     })
@@ -216,115 +218,60 @@ fn ffi_tile_property_lookups_enforce_exact_types() {
         def.properties.insert("label".into(), "stone".into());
         let entity = spawn_tilemap(loaded_tileset_of(vec![def]), &[]);
 
-        let bool_of = |tile: i32, key: &str| {
-            let (mut value, mut found) = (u8::MAX, u8::MAX);
-            let status = unsafe {
-                acacia_tilemap3d_tile_property_bool(
-                    entity,
-                    tile,
-                    key.as_ptr(),
-                    key.len() as i32,
-                    &mut value,
-                    &mut found,
-                )
-            };
-            (status, found, value)
-        };
-        assert_eq!(bool_of(4, "solid"), (StatusCode::Ok, 1, 1));
+        let bool_of = acacia_tilemap3d_tile_property_bool;
+        assert_eq!(scalar(bool_of, entity, 4, "solid"), Ok(Some(1)));
         // A missing key and a type mismatch both report not found, still Ok.
-        assert_eq!(bool_of(4, "absent").0, StatusCode::Ok);
-        assert_eq!(bool_of(4, "absent").1, 0);
-        assert_eq!(bool_of(4, "damage").1, 0);
-        assert_eq!(bool_of(0, "solid").0, StatusCode::InvalidArgument);
+        assert_eq!(scalar(bool_of, entity, 4, "absent"), Ok(None));
+        assert_eq!(scalar(bool_of, entity, 4, "damage"), Ok(None));
+        assert_eq!(
+            scalar(bool_of, entity, 0, "solid"),
+            Err(StatusCode::InvalidArgument)
+        );
 
-        let (mut i, mut f, mut found) = (0i64, 0f64, u8::MAX);
-        let key = "damage";
+        let i64_of = acacia_tilemap3d_tile_property_i64;
+        assert_eq!(scalar(i64_of, entity, 4, "damage"), Ok(Some(7)));
         assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_i64(
-                    entity,
-                    4,
-                    key.as_ptr(),
-                    key.len() as i32,
-                    &mut i,
-                    &mut found,
-                )
-            },
-            StatusCode::Ok
+            scalar(acacia_tilemap3d_tile_property_f64, entity, 4, "speed"),
+            Ok(Some(0.5))
         );
-        assert_eq!((found, i), (1, 7));
-        let key = "speed";
-        assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_f64(
-                    entity,
-                    4,
-                    key.as_ptr(),
-                    key.len() as i32,
-                    &mut f,
-                    &mut found,
-                )
-            },
-            StatusCode::Ok
-        );
-        assert_eq!((found, f), (1, 0.5));
 
         // The string lookup probes the length, then copies.
-        let key = "label";
-        let (mut len, mut buf) = (-1i32, [0u8; 8]);
+        let lookup = acacia_tilemap3d_tile_property_string;
+        assert_eq!(string(lookup, entity, 4, "label", None), Ok((5, 1)));
+        let mut buf = [0u8; 8];
         assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_string(
-                    entity,
-                    4,
-                    key.as_ptr(),
-                    key.len() as i32,
-                    std::ptr::null_mut(),
-                    0,
-                    &mut len,
-                    &mut found,
-                )
-            },
-            StatusCode::Ok
+            string(lookup, entity, 4, "label", Some(&mut buf)),
+            Ok((5, 1))
         );
-        assert_eq!((found, len), (1, 5));
-        assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_string(
-                    entity,
-                    4,
-                    key.as_ptr(),
-                    key.len() as i32,
-                    buf.as_mut_ptr(),
-                    buf.len() as i32,
-                    &mut len,
-                    &mut found,
-                )
-            },
-            StatusCode::Ok
-        );
-        assert_eq!(&buf[..len as usize], b"stone");
+        assert_eq!(&buf[..5], b"stone");
 
         let bad = [0xffu8, 0xfe];
-        assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_i64(entity, 4, bad.as_ptr(), 2, &mut i, &mut found)
-            },
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            unsafe {
-                acacia_tilemap3d_tile_property_i64(
-                    entity,
-                    4,
-                    std::ptr::null(),
-                    0,
-                    &mut i,
-                    &mut found,
-                )
-            },
-            StatusCode::InvalidArgument
-        );
+        // SAFETY: `bad` holds 2 readable bytes.
+        let invalid = unsafe { scalar_raw(i64_of, entity, 4, bad.as_ptr(), 2) };
+        assert_eq!(invalid, Err(StatusCode::InvalidArgument));
+        assert_eq!(peek_last_error(), "key_ptr: invalid UTF-8 at byte 0");
+
+        // An empty key is an empty buffer, which the lookup refuses itself.
+        // SAFETY: the key length is zero, so the null key is never read.
+        let empty = unsafe { scalar_raw(i64_of, entity, 4, std::ptr::null(), 0) };
+        assert_eq!(empty, Err(StatusCode::InvalidArgument));
+        assert_eq!(peek_last_error(), "property key cannot be empty");
+        // SAFETY: a null key with a nonzero length is refused before it is
+        // read.
+        let null = unsafe { scalar_raw(i64_of, entity, 4, std::ptr::null(), 3) };
+        assert_eq!(null, Err(StatusCode::InvalidArgument));
+        assert_eq!(peek_last_error(), "key_ptr: null pointer with length 3");
+
+        // SAFETY: a null buffer with a nonzero length is refused before it is
+        // written.
+        let null = unsafe { string_raw(lookup, entity, 4, "label", std::ptr::null_mut(), 4) };
+        assert_eq!(null, Err(StatusCode::InvalidArgument));
+        assert_eq!(peek_last_error(), "out_buf: null pointer with length 4");
+        let (key, mut value) = ("damage", Slot::new(0i64));
+        // SAFETY: `key` holds 6 readable bytes.
+        let status = unsafe { i64_of(entity, 4, key.as_ptr(), 6, value.out(), None) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_found: null pointer");
     })
     .expect("no world is bound");
 }

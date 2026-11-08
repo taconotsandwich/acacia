@@ -8,6 +8,8 @@ use acacia_tilemap::tilemap3d::ffi::{
     acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
 };
 
+use acacia_scripting_core::abi::Out;
+
 use super::*;
 
 #[test]
@@ -15,18 +17,18 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
-        let read = |get: unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode| {
-            let mut out = ffi(Vec3::NAN);
-            assert_eq!(unsafe { get(entity, &mut out) }, StatusCode::Ok);
-            vec3(out)
+        let read = |get: extern "C" fn(FfiEntity, Out<'_, FfiVec3>) -> StatusCode| {
+            let mut out = Slot::new(ffi(Vec3::NAN));
+            assert_eq!(get(entity, out.out()), StatusCode::Ok);
+            vec3(out.get())
         };
         let shadows = || {
-            let mut out = u8::MAX;
+            let mut out = Slot::new(u8::MAX);
             assert_eq!(
-                unsafe { acacia_tilemap3d_get_cast_shadows(entity, &mut out) },
+                acacia_tilemap3d_get_cast_shadows(entity, out.out()),
                 StatusCode::Ok
             );
-            out
+            out.get()
         };
 
         assert_eq!(read(acacia_tilemap3d_get_cell_size), Vec3::ONE);
@@ -74,9 +76,10 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
         scope.with_mut(|world| assert!(live(world, entity, Tilemap3D::cast_shadows)));
 
         assert_eq!(
-            unsafe { acacia_tilemap3d_get_cell_size(entity, std::ptr::null_mut()) },
+            acacia_tilemap3d_get_cell_size(entity, None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "out_cell_size: null pointer");
     })
     .expect("no world is bound");
 }
@@ -94,60 +97,55 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
             StatusCode::Ok
         );
 
-        let mut out = ffi(Vec3::NAN);
+        let mut out = Slot::new(ffi(Vec3::NAN));
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_to_local(entity, 1, 2, 3, &mut out) },
+            acacia_tilemap3d_tile_to_local(entity, 1, 2, 3, out.out()),
             StatusCode::Ok
         );
-        assert_eq!(vec3(out), Vec3::new(3.0, 2.5, 3.5));
+        assert_eq!(vec3(out.get()), Vec3::new(3.0, 2.5, 3.5));
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_to_world(entity, 1, 2, 3, &mut out) },
+            acacia_tilemap3d_tile_to_world(entity, 1, 2, 3, out.out()),
             StatusCode::Ok
         );
-        assert_eq!(vec3(out), Vec3::new(13.0, 2.5, -0.5));
+        assert_eq!(vec3(out.get()), Vec3::new(13.0, 2.5, -0.5));
 
-        let mut cell = [i32::MIN; 3];
+        let mut cell = Slot::new([i32::MIN; 3]);
         for expected in [IVec3::ZERO, IVec3::new(1, 2, 3), IVec3::new(-4, 7, -1)] {
             assert_eq!(
-                unsafe {
-                    acacia_tilemap3d_tile_to_world(
-                        entity, expected.x, expected.y, expected.z, &mut out,
-                    )
-                },
+                acacia_tilemap3d_tile_to_world(
+                    entity,
+                    expected.x,
+                    expected.y,
+                    expected.z,
+                    out.out()
+                ),
                 StatusCode::Ok
             );
             assert_eq!(
-                unsafe { acacia_tilemap3d_world_to_tile(entity, out, cell.as_mut_ptr()) },
+                acacia_tilemap3d_world_to_tile(entity, out.get(), cell.out()),
                 StatusCode::Ok
             );
-            assert_eq!(IVec3::from_array(cell), expected);
+            assert_eq!(IVec3::from_array(cell.get()), expected);
         }
         assert_eq!(
-            unsafe {
-                acacia_tilemap3d_local_to_tile(
-                    entity,
-                    ffi(Vec3::new(-0.5, 0.0, 1.9)),
-                    cell.as_mut_ptr(),
-                )
-            },
+            acacia_tilemap3d_local_to_tile(entity, ffi(Vec3::new(-0.5, 0.0, 1.9)), cell.out()),
             StatusCode::Ok
         );
-        assert_eq!(IVec3::from_array(cell), IVec3::new(-1, 0, 1));
+        assert_eq!(IVec3::from_array(cell.get()), IVec3::new(-1, 0, 1));
 
         assert_eq!(
-            unsafe { acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::NAN), cell.as_mut_ptr()) },
+            acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::NAN), cell.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            unsafe {
-                acacia_tilemap3d_local_to_tile(
-                    entity,
-                    ffi(Vec3::splat(f32::INFINITY)),
-                    cell.as_mut_ptr(),
-                )
-            },
+            acacia_tilemap3d_local_to_tile(entity, ffi(Vec3::splat(f32::INFINITY)), cell.out()),
             StatusCode::InvalidArgument
         );
+        assert_eq!(
+            acacia_tilemap3d_local_to_tile(entity, ffi(Vec3::ZERO), None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_cell: null pointer");
 
         // A zero scale has no inverse, so no world point names a cell.
         with_world_mut(|w| {
@@ -156,7 +154,7 @@ fn ffi_coordinates_follow_the_cell_size_and_global_transform() {
                 .scale = Vec3::new(1.0, 0.0, 1.0);
         });
         assert_eq!(
-            unsafe { acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.as_mut_ptr()) },
+            acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.out()),
             StatusCode::InvalidArgument
         );
     })
@@ -168,22 +166,22 @@ fn ffi_world_coordinates_need_a_global_transform() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = spawn_tilemap(loaded_tileset(), &[]);
-        let mut cell = [0i32; 3];
-        let mut out = ffi(Vec3::ZERO);
+        let mut cell = Slot::new([0i32; 3]);
+        let mut out = Slot::new(ffi(Vec3::ZERO));
         assert_eq!(
-            unsafe { acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.as_mut_ptr()) },
+            acacia_tilemap3d_world_to_tile(entity, ffi(Vec3::ZERO), cell.out()),
             StatusCode::MissingRequiredComponent
         );
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_to_world(entity, 0, 0, 0, &mut out) },
+            acacia_tilemap3d_tile_to_world(entity, 0, 0, 0, out.out()),
             StatusCode::MissingRequiredComponent
         );
         // Local space needs none.
         assert_eq!(
-            unsafe { acacia_tilemap3d_tile_to_local(entity, 0, 0, 0, &mut out) },
+            acacia_tilemap3d_tile_to_local(entity, 0, 0, 0, out.out()),
             StatusCode::Ok
         );
-        assert_eq!(vec3(out), Vec3::splat(0.5));
+        assert_eq!(vec3(out.get()), Vec3::splat(0.5));
     })
     .expect("no world is bound");
 }

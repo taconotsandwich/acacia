@@ -2,12 +2,15 @@
 //! casting. A set defers during script dispatch, and the calling script
 //! reads its own pending value back.
 
+use std::mem::MaybeUninit;
+
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value,
 };
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::Vec3;
 
 use crate::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
@@ -58,36 +61,30 @@ fn write<T: Copy + Send + Sync + 'static>(
     apply(e, move |tilemap| setting_status(set(tilemap, value)))
 }
 
-/// # Safety
-///
-/// `out` must be a valid, writable `FfiVec3` pointer.
-unsafe fn read_vec3(
+/// Write the vector setting `read` returns, or the calling script's pending
+/// value under `key`.
+fn read_vec3(
     entity: FfiEntity,
     key: &'static str,
     read: fn(&Tilemap3D) -> Vec3,
-    out: *mut FfiVec3,
+    out: &mut MaybeUninit<FfiVec3>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null vector output pointer");
-        return StatusCode::InvalidArgument;
-    }
     with_tilemap(entity, |_, e, tilemap| {
-        unsafe { *out = ffi_vec3(observed(e, key, read(tilemap))) };
+        out.write(ffi_vec3(observed(e, key, read(tilemap))));
         StatusCode::Ok
     })
 }
 
 /// Read the size of one cell in tilemap-local units.
-///
-/// # Safety
-///
-/// `out_cell_size` must be a valid, writable `FfiVec3` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_cell_size(
+pub extern "C" fn acacia_tilemap3d_get_cell_size(
     entity: FfiEntity,
-    out_cell_size: *mut FfiVec3,
+    out_cell_size: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    unsafe { read_vec3(entity, CELL_SIZE, Tilemap3D::cell_size, out_cell_size) }
+    match required(out_cell_size) {
+        Ok(out) => read_vec3(entity, CELL_SIZE, Tilemap3D::cell_size, out),
+        Err(err) => report("out_cell_size", err),
+    }
 }
 
 /// Set the size of one cell; every component must be finite and above
@@ -105,16 +102,15 @@ pub extern "C" fn acacia_tilemap3d_set_cell_size(
 }
 
 /// Read where a tile sits in its cell, as a fraction of the cell size.
-///
-/// # Safety
-///
-/// `out_tile_anchor` must be a valid, writable `FfiVec3` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_tile_anchor(
+pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
     entity: FfiEntity,
-    out_tile_anchor: *mut FfiVec3,
+    out_tile_anchor: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    unsafe { read_vec3(entity, TILE_ANCHOR, Tilemap3D::tile_anchor, out_tile_anchor) }
+    match required(out_tile_anchor) {
+        Ok(out) => read_vec3(entity, TILE_ANCHOR, Tilemap3D::tile_anchor, out),
+        Err(err) => report("out_tile_anchor", err),
+    }
 }
 
 /// Set where a tile sits in its cell; every component must be finite.
@@ -131,22 +127,18 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
 }
 
 /// Read whether the tiles cast shadows: 1 or 0.
-///
-/// # Safety
-///
-/// `out_cast_shadows` must be a valid, writable `u8` pointer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_get_cast_shadows(
+pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
     entity: FfiEntity,
-    out_cast_shadows: *mut u8,
+    out_cast_shadows: Out<'_, u8>,
 ) -> StatusCode {
-    if out_cast_shadows.is_null() {
-        set_last_error("null shadow output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_cast_shadows = match required(out_cast_shadows) {
+        Ok(out) => out,
+        Err(err) => return report("out_cast_shadows", err),
+    };
     with_tilemap(entity, |_, e, tilemap| {
         let cast = observed(e, CAST_SHADOWS, tilemap.cast_shadows());
-        unsafe { *out_cast_shadows = u8::from(cast) };
+        out_cast_shadows.write(u8::from(cast));
         StatusCode::Ok
     })
 }
