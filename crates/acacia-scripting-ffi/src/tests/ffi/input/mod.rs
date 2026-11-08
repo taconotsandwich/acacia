@@ -211,3 +211,5 @@ mod text_sessions;
 mod device_events;
 
 mod binding_events;
+
+mod providers;

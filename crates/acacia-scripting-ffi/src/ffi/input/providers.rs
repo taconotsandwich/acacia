@@ -30,19 +30,18 @@ pub(super) fn stream(context: u64, device: u32) -> Option<Shared> {
 }
 
 /// # Safety
-/// A non-null callback has the PanelCallback signature and remains callable
-/// until this context closes. It is invoked only outside world borrows.
+/// A `panel` callback must remain callable with any context and user
+/// arguments until this context closes. It is invoked only outside world
+/// borrows.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_input_provider_create(resolution: u8, panel: *const u8) -> u64 {
+pub unsafe extern "C" fn acacia_input_provider_create(
+    resolution: u8,
+    panel: Option<PanelCallback>,
+) -> u64 {
     let resolution = match resolution {
         0 => acacia_input::InputResolution::Bindings,
         1 => acacia_input::InputResolution::Actions,
         _ => return 0,
-    };
-    let panel = if panel.is_null() {
-        None
-    } else {
-        Some(unsafe { std::mem::transmute::<*const u8, PanelCallback>(panel) })
     };
     write_world(|world| {
         if world.get_resource::<InputResource>().is_none() {
