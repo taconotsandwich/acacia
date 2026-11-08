@@ -37,6 +37,7 @@ pub fn acacia_web_bridge_alloc(size: u32, align: u32) -> u32 {
     let Some(layout) = web_bridge_layout(size, align) else {
         wasm_bindgen::throw_str("invalid Acacia web bridge allocation layout");
     };
+    // SAFETY: layout has a nonzero size, since a zero size returned above.
     let ptr = unsafe { std::alloc::alloc(layout) };
     if ptr.is_null() {
         std::alloc::handle_alloc_error(layout);
@@ -44,14 +45,25 @@ pub fn acacia_web_bridge_alloc(size: u32, align: u32) -> u32 {
     ptr as u32
 }
 
+/// Frees a block that [`acacia_web_bridge_alloc`] returned.
+///
+/// A zero `ptr` or a zero `size` frees nothing.
+///
+/// # Safety
+///
+/// A nonzero `ptr` must be a block that `acacia_web_bridge_alloc(size, align)`
+/// returned with these same `size` and `align` values and that has not been
+/// freed since.
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn acacia_web_bridge_free(ptr: u32, size: u32, align: u32) {
+pub unsafe fn acacia_web_bridge_free(ptr: u32, size: u32, align: u32) {
     if ptr == 0 || size == 0 {
         return;
     }
     let Some(layout) = web_bridge_layout(size, align) else {
         wasm_bindgen::throw_str("invalid Acacia web bridge free layout");
     };
+    // SAFETY: the caller promises ptr came from acacia_web_bridge_alloc with
+    // this same size and align, so layout is the one it was allocated with.
     unsafe {
         std::alloc::dealloc(ptr as usize as *mut u8, layout);
     }
