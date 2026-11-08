@@ -1,5 +1,17 @@
+use std::mem::MaybeUninit;
+
 use super::*;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+fn get_probe(entity: FfiEntity) -> FfiReflectionProbe {
+    let mut out = MaybeUninit::<FfiReflectionProbe>::uninit();
+    assert_eq!(
+        acacia_reflection_probe_get(entity, Some(&mut out)),
+        StatusCode::Ok
+    );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
+}
 
 #[test]
 fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
@@ -22,13 +34,10 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
         assert_eq!(
-            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            acacia_reflection_probe_set(entity.into(), Some(&data)),
             StatusCode::Ok
         );
-        assert_eq!(
-            unsafe { acacia_reflection_probe_get(entity.into(), &mut data) },
-            StatusCode::Ok
-        );
+        data = get_probe(entity.into());
         assert_eq!(decode(data), Some(authored.clone()));
         scope.with_mut(|world| {
             assert_eq!(
@@ -65,7 +74,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
             },
         ] {
             assert_eq!(
-                unsafe { acacia_reflection_probe_set(entity.into(), &invalid) },
+                acacia_reflection_probe_set(entity.into(), Some(&invalid)),
                 StatusCode::InvalidArgument
             );
         }
@@ -73,14 +82,10 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         script_commands::begin_script_overlay();
         data.importance = 9;
         assert_eq!(
-            read_world(|_| unsafe { acacia_reflection_probe_set(entity.into(), &data) }).unwrap(),
+            read_world(|_| acacia_reflection_probe_set(entity.into(), Some(&data))).unwrap(),
             StatusCode::Ok
         );
-        let mut read = data;
-        assert_eq!(
-            unsafe { acacia_reflection_probe_get(entity.into(), &mut read) },
-            StatusCode::Ok
-        );
+        let read = get_probe(entity.into());
         assert_eq!(read.importance, 9);
         scope.with_mut(|world| {
             assert_eq!(
@@ -119,42 +124,31 @@ fn reflection_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     assert!(handle.set_loaded(data));
     let handle =
         acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
-    let mut dimensions = [0; 2];
+    let mut dimensions = MaybeUninit::<[u32; 2]>::uninit();
+    // SAFETY: a null value buffer is a size query; nothing is written there.
     let count = unsafe {
-        acacia_reflection_probe_data_values(
-            handle,
-            dimensions.as_mut_ptr(),
-            std::ptr::null_mut(),
-            0,
-        )
+        acacia_reflection_probe_data_values(handle, Some(&mut dimensions), std::ptr::null_mut(), 0)
     };
-    assert_eq!(dimensions, [1, 1]);
+    // SAFETY: the export returned a count, so it wrote the dimensions.
+    assert_eq!(unsafe { dimensions.assume_init() }, [1, 1]);
     assert_eq!(count as usize, expected.len());
     let mut values = vec![0; count as usize];
-    assert_eq!(
-        unsafe {
-            acacia_reflection_probe_data_values(
-                handle,
-                dimensions.as_mut_ptr(),
-                values.as_mut_ptr(),
-                count,
-            )
-        },
-        count
-    );
+    // SAFETY: `values` holds `count` writable u16 slots.
+    let written = unsafe {
+        acacia_reflection_probe_data_values(
+            handle,
+            Some(&mut dimensions),
+            values.as_mut_ptr(),
+            count,
+        )
+    };
+    assert_eq!(written, count);
     assert_eq!(values, expected);
     let mut too_small = [0xbeef];
-    assert_eq!(
-        unsafe {
-            acacia_reflection_probe_data_values(
-                handle,
-                std::ptr::null_mut(),
-                too_small.as_mut_ptr(),
-                1,
-            )
-        },
-        -1
-    );
+    // SAFETY: `too_small` holds one writable u16 slot.
+    let status =
+        unsafe { acacia_reflection_probe_data_values(handle, None, too_small.as_mut_ptr(), 1) };
+    assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(
         crate::ffi::asset::acacia_handle_release(handle),
@@ -184,7 +178,7 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
         script_commands::enter_deferred();
         script_commands::begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            acacia_reflection_probe_set(entity.into(), Some(&data)),
             StatusCode::Ok
         );
         assert_eq!(
@@ -223,7 +217,7 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
         });
         data.mode = FfiReflectionProbeMode::BAKED;
         assert_eq!(
-            unsafe { acacia_reflection_probe_set(entity.into(), &data) },
+            acacia_reflection_probe_set(entity.into(), Some(&data)),
             StatusCode::Ok
         );
         assert_eq!(

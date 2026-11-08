@@ -1,19 +1,24 @@
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 
 /// # Safety
-/// `out_dimensions`, when non-null, holds 2 u32 values. `out_ptr`, when
-/// non-null with positive `out_len`, holds that many non-overlapping u16 values.
+/// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_lightmap_data_values(
     handle: u64,
-    out_dimensions: *mut u32,
+    out_dimensions: Out<'_, [u32; 2]>,
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid lighting data output length");
-        return -1;
-    }
+    // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ptr", err);
+            return -1;
+        }
+    };
     let Some(data) =
         acacia_scripting_core::assets::loaded_asset::<acacia_light3d::LightmapData>(handle)
     else {
@@ -21,22 +26,14 @@ pub unsafe extern "C" fn acacia_lightmap_data_values(
         return -1;
     };
     let channels = data.rgba16_float();
-    if !out_ptr.is_null() && out_len > 0 && (out_len as usize) < channels.len() {
+    if !out.is_empty() && out.len() < channels.len() {
         set_last_error("lighting data output is too small");
         return -1;
     }
-    let dimensions = data.size();
-    if !out_dimensions.is_null() {
-        unsafe {
-            std::ptr::copy_nonoverlapping(dimensions.as_ptr(), out_dimensions, dimensions.len());
-        }
+    if let Some(out_dimensions) = out_dimensions {
+        out_dimensions.write(data.size());
     }
-    if !out_ptr.is_null() && out_len > 0 {
-        unsafe {
-            std::ptr::copy_nonoverlapping(channels.as_ptr(), out_ptr, channels.len());
-        }
-    }
-    channels.len() as i32
+    copy_exact(out, channels).required as i32
 }
 
 #[cfg(test)]

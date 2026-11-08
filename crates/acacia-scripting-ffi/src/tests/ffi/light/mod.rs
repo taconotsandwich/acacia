@@ -1,8 +1,11 @@
+use std::mem::MaybeUninit;
+
 use acacia_ecs::world::World;
 
 use super::*;
 mod area;
 mod atmosphere;
+mod buffers;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
@@ -13,6 +16,13 @@ fn setup_world() -> World {
     world.register_component::<acacia_light3d::PointLight3D>("PointLight3D");
     world.register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
     world
+}
+
+fn get_light(entity: FfiEntity) -> FfiLight {
+    let mut out = MaybeUninit::<FfiLight>::uninit();
+    assert_eq!(acacia_light_get(entity, Some(&mut out)), StatusCode::Ok);
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    unsafe { out.assume_init() }
 }
 
 #[test]
@@ -42,31 +52,10 @@ fn directional_light_round_trip() {
             atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
 
-        let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+        let status = acacia_light_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = get_light(entity);
         assert_eq!(out.light_type, FfiLightType::DIRECTIONAL);
         assert_eq!(out.color_r, 1.0);
         assert_eq!(out.color_g, 0.9);
@@ -107,31 +96,10 @@ fn point_light_round_trip() {
             atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
 
-        let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+        let status = acacia_light_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = get_light(entity);
         assert_eq!(out.light_type, FfiLightType::POINT);
         assert_eq!(out.range, 25.0);
         assert_eq!(out.casts_shadows, light.casts_shadows);
@@ -169,31 +137,10 @@ fn spot_light_round_trip() {
             atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
 
-        let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+        let status = acacia_light_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = get_light(entity);
         assert_eq!(out.light_type, FfiLightType::SPOT);
         assert_eq!(out.inner_angle, 0.2);
         assert_eq!(out.outer_angle, 0.5);
@@ -234,28 +181,28 @@ fn light_set_rejects_invalid_ffi_values() {
 
         light.light_type = FfiLightType(255);
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
         light.light_type = FfiLightType::POINT;
         light.color_r = f32::NAN;
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
         light.color_r = 1.0;
         light.intensity = -1.0;
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
         light.intensity = 800.0;
         light.range = 0.0;
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
@@ -264,14 +211,14 @@ fn light_set_rejects_invalid_ffi_values() {
         light.inner_angle = 0.8;
         light.outer_angle = 0.5;
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
         light.inner_angle = 0.2;
         light.outer_angle = std::f32::consts::PI + 0.1;
         assert_eq!(
-            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            acacia_light_set(entity, Some(&light)),
             StatusCode::InvalidArgument
         );
 
@@ -309,7 +256,7 @@ fn light_set_rejects_invalid_ffi_values() {
             },
         ] {
             assert_eq!(
-                unsafe { acacia_light_set(entity, &invalid) },
+                acacia_light_set(entity, Some(&invalid)),
                 StatusCode::InvalidArgument
             );
         }
@@ -322,27 +269,8 @@ fn light_get_no_component() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+        let mut out = MaybeUninit::<FfiLight>::uninit();
+        let status = acacia_light_get(entity, Some(&mut out));
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
     .expect("no world is bound");
@@ -353,7 +281,7 @@ fn light_get_null_ptr() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = unsafe { acacia_light_get(entity, std::ptr::null_mut()) };
+        let status = acacia_light_get(entity, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -366,27 +294,8 @@ fn light_get_dead_entity() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+        let mut out = MaybeUninit::<FfiLight>::uninit();
+        let status = acacia_light_get(entity, Some(&mut out));
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -394,27 +303,8 @@ fn light_get_dead_entity() {
 
 #[test]
 fn light_get_no_world() {
-    let mut out = FfiLight {
-        light_type: FfiLightType::DIRECTIONAL,
-        color_r: 0.0,
-        color_g: 0.0,
-        color_b: 0.0,
-        intensity: 0.0,
-        range: 0.0,
-        inner_angle: 0.0,
-        outer_angle: 0.0,
-        casts_shadows: 1,
-        contact_shadows: 0,
-        angular_diameter: 0.53,
-        source_radius: 0.0,
-        shadow_resolution: 1024,
-        size_x: 0.0,
-        size_y: 0.0,
-        radius: 0.0,
-        luminance: 0.0,
-        atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-    };
-    let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
+    let mut out = MaybeUninit::<FfiLight>::uninit();
+    let status = acacia_light_get(FfiEntity(1), Some(&mut out));
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -490,31 +380,10 @@ fn deferred_light_read_your_writes() {
             luminance: 0.0,
             atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
         };
-        let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
+        let status = acacia_light_set(entity, Some(&written));
         assert_eq!(status, StatusCode::Ok);
 
-        let mut out = FfiLight {
-            light_type: FfiLightType::DIRECTIONAL,
-            color_r: 0.0,
-            color_g: 0.0,
-            color_b: 0.0,
-            intensity: 0.0,
-            range: 0.0,
-            inner_angle: 0.0,
-            outer_angle: 0.0,
-            casts_shadows: 1,
-            contact_shadows: 0,
-            angular_diameter: 0.53,
-            source_radius: 0.0,
-            shadow_resolution: 1024,
-            size_x: 0.0,
-            size_y: 0.0,
-            radius: 0.0,
-            luminance: 0.0,
-            atmosphere_light: acacia_scripting_core::FfiAtmosphereLight::NONE,
-        };
-        let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
-        assert_eq!(status, StatusCode::Ok);
+        let out = get_light(entity);
         assert_eq!(
             out.intensity, 9.0,
             "getter must read its own deferred write"

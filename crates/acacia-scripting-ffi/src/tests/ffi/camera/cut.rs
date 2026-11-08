@@ -111,7 +111,7 @@
             begin_script_overlay();
             let data = perspective_camera(1.2, 8);
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &data) },
+                acacia_camera3d_set(entity, Some(&data)),
                 StatusCode::Ok
             );
             assert_eq!(acacia_camera3d_cut(entity), StatusCode::Ok);
@@ -167,11 +167,13 @@
                     })
                 };
                 assert_eq!(
+                    // SAFETY: the argument is a live, readable `FfiTransform3D`.
                     unsafe { acacia_entity_set_transform_3d(camera.into(), &transform(1.0)) },
                     StatusCode::Ok
                 );
                 assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
                 assert_eq!(
+                    // SAFETY: the argument is a live, readable `FfiTransform3D`.
                     unsafe { acacia_entity_set_transform_3d(camera.into(), &transform(42.0)) },
                     StatusCode::Ok
                 );

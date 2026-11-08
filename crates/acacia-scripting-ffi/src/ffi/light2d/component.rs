@@ -1,7 +1,8 @@
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, StatusCode, report};
 use glam::Vec2;
 
 fn invalid_light2d<T>(message: &str) -> Result<T, StatusCode> {
@@ -153,16 +154,12 @@ pub(crate) fn write_light2d(
 // ---------------------------------------------------------------------------
 
 /// Read whichever 2D light component the entity carries into `*out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiLight2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLight2D) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -176,12 +173,12 @@ pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLigh
         if acacia_scripting_core::script_commands::is_deferred()
             && let Some(light) = acacia_scripting_core::script_commands::overlay_get_light2d(e)
         {
-            unsafe { *out = light };
+            out.write(light);
             return StatusCode::Ok;
         }
         match read_light2d(world, e) {
             Some(light) => {
-                unsafe { *out = light };
+                out.write(light);
                 StatusCode::Ok
             }
             None => {
@@ -202,21 +199,12 @@ pub unsafe extern "C" fn acacia_light2d_get(entity: FfiEntity, out: *mut FfiLigh
 ///
 /// If the entity is in a deferred-write context the command is buffered and
 /// applied at flush time.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiLight2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_light2d_set(
-    entity: FfiEntity,
-    data: *const FfiLight2D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let ffi_light = unsafe { *data };
+pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>) -> StatusCode {
+    let ffi_light = match required(data) {
+        Ok(data) => *data,
+        Err(err) => return report("data", err),
+    };
     if let Err(status) = validate_light2d(&ffi_light) {
         return status;
     }

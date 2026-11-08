@@ -95,12 +95,10 @@
                 renderer_id: [0x33; 16],
             };
 
-            let status = unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) };
+            let status = acacia_camera3d_set(entity, Some(&cam));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = FfiCamera3D::default();
-            let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
-            assert_eq!(status, StatusCode::Ok);
+            let out = get_cam(entity);
             assert_eq!(out.fov, 1.047);
             assert_eq!(out.aspect, 4.0 / 3.0);
             assert_eq!(out.orthographic_size, 20.0);
@@ -175,14 +173,10 @@
             };
             scope.with_mut(|world| world.add_component(e, authored));
 
-            let mut ffi = FfiCamera3D::default();
-            assert_eq!(
-                unsafe { acacia_camera3d_get(entity, &mut ffi as *mut FfiCamera3D) },
-                StatusCode::Ok
-            );
+            let mut ffi = get_cam(entity);
             ffi.priority = 12;
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::Ok
             );
 
@@ -212,7 +206,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -221,7 +215,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -230,7 +224,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -239,7 +233,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -249,7 +243,7 @@
                 ..default_camera
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -258,7 +252,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -267,7 +261,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -276,7 +270,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -286,7 +280,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::InvalidArgument
             );
 
@@ -305,7 +299,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&cam)),
                 StatusCode::Ok
             );
 
@@ -326,8 +320,8 @@
         enter_world(&mut world, |_| {
 
             let entity = acacia_entity_create();
-            let mut out = FfiCamera3D::default();
-            let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+            let mut out = MaybeUninit::<FfiCamera3D>::uninit();
+            let status = acacia_camera3d_get(entity, Some(&mut out));
             assert_eq!(status, StatusCode::ComponentNotFound);
 
         })
@@ -340,10 +334,10 @@
         enter_world(&mut world, |scope| {
 
             let entity = acacia_entity_create();
-            let status = unsafe { acacia_camera3d_set_culling_mask(entity, 0b1010) };
+            let status = acacia_camera3d_set_culling_mask(entity, 0b1010);
             assert_eq!(status, StatusCode::Ok);
 
-            let mask = unsafe { acacia_camera3d_get_culling_mask(entity) };
+            let mask = acacia_camera3d_get_culling_mask(entity);
             assert_eq!(mask, 0b1010);
 
             scope.with_mut(|world| {
@@ -367,24 +361,24 @@
                 render_type: FfiCameraRenderType::BASE,
                 ..Default::default()
             };
-            unsafe { acacia_camera3d_set(base, &base_cam) };
+            acacia_camera3d_set(base, Some(&base_cam));
 
             let overlay = acacia_entity_create();
             let overlay_cam = FfiCamera3D {
                 render_type: FfiCameraRenderType::OVERLAY,
                 ..Default::default()
             };
-            unsafe { acacia_camera3d_set(overlay, &overlay_cam) };
+            acacia_camera3d_set(overlay, Some(&overlay_cam));
 
             let status = acacia_camera3d_add_overlay(base, overlay);
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(acacia_camera3d_get_overlay_count(base), 1);
 
-            let mut out = FfiEntity(0);
-            let status =
-                unsafe { acacia_camera3d_get_overlay(base, 0, &mut out as *mut FfiEntity) };
+            let mut out = MaybeUninit::<FfiEntity>::uninit();
+            let status = acacia_camera3d_get_overlay(base, 0, Some(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(out, overlay);
+            // SAFETY: the export returned Ok, so it wrote the slot.
+            assert_eq!(unsafe { out.assume_init() }, overlay);
 
             let status = acacia_camera3d_remove_overlay(base, overlay);
             assert_eq!(status, StatusCode::Ok);
@@ -404,10 +398,10 @@
                 render_type: FfiCameraRenderType::BASE,
                 ..Default::default()
             };
-            unsafe { acacia_camera3d_set(base, &base_cam) };
+            acacia_camera3d_set(base, Some(&base_cam));
 
             let invalid_overlay = acacia_entity_create();
-            unsafe { acacia_camera3d_set(invalid_overlay, &base_cam) };
+            acacia_camera3d_set(invalid_overlay, Some(&base_cam));
 
             let status = acacia_camera3d_add_overlay(base, invalid_overlay);
             assert_eq!(status, StatusCode::InvalidArgument);
@@ -422,7 +416,7 @@
         enter_world(&mut world, |_| {
 
             let entity = acacia_entity_create();
-            let status = unsafe { acacia_camera3d_get(entity, std::ptr::null_mut()) };
+            let status = acacia_camera3d_get(entity, None);
             assert_eq!(status, StatusCode::InvalidArgument);
 
         })
@@ -437,8 +431,8 @@
             let entity = acacia_entity_create();
             acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-            let mut out = FfiCamera3D::default();
-            let status = unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) };
+            let mut out = MaybeUninit::<FfiCamera3D>::uninit();
+            let status = acacia_camera3d_get(entity, Some(&mut out));
             assert_eq!(status, StatusCode::EntityDead);
 
         })
@@ -447,22 +441,14 @@
 
     #[test]
     fn camera_get_no_world() {
-        let mut out = FfiCamera3D::default();
-        let status = unsafe { acacia_camera3d_get(FfiEntity(1), &mut out as *mut FfiCamera3D) };
+        let mut out = MaybeUninit::<FfiCamera3D>::uninit();
+        let status = acacia_camera3d_get(FfiEntity(1), Some(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
     #[test]
     fn world_to_screen_null_ptrs() {
-        let status = unsafe {
-            acacia_camera3d_world_to_screen(
-                FfiEntity(1),
-                std::ptr::null(),
-                800.0,
-                600.0,
-                std::ptr::null_mut(),
-            )
-        };
+        let status = acacia_camera3d_world_to_screen(FfiEntity(1), None, 800.0, 600.0, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
@@ -473,34 +459,15 @@
             y: 0.0,
             z: 0.0,
         };
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe {
-            acacia_camera3d_world_to_screen(
-                FfiEntity(1),
-                &wp as *const FfiVec3,
-                800.0,
-                600.0,
-                &mut out as *mut FfiVec3,
-            )
-        };
+        let mut out = MaybeUninit::<FfiVec3>::uninit();
+        let status =
+            acacia_camera3d_world_to_screen(FfiEntity(1), Some(&wp), 800.0, 600.0, Some(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
     #[test]
     fn screen_to_world_null_ptrs() {
-        let status = unsafe {
-            acacia_camera3d_screen_to_world(
-                FfiEntity(1),
-                std::ptr::null(),
-                800.0,
-                600.0,
-                std::ptr::null_mut(),
-            )
-        };
+        let status = acacia_camera3d_screen_to_world(FfiEntity(1), None, 800.0, 600.0, None);
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
@@ -511,20 +478,9 @@
             y: 300.0,
             z: 0.5,
         };
-        let mut out = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe {
-            acacia_camera3d_screen_to_world(
-                FfiEntity(1),
-                &sp as *const FfiVec3,
-                800.0,
-                600.0,
-                &mut out as *mut FfiVec3,
-            )
-        };
+        let mut out = MaybeUninit::<FfiVec3>::uninit();
+        let status =
+            acacia_camera3d_screen_to_world(FfiEntity(1), Some(&sp), 800.0, 600.0, Some(&mut out));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -541,7 +497,7 @@
                     ..FfiCamera3D::default()
                 };
                 assert_eq!(
-                    unsafe { acacia_camera3d_set(entity, &data) },
+                    acacia_camera3d_set(entity, Some(&data)),
                     StatusCode::Ok
                 );
                 assert_eq!(get_cam(entity).environment_effects, bits);
@@ -563,7 +519,7 @@
                     ..FfiCamera3D::default()
                 };
                 assert_eq!(
-                    unsafe { acacia_camera3d_set(entity, &data) },
+                    acacia_camera3d_set(entity, Some(&data)),
                     StatusCode::InvalidArgument
                 );
                 let unchanged = get_cam(entity);

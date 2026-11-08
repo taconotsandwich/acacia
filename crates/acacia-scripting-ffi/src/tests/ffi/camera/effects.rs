@@ -10,7 +10,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::Ok
             );
             let camera = scope.with_mut(|world| {
@@ -21,12 +21,7 @@
             });
             assert_eq!(camera.effects, acacia_render3d::CameraEffects::ALL);
 
-            let mut out = FfiCamera3D::default();
-            assert_eq!(
-                unsafe { acacia_camera3d_get(entity, &mut out as *mut FfiCamera3D) },
-                StatusCode::Ok
-            );
-            assert_eq!(out.effects, 3);
+            assert_eq!(get_cam(entity).effects, 3);
 
         })
         .expect("no world is bound");
@@ -46,7 +41,7 @@
                 ..FfiCamera3D::default()
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::InvalidArgument
             );
             scope.with_mut(|world| {

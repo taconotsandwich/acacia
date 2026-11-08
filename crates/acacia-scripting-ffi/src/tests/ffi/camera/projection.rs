@@ -24,6 +24,46 @@
         entity
     }
 
+    fn world_to_screen(entity: FfiEntity, point: FfiVec3) -> FfiVec3 {
+        let mut screen = MaybeUninit::<FfiVec3>::uninit();
+        let status =
+            acacia_camera3d_world_to_screen(entity, Some(&point), 1600.0, 900.0, Some(&mut screen));
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        unsafe { screen.assume_init() }
+    }
+
+    fn screen_to_world(entity: FfiEntity, point: FfiVec3) -> FfiVec3 {
+        let mut world_point = MaybeUninit::<FfiVec3>::uninit();
+        let status = acacia_camera3d_screen_to_world(
+            entity,
+            Some(&point),
+            1600.0,
+            900.0,
+            Some(&mut world_point),
+        );
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        unsafe { world_point.assume_init() }
+    }
+
+    fn screen_point_to_ray(entity: FfiEntity, x: f32, y: f32) -> (FfiVec3, FfiVec3) {
+        let mut origin = MaybeUninit::<FfiVec3>::uninit();
+        let mut dir = MaybeUninit::<FfiVec3>::uninit();
+        let status = acacia_camera3d_screen_point_to_ray(
+            entity,
+            x,
+            y,
+            1600.0,
+            900.0,
+            Some(&mut origin),
+            Some(&mut dir),
+        );
+        assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote both slots.
+        unsafe { (origin.assume_init(), dir.assume_init()) }
+    }
+
     fn ortho_camera(priority: i32) -> FfiCamera3D {
         FfiCamera3D {
             fov: 1.0,
@@ -55,21 +95,7 @@
                 y: 2.0,
                 z: 20.0,
             };
-            let mut screen = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_world_to_screen(
-                    entity,
-                    &wp as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut screen as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let screen = world_to_screen(entity, wp);
             // Camera at the origin looking +Z: the point's view depth is its Z.
             assert!(
                 (screen.z - 20.0).abs() < 1e-3,
@@ -98,21 +124,7 @@
                 y: p.y,
                 z: p.z,
             };
-            let mut screen = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_world_to_screen(
-                    entity,
-                    &wp as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut screen as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let screen = world_to_screen(entity, wp);
             // The up-offset is perpendicular to forward, so depth is exactly 12.
             assert!(
                 (screen.z - 12.0).abs() < 1e-3,
@@ -120,21 +132,7 @@
                 screen.z
             );
 
-            let mut back = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_to_world(
-                    entity,
-                    &screen as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut back as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let back = screen_to_world(entity, screen);
             assert!(
                 (back.x - p.x).abs() < 1e-2
                     && (back.y - p.y).abs() < 1e-2
@@ -170,21 +168,7 @@
                 y: 450.0,
                 z: 0.0,
             };
-            let mut back = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_to_world(
-                    entity,
-                    &sp as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut back as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let back = screen_to_world(entity, sp);
             // A perspective pixel ray passes through the camera, where depth is zero.
             assert!(
                 (back.x - position.x).abs() < 1e-3
@@ -212,28 +196,7 @@
                 )
             });
 
-            let mut origin = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let mut dir = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_point_to_ray(
-                    entity,
-                    800.0,
-                    450.0,
-                    1600.0,
-                    900.0,
-                    &mut origin as *mut FfiVec3,
-                    &mut dir as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let (origin, dir) = screen_point_to_ray(entity, 800.0, 450.0);
             assert!(
                 dir.z > 0.999 && dir.x.abs() < 1e-3 && dir.y.abs() < 1e-3,
                 "center ray dir <{}, {}, {}>, want +Z",
@@ -274,44 +237,9 @@
                 y: p.y,
                 z: p.z,
             };
-            let mut screen = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_world_to_screen(
-                    entity,
-                    &wp as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut screen as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let screen = world_to_screen(entity, wp);
 
-            let mut origin = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let mut dir = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_point_to_ray(
-                    entity,
-                    screen.x,
-                    screen.y,
-                    1600.0,
-                    900.0,
-                    &mut origin as *mut FfiVec3,
-                    &mut dir as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let (origin, dir) = screen_point_to_ray(entity, screen.x, screen.y);
 
             let d = glam::Vec3::new(dir.x, dir.y, dir.z);
             let to_p = p - glam::Vec3::new(origin.x, origin.y, origin.z);
@@ -343,42 +271,14 @@
                 y: -2.0,
                 z: 25.0,
             };
-            let mut screen = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_world_to_screen(
-                    entity,
-                    &wp as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut screen as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let screen = world_to_screen(entity, wp);
             assert!(
                 (screen.z - 25.0).abs() < 1e-3,
                 "ortho depth = {}, want 25.0",
                 screen.z
             );
 
-            let mut back = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_to_world(
-                    entity,
-                    &screen as *const FfiVec3,
-                    1600.0,
-                    900.0,
-                    &mut back as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let back = screen_to_world(entity, screen);
             assert!(
                 (back.x - 3.0).abs() < 1e-2
                     && (back.y + 2.0).abs() < 1e-2
@@ -390,28 +290,7 @@
             );
 
             // Orthographic pixel rays are parallel to the camera forward axis.
-            let mut origin = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let mut dir = FfiVec3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            };
-            let status = unsafe {
-                acacia_camera3d_screen_point_to_ray(
-                    entity,
-                    200.0,
-                    100.0,
-                    1600.0,
-                    900.0,
-                    &mut origin as *mut FfiVec3,
-                    &mut dir as *mut FfiVec3,
-                )
-            };
-            assert_eq!(status, StatusCode::Ok);
+            let (_, dir) = screen_point_to_ray(entity, 200.0, 100.0);
             assert!(
                 dir.z > 0.999,
                 "ortho off-center ray dir <{}, {}, {}>, want +Z",
@@ -425,43 +304,31 @@
 
     #[test]
     fn screen_point_to_ray_null_ptrs() {
-        let status = unsafe {
-            acacia_camera3d_screen_point_to_ray(
-                FfiEntity(1),
-                400.0,
-                300.0,
-                800.0,
-                600.0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
+        let status = acacia_camera3d_screen_point_to_ray(
+            FfiEntity(1),
+            400.0,
+            300.0,
+            800.0,
+            600.0,
+            None,
+            None,
+        );
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
     fn screen_point_to_ray_no_world() {
-        let mut origin = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let mut dir = FfiVec3 {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        };
-        let status = unsafe {
-            acacia_camera3d_screen_point_to_ray(
-                FfiEntity(1),
-                400.0,
-                300.0,
-                800.0,
-                600.0,
-                &mut origin as *mut FfiVec3,
-                &mut dir as *mut FfiVec3,
-            )
-        };
+        let mut origin = MaybeUninit::<FfiVec3>::uninit();
+        let mut dir = MaybeUninit::<FfiVec3>::uninit();
+        let status = acacia_camera3d_screen_point_to_ray(
+            FfiEntity(1),
+            400.0,
+            300.0,
+            800.0,
+            600.0,
+            Some(&mut origin),
+            Some(&mut dir),
+        );
         assert_eq!(status, StatusCode::InternalError);
     }
 

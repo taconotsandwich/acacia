@@ -23,7 +23,7 @@
 
             let ffi = automatic_camera();
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&ffi)),
                 StatusCode::Ok
             );
             let camera = scope.with_mut(|world| {
@@ -56,7 +56,7 @@
                 ..ffi
             };
             assert_eq!(
-                unsafe { acacia_camera3d_set(entity, &unset as *const FfiCamera3D) },
+                acacia_camera3d_set(entity, Some(&unset)),
                 StatusCode::Ok
             );
             let camera = scope.with_mut(|world| {
@@ -116,7 +116,7 @@
             ];
             for cam in invalid {
                 assert_eq!(
-                    unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+                    acacia_camera3d_set(entity, Some(&cam)),
                     StatusCode::InvalidArgument,
                     "{cam:?} must be rejected"
                 );
@@ -143,13 +143,14 @@
             let entity = acacia_entity_create();
             let e = acacia_core::Entity::from(entity);
             let read = || {
-                let mut ev100 = f32::NAN;
-                let status = unsafe { acacia_camera3d_get_exposure_ev100(entity, &mut ev100) };
-                (status, ev100)
+                let mut ev100 = MaybeUninit::new(f32::NAN);
+                let status = acacia_camera3d_get_exposure_ev100(entity, Some(&mut ev100));
+                // SAFETY: the slot starts initialized and the export only stores whole values.
+                (status, unsafe { ev100.assume_init() })
             };
             assert_eq!(read().0, StatusCode::ComponentNotFound);
             assert_eq!(
-                unsafe { acacia_camera3d_get_exposure_ev100(entity, std::ptr::null_mut()) },
+                acacia_camera3d_get_exposure_ev100(entity, None),
                 StatusCode::InvalidArgument
             );
 
