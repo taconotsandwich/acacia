@@ -147,6 +147,10 @@ impl LoadedLibrary {
         let Some(library) = self.library.as_ref() else {
             return Ok(None);
         };
+        // SAFETY: This method's own `# Safety` section requires `T` to match the exported symbol
+        // and limits the value's validity to this handle's lifetime, which is the requirement
+        // `DynamicLibrary::symbol_value` places on `T`; `library` is borrowed from `self`, so the
+        // image stays loaded during the lookup.
         match unsafe { library.symbol_value::<T>(symbol) } {
             Ok(value) => Ok(Some(value)),
             Err(
@@ -398,6 +402,10 @@ impl FunctionRegistry {
             .ok_or_else(|| DylibError::NotLoaded {
                 name: name.to_owned(),
             })?;
+        // SAFETY: This function's `# Safety` contract (matching `T`, values valid only while the
+        // library stays loaded) is the one `LoadedLibrary::symbol_value` requires, forwarded
+        // unchanged; `loaded` is borrowed from `self.libraries`, so it cannot be unloaded during
+        // the call.
         unsafe { loaded.symbol_value::<T>(symbol) }
     }
 }
