@@ -7,6 +7,7 @@ use acacia_video::{
     BackendId, PlaybackSession, PlaybackState, Readiness, SourceRequest, VideoError,
     VideoErrorCategory, VideoFit, VideoSurfaceId,
 };
+use std::mem::MaybeUninit;
 
 fn blank_snapshot() -> FfiVideoSnapshot {
     FfiVideoSnapshot {
@@ -58,9 +59,10 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
 }
 
 fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
-    let mut snapshot = blank_snapshot();
-    let status = unsafe { acacia_video_read_snapshot(VIDEO_ABI_V1, surface, &mut snapshot) };
-    (status, snapshot)
+    let mut snapshot = MaybeUninit::new(blank_snapshot());
+    let status = acacia_video_read_snapshot(VIDEO_ABI_V1, surface, Some(&mut snapshot));
+    // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
+    (status, unsafe { snapshot.assume_init() })
 }
 
 fn read_message() -> String {
@@ -95,19 +97,21 @@ fn a_snapshot_reports_the_surface_it_names() {
 
 #[test]
 fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
-    let mut snapshot = blank_snapshot();
-    snapshot.surface = 0xABCD;
-    snapshot.abi_version = 99;
-    let before = snapshot;
+    let mut before = blank_snapshot();
+    before.surface = 0xABCD;
+    before.abi_version = 99;
+    let mut snapshot = MaybeUninit::new(before);
 
     for (version, reason) in [
         (0, "predates first supported version"),
         (VIDEO_ABI_V1 + 1, "is newer than supported version"),
     ] {
-        let status = unsafe { acacia_video_read_snapshot(version, 1, &mut snapshot) };
+        let status = acacia_video_read_snapshot(version, 1, Some(&mut snapshot));
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
-            snapshot, before,
+            // SAFETY: the slot starts initialized and the export only ever writes a whole snapshot.
+            unsafe { snapshot.assume_init() },
+            before,
             "ABI rejection must not write the output record"
         );
 
@@ -119,6 +123,22 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
         );
         assert!(error.contains(reason), "{error}");
     }
+}
+
+/// A missing output record is an argument error named after the parameter.
+#[test]
+fn a_null_snapshot_output_names_the_argument() {
+    let (mut world, id) = world_with_surface();
+    set_world_ptr(&mut world);
+    let status = acacia_video_read_snapshot(VIDEO_ABI_V1, id.token().get(), None);
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "out_snapshot: null pointer"
+    );
+    assert_eq!(read_message(), "", "a rejected read parks no message");
 }
 
 #[test]

@@ -1,11 +1,12 @@
 use std::cell::RefCell;
 
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness,
-    FfiVideoSnapshot,
+    FfiVideoSnapshot, report,
 };
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
 
@@ -105,25 +106,23 @@ fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
 /// Each call replaces the message [`acacia_video_snapshot_message`] reads, so a
 /// caller wanting the text of a failure must fetch it before reading another
 /// surface.
-///
-/// # Safety
-///
-/// `out_snapshot` must point to one writable snapshot.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_video_read_snapshot(
+pub extern "C" fn acacia_video_read_snapshot(
     abi_version: u32,
     surface: u64,
-    out_snapshot: *mut FfiVideoSnapshot,
+    out_snapshot: Out<'_, FfiVideoSnapshot>,
 ) -> StatusCode {
     if let Err(status) = require_video_abi(abi_version) {
         park_message(String::new());
         return status;
     }
-    if out_snapshot.is_null() {
-        set_last_error("invalid video snapshot output pointer");
-        park_message(String::new());
-        return StatusCode::InvalidArgument;
-    }
+    let out_snapshot = match required(out_snapshot) {
+        Ok(out) => out,
+        Err(err) => {
+            park_message(String::new());
+            return report("out_snapshot", err);
+        }
+    };
     let token = VideoSurfaceToken::from_raw(surface);
     if token == VideoSurfaceToken::NONE {
         set_last_error("video surface token names no surface");
@@ -195,7 +194,7 @@ pub unsafe extern "C" fn acacia_video_read_snapshot(
     };
 
     park_message(message);
-    unsafe { out_snapshot.write(ffi) };
+    out_snapshot.write(ffi);
     StatusCode::Ok
 }
 
