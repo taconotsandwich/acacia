@@ -458,7 +458,6 @@
     <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="OffMeshLinkData.cs" />
-    <Compile Include="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
     <Compile Include="NativeMethodsNet.cs" />

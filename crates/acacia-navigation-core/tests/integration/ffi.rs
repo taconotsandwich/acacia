@@ -16,17 +16,33 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod handle;
 mod streaming;
+#[cfg(feature = "test-fixtures")]
 mod test_fixtures;
 mod world;
+
+/// The fixture exports the source declares but the table lists only with the
+/// `test-fixtures` feature.
+const TEST_FIXTURE_EXPORTS: [&str; 4] = [
+    "acacia_test_world_install",
+    "acacia_test_world_uninstall",
+    "acacia_tiled_nav_bake_test_grid_tile",
+    "acacia_tiled_nav_free_test_bytes",
+];
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+    let mut unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
         .expect("the acacia-navigation-core sources are readable");
-    assert!(
-        unregistered.is_empty(),
-        "unregistered navigation FFI exports: {unregistered:?}"
+    unregistered.sort();
+    let expected: &[&str] = if cfg!(feature = "test-fixtures") {
+        &[]
+    } else {
+        &TEST_FIXTURE_EXPORTS
+    };
+    assert_eq!(
+        unregistered, expected,
+        "unregistered navigation FFI exports"
     );
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "navigation");
 }

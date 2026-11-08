@@ -1,3 +1,6 @@
+//! Fixture exports for the managed test suites, built only with the
+//! `test-fixtures` feature.
+
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
