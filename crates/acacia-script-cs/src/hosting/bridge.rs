@@ -31,6 +31,23 @@ pub struct CoreClrHost {
     host_kind: ManagedHostKind,
 }
 
+/// Let CoreCLR apply hot-reload metadata updates to assemblies built for
+/// debugging, by setting `DOTNET_MODIFIABLE_ASSEMBLIES=debug`.
+///
+/// CoreCLR reads this setting only from the process environment, never as a
+/// runtime property, so each binary that hosts CoreCLR calls this from `main`.
+/// A host that does not still runs scripts; an edit to them then reloads the
+/// whole assembly instead of applying a metadata update.
+///
+/// # Safety
+///
+/// Call it before any other thread starts, as the first statement of `main`:
+/// it writes the process environment, which no other thread may be reading.
+pub unsafe fn enable_modifiable_assemblies() {
+    // SAFETY: the caller runs this before any other thread exists.
+    unsafe { std::env::set_var("DOTNET_MODIFIABLE_ASSEMBLIES", "debug") };
+}
+
 impl CoreClrHost {
     pub fn init(runtime_config: &Path, host_kind: ManagedHostKind) -> Result<Self, ScriptingError> {
         let app_dir = runtime_config.parent().ok_or_else(|| {
@@ -50,10 +67,6 @@ impl CoreClrHost {
         hostfxr_path: &Path,
         host_kind: ManagedHostKind,
     ) -> Result<Self, ScriptingError> {
-        // Enable hot-reload metadata updates in dev mode.
-        // Safety: single-threaded at this point; no other thread reads this env var.
-        unsafe { std::env::set_var("DOTNET_MODIFIABLE_ASSEMBLIES", "debug") };
-
         let hostfxr = Hostfxr::load(hostfxr_path)?;
         let runtime = CoreClrRuntime::init(&hostfxr, runtime_config)?;
         Ok(Self {

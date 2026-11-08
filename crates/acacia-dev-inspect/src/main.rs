@@ -6,6 +6,8 @@ mod inspect;
 
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
+    // SAFETY: `main` has started no thread, and the relaunch above starts none.
+    unsafe { acacia_editor_cli::enable_modifiable_assemblies() };
     let args = env::args().skip(1).collect::<Vec<_>>();
     acacia_dev_support::task_exit(run(args))
 }

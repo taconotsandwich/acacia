@@ -257,6 +257,33 @@ fn call_managed_add() {
     assert_eq!(add(3, 4), 7);
 }
 
+/// CoreCLR takes `DOTNET_MODIFIABLE_ASSEMBLIES` only from the process
+/// environment, and no host writes it any more: a cargo test process gets it
+/// from `.cargo/config.toml`, and a runtime it starts can apply hot-reload
+/// metadata updates.
+#[test]
+fn a_cargo_test_runtime_applies_metadata_updates() {
+    assert_eq!(
+        std::env::var("DOTNET_MODIFIABLE_ASSEMBLIES").as_deref(),
+        Ok("debug")
+    );
+    let assembly_path = build_test_assembly();
+    let runtime = shared_runtime();
+
+    // SAFETY: `MetadataUpdatesSupported` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, and the shared runtime stays loaded.
+    let supported: extern "C" fn() -> i32 = unsafe {
+        runtime.get_function_pointer(
+            &assembly_path,
+            "TestAssembly.TestClass, TestAssembly",
+            "MetadataUpdatesSupported",
+        )
+    }
+    .expect("should find MetadataUpdatesSupported");
+
+    assert_eq!(supported(), 1);
+}
+
 #[test]
 fn assembly_not_found_error() {
     let runtime = shared_runtime();

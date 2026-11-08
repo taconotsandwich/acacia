@@ -1,5 +1,10 @@
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 fn main() {
+    #[cfg(feature = "scripting")]
+    {
+        // SAFETY: the first statement of `main`, before any thread starts.
+        unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
+    }
     match acacia_runtime::run_server() {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
@@ -16,6 +21,11 @@ fn main() {
     feature = "internal-window"
 ))]
 fn main() {
+    #[cfg(feature = "scripting")]
+    {
+        // SAFETY: the first statement of `main`, before any thread starts.
+        unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
+    }
     match acacia_runtime::run_native(acacia_runtime::AppBoot::default()) {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),
         Ok(_) => {}
@@ -32,6 +42,11 @@ fn main() {
     not(feature = "internal-window")
 ))]
 fn main() {
+    #[cfg(feature = "scripting")]
+    {
+        // SAFETY: the first statement of `main`, before any thread starts.
+        unsafe { acacia_script_cs::hosting::bridge::enable_modifiable_assemblies() };
+    }
     acacia_runtime::init_logging();
     match acacia_runtime::run_headless_once() {
         Ok(exit_code) if exit_code != 0 => std::process::exit(exit_code),

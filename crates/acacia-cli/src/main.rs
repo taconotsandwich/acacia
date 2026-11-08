@@ -387,6 +387,11 @@ fn default_server_target() -> Result<TargetPlatform, CliError> {
 }
 
 fn main() {
+    #[cfg(feature = "editor")]
+    {
+        // SAFETY: the first statement of `main`, before any thread starts.
+        unsafe { acacia_editor_cli::enable_modifiable_assemblies() };
+    }
     let cli = Cli::parse();
 
     let result = match cli.command {
