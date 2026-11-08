@@ -56,6 +56,9 @@ impl MetalDevice {
         })
     }
 
+    /// Calls `visit` once with `request.range` of the buffer, after submission `request.after`.
+    /// For a buffer the host can reach, `visit` runs under api_gate, so it must not call back
+    /// into this device.
     pub(crate) fn map_buffer_impl<'a>(
         &'a self,
         request: BufferReadback,
@@ -98,48 +101,11 @@ impl MetalDevice {
             visit(&[]);
             return Ok(());
         }
-        match source.value.storage_mode() {
-            MTLStorageMode::Shared => {
-                let progress = self.poll(PollMode::Poll)?;
-                if let Some(wait_for) = progress
-                    .latest_submitted
-                    .filter(|latest| *latest > request.after)
-                {
-                    self.poll(PollMode::WaitFor(wait_for))?;
-                }
-                visit_bytes(&source, request.range.start..request.range.end, visit)?;
-                return Ok(());
-            }
-            MTLStorageMode::Managed => {
-                let command_buffer = self.serialized(|| {
-                    let command_buffer =
-                        self.queue
-                            .commandBuffer()
-                            .ok_or_else(|| {
-                                RhiError::DeviceLost {
-                                    reason:
-                                        "Metal could not create a managed-buffer synchronization command buffer"
-                                            .to_string(),
-                                }
-                            })?;
-                    let encoder =
-                        command_buffer
-                            .blitCommandEncoder()
-                            .ok_or_else(|| RhiError::DeviceLost {
-                                reason:
-                                    "Metal could not create a managed-buffer synchronization encoder"
-                                        .to_string(),
-                            })?;
-                    encoder.synchronizeResource(ProtocolObject::from_ref(source.value.argument()));
-                    encoder.endEncoding();
-                    Ok::<_, RhiError>(CommittedCommandBuffer::commit(command_buffer))
-                })?;
-                command_buffer.wait_until_completed();
-                check_command_buffer(&command_buffer)?;
-                visit_bytes(&source, request.range.start..request.range.end, visit)?;
-                return Ok(());
-            }
-            _ => {}
+        if matches!(
+            source.value.storage_mode(),
+            MTLStorageMode::Shared | MTLStorageMode::Managed
+        ) {
+            return self.visit_host_buffer(&source, request.buffer, request.range, visit);
         }
         if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
             return Err(RhiError::UsageMismatch {
@@ -192,6 +158,79 @@ impl MetalDevice {
         command_buffer.wait_until_completed();
         check_command_buffer(&command_buffer)?;
         visit_bytes(&destination, 0..size, visit)
+    }
+
+    /// Shows `visit` `range` of `source`, a buffer the host can reach, once every submission that
+    /// used it has completed; the caller has waited for the submission the readback names. It
+    /// checks under api_gate and visits there too, so no submission or direct write can use the
+    /// buffer between the check and the end of the visit. A submission that used the buffer
+    /// meanwhile is waited for in turn, holding no lock. Managed storage is synchronized the same
+    /// way first, and again if a submission used the buffer during that wait.
+    fn visit_host_buffer(
+        &self,
+        source: &NativeBuffer,
+        handle: BufferHandle,
+        range: Range<u64>,
+        visit: &mut dyn FnMut(&[u8]),
+    ) -> RhiResult<()> {
+        let managed = source.value.storage_mode() == MTLStorageMode::Managed;
+        // The latest use of the buffer that the last synchronization of managed storage covered.
+        let mut synchronized = None;
+        loop {
+            let step = self.serialized(|| {
+                let progress = self.poll_impl(PollMode::Poll)?;
+                // A buffer destroyed meanwhile gains no later use, so the latest submission
+                // bounds its uses.
+                let last = self
+                    .buffers
+                    .lock()
+                    .get(handle)
+                    .map_or(progress.latest_submitted, |buffer| buffer.last_submission);
+                match last {
+                    Some(pending)
+                        if !submission_completed(Some(pending), progress.latest_completed) =>
+                    {
+                        Ok(HostReadback::Wait(pending))
+                    }
+                    _ if managed && synchronized != Some(last) => self
+                        .synchronize_managed(&source.value)
+                        .map(|command_buffer| HostReadback::Synchronize(command_buffer, last)),
+                    _ => visit_bytes(source, range.clone(), &mut *visit)
+                        .map(|()| HostReadback::Visited),
+                }
+            })?;
+            match step {
+                HostReadback::Wait(pending) => {
+                    self.poll(PollMode::WaitFor(pending))?;
+                }
+                HostReadback::Synchronize(command_buffer, last) => {
+                    command_buffer.wait_until_completed();
+                    check_command_buffer(&command_buffer)?;
+                    synchronized = Some(last);
+                }
+                HostReadback::Visited => return Ok(()),
+            }
+        }
+    }
+
+    /// Commits a blit that brings the GPU's writes to `buffer` into its managed storage.
+    fn synchronize_managed(&self, buffer: &MetalBuffer) -> RhiResult<CommittedCommandBuffer> {
+        let command_buffer = self
+            .queue
+            .commandBuffer()
+            .ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a managed-buffer synchronization command buffer"
+                    .to_string(),
+            })?;
+        let encoder = command_buffer
+            .blitCommandEncoder()
+            .ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a managed-buffer synchronization encoder"
+                    .to_string(),
+            })?;
+        encoder.synchronizeResource(ProtocolObject::from_ref(buffer.argument()));
+        encoder.endEncoding();
+        Ok(CommittedCommandBuffer::commit(command_buffer))
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {
@@ -276,6 +315,16 @@ pub(crate) fn submission_completed(
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
+/// What a host readback does after one check under api_gate.
+enum HostReadback {
+    /// Wait, holding no lock, for this submission, the latest to use the buffer.
+    Wait(SubmissionId),
+    /// Wait for this synchronization of managed storage, which covers the buffer's uses through
+    /// the submission given.
+    Synchronize(CommittedCommandBuffer, Option<SubmissionId>),
+    Visited,
+}
+
 /// Shows `visit` the bytes of `range` in `buffer`, which the GPU has finished writing.
 fn visit_bytes(
     buffer: &NativeBuffer,
@@ -289,10 +338,10 @@ fn visit_bytes(
             object: "buffer readback",
             reason: "range exceeds the buffer".to_string(),
         })?;
-    // SAFETY: the bytes lie inside the buffer, and the caller waited for every submission it
-    // was asked to observe. Nothing in this backend writes the range while `visit` borrows it
-    // unless the RHI caller submits a write to it from another thread meanwhile; the RHI
-    // leaves that ordering to its caller.
+    // SAFETY: the bytes lie inside the buffer, and nothing writes them while `visit` borrows
+    // them. Either the caller holds api_gate and saw every submission that used the buffer
+    // complete, so no submission or direct write can reach it until the visit returns, or the
+    // buffer is a readback copy that only the caller holds and whose copy has completed.
     visit(unsafe { bytes.as_ref() });
     Ok(())
 }

@@ -39,8 +39,9 @@ pub(crate) struct SubmissionState {
 }
 
 pub(crate) struct MetalDevice {
-    /// Held through every RhiDevice call except map_buffer's host reads and poll's blocking
-    /// wait. The native wrappers in `resources` rely on it to keep their calls on one thread.
+    /// Held through every RhiDevice call except while poll or map_buffer waits for the GPU, and
+    /// while map_buffer shows a private buffer's readback copy, which only that call holds. The
+    /// native wrappers in `resources` rely on it to keep their calls on one thread.
     api_gate: Mutex<()>,
     pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
     pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,

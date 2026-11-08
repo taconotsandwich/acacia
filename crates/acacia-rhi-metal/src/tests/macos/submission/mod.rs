@@ -1,6 +1,12 @@
 use std::{
     future::Future,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     task::{Context, Poll, Waker},
+    thread,
+    time::Duration,
 };
 
 use acacia_rhi::{
@@ -23,6 +29,10 @@ const TARGET_SIZE: u64 = 256;
 const SCRATCH_SIZE: u64 = 8 * 1024 * 1024;
 /// Number of full scratch-buffer copies queued ahead of the latest write.
 const BALLAST_COPY_COUNT: usize = 64;
+/// How long a map visit gives a write from another thread to land, were nothing holding it back.
+const WRITER_GRACE: Duration = Duration::from_millis(100);
+/// How long that writer waits for the visit to start before giving up.
+const VISIT_START_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn open_device() -> MetalDevice {
     let devices = MTLCopyAllDevices();
@@ -360,6 +370,75 @@ fn a_readback_past_the_end_of_its_buffer_is_refused() {
         panic!("Metal answers a readback in its first poll");
     };
     assert!(matches!(refused, Err(RhiError::InvalidDescriptor { .. })));
+}
+
+/// A write submitted from another thread while a map visit runs waits for the visit to return,
+/// rather than changing the bytes it reads.
+#[test]
+fn a_write_submitted_during_a_map_visit_waits_for_the_visit() {
+    let device = open_device();
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some("mapped while written".to_string()),
+            size: 16,
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            memory: MemoryIntent::CpuReadback,
+        })
+        .expect("Metal allocated the mapped buffer");
+    let cleared = device.submit(transfer(vec![clear(buffer)])).unwrap();
+    let (visiting, visit_started) = mpsc::channel();
+    let written = AtomicBool::new(false);
+    let (device, written) = (&device, &written);
+    let written_after = thread::scope(|scope| {
+        let writer = scope.spawn(move || {
+            visit_started.recv_timeout(VISIT_START_TIMEOUT).ok()?;
+            // The buffer is idle, so the host would apply this write in place at submit.
+            let id = device.submit(transfer(vec![write(buffer)])).unwrap();
+            written.store(true, Ordering::SeqCst);
+            Some(id)
+        });
+        let mut future = device.map_buffer(
+            BufferReadback {
+                buffer,
+                range: 0..16,
+                after: cleared,
+            },
+            Box::new(|bytes: &[u8]| {
+                let seen = bytes.to_vec();
+                visiting.send(()).unwrap();
+                thread::sleep(WRITER_GRACE);
+                assert!(
+                    !written.load(Ordering::SeqCst),
+                    "the write finished during the visit"
+                );
+                assert_eq!(bytes, seen, "the bytes changed during the visit");
+            }),
+        );
+        let Poll::Ready(mapped) =
+            Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
+        else {
+            panic!("Metal maps a shared buffer in its first poll");
+        };
+        mapped.expect("the map visit ran");
+        writer
+            .join()
+            .unwrap()
+            .expect("the writer saw the visit start")
+    });
+    let mut future = device.read_buffer(BufferReadback {
+        buffer,
+        range: 0..16,
+        after: written_after,
+    });
+    let Poll::Ready(bytes) = Future::poll(future.as_mut(), &mut Context::from_waker(Waker::noop()))
+    else {
+        panic!("Metal answers a readback in its first poll");
+    };
+    assert_eq!(
+        bytes.unwrap(),
+        vec![9; 16],
+        "the write landed after the visit"
+    );
 }
 
 impl MetalDevice {

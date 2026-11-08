@@ -166,9 +166,9 @@ pub(crate) struct MetalBuffer(Retained<ProtocolObject<dyn MTLBuffer>>);
 // SAFETY: Apple documents no thread rules for MTLBuffer; its headers only declare `label`,
 // `storageMode` and `length` atomic. Clones of one buffer can sit on several threads, so Send
 // already allows concurrent use, and the backend bounds it. Off the thread holding api_gate, only
-// map_buffer reaches a buffer, through `storage_mode` and `bytes` on a clone it took under the
-// gate; those read `storageMode`, `length` and `contents`, which Metal fixes when it creates the
-// buffer. Every other call (`set_label` on a pooled staging buffer, `did_modify_range`, and the
+// map_buffer reaches a buffer: it reads `storage_mode` of a clone it took under the gate, and
+// calls `bytes` on a readback copy it alone holds. Those read `storageMode`, `length` and
+// `contents`, which Metal fixes when it creates the buffer. Every other call (`set_label` on a pooled staging buffer, `did_modify_range`, and the
 // encoder and descriptor calls `argument` feeds) runs on the thread holding api_gate, so on one
 // thread at a time. A clone may be released, even last, on any thread; Apple documents no thread
 // rules for that either.
