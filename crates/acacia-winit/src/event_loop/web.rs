@@ -22,9 +22,14 @@ use super::input::{
     emit_touch_control_events, pointer_button_name, queue_input,
 };
 
+/// The animation-frame closure, shared with itself so each frame can request
+/// the next one.
+#[cfg(target_arch = "wasm32")]
+type FrameCallback = Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>;
+
 #[cfg(target_arch = "wasm32")]
 pub(super) struct WebFramePump {
-    _callback: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>,
+    _callback: FrameCallback,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -61,7 +66,7 @@ impl WebFramePump {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn request_animation_frame(callback: &Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>) {
+fn request_animation_frame(callback: &FrameCallback) {
     let Some(browser_window) = web_sys::window() else {
         return;
     };
@@ -121,6 +126,19 @@ type TouchPositions = Rc<RefCell<[[f32; 2]; MAX_FINGERS]>>;
 #[cfg(target_arch = "wasm32")]
 type HeldControls = Rc<RefCell<BTreeSet<&'static str>>>;
 
+/// What the four pointer listeners share: a touch contact keeps the same
+/// finger slot from `pointerdown` through `pointerup`, and a cancel releases
+/// the buttons an earlier press held.
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone)]
+struct PointerShared {
+    input_queue: SharedInputQueue,
+    window: Arc<Window>,
+    touch_slots: TouchSlots,
+    touch_positions: TouchPositions,
+    pressed_buttons: HeldControls,
+}
+
 #[cfg(target_arch = "wasm32")]
 impl WebInputBridge {
     pub(super) fn install(
@@ -137,48 +155,39 @@ impl WebInputBridge {
         let touch_positions = Rc::new(RefCell::new([[0.0; 2]; MAX_FINGERS]));
         let pressed_buttons = Rc::new(RefCell::new(BTreeSet::new()));
         let pressed_keys = Rc::new(RefCell::new(BTreeSet::new()));
+        let pointer = PointerShared {
+            input_queue: input_queue.clone(),
+            window: window.clone(),
+            touch_slots: touch_slots.clone(),
+            touch_positions: touch_positions.clone(),
+            pressed_buttons: pressed_buttons.clone(),
+        };
         install_pointer_listener(
             canvas,
             "pointermove",
             PointerDispatch::Position,
-            input_queue.clone(),
-            window.clone(),
-            touch_slots.clone(),
-            touch_positions.clone(),
-            pressed_buttons.clone(),
+            pointer.clone(),
             &mut listeners,
         );
         install_pointer_listener(
             canvas,
             "pointerdown",
             PointerDispatch::Press,
-            input_queue.clone(),
-            window.clone(),
-            touch_slots.clone(),
-            touch_positions.clone(),
-            pressed_buttons.clone(),
+            pointer.clone(),
             &mut listeners,
         );
         install_pointer_listener(
             canvas,
             "pointerup",
             PointerDispatch::Release,
-            input_queue.clone(),
-            window.clone(),
-            touch_slots.clone(),
-            touch_positions.clone(),
-            pressed_buttons.clone(),
+            pointer.clone(),
             &mut listeners,
         );
         install_pointer_listener(
             canvas,
             "pointercancel",
             PointerDispatch::Cancel,
-            input_queue.clone(),
-            window.clone(),
-            touch_slots.clone(),
-            touch_positions.clone(),
-            pressed_buttons.clone(),
+            pointer.clone(),
             &mut listeners,
         );
         install_keyboard_listener(
@@ -232,13 +241,16 @@ fn install_pointer_listener(
     canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     dispatch: PointerDispatch,
-    input_queue: SharedInputQueue,
-    window: Arc<Window>,
-    touch_slots: TouchSlots,
-    touch_positions: TouchPositions,
-    pressed_buttons: HeldControls,
+    shared: PointerShared,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
 ) {
+    let PointerShared {
+        input_queue,
+        window,
+        touch_slots,
+        touch_positions,
+        pressed_buttons,
+    } = shared;
     let canvas_for_event = canvas.clone();
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
         let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() else {

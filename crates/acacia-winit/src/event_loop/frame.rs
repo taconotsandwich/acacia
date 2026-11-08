@@ -95,19 +95,17 @@ impl AcaciaApp {
             #[cfg(not(target_arch = "wasm32"))]
             started: frame_started,
         };
-        if !crate::window_input::run_frame_steps(&mut steps, execution.updates()) {
-            return;
-        }
-
-        #[cfg(not(target_os = "ios"))]
-        if requested_exit_code(&self.app).is_some() {
-            event_loop.exit();
-        } else {
-            #[cfg(target_arch = "wasm32")]
-            if self.has_frame_work()
-                && let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID)
-            {
-                window.request_redraw();
+        if crate::window_input::run_frame_steps(&mut steps, execution.updates()) {
+            #[cfg(not(target_os = "ios"))]
+            if requested_exit_code(&self.app).is_some() {
+                event_loop.exit();
+            } else {
+                #[cfg(target_arch = "wasm32")]
+                if self.has_frame_work()
+                    && let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID)
+                {
+                    window.request_redraw();
+                }
             }
         }
     }
