@@ -217,6 +217,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "all(+mesh,-animation)",
             ),
             ("acacia-navigation-core", "integration", "ffi", "+ffi"),
+            (
+                "acacia-navigation-core",
+                "integration",
+                "ffi_test_fixtures",
+                "+test-fixtures",
+            ),
             ("acacia-navigation2d", "integration", "ffi", "+ffi"),
             ("acacia-net", "integration", "authority", "+authority"),
             (
