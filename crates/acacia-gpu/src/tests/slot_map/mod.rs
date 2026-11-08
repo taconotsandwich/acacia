@@ -85,3 +85,24 @@ fn double_remove_returns_error() {
     map.remove(h).unwrap();
     assert!(map.remove(h).is_err());
 }
+
+#[test]
+fn a_handle_rebuilt_from_arbitrary_bits_finds_only_a_live_entry() {
+    let mut map = SlotMap::<u32>::new("test");
+    let live = map.insert(7);
+    let stale = map.insert(8);
+    map.remove(stale).unwrap();
+    assert_eq!(map.get(Handle::from_bits(live.to_bits())).unwrap(), &7);
+    for bits in [
+        stale.to_bits(),
+        live.to_bits() ^ (1 << 32),
+        Handle::<u32>::PLACEHOLDER.to_bits(),
+        u64::MAX,
+    ] {
+        let forged = Handle::<u32>::from_bits(bits);
+        assert!(map.get(forged).is_err(), "{bits:#x} finds nothing");
+        assert!(map.get_mut(forged).is_err(), "{bits:#x} finds nothing");
+        assert!(map.remove(forged).is_err(), "{bits:#x} removes nothing");
+    }
+    assert_eq!(map.get(live).unwrap(), &7);
+}

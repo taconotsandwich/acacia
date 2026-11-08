@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_float(h, name, value) {
             StatusCode::Ok
         } else {
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_int(h, name, value) {
             StatusCode::Ok
         } else {
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_vector(h, name, [x, y, z, w]) {
             StatusCode::Ok
         } else {
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_buffer_binding(h, name, buffer_handle) {
             StatusCode::Ok
         } else {
@@ -233,7 +233,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_texture(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         if reg.set_texture_binding(h, name, texture_handle) {
             StatusCode::Ok
         } else {

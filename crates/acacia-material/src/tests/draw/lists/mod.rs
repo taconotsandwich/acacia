@@ -20,7 +20,7 @@ fn draw_command_prefers_vertex_buffer_override() {
         vertex_format: acacia_mesh::VertexFormat::Position,
         has_lightmap_uvs: false,
     };
-    let override_buffer = unsafe { BufferHandle::from_bits(1 << 32) };
+    let override_buffer = BufferHandle::from_bits(1 << 32);
     let cmd = DrawCommand {
         entity_index: 0,
         material_id: MaterialId(AssetId::NIL),

@@ -145,7 +145,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
         return Err("compute shader registry missing".to_string());
     }
 
-    let shader_handle: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+    let shader_handle: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
     let mut gpu_resources = RemovedComputeGpuResources::take(world, true);
     let destroyed = {
         let registry = world
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 
     match with_world(|world| {
         let reg = world.resource::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         match reg.find_kernel(h, name) {
             Some(idx) => {
                 unsafe { *out_index = idx as i32 };
@@ -242,7 +242,7 @@ pub extern "C" fn acacia_compute_shader_dispatch(
     }
 
     match with_world_mut(|world| {
-        let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
         let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
         if kernel_count == 0 {
             set_last_error("invalid shader handle");

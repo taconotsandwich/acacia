@@ -44,7 +44,7 @@ fn handle_bits_roundtrip() {
     let mut reg = RenderTextureRegistry::new();
     let h = reg.create(64, 64, RenderTextureFormat::Default).unwrap();
     let bits = h.to_bits();
-    let h2: Handle<RenderTexture> = unsafe { Handle::from_bits(bits) };
+    let h2: Handle<RenderTexture> = Handle::from_bits(bits);
     assert!(reg.get(h2).is_some());
 }
 

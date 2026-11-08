@@ -245,8 +245,7 @@ fn world_ui_pixel_matrix(world: &World, entry: &crate::UiCanvasDrawEntry) -> Opt
             let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
             // CurrentRenderView carries a RenderTexture handle's raw bits,
             // as it does when the render driver resolves the same target.
-            let handle =
-                unsafe { acacia_gpu::Handle::<acacia_gpu::RenderTexture>::from_bits(bits) };
+            let handle = acacia_gpu::Handle::<acacia_gpu::RenderTexture>::from_bits(bits);
             let target = targets.get(handle)?;
             (target.width, target.height)
         }

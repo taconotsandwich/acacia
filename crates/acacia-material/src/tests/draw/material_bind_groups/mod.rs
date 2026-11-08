@@ -66,10 +66,10 @@ fn loaded_texture_instance_identity_changes_only_on_reload() {
 
 #[test]
 fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
-    let first_sampler = unsafe { SamplerHandle::from_bits(1_u64 << 32) };
-    let second_sampler = unsafe { SamplerHandle::from_bits((1_u64 << 32) | 1) };
-    let first_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
-    let second_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
+    let first_sampler = SamplerHandle::from_bits(1_u64 << 32);
+    let second_sampler = SamplerHandle::from_bits((1_u64 << 32) | 1);
+    let first_texture = TextureHandle::from_bits(1_u64 << 32);
+    let second_texture = TextureHandle::from_bits((1_u64 << 32) | 1);
     let initial_samplers = [first_sampler; 10];
     let initial_textures = [first_texture; 10];
     let initial_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
@@ -307,8 +307,8 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
 #[test]
 fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     let asset_id = AssetId::new();
-    let srgb_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
-    let linear_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
+    let srgb_texture = TextureHandle::from_bits(1_u64 << 32);
+    let linear_texture = TextureHandle::from_bits((1_u64 << 32) | 1);
     let source = Arc::new(Texture {
         width: 1,
         height: 1,

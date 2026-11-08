@@ -128,7 +128,7 @@ pub(super) fn set_material_base_runtime_texture(
     mat_id: MaterialId,
     texture: Option<u64>,
 ) -> bool {
-    let texture = texture.map(|bits| unsafe { GpuHandle::<RuntimeTexture>::from_bits(bits) });
+    let texture = texture.map(GpuHandle::<RuntimeTexture>::from_bits);
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.albedo_texture = None;
         mat.albedo_runtime_texture = texture;

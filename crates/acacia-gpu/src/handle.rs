@@ -73,12 +73,13 @@ impl<T> Handle<T> {
 
     /// Reconstruct a handle from its raw u64 bit representation (for FFI).
     ///
-    /// # Safety
-    ///
-    /// The caller must ensure that `bits` was previously obtained from a
-    /// `Handle<T>::to_bits()` call with the same `T`.
+    /// Any bits are sound. A handle is only an index and a generation, and
+    /// every `SlotMap` lookup bounds-checks the index and compares the
+    /// generation, so bits that name no live entry find nothing. Bits from a
+    /// handle of another `T` may still name a live entry here, which is a
+    /// logic error, not undefined behavior.
     #[inline]
-    pub unsafe fn from_bits(bits: u64) -> Self {
+    pub fn from_bits(bits: u64) -> Self {
         Self {
             bits,
             _marker: PhantomData,

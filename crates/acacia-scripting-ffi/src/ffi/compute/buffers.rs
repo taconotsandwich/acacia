@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         if reg.set_data(h, slice) {
             StatusCode::Ok
         } else {
@@ -166,7 +166,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
     }
 
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         if let Err(err) = sync_compute_buffer_to_cpu_in_world(world, h) {
             set_last_error(&format!("failed to synchronize compute buffer: {err}"));
             return StatusCode::InternalError;
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_count(
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(entry) => {
                 unsafe { *out_count = entry.count as i32 };
@@ -248,7 +248,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         match reg.get(h) {
             Some(entry) => {
                 unsafe { *out_stride = entry.stride as i32 };
@@ -272,7 +272,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_stride(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, false);
         let destroyed = {
             let reg = world.resource_mut::<ComputeBufferRegistry>();
@@ -317,7 +317,7 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
     }
 
     match with_world_mut(|world| {
-        let buf_h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(buffer_handle) };
+        let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle);
         if world
             .resource::<ComputeBufferRegistry>()
             .get(buf_h)
@@ -382,7 +382,7 @@ pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) 
     match with_world_mut(|world| {
         let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         match reg.poll(h, gpu_resources.gpu.as_ref()) {
             Some(status) => {
                 unsafe { *out_status = status as u8 };
@@ -420,7 +420,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(
 
     match with_world(|world| {
         let reg = world.resource::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         match reg.get_data(h) {
             Some(data) => {
                 let copy_len = data.len().min(buf_len as usize);
@@ -448,7 +448,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
         if reg.release(h) {
             StatusCode::Ok
         } else {
