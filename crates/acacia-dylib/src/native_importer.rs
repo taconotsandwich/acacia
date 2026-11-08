@@ -52,11 +52,6 @@ impl NativeBytes {
     }
 }
 
-// Safety: `NativeBytes` is only shared as an immutable view. Its producer owns
-// the backing storage and must uphold the lifetime documented above.
-unsafe impl Send for NativeBytes {}
-unsafe impl Sync for NativeBytes {}
-
 pub type NativeImporterCallback =
     unsafe extern "C-unwind" fn(request: NativeBytes) -> NativeImporterResponse;
 pub type NativeImporterReleaseCallback =
@@ -64,17 +59,15 @@ pub type NativeImporterReleaseCallback =
 pub type NativeImporterManifestCallback = unsafe extern "C-unwind" fn() -> NativeImporterManifest;
 
 /// One native importer declaration stored in static plugin memory.
+///
+/// Its raw pointers keep it `!Send` and `!Sync`, so a plugin declares its
+/// declaration array as a `const` slice rather than a `static`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct NativeImporterDeclaration {
     pub declaration: NativeBytes,
     pub invoke: Option<NativeImporterCallback>,
 }
-
-// Safety: declarations and the declaration bytes they reference are immutable
-// static plugin data. Callback pointers are immutable as well.
-unsafe impl Send for NativeImporterDeclaration {}
-unsafe impl Sync for NativeImporterDeclaration {}
 
 /// Optional importer capability returned by `_acacia_importers()`.
 #[repr(C)]
@@ -85,9 +78,6 @@ pub struct NativeImporterManifest {
     pub importer_count: usize,
     pub release_response: Option<NativeImporterReleaseCallback>,
 }
-
-unsafe impl Send for NativeImporterManifest {}
-unsafe impl Sync for NativeImporterManifest {}
 
 /// Plugin-owned callback response.
 ///
@@ -138,6 +128,8 @@ pub unsafe extern "C-unwind" fn release_owned_native_importer_response(
     response: NativeImporterResponse,
 ) {
     if !response.context.is_null() {
+        // SAFETY: the caller promises a non-null context is the untouched
+        // Box<Vec<u8>> pointer `owned` leaked, released at most once.
         drop(unsafe { Box::from_raw(response.context.cast::<Vec<u8>>()) });
     }
 }
@@ -215,6 +207,9 @@ impl LoadedNativeImporter {
         operation: &'static str,
         request: &[u8],
     ) -> Result<Vec<u8>, DylibError> {
+        // SAFETY: invoke came from a manifest that passed validate_manifest,
+        // the library it points into stays loaded through self.library, and
+        // the request bytes outlive the call, as NativeBytes requires.
         let response = catch_unwind(AssertUnwindSafe(|| unsafe {
             (self.invoke)(NativeBytes::from_slice(request))
         }))
@@ -233,6 +228,9 @@ impl LoadedNativeImporter {
             }
         });
 
+        // SAFETY: release_response is the same manifest's callback, kept
+        // loaded through self.library; it gets this response exactly once,
+        // after the payload copy above.
         let release_result = catch_unwind(AssertUnwindSafe(|| unsafe {
             (self.release_response)(response)
         }))
@@ -340,6 +338,9 @@ pub(crate) fn load_native_importers(
     expected_package: String,
     library_sha256: Sha256Digest,
 ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
+    // SAFETY: the native importer ABI exports _acacia_importers as
+    // `unsafe extern "C-unwind" fn() -> NativeImporterManifest`, exactly
+    // NativeImporterManifestCallback, and library keeps it loaded.
     let manifest_callback = unsafe {
         library.symbol_value::<NativeImporterManifestCallback>(NATIVE_IMPORTER_MANIFEST_SYMBOL)
     }?;
@@ -348,6 +349,8 @@ pub(crate) fn load_native_importers(
     };
 
     let manifest =
+        // SAFETY: the callback takes no arguments, and library keeps its code
+        // loaded for the call.
         catch_unwind(AssertUnwindSafe(|| unsafe { manifest_callback() })).map_err(|_| {
             DylibError::NativeImporterManifestPanic {
                 library: library.metadata().name.clone(),
@@ -410,6 +413,9 @@ fn validate_manifest(
         .release_response
         .ok_or_else(|| invalid_capability(&library, "response release callback is null"))?;
 
+    // SAFETY: the pointer is non-null and aligned and the count is in
+    // 1..=MAX_IMPORTER_COUNT (checked above); the ABI keeps manifest data
+    // valid while the library, held through library, stays loaded.
     let declarations =
         unsafe { core::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
     declarations
@@ -515,6 +521,10 @@ fn copy_bytes(bytes: NativeBytes) -> Result<Vec<u8>, String> {
     if bytes.len > isize::MAX as usize {
         return Err("byte slice length exceeds isize::MAX".to_owned());
     }
+    // SAFETY: the pointer is non-null and the length is at most isize::MAX
+    // (checked above); NativeBytes keeps request and manifest bytes valid for
+    // the callback or library lifetime, and response bytes until the release
+    // callback, which runs only after this copy.
     Ok(unsafe { core::slice::from_raw_parts(bytes.data, bytes.len) }.to_vec())
 }
 

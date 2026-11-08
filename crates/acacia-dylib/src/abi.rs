@@ -7,6 +7,12 @@ pub const ABI_V1: u64 = 1;
 ///
 /// All pointers reference static data baked into the plugin binary --
 /// no allocation, no lifetime concerns.
+///
+/// The raw pointers keep this type and [`ExportEntry`] `!Send` and `!Sync`, so
+/// a plugin declares its export array as a `const` slice, as [`export_lib!`]
+/// does, rather than a `static`.
+///
+/// [`export_lib!`]: crate::export_lib
 #[repr(C)]
 pub struct LibManifest {
     /// Null-terminated UTF-8 library name.
@@ -21,21 +27,12 @@ pub struct LibManifest {
     pub export_count: usize,
 }
 
-// Safety: LibManifest contains only raw pointers to static data and plain integers.
-// The pointers are never dereferenced across threads -- they point to immutable
-// static byte arrays baked into the plugin binary.
-unsafe impl Send for LibManifest {}
-unsafe impl Sync for LibManifest {}
-
 /// A single exported function declaration.
 #[repr(C)]
 pub struct ExportEntry {
     /// Null-terminated UTF-8 function name matching the actual symbol.
     pub name: *const u8,
 }
-
-unsafe impl Send for ExportEntry {}
-unsafe impl Sync for ExportEntry {}
 
 /// Safe Rust mirror of a loaded library's metadata.
 #[derive(Debug, Clone)]
@@ -51,3 +48,7 @@ pub struct NativePluginEntry {
     /// Path to the plugin crate directory, relative to the project root.
     pub path: String,
 }
+
+#[cfg(test)]
+#[path = "tests/abi/mod.rs"]
+mod tests;
