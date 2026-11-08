@@ -2,9 +2,10 @@ use super::common::{
     ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain,
 };
 use crate::{HoleMask, TerrainTile, TexelRect, TileData, TileState, write_heights_region};
+use acacia_scripting_core::abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::UVec2;
 
 /// Create a script-owned tile at grid cell `(x, y)`, filling it with the
@@ -46,20 +47,16 @@ pub unsafe extern "C" fn acacia_terrain_create_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    unsafe {
-        write_tile_content(
-            entity,
-            x,
-            y,
-            heights_ptr,
-            heights_len,
-            splats_ptr,
-            splats_len,
-            holes_ptr,
-            holes_len,
-            WriteMode::Create,
+    // SAFETY: C# passes each pointer readable for its length in elements;
+    // an empty channel may be null.
+    let (heights, splats, holes) = unsafe {
+        (
+            slice(heights_ptr, heights_len),
+            slice(splats_ptr, splats_len),
+            slice(holes_ptr, holes_len),
         )
-    }
+    };
+    write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Create)
 }
 
 /// Replace the entire content of an already-resident script-created or
@@ -88,33 +85,28 @@ pub unsafe extern "C" fn acacia_terrain_update_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    unsafe {
-        write_tile_content(
-            entity,
-            x,
-            y,
-            heights_ptr,
-            heights_len,
-            splats_ptr,
-            splats_len,
-            holes_ptr,
-            holes_len,
-            WriteMode::Update,
+    // SAFETY: C# passes each pointer readable for its length in elements;
+    // an empty channel may be null.
+    let (heights, splats, holes) = unsafe {
+        (
+            slice(heights_ptr, heights_len),
+            slice(splats_ptr, splats_len),
+            slice(holes_ptr, holes_len),
         )
-    }
+    };
+    write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Update)
 }
 
+/// The exports borrow the three buffers up front; a bad buffer is reported
+/// only after the terrain checks, in the order the exports always used.
 #[allow(clippy::too_many_arguments)]
-unsafe fn write_tile_content(
+fn write_tile_content(
     entity: FfiEntity,
     x: u32,
     y: u32,
-    heights_ptr: *const f32,
-    heights_len: u32,
-    splats_ptr: *const u8,
-    splats_len: u32,
-    holes_ptr: *const u8,
-    holes_len: u32,
+    heights: Result<&[f32], ArgError>,
+    splats: Result<&[u8], ArgError>,
+    holes: Result<&[u8], ArgError>,
     mode: WriteMode,
 ) -> StatusCode {
     with_world_mut(|world| {
@@ -135,38 +127,46 @@ unsafe fn write_tile_content(
             set_last_error("terrain tile resolution overflows");
             return StatusCode::InvalidArgument;
         };
-        if heights_ptr.is_null() || heights_len as usize != texels {
+        let heights = match heights {
+            Ok(heights) => heights,
+            Err(err) => return report("heights_ptr", err),
+        };
+        if heights.len() != texels {
             set_last_error("terrain tile heights must be resolution * resolution values");
             return StatusCode::InvalidArgument;
         }
-        let heights = unsafe { std::slice::from_raw_parts(heights_ptr, texels) };
         if heights.iter().any(|h| !h.is_finite()) {
             set_last_error("terrain tile heights must be finite");
             return StatusCode::InvalidArgument;
         }
 
-        let splat_blob_len = data.splatmap_blob_len();
-        let splatmaps: Vec<Vec<u8>> = if splats_len == 0 {
+        let splats = match splats {
+            Ok(splats) => splats,
+            Err(err) => return report("splats_ptr", err),
+        };
+        let splatmaps: Vec<Vec<u8>> = if splats.is_empty() {
             Vec::new()
         } else {
-            if splats_ptr.is_null() || splats_len as usize != splat_blob_len {
+            if splats.len() != data.splatmap_blob_len() {
                 set_last_error(
                     "terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution",
                 );
                 return StatusCode::InvalidArgument;
             }
-            let bytes = unsafe { std::slice::from_raw_parts(splats_ptr, splats_len as usize) };
-            vec![bytes.to_vec()]
+            vec![splats.to_vec()]
         };
 
+        let holes = match holes {
+            Ok(holes) => holes,
+            Err(err) => return report("holes_ptr", err),
+        };
         let mut hole_mask = HoleMask::new(resolution);
-        if holes_len != 0 {
-            if holes_ptr.is_null() || holes_len as usize != texels {
+        if !holes.is_empty() {
+            if holes.len() != texels {
                 set_last_error("terrain tile holes must be empty or resolution * resolution flags");
                 return StatusCode::InvalidArgument;
             }
-            let flags = unsafe { std::slice::from_raw_parts(holes_ptr, texels) };
-            for (i, flag) in flags.iter().enumerate() {
+            for (i, flag) in holes.iter().enumerate() {
                 if *flag != 0 {
                     let hx = (i % resolution as usize) as u32;
                     let hy = (i / resolution as usize) as u32;

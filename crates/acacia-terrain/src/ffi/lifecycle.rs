@@ -1,8 +1,9 @@
 use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
 use crate::{Terrain3D, TerrainGpuReleaseQueue, TerrainTile, TileState};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::UVec2;
 
 /// Evict a script-created tile at `(x, y)`: drop its CPU data, queue its GPU
@@ -76,21 +77,17 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
 /// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
 /// `ComponentNotFound`, `InvalidArgument` (coord out of grid or null
 /// out pointer), `InternalError`.
-///
-/// # Safety
-///
-/// `out_state` must point to one writable `u32`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_get_tile_state(
+pub extern "C" fn acacia_terrain_get_tile_state(
     entity: FfiEntity,
     x: u32,
     y: u32,
-    out_state: *mut u32,
+    out_state: Out<'_, u32>,
 ) -> StatusCode {
-    if out_state.is_null() {
-        set_last_error("null out_state pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_state = match required(out_state) {
+        Ok(out_state) => out_state,
+        Err(err) => return report("out_state", err),
+    };
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -112,9 +109,7 @@ pub unsafe extern "C" fn acacia_terrain_get_tile_state(
         let state = find_tile_child(world, e, coord)
             .and_then(|child| world.get_component::<TerrainTile>(child).map(|t| t.state))
             .unwrap_or(TileState::Unloaded);
-        unsafe {
-            *out_state = tile_state_to_u32(state);
-        }
+        out_state.write(tile_state_to_u32(state));
         StatusCode::Ok
     })
     .unwrap_or_else(|| {

@@ -1,8 +1,9 @@
 use super::common::{find_resident_tile, resolve_resident_tile_terrain};
 use crate::{TerrainTile, TexelRect, TileData, sample_height_nearest, write_heights_region};
+use acacia_scripting_core::abi::{out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// Write a sub-rectangle of world-space heights into a resident tile's
 /// heightmap. The tile at `(x, y)` must be resident (`Loaded` or
@@ -45,11 +46,15 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
         set_last_error("terrain write_heights region must be non-empty");
         return StatusCode::InvalidArgument;
     }
-    if heights_ptr.is_null() || heights_len as usize != expected {
+    // SAFETY: C# passes `heights_ptr` readable for `heights_len` floats.
+    let heights = match unsafe { slice(heights_ptr, heights_len) } {
+        Ok(heights) => heights,
+        Err(err) => return report("heights_ptr", err),
+    };
+    if heights.len() != expected {
         set_last_error("terrain write_heights expects region_w * region_h heights");
         return StatusCode::InvalidArgument;
     }
-    let heights = unsafe { std::slice::from_raw_parts(heights_ptr, heights_len as usize) };
     if heights.iter().any(|h| !h.is_finite()) {
         set_last_error("terrain write_heights values must be finite");
         return StatusCode::InvalidArgument;
@@ -130,7 +135,13 @@ pub unsafe extern "C" fn acacia_terrain_read_heights(
         set_last_error("terrain read_heights region must be non-empty");
         return StatusCode::InvalidArgument;
     }
-    if out_heights_ptr.is_null() || out_heights_len as usize != expected {
+    // SAFETY: C# passes `out_heights_ptr` writable for `out_heights_len`
+    // floats.
+    let out = match unsafe { out_slice(out_heights_ptr, out_heights_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_heights_ptr", err),
+    };
+    if out.len() != expected {
         set_last_error("terrain read_heights expects region_w * region_h out slots");
         return StatusCode::InvalidArgument;
     }
@@ -152,18 +163,17 @@ pub unsafe extern "C" fn acacia_terrain_read_heights(
             set_last_error("terrain read_heights target tile data was evicted");
             return StatusCode::InvalidHandle;
         };
-        let out = unsafe { std::slice::from_raw_parts_mut(out_heights_ptr, expected) };
         for row in 0..region.height {
             for col in 0..region.width {
                 let idx = (row as usize) * (region.width as usize) + (col as usize);
-                out[idx] = sample_height_nearest(
+                out[idx].write(sample_height_nearest(
                     &tile_data.heightmap,
                     parts.format,
                     parts.resolution,
                     parts.height_range,
                     region.x + col,
                     region.y + row,
-                );
+                ));
             }
         }
         StatusCode::Ok
