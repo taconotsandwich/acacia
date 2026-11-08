@@ -9,7 +9,8 @@ use crate::{
 use acacia_ecs::Active;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
@@ -131,16 +132,19 @@ pub(super) fn audio_source_add<D: AudioSourceFfiDomain>(entity: FfiEntity) -> St
     }
 }
 
+/// # Safety
+///
+/// The contract of [`resolve_play_options`] for `options`.
 pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
     asset_handle: u64,
-    options: *const FfiAudioPlayOptions,
-    out_voice_id: *mut u32,
+    options: In<'_, FfiAudioPlayOptions>,
+    out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    if out_voice_id.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_voice_id = match required(out_voice_id) {
+        Ok(out) => out,
+        Err(err) => return report("out_voice_id", err),
+    };
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -188,6 +192,8 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
             }
         };
         let position = D::position(world, e);
+        // SAFETY: the caller upholds the contract of `resolve_play_options`
+        // for `options`.
         let mut resolved =
             match unsafe { resolve_play_options(options, Some(&component_defaults), true) } {
                 Ok(options) => options,
@@ -209,7 +215,7 @@ pub(super) unsafe fn audio_source_play<D: AudioSourceFfiDomain>(
                 if let Some(component) = world.get_component_mut::<D::Component>(e) {
                     component.settings_mut().instances.push(voice_id);
                 }
-                unsafe { *out_voice_id = voice_id.0 };
+                out_voice_id.write(voice_id.0);
                 StatusCode::Ok
             }
             Err(error) => status_from_audio_error(error),

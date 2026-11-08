@@ -19,7 +19,39 @@ fn message_type_id_rejects_bad_utf8() {
     let mut out: u64 = 0;
     let st = call_message_type_id_from_path(&bad, &mut out);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
-    assert!(read_error().contains("UTF-8"));
+    assert_eq!(read_error(), "path: invalid UTF-8 at byte 0");
+}
+
+#[test]
+fn ffi_argument_errors_name_the_rejected_argument() {
+    let mut out: u64 = 0;
+    assert_eq!(
+        call_message_type_id_from_path(b"", &mut out),
+        StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(read_error(), "path_ptr: null pointer");
+
+    let path = b"integration::ffi::ProbeMsg";
+    // SAFETY: `path` is readable for its length; the null output is rejected
+    // before the export hashes it.
+    let status = unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, None) };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert_eq!(read_error(), "out_id: null pointer");
+
+    // SAFETY: the null payload with a positive length is rejected before any
+    // read.
+    let status = unsafe {
+        ffi::acacia_net_send_bytes(
+            1,
+            1,
+            ChannelKind::ReliableOrdered as u8,
+            std::ptr::null(),
+            4,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert_eq!(read_error(), "bytes_ptr: null pointer with length 4");
+    acacia_clear_error();
 }
 
 #[test]
@@ -69,6 +101,37 @@ fn register_recv_rejects_channel_conflict_even_when_inbox_exists() {
 
         let second = ffi::acacia_net_register_recv(type_id, ChannelKind::Unreliable as u8);
         assert_eq!(second, net_status::Conflict);
+    })
+    .expect("no world is bound");
+    acacia_clear_error();
+}
+
+#[test]
+fn inbox_drain_without_a_registered_inbox_reports_an_empty_drain() {
+    let fabric = LoopbackFabric::new();
+    let mut app = boot_app(2091, &fabric);
+    enter_world(&mut app.world, |_| {
+        let mut records = [FfiRawIncoming {
+            from: 0,
+            channel: 0,
+            _pad: [0; 3],
+            payload_offset: 0,
+            payload_len: 0,
+            _reserved: 0,
+        }; 2];
+        let mut payload_buf = [0u8; 16];
+        let mut count: i32 = -1;
+        let mut payload_used: i32 = -1;
+        let st = call_inbox_drain(
+            0xDEAD_F00D_u64,
+            &mut records,
+            &mut payload_buf,
+            &mut count,
+            &mut payload_used,
+        );
+        assert_eq!(st, StatusCode::Ok as u32);
+        assert_eq!(count, 0);
+        assert_eq!(payload_used, 0);
     })
     .expect("no world is bound");
     acacia_clear_error();

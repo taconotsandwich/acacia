@@ -1,14 +1,18 @@
+use acacia_scripting_core::abi::{self, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::ConnectionId;
 
-use super::common::{
-    map_net_error, status_invalid, status_ok, with_net, write_out, write_out_slice,
-};
+use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{
-    FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
-    net_status,
+    AUTHENTICATED_ABI_V1, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState,
+    FfiSessionStatus, net_status,
 };
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
+    AUTHENTICATED_ABI_V1
+}
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
 /// On success the same world session can be restarted immediately.
@@ -25,18 +29,12 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 
 /// Copy the current role/state/generation and generation-scoped lifecycle
 /// queue overflow counters into `out_status`.
-///
-/// # Safety
-///
-/// `out_status` must be non-null, aligned for [`FfiSessionStatus`], and
-/// exclusively writable for one status record for this call. It is out-only:
-/// its prior contents are not read or dropped, so the storage may be
-/// uninitialized. The pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionStatus) -> u32 {
-    if out_status.is_null() {
-        return status_invalid("out_status is null");
-    }
+pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus>) -> u32 {
+    let out_status = match required(out_status) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_status", err),
+    };
     match with_net(|net| {
         let status = net.status();
         let (engine_events_dropped, ffi_events_dropped) = net.event_drop_counts();
@@ -50,12 +48,7 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
         })
     }) {
         Ok(status) => {
-            // SAFETY: The null check above enforces that `out_status` is
-            // non-null. The managed caller guarantees it is aligned and
-            // writable for one `FfiSessionStatus` without concurrent access for
-            // this call. The storage need not be initialized because `write_out`
-            // does not read or drop it.
-            unsafe { write_out(out_status, status) };
+            out_status.write(status);
             status_ok()
         }
         Err(code) => code,
@@ -63,26 +56,15 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
 }
 
 /// Copy the current runtime network counters into `out_stats`.
-///
-/// # Safety
-///
-/// `out_stats` must be non-null, aligned for [`FfiNetStats`], and exclusively
-/// writable for one stats record for this call. It is out-only: its prior
-/// contents are not read or dropped, so the storage may be uninitialized. The
-/// pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_session_stats(out_stats: *mut FfiNetStats) -> u32 {
-    if out_stats.is_null() {
-        return status_invalid("out_stats is null");
-    }
+pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u32 {
+    let out_stats = match required(out_stats) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_stats", err),
+    };
     match with_net(|net| Ok(FfiNetStats::from(net.stats()))) {
         Ok(stats) => {
-            // SAFETY: The null check above enforces that `out_stats` is
-            // non-null. The managed caller guarantees it is aligned and
-            // writable for one `FfiNetStats` without concurrent access for
-            // this call. The storage need not be initialized because
-            // `write_out` does not read or drop it.
-            unsafe { write_out(out_stats, stats) };
+            out_stats.write(stats);
             status_ok()
         }
         Err(code) => code,
@@ -92,20 +74,17 @@ pub unsafe extern "C" fn acacia_net_session_stats(out_stats: *mut FfiNetStats) -
 /// Copy the authenticated ACJT principal bound to a public engine connection
 /// id. The fixed-size record keeps claims bounded and makes the snapshot
 /// atomic from managed code's perspective.
-///
-/// # Safety
-///
-/// `out_identity` must be non-null, aligned for [`FfiAuthenticatedIdentity`],
-/// and exclusively writable for one identity record for this call. It is
-/// out-only: its prior contents are not read or dropped, so the storage may be
-/// uninitialized. The pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
+pub extern "C" fn acacia_net_authenticated_identity_v1(
     conn: u64,
-    out_identity: *mut FfiAuthenticatedIdentity,
+    out_identity: Out<'_, FfiAuthenticatedIdentity>,
 ) -> u32 {
-    if conn == 0 || out_identity.is_null() {
-        return status_invalid("connection is zero or out_identity is null");
+    let out_identity = match required(out_identity) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_identity", err),
+    };
+    if conn == 0 {
+        return status_invalid("connection is zero");
     }
     let identity = match with_net(|net| {
         net.authenticated_identity(ConnectionId(conn))
@@ -129,12 +108,7 @@ pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
         ..FfiAuthenticatedIdentity::default()
     };
     snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
-    // SAFETY: The null check above enforces that `out_identity` is non-null. The
-    // managed caller guarantees it is aligned and writable for one
-    // `FfiAuthenticatedIdentity` without concurrent access for this call. The
-    // storage need not be initialized because `write_out` does not read or drop
-    // it.
-    unsafe { write_out(out_identity, snapshot) };
+    out_identity.write(snapshot);
     status_ok()
 }
 
@@ -154,50 +128,38 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 ///
 /// # Safety
 ///
-/// `out_count` must be non-null, aligned for `i32`, and exclusively writable
-/// for one `i32` for this call. It is out-only and may be uninitialized.
-///
-/// `buf_capacity` must be a non-negative count of `u64` elements. `buf` may be
-/// null. When it is non-null, it must be aligned for `u64` and exclusively
-/// writable for `buf_capacity` elements for this call; the elements are
-/// out-only and may be uninitialized. A null buffer, or a non-null buffer whose
-/// capacity is smaller than the returned connection count, is not accessed.
-/// Neither pointer is retained.
+/// A non-null `buf` whose `buf_capacity` is at least the returned connection
+/// count must point to `buf_capacity` writable `u64` slots; they may be
+/// uninitialized. A null buffer, or one whose capacity is smaller than the
+/// connection count, is not accessed. The pointer is not retained.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_connections(
     buf: *mut u64,
     buf_capacity: i32,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> u32 {
-    if out_count.is_null() {
-        return status_invalid("out_count is null");
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_count", err),
+    };
+    let conns = match with_net(|net| Ok(net.connections())) {
+        Ok(conns) => conns,
+        Err(c) => return c,
+    };
+    out_count.write(conns.len() as i32);
+    if buf.is_null() || buf_capacity < conns.len() as i32 {
+        return status_ok();
     }
-    match with_net(|net| {
-        let conns = net.connections();
-        Ok(conns)
-    }) {
-        Ok(conns) => {
-            // SAFETY: The null check above enforces that `out_count` is non-null.
-            // The managed caller guarantees it is aligned and writable for one
-            // `i32` without concurrent access for this call; it need not be
-            // initialized. When `buf` is non-null and `buf_capacity` is at least
-            // the returned connection count, the caller also guarantees `buf`
-            // is aligned and exclusively writable for `buf_capacity` `u64`
-            // elements for the call. A null or insufficient buffer is not
-            // accessed.
-            unsafe {
-                write_out(out_count, conns.len() as i32);
-                if buf.is_null() || buf_capacity < conns.len() as i32 {
-                    return status_ok();
-                }
-                for (i, conn) in conns.iter().enumerate() {
-                    write_out_slice(buf, conns.len(), i, &[conn.0]);
-                }
-            }
-            status_ok()
-        }
-        Err(c) => c,
+    // SAFETY: C# passes `buf` as a `ulong` array of `buf_capacity` slots that
+    // nothing else touches during the call.
+    let slots = match unsafe { abi::out_slice(buf, buf_capacity) } {
+        Ok(slots) => slots,
+        Err(err) => return bad_arg("buf", err),
+    };
+    for (slot, conn) in slots.iter_mut().zip(&conns) {
+        slot.write(conn.0);
     }
+    status_ok()
 }
 
 // ---------------------------------------------------------------------------
@@ -218,17 +180,12 @@ pub unsafe extern "C" fn acacia_net_connections(
 ///   deliberately not the client's endpoint-local upstream connection handle.
 /// - Before that assignment arrives, and after disconnect/stop, this returns
 ///   `0`. Callers should retry on a later tick.
-///
-/// # Safety
-///
-/// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
-/// one `u64` for this call. It is out-only: its prior contents are not read or
-/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
-    if out_conn.is_null() {
-        return status_invalid("out_conn is null");
-    }
+pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
+    let out_conn = match required(out_conn) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_conn", err),
+    };
     match with_net(|net| {
         if net.is_server() {
             // Server: no peer link to ourselves; the sentinel is 0
@@ -238,11 +195,7 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
         Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
     }) {
         Ok(raw) => {
-            // SAFETY: The null check above enforces that `out_conn` is non-null.
-            // The managed caller guarantees it is aligned and writable for one
-            // `u64` without concurrent access for this call. The storage need
-            // not be initialized because `write_out` does not read or drop it.
-            unsafe { write_out(out_conn, raw) };
+            out_conn.write(raw);
             status_ok()
         }
         Err(c) => c,

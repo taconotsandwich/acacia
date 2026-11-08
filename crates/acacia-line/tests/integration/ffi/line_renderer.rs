@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+
 use acacia_ecs::world::World;
 use acacia_line::LineRendererData;
 use acacia_line::ffi::{
@@ -7,6 +9,7 @@ use acacia_line::ffi::{
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
     acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
 };
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
 use acacia_scripting_core::script_commands::{
@@ -38,6 +41,23 @@ fn with_line_entity(body: impl FnOnce(FfiEntity)) {
     .expect("no world is bound");
 }
 
+/// Read point `index` through the FFI getter.
+fn get_position(entity: FfiEntity, index: i32) -> Option<glam::Vec3> {
+    let mut x = MaybeUninit::uninit();
+    let mut y = MaybeUninit::uninit();
+    let mut z = MaybeUninit::uninit();
+    let status = acacia_line_renderer3d_get_position(
+        entity,
+        index,
+        Some(&mut x),
+        Some(&mut y),
+        Some(&mut z),
+    );
+    // SAFETY: the export writes all three slots before it returns Ok.
+    (status == StatusCode::Ok)
+        .then(|| unsafe { glam::Vec3::new(x.assume_init(), y.assume_init(), z.assume_init()) })
+}
+
 fn reset_dispatch_state() {
     exit_deferred();
     end_script_overlay();
@@ -53,15 +73,10 @@ fn set_point_count_and_position() {
         let status = acacia_line_renderer3d_set_position(entity, 1, 5.0, 6.0, 7.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let mut z = 0.0f32;
-        let status =
-            unsafe { acacia_line_renderer3d_get_position(entity, 1, &mut x, &mut y, &mut z) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 5.0);
-        assert_eq!(y, 6.0);
-        assert_eq!(z, 7.0);
+        assert_eq!(
+            get_position(entity, 1),
+            Some(glam::Vec3::new(5.0, 6.0, 7.0))
+        );
     });
 }
 
@@ -78,18 +93,69 @@ fn set_position_out_of_bounds() {
 fn bulk_set_positions() {
     with_line_entity(|entity| {
         let data: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0];
+        // SAFETY: `data` holds three `x, y, z` positions.
         let status = unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), 3) };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut x = 0.0f32;
-        let mut y = 0.0f32;
-        let mut z = 0.0f32;
+        assert_eq!(
+            get_position(entity, 2),
+            Some(glam::Vec3::new(7.0, 8.0, 9.0))
+        );
+    });
+}
+
+#[test]
+fn bulk_set_positions_rejects_bad_buffers() {
+    with_line_entity(|entity| {
+        let data: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        // SAFETY: `data` holds two `x, y, z` positions.
+        assert_eq!(
+            unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), 2) },
+            StatusCode::Ok
+        );
+
+        // SAFETY: the export rejects these buffers before it reads them.
+        let status = unsafe { acacia_line_renderer3d_set_positions(entity, data.as_ptr(), -1) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "ptr: negative length -1");
+
+        // SAFETY: as above.
+        let status = unsafe { acacia_line_renderer3d_set_positions(entity, std::ptr::null(), 2) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "ptr: null pointer with length 2");
+
+        let misaligned = data.as_ptr().cast::<u8>().wrapping_add(1).cast::<f32>();
+        // SAFETY: as above.
+        let status = unsafe { acacia_line_renderer3d_set_positions(entity, misaligned, 1) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "ptr: misaligned pointer for alignment 4");
+
+        // The rejected calls left the points alone.
+        assert_eq!(
+            get_position(entity, 1),
+            Some(glam::Vec3::new(4.0, 5.0, 6.0))
+        );
+
+        // Null with a zero count is an empty buffer and clears the line.
+        // SAFETY: a zero count reads nothing.
+        assert_eq!(
+            unsafe { acacia_line_renderer3d_set_positions(entity, std::ptr::null(), 0) },
+            StatusCode::Ok
+        );
+        assert_eq!(get_position(entity, 0), None);
+    });
+}
+
+#[test]
+fn get_position_rejects_null_outputs() {
+    with_line_entity(|entity| {
+        acacia_line_renderer3d_set_point_count(entity, 1);
+        let mut x = MaybeUninit::uninit();
+        let mut y = MaybeUninit::uninit();
         let status =
-            unsafe { acacia_line_renderer3d_get_position(entity, 2, &mut x, &mut y, &mut z) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(x, 7.0);
-        assert_eq!(y, 8.0);
-        assert_eq!(z, 9.0);
+            acacia_line_renderer3d_get_position(entity, 0, Some(&mut x), Some(&mut y), None);
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_z: null pointer");
     });
 }
 
@@ -113,14 +179,7 @@ fn deferred_points_read_through_and_flush() {
             StatusCode::Ok
         );
 
-        let mut x = 0.0;
-        let mut y = 0.0;
-        let mut z = 0.0;
-        assert_eq!(
-            unsafe { acacia_line_renderer3d_get_position(entity, 1, &mut x, &mut y, &mut z) },
-            StatusCode::Ok
-        );
-        assert_eq!(x, 4.0);
+        assert_eq!(get_position(entity, 1).map(|p| p.x), Some(4.0));
         let stored = scope.with_mut(|world| {
             world
                 .get_component::<LineRendererData>(e)

@@ -5,12 +5,13 @@ use acacia_environment::ffi::{
 use acacia_environment::{VolumetricFog, register_fog_descriptor};
 
 fn get_fog(entity: Entity) -> FfiVolumetricFog {
-    let mut value = FfiVolumetricFog::from(&VolumetricFog::default());
+    let mut value = MaybeUninit::uninit();
     assert_eq!(
-        unsafe { acacia_environment_fog_get(entity.into(), &mut value) },
+        acacia_environment_fog_get(entity.into(), Some(&mut value)),
         StatusCode::Ok
     );
-    value
+    // SAFETY: the getter wrote `value` before it returned `Ok`.
+    unsafe { value.assume_init() }
 }
 
 #[test]
@@ -29,7 +30,7 @@ fn fog_ffi_round_trips_validates_atomically_and_defers_writes() {
         enter_deferred();
         begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_environment_fog_set(entity.into(), &authored) },
+            acacia_environment_fog_set(entity.into(), Some(&authored)),
             StatusCode::Ok
         );
         assert_eq!(get_fog(entity), authored);
@@ -44,7 +45,7 @@ fn fog_ffi_round_trips_validates_atomically_and_defers_writes() {
             ..authored
         };
         assert_eq!(
-            unsafe { acacia_environment_fog_set(entity.into(), &invalid) },
+            acacia_environment_fog_set(entity.into(), Some(&invalid)),
             StatusCode::InvalidArgument
         );
         assert_eq!(get_fog(entity), authored);
@@ -93,16 +94,16 @@ fn fog_rejects_nonfinite_coefficients_and_invalid_pointer_calls() {
         .validate()
         .is_err()
     );
-    unsafe {
-        assert_eq!(
-            acacia_environment_fog_get(FfiEntity(1), std::ptr::null_mut()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_environment_fog_set(FfiEntity(1), std::ptr::null()),
-            StatusCode::InvalidArgument
-        );
-    }
+    assert_eq!(
+        acacia_environment_fog_get(FfiEntity(1), None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
+    assert_eq!(
+        acacia_environment_fog_set(FfiEntity(1), None),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "data: null pointer");
 }
 
 #[test]

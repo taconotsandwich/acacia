@@ -1,7 +1,10 @@
 //! Behavioral FFI tests for validation, deferred writes and query buffers.
 
+use std::mem::MaybeUninit;
+
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -25,15 +28,16 @@ fn world_with_surface() -> (World, Entity) {
 }
 
 fn get(entity: Entity) -> Result<FfiWaterSurface, StatusCode> {
-    let mut data = FfiWaterSurface::from(&WaterSurface::default());
-    match unsafe { acacia_water_surface_get(FfiEntity::from(entity), &mut data) } {
-        StatusCode::Ok => Ok(data),
+    let mut data = MaybeUninit::uninit();
+    match acacia_water_surface_get(FfiEntity::from(entity), Some(&mut data)) {
+        // SAFETY: the getter wrote `data` before it returned `Ok`.
+        StatusCode::Ok => Ok(unsafe { data.assume_init() }),
         status => Err(status),
     }
 }
 
 fn set(entity: Entity, data: FfiWaterSurface) -> StatusCode {
-    unsafe { acacia_water_surface_set(FfiEntity::from(entity), &data) }
+    acacia_water_surface_set(FfiEntity::from(entity), Some(&data))
 }
 
 fn small_lake() -> FfiWaterSurface {
@@ -66,18 +70,20 @@ fn surface_ffi_rejects_invalid_values_before_world_access() {
         },
     ] {
         assert_eq!(
-            unsafe { acacia_water_surface_set(entity, &invalid) },
+            acacia_water_surface_set(entity, Some(&invalid)),
             StatusCode::InvalidArgument
         );
     }
     assert_eq!(
-        unsafe { acacia_water_surface_set(entity, std::ptr::null()) },
+        acacia_water_surface_set(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        unsafe { acacia_water_surface_get(entity, std::ptr::null_mut()) },
+        acacia_water_surface_get(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
 }
 
 #[test]
@@ -201,6 +207,8 @@ fn sampling_reports_the_water_over_each_position_and_where_there_is_none() {
         };
         let mut samples = [untouched; 3];
         let mut found = [0xffu8; 3];
+        // SAFETY: each buffer holds `positions.len()` elements and none
+        // overlaps another.
         let status = unsafe {
             acacia_water_sample(
                 ffi_positions.as_ptr(),
@@ -235,6 +243,7 @@ fn sampling_a_world_without_water_finds_none() {
             error_bound: 0.0,
         }];
         let mut found = [0xffu8];
+        // SAFETY: each buffer holds one element and none overlaps another.
         let status = unsafe {
             acacia_water_sample(
                 positions.as_ptr(),
@@ -253,29 +262,43 @@ fn sampling_a_world_without_water_finds_none() {
 
 #[test]
 fn sampling_rejects_missing_buffers_and_accepts_an_empty_batch() {
+    let positions = [ffi_vec3(Vec3::ZERO)];
+    let mut samples = [MaybeUninit::<FfiWaterSample>::uninit()];
     let mut found = [0u8];
-    assert_eq!(
-        unsafe {
-            acacia_water_sample(
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                found.as_mut_ptr(),
-                1,
-            )
-        },
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        unsafe {
-            acacia_water_sample(
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-            )
-        },
-        StatusCode::Ok
-    );
+    // SAFETY: `found` holds one byte; the null buffers are never read or
+    // written.
+    let status = unsafe {
+        acacia_water_sample(
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            found.as_mut_ptr(),
+            1,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "positions: null pointer with length 1");
+    // SAFETY: `positions` and `samples` hold one element each; the null
+    // buffer is never written.
+    let status = unsafe {
+        acacia_water_sample(
+            positions.as_ptr(),
+            samples.as_mut_ptr().cast::<FfiWaterSample>(),
+            std::ptr::null_mut(),
+            1,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "out_found: null pointer with length 1");
+    // SAFETY: an empty batch reads and writes no buffer.
+    let status = unsafe {
+        acacia_water_sample(
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
 }
 
 #[test]
@@ -292,14 +315,18 @@ fn sampling_initializes_caller_output_storage() {
     world.insert_resource(water);
     let (found, sample, status) = enter_world(&mut world, |_| {
         let position = ffi_vec3(Vec3::ZERO);
-        let mut sample = std::mem::MaybeUninit::<FfiWaterSample>::uninit();
-        let mut found = std::mem::MaybeUninit::<u8>::uninit();
+        let mut sample = MaybeUninit::<FfiWaterSample>::uninit();
+        let mut found = MaybeUninit::<u8>::uninit();
+        // SAFETY: each buffer holds one element and none overlaps another.
         let status =
             unsafe { acacia_water_sample(&position, sample.as_mut_ptr(), found.as_mut_ptr(), 1) };
         (found, sample, status)
     })
     .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(unsafe { found.assume_init() }, 1);
-    assert_eq!(unsafe { sample.assume_init() }, expected);
+    // SAFETY: a successful sample writes every found byte, and the sample of
+    // each position water covers.
+    let (found, sample) = unsafe { (found.assume_init(), sample.assume_init()) };
+    assert_eq!(found, 1);
+    assert_eq!(sample, expected);
 }

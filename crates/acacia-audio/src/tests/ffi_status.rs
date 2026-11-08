@@ -6,8 +6,10 @@ use crate::mixer::reclaim::reclaim_channel;
 use crate::state::AudioRuntimeControl;
 use crate::{AudioConfig, AudioState, DspClock};
 use acacia_ecs::world::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
+use std::mem::MaybeUninit;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -45,11 +47,9 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.record_output_underrun(underrun + 5);
         diagnostics.record_stream_underrun(underrun);
         diagnostics.record_reclaim_overflow();
-        let mut out = std::mem::MaybeUninit::<FfiAudioDiagnostics>::uninit();
-        assert_eq!(
-            unsafe { acacia_audio_get_diagnostics(out.as_mut_ptr()) },
-            StatusCode::Ok
-        );
+        let mut out = MaybeUninit::<FfiAudioDiagnostics>::uninit();
+        assert_eq!(acacia_audio_get_diagnostics(Some(&mut out)), StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the diagnostics.
         let out = unsafe { out.assume_init() };
         assert_eq!(out.voices_rejected, 1);
         assert_eq!(out.scheduled_rejected, 1);
@@ -68,19 +68,29 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
 fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
     assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
     assert_eq!(
-        unsafe { acacia_audio_get_diagnostics(std::ptr::null_mut()) },
+        acacia_audio_get_diagnostics(None),
         StatusCode::InvalidArgument
     );
-    let mut storage = [17u64; 9];
+    assert_eq!(peek_last_error(), "out: null pointer");
+    let sentinel = FfiAudioDiagnostics {
+        voices_rejected: 17,
+        scheduled_rejected: 17,
+        commands_dropped: 17,
+        callback_deadline_misses: 17,
+        output_starvations: 17,
+        output_underrun_frames: 17,
+        stream_starvations: 17,
+        stream_underrun_frames: 17,
+        reclaim_overflow: 17,
+    };
+    let mut storage = MaybeUninit::new(sentinel);
     assert_eq!(
-        std::mem::size_of::<FfiAudioDiagnostics>(),
-        std::mem::size_of_val(&storage)
-    );
-    assert_eq!(
-        unsafe { acacia_audio_get_diagnostics(storage.as_mut_ptr().cast()) },
+        acacia_audio_get_diagnostics(Some(&mut storage)),
         StatusCode::InternalError
     );
-    assert_eq!(storage, [17; 9]);
+    // SAFETY: `MaybeUninit::new` initialized the storage, and the export only
+    // ever writes whole diagnostics to it.
+    assert_eq!(unsafe { storage.assume_init() }, sentinel);
     let mut world = World::new();
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);

@@ -113,12 +113,6 @@ pub struct BindlessTextures {
 
 impl Resource for BindlessTextures {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for BindlessTextures {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for BindlessTextures {}
-
 impl BindlessTextures {
     /// Create a registry with the default capacity.
     pub fn new(

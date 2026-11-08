@@ -3,6 +3,7 @@ use crate::ffi::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
 use crate::{AudioEventId, AudioEvents, AudioNotice, Instrument, Marker, Quantization};
 use acacia_ecs::World;
 use acacia_scripting_core::FfiAudioNotice;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
@@ -56,33 +57,48 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
         assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 40);
         assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
         let mut all = Vec::new();
+        // SAFETY: a null buffer is rejected or, at capacity 0, never touched.
         unsafe {
             assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 1), -1);
+            assert_eq!(peek_last_error(), "out: null pointer with length 1");
             assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 0), 0);
-            let mut batch = [empty(); 2];
-            loop {
-                let count = acacia_audio_poll_notices(batch.as_mut_ptr(), 2);
-                assert!((0..=2).contains(&count));
-                if count == 0 {
-                    break;
-                }
-                all.extend_from_slice(&batch[..count as usize]);
-            }
-            let length = acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0);
-            assert_eq!(length, 6);
-            let mut short = [0x7f; 2];
-            assert_eq!(
-                acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2),
-                length
-            );
-            assert_eq!(short, [0x7f; 2]);
-            let mut name = [0; 6];
-            assert_eq!(
-                acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6),
-                length
-            );
-            assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
         }
+        let mut words = [0u64; 6];
+        let misaligned = words.as_mut_ptr().cast::<u8>().wrapping_add(1);
+        // SAFETY: the misaligned pointer is rejected before anything is
+        // written, and nothing is drained.
+        let count = unsafe { acacia_audio_poll_notices(misaligned.cast(), 1) };
+        assert_eq!(count, -1);
+        assert_eq!(peek_last_error(), "out: misaligned pointer for alignment 8");
+        let mut batch = [empty(); 2];
+        loop {
+            // SAFETY: `batch` holds 2 writable notices.
+            let count = unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 2) };
+            assert!((0..=2).contains(&count));
+            if count == 0 {
+                break;
+            }
+            all.extend_from_slice(&batch[..count as usize]);
+        }
+        // SAFETY: a null buffer is a size query and is never touched.
+        let length =
+            unsafe { acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0) };
+        assert_eq!(length, 6);
+        let mut short = [0x7f; 2];
+        // SAFETY: `short` holds 2 writable bytes.
+        let copied = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2) };
+        assert_eq!(copied, length);
+        assert_eq!(short, [0x7f; 2]);
+        // SAFETY: a negative capacity is rejected before the buffer is touched.
+        let rejected =
+            unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), -1) };
+        assert_eq!(rejected, -1);
+        assert_eq!(peek_last_error(), "out: negative length -1");
+        let mut name = [0; 6];
+        // SAFETY: `name` holds 6 writable bytes.
+        let copied = unsafe { acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6) };
+        assert_eq!(copied, length);
+        assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
         all
     })
     .expect("no world is bound");
@@ -159,6 +175,7 @@ fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_not
     let (mut world, id) = finished_world(true);
     let (mut output, count) = enter_world(&mut world, |_| {
         let mut output = [empty(); 32];
+        // SAFETY: `output` holds 32 writable notices.
         let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
         (output, count)
     })
@@ -176,8 +193,7 @@ fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_not
             .iter()
             .any(|notice| notice.kind == 4 && notice.instance == id.0 && notice.index == 1)
     );
-    assert_eq!(
-        unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) },
-        0
-    );
+    // SAFETY: `output` holds 32 writable notices.
+    let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
+    assert_eq!(count, 0);
 }

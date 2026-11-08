@@ -160,7 +160,7 @@ fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
         let priming = Instant::now();
         while commands.iter().any(|command| {
             matches!(command,
-            AudioCommand::PlayStream { stream, .. } if stream.buffered_frames() < 24_000)
+            AudioCommand::PlayStream { stream, .. } if stream.monitor().buffered_frames() < 24_000)
         }) {
             assert!(
                 priming.elapsed() < Duration::from_secs(20),

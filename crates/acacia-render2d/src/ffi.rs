@@ -22,7 +22,8 @@
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::abi::{IdIn, required};
+use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiBool, StatusCode};
 
 use crate::SpriteRenderer;
@@ -31,15 +32,15 @@ use crate::sprite_asset::Sprite;
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
 
-pub(super) unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
-    if asset_id_ptr.is_null() {
-        set_last_error("null sprite id pointer");
-        return None;
+/// The sprite id a script passed as `asset_id_ptr`: present and not nil.
+pub(super) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
+    let bytes = required(asset_id_ptr).map_err(|err| report("asset_id_ptr", err))?;
+    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
+    if id.uuid().is_nil() {
+        set_last_error("sprite id must not be empty");
+        return Err(StatusCode::InvalidArgument);
     }
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
-        bytes.try_into().unwrap(),
-    )))
+    Ok(id)
 }
 
 pub(super) fn bool_from_ffi(value: FfiBool, name: &str) -> Result<bool, StatusCode> {
@@ -50,12 +51,6 @@ pub(super) fn bool_from_ffi(value: FfiBool, name: &str) -> Result<bool, StatusCo
             set_last_error(&format!("{name} must be 0 or 1"));
             Err(StatusCode::InvalidArgument)
         }
-    }
-}
-
-pub(super) unsafe fn copy_uuid_bytes(uuid_bytes: &[u8; 16], out_ptr: *mut u8) {
-    unsafe {
-        std::ptr::copy_nonoverlapping(uuid_bytes.as_ptr(), out_ptr, 16);
     }
 }
 

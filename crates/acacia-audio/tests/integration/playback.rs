@@ -15,7 +15,9 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 
-use super::support::{audio_world, audio_world_with_queue_capacity, make_audio_handle};
+use super::support::{
+    audio_world, audio_world_with_queue_capacity, make_audio_handle, play, written,
+};
 #[cfg(feature = "wav")]
 use super::support::{generate_pcm16_wav_bytes, make_streaming_audio_handle};
 
@@ -24,9 +26,7 @@ fn play_returns_voice_id_and_command_uses_clip_data() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::Ok);
+        let voice_id = play(handle, None).unwrap();
         assert_eq!(
             acacia_audio::ffi::acacia_audio_voice_get_state(voice_id),
             1,
@@ -59,8 +59,10 @@ fn play_null_out_returns_invalid() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let status = unsafe { acacia_audio_play(handle, std::ptr::null(), std::ptr::null_mut()) };
+        // SAFETY: null options carry no pointer to read.
+        let status = unsafe { acacia_audio_play(handle, None, None) };
         assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_voice_id: null pointer");
     })
     .expect("no world is bound");
 }
@@ -69,9 +71,7 @@ fn play_null_out_returns_invalid() {
 fn play_invalid_handle_returns_invalid() {
     let (mut world, _rx) = audio_world();
     enter_world(&mut world, |_| {
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play(0, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(play(0, None), Err(StatusCode::InvalidArgument));
     })
     .expect("no world is bound");
 }
@@ -85,11 +85,7 @@ fn play_full_command_queue_returns_pool_full_and_sets_error() {
         .unwrap();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let mut voice_id = 0u32;
-
-        let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
-
-        assert_eq!(status, StatusCode::PoolFull);
+        assert_eq!(play(handle, None), Err(StatusCode::PoolFull));
         assert_eq!(peek_last_error(), "audio command queue full");
     })
     .expect("no world is bound");
@@ -110,10 +106,7 @@ fn play_rejects_clip_with_mismatched_load_type() {
             duration: 2.0 / 48_000.0,
         }));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
-        let mut voice_id = 0u32;
-        let status = unsafe { acacia_audio_play(raw, std::ptr::null(), &mut voice_id) };
-
-        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(play(raw, None), Err(StatusCode::InvalidArgument));
     })
     .expect("no world is bound");
 }
@@ -129,13 +122,11 @@ fn play_streaming_clip_decodes_and_uses_streaming_source() {
         let path = std::env::temp_dir().join(format!("acacia-streaming-{}.wav", AssetId::new()));
         std::fs::write(&path, generate_pcm16_wav_bytes(48_000, 2, 4)).unwrap();
         let handle = make_streaming_audio_handle(path.clone());
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play(handle, std::ptr::null(), &mut voice_id) };
-
-        assert_eq!(status, StatusCode::Ok);
+        assert!(play(handle, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayStream { stream, .. } => {
+                let stream = stream.monitor();
                 wait_for_stream(&stream, 4);
                 assert_eq!(stream.sample_rate(), 48_000);
                 assert_eq!(stream.channels(), 2);
@@ -164,13 +155,10 @@ fn play_streaming_clip_can_decode_imported_encoded_bytes_without_source_file() {
             4.0 / 48_000.0,
         )));
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&handle));
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play(raw, std::ptr::null(), &mut voice_id) };
-
-        assert_eq!(status, StatusCode::Ok);
+        assert!(play(raw, None).is_ok());
         let command = rx.try_recv().unwrap();
         match command {
-            AudioCommand::PlayStream { stream, .. } => wait_for_stream(&stream, 4),
+            AudioCommand::PlayStream { stream, .. } => wait_for_stream(&stream.monitor(), 4),
             other => panic!("expected PlayStream, got {other:?}"),
         }
     })
@@ -187,9 +175,11 @@ fn play_at_sends_spatial_command() {
             y: 2.0,
             z: 3.0,
         };
-        let mut voice_id: u32 = 0;
-        let status = unsafe { acacia_audio_play_at(handle, pos, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::Ok);
+        let status = written(|out| {
+            // SAFETY: null options carry no pointer to read.
+            unsafe { acacia_audio_play_at(handle, pos, None, out) }
+        });
+        assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayVoice { start, .. } => {
@@ -210,10 +200,11 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
         let pos = FfiVec2 { x: -4.0, y: 5.5 };
-        let mut voice_id: u32 = 0;
-        let status =
-            unsafe { acacia_audio_play_at_2d(handle, pos, std::ptr::null(), &mut voice_id) };
-        assert_eq!(status, StatusCode::Ok);
+        let status = written(|out| {
+            // SAFETY: null options carry no pointer to read.
+            unsafe { acacia_audio_play_at_2d(handle, pos, None, out) }
+        });
+        assert!(status.is_ok());
         let command = rx.try_recv().unwrap();
         match command {
             AudioCommand::PlayVoice { start, .. } => {
@@ -229,7 +220,7 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
 }
 
 #[cfg(feature = "wav")]
-fn wait_for_stream(stream: &acacia_audio::StreamingVoiceConsumer, frames: usize) {
+fn wait_for_stream(stream: &acacia_audio::StreamingVoiceMonitor, frames: usize) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     while stream.buffered_frames() < frames && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(2));

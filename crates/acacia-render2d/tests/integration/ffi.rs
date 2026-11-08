@@ -6,21 +6,23 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
+use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_render2d::SpriteRenderer;
 use acacia_render2d::ffi::{
-    DOMAIN_FFI_EXPORTS, acacia_render2d_sprite_renderer_get_flip_x,
-    acacia_render2d_sprite_renderer_get_flip_y, acacia_render2d_sprite_renderer_get_sorting_order,
-    acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_get_visible,
-    acacia_render2d_sprite_renderer_set_flip_x, acacia_render2d_sprite_renderer_set_flip_y,
-    acacia_render2d_sprite_renderer_set_sorting_order, acacia_render2d_sprite_renderer_set_sprite,
-    acacia_render2d_sprite_renderer_set_visible,
+    DOMAIN_FFI_EXPORTS, acacia_render2d_sprite_renderer_get_color,
+    acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
+    acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_sprite,
+    acacia_render2d_sprite_renderer_get_visible, acacia_render2d_sprite_renderer_set_flip_x,
+    acacia_render2d_sprite_renderer_set_flip_y, acacia_render2d_sprite_renderer_set_sorting_order,
+    acacia_render2d_sprite_renderer_set_sprite, acacia_render2d_sprite_renderer_set_visible,
 };
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -28,11 +30,32 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
     take_commands,
 };
-use acacia_scripting_core::{FfiBool, StatusCode};
+use acacia_scripting_core::types::FfiColor;
+use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
 mod color;
 
 mod lifecycle;
+
+/// The sprite id `get_sprite` writes, or the status it fails with.
+fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
+    let mut out = MaybeUninit::uninit();
+    match acacia_render2d_sprite_renderer_get_sprite(entity, Some(&mut out)) {
+        // SAFETY: an Ok status means the export wrote the id.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+        status => Err(status),
+    }
+}
+
+/// The colour `get_color` writes, or the status it fails with.
+fn color_of(entity: FfiEntity) -> Result<FfiColor, StatusCode> {
+    let mut out = MaybeUninit::uninit();
+    match acacia_render2d_sprite_renderer_get_color(entity, Some(&mut out)) {
+        // SAFETY: an Ok status means the export wrote the colour.
+        StatusCode::Ok => Ok(unsafe { out.assume_init() }),
+        status => Err(status),
+    }
+}
 
 /// The bool sentinel every reader returns when the entity is dead, missing the
 /// component, or no world pointer is installed.
@@ -79,15 +102,26 @@ fn set_sprite_updates_handle_on_existing_component() {
 
         let new_id = AssetId::new();
         let new_bytes = *new_id.uuid().as_bytes();
-        let status =
-            unsafe { acacia_render2d_sprite_renderer_set_sprite(entity, new_bytes.as_ptr()) };
+        let status = acacia_render2d_sprite_renderer_set_sprite(entity, Some(&new_bytes));
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!(sprite_of(entity), Ok(new_bytes));
 
-        let mut out = [0u8; 16];
-        let status =
-            unsafe { acacia_render2d_sprite_renderer_get_sprite(entity, out.as_mut_ptr()) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(out, new_bytes);
+        assert_eq!(
+            acacia_render2d_sprite_renderer_set_sprite(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
+        assert_eq!(
+            acacia_render2d_sprite_renderer_set_sprite(entity, Some(&[0; 16])),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "sprite id must not be empty");
+        assert_eq!(
+            acacia_render2d_sprite_renderer_get_sprite(entity, None),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "out_asset_id_ptr: null pointer");
+        assert_eq!(sprite_of(entity), Ok(new_bytes));
     })
     .expect("no world is bound");
 }
@@ -99,8 +133,7 @@ fn set_sprite_returns_component_not_found_for_entity_without_renderer() {
         let entity = acacia_entity_create();
         let new_id = AssetId::new();
         let new_bytes = *new_id.uuid().as_bytes();
-        let status =
-            unsafe { acacia_render2d_sprite_renderer_set_sprite(entity, new_bytes.as_ptr()) };
+        let status = acacia_render2d_sprite_renderer_set_sprite(entity, Some(&new_bytes));
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
     .expect("no world is bound");
@@ -343,7 +376,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
         begin_script_overlay();
 
         assert_eq!(
-            unsafe { acacia_render2d_sprite_renderer_set_sprite(entity, next_bytes.as_ptr()) },
+            acacia_render2d_sprite_renderer_set_sprite(entity, Some(&next_bytes)),
             StatusCode::Ok
         );
         assert_eq!(
@@ -359,12 +392,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
             StatusCode::Ok
         );
 
-        let mut out = [0u8; 16];
-        assert_eq!(
-            unsafe { acacia_render2d_sprite_renderer_get_sprite(entity, out.as_mut_ptr()) },
-            StatusCode::Ok
-        );
-        assert_eq!(out, next_bytes);
+        assert_eq!(sprite_of(entity), Ok(next_bytes));
         assert_eq!(
             acacia_render2d_sprite_renderer_get_flip_x(entity),
             FfiBool::TRUE

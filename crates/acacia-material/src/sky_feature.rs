@@ -218,12 +218,6 @@ pub struct SkyboxPipelineRes {
 
 impl Resource for SkyboxPipelineRes {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for SkyboxPipelineRes {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for SkyboxPipelineRes {}
-
 /// GPU-side uniform for skybox parameters. Must match the WGSL `SkyboxParams` struct.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]

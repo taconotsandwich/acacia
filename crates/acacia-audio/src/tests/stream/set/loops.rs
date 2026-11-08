@@ -169,19 +169,21 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
 }
 
 #[test]
-fn claimed_outro_rejection_reclaims_both_consumers_off_the_callback() {
+fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
     let mut set = StreamSet::new(1, AudioDiagnostics::default());
     let count = Arc::new(AtomicUsize::new(0));
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
-    let command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
+    let mut command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
     let AudioCommand::PlayStream {
-        release: Some(release),
+        release: Some(_),
+        start,
         ..
-    } = &command
+    } = &mut command
     else {
         unreachable!()
     };
-    let claimed = release.clone().claim().unwrap();
+    // An outro stream without a loop region to leave is rejected.
+    start.loop_region = None;
     let operations = measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
     });
@@ -189,7 +191,6 @@ fn claimed_outro_rejection_reclaims_both_consumers_off_the_callback() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(engine.diagnostics().voices_rejected, 1);
     assert!(engine.active_voices.is_empty());
-    drop(claimed);
     engine.drain_reclaims();
     set.pump(0);
     assert_eq!(count.load(Ordering::Acquire), 0);

@@ -1,7 +1,10 @@
 //! FFI-surface tests for the bodies the water floats.
 
+use std::mem::MaybeUninit;
+
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
@@ -19,15 +22,16 @@ fn world_with_buoyancy() -> (World, Entity) {
 }
 
 fn get(entity: Entity) -> Result<FfiBuoyancy, StatusCode> {
-    let mut data = FfiBuoyancy::from(&Buoyancy::default());
-    match unsafe { acacia_water_buoyancy_get(FfiEntity::from(entity), &mut data) } {
-        StatusCode::Ok => Ok(data),
+    let mut data = MaybeUninit::uninit();
+    match acacia_water_buoyancy_get(FfiEntity::from(entity), Some(&mut data)) {
+        // SAFETY: the getter wrote `data` before it returned `Ok`.
+        StatusCode::Ok => Ok(unsafe { data.assume_init() }),
         status => Err(status),
     }
 }
 
 fn set(entity: Entity, data: FfiBuoyancy) -> StatusCode {
-    unsafe { acacia_water_buoyancy_set(FfiEntity::from(entity), &data) }
+    acacia_water_buoyancy_set(FfiEntity::from(entity), Some(&data))
 }
 
 fn hull() -> FfiBuoyancy {
@@ -82,18 +86,20 @@ fn buoyancy_ffi_rejects_invalid_values_before_world_access() {
         FfiBuoyancy { drag: -1.0, ..base },
     ] {
         assert_eq!(
-            unsafe { acacia_water_buoyancy_set(entity, &invalid) },
+            acacia_water_buoyancy_set(entity, Some(&invalid)),
             StatusCode::InvalidArgument
         );
     }
     assert_eq!(
-        unsafe { acacia_water_buoyancy_set(entity, std::ptr::null()) },
+        acacia_water_buoyancy_set(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        unsafe { acacia_water_buoyancy_get(entity, std::ptr::null_mut()) },
+        acacia_water_buoyancy_get(entity, None),
         StatusCode::InvalidArgument
     );
+    assert_eq!(peek_last_error(), "out_data: null pointer");
 }
 
 #[test]

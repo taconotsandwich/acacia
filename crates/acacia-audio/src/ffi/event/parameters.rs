@@ -2,9 +2,10 @@ use super::{instance, mutate, read};
 use crate::ffi::value;
 use crate::{AudioError, AudioEventId};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi;
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter(
     id: u32,
@@ -12,7 +13,9 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter(
     len: i32,
     value: f32,
 ) -> StatusCode {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
@@ -20,14 +23,16 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter(
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_parameter(
     id: u32,
     name: *const u8,
     len: i32,
 ) -> f32 {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(_) => return f32::NAN,
     };
@@ -41,7 +46,8 @@ pub unsafe extern "C" fn acacia_audio_event_get_parameter(
 }
 
 /// # Safety
-/// `name` and `label` must point to readable UTF-8 bytes of their respective lengths.
+/// `name` and `label` must each be null or point to readable bytes of their
+/// respective lengths.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
     id: u32,
@@ -50,11 +56,15 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
     label: *const u8,
     label_len: i32,
 ) -> StatusCode {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
-    let label = match unsafe { value::name(label, label_len) } {
+    // SAFETY: the caller passes `label` as null or readable for `label_len`
+    // bytes, as this export's contract states.
+    let label = match value::name("label", unsafe { abi::utf8(label, label_len) }) {
         Ok(label) => label,
         Err(status) => return status,
     };
@@ -62,14 +72,16 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_set_global_parameter(
     name: *const u8,
     len: i32,
     value: f32,
 ) -> StatusCode {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(status) => return status,
     };
@@ -77,10 +89,12 @@ pub unsafe extern "C" fn acacia_audio_set_global_parameter(
 }
 
 /// # Safety
-/// `name` must point to `len` readable UTF-8 bytes.
+/// `name` must be null or point to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_global_parameter(name: *const u8, len: i32) -> f32 {
-    let name = match unsafe { value::name(name, len) } {
+    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+    // as this export's contract states.
+    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
         Ok(name) => name,
         Err(_) => return f32::NAN,
     };

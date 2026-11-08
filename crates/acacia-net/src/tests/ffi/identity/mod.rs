@@ -1,14 +1,38 @@
+use std::mem::MaybeUninit;
+
+use acacia_core::Entity;
+
 use super::*;
 use crate::replication::{
     InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry,
     NetworkEntityRegistryDomain, ReplicationBridgeRole, ReplicationBridgeSession,
 };
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::{
     access::ffi_entity,
     world_ptr::{cross_world, enter_world},
 };
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
+
+fn identity_of(entity: Entity) -> Result<FfiNetworkIdentity, u32> {
+    let mut snapshot = MaybeUninit::uninit();
+    match acacia_net_entity_identity(ffi_entity(entity), Some(&mut snapshot)) {
+        0 => {
+            // SAFETY: `acacia_net_entity_identity` writes the snapshot when it
+            // returns Ok.
+            Ok(unsafe { snapshot.assume_init() })
+        }
+        status => Err(status),
+    }
+}
+
+fn find_entity(id: u64) -> FfiEntity {
+    let mut resolved = MaybeUninit::uninit();
+    assert_eq!(acacia_net_entity_find(id, Some(&mut resolved)), 0);
+    // SAFETY: `acacia_net_entity_find` writes the entity when it returns Ok.
+    unsafe { resolved.assume_init() }
+}
 
 #[test]
 fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
@@ -30,29 +54,13 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
         )
         .unwrap();
     world.insert_resource(mappings);
-    let mut snapshot = FfiNetworkIdentity::default();
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
-            0
-        );
+        let mut snapshot = identity_of(entity).unwrap();
         assert_eq!(snapshot.network_id, u64::MAX);
-        let mut resolved = FfiEntity(0);
-        assert_eq!(
-            unsafe { acacia_net_entity_find(u64::MAX, &mut resolved) },
-            0
-        );
-        assert_eq!(resolved.0, ffi_entity(entity).0);
-        assert_eq!(
-            unsafe { acacia_net_entity_find(u64::MAX - 1, &mut resolved) },
-            0
-        );
-        assert_eq!(resolved.0, 0);
+        assert_eq!(find_entity(u64::MAX).0, ffi_entity(entity).0);
+        assert_eq!(find_entity(u64::MAX - 1).0, 0);
         assert_eq!(snapshot.owner, 0);
-        assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(reserved), &mut snapshot) },
-            0
-        );
+        snapshot = identity_of(reserved).unwrap();
         assert_eq!(snapshot.network_id, 0);
         assert_eq!(
             acacia_net_entity_set_owner(ffi_entity(entity), peer.0),
@@ -76,33 +84,21 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
             net_status::NotConnected
         );
         assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), peer.0), 0);
-        assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
-            0
-        );
+        snapshot = identity_of(entity).unwrap();
         assert_eq!(snapshot.owner, peer.0);
         assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), 0), 0);
-        assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
-            0
-        );
+        snapshot = identity_of(entity).unwrap();
         assert_eq!(snapshot.owner, 0);
         scope.with_mut(|world| {
             let mut deferred = DeferredWorldScope::enter(world);
             cross_world(deferred.world(), || {
                 assert_eq!(acacia_net_entity_set_owner(ffi_entity(entity), peer.0), 0);
-                assert_eq!(
-                    unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
-                    0
-                );
+                snapshot = identity_of(entity).unwrap();
             });
             assert_eq!(snapshot.owner, 0);
             deferred.commit();
             flush_core_commands(world);
-            let status = cross_world(world, || unsafe {
-                acacia_net_entity_identity(ffi_entity(entity), &mut snapshot)
-            });
-            assert_eq!(status, 0);
+            snapshot = cross_world(world, || identity_of(entity)).unwrap();
             assert_eq!(snapshot.owner, peer.0);
             {
                 let mut discarded = DeferredWorldScope::enter(world);
@@ -112,21 +108,19 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
                 assert_eq!(status, 0);
             }
             flush_core_commands(world);
-            let status = cross_world(world, || unsafe {
-                acacia_net_entity_identity(ffi_entity(entity), &mut snapshot)
-            });
-            assert_eq!(status, 0);
+            snapshot = cross_world(world, || identity_of(entity)).unwrap();
             assert_eq!(snapshot.owner, peer.0);
         });
         scope.with_mut(|world| world.despawn(entity));
         assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(entity), &mut snapshot) },
-            StatusCode::EntityDead as u32
+            identity_of(entity).err(),
+            Some(StatusCode::EntityDead as u32)
         );
         assert_eq!(
-            unsafe { acacia_net_entity_identity(ffi_entity(reserved), std::ptr::null_mut()) },
+            acacia_net_entity_identity(ffi_entity(reserved), None),
             StatusCode::InvalidArgument as u32
         );
+        assert_eq!(peek_last_error(), "out_identity: null pointer");
     })
     .expect("no world is bound");
 }

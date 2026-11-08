@@ -111,11 +111,6 @@ pub(crate) struct GpuParticleState {
     rejected: HashSet<GpuEmitterId>,
 }
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for GpuParticleState {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for GpuParticleState {}
-
 impl Resource for GpuParticleState {}
 
 /// Marks a device the GPU particle kernels failed to build on, so the

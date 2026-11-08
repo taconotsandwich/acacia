@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use acacia_audio::{StreamingVoiceConsumer, StreamingVoiceProducer, streaming_voice};
+use acacia_audio::{
+    StreamingVoiceConsumer, StreamingVoiceMonitor, StreamingVoiceProducer, streaming_voice,
+};
 
 use crate::clip::VideoClip;
 use crate::decode::opus::{OUTPUT_SAMPLE_RATE, OpusStreamDecoder, PumpStatus};
@@ -33,7 +35,7 @@ pub(crate) struct AudioDecodeStream {
     worker: Option<JoinHandle<()>>,
     interrupt: Arc<InterruptFlag>,
     consumer: Option<StreamingVoiceConsumer>,
-    monitor: StreamingVoiceConsumer,
+    monitor: StreamingVoiceMonitor,
     requested_sequence: u64,
     primed_sequence: u64,
     generation: u64,
@@ -89,7 +91,7 @@ impl AudioDecodeStream {
         })?;
         let (producer, consumer) = streaming_voice(OUTPUT_SAMPLE_RATE, channels)
             .ok_or_else(|| VideoError::Decode("video audio format cannot create a voice".into()))?;
-        let monitor = consumer.clone();
+        let monitor = consumer.monitor();
         let interrupt = Arc::new(InterruptFlag::default());
         let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
         let (event_tx, event_rx) = mpsc::channel();

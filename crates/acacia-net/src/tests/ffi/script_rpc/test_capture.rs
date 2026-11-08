@@ -8,9 +8,15 @@ thread_local! {
     static CALLS: RefCell<Vec<(DispatchMethodEntry, Vec<u8>)>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Records the method entries of a dispatch packet and answers it.
+///
+/// # Safety
+///
+/// The dispatch host's contract: `packet` points to `length` initialized,
+/// writable bytes that nothing else touches until this returns.
 pub(crate) unsafe extern "C" fn capture(packet: *mut u8, length: u32) -> u32 {
-    // SAFETY: This test callback receives the host's live writable packet.
-    let bytes = unsafe { std::slice::from_raw_parts_mut(packet, length as usize) };
+    // SAFETY: The dispatch host passes its live packet of `length` bytes.
+    let bytes = unsafe { acacia_scripting_core::abi::slice_mut(packet, length) }.unwrap();
     let view = PacketView::decode_request(bytes).unwrap();
     let request = view.header();
     for control in view
@@ -76,5 +82,9 @@ fn rpc_request_layout_and_null_validation() {
     assert_eq!(
         unsafe { super::acacia_net_script_rpc_send(std::ptr::null(), std::ptr::null(), 0) },
         acacia_scripting_core::StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(
+        acacia_scripting_core::error_buffer::peek_last_error(),
+        "request: null pointer"
     );
 }

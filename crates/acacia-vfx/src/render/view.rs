@@ -81,11 +81,6 @@ pub struct VfxViewBuffer {
     bind_group_2d: acacia_gpu::api::BindGroup,
 }
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for VfxViewBuffer {}
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for VfxViewBuffer {}
-
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {

@@ -1,17 +1,24 @@
 use super::{event, value};
 use crate::{AudioEvents, AudioNotice, BeatClock};
 use acacia_scripting_core::FfiAudioNotice;
+use acacia_scripting_core::abi;
+use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 
 /// # Safety
 /// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, capacity: i32) -> i32 {
-    if capacity < 0 || (capacity > 0 && out.is_null()) {
-        value::invalid("invalid audio notice output buffer");
-        return -1;
-    }
-    if capacity == 0 {
+    // SAFETY: the caller passes `out` writable for `capacity` notices, as
+    // this export's contract states.
+    let out = match unsafe { abi::out_slice(out, capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out", err);
+            return -1;
+        }
+    };
+    if out.is_empty() {
         return 0;
     }
     let sample_rate = read_resource_optional::<BeatClock, _>(BeatClock::sample_rate)
@@ -19,7 +26,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
         .unwrap_or(0);
     write_resource_optional::<AudioEvents, _>(|events| {
         let mut count = 0;
-        while count < capacity {
+        while count < out.len() {
             let Some(notice) = events.poll_managed_notice() else {
                 break;
             };
@@ -92,12 +99,10 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     );
                 }
             }
-            unsafe {
-                out.add(count as usize).write(value);
-            }
+            out[count].write(value);
             count += 1;
         }
-        count
+        count as i32
     })
     .flatten()
     .unwrap_or(0)
@@ -119,7 +124,10 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
             .markers
             .get(marker as usize)
             .ok_or_else(|| crate::AudioError::InvalidEvent("unknown marker".into()))?;
-        Ok(unsafe { value::copy_text(&marker.name, out, capacity) })
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        Ok(value::copy_text(&marker.name, out))
     })
     .unwrap_or(-1)
 }

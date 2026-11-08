@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+
 use super::*;
 
 fn ffi_len(len: usize) -> i32 {
@@ -20,6 +22,12 @@ fn output_ptr(bytes: &mut [u8]) -> *mut u8 {
     }
 }
 
+/// Accepts any non-empty join ticket without reading it.
+///
+/// # Safety
+///
+/// Matches `FfiJoinTicketValidator`; neither the context nor the ticket bytes
+/// are read.
 #[cfg(feature = "quic")]
 pub(super) unsafe extern "C" fn accept_bounded_join_ticket(
     _context: usize,
@@ -30,16 +38,34 @@ pub(super) unsafe extern "C" fn accept_bounded_join_ticket(
 }
 
 pub(super) fn call_message_type_id_from_path(path: &[u8], out: &mut u64) -> u32 {
-    // SAFETY: `path` is readable for exactly the checked length and `out` is writable
-    // for the duration of this synchronous call.
-    unsafe { ffi::acacia_net_message_type_id_from_path(input_ptr(path), ffi_len(path.len()), out) }
+    let mut id = MaybeUninit::new(*out);
+    // SAFETY: `path` is readable for exactly the checked length for the duration of this
+    // synchronous call.
+    let status = unsafe {
+        ffi::acacia_net_message_type_id_from_path(
+            input_ptr(path),
+            ffi_len(path.len()),
+            Some(&mut id),
+        )
+    };
+    // SAFETY: `id` starts initialized from `*out` and the export only
+    // overwrites it.
+    *out = unsafe { id.assume_init() };
+    status
 }
 
 pub(super) fn call_message_type_id_from_path_over_cap(path: &[u8], out: &mut u64) -> u32 {
     const OVER_CAP_LEN: i32 = 1_000_000;
+    let mut id = MaybeUninit::new(*out);
     // SAFETY: the deliberately oversized length is rejected before the entry point reads
-    // `path`; `out` remains a valid writable reference for the call.
-    unsafe { ffi::acacia_net_message_type_id_from_path(input_ptr(path), OVER_CAP_LEN, out) }
+    // `path`.
+    let status = unsafe {
+        ffi::acacia_net_message_type_id_from_path(input_ptr(path), OVER_CAP_LEN, Some(&mut id))
+    };
+    // SAFETY: `id` starts initialized from `*out` and the export only
+    // overwrites it.
+    *out = unsafe { id.assume_init() };
+    status
 }
 
 pub(super) fn call_broadcast_oversized_without_payload(
@@ -56,11 +82,20 @@ pub(super) fn call_broadcast_oversized_without_payload(
 }
 
 pub(super) fn call_connections(connections: &mut [u64], count: &mut i32) -> u32 {
-    // SAFETY: `connections` is writable for exactly the checked capacity and `count` is a
-    // distinct writable out-parameter that outlives this synchronous call.
-    unsafe {
-        ffi::acacia_net_connections(connections.as_mut_ptr(), ffi_len(connections.len()), count)
-    }
+    let mut written = MaybeUninit::new(*count);
+    // SAFETY: `connections` is writable for exactly the checked capacity and outlives this
+    // synchronous call.
+    let status = unsafe {
+        ffi::acacia_net_connections(
+            connections.as_mut_ptr(),
+            ffi_len(connections.len()),
+            Some(&mut written),
+        )
+    };
+    // SAFETY: `written` starts initialized from `*count` and the export only
+    // overwrites it.
+    *count = unsafe { written.assume_init() };
+    status
 }
 
 pub(super) fn call_send_bytes(connection: u64, type_id: u64, channel: u8, payload: &[u8]) -> u32 {
@@ -78,13 +113,21 @@ pub(super) fn call_send_bytes(connection: u64, type_id: u64, channel: u8, payloa
 }
 
 pub(super) fn call_inbox_len(type_id: u64, out: &mut i32) -> u32 {
-    // SAFETY: `out` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_inbox_len(type_id, out) }
+    let mut len = MaybeUninit::new(*out);
+    let status = ffi::acacia_net_inbox_len(type_id, Some(&mut len));
+    // SAFETY: `len` starts initialized from `*out` and the export only
+    // overwrites it.
+    *out = unsafe { len.assume_init() };
+    status
 }
 
 pub(super) fn call_inbox_next_payload_len(type_id: u64, out: &mut i32) -> u32 {
-    // SAFETY: `out` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_inbox_next_payload_len(type_id, out) }
+    let mut len = MaybeUninit::new(*out);
+    let status = ffi::acacia_net_inbox_next_payload_len(type_id, Some(&mut len));
+    // SAFETY: `len` starts initialized from `*out` and the export only
+    // overwrites it.
+    *out = unsafe { len.assume_init() };
+    status
 }
 
 pub(super) fn call_inbox_drain(
@@ -94,19 +137,28 @@ pub(super) fn call_inbox_drain(
     count: &mut i32,
     payload_used: &mut i32,
 ) -> u32 {
+    let mut drained = MaybeUninit::new(*count);
+    let mut used = MaybeUninit::new(*payload_used);
     // SAFETY: both mutable buffers are disjoint, writable for their checked capacities,
-    // and live through the call; both scalar outputs are distinct writable references.
-    unsafe {
+    // and live through the call.
+    let status = unsafe {
         ffi::acacia_net_inbox_drain(
             type_id,
             records.as_mut_ptr(),
             ffi_len(records.len()),
             output_ptr(payload),
             ffi_len(payload.len()),
-            count,
-            payload_used,
+            Some(&mut drained),
+            Some(&mut used),
         )
-    }
+    };
+    // SAFETY: `drained` starts initialized from `*count` and the export only
+    // overwrites it.
+    *count = unsafe { drained.assume_init() };
+    // SAFETY: `used` starts initialized from `*payload_used` and the export only
+    // overwrites it.
+    *payload_used = unsafe { used.assume_init() };
+    status
 }
 
 pub(super) fn call_drain_events(events: &mut [FfiNetEvent], count: &mut i32) -> u32 {
@@ -115,14 +167,25 @@ pub(super) fn call_drain_events(events: &mut [FfiNetEvent], count: &mut i32) -> 
     } else {
         events.as_mut_ptr()
     };
+    let mut drained = MaybeUninit::new(*count);
     // SAFETY: `events_ptr` is null exactly for zero capacity or points to the checked number
-    // of writable records, and `count` is a distinct writable out-parameter.
-    unsafe { ffi::acacia_net_drain_events(events_ptr, ffi_len(events.len()), count) }
+    // of writable records.
+    let status = unsafe {
+        ffi::acacia_net_drain_events(events_ptr, ffi_len(events.len()), Some(&mut drained))
+    };
+    // SAFETY: `drained` starts initialized from `*count` and the export only
+    // overwrites it.
+    *count = unsafe { drained.assume_init() };
+    status
 }
 
 pub(super) fn call_session_status(status: &mut FfiSessionStatus) -> u32 {
-    // SAFETY: `status` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_session_status(status) }
+    let mut snapshot = MaybeUninit::new(*status);
+    let code = ffi::acacia_net_session_status(Some(&mut snapshot));
+    // SAFETY: `snapshot` starts initialized from `*status` and the export only
+    // overwrites it.
+    *status = unsafe { snapshot.assume_init() };
+    code
 }
 
 pub(super) fn call_rpc_send(type_id: u64, target_kind: u8, target: u64, payload: &[u8]) -> u32 {
@@ -140,13 +203,21 @@ pub(super) fn call_rpc_send(type_id: u64, target_kind: u8, target: u64, payload:
 }
 
 pub(super) fn call_local_client_id(id: &mut u64) -> u32 {
-    // SAFETY: `id` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_local_client_id(id) }
+    let mut client = MaybeUninit::new(*id);
+    let status = ffi::acacia_net_local_client_id(Some(&mut client));
+    // SAFETY: `client` starts initialized from `*id` and the export only
+    // overwrites it.
+    *id = unsafe { client.assume_init() };
+    status
 }
 
 pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_standalone_create(handle) }
+    let mut created = MaybeUninit::new(*handle);
+    let status = ffi::acacia_net_standalone_create(Some(&mut created));
+    // SAFETY: `created` starts initialized from `*handle` and the export only
+    // overwrites it.
+    *handle = unsafe { created.assume_init() };
+    status
 }
 
 pub(super) fn call_standalone_tick(handle: u64) -> u32 {
@@ -154,24 +225,36 @@ pub(super) fn call_standalone_tick(handle: u64) -> u32 {
 }
 
 pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_standalone_destroy(handle) }
+    ffi::acacia_net_standalone_destroy(Some(handle))
 }
 
 pub(super) fn call_ecs_ir_outbound_next_len(out: &mut i32) -> u32 {
-    // SAFETY: `out` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_ecs_ir_outbound_next_len(out) }
+    let mut len = MaybeUninit::new(*out);
+    let status = ffi::acacia_net_ecs_ir_outbound_next_len(Some(&mut len));
+    // SAFETY: `len` starts initialized from `*out` and the export only
+    // overwrites it.
+    *out = unsafe { len.assume_init() };
+    status
 }
 
 pub(super) fn call_ecs_ir_outbound_lease(
     lease: &mut FfiReplicationBridgeLease,
     payload: &mut [u8],
 ) -> u32 {
-    // SAFETY: `lease` is a writable out-parameter and `payload` is writable for exactly its
-    // checked capacity; the two exclusive borrows remain live through the call.
-    unsafe {
-        ffi::acacia_net_ecs_ir_outbound_lease(lease, output_ptr(payload), ffi_len(payload.len()))
-    }
+    let mut leased = MaybeUninit::new(*lease);
+    // SAFETY: `payload` is writable for exactly its checked capacity and remains live through
+    // the call.
+    let status = unsafe {
+        ffi::acacia_net_ecs_ir_outbound_lease(
+            Some(&mut leased),
+            output_ptr(payload),
+            ffi_len(payload.len()),
+        )
+    };
+    // SAFETY: `leased` starts initialized from `*lease` and the export only
+    // overwrites it.
+    *lease = unsafe { leased.assume_init() };
+    status
 }
 
 pub(super) fn call_ecs_ir_push_inbound(peer: u64, payload: &[u8]) -> u32 {
@@ -181,8 +264,12 @@ pub(super) fn call_ecs_ir_push_inbound(peer: u64, payload: &[u8]) -> u32 {
 }
 
 pub(super) fn call_ecs_ir_disconnect_lease(lease: &mut FfiReplicationBridgeDisconnectLease) -> u32 {
-    // SAFETY: `lease` is aligned, writable, and exclusively borrowed for the call.
-    unsafe { ffi::acacia_net_ecs_ir_disconnect_lease(lease) }
+    let mut leased = MaybeUninit::new(*lease);
+    let status = ffi::acacia_net_ecs_ir_disconnect_lease(Some(&mut leased));
+    // SAFETY: `leased` starts initialized from `*lease` and the export only
+    // overwrites it.
+    *lease = unsafe { leased.assume_init() };
+    status
 }
 
 #[cfg(feature = "quic")]
@@ -198,9 +285,10 @@ pub(super) fn call_quic_host_authenticated(
         ptr: input_ptr(certificate),
         len: ffi_len(certificate.len()),
     };
+    let mut lease = MaybeUninit::new(*validator_lease);
     // SAFETY: all input pointers and the certificate descriptor match live slices for their
-    // checked lengths, and the validator lease is writable for the synchronous call.
-    unsafe {
+    // checked lengths through the synchronous call.
+    let status = unsafe {
         ffi::acacia_net_quic_host_authenticated_v1(
             input_ptr(address),
             ffi_len(address.len()),
@@ -210,9 +298,13 @@ pub(super) fn call_quic_host_authenticated(
             ffi_len(private_key.len()),
             validator,
             validator_context,
-            validator_lease,
+            Some(&mut lease),
         )
-    }
+    };
+    // SAFETY: `lease` starts initialized from `*validator_lease` and the export only
+    // overwrites it.
+    *validator_lease = unsafe { lease.assume_init() };
+    status
 }
 
 #[cfg(feature = "quic")]
@@ -224,9 +316,10 @@ pub(super) fn call_quic_connect_pinned_certificate_authenticated(
     connection: &mut u64,
 ) -> u32 {
     let credentials = credentials.unwrap_or_default();
+    let mut conn = MaybeUninit::new(*connection);
     // SAFETY: all byte pointers are null only when paired with zero or point to their live
-    // slices for exactly the checked lengths, and `connection` is writable for the call.
-    unsafe {
+    // slices for exactly the checked lengths through the call.
+    let status = unsafe {
         ffi::acacia_net_quic_connect_pinned_certificate_authenticated_v1(
             input_ptr(address),
             ffi_len(address.len()),
@@ -236,9 +329,13 @@ pub(super) fn call_quic_connect_pinned_certificate_authenticated(
             ffi_len(certificate.len()),
             input_ptr(credentials),
             ffi_len(credentials.len()),
-            connection,
+            Some(&mut conn),
         )
-    }
+    };
+    // SAFETY: `conn` starts initialized from `*connection` and the export only
+    // overwrites it.
+    *connection = unsafe { conn.assume_init() };
+    status
 }
 
 #[cfg(feature = "quic")]
@@ -247,9 +344,10 @@ pub(super) fn call_quic_listen_with_overlong_address(
     validator_lease: &mut u64,
 ) -> u32 {
     const OVER_CAP_LEN: i32 = 1_000_000;
+    let mut lease = MaybeUninit::new(*validator_lease);
     // SAFETY: the deliberately oversized address length is rejected before the entry point
-    // reads `address`; absent credentials are null-plus-zero and the lease is writable.
-    unsafe {
+    // reads `address`; absent credentials are null-plus-zero.
+    let status = unsafe {
         ffi::acacia_net_quic_listen_authenticated_v1(
             input_ptr(address),
             OVER_CAP_LEN,
@@ -259,9 +357,13 @@ pub(super) fn call_quic_listen_with_overlong_address(
             0,
             None,
             0,
-            validator_lease,
+            Some(&mut lease),
         )
-    }
+    };
+    // SAFETY: `lease` starts initialized from `*validator_lease` and the export only
+    // overwrites it.
+    *validator_lease = unsafe { lease.assume_init() };
+    status
 }
 
 #[cfg(feature = "quic")]
@@ -272,20 +374,29 @@ pub(super) fn call_generate_local_development_identity(
     private_key: &mut [u8],
     private_key_len: &mut i32,
 ) -> u32 {
-    // SAFETY: the input slice is readable, both output slices are disjoint and writable for
-    // their checked capacities, and both length outputs are distinct writable references.
-    unsafe {
+    let mut certificate_written = MaybeUninit::new(*certificate_len);
+    let mut private_key_written = MaybeUninit::new(*private_key_len);
+    // SAFETY: the input slice is readable and both output slices are disjoint and writable
+    // for their checked capacities through the call.
+    let status = unsafe {
         ffi::acacia_net_quic_generate_local_development_identity(
             input_ptr(server_name),
             ffi_len(server_name.len()),
             output_ptr(certificate),
             ffi_len(certificate.len()),
-            certificate_len,
+            Some(&mut certificate_written),
             output_ptr(private_key),
             ffi_len(private_key.len()),
-            private_key_len,
+            Some(&mut private_key_written),
         )
-    }
+    };
+    // SAFETY: `certificate_written` starts initialized from `*certificate_len` and the export only
+    // overwrites it.
+    *certificate_len = unsafe { certificate_written.assume_init() };
+    // SAFETY: `private_key_written` starts initialized from `*private_key_len` and the export only
+    // overwrites it.
+    *private_key_len = unsafe { private_key_written.assume_init() };
+    status
 }
 
 pub(super) fn addr(port: u16) -> SocketAddr {

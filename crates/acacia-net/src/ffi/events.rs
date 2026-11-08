@@ -1,9 +1,11 @@
 use std::net::SocketAddr;
 
+use acacia_scripting_core::abi::{self, Out, required};
+
 use crate::core::error::DisconnectReason;
 use crate::core::net::NetEvent;
 
-use super::common::{status_invalid, status_ok, with_net, write_out, write_out_slice};
+use super::support::{bad_arg, status_ok, with_net};
 use super::{FFI_NET_EVENT_DETAIL_CAPACITY, FfiDisconnectReason, FfiNetEvent, FfiNetEventKind};
 
 /// Drain queued net events into a caller-provided buffer, writing the number
@@ -11,53 +13,31 @@ use super::{FFI_NET_EVENT_DETAIL_CAPACITY, FfiDisconnectReason, FfiNetEvent, Ffi
 ///
 /// # Safety
 ///
-/// `out_count` must be non-null, aligned for `i32`, and exclusively writable
-/// for one `i32` for this call. It is out-only, so its storage may be
-/// uninitialized.
-///
-/// `capacity` is a non-negative element count. `out_events` may be null only
-/// when `capacity` is zero. For a positive capacity, it must be aligned for
-/// [`FfiNetEvent`] and exclusively writable for `capacity` records for this
-/// call. The records are out-only and may be uninitialized. No pointer is
-/// retained after the call.
+/// When `capacity` is above zero, `out_events` must point to that many
+/// writable [`FfiNetEvent`] slots; they may be uninitialized, nothing else may
+/// touch them for this call, and the pointer is not retained.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,
     capacity: i32,
-    out_count: *mut i32,
+    out_count: Out<'_, i32>,
 ) -> u32 {
-    if out_count.is_null() {
-        return status_invalid("out_count is null");
-    }
-    if capacity < 0 {
-        return status_invalid("negative capacity");
-    }
-    if capacity > 0 && out_events.is_null() {
-        return status_invalid("out_events null with non-zero capacity");
-    }
-    match with_net(|net| Ok(net.runtime().drain_ffi_events(capacity as usize))) {
+    let out_count = match required(out_count) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_count", err),
+    };
+    // SAFETY: C# passes `out_events` as a `NetEvent` array of `capacity` slots
+    // that nothing else touches during the call.
+    let slots = match unsafe { abi::out_slice(out_events, capacity) } {
+        Ok(slots) => slots,
+        Err(err) => return bad_arg("out_events", err),
+    };
+    match with_net(|net| Ok(net.runtime().drain_ffi_events(slots.len()))) {
         Ok(events) => {
-            let n = events.len() as i32;
-            // SAFETY: The checks above enforce a non-null `out_count`, a
-            // non-negative element capacity, and a non-null `out_events` when
-            // that capacity is positive. The managed caller guarantees
-            // `out_count` is aligned and writable for one `i32` without
-            // concurrent access for this call. For a positive capacity,
-            // `out_events` is aligned and exclusively writable for `capacity`
-            // `FfiNetEvent` elements for the call. Neither output needs to be
-            // initialized because the write helpers do not read or drop them.
-            unsafe {
-                for (i, ev) in events.iter().enumerate() {
-                    let record = encode_event(ev);
-                    write_out_slice(
-                        out_events,
-                        capacity as usize,
-                        i,
-                        std::slice::from_ref(&record),
-                    );
-                }
-                write_out(out_count, n);
+            for (slot, ev) in slots.iter_mut().zip(&events) {
+                slot.write(encode_event(ev));
             }
+            out_count.write(events.len() as i32);
             status_ok()
         }
         Err(code) => code,

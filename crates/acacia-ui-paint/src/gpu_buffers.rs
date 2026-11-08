@@ -204,12 +204,6 @@ impl UiUploadCache {
 
 impl Resource for UiGpuBuffers {}
 
-#[cfg(target_arch = "wasm32")]
-unsafe impl Send for UiGpuBuffers {}
-
-#[cfg(target_arch = "wasm32")]
-unsafe impl Sync for UiGpuBuffers {}
-
 impl Default for UiGpuBuffers {
     fn default() -> Self {
         Self::new()

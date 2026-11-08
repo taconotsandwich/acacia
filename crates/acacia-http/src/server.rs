@@ -19,7 +19,7 @@ mod transport;
 pub use self::lifecycle::HttpServer;
 
 #[cfg(feature = "ffi")]
-pub type HttpPumpCallback = unsafe extern "C-unwind" fn() -> u32;
+pub type HttpPumpCallback = extern "C-unwind" fn() -> u32;
 
 #[derive(Clone, Debug)]
 pub struct HttpRequest {
@@ -190,8 +190,7 @@ fn pump_managed_http(world: &mut World) {
     let mut callback_status = None;
     let scope_result = {
         let mut pump = |world: &mut World| {
-            let status =
-                acacia_scripting_core::ffi::world_ptr::cross_world(world, || unsafe { callback() });
+            let status = acacia_scripting_core::ffi::world_ptr::cross_world(world, || callback());
             callback_status = Some(status);
             if status != 0 {
                 acacia_scripting_core::script_fatal::report(

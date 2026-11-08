@@ -1,12 +1,13 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use acacia_scripting_core::abi::ArgError;
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::NetworkSession;
 
-use super::super::common::{read_inout, status_invalid, status_ok, write_out};
 use super::super::net_status;
+use super::super::support::{bad_arg, status_invalid, status_ok};
 use super::{
     ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_LIFECYCLE_GATE,
     STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
@@ -126,59 +127,48 @@ pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(),
 /// before invoking shutdown or dropping its App. The in/out handle becomes
 /// zero exactly when native ownership is consumed.
 ///
-/// # Safety
-///
-/// `inout_handle` must be non-null, aligned for `u64`, initialized as one
-/// `u64`, and exclusively available for reads and writes for this call. It is
-/// an in/out pointer: the value is read before any write, so uninitialized
-/// storage is not acceptable. The value must be zero or a live session ID
+/// `inout_handle` holds zero or a live session ID
 /// returned by `acacia_net_standalone_create` or
 /// `acacia_net_standalone_create_quic_server_authenticated_v1` on the current
 /// thread. When native ownership is consumed, the callee writes zero.
-/// The pointer is not retained.
 ///
 /// Teardown succeeds only on the creator thread. Unknown, stale, random, and
 /// foreign-thread IDs are rejected; a foreign-thread call cannot free the
 /// owning App.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -> u32 {
-    if inout_handle.is_null() {
-        return status_invalid("standalone in/out handle is null");
+pub extern "C" fn acacia_net_standalone_destroy(inout_handle: Option<&mut u64>) -> u32 {
+    let Some(inout_handle) = inout_handle else {
+        return bad_arg("inout_handle", ArgError::Null { len: None });
+    };
+    let handle = *inout_handle;
+    if handle == 0 {
+        return status_ok();
     }
-    // SAFETY: The null check above enforces that `inout_handle` is non-null. The
-    // managed caller guarantees it is aligned, initialized as one `u64`, and
-    // exclusively available for reads and writes until this call returns.
-    unsafe {
-        let handle = read_inout(inout_handle);
-        if handle == 0 {
-            return status_ok();
+    let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
+        Ok(guard) => guard,
+        Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
+    };
+    let session = match take_standalone_session(handle) {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    debug_assert_eq!(session.creator_thread, std::thread::current().id());
+    let ready = match clear_before_teardown(handle, session) {
+        Ok(ready) => ready,
+        Err(session) => {
+            restore_standalone_session(handle, session);
+            set_last_error(&retryable_clear_error(handle));
+            return net_status::WorldUnavailable;
         }
-        let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
-            Ok(guard) => guard,
-            Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
-        };
-        let session = match take_standalone_session(handle) {
-            Ok(session) => session,
-            Err(code) => return code,
-        };
-        debug_assert_eq!(session.creator_thread, std::thread::current().id());
-        let ready = match clear_before_teardown(handle, session) {
-            Ok(ready) => ready,
-            Err(session) => {
-                restore_standalone_session(handle, session);
-                set_last_error(&retryable_clear_error(handle));
-                return net_status::WorldUnavailable;
-            }
-        };
-        write_out(inout_handle, 0);
+    };
+    *inout_handle = 0;
 
-        let mut failures = Vec::new();
-        shutdown_and_drop_standalone_session(ready.handle, ready.session, &mut failures);
-        if failures.is_empty() {
-            status_ok()
-        } else {
-            set_last_error(&failures.join("; "));
-            net_status::Transport
-        }
+    let mut failures = Vec::new();
+    shutdown_and_drop_standalone_session(ready.handle, ready.session, &mut failures);
+    if failures.is_empty() {
+        status_ok()
+    } else {
+        set_last_error(&failures.join("; "));
+        net_status::Transport
     }
 }

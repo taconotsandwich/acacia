@@ -27,6 +27,8 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     let name = enter_world(&mut world, |_| {
         let handle = asset();
         let name = "水中";
+        // SAFETY: `bytes` is writable and `name` readable for the lengths
+        // passed with them.
         unsafe {
             let mut bytes = [0; 6];
             assert_eq!(
@@ -60,6 +62,8 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
     assert_eq!(ramp.end_sample - ramp.start_sample, 24_000);
     assert_eq!(ramp.shape, FadeShape::SCurve);
     assert_eq!(ramp.to_db, -12.0);
+    // SAFETY: each name points at its own bytes for the length passed with
+    // it, and the null name comes with length 0.
     enter_world(&mut world, |_| unsafe {
         assert_eq!(
             acacia_audio_snapshot_deactivate(name.as_ptr(), 6, 0, 255),
@@ -90,6 +94,7 @@ fn snapshot_registration_retains_data_and_named_controls_apply_fade_overrides() 
             .fade_in_seconds,
         2.0
     );
+    // SAFETY: `name` is readable for the length passed with it.
     assert_eq!(
         unsafe { acacia_audio_snapshot_is_active(name.as_ptr(), 6) },
         255
@@ -106,6 +111,7 @@ fn snapshot_registration_rejects_wrong_assets_without_mutating_the_registry() {
                 acacia_audio_snapshot_register(handle),
                 StatusCode::InvalidArgument
             );
+            // SAFETY: a null output with capacity 0 is never written.
             assert_eq!(
                 unsafe { acacia_audio_snapshot_get_name(handle, std::ptr::null_mut(), 0) },
                 -1

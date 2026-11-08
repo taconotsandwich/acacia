@@ -38,16 +38,6 @@ impl BoneTransform {
     }
 }
 
-// SAFETY: BoneTransform is #[repr(C)] and composed entirely of f32 fields.
-// All bit patterns are valid at the memory level, which is what bytemuck requires.
-//
-// WARNING: A zeroed BoneTransform has Quat(0,0,0,0) which is NOT a valid unit
-// quaternion. Do NOT use `bytemuck::zeroed::<BoneTransform>()` to create poses —
-// use `BoneTransform::IDENTITY` instead. The Pod impl exists for GPU buffer
-// casting (`cast_slice`) and compression, not for initialization.
-unsafe impl bytemuck::Zeroable for BoneTransform {}
-unsafe impl bytemuck::Pod for BoneTransform {}
-
 // ---------------------------------------------------------------------------
 // BoneLodLevel
 // ---------------------------------------------------------------------------

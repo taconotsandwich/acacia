@@ -37,25 +37,19 @@ impl From<FfiVolumetricFog> for VolumetricFog {
 }
 
 /// Read the entity's fog medium.
-/// # Safety
-/// `out_data` must be null or writable for one fog struct.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_fog_get(
+pub extern "C" fn acacia_environment_fog_get(
     entity: FfiEntity,
-    out_data: *mut FfiVolumetricFog,
+    out_data: Out<'_, FfiVolumetricFog>,
 ) -> StatusCode {
-    // SAFETY: forwarded from the caller's contract.
-    unsafe { get_component::<VolumetricFog, _>(entity, out_data) }
+    get_component::<VolumetricFog, _>(entity, out_data)
 }
 
 /// Validate and atomically replace the entity's fog medium.
-/// # Safety
-/// `data` must be null or readable for one fog struct.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_environment_fog_set(
+pub extern "C" fn acacia_environment_fog_set(
     entity: FfiEntity,
-    data: *const FfiVolumetricFog,
+    data: In<'_, FfiVolumetricFog>,
 ) -> StatusCode {
-    // SAFETY: forwarded from the caller's contract.
-    unsafe { set_component(entity, data, VolumetricFog::validate) }
+    set_component(entity, data, |data| checked(data, VolumetricFog::validate))
 }
