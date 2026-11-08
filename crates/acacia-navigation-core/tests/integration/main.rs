@@ -8,6 +8,8 @@ mod baking_smoke;
 mod binary_format;
 #[cfg(feature = "ffi")]
 mod ffi;
+#[cfg(feature = "test-fixtures")]
+mod ffi_test_fixtures;
 mod incremental_rebake;
 mod multi_agent_type_bake;
 mod obstacle_carving_3d;

@@ -16,8 +16,6 @@ use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 mod handle;
 mod streaming;
-#[cfg(feature = "test-fixtures")]
-mod test_fixtures;
 mod world;
 
 /// The fixture exports the source declares but the table lists only with the
