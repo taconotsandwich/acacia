@@ -30,6 +30,17 @@ pub fn write_world<T>(f: impl FnOnce(&mut World) -> T) -> Option<T> {
     with_world_mut(f)
 }
 
+/// Run `f` on the bound world. With no world bound this sets "no world
+/// pointer set" and fails with `InternalError`.
+pub fn with_world_status<T>(
+    f: impl FnOnce(&World) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
+    with_world(f).unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        Err(StatusCode::InternalError)
+    })
+}
+
 pub fn read_resource<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Result<T, StatusCode> {
     with_world(|world| world.get_resource::<R>().map(|resource| f(&resource)))
         .flatten()

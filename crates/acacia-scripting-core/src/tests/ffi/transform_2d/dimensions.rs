@@ -41,7 +41,7 @@ fn immediate_set_transform_2d_on_general_node_is_rejected() {
     let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_GENERAL);
     enter_world(&mut world, |_| {
         let t = identity_2d();
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::DimensionMismatch);
     })
     .expect("no world is bound");
@@ -58,7 +58,7 @@ fn immediate_set_transform_2d_on_3d_node_is_rejected() {
     let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_3D);
     enter_world(&mut world, |_| {
         let t = identity_2d();
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::DimensionMismatch);
     })
     .expect("no world is bound");
@@ -75,7 +75,7 @@ fn immediate_set_transform_2d_on_2d_node_is_allowed() {
     let (mut world, entity) = fresh_marked_world(crate::node_guard::DIMENSION_2D);
     enter_world(&mut world, |_| {
         let t = identity_2d();
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -95,7 +95,7 @@ fn deferred_set_transform_2d_on_general_node_is_rejected() {
         begin_script_overlay();
 
         let t = identity_2d();
-        let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
+        let status = acacia_entity_set_transform_2d(entity, Some(&t));
         assert_eq!(status, StatusCode::DimensionMismatch);
 
         end_script_overlay();

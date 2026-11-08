@@ -31,6 +31,22 @@ pub(crate) fn each_status<I>(
     first_failure
 }
 
+/// Write a successful read into `slot` and return `Ok`, or return the read's
+/// failure and leave `slot` untouched.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub(crate) fn write_result<T>(
+    slot: &mut MaybeUninit<T>,
+    result: Result<T, StatusCode>,
+) -> StatusCode {
+    match result {
+        Ok(value) => {
+            slot.write(value);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
 /// Fill `out[i]` with `read` of item `i`, all under one shared world borrow.
 /// An empty batch succeeds without a world.
 pub(crate) fn fill_in_world<I, T>(

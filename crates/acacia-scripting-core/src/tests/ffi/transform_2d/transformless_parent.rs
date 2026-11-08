@@ -47,14 +47,11 @@ mod transformless_parent_read_through_tests_2d {
             enter_deferred();
             begin_script_overlay();
             let moved = FfiVec2 { x: 50.0, y: 0.0 };
-            let status = unsafe { acacia_entity_set_position_2d(FfiEntity::from(top), &moved) };
+            let status = acacia_entity_set_position_2d(FfiEntity::from(top), Some(&moved));
             assert_eq!(status, StatusCode::Ok);
-            let mut read = FfiVec2 {
-                x: f32::NAN,
-                y: f32::NAN,
-            };
+            let mut read = std::mem::MaybeUninit::uninit();
             let status =
-                unsafe { acacia_entity_get_global_position_2d(FfiEntity::from(child), &mut read) };
+                acacia_entity_get_global_position_2d(FfiEntity::from(child), Some(&mut read));
             end_script_overlay();
             exit_deferred();
             let _ = take_commands();
@@ -63,6 +60,8 @@ mod transformless_parent_read_through_tests_2d {
         .expect("no world is bound");
 
         assert_eq!(status, StatusCode::Ok);
+        // SAFETY: the export returned Ok, so it wrote the slot.
+        let read: FfiVec2 = unsafe { read.assume_init() };
         let read = Vec2::new(read.x, read.y);
         assert!(
             read.abs_diff_eq(Vec2::new(3.0, 4.0), 1e-5),

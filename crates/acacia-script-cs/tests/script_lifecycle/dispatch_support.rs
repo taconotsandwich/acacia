@@ -82,13 +82,14 @@ fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "dimension-2d")]
     {
         type FfiTransform2D = acacia_script_cs::types::FfiTransform2D;
+        use acacia_scripting_core::abi::{In, Out};
         std::hint::black_box(
             acacia_script_cs::ffi::transform_2d::acacia_entity_get_global_transform_2d
-                as unsafe extern "C" fn(FfiEntity, *mut FfiTransform2D) -> StatusCode,
+                as extern "C" fn(FfiEntity, Out<'_, FfiTransform2D>) -> StatusCode,
         );
         std::hint::black_box(
             acacia_script_cs::ffi::transform_2d::acacia_entity_set_transform_2d
-                as unsafe extern "C" fn(FfiEntity, *const FfiTransform2D) -> StatusCode,
+                as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
         );
     }
     std::hint::black_box(
