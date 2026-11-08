@@ -537,12 +537,14 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
                 "headless_asset_server",
                 "all(+physics-2d,-render)",
             ),
+            ("acacia-tilemap", "integration", "property", "+ffi"),
             (
                 "acacia-tilemap",
                 "integration",
                 "shader_parse",
                 "+shader-authoring",
             ),
+            ("acacia-tilemap", "integration", "slot", "+ffi"),
             (
                 "acacia-tilemap",
                 "integration",
