@@ -9,13 +9,13 @@ use acacia_line::ffi::{
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
     acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
 };
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
     flush_core_commands,
 };
-use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn setup_world() -> World {
