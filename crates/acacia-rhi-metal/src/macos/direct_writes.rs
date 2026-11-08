@@ -6,7 +6,10 @@ use acacia_rhi::{
 use objc2_foundation::NSRange;
 use objc2_metal::{MTLBuffer, MTLResource, MTLStorageMode};
 
-use super::{device::MetalDevice, submission::submission_completed};
+use super::{
+    device::MetalDevice,
+    submission::{buffer_bytes, submission_completed},
+};
 
 impl MetalDevice {
     /// Takes from `plan` the writes of `submission` the host can apply in place: those to idle
@@ -35,33 +38,28 @@ impl MetalDevice {
         let buffers = self.buffers.lock();
         for write in writes {
             let buffer = buffers.get(write.buffer)?;
-            let range = usize::try_from(write.offset)
-                .ok()
-                .and_then(|offset| Some(offset..offset.checked_add(write.data.len())?))
-                .filter(|range| range.end <= buffer.value.length())
-                .ok_or_else(|| RhiError::InvalidDescriptor {
-                    object: "buffer write",
-                    reason: "the write runs past the end of its buffer".to_string(),
-                })?;
-            // SAFETY: the range lies inside the buffer, every submission that used the buffer has
-            // completed, no earlier command of this submission touches the range, and api_gate
-            // keeps any other submission from using the buffer before this one is committed.
+            let past_end = || RhiError::InvalidDescriptor {
+                object: "buffer write",
+                reason: "the write runs past the end of its buffer".to_string(),
+            };
+            let start = usize::try_from(write.offset).map_err(|_| past_end())?;
+            let end = start.checked_add(write.data.len()).ok_or_else(past_end)?;
+            let bytes = buffer_bytes(&buffer.value, start..end).ok_or_else(past_end)?;
+            // SAFETY: the bytes lie inside the buffer and are as long as the data, every
+            // submission that used the buffer has completed, no earlier command of this
+            // submission touches the range, and api_gate keeps any other submission from using
+            // the buffer before this one is committed.
             unsafe {
                 ptr::copy_nonoverlapping(
                     write.data.as_ptr(),
-                    buffer
-                        .value
-                        .contents()
-                        .as_ptr()
-                        .cast::<u8>()
-                        .add(range.start),
+                    bytes.as_ptr().cast::<u8>(),
                     write.data.len(),
                 );
             }
             if buffer.value.storageMode() == MTLStorageMode::Managed {
                 buffer
                     .value
-                    .didModifyRange(NSRange::new(range.start, write.data.len()));
+                    .didModifyRange(NSRange::new(start, write.data.len()));
             }
             self.transfers.direct_buffer_write(write.data.len() as u64);
         }

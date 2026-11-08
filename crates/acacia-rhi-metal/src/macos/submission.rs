@@ -1,4 +1,4 @@
-use std::{slice, sync::Arc};
+use std::{ops::Range, ptr::NonNull, sync::Arc};
 
 use acacia_rhi::{
     AccessPlan, BufferHandle, BufferReadback, BufferUsages, BufferVisit, MemoryIntent, PollMode,
@@ -105,7 +105,7 @@ impl MetalDevice {
                 {
                     self.poll(PollMode::WaitFor(wait_for))?;
                 }
-                visit(buffer_bytes(&source, request.range.start, size));
+                visit_bytes(&source, request.range.start..request.range.end, visit)?;
                 return Ok(());
             }
             MTLStorageMode::Managed => {
@@ -135,7 +135,7 @@ impl MetalDevice {
                 })?;
                 command_buffer.waitUntilCompleted();
                 check_command_buffer(&command_buffer)?;
-                visit(buffer_bytes(&source, request.range.start, size));
+                visit_bytes(&source, request.range.start..request.range.end, visit)?;
                 return Ok(());
             }
             _ => {}
@@ -174,6 +174,8 @@ impl MetalDevice {
                     .ok_or_else(|| RhiError::DeviceLost {
                         reason: "Metal could not create a readback blit encoder".to_string(),
                     })?;
+            // SAFETY: the range lies inside the source, checked above, and the destination was
+            // allocated `size` bytes long.
             unsafe {
                 encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                     &source.value,
@@ -189,8 +191,7 @@ impl MetalDevice {
         })?;
         command_buffer.waitUntilCompleted();
         check_command_buffer(&command_buffer)?;
-        visit(buffer_bytes(&destination, 0, size));
-        Ok(())
+        visit_bytes(&destination, 0..size, visit)
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {
@@ -275,21 +276,49 @@ pub(crate) fn submission_completed(
     last.is_none_or(|last| latest_completed.is_some_and(|completed| completed >= last))
 }
 
-/// The CPU-visible bytes of a range the GPU has finished writing.
-fn buffer_bytes(buffer: &NativeBuffer, offset: u64, size: u64) -> &[u8] {
-    // SAFETY: the caller checked the range against the buffer and waited for every submission
-    // that could write it, so the contents stay unchanged while the slice borrows the buffer.
-    unsafe {
-        slice::from_raw_parts(
-            buffer
-                .value
-                .contents()
-                .as_ptr()
-                .cast::<u8>()
-                .add(offset as usize),
-            size as usize,
-        )
+/// The CPU-visible bytes of `range` in `buffer`, or None when the range is reversed, runs past
+/// the end of the buffer, or the buffer's storage is out of the CPU's reach.
+///
+/// Reading or writing through the pointer is the caller's to order against the GPU and other
+/// threads.
+pub(super) fn buffer_bytes(
+    buffer: &ProtocolObject<dyn MTLBuffer>,
+    range: Range<usize>,
+) -> Option<NonNull<[u8]>> {
+    let reachable = matches!(
+        buffer.storageMode(),
+        MTLStorageMode::Shared | MTLStorageMode::Managed
+    );
+    if !reachable || range.start > range.end || range.end > buffer.length() {
+        return None;
     }
+    let start = buffer
+        .contents()
+        .cast::<u8>()
+        .as_ptr()
+        .wrapping_add(range.start);
+    NonNull::new(std::ptr::slice_from_raw_parts_mut(start, range.len()))
+}
+
+/// Shows `visit` the bytes of `range` in `buffer`, which the GPU has finished writing.
+fn visit_bytes(
+    buffer: &NativeBuffer,
+    range: Range<u64>,
+    visit: &mut dyn FnMut(&[u8]),
+) -> RhiResult<()> {
+    let bytes =
+        buffer_bytes(&buffer.value, range.start as usize..range.end as usize).ok_or_else(|| {
+            RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range exceeds the buffer".to_string(),
+            }
+        })?;
+    // SAFETY: the bytes lie inside the buffer, and the caller waited for every submission it
+    // was asked to observe. Nothing in this backend writes the range while `visit` borrows it
+    // unless the RHI caller submits a write to it from another thread meanwhile; the RHI
+    // leaves that ordering to its caller.
+    visit(unsafe { bytes.as_ref() });
+    Ok(())
 }
 
 fn check_command_buffer(

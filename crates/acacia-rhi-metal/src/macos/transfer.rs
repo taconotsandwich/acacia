@@ -15,6 +15,7 @@ use objc2_metal::{
 use super::{
     device::MetalDevice,
     resources::{NativeBuffer, NativeQueryStorage},
+    submission::buffer_bytes,
     timestamps::TimestampOrdering,
     transfer_layout::*,
 };
@@ -140,17 +141,26 @@ impl MetalDevice {
                             reason: "Metal packed staging offset overflowed".to_string(),
                         }
                     })?;
+                    let staged =
+                        buffer_bytes(&source.value, source_offset..end).ok_or_else(|| {
+                            RhiError::ResourceExhausted {
+                                reason: "Metal packed staging is shorter than its writes"
+                                    .to_string(),
+                            }
+                        })?;
+                    // SAFETY: the bytes lie inside the packed staging buffer and are as long as
+                    // the data; no command reads that buffer until this submission is committed,
+                    // and each write takes its own aligned range of it.
                     unsafe {
                         ptr::copy_nonoverlapping(
                             data.as_ptr(),
-                            source
-                                .value
-                                .contents()
-                                .as_ptr()
-                                .cast::<u8>()
-                                .add(source_offset),
+                            staged.as_ptr().cast::<u8>(),
                             data.len(),
                         );
+                    }
+                    // SAFETY: validation proved the destination range, and the staged range was
+                    // checked against the packed buffer above.
+                    unsafe {
                         encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                             &source.value,
                             source_offset,
@@ -333,12 +343,13 @@ impl MetalDevice {
             });
         }
         let buffer = self.acquire_staging_buffer(len, label)?;
-        // SAFETY: the buffer is shared storage at least `len` bytes long, and
-        // no command reads it until the caller encodes a blit from it.
-        let contents = unsafe {
-            std::slice::from_raw_parts_mut(buffer.value.contents().as_ptr().cast::<u8>(), len)
-        };
-        fill(contents);
+        let mut contents =
+            buffer_bytes(&buffer.value, 0..len).ok_or_else(|| RhiError::ResourceExhausted {
+                reason: format!("Metal staging holds fewer than {len} bytes"),
+            })?;
+        // SAFETY: the bytes lie inside the staging buffer, which no command reads until the
+        // caller encodes a blit from it, and nothing else holds a reference into it.
+        fill(unsafe { contents.as_mut() });
         Ok(buffer)
     }
 
