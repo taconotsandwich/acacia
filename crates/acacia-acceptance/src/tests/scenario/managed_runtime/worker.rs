@@ -10,7 +10,7 @@ use crate::{
     identify_fixture_source,
     scenario::reviewed_managed::{
         MANAGED_CLOCK_ENV, ManagedClockArtifact, ManagedWorkerArtifact, ManagedWorkerCase,
-        RESULT_FILE, read_strict_result,
+        RESULT_FILE, read_strict_result, worker_clr_environment,
     },
 };
 
@@ -86,6 +86,7 @@ impl ManagedWorkerScenario {
             .env(WORKER_ROOT_ENV, workspace.working_root())
             .env(WORKER_RESULT_ENV, &result_path)
             .env(MANAGED_CLOCK_ENV, clock.environment_value())
+            .envs(worker_clr_environment(workspace.working_root()))
             .stdin(Stdio::null())
             .stdout(Stdio::from(stdout))
             .stderr(Stdio::from(stderr));

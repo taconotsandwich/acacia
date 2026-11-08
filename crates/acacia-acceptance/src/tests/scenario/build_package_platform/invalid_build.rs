@@ -8,7 +8,7 @@ use std::{
 use acacia_build::{BuildProfile, PlatformError, TargetPlatform};
 
 use super::super::executable_artifacts::{
-    ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
+    ExecutableLocations, ExecutableRole, HostedExecutableArtifact, RequiredExecutableArtifact,
 };
 use super::{
     inventory::capture_tree,
@@ -54,7 +54,6 @@ fn assert_rejected_build(
     expected_class: &str,
     expected_message: &str,
 ) {
-    let _environment = crate::executable_artifact::lock_test_environment();
     let rejected = typed_rejection(target, profile)
         .expect("invalid build error must retain the reviewed typed identity");
     assert_eq!(
@@ -140,7 +139,8 @@ impl InvalidBuildCliScenario {
         .expect("capture invalid-build fixture identity");
         let workspace =
             FixtureWorkspace::copy_from_identity(&identity).expect("copy invalid-build fixture");
-        let executable = RequiredExecutableArtifact::from_environment(ExecutableRole::AcaciaCli)
+        let executable = ExecutableLocations::read(|name| std::env::var_os(name))
+            .capture(ExecutableRole::AcaciaCli)
             .expect("bind exact acacia CLI before invalid-build observation");
         let hosted_executable = executable
             .copy_into(workspace.scenario_root())

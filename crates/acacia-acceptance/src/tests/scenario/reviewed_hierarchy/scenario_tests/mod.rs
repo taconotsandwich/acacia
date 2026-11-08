@@ -9,14 +9,13 @@ use super::*;
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
     CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedHierarchyAssertion,
-    contract::runner_capability, executable_artifact::lock_test_environment,
+    contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_multiple_root_hierarchy_executes_the_real_editor_callback() {
-    let _environment_lock = lock_test_environment();
     let (mut world, drafts) = reviewed_hierarchy_world("editor-hierarchy-multiple-roots-001");
     world.prepare_reviewed_multiple_root_hierarchy().unwrap();
     world.execute_reviewed_multiple_root_hierarchy().unwrap();
@@ -46,7 +45,6 @@ fn reviewed_multiple_root_hierarchy_executes_the_real_editor_callback() {
 
 #[test]
 fn reviewed_mixed_dimension_hierarchy_records_typed_atomic_rejection() {
-    let _environment_lock = lock_test_environment();
     let (mut world, drafts) = reviewed_hierarchy_world("editor-hierarchy-invalid-dimension-001");
     world
         .prepare_reviewed_invalid_dimension_hierarchy()

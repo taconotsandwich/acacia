@@ -6,54 +6,22 @@ use std::{
 };
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::ExecutableLocations;
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget,
     GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
     collect_host_capability_probes,
-    contract::runner_capability,
-    preflight_runner_capability_environment, qualify_quadrant_readback, qualify_resize_readback,
+    contract::{preflight_runner_capability_values, runner_capability},
+    qualify_quadrant_readback, qualify_resize_readback,
     scenario::reviewed_gpu::{GpuWorkerCase, GpuWorkerResult},
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(60);
 
-struct EnvironmentGuard {
-    worker: Option<OsString>,
-    gpu: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(worker: &Path) -> Self {
-        let worker_name = ExecutableRole::AcceptanceTest.environment_variable();
-        let guard = Self {
-            worker: std::env::var_os(worker_name),
-            gpu: std::env::var_os(GPU_CAPABILITY_ENV),
-        };
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(worker_name, worker) };
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(GPU_CAPABILITY_ENV, GPU_CAPABILITY_ENV_VALUE) };
-        guard
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        restore_environment(
-            ExecutableRole::AcceptanceTest.environment_variable(),
-            self.worker.as_ref(),
-        );
-        restore_environment(GPU_CAPABILITY_ENV, self.gpu.as_ref());
-    }
-}
-
 #[test]
 fn adapter_hosts_and_runs_both_exact_gpu_workers() {
-    let _environment_lock = lock_test_environment();
     let worker_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_root.path());
-    let _environment = EnvironmentGuard::install(&worker);
     let Some(gpu) = available_gpu_lease() else {
         return;
     };
@@ -62,7 +30,7 @@ fn adapter_hosts_and_runs_both_exact_gpu_workers() {
         ("gpu-quadrant-readback-001", GpuWorkerCase::QuadrantReadback),
         ("gpu-resize-integrity-001", GpuWorkerCase::ResizeIntegrity),
     ] {
-        run_owned_worker(scenario_id, case, &gpu);
+        run_owned_worker(scenario_id, case, &gpu, &worker);
     }
 }
 
@@ -116,12 +84,19 @@ fn adapter_rejects_unconsumed_controls_and_missing_leases() {
     assert!(error.contains("exactly one GPU"), "{error}");
 }
 
-fn run_owned_worker(scenario_id: &str, case: GpuWorkerCase, gpu: &CapabilityProbeLease) {
+fn run_owned_worker(
+    scenario_id: &str,
+    case: GpuWorkerCase,
+    gpu: &CapabilityProbeLease,
+    worker: &Path,
+) {
     let scenario = tempfile::tempdir().unwrap();
     let scenario_root = scenario.path().canonicalize().unwrap();
     let filesystem_root = scenario_root.join("project");
     fs::create_dir(&filesystem_root).unwrap();
-    let mut resources = ScenarioAdapterResources::default();
+    let mut resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
+    );
     let adapter = GpuReadbackAdapter::install(
         ClockControl::None,
         RandomnessControl::None,
@@ -200,7 +175,9 @@ fn available_gpu_lease() -> Option<CapabilityProbeLease> {
         ExecutionTarget::new(AutomationMode::Automated, AcceptanceEnvironment::Gpu),
     )
     .unwrap();
-    let preflight = preflight_runner_capability_environment(&[requirement], &probes);
+    let preflight = preflight_runner_capability_values(&[requirement], &probes, |name| {
+        (name == GPU_CAPABILITY_ENV).then(|| OsString::from(GPU_CAPABILITY_ENV_VALUE))
+    });
     let [outcome] = preflight.outcomes() else {
         panic!("GPU preflight must contain one outcome");
     };
@@ -218,14 +195,4 @@ fn exact_worker_copy(parent: &Path) -> PathBuf {
     let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
-}
-
-fn restore_environment(name: &str, previous: Option<&OsString>) {
-    if let Some(previous) = previous {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, previous) };
-    } else {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var(name) };
-    }
 }

@@ -1,7 +1,7 @@
 use std::{
     cell::RefCell,
     collections::BTreeMap,
-    ffi::{OsStr, OsString},
+    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     rc::Rc,
@@ -11,7 +11,7 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use acacia_validation::MutationOutcome;
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::{ExecutableLocations, ExecutableRole};
 use crate::{
     AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
     FeatureCorpusSnapshot, FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
@@ -23,35 +23,6 @@ extern "C" fn native_ffi_marker() -> u32 {
     acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
 }
 
-struct EnvironmentGuard {
-    previous: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(worker: &Path) -> Self {
-        let name =
-            crate::executable_artifact::ExecutableRole::AcceptanceTest.environment_variable();
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, worker) };
-        Self { previous }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        let name =
-            crate::executable_artifact::ExecutableRole::AcceptanceTest.environment_variable();
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(name) };
-        }
-    }
-}
-
 #[derive(Debug, Eq, PartialEq)]
 struct ManagedEvidenceProjection {
     observations: BTreeMap<String, ObservationValue>,
@@ -60,15 +31,14 @@ struct ManagedEvidenceProjection {
 
 #[test]
 fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
-    let _environment_lock = lock_test_environment();
     let worker_root = tempfile::tempdir().unwrap();
     let worker = exact_worker_copy(worker_root.path());
-    let _environment = EnvironmentGuard::install(&worker);
     let reviewed = reviewed_corpus();
 
     let abi = execute(
         &reviewed,
         "managed-abi-marker-001",
+        &worker,
         &[
             ReviewedManagedAssertion::AbiMarker,
             ReviewedManagedAssertion::SessionReadiness,
@@ -119,6 +89,7 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
     let lifecycle = execute(
         &reviewed,
         "managed-lifecycle-001",
+        &worker,
         &[
             ReviewedManagedAssertion::LifecycleTrace,
             ReviewedManagedAssertion::AttachmentConsumed,
@@ -147,6 +118,7 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
     let fields = execute(
         &reviewed,
         "managed-field-boundary-001",
+        &worker,
         &[
             ReviewedManagedAssertion::FieldProjection,
             ReviewedManagedAssertion::FieldRejectionControls,
@@ -200,9 +172,10 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
 fn execute(
     reviewed: &ReviewedFeatureCorpus,
     scenario_id: &str,
+    worker: &Path,
     assertions: &[ReviewedManagedAssertion],
 ) -> ManagedEvidenceProjection {
-    let (mut world, drafts) = reviewed_managed_world(reviewed, scenario_id);
+    let (mut world, drafts) = reviewed_managed_world(reviewed, scenario_id, worker);
     world.prepare_reviewed_managed_given().unwrap();
     world.execute_reviewed_managed_when().unwrap();
     for assertion in assertions {
@@ -243,6 +216,7 @@ fn execute(
 fn reviewed_managed_world(
     reviewed: &ReviewedFeatureCorpus,
     scenario_id: &str,
+    worker: &Path,
 ) -> (AcceptanceWorld, Rc<RefCell<Vec<ScenarioCompletionDraft>>>) {
     let metadata = reviewed
         .metadata()
@@ -276,6 +250,9 @@ fn reviewed_managed_world(
     )
     .unwrap();
     let mut world = AcceptanceWorld::default();
+    world.scope.cleanup_resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, worker),
+    );
     world.scope.install(plan).unwrap();
     (world, drafts)
 }
@@ -348,8 +325,7 @@ fn reviewed_corpus() -> ReviewedFeatureCorpus {
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
     let source = std::env::current_exe().unwrap().canonicalize().unwrap();
-    let destination =
-        parent.join(crate::executable_artifact::ExecutableRole::AcceptanceTest.file_name());
+    let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
 }

@@ -3,14 +3,13 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use super::*;
 use crate::{
     AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeLease, ProcessContainmentGuarantee,
-    ReviewedCliAssertion, contract::runner_capability, executable_artifact::lock_test_environment,
+    ReviewedCliAssertion, contract::runner_capability,
 };
 
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_invalid_build_driver_executes_both_outline_rows() {
-    let _environment_lock = lock_test_environment();
     for (target, profile, error_class, error_message) in [
         (
             "switch-2",
@@ -75,7 +74,6 @@ fn reviewed_invalid_build_driver_executes_both_outline_rows() {
 
 #[test]
 fn reviewed_package_driver_records_diamond_product_observations() {
-    let _environment_lock = lock_test_environment();
     let (mut world, drafts) =
         reviewed_cli_world("package-diamond-resolution-001", "c11_package_registry");
     world.prepare_reviewed_cli().unwrap();
@@ -114,7 +112,6 @@ fn reviewed_package_driver_records_diamond_product_observations() {
 
 #[test]
 fn reviewed_package_driver_records_cycle_product_observations() {
-    let _environment_lock = lock_test_environment();
     let (mut world, drafts) =
         reviewed_cli_world("package-cycle-rejection-001", "c11_package_registry");
     world.prepare_reviewed_cli().unwrap();

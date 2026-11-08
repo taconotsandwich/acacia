@@ -107,7 +107,9 @@ impl ImportProcessAdapter {
         containment
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
-        let retained = RequiredExecutableArtifact::from_environment(ExecutableRole::ImportWorker)
+        let retained = resources
+            .executables()
+            .capture(ExecutableRole::ImportWorker)
             .map_err(|error| format!("capture exact import worker: {error}"))?;
         let hosted = retained
             .copy_into(scenario_root)

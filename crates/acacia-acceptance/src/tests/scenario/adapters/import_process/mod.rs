@@ -1,11 +1,10 @@
 use std::{
-    ffi::OsString,
     fs,
     sync::atomic::{AtomicU64, Ordering},
 };
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::ExecutableLocations;
 use crate::{
     CapabilityPreflightOutcome, CapabilityProbeFacts, GherkinScenarioId, ScenarioExecutionId,
     contract::runner_capability,
@@ -57,33 +56,6 @@ impl Drop for TestRoot {
     }
 }
 
-struct EnvironmentGuard {
-    previous: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(executable: &Path) -> Self {
-        let name = ExecutableRole::ImportWorker.environment_variable();
-        let previous = std::env::var_os(name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, executable) };
-        Self { previous }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        let name = ExecutableRole::ImportWorker.environment_variable();
-        if let Some(previous) = &self.previous {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(name) };
-        }
-    }
-}
-
 fn capability_decision() -> CapabilityExecutionDecision {
     let execution_id = ScenarioExecutionId::ordinary(
         GherkinScenarioId::parse("import-process-adapter-test-001").unwrap(),
@@ -121,10 +93,10 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_hosts_and_revalidates_the_exact_import_worker() {
-    let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
-    let _environment = EnvironmentGuard::install(&fixture.source);
-    let mut resources = ScenarioAdapterResources::default();
+    let mut resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::ImportWorker, &fixture.source),
+    );
     let adapter = ImportProcessAdapter::install(
         ClockControl::None,
         RandomnessControl::None,

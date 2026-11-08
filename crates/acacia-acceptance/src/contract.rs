@@ -25,6 +25,8 @@ pub use catalog::{
     checked_in_scenario_catalog,
 };
 pub(crate) use catalog::{ScenarioEvidenceAuthority, ScenarioEvidencePolicy};
+#[cfg(test)]
+pub(crate) use execution::preflight_runner_capability_values;
 pub(crate) use execution::runner_capability;
 pub use execution::{
     ANDROID_DEVICE_ID_ENV, ANDROID_TOOLCHAIN_CAPABILITY_ENV, BARE_TOOLCHAIN_CAPABILITY_ENV,

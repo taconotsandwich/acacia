@@ -6,7 +6,6 @@ use std::{
 };
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
 use crate::{
     AcceptanceEnvironment, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
     CapabilityProbeLease, ProcessContainmentGuarantee, ReviewedEditorAssertion, ScenarioCaseId,
@@ -17,7 +16,6 @@ type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
 fn reviewed_authoring_outline_executes_all_five_independent_actions() {
-    let _environment_lock = lock_test_environment();
     for (ordinal, case_id, action, projection) in [
         (
             1,
@@ -61,7 +59,6 @@ fn reviewed_authoring_outline_executes_all_five_independent_actions() {
 
 #[test]
 fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
-    let _environment_lock = lock_test_environment();
     let (mut history, history_drafts) =
         reviewed_editor_world("editor-history-undo-redo-001", None, false);
     history.prepare_reviewed_editor_history().unwrap();
@@ -112,7 +109,6 @@ fn reviewed_history_and_save_reopen_execute_through_the_owned_session() {
 
 #[test]
 fn reviewed_process_routes_execute_parity_and_malformed_rollback() {
-    let _environment_lock = lock_test_environment();
     let (mut parity, parity_drafts) = reviewed_editor_world("editor-ndjson-parity-001", None, true);
     parity.prepare_reviewed_editor_parity().unwrap();
     parity.prepare_reviewed_editor_request_sequence().unwrap();

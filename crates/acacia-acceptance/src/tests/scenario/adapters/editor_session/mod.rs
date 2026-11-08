@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
 use crate::{
     CapabilityPreflightOutcome, CapabilityProbeFacts, FixtureSourceKind, FixtureWorkspace,
     GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId,
@@ -45,7 +44,6 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn adapter_owns_reopens_and_closes_one_exact_editor_session() {
-    let _environment_lock = lock_test_environment();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let identity = identify_fixture_directory_source(
         "editor_authoring",

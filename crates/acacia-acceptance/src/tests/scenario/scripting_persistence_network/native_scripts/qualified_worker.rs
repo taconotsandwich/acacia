@@ -5,7 +5,6 @@ use crate::{
     ObservationVerdict, ReviewedNativeScriptAssertion, ScenarioCapability, ScenarioExecutionId,
     collect_host_capability_probes,
     contract::runner_capability,
-    executable_artifact::lock_test_environment,
     preflight_runner_capability_environment,
     scenario::{ScenarioCompletionSink, ScenarioPlan},
 };
@@ -13,7 +12,6 @@ use crate::{
 #[test]
 #[ignore = "requires the staged acceptance test worker and a qualified process containment probe"]
 fn linked_native_lifecycle_uses_the_qualified_worker_fixture() {
-    let _environment_lock = lock_test_environment();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()

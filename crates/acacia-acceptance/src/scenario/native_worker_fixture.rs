@@ -88,9 +88,10 @@ impl NativeWorkerFixture {
             .validate_complete_descendant_containment()
             .map_err(|error| format!("validate process-containment lease: {error}"))?;
 
-        let retained_worker =
-            RequiredExecutableArtifact::from_environment(ExecutableRole::AcceptanceTest)
-                .map_err(|error| format!("capture exact acceptance test executable: {error}"))?;
+        let retained_worker = resources
+            .executables()
+            .capture(ExecutableRole::AcceptanceTest)
+            .map_err(|error| format!("capture exact acceptance test executable: {error}"))?;
 
         let fixture_root = create_owned_directory(scenario_root, FIXTURE_ROOT_NAME)?;
         let bin_root = create_owned_directory(&fixture_root, "bin")?;

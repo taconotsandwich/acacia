@@ -1,10 +1,7 @@
-use std::{
-    ffi::OsString,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::ExecutableLocations;
 use crate::{
     CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee,
     ScenarioExecutionId, contract::runner_capability,
@@ -56,41 +53,6 @@ impl Drop for TestRoot {
     }
 }
 
-struct EnvironmentGuard {
-    worker: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(worker: &Path) -> Self {
-        let worker_name = ExecutableRole::AcceptanceTest.environment_variable();
-        let previous = Self {
-            worker: std::env::var_os(worker_name),
-        };
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(worker_name, worker) };
-        previous
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        restore_environment(
-            ExecutableRole::AcceptanceTest.environment_variable(),
-            self.worker.as_ref(),
-        );
-    }
-}
-
-fn restore_environment(name: &str, value: Option<&OsString>) {
-    if let Some(value) = value {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(name, value) };
-    } else {
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var(name) };
-    }
-}
-
 fn capability_decision() -> CapabilityExecutionDecision {
     let execution_id = ScenarioExecutionId::ordinary(
         GherkinScenarioId::parse("native-worker-fixture-test-001").unwrap(),
@@ -110,11 +72,11 @@ fn capability_decision() -> CapabilityExecutionDecision {
 
 #[test]
 fn fixture_hosts_and_revalidates_exact_worker_artifact() {
-    let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
-    let _environment = EnvironmentGuard::install(&fixture.worker);
     let decision = capability_decision();
-    let mut resources = ScenarioAdapterResources::default();
+    let mut resources = ScenarioAdapterResources::with_executables(
+        ExecutableLocations::default().with(ExecutableRole::AcceptanceTest, &fixture.worker),
+    );
 
     let adapter = NativeWorkerFixture::install(
         &fixture.workspace_root,

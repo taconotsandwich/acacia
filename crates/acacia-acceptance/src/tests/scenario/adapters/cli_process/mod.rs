@@ -1,13 +1,12 @@
 use std::{
     cell::Cell,
-    ffi::OsString,
     fs,
     rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
 
 use super::*;
-use crate::executable_artifact::lock_test_environment;
+use crate::executable_artifact::ExecutableLocations;
 use crate::{
     CapabilityPreflightOutcome, GherkinScenarioId, ProcessContainmentGuarantee, ScenarioCapability,
     ScenarioExecutionId, contract::runner_capability,
@@ -62,52 +61,17 @@ impl TestRoot {
     }
 }
 
+impl TestRoot {
+    fn executables(&self) -> ExecutableLocations {
+        ExecutableLocations::default()
+            .with(ExecutableRole::AcaciaCli, &self.executable)
+            .with(ExecutableRole::ImportWorker, &self.import_worker)
+    }
+}
+
 impl Drop for TestRoot {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.root).unwrap();
-    }
-}
-
-struct EnvironmentGuard {
-    previous_cli: Option<OsString>,
-    previous_import_worker: Option<OsString>,
-}
-
-impl EnvironmentGuard {
-    fn install(executable: &Path, import_worker: &Path) -> Self {
-        let cli_name = ExecutableRole::AcaciaCli.environment_variable();
-        let import_worker_name = ExecutableRole::ImportWorker.environment_variable();
-        let previous_cli = std::env::var_os(cli_name);
-        let previous_import_worker = std::env::var_os(import_worker_name);
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(cli_name, executable) };
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var(import_worker_name, import_worker) };
-        Self {
-            previous_cli,
-            previous_import_worker,
-        }
-    }
-}
-
-impl Drop for EnvironmentGuard {
-    fn drop(&mut self) {
-        let cli_name = ExecutableRole::AcaciaCli.environment_variable();
-        if let Some(previous) = &self.previous_cli {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(cli_name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(cli_name) };
-        }
-        let import_worker_name = ExecutableRole::ImportWorker.environment_variable();
-        if let Some(previous) = &self.previous_import_worker {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::set_var(import_worker_name, previous) };
-        } else {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            unsafe { std::env::remove_var(import_worker_name) };
-        }
     }
 }
 
@@ -139,11 +103,9 @@ fn contained_decision(
 
 #[test]
 fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
-    let _environment_lock = lock_test_environment();
     let fixture = TestRoot::new();
-    let _environment = EnvironmentGuard::install(&fixture.executable, &fixture.import_worker);
     let decision = capability_free_decision();
-    let mut resources = ScenarioAdapterResources::default();
+    let mut resources = ScenarioAdapterResources::with_executables(fixture.executables());
 
     let adapter = CliProcessAdapter::install_with_outer_owner(
         ClockControl::None,
@@ -193,15 +155,12 @@ fn adapter_hosts_and_revalidates_the_exact_cli_inside_scenario_ownership() {
     assert!(adapter.command().unwrap_err().contains("closed"));
 
     let contained_fixture = TestRoot::new();
-    let _contained_environment = EnvironmentGuard::install(
-        &contained_fixture.executable,
-        &contained_fixture.import_worker,
-    );
     let observed = Rc::new(Cell::new(Some(
         ProcessContainmentGuarantee::CompleteDescendantTree,
     )));
     let decision = contained_decision(Rc::clone(&observed));
-    let mut contained_resources = ScenarioAdapterResources::default();
+    let mut contained_resources =
+        ScenarioAdapterResources::with_executables(contained_fixture.executables());
     let contained = CliProcessAdapter::install_with_outer_owner(
         ClockControl::None,
         RandomnessControl::None,

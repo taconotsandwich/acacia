@@ -17,6 +17,20 @@ const RESULT_LIMIT: u64 = 64 * 1024;
 pub(in crate::scenario) const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_ROOT";
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_RESULT";
 pub(in crate::scenario) const MANAGED_CLOCK_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_WORKER_CLOCK";
+const FIELD_MAP_ENV: &str = "ACACIA_MANAGED_FIELD_MAP_PATH";
+const FIELD_MAP_FILE: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release/field_map.bin";
+const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_MANAGED_EVIDENCE_PATH";
+pub(in crate::scenario) const EVIDENCE_FILE: &str = "managed-runtime-observation.bin";
+
+/// The paths the managed worker's CLR reads from its environment. The CLR
+/// copies the process environment when it starts, so the parent sets them on
+/// the worker command instead of the worker setting them on itself.
+pub(in crate::scenario) fn worker_clr_environment(root: &Path) -> [(&'static str, PathBuf); 2] {
+    [
+        (FIELD_MAP_ENV, root.join(FIELD_MAP_FILE)),
+        (EVIDENCE_ENV, root.join(EVIDENCE_FILE)),
+    ]
+}
 
 pub(in crate::scenario) const PRODUCER_FILES: &[(&str, &str)] = &[
     (
@@ -35,10 +49,7 @@ pub(in crate::scenario) const PRODUCER_FILES: &[(&str, &str)] = &[
         "gameplay-deps",
         "managed-artifacts/bin/ManagedRuntimeFixture/release/ManagedRuntimeFixture.deps.json",
     ),
-    (
-        "field-map",
-        "managed-artifacts/bin/ManagedRuntimeFixture/release/field_map.bin",
-    ),
+    ("field-map", FIELD_MAP_FILE),
     (
         "behavior-manifest",
         "managed-artifacts/bin/ManagedRuntimeFixture/release/behavior_manifest.json",

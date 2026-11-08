@@ -9,6 +9,7 @@ use sha2::{Digest as _, Sha256};
 
 pub(crate) mod capture;
 mod error;
+mod locations;
 
 use capture::{
     CapturedExecutable, permission_identity, platform_file_identity, same_file_identity,
@@ -17,36 +18,7 @@ use capture::{
 use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, capture_executable};
 pub(crate) use error::ExecutableArtifactError;
 use error::{prepare_host_destination, validate_hosted_path};
-
-#[cfg(test)]
-static TEST_EXECUTABLE_ENVIRONMENT_LOCK: std::sync::LazyLock<std::sync::Mutex<()>> =
-    std::sync::LazyLock::new(|| std::sync::Mutex::new(()));
-
-/// Serialize every test that reads or writes the executable environment.
-///
-/// The variables are process-global, so a test module that guarded them with a
-/// mutex of its own would still race the other modules. The lock protects no
-/// data of its own, which is why a poisoned lock is taken rather than unwrapped:
-/// one panicking test would otherwise fail every later test that touches the
-/// environment, hiding the failure that actually mattered.
-#[cfg(test)]
-pub(crate) fn lock_test_environment() -> std::sync::MutexGuard<'static, ()> {
-    TEST_EXECUTABLE_ENVIRONMENT_LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Fail a test that reads the executable environment without
-/// [`lock_test_environment`]. A free lock proves the omission, so a serial run
-/// catches every such test; a lock another test holds proves nothing.
-#[cfg(test)]
-fn assert_test_environment_locked(variable: &str) {
-    let held = matches!(
-        TEST_EXECUTABLE_ENVIRONMENT_LOCK.try_lock(),
-        Err(std::sync::TryLockError::WouldBlock)
-    );
-    assert!(held, "test read {variable} without lock_test_environment()");
-}
+pub(crate) use locations::ExecutableLocations;
 
 impl std::error::Error for ExecutableArtifactError {}
 
@@ -62,6 +34,16 @@ pub(crate) enum ExecutableRole {
 }
 
 impl ExecutableRole {
+    pub(crate) const ALL: [Self; 7] = [
+        Self::AcaciaCli,
+        Self::AcceptanceTest,
+        Self::Dotnet,
+        Self::ImportWorker,
+        Self::EditorUiDriver,
+        Self::WasmBindgen,
+        Self::TargetDeviceRunner,
+    ];
+
     pub(crate) const fn environment_variable(self) -> &'static str {
         match self {
             Self::AcaciaCli => "ACACIA_ACCEPTANCE_ACACIA_PATH",
@@ -313,15 +295,6 @@ pub(crate) struct RequiredExecutableArtifact {
 }
 
 impl RequiredExecutableArtifact {
-    pub(crate) fn from_environment(role: ExecutableRole) -> Result<Self, ExecutableArtifactError> {
-        let variable = role.environment_variable();
-        #[cfg(test)]
-        assert_test_environment_locked(variable);
-        let value = std::env::var_os(variable)
-            .ok_or(ExecutableArtifactError::EnvironmentMissing { role, variable })?;
-        Self::capture(role, PathBuf::from(value))
-    }
-
     pub(crate) fn capture(
         role: ExecutableRole,
         candidate: PathBuf,
