@@ -5,17 +5,16 @@ pub use android_activity::AndroidApp;
 const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
 
 /// Extract the APK-bundled assets listed in the generated manifest into the
-/// app's internal storage, then point `ACACIA_DATA_DIR` at the extracted
-/// `data` directory so the runtime's data discovery and managed-script loading
-/// resolve exactly as they do on desktop.
+/// app's internal storage, and return the extracted `data` directory for boot
+/// to load the project from, so asset data and managed-script loading resolve
+/// exactly as they do on desktop.
 ///
 /// `AAssetManager` cannot recursively enumerate asset directories, so the
 /// bundler writes an explicit file list (`acacia_asset_manifest.txt`) that we
-/// replay here. Returns the extracted data directory, or `None` when there is
-/// no internal storage path or no manifest (e.g. an assetless project). A later
-/// activity in the same process extracts again but finds `ACACIA_DATA_DIR`
-/// already set to the same directory and leaves it alone, since earlier threads
-/// may still read it.
+/// replay here. Returns `None` when there is no internal storage path or no
+/// manifest (e.g. an assetless project), and when the user set
+/// `ACACIA_DATA_DIR`: boot's own data discovery reads that override, as it does
+/// on every platform.
 pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
     use std::ffi::CString;
 
@@ -73,13 +72,10 @@ pub fn prepare_assets(android_app: &AndroidApp) -> Option<std::path::PathBuf> {
         base.display()
     );
 
-    let data_dir = base.join("data");
-    if std::env::var_os("ACACIA_DATA_DIR").is_none() {
-        // SAFETY: only the first activity in a process gets here, and
-        // android_main calls this before build_app starts any engine thread.
-        unsafe { std::env::set_var("ACACIA_DATA_DIR", &data_dir) };
+    if std::env::var_os("ACACIA_DATA_DIR").is_some() {
+        return None;
     }
-    Some(data_dir)
+    Some(base.join("data"))
 }
 
 /// Point `TMPDIR` at a `tmp` directory in the app's internal storage.

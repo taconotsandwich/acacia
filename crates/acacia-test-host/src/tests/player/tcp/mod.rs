@@ -59,7 +59,7 @@ fn remote_player_serves_chunked_baselines_and_shutdown_on_real_tcp() {
         }
         assert_eq!(reader.read_line(&mut String::new()).unwrap(), 0);
     });
-    serve_listener(listener, Instant::now() + Duration::from_secs(5)).unwrap();
+    serve_listener(listener, Instant::now() + Duration::from_secs(5), None).unwrap();
     client.join().unwrap();
 }
 
@@ -68,7 +68,7 @@ fn expired_connection_budget_releases_the_listener() {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
     assert!(
-        serve_listener(listener, Instant::now())
+        serve_listener(listener, Instant::now(), None)
             .unwrap_err()
             .contains("did not connect")
     );

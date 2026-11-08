@@ -27,6 +27,8 @@ struct PlayerWorker {
     session: Option<TestSession>,
     remote: Option<crate::evidence::RemoteEvidence>,
     user: Option<tempfile::TempDir>,
+    /// The packed project data the platform resolved, or `None` to discover it.
+    data_dir: Option<PathBuf>,
 }
 
 impl ProjectTestWorker for PlayerWorker {
@@ -53,6 +55,7 @@ impl ProjectTestWorker for PlayerWorker {
                 let user = tempfile::tempdir().map_err(setup)?;
                 let mut tests = native::discover()?;
                 let mut app = acacia_runtime::build_test_app(
+                    self.data_dir.clone(),
                     TestAppOptions {
                         mode: TestAppMode::Discover,
                         software_adapter: gpu_adapter.map(software_adapter),
@@ -132,9 +135,10 @@ impl ProjectTestWorker for PlayerWorker {
 }
 
 impl PlayerWorker {
-    fn remote() -> Result<Self, TestFailure> {
+    fn remote(data_dir: Option<PathBuf>) -> Result<Self, TestFailure> {
         Ok(Self {
             remote: Some(crate::evidence::RemoteEvidence::new()?),
+            data_dir,
             ..Default::default()
         })
     }
@@ -181,6 +185,7 @@ impl PlayerWorker {
         };
         let mut rejected = None;
         let app = acacia_runtime::build_test_app(
+            self.data_dir.clone(),
             TestAppOptions {
                 mode: TestAppMode::Run,
                 software_adapter: options.gpu_adapter.map(software_adapter),

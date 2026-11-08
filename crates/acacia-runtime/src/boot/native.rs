@@ -54,13 +54,20 @@ pub fn build_app(boot: AppBoot<'_>) -> Result<App, AppPreparationError> {
     ))
 }
 
+/// Boot the project for a test session. `data_dir` selects packed project data
+/// as [`AppBoot::at`] does; `None` discovers it as [`AppBoot::default`] does.
 #[cfg(feature = "project-tests")]
 pub fn build_test_app(
+    data_dir: Option<PathBuf>,
     options: crate::TestAppOptions,
     before_script_attach: impl FnOnce(&mut App, &AppBootInfo) -> Result<(), String>,
 ) -> Result<App, AppPreparationError> {
+    let boot = AppBoot {
+        data_dir,
+        ..AppBoot::default()
+    };
     prepare_app_for_execution(assemble_app(
-        AppBoot::default().prepare(before_script_attach),
+        boot.prepare(before_script_attach),
         Some(&options),
     ))
 }
