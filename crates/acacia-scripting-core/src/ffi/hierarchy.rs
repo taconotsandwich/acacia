@@ -1,4 +1,6 @@
-use crate::error_buffer::set_last_error;
+use crate::abi::{out_slice, query_out_slice, slice};
+use crate::error_buffer::{report, set_last_error};
+use crate::ffi::batch::{each_status, fill_in_world};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, is_deferred};
 use crate::status::StatusCode;
@@ -88,32 +90,17 @@ pub unsafe extern "C" fn acacia_entity_get_parent_batch(
     out_values: *mut FfiEntity,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_values.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
-
-    match with_world(|world| {
-        for (&entity, out_value) in entities.iter().zip(out_values.iter_mut()) {
-            *out_value = get_parent_from_world(world, entity);
-        }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out_values` as `count` writable entities.
+    let out_values = match unsafe { out_slice(out_values, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_values", err),
+    };
+    fill_in_world(entities.iter().copied(), out_values, get_parent_from_world)
 }
 
 /// Set `parent` as the parent of `child`.
@@ -122,6 +109,10 @@ pub unsafe extern "C" fn acacia_entity_get_parent_batch(
 /// entity is dead, or `StatusCode::InvalidArgument` for a self-parent or cycle.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
+    set_parent(child, parent)
+}
+
+fn set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
     let c = acacia_core::Entity::from(child);
     let p = acacia_core::Entity::from(parent);
     let status = if is_deferred() {
@@ -181,35 +172,23 @@ pub unsafe extern "C" fn acacia_entity_set_parent_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if children.is_null() {
-        set_last_error("null children pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if parents.is_null() {
-        set_last_error("null parents pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let children = unsafe { std::slice::from_raw_parts(children, count) };
-    let parents = unsafe { std::slice::from_raw_parts(parents, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, (&child, &parent)) in children.iter().zip(parents.iter()).enumerate() {
-        let status = acacia_entity_set_parent(child, parent);
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `children` as `count` readable entities.
+    let children = match unsafe { slice(children, count) } {
+        Ok(children) => children,
+        Err(err) => return report("children", err),
+    };
+    // SAFETY: C# passes `parents` as `count` readable entities.
+    let parents = match unsafe { slice(parents, count) } {
+        Ok(parents) => parents,
+        Err(err) => return report("parents", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    let items = children.iter().copied().zip(parents.iter().copied());
+    each_status(items, statuses, |(child, parent)| set_parent(child, parent))
 }
 
 /// Remove the parent of `child`, making it a root entity.
@@ -217,6 +196,10 @@ pub unsafe extern "C" fn acacia_entity_set_parent_batch(
 /// No-op (returns `Ok`) if the entity has no parent.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_remove_parent(child: FfiEntity) -> StatusCode {
+    remove_parent(child)
+}
+
+fn remove_parent(child: FfiEntity) -> StatusCode {
     let c = acacia_core::Entity::from(child);
     if is_deferred() {
         match access::is_alive(c) {
@@ -266,30 +249,17 @@ pub unsafe extern "C" fn acacia_entity_remove_parent_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if children.is_null() {
-        set_last_error("null children pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let children = unsafe { std::slice::from_raw_parts(children, count) };
-    let mut first_failure = StatusCode::Ok;
-
-    for (index, &child) in children.iter().enumerate() {
-        let status = acacia_entity_remove_parent(child);
-        if !statuses.is_null() {
-            unsafe {
-                *statuses.add(index) = status;
-            }
-        }
-        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
-            first_failure = status;
-        }
-    }
-
-    first_failure
+    // SAFETY: C# passes `children` as `count` readable entities.
+    let children = match unsafe { slice(children, count) } {
+        Ok(children) => children,
+        Err(err) => return report("children", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
+    };
+    each_status(children.iter().copied(), statuses, remove_parent)
 }
 
 /// Return the number of children of `entity`, or 0 if it has none, is dead,
@@ -312,32 +282,21 @@ pub unsafe extern "C" fn acacia_entity_get_child_count_batch(
     out_counts: *mut i32,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_counts.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_counts = unsafe { std::slice::from_raw_parts_mut(out_counts, count) };
-
-    match with_world(|world| {
-        for (&entity, out_count) in entities.iter().zip(out_counts.iter_mut()) {
-            *out_count = get_child_count_from_world(world, entity);
-        }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out_counts` as `count` writable counts.
+    let out_counts = match unsafe { out_slice(out_counts, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_counts", err),
+    };
+    fill_in_world(
+        entities.iter().copied(),
+        out_counts,
+        get_child_count_from_world,
+    )
 }
 
 /// Return the child at `index` under `entity`, or `FfiEntity(0)` if the index
@@ -361,41 +320,25 @@ pub unsafe extern "C" fn acacia_entity_get_child_batch(
     out_values: *mut FfiEntity,
     count: usize,
 ) -> StatusCode {
-    if count == 0 {
-        return StatusCode::Ok;
-    }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if indices.is_null() {
-        set_last_error("null indices pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_values.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let indices = unsafe { std::slice::from_raw_parts(indices, count) };
-    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
-
-    match with_world(|world| {
-        for ((&entity, &index), out_value) in entities
-            .iter()
-            .zip(indices.iter())
-            .zip(out_values.iter_mut())
-        {
-            *out_value = get_child_from_world(world, entity, index);
-        }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `indices` as `count` readable indices.
+    let indices = match unsafe { slice(indices, count) } {
+        Ok(indices) => indices,
+        Err(err) => return report("indices", err),
+    };
+    // SAFETY: C# passes `out_values` as `count` writable entities.
+    let out_values = match unsafe { out_slice(out_values, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_values", err),
+    };
+    let items = entities.iter().copied().zip(indices.iter().copied());
+    fill_in_world(items, out_values, |world, (entity, index)| {
+        get_child_from_world(world, entity, index)
+    })
 }
 
 /// Batch variant that enumerates direct children into fixed-stride output slots.
@@ -421,19 +364,16 @@ pub unsafe extern "C" fn acacia_entity_get_children_batch(
     if count == 0 {
         return StatusCode::Ok;
     }
-    if entities.is_null() {
-        set_last_error("null entities pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_children.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if out_counts.is_null() {
-        set_last_error("null count pointer");
-        return StatusCode::InvalidArgument;
-    }
-
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `out_counts` as `count` writable counts.
+    let out_counts = match unsafe { out_slice(out_counts, count) } {
+        Ok(out) => out,
+        Err(err) => return report("out_counts", err),
+    };
     let children_per_entity =
         match validate_batch_capacity(children_per_entity, "children per entity") {
             Ok(value) => value,
@@ -443,14 +383,19 @@ pub unsafe extern "C" fn acacia_entity_get_children_batch(
         Ok(value) => value,
         Err(status) => return status,
     };
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let out_children = unsafe { std::slice::from_raw_parts_mut(out_children, output_len) };
-    let out_counts = unsafe { std::slice::from_raw_parts_mut(out_counts, count) };
-    out_counts.fill(0);
+    // SAFETY: C# passes `out_children` as `count * children_per_entity`
+    // writable entities.
+    let out_children = match unsafe { out_slice(out_children, output_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_children", err),
+    };
+    for out_count in out_counts.iter_mut() {
+        out_count.write(0);
+    }
 
     match with_world(|world| {
-        for (index, &entity) in entities.iter().enumerate() {
+        let slots = out_children.chunks_mut(children_per_entity);
+        for ((&entity, out_count), out_slot) in entities.iter().zip(out_counts).zip(slots) {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 continue;
@@ -458,15 +403,12 @@ pub unsafe extern "C" fn acacia_entity_get_children_batch(
             let Some(children) = world.get_component::<acacia_ecs::hierarchy::Children>(e) else {
                 continue;
             };
-
-            let start = index * children_per_entity;
-            let end = start + children_per_entity;
-            let out_slot = &mut out_children[start..end];
-            let written = children.0.len().min(children_per_entity);
-            for (child, out_child) in children.0.iter().zip(out_slot.iter_mut()).take(written) {
-                *out_child = entity_to_ffi(*child);
+            let mut written = 0;
+            for (child, out_child) in children.0.iter().zip(out_slot) {
+                out_child.write(entity_to_ffi(*child));
+                written += 1;
             }
-            out_counts[index] = written as i32;
+            out_count.write(written);
         }
     }) {
         Some(()) => StatusCode::Ok,
