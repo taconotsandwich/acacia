@@ -34,15 +34,18 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_get_dimension
-            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+            as extern "C" fn(FfiEntity, acacia_scripting_core::abi::Out<'_, u8>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_get_id
-            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+            as extern "C" fn(FfiEntity, acacia_scripting_core::abi::IdOut<'_>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_find_by_id
-            as unsafe extern "C" fn(*const u8, *mut FfiEntity) -> StatusCode,
+            as extern "C" fn(
+                acacia_scripting_core::abi::IdIn<'_>,
+                acacia_scripting_core::abi::Out<'_, FfiEntity>,
+            ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::transform3d::acacia_entity_get_transform_3d
@@ -107,7 +110,7 @@ fn retain_managed_pinvoke_exports() {
     // `Node.Clone` copies the subtree through this one.
     std::hint::black_box(
         acacia_script_cs::ffi::node::acacia_node_clone
-            as unsafe extern "C" fn(
+            as extern "C" fn(
                 FfiEntity,
                 FfiEntity,
                 u8,
@@ -119,7 +122,7 @@ fn retain_managed_pinvoke_exports() {
                 f32,
                 f32,
                 u8,
-                *mut FfiEntity,
+                acacia_scripting_core::abi::Out<'_, FfiEntity>,
             ) -> StatusCode,
     );
     std::hint::black_box(
@@ -128,7 +131,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref
-            as unsafe extern "C" fn(*const u8) -> u64,
+            as extern "C" fn(acacia_scripting_core::abi::IdIn<'_>) -> u64,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_unload
@@ -136,7 +139,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_root_dimension
-            as unsafe extern "C" fn(u64, *mut u8) -> StatusCode,
+            as extern "C" fn(u64, acacia_scripting_core::abi::Out<'_, u8>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_instantiate

@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+
 use super::{acacia_node_asset_instantiate, identity_transform, load_handle, spawn_options};
 use crate::ffi::entity_ext::{acacia_entity_get_render_layers, acacia_entity_set_render_layers};
 use crate::ffi::node::{
@@ -75,28 +77,28 @@ fn only_child(world: &World, root: Entity) -> Entity {
 }
 
 fn has_tag(entity: FfiEntity) -> bool {
+    // SAFETY: `TAG` is a live UTF-8 string of `TAG.len()` bytes.
     unsafe { acacia_node_tags_match(entity, TAG.as_ptr(), TAG.len() as i32, 0, 0) == 1 }
 }
 
 fn clone_node(source: FfiEntity, parent: Option<FfiEntity>) -> (StatusCode, FfiEntity) {
-    let mut out = FfiEntity(0);
-    let status = unsafe {
-        acacia_node_clone(
-            source,
-            parent.unwrap_or(FfiEntity(0)),
-            u8::from(parent.is_some()),
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            1.0,
-            0,
-            &mut out,
-        )
-    };
-    (status, out)
+    let mut out = MaybeUninit::new(FfiEntity(0));
+    let status = acacia_node_clone(
+        source,
+        parent.unwrap_or(FfiEntity(0)),
+        u8::from(parent.is_some()),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0,
+        Some(&mut out),
+    );
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    (status, unsafe { out.assume_init() })
 }
 
 #[test]
@@ -120,6 +122,7 @@ fn batch_destroy_of_a_pending_root_removes_the_whole_asset_at_the_flush() {
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
         let mut status = StatusCode::InvalidArgument;
+        // SAFETY: `root` and `status` are one readable entity and one writable status.
         assert_eq!(
             unsafe { acacia_node_destroy_batch(&root, &mut status, 1) },
             StatusCode::Ok
@@ -156,6 +159,7 @@ fn tag_add_on_a_pending_root_applies_at_the_flush() {
     let handle = load_root_with_child(&mut world, "");
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
+        // SAFETY: `TAG` is a live UTF-8 string of `TAG.len()` bytes.
         assert_eq!(
             unsafe { acacia_node_tags_change(root, TAG.as_ptr(), TAG.len() as i32, 1) },
             StatusCode::Ok
@@ -176,12 +180,12 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
         &mut world,
         acacia_node::NodeDimension::General,
     ));
-    let mut id = [0u8; 16];
+    let mut id = MaybeUninit::new([0u8; 16]);
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
         assert_eq!(acacia_node_is_node(root), FfiBool::FALSE);
         assert_eq!(
-            unsafe { acacia_node_get_id(root, id.as_mut_ptr()) },
+            acacia_node_get_id(root, Some(&mut id)),
             StatusCode::NotReady
         );
         assert_eq!(clone_node(root, None), (StatusCode::NotReady, FfiEntity(0)));
@@ -195,11 +199,11 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
     assert_eq!(world.get_entity_id(root.into()), None);
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     assert_eq!(
-        bound(&mut world, || unsafe {
-            acacia_node_get_id(root, id.as_mut_ptr())
-        }),
+        bound(&mut world, || acacia_node_get_id(root, Some(&mut id))),
         StatusCode::Ok
     );
+    // SAFETY: the slot starts initialized and the export only stores whole values.
+    let id = unsafe { id.assume_init() };
     assert_eq!(
         world.get_entity_id(root.into()),
         Some(uuid::Uuid::from_bytes(id))

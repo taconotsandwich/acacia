@@ -1,28 +1,21 @@
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-unsafe fn read_utf8(ptr: *const u8, len: i32, field: &str) -> Result<String, StatusCode> {
-    if ptr.is_null() || len < 0 {
-        set_last_error(&format!("invalid {field} pointer or length"));
-        return Err(StatusCode::InvalidArgument);
-    }
-
-    // SAFETY: the caller guarantees `ptr` is readable for `len` bytes; null
-    // and negative lengths returned above.
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    let value = std::str::from_utf8(bytes).map_err(|_| {
-        set_last_error(&format!("{field} is not valid UTF-8"));
-        StatusCode::InvalidArgument
-    })?;
-    Ok(value.to_string())
-}
-
-fn require_non_blank(value: String, field: &str) -> Result<String, StatusCode> {
+fn require_non_blank<'a>(value: &'a str, field: &str) -> Result<&'a str, StatusCode> {
     if value.trim().is_empty() {
         set_last_error(&format!("{field} cannot be empty"));
         return Err(StatusCode::InvalidArgument);
     }
     Ok(value)
+}
+
+fn parse_node_id(bytes: &[u8; 16]) -> Result<uuid::Uuid, StatusCode> {
+    let node_id = uuid::Uuid::from_bytes(*bytes);
+    if node_id.is_nil() {
+        set_last_error("node id cannot be empty");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(node_id)
 }
 
 mod clone;

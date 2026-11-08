@@ -1,5 +1,7 @@
+use acacia_scripting_core::abi::{query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::report;
 use acacia_scripting_core::script_commands::{self, CommandStatusScope, CoreCommand};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -76,9 +78,8 @@ pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
 ///
 /// # Safety
 ///
-/// If `count` is non-zero, `entities` must point to `count` readable
-/// [`FfiEntity`] values. `statuses`, when non-null, must point to `count`
-/// writable [`StatusCode`] values.
+/// `entities` points to `count` readable [`FfiEntity`] values, or `count` is 0.
+/// `statuses` is null or points to `count` writable [`StatusCode`] slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_destroy_batch(
     entities: *const FfiEntity,
@@ -88,22 +89,19 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
     if count == 0 {
         return StatusCode::Ok;
     }
-    if entities.is_null() {
-        set_last_error("null node destroy batch pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
-    let mut status_slice = if statuses.is_null() {
-        None
-    } else {
-        Some(unsafe { std::slice::from_raw_parts_mut(statuses, count) })
+    // SAFETY: C# passes `entities` as `count` readable entities.
+    let entities = match unsafe { slice(entities, count) } {
+        Ok(entities) => entities,
+        Err(err) => return report("entities", err),
+    };
+    // SAFETY: C# passes `statuses` as `count` writable status slots, or null to skip them.
+    let statuses = match unsafe { query_out_slice(statuses, count) } {
+        Ok(statuses) => statuses,
+        Err(err) => return report("statuses", err),
     };
 
-    for i in 0..count {
-        if let Some(statuses) = status_slice.as_mut() {
-            statuses[i] = StatusCode::InvalidArgument;
-        }
+    for slot in statuses.iter_mut() {
+        slot.write(StatusCode::InvalidArgument);
     }
 
     let Some(status) = with_world_mut(|world| {
@@ -122,8 +120,8 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
                 status
             });
 
-            if let Some(statuses) = status_slice.as_mut() {
-                statuses[i] = status;
+            if let Some(slot) = statuses.get_mut(i) {
+                slot.write(status);
             }
             if first_error == StatusCode::Ok && status != StatusCode::Ok {
                 first_error = status;

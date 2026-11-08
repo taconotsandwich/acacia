@@ -1,5 +1,7 @@
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::report;
 use acacia_scripting_core::script_commands;
 
 /// Clone a node and its entire subtree at runtime.
@@ -14,12 +16,8 @@ use acacia_scripting_core::script_commands;
 /// `rot_x`, `rot_y`, `rot_z`, `rot_w`: 3D rotation override (ignored if `has_transform_3d == 0`).
 /// `has_transform_3d`: non-zero to apply the 3D position/rotation override.
 /// `out_entity`: receives the cloned root entity on success.
-///
-/// # Safety
-///
-/// `out_entity` must point to a valid `FfiEntity`-sized location.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_clone(
+pub extern "C" fn acacia_node_clone(
     source_entity: acacia_scripting_core::FfiEntity,
     parent_entity: acacia_scripting_core::FfiEntity,
     has_parent: u8,
@@ -31,15 +29,15 @@ pub unsafe extern "C" fn acacia_node_clone(
     rot_z: f32,
     rot_w: f32,
     has_transform_3d: u8,
-    out_entity: *mut acacia_scripting_core::FfiEntity,
+    out_entity: Out<'_, acacia_scripting_core::FfiEntity>,
 ) -> acacia_scripting_core::StatusCode {
     use acacia_core::Entity;
     use acacia_scripting_core::{FfiEntity, StatusCode};
 
-    if out_entity.is_null() {
-        set_last_error("null out_entity pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_entity = match required(out_entity) {
+        Ok(out) => out,
+        Err(err) => return report("out_entity", err),
+    };
 
     if has_transform_3d != 0 {
         let values = [pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w];
@@ -134,7 +132,7 @@ pub unsafe extern "C" fn acacia_node_clone(
             Some(cloned) => {
                 acacia_node::mark_node_subtree(world, cloned);
                 acacia_node::remove_loaded_node_owner_subtree(world, cloned);
-                unsafe { *out_entity = FfiEntity::from(cloned) };
+                out_entity.write(FfiEntity::from(cloned));
                 StatusCode::Ok
             }
             None => {

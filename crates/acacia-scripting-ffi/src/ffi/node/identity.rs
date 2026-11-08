@@ -1,5 +1,7 @@
+use acacia_scripting_core::abi::{IdOut, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::report;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
@@ -29,19 +31,15 @@ pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity 
 /// Writes the [`acacia_node::NodeDimension`] code (`0` general, `1` 2D, `2` 3D)
 /// to `out_dimension`. Fails if the entity is dead or carries no node-dimension
 /// marker.
-///
-/// # Safety
-///
-/// `out_dimension` must point to a writable `u8`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_get_dimension(
+pub extern "C" fn acacia_node_get_dimension(
     entity: FfiEntity,
-    out_dimension: *mut u8,
+    out_dimension: Out<'_, u8>,
 ) -> StatusCode {
-    if out_dimension.is_null() {
-        set_last_error("null out_dimension pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_dimension = match required(out_dimension) {
+        Ok(out) => out,
+        Err(err) => return report("out_dimension", err),
+    };
 
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -52,7 +50,7 @@ pub unsafe extern "C" fn acacia_node_get_dimension(
 
         match acacia_node::node_dimension(world, entity) {
             Some(dimension) => {
-                unsafe { *out_dimension = dimension.as_u8() };
+                out_dimension.write(dimension.as_u8());
                 StatusCode::Ok
             }
             None => {
@@ -94,19 +92,15 @@ pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
 }
 
 /// Get the loaded node UUID for a loaded root entity.
-///
-/// # Safety
-///
-/// `out_node_id` must point to a 16-byte buffer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
+pub extern "C" fn acacia_node_get_loaded_root_id(
     entity: FfiEntity,
-    out_node_id: *mut u8,
+    out_node_id: IdOut<'_>,
 ) -> StatusCode {
-    if out_node_id.is_null() {
-        set_last_error("null out_node_id pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out_node_id = match required(out_node_id) {
+        Ok(out) => out,
+        Err(err) => return report("out_node_id", err),
+    };
 
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -120,10 +114,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
             return StatusCode::ComponentNotFound;
         };
 
-        let bytes = node_id.as_bytes();
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_node_id, 16);
-        }
+        out_node_id.write(*node_id.as_bytes());
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -139,16 +130,12 @@ pub unsafe extern "C" fn acacia_node_get_loaded_root_id(
 /// Assigns a UUID lazily if the node does not already have one. A node root
 /// spawned earlier in the same script callback has no id until the spawn
 /// applies at the flush, so it returns `NotReady` instead.
-///
-/// # Safety
-///
-/// `out_node_id` must point to a 16-byte buffer.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: *mut u8) -> StatusCode {
-    if out_node_id.is_null() {
-        set_last_error("null out_node_id pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
+    let out_node_id = match required(out_node_id) {
+        Ok(out) => out,
+        Err(err) => return report("out_node_id", err),
+    };
 
     match with_world_mut(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -168,9 +155,7 @@ pub unsafe extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: *mut
         let id = world
             .get_entity_id(entity)
             .unwrap_or_else(|| world.assign_id(entity));
-        unsafe {
-            std::ptr::copy_nonoverlapping(id.as_bytes().as_ptr(), out_node_id, 16);
-        }
+        out_node_id.write(*id.as_bytes());
         StatusCode::Ok
     }) {
         Some(status) => status,
