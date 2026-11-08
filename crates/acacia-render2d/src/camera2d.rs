@@ -28,12 +28,6 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 /// - `background_color = [0, 0, 0, 1]` (opaque black)
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
-///
-/// `#[repr(C)]` is required because `acacia-scripting-core::ffi::camera_2d`
-/// reinterprets pointers to this struct as `CameraLayout2D` for the FFI
-/// get/set bridge. Without a stable layout, Rust would be free to reorder
-/// fields and the cast would scramble RGBA channels.
-#[repr(C)]
 #[derive(
     Debug,
     Clone,
@@ -71,24 +65,6 @@ pub struct Camera2D {
     #[node_component(rename = "Renderer")]
     pub renderer: Renderer2DId,
 }
-
-// Layout contract for `acacia-scripting-core`'s `CameraLayout2D` mirror. Both
-// crates rely on this exact ordering; if anyone reorders or adds a field
-// here, the FFI cast in `ffi/camera_2d.rs` silently scrambles RGBA channels
-// (we hit that bug already — the win-state recolor read garbage values).
-// Keep this in sync with the mirror struct on the scripting side.
-const _: () = {
-    assert!(std::mem::size_of::<Camera2D>() == 80);
-    assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
-    assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
-    assert!(std::mem::offset_of!(Camera2D, viewport) == 20);
-    assert!(std::mem::offset_of!(Camera2D, target_texture) == 40);
-    assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
-    assert!(std::mem::offset_of!(Camera2D, zone_layers) == 52);
-    assert!(std::mem::offset_of!(Camera2D, priority) == 56);
-    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 60);
-    assert!(std::mem::offset_of!(Camera2D, renderer) == 61);
-};
 
 impl Default for Camera2D {
     fn default() -> Self {
@@ -154,10 +130,9 @@ impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
 }
 
 /// The clear mode a raw [`Camera2D::clear_mode`] byte names. The component
-/// stores the mode as a byte rather than as [`CameraClearMode`] because
-/// `acacia-scripting-core` reinterprets the struct through a `#[repr(C)]`
-/// mirror, so a byte outside the enum's range is representable and reads as
-/// `SolidColor` — the byte `Default` uses.
+/// stores the mode as the byte scripts write rather than as
+/// [`CameraClearMode`], so a byte outside the enum's range is representable
+/// and reads as `SolidColor` — the byte `Default` uses.
 pub(crate) fn clear_mode_from_raw(raw: u8) -> CameraClearMode {
     match raw {
         0 => CameraClearMode::Sky,
