@@ -46,7 +46,10 @@ fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_m
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     let voice_id = VoiceId(51);
     let (mut producer, stream) = streaming_voice(SAMPLE_RATE, 2).expect("valid stream");
-    assert_eq!(producer.allocated_sample_bytes(), 92_160);
+    assert_eq!(
+        producer.allocated_sample_bytes() + stream.allocated_sample_bytes(),
+        92_160
+    );
     assert_eq!(producer.write_interleaved(&[0.5, 0.5, -0.25, -0.25]), 2);
     mixer.prepare_render(RenderLimits::new(5, 1), SAMPLE_RATE);
     let mut play = Some(AudioCommand::PlayStream {

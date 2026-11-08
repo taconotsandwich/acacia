@@ -1,7 +1,6 @@
-use std::cell::UnsafeCell;
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 /// The fixed buffering budget for a streaming voice.
 ///
@@ -55,12 +54,11 @@ pub fn streaming_voice_with_latency(
     let capacity_frames = usize::try_from(capacity_frames_u64.max(1)).ok()?;
     let capacity_samples = capacity_frames.checked_mul(usize::from(channels))?;
 
-    let slots = allocate_samples(capacity_samples)?;
-    let decoded_slots = allocate_samples(capacity_samples)?;
+    let slots = allocate(capacity_samples, || AtomicU32::new(0.0f32.to_bits()))?;
+    let decoded = allocate(capacity_samples, || 0.0)?;
 
     let ring = Arc::new(StreamingVoiceRing {
         slots,
-        decoded_slots,
         capacity_frames,
         sample_rate,
         channels,
@@ -90,13 +88,19 @@ pub fn streaming_voice_with_latency(
         StreamingVoiceConsumer {
             ring,
             delivery: None,
+            decoded,
         },
     ))
 }
 
 struct StreamingVoiceRing {
-    slots: Box<[UnsafeCell<f32>]>,
-    decoded_slots: Box<[UnsafeCell<f32>]>,
+    /// Interleaved samples as `f32` bits. The unique producer stores a frame
+    /// only while the read cursor marks it free, and the claimed consumer loads
+    /// it only after the write cursor publishes it, so the Release/Acquire
+    /// cursor pairs order these Relaxed accesses. During a flush,
+    /// CONTROL_ACTIVE keeps the producer from reusing a slot until the
+    /// consumer has finished its bulk read.
+    slots: Box<[AtomicU32]>,
     capacity_frames: usize,
     sample_rate: u32,
     channels: u16,
@@ -115,14 +119,6 @@ struct StreamingVoiceRing {
     consumer_active: AtomicBool,
     primed: AtomicBool,
 }
-
-// SAFETY: The unique producer writes only frames that the released read cursor
-// makes free, and the one claimed consumer reads only frames published by the
-// write cursor. During a flush, CONTROL_ACTIVE keeps the producer from reusing
-// any slot until the consumer has finished its bulk read. Only that claimed
-// consumer accesses decoded_slots. Those SPSC rules make every UnsafeCell
-// access exclusive even though the allocation is shared.
-unsafe impl Sync for StreamingVoiceRing {}
 
 impl StreamingVoiceRing {
     fn buffered_frames(&self) -> usize {
@@ -200,12 +196,10 @@ impl StreamingVoiceProducer {
             let ring_start = ring_frame * channels;
             let input_start = frame * channels;
             for channel in 0..channels {
-                // SAFETY: This frame is outside the consumer's published read
-                // range. The unique producer owns it until the Release store of
-                // write_position publishes the completed frame.
-                unsafe {
-                    *self.ring.slots[ring_start + channel].get() = samples[input_start + channel];
-                }
+                // This frame is outside the consumer's published read range;
+                // the Release store of write_position publishes it.
+                self.ring.slots[ring_start + channel]
+                    .store(samples[input_start + channel].to_bits(), Ordering::Relaxed);
             }
         }
 
@@ -318,11 +312,7 @@ impl StreamingVoiceProducer {
 
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
-        self.ring
-            .slots
-            .len()
-            .saturating_add(self.ring.decoded_slots.len())
-            .saturating_mul(std::mem::size_of::<f32>())
+        std::mem::size_of_val(&*self.ring.slots)
     }
 }
 
@@ -343,6 +333,9 @@ impl fmt::Debug for StreamingVoiceProducer {
 pub struct StreamingVoiceConsumer {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
+    /// The claimed source's resample input, allocated with the ring so that
+    /// claiming on the audio thread never allocates.
+    decoded: Box<[f32]>,
 }
 
 impl StreamingVoiceConsumer {
@@ -416,15 +409,27 @@ impl StreamingVoiceConsumer {
         self.try_claim().ok()
     }
 
+    #[cfg(test)]
+    pub(crate) fn allocated_sample_bytes(&self) -> usize {
+        std::mem::size_of_val(&*self.decoded)
+    }
+
     pub(crate) fn try_claim(self) -> Result<StreamingVoiceSource, Self> {
-        let ring = self.ring;
-        let delivery = self.delivery;
+        let Self {
+            ring,
+            delivery,
+            decoded,
+        } = self;
         if ring
             .consumer_active
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            return Err(Self { ring, delivery });
+            return Err(Self {
+                ring,
+                delivery,
+                decoded,
+            });
         }
         if ring
             .consumer_claimed
@@ -432,7 +437,11 @@ impl StreamingVoiceConsumer {
             .is_err()
         {
             ring.consumer_active.store(false, Ordering::Release);
-            return Err(Self { ring, delivery });
+            return Err(Self {
+                ring,
+                delivery,
+                decoded,
+            });
         }
 
         let control = ring.control.load(Ordering::Acquire);
@@ -452,6 +461,7 @@ impl StreamingVoiceConsumer {
             read_position,
             generation,
             owns_activity: true,
+            decoded,
             decoded_frames: 0,
             input_ended: false,
             underrun_phase: 0.0,
@@ -476,6 +486,7 @@ pub struct StreamingVoiceSource {
     read_position: usize,
     generation: u64,
     owns_activity: bool,
+    decoded: Box<[f32]>,
     decoded_frames: usize,
     input_ended: bool,
     underrun_phase: f64,
@@ -568,9 +579,9 @@ fn next_generation(generation: u64) -> u64 {
     }
 }
 
-fn allocate_samples(samples: usize) -> Option<Box<[UnsafeCell<f32>]>> {
+fn allocate<T>(len: usize, value: impl FnMut() -> T) -> Option<Box<[T]>> {
     let mut slots = Vec::new();
-    slots.try_reserve_exact(samples).ok()?;
-    slots.resize_with(samples, || UnsafeCell::new(0.0));
+    slots.try_reserve_exact(len).ok()?;
+    slots.resize_with(len, value);
     Some(slots.into_boxed_slice())
 }
