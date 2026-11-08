@@ -202,13 +202,18 @@ fn bare_linkcheck_defines_start_and_stub_hooks() {
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_on_panic("));
     assert!(linkcheck.contains("extern \"C\" fn acacia_host_log("));
     assert!(linkcheck.contains("extern \"C\" fn _start() -> !"));
-    assert!(linkcheck.contains("acacia_host_init(core::ptr::null(), 0, core::ptr::null())"));
+    assert!(
+        linkcheck.contains("unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) }")
+    );
     assert!(linkcheck.contains("acacia_host_tick(0)"));
     assert!(linkcheck.contains("acacia_host_shutdown()"));
-    assert!(
-        !linkcheck
+    // The init call is the only unsafe operation the generated linkcheck makes.
+    assert_eq!(
+        linkcheck
             .replace("#[unsafe(no_mangle)]", "")
-            .contains("unsafe")
+            .matches("unsafe")
+            .count(),
+        1
     );
 }
 

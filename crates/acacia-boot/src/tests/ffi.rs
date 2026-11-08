@@ -15,7 +15,9 @@ use super::fixtures::empty_image;
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn init(image: &[u8]) -> i32 {
-    acacia_host_init(image.as_ptr(), image.len(), core::ptr::null())
+    // SAFETY: image names image.len() readable bytes for the call, and a null
+    // seed needs none.
+    unsafe { acacia_host_init(image.as_ptr(), image.len(), core::ptr::null()) }
 }
 
 #[test]
@@ -47,15 +49,26 @@ fn shutdown_before_init_is_an_error() {
 fn init_null_content_is_an_error() {
     let _guard = TEST_LOCK.lock();
     __reset_for_tests();
-    assert_eq!(
-        acacia_host_init(core::ptr::null(), 1, core::ptr::null()),
-        ACACIA_HOST_ERR_NULL
-    );
+    // SAFETY: a null content pointer is rejected before any read.
+    let null_content = unsafe { acacia_host_init(core::ptr::null(), 1, core::ptr::null()) };
+    assert_eq!(null_content, ACACIA_HOST_ERR_NULL);
     let byte = 0u8;
-    assert_eq!(
-        acacia_host_init(&byte, 0, core::ptr::null()),
-        ACACIA_HOST_ERR_NULL
-    );
+    // SAFETY: a zero content length is rejected before any read.
+    let empty_content = unsafe { acacia_host_init(&byte, 0, core::ptr::null()) };
+    assert_eq!(empty_content, ACACIA_HOST_ERR_NULL);
+}
+
+#[test]
+fn init_reads_the_sixteen_seed_bytes() {
+    let _guard = TEST_LOCK.lock();
+    __reset_for_tests();
+    let image = empty_image();
+    let seed = [0x5a_u8; 16];
+    // SAFETY: image and seed name image.len() and 16 readable bytes for the call.
+    let status = unsafe { acacia_host_init(image.as_ptr(), image.len(), seed.as_ptr()) };
+    assert_eq!(status, ACACIA_HOST_OK);
+    assert_eq!(acacia_host_shutdown(), ACACIA_HOST_OK);
+    __reset_for_tests();
 }
 
 #[test]

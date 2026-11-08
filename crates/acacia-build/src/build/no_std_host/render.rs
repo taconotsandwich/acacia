@@ -95,7 +95,8 @@ pub(super) fn linkcheck_rs() -> &'static str {
      extern \"C\" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}\n\
      #[unsafe(no_mangle)]\n\
      extern \"C\" fn _start() -> ! {\n\
-     \x20   let _ = acacia_host_init(core::ptr::null(), 0, core::ptr::null());\n\
+     \x20   // SAFETY: a null content pointer is rejected before any read.\n\
+     \x20   let _ = unsafe { acacia_host_init(core::ptr::null(), 0, core::ptr::null()) };\n\
      \x20   let _ = acacia_host_tick(0);\n\
      \x20   let _ = acacia_host_shutdown();\n\
      \x20   loop {\n\

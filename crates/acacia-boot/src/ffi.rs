@@ -57,10 +57,19 @@ fn report_error(error: &impl fmt::Display) {
     hooks::log(3, message.as_bytes());
 }
 
-// Pointer validity is the C header contract; null and zero-length inputs are rejected before dereference, and Rust callers pass null or valid slices.
-#[allow(clippy::not_unsafe_ptr_arg_deref)]
+/// Boots the host from a content image and an optional 16-byte seed.
+///
+/// A null `content_ptr` or a zero `content_len` returns
+/// `ACACIA_HOST_ERR_NULL`; a null `seed_ptr` boots with the all-zero seed.
+///
+/// # Safety
+///
+/// This is the `acacia_host.h` contract. A non-null `content_ptr` must name
+/// `content_len` readable bytes, and a non-null `seed_ptr` must name 16
+/// readable bytes. Both ranges must stay valid and unmodified for the whole
+/// call.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_host_init(
+pub unsafe extern "C" fn acacia_host_init(
     content_ptr: *const u8,
     content_len: usize,
     seed_ptr: *const u8,
@@ -73,12 +82,15 @@ pub extern "C" fn acacia_host_init(
         return ACACIA_HOST_ERR_NULL;
     }
 
-    // SAFETY: firmware promises content_len readable bytes at a non-null content_ptr.
+    // SAFETY: acacia_host.h: a non-null content_ptr names content_len readable
+    // bytes that stay unmodified for this call.
     let content = unsafe { slice::from_raw_parts(content_ptr, content_len) };
     let mut seed = [0; 16];
     if !seed_ptr.is_null() {
-        // SAFETY: a non-null seed_ptr names exactly 16 readable bytes.
-        unsafe { seed.copy_from_slice(slice::from_raw_parts(seed_ptr, 16)) };
+        // SAFETY: acacia_host.h: a non-null seed_ptr names 16 readable bytes
+        // that stay unmodified for this call.
+        let bytes = unsafe { slice::from_raw_parts(seed_ptr, seed.len()) };
+        seed.copy_from_slice(bytes);
     }
 
     match Host::boot(content, seed) {
