@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -8,7 +8,6 @@ use acacia_window::{
 
 use super::{
     FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8,
-    read_string,
 };
 
 #[repr(C)]
@@ -30,12 +29,10 @@ pub struct FfiWindowDescriptor {
     pub cursor_lock_mode: u8,
 }
 
-/// # Safety
-///
-/// `ffi.title_ptr` must span `ffi.title_len` readable bytes unless the length is zero.
-unsafe fn descriptor_from_ffi(ffi: &FfiWindowDescriptor) -> Result<WindowDescriptor, StatusCode> {
-    // SAFETY: the caller upholds the `title_ptr`/`title_len` contract above.
-    let title = unsafe { read_string(ffi.title_ptr, ffi.title_len) }?;
+fn descriptor_from_ffi(
+    ffi: &FfiWindowDescriptor,
+    title: &str,
+) -> Result<WindowDescriptor, StatusCode> {
     if title.trim().is_empty() {
         set_last_error("window title must not be empty");
         return Err(StatusCode::InvalidArgument);
@@ -62,7 +59,7 @@ unsafe fn descriptor_from_ffi(ffi: &FfiWindowDescriptor) -> Result<WindowDescrip
     };
 
     Ok(WindowDescriptor {
-        title,
+        title: title.to_owned(),
         width: ffi.width as u32,
         height: ffi.height as u32,
         resizable,
@@ -116,10 +113,14 @@ pub extern "C" fn acacia_windows_count() -> i32 {
 /// values.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("window id buffer length must be non-negative");
-        return i32::MIN;
-    }
+    // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
+    let out = match unsafe { query_out_slice(out_ids, out_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_ids", err);
+            return i32::MIN;
+        }
+    };
 
     let ids = match read_resource_optional::<Windows, _>(|windows| {
         windows.ids().map(|id| id.0).collect::<Vec<_>>()
@@ -133,14 +134,11 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
     };
 
     let required = ids.len().min(i32::MAX as usize) as i32;
-    if out_ids.is_null() || out_len < required {
-        return -required;
+    if copy_exact(out, &ids).is_complete() {
+        required
+    } else {
+        -required
     }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(ids.as_ptr(), out_ids, ids.len());
-    }
-    required
 }
 
 /// # Safety
@@ -160,8 +158,13 @@ pub unsafe extern "C" fn acacia_window_create(
         Ok(descriptor) => descriptor,
         Err(err) => return report("descriptor", err),
     };
-    // SAFETY: the caller upholds this export's `title_ptr`/`title_len` contract.
-    let descriptor = match unsafe { descriptor_from_ffi(descriptor) } {
+    // SAFETY: C# passes `descriptor.title_ptr` as `descriptor.title_len` readable
+    // UTF-8 bytes.
+    let title = match unsafe { utf8(descriptor.title_ptr, descriptor.title_len) } {
+        Ok(title) => title,
+        Err(err) => return report("descriptor.title_ptr", err),
+    };
+    let descriptor = match descriptor_from_ffi(descriptor, title) {
         Ok(descriptor) => descriptor,
         Err(status) => return status,
     };

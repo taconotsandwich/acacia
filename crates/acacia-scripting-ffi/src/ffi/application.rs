@@ -1,3 +1,4 @@
+use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
@@ -5,9 +6,10 @@ use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
+use acacia_scripting_core::{StatusCode, report};
 
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 
@@ -182,16 +184,21 @@ pub unsafe extern "C" fn acacia_application_native_library_directory(
     out_buf: *mut u8,
     out_capacity: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            Default::default()
+        }
+    };
     let paths = active_native_payload_paths();
-    unsafe {
-        write_path(
-            paths
-                .as_ref()
-                .map(|paths| paths.library_directory.as_path()),
-            out_buf,
-            out_capacity,
-        )
-    }
+    write_path(
+        paths
+            .as_ref()
+            .map(|paths| paths.library_directory.as_path()),
+        out,
+    )
 }
 
 /// Return the native-resource directory as UTF-8.
@@ -207,16 +214,21 @@ pub unsafe extern "C" fn acacia_application_native_resource_directory(
     out_buf: *mut u8,
     out_capacity: i32,
 ) -> i32 {
+    // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            Default::default()
+        }
+    };
     let paths = active_native_payload_paths();
-    unsafe {
-        write_path(
-            paths
-                .as_ref()
-                .map(|paths| paths.resource_directory.as_path()),
-            out_buf,
-            out_capacity,
-        )
-    }
+    write_path(
+        paths
+            .as_ref()
+            .map(|paths| paths.resource_directory.as_path()),
+        out,
+    )
 }
 
 fn store_native_payload_paths(paths: Option<ApplicationNativePayloadPaths>) {
@@ -281,27 +293,16 @@ fn current_packaged_desktop_layout() -> PackagedDesktopLayout {
     PackagedDesktopLayout::Flat
 }
 
-unsafe fn write_path(path: Option<&Path>, out_buf: *mut u8, out_capacity: i32) -> i32 {
+/// Copy `path` as UTF-8 into `out`, all or nothing. Returns the byte length
+/// when it fits, its negation when it does not, and zero for no path.
+fn write_path(path: Option<&Path>, out: &mut [MaybeUninit<u8>]) -> i32 {
     let value = path.map(Path::to_string_lossy).unwrap_or_default();
-    // SAFETY: the caller passes `out_buf` as null or writable for
-    // `out_capacity` bytes, which is what `write_utf8` requires.
-    unsafe { write_utf8(&value, out_buf, out_capacity) }
-}
-
-unsafe fn write_utf8(value: &str, out_buf: *mut u8, out_capacity: i32) -> i32 {
-    let bytes = value.as_bytes();
-    let required = bytes.len().min(i32::MAX as usize) as i32;
-    if required == 0 {
-        return 0;
+    let required = value.len().min(i32::MAX as usize) as i32;
+    if copy_exact(out, value.as_bytes()).is_complete() {
+        required
+    } else {
+        -required
     }
-    if out_capacity < 0 || out_buf.is_null() || out_capacity < required {
-        return -required;
-    }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, required as usize);
-    }
-    required
 }
 
 #[cfg(test)]
