@@ -271,20 +271,18 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
     super::super::run_registered_script_dispatch_scope(world, |world| {
         let mut result = scripts.iter().try_for_each(|intent| {
             validate_managed_script_topology(world, intent.topology(), false)?;
-            let status = unsafe {
-                if intent.is_live {
-                    acacia_script_cs::ffi::script::acacia_script_detach_from_world(
-                        world as *mut acacia_ecs::World,
-                        acacia_script_cs::types::FfiEntity(intent.entity_bits),
-                        acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
-                    )
-                } else {
-                    acacia_script_cs::ffi::script::acacia_script_remove_placeholder_from_world(
-                        world as *mut acacia_ecs::World,
-                        acacia_script_cs::types::FfiEntity(intent.entity_bits),
-                        acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
-                    )
-                }
+            let status = if intent.is_live {
+                acacia_script_cs::ffi::script::acacia_script_detach_from_world(
+                    world,
+                    acacia_script_cs::types::FfiEntity(intent.entity_bits),
+                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
+                )
+            } else {
+                acacia_script_cs::ffi::script::acacia_script_remove_placeholder_from_world(
+                    world,
+                    acacia_script_cs::types::FfiEntity(intent.entity_bits),
+                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
+                )
             };
             if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
@@ -336,13 +334,11 @@ pub(super) fn detach_managed_script_topologies(
     super::super::run_registered_script_dispatch_scope(world, |world| {
         let mut result = topologies.iter().try_for_each(|topology| {
             validate_managed_script_topology(world, *topology, true)?;
-            let status = unsafe {
-                acacia_script_cs::ffi::script::acacia_script_detach_for_reload_from_world(
-                    world as *mut acacia_ecs::World,
-                    acacia_script_cs::types::FfiEntity(topology.entity_bits),
-                    acacia_script_cs::types::FfiScriptTypeId(topology.script_type_id.0),
-                )
-            };
+            let status = acacia_script_cs::ffi::script::acacia_script_detach_for_reload_from_world(
+                world,
+                acacia_script_cs::types::FfiEntity(topology.entity_bits),
+                acacia_script_cs::types::FfiScriptTypeId(topology.script_type_id.0),
+            );
             if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {

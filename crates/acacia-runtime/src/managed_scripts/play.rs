@@ -121,18 +121,18 @@ pub fn setup_managed_play(
 
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
     let setup_result = catch_unwind(AssertUnwindSafe(|| {
-        let Some(world_guard) = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-            &mut app.world as *mut acacia_ecs::World,
-        ) else {
-            return Err(acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1));
-        };
-        activate_managed_play_generation(&app.world)
-            .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
-        if let Err(error) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly) {
-            return Err(managed_load_error(error));
-        }
-        let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_bridge_dll)?;
-        drop(world_guard);
+        let (dispatcher, data_dispatcher) =
+            acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
+                activate_managed_play_generation(scope).map_err(
+                    acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed,
+                )?;
+                if let Err(error) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly)
+                {
+                    return Err(managed_load_error(error));
+                }
+                host.resolve_dispatchers(&engine_bridge_dll)
+            })
+            .ok_or(acacia_script_cs::hosting::runtime::ScriptingError::LoadFailed(-1))??;
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
 

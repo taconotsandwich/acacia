@@ -9,40 +9,38 @@ use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwin
 #[cfg(feature = "managed")]
 use alloc::vec;
 
-use super::{CoreCommand, DeferredCommandScope};
+use super::{CoreCommand, DeferredWorldScope};
 use crate::status::StatusCode;
 
-struct PendingCommands {
-    world: *mut acacia_ecs::World,
+/// The commands an apply pass has yet to run, queued over the pass's deferred
+/// scope: dropping the queue early releases their reservations through the
+/// world that scope owns.
+struct PendingCommands<'s, 'w> {
+    scope: &'s mut DeferredWorldScope<'w>,
     commands: VecDeque<CoreCommand>,
 }
 
-impl PendingCommands {
-    fn new(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) -> Self {
-        Self {
-            world,
-            commands: commands.into(),
-        }
-    }
-
+impl PendingCommands<'_, '_> {
     fn pop_front(&mut self) -> Option<CoreCommand> {
         self.commands.pop_front()
     }
 
-    fn extend(&mut self, commands: Vec<CoreCommand>) {
-        self.commands.extend(commands);
+    fn world(&mut self) -> &mut acacia_ecs::World {
+        self.scope.world()
+    }
+
+    /// Queue the commands that the last applied command buffered.
+    fn take_pending(&mut self) {
+        let pending = self.scope.take_pending();
+        self.commands.extend(pending);
     }
 }
 
-impl Drop for PendingCommands {
+impl Drop for PendingCommands<'_, '_> {
     fn drop(&mut self) {
         for command in self.commands.drain(..) {
             for &entity in command.reserved_entities() {
-                // SAFETY: `apply_core_commands` keeps the world exclusively
-                // borrowed while this queue is live.
-                unsafe {
-                    (*self.world).release_reserved_entity(entity);
-                }
+                self.scope.world().release_reserved_entity(entity);
             }
         }
     }
@@ -101,12 +99,14 @@ pub fn apply_core_commands(
     world: &mut acacia_ecs::World,
     commands: Vec<CoreCommand>,
 ) -> StatusCode {
-    // SAFETY: `world` remains exclusively borrowed for this function, and the
-    // scope is committed before it returns.
-    let mut scope = unsafe { DeferredCommandScope::enter_raw(world as *mut acacia_ecs::World) };
-    let mut commands = PendingCommands::new(world, commands);
+    let mut scope = DeferredWorldScope::enter(world);
+    let mut commands = PendingCommands {
+        scope: &mut scope,
+        commands: commands.into(),
+    };
     let mut first_error = StatusCode::Ok;
     while let Some(cmd) = commands.pop_front() {
+        let world = commands.world();
         match cmd {
             CoreCommand::World(command) => {
                 let status = command.apply(world);
@@ -355,8 +355,9 @@ pub fn apply_core_commands(
                 }
             }
         }
-        commands.extend(scope.take_pending());
+        commands.take_pending();
     }
+    drop(commands);
     scope.commit();
     first_error
 }

@@ -10,9 +10,9 @@
 //! - Call-level error text: thread-local, set via `set_last_error`, read with
 //!   `acacia_get_last_error`. Lifecycle-event detail is instead embedded in
 //!   every bounded event record so bursts retain independent context.
-//! - World access: the engine threads a `*mut World` via the world-pointer
-//!   discipline (`acacia_scripting_core::ffi::world_ptr`). FFI functions
-//!   look up `NetworkSession` as a `Resource` instead of taking a `NetworkSession*` handle.
+//! - World access: FFI functions reach the world the engine bound through
+//!   `acacia_scripting_core::ffi::world_ptr` and look up `NetworkSession` as a
+//!   `Resource` instead of taking a `NetworkSession*` handle.
 //! - Buffer marshalling: `*const u8 + i32` length, UTF-8 for strings.
 //!
 //! Entry points with raw-pointer contracts carry Rust's caller-safety
@@ -35,7 +35,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 #[cfg(test)]
 use acacia_scripting_core::ffi::access::read_world as with_world;
 #[cfg(test)]
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[cfg(all(test, feature = "quic"))]
 use crate::QuicLocalDevelopmentIdentity;

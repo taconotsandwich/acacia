@@ -1,7 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_physics3d::ffi::joints::{acacia_joint_get, acacia_joint_set};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred,
     flush_core_commands,
@@ -50,58 +50,62 @@ fn sample_joint(max_limit: f32) -> FfiJoint {
 fn deferred_joint_reads_through_and_flushes() {
     reset_dispatch_state();
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let seed = sample_joint(1.0);
+        assert_eq!(
+            unsafe { acacia_joint_set(entity, &seed as *const FfiJoint) },
+            StatusCode::Ok
+        );
 
-    let entity = acacia_entity_create();
-    let e = acacia_core::Entity::from(entity);
-    let seed = sample_joint(1.0);
-    assert_eq!(
-        unsafe { acacia_joint_set(entity, &seed as *const FfiJoint) },
-        StatusCode::Ok
-    );
+        enter_deferred();
+        begin_script_overlay();
 
-    enter_deferred();
-    begin_script_overlay();
+        let joint = sample_joint(5.0);
+        assert_eq!(
+            unsafe { acacia_joint_set(entity, &joint as *const FfiJoint) },
+            StatusCode::Ok
+        );
 
-    let joint = sample_joint(5.0);
-    assert_eq!(
-        unsafe { acacia_joint_set(entity, &joint as *const FfiJoint) },
-        StatusCode::Ok
-    );
+        let mut out = sample_joint(0.0);
+        assert_eq!(
+            unsafe { acacia_joint_get(entity, &mut out as *mut FfiJoint) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.max_limit, 5.0);
 
-    let mut out = sample_joint(0.0);
-    assert_eq!(
-        unsafe { acacia_joint_get(entity, &mut out as *mut FfiJoint) },
-        StatusCode::Ok
-    );
-    assert_eq!(out.max_limit, 5.0);
+        scope.with_mut(|world| {
+            match world
+                .get_component::<acacia_physics3d::Joint3D>(e)
+                .as_deref()
+            {
+                Some(acacia_physics3d::Joint3D {
+                    joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
+                    ..
+                }) => assert_eq!(*max_distance, 1.0),
+                other => panic!("expected live rope joint before flush, got {other:?}"),
+            }
+        });
 
-    match world
-        .get_component::<acacia_physics3d::Joint3D>(e)
-        .as_deref()
-    {
-        Some(acacia_physics3d::Joint3D {
-            joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
-            ..
-        }) => assert_eq!(*max_distance, 1.0),
-        other => panic!("expected live rope joint before flush, got {other:?}"),
-    }
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
 
-    end_script_overlay();
-    exit_deferred();
-    flush_core_commands(&mut world);
+        scope.with_mut(|world| {
+            match world
+                .get_component::<acacia_physics3d::Joint3D>(e)
+                .as_deref()
+            {
+                Some(acacia_physics3d::Joint3D {
+                    joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
+                    ..
+                }) => assert_eq!(*max_distance, 5.0),
+                other => panic!("expected flushed rope joint, got {other:?}"),
+            }
+        });
 
-    match world
-        .get_component::<acacia_physics3d::Joint3D>(e)
-        .as_deref()
-    {
-        Some(acacia_physics3d::Joint3D {
-            joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
-            ..
-        }) => assert_eq!(*max_distance, 5.0),
-        other => panic!("expected flushed rope joint, got {other:?}"),
-    }
-
-    reset_dispatch_state();
-    clear_world_ptr();
+        reset_dispatch_state();
+    })
+    .expect("no world is bound");
 }

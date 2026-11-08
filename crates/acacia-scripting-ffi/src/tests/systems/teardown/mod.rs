@@ -311,7 +311,6 @@ fn reset_test_state(behavior: Behavior) {
     let _ = script_commands::take_commands();
     let _ = crate::domain_commands::take_domain_commands();
     script_fatal::clear();
-    world_ptr::clear_world_ptr();
 }
 
 fn destroy_releases() -> u32 {

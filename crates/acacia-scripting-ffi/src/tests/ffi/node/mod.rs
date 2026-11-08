@@ -1,3 +1,4 @@
 include!("lifecycle_and_cloning.rs");
+include!("destruction.rs");
 include!("lookup_and_loading.rs");
 include!("tags.rs");

@@ -6,32 +6,18 @@ use acacia_ecs::World;
 use acacia_image::Texture;
 use acacia_loader::Text;
 use acacia_loader::handle::{Handle, UntypedHandle};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use std::sync::{Mutex, MutexGuard};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use std::sync::Mutex;
 
 use acacia_scripting_core::assets::alloc_asset_handle;
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 
-/// Installs the thread-local world pointer for the length of a test, so the
-/// entry points under test see a world the way a managed dispatch window
-/// presents one.
-pub(super) struct WorldPtrTestGuard {
-    _lock: MutexGuard<'static, ()>,
-}
-
-impl WorldPtrTestGuard {
-    pub(super) fn new(world: &mut World) -> Self {
-        let lock = WORLD_PTR_LOCK.lock().unwrap();
-        assert!(set_world_ptr(world as *mut World));
-        Self { _lock: lock }
-    }
-}
-
-impl Drop for WorldPtrTestGuard {
-    fn drop(&mut self) {
-        assert!(clear_world_ptr());
-    }
+/// Binds `world` while `test` runs, so the entry points under test see a world
+/// the way a managed dispatch window presents one.
+pub(super) fn with_bound_world<R>(world: &mut World, test: impl FnOnce() -> R) -> R {
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(world, |_| test()).expect("no world is bound")
 }
 
 pub(super) fn make_loaded_text_handle(text: &str) -> u64 {

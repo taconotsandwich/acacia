@@ -30,13 +30,12 @@ fn nested_deferred_scopes_exit_independently() {
 fn world_bound_scopes_reject_a_different_world() {
     use std::panic::{AssertUnwindSafe, catch_unwind};
 
-    let mut first = setup();
-    let mut second = setup();
-    // SAFETY: `first` remains live until the scope drops.
-    let scope = unsafe { DeferredCommandScope::enter_raw(&mut first) };
+    let first = setup();
+    let second = setup();
+    let scope = DeferredCommandScope::enter_without_write_access(&first);
 
-    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
-        DeferredCommandScope::enter_raw(&mut second)
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        DeferredCommandScope::enter_without_write_access(&second)
     }));
 
     assert!(result.is_err());
@@ -61,8 +60,7 @@ fn rollback_releases_reserved_clone_roots_without_despawn_observers() {
     });
 
     {
-        // SAFETY: `world` remains live and exclusive until `scope` drops.
-        let _scope = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+        let _scope = DeferredWorldScope::enter(&mut world);
         push_command(CoreCommand::CloneRecursiveInto { source, root });
     }
 

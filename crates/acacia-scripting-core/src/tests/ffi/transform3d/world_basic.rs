@@ -5,24 +5,25 @@
     fn root_world_position_read_your_writes() {
         let mut world = fresh_world();
         let e = spawn_root(&mut world, LocalTransform3D::identity());
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // C#'s WorldPosition setter on a root translates to a local-position write.
-        set_position(e, 5.0, 6.0, 7.0);
-        let got = get_global_position(e);
+            // C#'s WorldPosition setter on a root translates to a local-position write.
+            set_position(e, 5.0, 6.0, 7.0);
+            let got = get_global_position(e);
 
-        assert_vec3_eq(
-            got,
-            Vec3::new(5.0, 6.0, 7.0),
-            "same-frame world-position read must observe own write",
-        );
+            assert_vec3_eq(
+                got,
+                Vec3::new(5.0, 6.0, 7.0),
+                "same-frame world-position read must observe own write",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// World-rotation same-frame read-back, plus the derived Forward (+Z) read
@@ -31,49 +32,50 @@
     fn root_world_rotation_and_forward_read_your_writes() {
         let mut world = fresh_world();
         let e = spawn_root(&mut world, LocalTransform3D::identity());
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // C#'s WorldRotation setter on a root translates to a full local-transform
-        // write (LocalRotation reads the local transform then re-sets it).
-        let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-        set_transform(
-            e,
-            FfiTransform3D {
-                position: FfiVec3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 0.0,
+            // C#'s WorldRotation setter on a root translates to a full local-transform
+            // write (LocalRotation reads the local transform then re-sets it).
+            let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+            set_transform(
+                e,
+                FfiTransform3D {
+                    position: FfiVec3 {
+                        x: 0.0,
+                        y: 0.0,
+                        z: 0.0,
+                    },
+                    rotation: FfiQuat::from(rot),
+                    scale: FfiVec3 {
+                        x: 1.0,
+                        y: 1.0,
+                        z: 1.0,
+                    },
                 },
-                rotation: FfiQuat::from(rot),
-                scale: FfiVec3 {
-                    x: 1.0,
-                    y: 1.0,
-                    z: 1.0,
-                },
-            },
-        );
+            );
 
-        assert_quat_eq(
-            get_global_rotation(e),
-            rot,
-            "same-frame world-rotation read must observe own write",
-        );
+            assert_quat_eq(
+                get_global_rotation(e),
+                rot,
+                "same-frame world-rotation read must observe own write",
+            );
 
-        // Forward = rotate local +Z by WorldRotation. Rotating +Z by +90deg about
-        // Y yields +X.
-        let forward = Quat::from(FfiQuat::from(get_global_rotation(e))) * Vec3::Z;
-        assert_vec3_eq(
-            forward,
-            Vec3::X,
-            "derived Forward must reflect the just-written world rotation",
-        );
+            // Forward = rotate local +Z by WorldRotation. Rotating +Z by +90deg about
+            // Y yields +X.
+            let forward = Quat::from(FfiQuat::from(get_global_rotation(e))) * Vec3::Z;
+            assert_vec3_eq(
+                forward,
+                Vec3::X,
+                "derived Forward must reflect the just-written world rotation",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// Mixed sequence: a LOCAL position write on a root must also be visible to a
@@ -90,33 +92,34 @@
                 scale: Vec3::new(2.0, 2.0, 2.0),
             },
         );
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        set_position(e, 1.0, 2.0, 3.0);
-        let (pos, rot, scale) = get_global_transform(e);
+            set_position(e, 1.0, 2.0, 3.0);
+            let (pos, rot, scale) = get_global_transform(e);
 
-        assert_vec3_eq(
-            pos,
-            Vec3::new(1.0, 2.0, 3.0),
-            "overlaid local position must read through to the world transform",
-        );
-        assert_quat_eq(
-            rot,
-            Quat::from_rotation_z(0.5),
-            "untouched world rotation must come from the live transform",
-        );
-        assert_vec3_eq(
-            scale,
-            Vec3::new(2.0, 2.0, 2.0),
-            "untouched world scale must come from the live transform",
-        );
+            assert_vec3_eq(
+                pos,
+                Vec3::new(1.0, 2.0, 3.0),
+                "overlaid local position must read through to the world transform",
+            );
+            assert_quat_eq(
+                rot,
+                Quat::from_rotation_z(0.5),
+                "untouched world rotation must come from the live transform",
+            );
+            assert_vec3_eq(
+                scale,
+                Vec3::new(2.0, 2.0, 2.0),
+                "untouched world scale must come from the live transform",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// After the frame boundary the deferred write lands in the live world, and a
@@ -127,15 +130,17 @@
         let mut world = fresh_world();
         let e = spawn_root(&mut world, LocalTransform3D::identity());
         let entity = acacia_core::Entity::from(e);
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
+        let same_frame = enter_world(&mut world, |_| {
+            enter_deferred();
 
-        begin_script_overlay();
-        set_position(e, 9.0, 8.0, 7.0);
-        let same_frame = get_global_position(e);
-        end_script_overlay();
+            begin_script_overlay();
+            set_position(e, 9.0, 8.0, 7.0);
+            let same_frame = get_global_position(e);
+            end_script_overlay();
 
-        clear_world_ptr();
+            same_frame
+        })
+        .expect("no world is bound");
         exit_deferred();
         crate::script_commands::flush_core_commands(&mut world);
         // Propagation recomputes GlobalTransform3D from the now-live local write.
@@ -189,28 +194,29 @@
         let child_ffi = FfiEntity::from(child);
         let parent_global = *world.get_component::<GlobalTransform3D>(parent).unwrap();
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Emulate C#'s WorldPosition setter for a parented node: compute local
-        // from desired world and the parent's world, then write local.
-        let desired_world = Vec3::new(3.0, 4.0, 5.0);
-        let unrotated = parent_global.rotation.inverse() * (desired_world - parent_global.position);
-        let local = unrotated / parent_global.scale;
-        set_position(child_ffi, local.x, local.y, local.z);
+            // Emulate C#'s WorldPosition setter for a parented node: compute local
+            // from desired world and the parent's world, then write local.
+            let desired_world = Vec3::new(3.0, 4.0, 5.0);
+            let unrotated = parent_global.rotation.inverse() * (desired_world - parent_global.position);
+            let local = unrotated / parent_global.scale;
+            set_position(child_ffi, local.x, local.y, local.z);
 
-        let got = get_global_position(child_ffi);
-        assert_vec3_eq(
-            got,
-            desired_world,
-            "parented own world-write must read back as the written world value (no double parent math)",
-        );
+            let got = get_global_position(child_ffi);
+            assert_vec3_eq(
+                got,
+                desired_world,
+                "parented own world-write must read back as the written world value (no double parent math)",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// FLIPPED (was `world_read_of_child_is_stale_when_parent_moved_known_limitation`):
@@ -234,27 +240,28 @@
         let parent_ffi = FfiEntity::from(parent);
         let child_ffi = FfiEntity::from(child);
 
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // Move the PARENT this frame.
-        set_position(parent_ffi, 100.0, 0.0, 0.0);
+            // Move the PARENT this frame.
+            set_position(parent_ffi, 100.0, 0.0, 0.0);
 
-        // The CHILD (untouched by this script) now reads the world position it
-        // WILL have after propagation: child local identity under parent at
-        // (100,0,0) -> (100,0,0).
-        let child_world = get_global_position(child_ffi);
-        assert_vec3_eq(
-            child_world,
-            Vec3::new(100.0, 0.0, 0.0),
-            "child world must reflect the same-frame parent move through the ancestor chain",
-        );
+            // The CHILD (untouched by this script) now reads the world position it
+            // WILL have after propagation: child local identity under parent at
+            // (100,0,0) -> (100,0,0).
+            let child_world = get_global_position(child_ffi);
+            assert_vec3_eq(
+                child_world,
+                Vec3::new(100.0, 0.0, 0.0),
+                "child world must reflect the same-frame parent move through the ancestor chain",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 
     /// An entity the script did not touch (no overlay entry) reads the live
@@ -271,21 +278,22 @@
                 scale: Vec3::ONE,
             },
         );
-        set_world_ptr(&mut world as *mut World);
-        enter_deferred();
-        begin_script_overlay();
+        enter_world(&mut world, |_| {
+            enter_deferred();
+            begin_script_overlay();
 
-        // No write for `e`.
-        let got = get_global_position(e);
-        assert_vec3_eq(
-            got,
-            Vec3::new(1.0, 2.0, 3.0),
-            "untouched entity must read its live global position",
-        );
+            // No write for `e`.
+            let got = get_global_position(e);
+            assert_vec3_eq(
+                got,
+                Vec3::new(1.0, 2.0, 3.0),
+                "untouched entity must read its live global position",
+            );
 
-        end_script_overlay();
-        exit_deferred();
-        let _ = take_commands();
-        clear_world_ptr();
+            end_script_overlay();
+            exit_deferred();
+            let _ = take_commands();
+        })
+        .expect("no world is bound");
     }
 

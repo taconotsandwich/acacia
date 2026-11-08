@@ -11,8 +11,8 @@ use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
 
-struct RemovedComputeGpuResources {
-    world: *mut World,
+struct RemovedComputeGpuResources<'w> {
+    world: &'w mut World,
     gpu: Option<GpuDevice>,
     shader_modules: Option<ShaderModuleStore>,
     bind_groups: Option<BindGroupStore>,
@@ -20,8 +20,8 @@ struct RemovedComputeGpuResources {
     pipelines: Option<PipelineCache>,
 }
 
-impl RemovedComputeGpuResources {
-    fn take(world: &mut World, include_pipeline_cache: bool) -> Self {
+impl<'w> RemovedComputeGpuResources<'w> {
+    fn take(world: &'w mut World, include_pipeline_cache: bool) -> Self {
         let gpu = world.remove_resource::<GpuDevice>();
         let shader_modules = world.remove_resource::<ShaderModuleStore>();
         let bind_groups = if include_pipeline_cache {
@@ -50,11 +50,9 @@ impl RemovedComputeGpuResources {
     }
 }
 
-impl Drop for RemovedComputeGpuResources {
+impl Drop for RemovedComputeGpuResources<'_> {
     fn drop(&mut self) {
-        // SAFETY: created from the unique `&mut World` supplied by the FFI
-        // world callback and dropped before that callback returns.
-        let world = unsafe { &mut *self.world };
+        let world = &mut *self.world;
         if let Some(gpu) = self.gpu.take() {
             world.insert_resource(gpu);
         }
@@ -112,6 +110,7 @@ pub unsafe extern "C" fn acacia_compute_shader_instantiate(
         }
 
         let mut gpu_resources = RemovedComputeGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let Some(gpu) = gpu_resources.gpu.as_ref() else {
             set_last_error("GPU device missing");
             return StatusCode::InternalError;
@@ -147,6 +146,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
 
     let shader_handle: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
     let mut gpu_resources = RemovedComputeGpuResources::take(world, true);
+    let world = &mut *gpu_resources.world;
     let destroyed = {
         let registry = world
             .get_resource_mut::<ComputeShaderRegistry>()

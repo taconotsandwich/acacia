@@ -3,7 +3,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::world_ptr::with_active_world;
 use acacia_scripting_core::managed_dispatch::{
     ActiveManagedDispatchSerial, DispatchControlBatch, dispatch_controls_then,
 };
@@ -49,36 +49,20 @@ pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptType
     })
 }
 
-/// # Safety
-///
-/// `world` must be null or a valid, exclusively-borrowable pointer to a live
-/// `World` for the duration of the call.
-pub unsafe fn acacia_script_detach_for_reload_from_world(
-    world: *mut World,
+pub fn acacia_script_detach_for_reload_from_world(
+    world: &mut World,
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
 ) -> StatusCode {
-    if world.is_null() {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
-    }
-    detach_from_world(unsafe { &mut *world }, entity, type_id, false)
+    detach_from_world(world, entity, type_id, false)
 }
 
-/// # Safety
-///
-/// `world` must be null or a valid, exclusively-borrowable pointer to a live
-/// `World` for the duration of the call.
-pub unsafe fn acacia_script_detach_from_world(
-    world: *mut World,
+pub fn acacia_script_detach_from_world(
+    world: &mut World,
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
 ) -> StatusCode {
-    if world.is_null() {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
-    }
-    detach_from_world(unsafe { &mut *world }, entity, type_id, true)
+    detach_from_world(world, entity, type_id, true)
 }
 
 fn detach_from_bound_world(
@@ -86,24 +70,22 @@ fn detach_from_bound_world(
     type_id: FfiScriptTypeId,
     remove_native_fields: bool,
 ) -> StatusCode {
-    let (world, plan) = match with_world_mut(|world| {
-        prepare_detach(
+    with_active_world(|world| {
+        match prepare_detach(
             world,
             entity,
             type_id,
             remove_native_fields,
             DetachAccess::Bound,
-        )
-        .map(|plan| (world as *mut World, plan))
-    }) {
-        Some(Ok(result)) => result,
-        Some(Err(status)) => return status,
-        None => {
-            set_last_error("no world pointer set");
-            return StatusCode::InternalError;
+        ) {
+            Ok(plan) => finish_detach(world, plan),
+            Err(status) => status,
         }
-    };
-    finish_detach(unsafe { &mut *world }, plan)
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 fn detach_from_world(
@@ -282,7 +264,7 @@ fn finish_immediate_detach(world: &mut World, plan: &DetachPlan) -> StatusCode {
     // core-command generation underneath that scope's checkpoint, so its commit
     // would fail the drained-while-live assertion. Same ambient-deferred rule the
     // despawn teardown observers follow.
-    if !script_commands::is_deferred_for(world as *mut World) {
+    if !script_commands::is_deferred_for(world) {
         let flush = catch_unwind(AssertUnwindSafe(|| {
             crate::systems::sequential::flush_script_commands(world);
         }));

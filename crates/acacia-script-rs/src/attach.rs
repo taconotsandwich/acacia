@@ -160,7 +160,7 @@ pub fn attach_pending_native_scripts(
     // once for the whole pass.
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
-    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    let owns_deferred_scope = !script_commands::is_deferred_for(world);
     // The scope owns `world` for the pass; every use below reborrows it back.
     let mut scope = script_commands::DeferredWorldScope::enter(world);
 

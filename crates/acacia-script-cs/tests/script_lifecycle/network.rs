@@ -11,7 +11,7 @@ use acacia_net::replication::{
     ScriptReplicationCatalog, decode_ecs_ir_message,
 };
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
-use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{ScriptDispatchScope, ScriptMutationJournal};
 
 const PEER: ConnectionId = ConnectionId(7);
@@ -146,33 +146,37 @@ fn fixture(
     assert_eq!(handle.state(), HandleState::Loaded);
     world.insert_resource(loader);
     let type_id = managed_script_type_id(ACTOR);
-    let scope = enter_world_ptr(&mut world as *mut World).unwrap();
-    assert_eq!(
-        (probe.register)(
-            type_id.0,
-            script_layout_fingerprint(&world, type_id),
-            CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,
-        ),
-        0
-    );
-    drop(scope);
+    enter_world(&mut world, |scope| {
+        let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+        assert_eq!(
+            (probe.register)(
+                type_id.0,
+                fingerprint,
+                CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,
+            ),
+            0
+        );
+    })
+    .expect("no world is bound");
     let catalog = discover_world_script_replication_catalog(&world).unwrap();
     (world, handle, catalog)
 }
 
 fn attach(world: &mut World, entity: Entity, probe: &Probe) -> u64 {
-    let _scope = enter_world_ptr(world as *mut World).unwrap();
-    let handle = (probe.create)();
-    assert_ne!(handle, 0);
-    let status = acacia_script_cs::ffi::script::acacia_script_attach(
-        acacia_script_cs::types::FfiEntity(
-            ((entity.generation() as u64) << 32) | u64::from(entity.index()),
-        ),
-        acacia_script_cs::types::FfiScriptTypeId(managed_script_type_id(ACTOR).0),
-        acacia_script_cs::types::FfiGCHandle(handle),
-    );
-    assert_eq!(status, acacia_script_cs::StatusCode::Ok);
-    handle
+    enter_world(world, |_| {
+        let handle = (probe.create)();
+        assert_ne!(handle, 0);
+        let status = acacia_script_cs::ffi::script::acacia_script_attach(
+            acacia_script_cs::types::FfiEntity(
+                ((entity.generation() as u64) << 32) | u64::from(entity.index()),
+            ),
+            acacia_script_cs::types::FfiScriptTypeId(managed_script_type_id(ACTOR).0),
+            acacia_script_cs::types::FfiGCHandle(handle),
+        );
+        assert_eq!(status, acacia_script_cs::StatusCode::Ok);
+        handle
+    })
+    .expect("no world is bound")
 }
 
 fn emit(
@@ -201,8 +205,10 @@ fn emit(
 
 fn verify(world: &mut World, probe: &Probe, handle: u64, health: i32, awake: i32) {
     script_update(world, 0.016);
-    let _scope = enter_world_ptr(world as *mut World).unwrap();
-    assert_eq!((probe.verify)(handle, health, awake), 0);
+    enter_world(world, |_| {
+        assert_eq!((probe.verify)(handle, health, awake), 0);
+    })
+    .expect("no world is bound");
 }
 
 const SOURCE_DIRECTORY: &str = "ACACIA_CLR_NETWORK_FIXTURE_SOURCE";
@@ -248,14 +254,18 @@ fn source_process(directory: &Path) {
         ..Default::default()
     });
     {
-        let _scope = enter_world_ptr(&mut source).unwrap();
-        assert_eq!((probe.clock)(300, 5.0), 0);
+        enter_world(&mut source, |_| {
+            assert_eq!((probe.clock)(300, 5.0), 0);
+        })
+        .expect("no world is bound");
     }
     let mut server = EcsIrServerReplication::new();
     for (name, health) in [("initial", 120), ("update", 70)] {
         {
-            let _scope = enter_world_ptr(&mut source as *mut World).unwrap();
-            assert_eq!((probe.set)(handle, health), 0);
+            enter_world(&mut source, |_| {
+                assert_eq!((probe.set)(handle, health), 0);
+            })
+            .expect("no world is bound");
         }
         let batch = emit(&mut source, &catalog, &mut server, &bridge);
         let bytes =
@@ -263,9 +273,11 @@ fn source_process(directory: &Path) {
         std::fs::write(directory.join(name), bytes).unwrap();
     }
     {
-        let _scope = enter_world_ptr(&mut source as *mut World).unwrap();
-        source.despawn_recursive(entity);
-        assert_eq!(source.alive_count(), 0);
+        enter_world(&mut source, |scope| {
+            scope.with_mut(|world| world.despawn_recursive(entity));
+            scope.with_mut(|world| assert_eq!(world.alive_count(), 0));
+        })
+        .expect("no world is bound");
     }
     input::verify_compiled_input_rpc(&mut source, &probe);
 }

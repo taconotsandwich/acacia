@@ -56,33 +56,31 @@ fn registration_control(
     replacement_fingerprint: u64,
 ) -> ManagedNegativeControlArtifact {
     let before = native_state_digest(harness, entity, type_id, Some(FIELD_SCRIPT_NAME));
-    let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-        &mut harness.app.world as *mut acacia_ecs::World,
-    )
-    .expect("install world for managed registration control");
-    acacia_script_cs::acacia_clear_error();
-    assert_eq!(
-        acacia_script_cs::ffi::script::acacia_script_registration_begin(),
-        StatusCode::Ok
-    );
-    for row in rows {
-        stage_registration(
-            row,
-            if row.name == FIELD_SCRIPT_NAME {
-                replacement_fingerprint
-            } else {
-                row.layout_fingerprint
-            },
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut harness.app.world, |_| {
+        acacia_script_cs::acacia_clear_error();
+        assert_eq!(
+            acacia_script_cs::ffi::script::acacia_script_registration_begin(),
+            StatusCode::Ok
         );
-    }
-    let status = acacia_script_cs::ffi::script::acacia_script_registration_commit();
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(
-        public_last_error_length(),
-        1,
-        "{control_id} published a host error for a quarantined script"
-    );
-    drop(guard);
+        for row in rows {
+            stage_registration(
+                row,
+                if row.name == FIELD_SCRIPT_NAME {
+                    replacement_fingerprint
+                } else {
+                    row.layout_fingerprint
+                },
+            );
+        }
+        let status = acacia_script_cs::ffi::script::acacia_script_registration_commit();
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            public_last_error_length(),
+            1,
+            "{control_id} published a host error for a quarantined script"
+        );
+    })
+    .expect("no world is bound");
 
     let quarantine = harness.app.world.resource::<ScriptQuarantine>();
     assert_eq!(
@@ -143,19 +141,17 @@ fn repair_registration_set(
     rows: &[RegistrationRow],
     type_id: ScriptTypeId,
 ) {
-    let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-        &mut harness.app.world as *mut acacia_ecs::World,
-    )
-    .expect("install world for the repaired managed registration set");
-    assert_eq!(
-        acacia_script_cs::ffi::script::acacia_script_registration_begin(),
-        StatusCode::Ok
-    );
-    for row in rows {
-        stage_registration(row, row.layout_fingerprint);
-    }
-    let status = acacia_script_cs::ffi::script::acacia_script_registration_commit();
-    drop(guard);
+    let status = acacia_script_cs::ffi::world_ptr::enter_world(&mut harness.app.world, |_| {
+        assert_eq!(
+            acacia_script_cs::ffi::script::acacia_script_registration_begin(),
+            StatusCode::Ok
+        );
+        for row in rows {
+            stage_registration(row, row.layout_fingerprint);
+        }
+        acacia_script_cs::ffi::script::acacia_script_registration_commit()
+    })
+    .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok, "{}", read_public_last_error());
     assert!(
         harness
@@ -241,14 +237,11 @@ fn missing_export_control(
         acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
     )
     .expect("reuse production CoreCLR host for missing-export control");
-    let guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(
-        &mut harness.app.world as *mut acacia_ecs::World,
-    )
-    .expect("install world for missing-export control");
-    let error = host
-        .initialize_project_assembly(&harness.fixture.missing_export_assembly())
-        .expect_err("missing required managed bootstrap export must reject");
-    drop(guard);
+    let error = acacia_script_cs::ffi::world_ptr::enter_world(&mut harness.app.world, |_| {
+        host.initialize_project_assembly(&harness.fixture.missing_export_assembly())
+            .expect_err("missing required managed bootstrap export must reject")
+    })
+    .expect("no world is bound");
     let (error_class, error_message) = match error {
         ScriptingError::FunctionNotFound {
             type_name,

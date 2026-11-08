@@ -2,6 +2,7 @@ use acacia_ecs::World;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use crate::dispatch::ScriptDispatcher;
+use crate::ffi::world_ptr::cross_world;
 use crate::script_packet::{
     DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D,
     DispatchContactPoint3D, DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry,
@@ -150,9 +151,11 @@ fn dispatch_controls_owned(
     );
     let active_dispatch = ActiveDispatchScope::enter(world, dispatch_serial);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        invoke(callback, &mut state, request_header, storage_epoch)
+        cross_world(world, || {
+            invoke(callback, &mut state, request_header, storage_epoch)
+        })
     }));
-    drop(active_dispatch);
+    active_dispatch.exit(world);
     world.insert_resource(state);
     drop(dispatch_gate);
     if let Err(payload) = result {
@@ -266,25 +269,6 @@ pub(super) fn clear_deferred_control_calls(world: &mut World) {
     }
 }
 
-struct DeferredControlDrainGuard {
-    world: *mut World,
-    armed: bool,
-}
-
-impl Drop for DeferredControlDrainGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            let world = unsafe { &mut *self.world };
-            clear_deferred_control_calls(world);
-            poison_managed_dispatch(
-                world,
-                "deferred managed control drain panicked; the script session is poisoned"
-                    .to_string(),
-            );
-        }
-    }
-}
-
 pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
     let Some(queue) = world.get_resource_mut::<DeferredManagedControlCalls>() else {
         return true;
@@ -299,37 +283,50 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
     }
     queue.draining = true;
 
-    let mut guard = DeferredControlDrainGuard { world, armed: true };
-    loop {
-        if world
-            .get_resource::<DeferredManagedControlCalls>()
-            .is_some_and(|queue| queue.failure.is_some())
-        {
-            break;
-        }
-        let next = world
-            .get_resource_mut::<DeferredManagedControlCalls>()
-            .and_then(|queue| queue.calls.pop_front());
-        let Some(call) = next else {
-            break;
-        };
-        if !dispatch_controls_owned(world, call.controls, call.completion, false) {
-            let queue = world
-                .get_resource_mut::<DeferredManagedControlCalls>()
-                .expect("deferred managed control queue disappeared while draining");
-            if queue.failure.is_none() {
-                queue.failure =
-                    Some("deferred managed lifecycle control dispatch was rejected".to_string());
+    let drained = catch_unwind(AssertUnwindSafe(|| {
+        loop {
+            if world
+                .get_resource::<DeferredManagedControlCalls>()
+                .is_some_and(|queue| queue.failure.is_some())
+            {
+                break;
             }
-            break;
+            let next = world
+                .get_resource_mut::<DeferredManagedControlCalls>()
+                .and_then(|queue| queue.calls.pop_front());
+            let Some(call) = next else {
+                break;
+            };
+            if !dispatch_controls_owned(world, call.controls, call.completion, false) {
+                let queue = world
+                    .get_resource_mut::<DeferredManagedControlCalls>()
+                    .expect("deferred managed control queue disappeared while draining");
+                if queue.failure.is_none() {
+                    queue.failure = Some(
+                        "deferred managed lifecycle control dispatch was rejected".to_string(),
+                    );
+                }
+                break;
+            }
         }
-    }
-    let failure = world
-        .get_resource_mut::<DeferredManagedControlCalls>()
-        .expect("deferred managed control queue disappeared while draining")
-        .failure
-        .take();
-    guard.armed = false;
+        world
+            .get_resource_mut::<DeferredManagedControlCalls>()
+            .expect("deferred managed control queue disappeared while draining")
+            .failure
+            .take()
+    }));
+    let failure = match drained {
+        Ok(failure) => failure,
+        Err(payload) => {
+            clear_deferred_control_calls(world);
+            poison_managed_dispatch(
+                world,
+                "deferred managed control drain panicked; the script session is poisoned"
+                    .to_string(),
+            );
+            resume_unwind(payload);
+        }
+    };
     if let Some(message) = failure {
         clear_deferred_control_calls(world);
         poison_managed_dispatch(world, message);

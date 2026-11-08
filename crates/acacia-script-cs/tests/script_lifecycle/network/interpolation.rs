@@ -34,8 +34,10 @@ pub(super) fn managed_server(
     assert_eq!(position(client, replica, registry), 0.0);
     server.world.resource_mut::<TimeResource>().fixed_elapsed = 500.0;
     {
-        let _binding = enter_world_ptr(&mut server.world).unwrap();
-        assert_eq!((probe.set_position)(handle, 20.0), 0);
+        enter_world(&mut server.world, |_| {
+            assert_eq!((probe.set_position)(handle, 20.0), 0);
+        })
+        .expect("no world is bound");
     }
     pump(server, client, registry);
     let rendered = position(client, replica, registry);
@@ -88,8 +90,10 @@ pub(super) fn managed_client(
         client.update();
     }
     {
-        let _binding = enter_world_ptr(&mut client.world).unwrap();
-        assert_eq!((probe.verify_position)(handle, 0.0, 19.99), 0);
+        enter_world(&mut client.world, |_| {
+            assert_eq!((probe.verify_position)(handle, 0.0, 19.99), 0);
+        })
+        .expect("no world is bound");
     }
     set_network_owner(&mut server.world, entity, Some(peer)).unwrap();
     for _ in 0..24 {
@@ -97,7 +101,9 @@ pub(super) fn managed_client(
         client.update();
     }
     {
-        let _binding = enter_world_ptr(&mut client.world).unwrap();
-        assert_eq!((probe.verify_position)(handle, 20.0, 20.0), 0);
+        enter_world(&mut client.world, |_| {
+            assert_eq!((probe.verify_position)(handle, 20.0, 20.0), 0);
+        })
+        .expect("no world is bound");
     }
 }

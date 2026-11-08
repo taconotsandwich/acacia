@@ -4,7 +4,7 @@ use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 
 use super::*;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 struct TestFeature {
     id: &'static str,
@@ -36,7 +36,6 @@ fn populated_registry() -> RenderFeatureConstructorRegistry {
 }
 
 fn setup_empty() -> World {
-    clear_world_ptr();
     let mut world = World::new();
     world.insert_resource(RenderPipeline::new());
     world.insert_resource(populated_registry());
@@ -44,7 +43,6 @@ fn setup_empty() -> World {
 }
 
 fn setup_populated() -> World {
-    clear_world_ptr();
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature {

@@ -72,7 +72,6 @@ fn reload_null_ptr() {
 
 #[test]
 fn load_no_world_returns_internal_error() {
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     let id = "test-id";
     let payload = bake("type = \"X\"\n");
     let status = unsafe {
@@ -88,7 +87,6 @@ fn load_no_world_returns_internal_error() {
 
 #[test]
 fn evict_no_world_returns_internal_error() {
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     let id = "test-id";
     let status = unsafe { acacia_data_evict(id.as_ptr(), id.len() as i32) };
     assert_eq!(status, StatusCode::InternalError);
@@ -205,7 +203,6 @@ fn build_toml_catalog_string(
 }
 
 fn reset_for_test() {
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
     LOAD_CALLS.lock().unwrap().clear();
 }
 
@@ -412,16 +409,13 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
     world.insert_resource(server);
     install_test_data_bridge(&mut world, &["MobStatsData"]);
 
-    let outer_world_ptr = &mut world as *mut acacia_ecs::World;
-    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
-        outer_world_ptr
-    ));
-
-    let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
+    let error = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |scope| {
+        scope.with_mut(|world| pre_cache_acaciadata(world, None))
+    })
+    .expect("no world is bound")
+    .unwrap_err();
     assert!(error.contains("outside every script dispatch window"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
-
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
 }
 
 #[test]
@@ -577,21 +571,16 @@ fn load_forwards_the_baked_payload_unchanged() {
         reload: None,
     });
 
-    let world_raw = &mut world as *mut acacia_ecs::World;
-    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
-        world_raw
-    ));
-
     let asset_id = "baked-asset";
-    let status = unsafe {
+    let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
         acacia_data_load(
             asset_id.as_ptr(),
             asset_id.len() as i32,
             payload.as_ptr(),
             payload.len() as i32,
         )
-    };
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+    })
+    .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
 

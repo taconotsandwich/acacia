@@ -5,10 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use super::common::{
-    claim_standalone_session, reject_managed_play_service_start, status_invalid, status_ok,
-    write_out,
-};
+use super::common::{reject_managed_play_service_start, status_invalid, status_ok, write_out};
 use super::net_status;
 #[cfg(feature = "quic")]
 use super::quic::acacia_net_quic_listen_authenticated_v1;
@@ -36,7 +33,7 @@ use super::{FfiByteSlice, FfiJoinTicketValidator};
 // via its existing path.
 
 use acacia_app::App;
-use acacia_scripting_core::ffi::world_ptr::ClaimedWorldPtr;
+use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
 use std::cell::RefCell;
 
 mod teardown;
@@ -88,42 +85,37 @@ impl Drop for StandaloneSessionRegistry {
 
 /// Registry-owned standalone `App` + thread-local world-pointer lifetime.
 pub(super) struct StandaloneSession {
-    /// Boxed App so the World pointer we stash in TLS stays stable.
-    pub(super) app: Box<App>,
+    /// The boxed App, installed so its world stays this thread's script world
+    /// between FFI calls.
+    pub(super) app: InstalledWorld<App>,
     pub(super) creator_thread: std::thread::ThreadId,
     /// A guarded tick panic leaves the world in an unspecified state. Keep the
     /// session registered for creator-thread teardown, but never drive it
     /// again after the first failure.
     pub(super) tick_failure: Option<String>,
-    _world_claim: ClaimedWorldPtr,
     _active_lease: ActiveStandaloneSessionLease,
+}
+
+fn standalone_world(app: &mut App) -> &mut acacia_ecs::World {
+    &mut app.world
 }
 
 impl StandaloneSession {
     pub(super) fn new(app: Box<App>) -> Result<Self, Box<App>> {
-        claim_standalone_session(app)
-    }
-
-    pub(super) fn with_world_claim(
-        app: Box<App>,
-        world_claim: ClaimedWorldPtr,
-    ) -> Result<Self, Box<App>> {
+        let app = InstalledWorld::install(app, standalone_world)?;
         match ActiveStandaloneSessionLease::acquire() {
-            Ok(active_lease) => Ok(Self::with_lease(app, world_claim, active_lease)),
-            Err(()) => Err(app),
+            Ok(active_lease) => Ok(Self::with_lease(app, active_lease)),
+            Err(()) => Err(app
+                .into_owner()
+                .unwrap_or_else(|_| panic!("a just installed standalone world is unborrowed"))),
         }
     }
 
-    fn with_lease(
-        app: Box<App>,
-        world_claim: ClaimedWorldPtr,
-        active_lease: ActiveStandaloneSessionLease,
-    ) -> Self {
+    fn with_lease(app: InstalledWorld<App>, active_lease: ActiveStandaloneSessionLease) -> Self {
         Self {
             app,
             creator_thread: std::thread::current().id(),
             tick_failure: None,
-            _world_claim: world_claim,
             _active_lease: active_lease,
         }
     }
@@ -247,7 +239,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
     mut session: StandaloneSession,
     failures: &mut Vec<String>,
 ) {
-    if !session._world_claim.try_clear_context() {
+    if !session.app.try_uninstall() {
         failures.push(format!(
             "standalone session {handle} world context remained borrowed during terminal cleanup"
         ));
@@ -255,7 +247,12 @@ pub(super) fn shutdown_and_drop_standalone_session(
         std::mem::forget(session);
         return;
     }
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| session.app.shutdown())) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        session
+            .app
+            .with_owner(|app| app.shutdown())
+            .expect("an uninstalled standalone App is lent at once")
+    })) {
         Ok(Ok(())) => {}
         Ok(Err(error)) => failures.push(format!(
             "standalone session {handle} App shutdown failed: {error}"
@@ -480,7 +477,12 @@ pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     // The world pointer is already set; App::update_guarded will see NetworkSession via
     // the TLS path the rest of the FFI uses and prevents a system panic from
     // unwinding across `extern "C"`.
-    match session.app.update_guarded() {
+    let Some(update) = session.app.with_owner(|app| app.update_guarded()) else {
+        restore_standalone_session(handle, session);
+        set_last_error("standalone tick found its world borrowed");
+        return net_status::Conflict;
+    };
+    match update {
         Ok(()) => {
             restore_standalone_session(handle, session);
             status_ok()

@@ -4,76 +4,80 @@ use super::*;
 fn grab_requests_queue_for_backend_fallback_without_changing_applied_state() {
     let mut world = setup_world();
     world.insert_resource(PointerCapabilities::default());
-    set_world_ptr(&mut world);
-    assert_eq!(
-        acacia_window_set_cursor_visible_by_id(0, 0),
-        StatusCode::Unsupported
-    );
-    for mode in [1, 2] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_window_set_cursor_lock_mode_by_id(0, mode),
+            acacia_window_set_cursor_visible_by_id(0, 0),
+            StatusCode::Unsupported
+        );
+        for mode in [1, 2] {
+            assert_eq!(
+                acacia_window_set_cursor_lock_mode_by_id(0, mode),
+                StatusCode::Ok
+            );
+        }
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 2));
+        scope.with_mut(|world| assert!(world.resource::<WindowState>().cursor_visible));
+        scope.with_mut(|world| {
+            assert_eq!(
+                world.resource::<WindowState>().cursor_grab,
+                CursorLockMode::None
+            );
+        });
+        assert_eq!(acacia_window_set_cursor_visible_by_id(0, 1), StatusCode::Ok);
+        assert_eq!(
+            acacia_window_set_cursor_lock_mode_by_id(0, 0),
             StatusCode::Ok
         );
-    }
-    assert_eq!(world.resource::<WindowCommands>().queue.len(), 2);
-    assert!(world.resource::<WindowState>().cursor_visible);
-    assert_eq!(
-        world.resource::<WindowState>().cursor_grab,
-        CursorLockMode::None
-    );
-    assert_eq!(acacia_window_set_cursor_visible_by_id(0, 1), StatusCode::Ok);
-    assert_eq!(
-        acacia_window_set_cursor_lock_mode_by_id(0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_cursor_lock_mode_by_id(999, 1),
-        StatusCode::InvalidHandle
-    );
-    clear_world_ptr();
+        assert_eq!(
+            acacia_window_set_cursor_lock_mode_by_id(999, 1),
+            StatusCode::InvalidHandle
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn unsupported_creation_does_not_publish_a_window_id_or_command() {
     let mut world = setup_world();
     world.insert_resource(PointerCapabilities::default());
-    set_world_ptr(&mut world);
-    let mut descriptor = FfiWindowDescriptor {
-        title_ptr: b"Tool".as_ptr(),
-        title_len: 4,
-        width: 320,
-        height: 240,
-        resizable: 1,
-        transparent: 0,
-        decorations: 1,
-        click_through: 0,
-        fit_primary_monitor: 0,
-        always_on_top: 0,
-        mode: 0,
-        vsync: 1,
-        cursor_visible: 1,
-        cursor_lock_mode: 0,
-    };
-    let mut id = u64::MAX;
-    for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0)] {
-        descriptor.click_through = click_through;
-        descriptor.cursor_visible = visible;
-        descriptor.cursor_lock_mode = lock;
+    enter_world(&mut world, |scope| {
+        let mut descriptor = FfiWindowDescriptor {
+            title_ptr: b"Tool".as_ptr(),
+            title_len: 4,
+            width: 320,
+            height: 240,
+            resizable: 1,
+            transparent: 0,
+            decorations: 1,
+            click_through: 0,
+            fit_primary_monitor: 0,
+            always_on_top: 0,
+            mode: 0,
+            vsync: 1,
+            cursor_visible: 1,
+            cursor_lock_mode: 0,
+        };
+        let mut id = u64::MAX;
+        for (click_through, visible, lock) in [(1, 1, 0), (0, 0, 0)] {
+            descriptor.click_through = click_through;
+            descriptor.cursor_visible = visible;
+            descriptor.cursor_lock_mode = lock;
+            assert_eq!(
+                unsafe { acacia_window_create(&descriptor, &mut id) },
+                StatusCode::Unsupported
+            );
+            assert_eq!(id, u64::MAX);
+            scope.with_mut(|world| assert!(world.resource::<WindowCommands>().queue.is_empty()));
+            assert_eq!(acacia_windows_count(), 1);
+        }
+        descriptor.cursor_visible = 1;
+        descriptor.cursor_lock_mode = 1;
         assert_eq!(
             unsafe { acacia_window_create(&descriptor, &mut id) },
-            StatusCode::Unsupported
+            StatusCode::Ok
         );
-        assert_eq!(id, u64::MAX);
-        assert!(world.resource::<WindowCommands>().queue.is_empty());
-        assert_eq!(acacia_windows_count(), 1);
-    }
-    descriptor.cursor_visible = 1;
-    descriptor.cursor_lock_mode = 1;
-    assert_eq!(
-        unsafe { acacia_window_create(&descriptor, &mut id) },
-        StatusCode::Ok
-    );
-    assert_eq!(acacia_windows_count(), 2);
-    assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
-    clear_world_ptr();
+        assert_eq!(acacia_windows_count(), 2);
+        assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
+    })
+    .expect("no world is bound");
 }

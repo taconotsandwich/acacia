@@ -31,8 +31,7 @@ fn dispatch_input_asset(
     payload: &[u8],
     reload: bool,
 ) -> StatusCode {
-    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(world));
-    let status = unsafe {
+    acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| unsafe {
         if reload {
             acacia_data_reload(
                 id.as_ptr(),
@@ -48,9 +47,8 @@ fn dispatch_input_asset(
                 payload.len() as i32,
             )
         }
-    };
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
-    status
+    })
+    .expect("no world is bound")
 }
 
 #[test]
@@ -222,11 +220,10 @@ fn evicting_an_asset_frees_only_its_owned_map_identities() {
         dispatch_input_asset(&mut world, "second", &second, false),
         StatusCode::Ok
     );
-    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
-        &mut world
-    ));
-    let status = unsafe { acacia_data_evict(b"first".as_ptr(), 5) };
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+    let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
+        acacia_data_evict(b"first".as_ptr(), 5)
+    })
+    .expect("no world is bound");
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(world.resource::<InputResource>().action_maps.maps.len(), 1);
     assert!(
@@ -261,11 +258,10 @@ fn failed_managed_eviction_keeps_owned_maps_and_cached_payload() {
         StatusCode::Ok
     );
     world.resource_mut::<DataDispatcher>().evict = Some(failing_evict_input);
-    assert!(acacia_scripting_core::ffi::world_ptr::set_world_ptr(
-        &mut world
-    ));
-    let status = unsafe { acacia_data_evict(b"first".as_ptr(), 5) };
-    acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+    let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| unsafe {
+        acacia_data_evict(b"first".as_ptr(), 5)
+    })
+    .expect("no world is bound");
     assert_eq!(status, StatusCode::InternalError);
     assert!(
         world

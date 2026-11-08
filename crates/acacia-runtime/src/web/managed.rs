@@ -103,68 +103,58 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
     app.world
         .insert_resource(crate::managed_scripts::ManagedWebRuntimeResource);
 
-    let Some(_world_guard) =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
-    else {
-        app.world
-            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
-        app.world
-            .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
-        crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
-        return Err(RuntimeError::Web(
-            "failed to enter world pointer while initializing browser managed scripts".to_string(),
-        ));
-    };
-
-    if let Err(error) = crate::managed_scripts::activate_managed_play_generation(&app.world) {
-        drop(_world_guard);
-        let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
-        if cleanup.is_ok() {
+    let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
+        crate::managed_scripts::activate_managed_play_generation(scope).map_err(|error| {
+            format!("failed to activate browser managed play generation: {error}")
+        })?;
+        let status = js_managed_init();
+        if status != 0 {
+            return Err(format!(
+                "browser managed script bootstrap failed with status {status}"
+            ));
+        }
+        scope.with_mut(|world| {
+            world.insert_resource(acacia_script_cs::dispatch::ScriptDispatcher {
+                dispatch_packet: Some(web_managed_dispatch_packet),
+            });
+            world.insert_resource(acacia_script_cs::data_dispatch::DataDispatcher {
+                load: Some(web_managed_data_load),
+                evict: Some(web_managed_data_evict),
+                reload: Some(web_managed_data_reload),
+            });
+        });
+        Ok(())
+    });
+    match loaded {
+        Some(Ok(())) => Ok(true),
+        Some(Err(error)) => {
+            let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
+            if cleanup.is_ok() {
+                app.world
+                    .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
+                app.world
+                    .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+            }
+            Err(RuntimeError::Web(format!(
+                "{error}{}",
+                cleanup
+                    .err()
+                    .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
+                    .unwrap_or_default()
+            )))
+        }
+        None => {
             app.world
                 .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
             app.world
                 .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
+            crate::managed_scripts::cancel_managed_play_session_start(&mut app.world, owner);
+            Err(RuntimeError::Web(
+                "failed to enter world pointer while initializing browser managed scripts"
+                    .to_string(),
+            ))
         }
-        return Err(RuntimeError::Web(format!(
-            "failed to activate browser managed play generation: {error}{}",
-            cleanup
-                .err()
-                .map(|cleanup_error| format!("; cleanup failed: {cleanup_error}"))
-                .unwrap_or_default()
-        )));
     }
-
-    let status = js_managed_init();
-    if status != 0 {
-        drop(_world_guard);
-        let cleanup = crate::managed_scripts::teardown_managed_play(&mut app.world);
-        if cleanup.is_ok() {
-            app.world
-                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
-            app.world
-                .remove_resource::<crate::managed_scripts::ManagedWebRuntimeResource>();
-        }
-        return Err(RuntimeError::Web(format!(
-            "browser managed script bootstrap failed with status {status}{}",
-            cleanup
-                .err()
-                .map(|error| format!("; cleanup failed: {error}"))
-                .unwrap_or_default()
-        )));
-    }
-
-    app.world
-        .insert_resource(acacia_script_cs::dispatch::ScriptDispatcher {
-            dispatch_packet: Some(web_managed_dispatch_packet),
-        });
-    app.world
-        .insert_resource(acacia_script_cs::data_dispatch::DataDispatcher {
-            load: Some(web_managed_data_load),
-            evict: Some(web_managed_data_evict),
-            reload: Some(web_managed_data_reload),
-        });
-    drop(_world_guard);
-    Ok(true)
 }
 
 unsafe extern "C" fn web_managed_dispatch_packet(packet_ptr: *mut u8, packet_len: u32) -> u32 {

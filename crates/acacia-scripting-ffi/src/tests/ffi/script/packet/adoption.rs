@@ -11,17 +11,11 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .unwrap()
         .get();
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepared = exchange(prepare_adoption_packet(
-        fixture.owner_a,
-        1,
-        1,
-        1,
-        reference_layout,
-        400,
-    ));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet(fixture.owner_a, 1, 1, 1, reference_layout, 400),
+    );
     assert_eq!(
         prepared.header().status,
         PacketStatus::Ok,
@@ -47,12 +41,15 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
     );
     assert!(drain_mutations(&mut fixture.world).is_empty());
 
-    let fetched = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        401,
-        adoption_transaction,
-        receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let fetched = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            401,
+            adoption_transaction,
+            receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(fetched.header().status, PacketStatus::Ok);
     let plan = fetched
         .records::<PreparedPlanHeader>(64, 1, "adoption prepared plan")
@@ -97,17 +94,20 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         concrete_type_id: adoption.concrete_type_id,
         layout_id: adoption.layout_id,
     };
-    let committed = exchange(commit_packet(
-        receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        adoption_transaction,
-        402,
-        0,
-        &[handle],
-    ));
+    let committed = exchange(
+        &mut fixture.world,
+        commit_packet(
+            receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            adoption_transaction,
+            402,
+            0,
+            &[handle],
+        ),
+    );
     assert_eq!(committed.header().status, PacketStatus::Ok);
     let commit = committed
         .records::<CommitReceipt>(64, 1, "adoption commit receipt")
@@ -159,17 +159,20 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .unwrap()
         .graph_revision();
     let external_self = (1u64 << 63) | adoption.final_reference_id;
-    let reference_prepare = exchange(prepare_patch_packet(
-        reference_owner,
-        1,
-        graph_revision,
-        adoption.table_owner_id,
-        2,
-        1,
-        external_self.to_le_bytes().to_vec(),
-        403,
-        512,
-    ));
+    let reference_prepare = exchange(
+        &mut fixture.world,
+        prepare_patch_packet(
+            reference_owner,
+            1,
+            graph_revision,
+            adoption.table_owner_id,
+            2,
+            1,
+            external_self.to_le_bytes().to_vec(),
+            403,
+            512,
+        ),
+    );
     assert_eq!(reference_prepare.header().status, PacketStatus::Ok);
     let reference_transaction = reference_prepare.header().transaction_id;
     let reference_receipt = reference_prepare
@@ -186,12 +189,15 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .fixed()
         .to_vec();
     assert_eq!(&source_before[8..16], &[0; 8]);
-    let reference_plan = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        404,
-        reference_transaction,
-        reference_receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let reference_plan = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            404,
+            reference_transaction,
+            reference_receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(reference_plan.header().status, PacketStatus::Ok);
     let reference_retirement_digest = fixture
         .world
@@ -200,17 +206,20 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let reference_commit = exchange(commit_packet(
-        reference_receipt.plan_digest,
-        Digest128 {
-            low: reference_retirement_digest.low(),
-            high: reference_retirement_digest.high(),
-        },
-        reference_transaction,
-        405,
-        0,
-        &[],
-    ));
+    let reference_commit = exchange(
+        &mut fixture.world,
+        commit_packet(
+            reference_receipt.plan_digest,
+            Digest128 {
+                low: reference_retirement_digest.low(),
+                high: reference_retirement_digest.high(),
+            },
+            reference_transaction,
+            405,
+            0,
+            &[],
+        ),
+    );
     assert_eq!(reference_commit.header().status, PacketStatus::Ok);
     let reference_commit = reference_commit
         .records::<CommitReceipt>(64, 1, "reference commit receipt")
@@ -244,17 +253,20 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap()
         .graph_revision();
-    let retirement_prepare = exchange(prepare_patch_packet(
-        fixture.owner_a,
-        2,
-        retirement_graph_revision,
-        0,
-        1,
-        2,
-        0u64.to_le_bytes().to_vec(),
-        406,
-        512,
-    ));
+    let retirement_prepare = exchange(
+        &mut fixture.world,
+        prepare_patch_packet(
+            fixture.owner_a,
+            2,
+            retirement_graph_revision,
+            0,
+            1,
+            2,
+            0u64.to_le_bytes().to_vec(),
+            406,
+            512,
+        ),
+    );
     assert_eq!(retirement_prepare.header().status, PacketStatus::Ok);
     let retirement_transaction = retirement_prepare.header().transaction_id;
     let retirement_receipt = retirement_prepare
@@ -275,12 +287,15 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
             .is_some()
     );
 
-    let retirement_plan = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        407,
-        retirement_transaction,
-        retirement_receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let retirement_plan = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            407,
+            retirement_transaction,
+            retirement_receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(retirement_plan.header().status, PacketStatus::Ok);
     let plan = retirement_plan
         .records::<PreparedPlanHeader>(64, 1, "retirement prepared plan")
@@ -304,17 +319,20 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let retirement_commit = exchange(commit_packet(
-        retirement_receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        retirement_transaction,
-        408,
-        1,
-        &[],
-    ));
+    let retirement_commit = exchange(
+        &mut fixture.world,
+        commit_packet(
+            retirement_receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            retirement_transaction,
+            408,
+            1,
+            &[],
+        ),
+    );
     assert_eq!(retirement_commit.header().status, PacketStatus::Ok);
     let retirement_commit = retirement_commit
         .records::<CommitReceipt>(64, 1, "retirement commit receipt")

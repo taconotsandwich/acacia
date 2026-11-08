@@ -73,36 +73,30 @@ pub(super) fn load_coreclr_scripts(
         unload_gameplay_assembly: false,
     });
 
-    let Some(_world_guard) =
-        acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
-    else {
-        app.world
-            .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
-        app.world.remove_resource::<ManagedCoreClrRuntimeResource>();
-        super::play::cancel_managed_play_session_start(&mut app.world, owner);
-        return Err("failed to load CoreCLR scripts: world pointer is unavailable".to_string());
+    let loaded = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
+        super::play::activate_managed_play_generation(scope).map_err(|error| {
+            format!("failed to activate CoreCLR managed play generation: {error}")
+        })?;
+        host.initialize_project_assembly(&assembly)
+            .map_err(|error| {
+                format!(
+                    "failed to initialize CoreCLR scripts: {}",
+                    managed_bootstrap_detail(error)
+                )
+            })?;
+        Ok(host.resolve_project_dispatchers(&assembly, &assembly_stem))
+    });
+    let dispatchers = match loaded {
+        Some(Ok(dispatchers)) => dispatchers,
+        Some(Err(error)) => return Err(rollback_coreclr_load(&mut app.world, error)),
+        None => {
+            app.world
+                .remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();
+            app.world.remove_resource::<ManagedCoreClrRuntimeResource>();
+            super::play::cancel_managed_play_session_start(&mut app.world, owner);
+            return Err("failed to load CoreCLR scripts: world pointer is unavailable".to_string());
+        }
     };
-    if let Err(error) = super::play::activate_managed_play_generation(&app.world) {
-        drop(_world_guard);
-        return Err(rollback_coreclr_load(
-            &mut app.world,
-            format!("failed to activate CoreCLR managed play generation: {error}"),
-        ));
-    }
-
-    let initialization = host.initialize_project_assembly(&assembly);
-    if let Err(error) = initialization {
-        drop(_world_guard);
-        return Err(rollback_coreclr_load(
-            &mut app.world,
-            format!(
-                "failed to initialize CoreCLR scripts: {}",
-                managed_bootstrap_detail(error)
-            ),
-        ));
-    }
-    let dispatchers = host.resolve_project_dispatchers(&assembly, &assembly_stem);
-    drop(_world_guard);
     let (dispatcher, data_dispatcher, play_dispatcher) = match dispatchers {
         Ok(dispatchers) => dispatchers,
         Err(error) => {

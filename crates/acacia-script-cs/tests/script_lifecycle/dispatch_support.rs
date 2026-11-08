@@ -356,19 +356,22 @@ fn bind_script_attachments(
     if entries.is_empty() {
         return;
     }
-    let _world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut World)
-        .expect("managed attachment binding must enter the world pointer");
-    assert!(
-        acacia_scripting_core::managed_dispatch::dispatch_controls(
-            world,
-            &[
-                acacia_scripting_core::managed_dispatch::DispatchControlBatch::Attachments {
-                    entries,
-                }
-            ],
-        ),
-        "managed attachment binding must dispatch"
-    );
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |scope| {
+        scope.with_mut(|world| {
+            assert!(
+                acacia_scripting_core::managed_dispatch::dispatch_controls(
+                    world,
+                    &[
+                        acacia_scripting_core::managed_dispatch::DispatchControlBatch::Attachments {
+                            entries,
+                        }
+                    ],
+                ),
+                "managed attachment binding must dispatch"
+            );
+        });
+    })
+    .expect("no world is bound");
 }
 
 /// Allocate a live managed StartCounter and return its GCHandle value.

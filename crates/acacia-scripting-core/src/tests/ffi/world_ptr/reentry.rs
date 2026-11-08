@@ -83,14 +83,10 @@ fn phase_dispatch_callback_reenters_the_world() {
         flags: PHASE_ENTRY_FLAG_INVOKE,
     };
 
-    let context = enter_world_ptr(&mut world as *mut World).expect("no world is active");
-    assert!(dispatch_phase(
-        &mut world,
-        ScriptDispatchPhase::Update,
-        0.0,
-        &[entry],
-    ));
-    drop(context);
+    let dispatched = enter_world(&mut world, |scope| {
+        scope.with_mut(|world| dispatch_phase(world, ScriptDispatchPhase::Update, 0.0, &[entry]))
+    });
+    assert_eq!(dispatched, Some(true));
 
     assert_eq!(crossings(&world), (1, 1));
 }
@@ -99,12 +95,17 @@ fn phase_dispatch_callback_reenters_the_world() {
 fn control_dispatch_callback_reenters_the_world() {
     let mut world = reentrant_world();
 
-    let context = enter_world_ptr(&mut world as *mut World).expect("no world is active");
-    assert!(dispatch_controls(
-        &mut world,
-        &[DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents)],
-    ));
-    drop(context);
+    let dispatched = enter_world(&mut world, |scope| {
+        scope.with_mut(|world| {
+            dispatch_controls(
+                world,
+                &[DispatchControlBatch::Empty(
+                    ScriptDispatchControl::PumpEvents,
+                )],
+            )
+        })
+    });
+    assert_eq!(dispatched, Some(true));
 
     assert_eq!(crossings(&world), (1, 1));
 }

@@ -296,10 +296,8 @@ fn active_world_address() -> Option<usize> {
     None
 }
 
-/// Enable deferred mode for one concrete world.
-#[doc(hidden)]
-pub fn enter_deferred_for(world: *mut acacia_ecs::World) {
-    enter_deferred_inner(Some(world as usize));
+fn world_address(world: &acacia_ecs::World) -> usize {
+    world as *const acacia_ecs::World as usize
 }
 
 fn enter_deferred_inner(world: Option<usize>) {
@@ -326,7 +324,8 @@ fn enter_deferred_inner(world: Option<usize>) {
 /// Whether deferred mode is active for `world`, rejecting an unbound or
 /// cross-world ambient scope.
 #[doc(hidden)]
-pub fn is_deferred_for(world: *mut acacia_ecs::World) -> bool {
+pub fn is_deferred_for(world: &acacia_ecs::World) -> bool {
+    let world = world_address(world);
     with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.deferred_depth == 0 {
@@ -334,10 +333,10 @@ pub fn is_deferred_for(world: *mut acacia_ecs::World) -> bool {
         }
         match buffer.world {
             Some(owner) => assert_eq!(
-                owner, world as usize,
+                owner, world,
                 "script command deferred scope belongs to a different World"
             ),
-            None => buffer.world = Some(world as usize),
+            None => buffer.world = Some(world),
         }
         true
     })
@@ -384,16 +383,16 @@ pub fn take_commands() -> Vec<CoreCommand> {
 
 /// Take all commands after verifying that they belong to `world`.
 #[doc(hidden)]
-pub fn take_commands_for(world: *mut acacia_ecs::World) -> Vec<CoreCommand> {
+pub fn take_commands_for(world: &acacia_ecs::World) -> Vec<CoreCommand> {
+    let world = world_address(world);
     with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if !buffer.commands.is_empty() {
             match buffer.world {
-                Some(owner) => assert_eq!(
-                    owner, world as usize,
-                    "script commands belong to a different World"
-                ),
-                None => buffer.world = Some(world as usize),
+                Some(owner) => {
+                    assert_eq!(owner, world, "script commands belong to a different World")
+                }
+                None => buffer.world = Some(world),
             }
         }
         buffer.generation = buffer.generation.wrapping_add(1);
@@ -411,7 +410,7 @@ pub fn pending_node_dimension(world: &acacia_ecs::World, entity: Entity) -> Opti
     }
     with_core_commands(|buffer| {
         let buffer = buffer.borrow();
-        if buffer.world != Some(world as *const _ as usize) {
+        if buffer.world != Some(world_address(world)) {
             return None;
         }
         buffer.commands.iter().find_map(|command| match command {
@@ -428,38 +427,38 @@ pub fn is_pending_node_root(world: &acacia_ecs::World, entity: Entity) -> bool {
     pending_node_dimension(world, entity).is_some()
 }
 
+/// Discard every buffered core command without a world to release their
+/// entity reservations through: those reservations leak and are recorded for
+/// [`take_leaked_reserved_roots`].
 pub fn clear_commands() {
-    discard_commands(false);
+    discard_commands(None, false);
 }
 
 /// Abort the active core-command transaction and invalidate its live scopes.
+/// Reservations of discarded commands are released when the buffer belongs to
+/// `world`, and otherwise leak and are recorded.
 #[doc(hidden)]
-pub fn abort_core_commands() {
-    discard_commands(true);
+pub fn abort_core_commands(world: &mut acacia_ecs::World) {
+    discard_commands(Some(world), true);
 }
 
-fn discard_commands(abort: bool) {
-    let (world, discarded) = with_core_commands(|buffer| {
+fn discard_commands(world: Option<&mut acacia_ecs::World>, abort: bool) {
+    let (owner, discarded) = with_core_commands(|buffer| {
         let mut buffer = buffer.borrow_mut();
         buffer.generation = buffer.generation.wrapping_add(1);
         if abort {
             buffer.abort_epoch = buffer.abort_epoch.wrapping_add(1);
         }
-        let world = buffer
-            .world
-            .map(|address| address as *mut acacia_ecs::World);
+        let owner = buffer.world;
         let discarded = core::mem::take(&mut buffer.commands);
         buffer.clear_owner_if_idle();
-        (world, discarded)
+        (owner, discarded)
     });
+    let mut world = world.filter(|world| owner == Some(world_address(world)));
     for command in discarded {
         for &entity in command.reserved_entities() {
-            if let Some(world) = world {
-                // SAFETY: deferred commands are bound to this live world;
-                // release only touches unused entity reservations.
-                unsafe {
-                    (*world).release_reserved_entity(entity);
-                }
+            if let Some(world) = world.as_deref_mut() {
+                world.release_reserved_entity(entity);
             } else {
                 with_core_commands(|buffer| {
                     buffer.borrow_mut().leaked_reserved_roots.push(entity);
@@ -502,7 +501,7 @@ pub fn push_reserved_world_command(
 
 /// Flush all buffered core commands.
 pub fn flush_core_commands(world: &mut acacia_ecs::World) -> StatusCode {
-    let commands = take_commands_for(world as *mut acacia_ecs::World);
+    let commands = take_commands_for(world);
     apply_core_commands(world, commands)
 }
 

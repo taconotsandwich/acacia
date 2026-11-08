@@ -276,19 +276,17 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     let registry = Arc::new(registry);
     install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
 
-    let (prototype, blocker_child, doomed) = {
-        let world_guard =
-            acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("world pointer must install");
-        let prototype =
-            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-        let blocker_child =
-            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-        let doomed =
-            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
-        drop(world_guard);
-        (prototype, blocker_child, doomed)
-    };
+    let (prototype, blocker_child, doomed) =
+        acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
+            let prototype =
+                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+            let blocker_child =
+                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+            let doomed =
+                Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+            (prototype, blocker_child, doomed)
+        })
+        .expect("no world is bound");
     world.register_component::<UnclonablePrototypeComponent>("UnclonablePrototypeComponent");
     world.add_component(blocker_child, UnclonablePrototypeComponent);
     world.set_parent(blocker_child, prototype);
@@ -305,11 +303,10 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     );
     let before_entities = world.entities().collect::<Vec<_>>();
 
-    let world_guard =
-        acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-            .expect("world pointer must install");
-    let status = acacia_scripting_ffi::ffi::node::acacia_node_destroy(FfiEntity::from(doomed));
-    drop(world_guard);
+    let status = acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
+        acacia_scripting_ffi::ffi::node::acacia_node_destroy(FfiEntity::from(doomed))
+    })
+    .expect("no world is bound");
 
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(

@@ -7,7 +7,7 @@ mod cases {
     use super::*;
     use acacia_scripting_core::FfiVec3;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 
     fn setup_world() -> World {
         let mut world = World::new();
@@ -17,6 +17,7 @@ mod cases {
     }
 
     include!("layout_and_access.rs");
+    include!("main_camera.rs");
     include!("projection.rs");
     include!("deferred.rs");
     include!("lens.rs");

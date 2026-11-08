@@ -88,7 +88,7 @@ pub fn run_native_application_signal(
     // One deferred window for the whole pass, as in the stage runners: a script
     // that spawns or despawns on the way out has its commands applied at the
     // flush after the pass, never mid-fan-out.
-    let owns_deferred_scope = !script_commands::is_deferred_for(world as *mut World);
+    let owns_deferred_scope = !script_commands::is_deferred_for(world);
     // The scope owns `world` for the pass; every use below reborrows it back.
     let mut scope = script_commands::DeferredWorldScope::enter(world);
     for tp in &plan {

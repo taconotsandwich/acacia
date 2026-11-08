@@ -292,11 +292,9 @@ pub(super) fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
 
-/// Single-app helper: build an `App`, install `NetPlugin` with a
-/// loopback transport, park `&mut World` on the thread-local pointer.
-/// Returns the `App`; caller is responsible for `clear_world_ptr()` at
-/// the end (Drop pattern is harder because we want repeated reborrow
-/// windows during a test).
+/// Single-app helper: build an `App` and install `NetPlugin` with a
+/// loopback transport. Callers bind `app.world` with `enter_world` around
+/// each FFI window, so frames between windows run unbound.
 pub(super) fn boot_app(port: u16, fabric: &LoopbackFabric) -> App {
     let mut app = App::new();
     let plugin = NetPlugin::new()

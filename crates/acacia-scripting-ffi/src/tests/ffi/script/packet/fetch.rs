@@ -25,25 +25,25 @@ fn commit_preserves_sibling_dynamic_writes_after_prepare() {
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
         .get();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepared = exchange(prepare_fixed_and_dynamic_adoption_packet(
-        fixture.owner_a,
-        reference_layout,
-        473,
-    ));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_fixed_and_dynamic_adoption_packet(fixture.owner_a, reference_layout, 473),
+    );
     assert_eq!(prepared.header().status, PacketStatus::Ok);
     let transaction_id = prepared.header().transaction_id;
     let receipt = prepared
         .records::<PrepareReceipt>(64, 1, "sibling prepare receipt")
         .unwrap()[0];
-    let fetched = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        474,
-        transaction_id,
-        receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let fetched = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            474,
+            transaction_id,
+            receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(fetched.header().status, PacketStatus::Ok);
     let plan = fetched
         .records::<PreparedPlanHeader>(64, 1, "sibling prepared plan")
@@ -75,25 +75,28 @@ fn commit_preserves_sibling_dynamic_writes_after_prepare() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let committed = exchange(commit_packet(
-        receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        transaction_id,
-        475,
-        0,
-        &[CommitHandleRecord {
-            local_reference_id: adoption.local_reference_id,
-            flags: 0,
-            gc_handle: 0xcaff,
-            table_owner_id: adoption.table_owner_id,
-            final_reference_id: adoption.final_reference_id,
-            concrete_type_id: adoption.concrete_type_id,
-            layout_id: adoption.layout_id,
-        }],
-    ));
+    let committed = exchange(
+        &mut fixture.world,
+        commit_packet(
+            receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            transaction_id,
+            475,
+            0,
+            &[CommitHandleRecord {
+                local_reference_id: adoption.local_reference_id,
+                flags: 0,
+                gc_handle: 0xcaff,
+                table_owner_id: adoption.table_owner_id,
+                final_reference_id: adoption.final_reference_id,
+                concrete_type_id: adoption.concrete_type_id,
+                layout_id: adoption.layout_id,
+            }],
+        ),
+    );
     assert_eq!(committed.header().status, PacketStatus::Ok);
     assert_eq!(
         fixture
@@ -112,16 +115,20 @@ fn commit_preserves_sibling_dynamic_writes_after_prepare() {
 fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     let mut fixture = Fixture::new(false);
     let reference_owner = fixture.insert_reference();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
     let flags =
         FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_ALL_DYNAMIC_FIELDS | FETCH_FLAG_RESOLVE_REFERENCES;
-    let too_small = exchange(fetch_packet(fixture.owner_a, 0, flags, &[], 499, 128));
+    let too_small = exchange(
+        &mut fixture.world,
+        fetch_packet(fixture.owner_a, 0, flags, &[], 499, 128),
+    );
     assert_eq!(too_small.header().status, PacketStatus::BufferTooSmall);
     assert_eq!(too_small.header().used_bytes, 64);
     assert_eq!(too_small.header().required_bytes, 412);
-    let script = exchange(fetch_packet(fixture.owner_a, 0, flags, &[], 500, 1024));
+    let script = exchange(
+        &mut fixture.world,
+        fetch_packet(fixture.owner_a, 0, flags, &[], 500, 1024),
+    );
     assert_eq!(script.header().status, PacketStatus::Ok);
     assert_eq!(script.header().used_bytes, 412);
     let snapshot = script
@@ -177,14 +184,17 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     assert_eq!(&script.bytes()[392..396], &0i32.to_le_bytes());
     assert_eq!(&script.bytes()[400..412], b"Packet.TestA");
 
-    let metadata = exchange(fetch_packet(
-        fixture.owner_a,
-        0,
-        flags | FETCH_FLAG_METADATA_ONLY,
-        &[],
-        501,
-        1024,
-    ));
+    let metadata = exchange(
+        &mut fixture.world,
+        fetch_packet(
+            fixture.owner_a,
+            0,
+            flags | FETCH_FLAG_METADATA_ONLY,
+            &[],
+            501,
+            1024,
+        ),
+    );
     assert_eq!(metadata.header().used_bytes, 380);
     let metadata_snapshot = metadata
         .records::<OwnerSnapshot>(64, 1, "metadata-only owner snapshot")
@@ -210,25 +220,31 @@ fn fetch_script_and_reference_responses_have_exact_canonical_tails() {
     );
     assert_eq!(&metadata.bytes()[368..380], b"Packet.TestA");
 
-    let unchanged = exchange(fetch_packet(
-        fixture.owner_a,
-        snapshot.owner_revision,
-        FETCH_FLAG_FIXED_BLOB,
-        &[],
-        502,
-        128,
-    ));
+    let unchanged = exchange(
+        &mut fixture.world,
+        fetch_packet(
+            fixture.owner_a,
+            snapshot.owner_revision,
+            FETCH_FLAG_FIXED_BLOB,
+            &[],
+            502,
+            128,
+        ),
+    );
     assert_eq!(unchanged.header().used_bytes, 64);
     assert_ne!(unchanged.header().flags & PACKET_FLAG_UNCHANGED, 0);
 
-    let reference = exchange(fetch_packet(
-        reference_owner,
-        0,
-        FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_RESOLVE_REFERENCES,
-        &[],
-        503,
-        512,
-    ));
+    let reference = exchange(
+        &mut fixture.world,
+        fetch_packet(
+            reference_owner,
+            0,
+            FETCH_FLAG_FIXED_BLOB | FETCH_FLAG_RESOLVE_REFERENCES,
+            &[],
+            503,
+            512,
+        ),
+    );
     assert_eq!(reference.header().status, PacketStatus::Ok);
     assert_eq!(reference.header().used_bytes, 264);
     let reference_snapshot = reference

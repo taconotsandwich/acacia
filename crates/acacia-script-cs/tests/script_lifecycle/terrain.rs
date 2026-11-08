@@ -167,24 +167,25 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 
 /// The height and normal the Rust FFI reports at the probe position.
 fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
-    let _scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(world as *mut World)
-        .expect("the terrain world must install");
-    let entity = FfiEntity::from(terrain);
-    let mut height = f32::NAN;
-    let mut normal = [f32::NAN; 3];
-    // SAFETY: every out pointer names one writable f32 on this stack frame.
-    unsafe {
-        assert_eq!(
-            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, &mut height),
-            StatusCode::Ok
-        );
-        let [nx, ny, nz] = &mut normal;
-        assert_eq!(
-            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, nx, ny, nz),
-            StatusCode::Ok
-        );
-    }
-    (height, normal)
+    acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
+        let entity = FfiEntity::from(terrain);
+        let mut height = f32::NAN;
+        let mut normal = [f32::NAN; 3];
+        // SAFETY: every out pointer names one writable f32 on this stack frame.
+        unsafe {
+            assert_eq!(
+                acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, &mut height),
+                StatusCode::Ok
+            );
+            let [nx, ny, nz] = &mut normal;
+            assert_eq!(
+                acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, nx, ny, nz),
+                StatusCode::Ok
+            );
+        }
+        (height, normal)
+    })
+    .expect("no world is bound")
 }
 
 type CreateProbeFn = extern "C" fn() -> u64;

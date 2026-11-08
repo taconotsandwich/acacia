@@ -33,7 +33,7 @@ pub(super) fn run_lifecycle_event_graph(
     world: &mut World,
     waves: &[ManagedLifecycleEventWave],
 ) -> bool {
-    let ambient_deferred = script_commands::is_deferred_for(world as *mut World);
+    let ambient_deferred = script_commands::is_deferred_for(world);
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)

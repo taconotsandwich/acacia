@@ -7,7 +7,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_ecs::hierarchy::Parent;
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     use acacia_node::NodeDimension;
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
     use acacia_scripting_core::glam::Vec2;
 
@@ -54,9 +54,10 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let general = acacia_node::create_node(&mut world, NodeDimension::General);
 
     let status = {
-        let _world_guard =
-            enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-        reparent(FfiEntity::from(node).0, FfiEntity::from(general).0)
+        enter_world(&mut world, |_| {
+            reparent(FfiEntity::from(node).0, FfiEntity::from(general).0)
+        })
+        .expect("no world is bound")
     };
     assert_eq!(status, 0, "the reparent must succeed");
     assert_eq!(

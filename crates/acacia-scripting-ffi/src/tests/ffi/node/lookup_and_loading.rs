@@ -3,15 +3,16 @@ fn node_find_by_name_skips_raw_entities() {
     let mut world = setup_node_world();
     let raw = world.spawn();
     world.add_component(raw, Name::new("Target"));
-    assert!(set_world_ptr(&mut world as *mut World));
-    let node = create_3d_node_ffi();
-    let node_entity = acacia_core::Entity::from(node);
-    world.add_component(node_entity, Name::new("Target"));
+    enter_world(&mut world, |scope| {
+        let node = create_3d_node_ffi();
+        let node_entity = acacia_core::Entity::from(node);
+        scope.with_mut(|world| world.add_component(node_entity, Name::new("Target")));
 
-    let found = unsafe { acacia_node_find_by_name(b"Target".as_ptr(), 6, 0) };
+        let found = unsafe { acacia_node_find_by_name(b"Target".as_ptr(), 6, 0) };
 
-    assert_eq!(found, node);
-    clear_world_ptr();
+        assert_eq!(found, node);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -27,18 +28,18 @@ fn node_find_by_name_skips_inactive_nodes_unless_included() {
     world.set_parent(child, parent);
     world.set_active(hidden, false);
     world.set_active(parent, false);
-    assert!(set_world_ptr(&mut world as *mut World));
+    enter_world(&mut world, |_| {
+        let find = |name: &[u8], activity: u8| unsafe {
+            acacia_node_find_by_name(name.as_ptr(), name.len() as i32, activity)
+        };
 
-    let find = |name: &[u8], activity: u8| unsafe {
-        acacia_node_find_by_name(name.as_ptr(), name.len() as i32, activity)
-    };
-
-    assert_eq!(find(b"Target", 0), shown.into());
-    assert_eq!(find(b"Target", 1), hidden.into());
-    assert_eq!(find(b"Child", 0), FfiEntity(0));
-    assert_eq!(find(b"Child", 1), child.into());
-    assert_eq!(find(b"Target", 2), FfiEntity(0));
-    clear_world_ptr();
+        assert_eq!(find(b"Target", 0), shown.into());
+        assert_eq!(find(b"Target", 1), hidden.into());
+        assert_eq!(find(b"Child", 0), FfiEntity(0));
+        assert_eq!(find(b"Child", 1), child.into());
+        assert_eq!(find(b"Target", 2), FfiEntity(0));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -55,7 +56,6 @@ fn node_find_by_name_rejects_invalid_search_text() {
 
 #[test]
 fn node_find_by_id_rejects_empty_id_before_world_access() {
-    clear_world_ptr();
     let mut out = FfiEntity(0);
     let empty = uuid::Uuid::nil();
 

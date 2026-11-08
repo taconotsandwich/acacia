@@ -14,6 +14,7 @@ mod pending_fields;
 mod quarantine;
 mod reentrant_attach;
 mod registration;
+mod registration_set_commit;
 mod registration_sets;
 mod teardown;
 mod teardown_reentrant;

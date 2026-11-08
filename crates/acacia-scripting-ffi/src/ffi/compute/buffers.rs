@@ -12,6 +12,7 @@ fn sync_compute_buffer_to_cpu_in_world(
     handle: Handle<ComputeBufferEntry>,
 ) -> Result<(), String> {
     let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+    let world = &mut *gpu_resources.world;
     if let (Some(gpu), Some(buffer_store)) = (
         gpu_resources.gpu.as_ref(),
         gpu_resources.buffer_store.as_ref(),
@@ -25,14 +26,14 @@ fn sync_compute_buffer_to_cpu_in_world(
     }
 }
 
-struct RemovedComputeBufferGpuResources {
-    world: *mut World,
+struct RemovedComputeBufferGpuResources<'w> {
+    world: &'w mut World,
     gpu: Option<GpuDevice>,
     buffer_store: Option<BufferStore>,
 }
 
-impl RemovedComputeBufferGpuResources {
-    fn take(world: &mut World, include_gpu: bool) -> Self {
+impl<'w> RemovedComputeBufferGpuResources<'w> {
+    fn take(world: &'w mut World, include_gpu: bool) -> Self {
         let gpu = if include_gpu {
             world.remove_resource::<GpuDevice>()
         } else {
@@ -47,11 +48,9 @@ impl RemovedComputeBufferGpuResources {
     }
 }
 
-impl Drop for RemovedComputeBufferGpuResources {
+impl Drop for RemovedComputeBufferGpuResources<'_> {
     fn drop(&mut self) {
-        // SAFETY: created from the unique `&mut World` supplied by the FFI
-        // world callback and dropped before that callback returns.
-        let world = unsafe { &mut *self.world };
+        let world = &mut *self.world;
         if let Some(gpu) = self.gpu.take() {
             world.insert_resource(gpu);
         }
@@ -274,6 +273,7 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(handle) };
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let destroyed = {
             let reg = world.resource_mut::<ComputeBufferRegistry>();
             if let Some(buffer_store) = gpu_resources.buffer_store.as_mut() {
@@ -327,6 +327,7 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
             return StatusCode::InvalidArgument;
         }
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         let (Some(gpu), Some(buffer_store)) = (
             gpu_resources.gpu.as_ref(),
             gpu_resources.buffer_store.as_mut(),
@@ -381,6 +382,7 @@ pub unsafe extern "C" fn acacia_readback_poll(handle: u64, out_status: *mut u8) 
 
     match with_world_mut(|world| {
         let gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<ReadbackRegistry>();
         let h: Handle<ReadbackRequest> = unsafe { Handle::from_bits(handle) };
         match reg.poll(h, gpu_resources.gpu.as_ref()) {

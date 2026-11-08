@@ -98,19 +98,34 @@ fn flush_panic_releases_current_and_pending_mutation_reservations() {
 }
 
 #[test]
-fn clearing_or_aborting_commands_releases_reservations_inside_a_live_scope() {
-    for discard in [clear_commands, abort_core_commands] {
-        let mut world = setup();
-        {
-            let mut scope = DeferredWorldScope::enter(&mut world);
-            let entities = reserve(&mut scope);
-            push_reserved_world_command(entities, |_| panic!("discarded mutation"));
-            discard();
-            assert_eq!(scope.world().alive_count(), 0);
-        }
-        assert!(!is_deferred());
-        assert!(take_commands().is_empty());
+fn aborting_commands_releases_reservations_inside_a_live_scope() {
+    let mut world = setup();
+    {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        push_reserved_world_command(entities, |_| panic!("discarded mutation"));
+        abort_core_commands(scope.world());
+        assert_eq!(scope.world().alive_count(), 0);
     }
+    assert!(!is_deferred());
+    assert!(take_commands().is_empty());
+    assert!(take_leaked_reserved_roots().is_empty());
+}
+
+#[test]
+fn clearing_commands_without_a_world_leaks_and_records_reservations() {
+    let mut world = setup();
+    let entities = {
+        let mut scope = DeferredWorldScope::enter(&mut world);
+        let entities = reserve(&mut scope);
+        push_reserved_world_command(entities.clone(), |_| panic!("discarded mutation"));
+        clear_commands();
+        assert_eq!(scope.world().alive_count() as usize, entities.len());
+        entities
+    };
+    assert!(!is_deferred());
+    assert!(take_commands().is_empty());
+    assert_eq!(take_leaked_reserved_roots(), entities);
 }
 
 #[test]

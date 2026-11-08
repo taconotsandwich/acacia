@@ -3,7 +3,7 @@ use crate::ffi::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
 use crate::{AudioEventId, AudioEvents, AudioNotice, Instrument, Marker, Quantization};
 use acacia_ecs::World;
 use acacia_scripting_core::FfiAudioNotice;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
 fn finished_world(release: bool) -> (World, AudioEventId) {
@@ -52,38 +52,40 @@ fn empty() -> FfiAudioNotice {
 #[test]
 fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rust_events() {
     let (mut world, id) = finished_world(false);
-    set_world_ptr(&mut world);
-    assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 40);
-    assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
-    let mut all = Vec::new();
-    unsafe {
-        assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 1), -1);
-        assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 0), 0);
-        let mut batch = [empty(); 2];
-        loop {
-            let count = acacia_audio_poll_notices(batch.as_mut_ptr(), 2);
-            assert!((0..=2).contains(&count));
-            if count == 0 {
-                break;
+    let all = enter_world(&mut world, |_| {
+        assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 40);
+        assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
+        let mut all = Vec::new();
+        unsafe {
+            assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 1), -1);
+            assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 0), 0);
+            let mut batch = [empty(); 2];
+            loop {
+                let count = acacia_audio_poll_notices(batch.as_mut_ptr(), 2);
+                assert!((0..=2).contains(&count));
+                if count == 0 {
+                    break;
+                }
+                all.extend_from_slice(&batch[..count as usize]);
             }
-            all.extend_from_slice(&batch[..count as usize]);
+            let length = acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0);
+            assert_eq!(length, 6);
+            let mut short = [0x7f; 2];
+            assert_eq!(
+                acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2),
+                length
+            );
+            assert_eq!(short, [0x7f; 2]);
+            let mut name = [0; 6];
+            assert_eq!(
+                acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6),
+                length
+            );
+            assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
         }
-        let length = acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0);
-        assert_eq!(length, 6);
-        let mut short = [0x7f; 2];
-        assert_eq!(
-            acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2),
-            length
-        );
-        assert_eq!(short, [0x7f; 2]);
-        let mut name = [0; 6];
-        assert_eq!(
-            acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6),
-            length
-        );
-        assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
-    }
-    clear_world_ptr();
+        all
+    })
+    .expect("no world is bound");
     let rust: Vec<_> = world
         .resource_mut::<AudioEvents>()
         .drain_notices()
@@ -155,10 +157,12 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
 #[test]
 fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_notice() {
     let (mut world, id) = finished_world(true);
-    set_world_ptr(&mut world);
-    let mut output = [empty(); 32];
-    let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
-    clear_world_ptr();
+    let (mut output, count) = enter_world(&mut world, |_| {
+        let mut output = [empty(); 32];
+        let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
+        (output, count)
+    })
+    .expect("no world is bound");
     assert!(
         world
             .resource_mut::<AudioEvents>()

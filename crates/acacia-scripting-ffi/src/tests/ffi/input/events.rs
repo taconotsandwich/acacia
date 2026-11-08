@@ -16,49 +16,52 @@ fn drain_events_reports_actuated_after_phase_changes() {
         input.drive_keyboard_held(&["Space"]);
         input.resolve_current_raw_state(1.0 / 60.0);
     }
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(
-        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-        3
-    );
-    let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 3];
-    assert_eq!(
-        unsafe { acacia_input_drain_events(0, events.as_mut_ptr(), 3) },
-        3
-    );
-    assert_eq!(
-        events
-            .iter()
-            .map(|event| event.is_actuated)
-            .collect::<Vec<_>>(),
-        vec![0, 0, 1]
-    );
-    assert_eq!(events[0].phase, FfiActionPhase::STARTED);
-    assert_eq!(events[1].phase, FfiActionPhase::PERFORMED);
-    assert_eq!(events[2].phase, FfiActionPhase::PERFORMED);
-    world
-        .resource_mut::<InputResource>()
-        .resolve_current_raw_state(1.0 / 60.0);
-    assert_eq!(
-        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-        1
-    );
-    let mut required = -1;
-    assert_eq!(
-        unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                &mut required,
-            )
-        },
-        1
-    );
-    assert_eq!(required, 0);
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
+            3
+        );
+        let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 3];
+        assert_eq!(
+            unsafe { acacia_input_drain_events(0, events.as_mut_ptr(), 3) },
+            3
+        );
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.is_actuated)
+                .collect::<Vec<_>>(),
+            vec![0, 0, 1]
+        );
+        assert_eq!(events[0].phase, FfiActionPhase::STARTED);
+        assert_eq!(events[1].phase, FfiActionPhase::PERFORMED);
+        assert_eq!(events[2].phase, FfiActionPhase::PERFORMED);
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<InputResource>()
+                .resolve_current_raw_state(1.0 / 60.0);
+        });
+        assert_eq!(
+            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
+            1
+        );
+        let mut required = -1;
+        assert_eq!(
+            unsafe {
+                acacia_input_drain_events_with_payloads(
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut required,
+                )
+            },
+            1
+        );
+        assert_eq!(required, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -89,46 +92,47 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
             ],
         });
     input.poll_tick(1.0 / 60.0).unwrap();
-    set_world_ptr(&mut world as *mut World);
-    assert_eq!(
-        unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-        1
-    );
-    let mut required = -1;
-    assert_eq!(
-        unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                &mut required,
-            )
-        },
-        1
-    );
-    assert_eq!(required, 4);
-    let mut events: [FfiActionEvent; 1] = unsafe { std::mem::zeroed() };
-    let mut payload = [0; 4];
-    assert_eq!(
-        unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                events.as_mut_ptr(),
-                1,
-                payload.as_mut_ptr(),
-                4,
-                &mut required,
-            )
-        },
-        1
-    );
-    assert_eq!(events[0].phase, FfiActionPhase::PERFORMED);
-    assert_eq!(events[0].payload_offset, 0);
-    assert_eq!(events[0].payload_len, 4);
-    assert_eq!(payload, [1, 2, 3, 4]);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
+            1
+        );
+        let mut required = -1;
+        assert_eq!(
+            unsafe {
+                acacia_input_drain_events_with_payloads(
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut required,
+                )
+            },
+            1
+        );
+        assert_eq!(required, 4);
+        let mut events: [FfiActionEvent; 1] = unsafe { std::mem::zeroed() };
+        let mut payload = [0; 4];
+        assert_eq!(
+            unsafe {
+                acacia_input_drain_events_with_payloads(
+                    0,
+                    events.as_mut_ptr(),
+                    1,
+                    payload.as_mut_ptr(),
+                    4,
+                    &mut required,
+                )
+            },
+            1
+        );
+        assert_eq!(events[0].phase, FfiActionPhase::PERFORMED);
+        assert_eq!(events[0].payload_offset, 0);
+        assert_eq!(events[0].payload_len, 4);
+        assert_eq!(payload, [1, 2, 3, 4]);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -153,51 +157,52 @@ fn actuated_custom_payloads_follow_the_phase_payloads() {
             actuated: vec![state],
         });
     input.poll_tick(0.125).unwrap();
-    set_world_ptr(&mut world as *mut World);
-    let mut required = 0;
-    assert_eq!(
-        unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                &mut required,
-            )
-        },
-        2
-    );
-    assert_eq!(required, 8);
-    let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 2];
-    let mut payload = vec![0; 8];
-    assert_eq!(
-        unsafe {
-            acacia_input_drain_events_with_payloads(
-                0,
-                events.as_mut_ptr(),
-                2,
-                payload.as_mut_ptr(),
-                8,
-                &mut required,
-            )
-        },
-        2
-    );
-    assert_eq!(
-        events
-            .iter()
-            .map(|event| event.is_actuated)
-            .collect::<Vec<_>>(),
-        vec![0, 1]
-    );
-    assert_eq!(
-        events
-            .iter()
-            .map(|event| (event.payload_offset, event.payload_len))
-            .collect::<Vec<_>>(),
-        vec![(0, 4), (4, 4)]
-    );
-    assert_eq!(payload, vec![1, 2, 3, 4, 1, 2, 3, 4]);
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut required = 0;
+        assert_eq!(
+            unsafe {
+                acacia_input_drain_events_with_payloads(
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    &mut required,
+                )
+            },
+            2
+        );
+        assert_eq!(required, 8);
+        let mut events = vec![unsafe { std::mem::zeroed::<FfiActionEvent>() }; 2];
+        let mut payload = vec![0; 8];
+        assert_eq!(
+            unsafe {
+                acacia_input_drain_events_with_payloads(
+                    0,
+                    events.as_mut_ptr(),
+                    2,
+                    payload.as_mut_ptr(),
+                    8,
+                    &mut required,
+                )
+            },
+            2
+        );
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| event.is_actuated)
+                .collect::<Vec<_>>(),
+            vec![0, 1]
+        );
+        assert_eq!(
+            events
+                .iter()
+                .map(|event| (event.payload_offset, event.payload_len))
+                .collect::<Vec<_>>(),
+            vec![(0, 4), (4, 4)]
+        );
+        assert_eq!(payload, vec![1, 2, 3, 4, 1, 2, 3, 4]);
+    })
+    .expect("no world is bound");
 }

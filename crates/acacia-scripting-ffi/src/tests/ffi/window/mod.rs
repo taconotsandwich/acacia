@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
     WindowSafeArea, WindowState, Windows,
@@ -52,169 +52,181 @@ fn setup_world() -> World {
 #[test]
 fn window_reads_runtime_state() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
-
-    assert_eq!(acacia_window_get_width_by_id(PRIMARY_WINDOW_ID.0), 1280);
-    assert_eq!(acacia_window_get_height_by_id(PRIMARY_WINDOW_ID.0), 720);
-    assert_eq!(
-        acacia_window_get_scale_factor_by_id(PRIMARY_WINDOW_ID.0),
-        2.0
-    );
-    assert_eq!(acacia_window_is_focused_by_id(PRIMARY_WINDOW_ID.0), 0);
-    assert_eq!(acacia_window_is_minimized_by_id(PRIMARY_WINDOW_ID.0), 1);
-    assert_eq!(
-        acacia_window_get_presentation_wait_seconds_by_id(PRIMARY_WINDOW_ID.0),
-        0.75
-    );
-    assert!(acacia_window_get_presentation_wait_seconds_by_id(999).is_nan());
-    assert_eq!(
-        acacia_window_is_resized_this_frame_by_id(PRIMARY_WINDOW_ID.0),
-        1
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_window_get_width_by_id(PRIMARY_WINDOW_ID.0), 1280);
+        assert_eq!(acacia_window_get_height_by_id(PRIMARY_WINDOW_ID.0), 720);
+        assert_eq!(
+            acacia_window_get_scale_factor_by_id(PRIMARY_WINDOW_ID.0),
+            2.0
+        );
+        assert_eq!(acacia_window_is_focused_by_id(PRIMARY_WINDOW_ID.0), 0);
+        assert_eq!(acacia_window_is_minimized_by_id(PRIMARY_WINDOW_ID.0), 1);
+        assert_eq!(
+            acacia_window_get_presentation_wait_seconds_by_id(PRIMARY_WINDOW_ID.0),
+            0.75
+        );
+        assert!(acacia_window_get_presentation_wait_seconds_by_id(999).is_nan());
+        assert_eq!(
+            acacia_window_is_resized_this_frame_by_id(PRIMARY_WINDOW_ID.0),
+            1
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_title_uses_buffer_contract() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        let required =
+            unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null_mut(), 0) };
+        assert_eq!(required, -7);
 
-    let required =
-        unsafe { acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, std::ptr::null_mut(), 0) };
-    assert_eq!(required, -7);
-
-    let mut bytes = [0_u8; 7];
-    let written = unsafe {
-        acacia_window_get_title_by_id(PRIMARY_WINDOW_ID.0, bytes.as_mut_ptr(), bytes.len() as i32)
-    };
-    assert_eq!(written, 7);
-    assert_eq!(std::str::from_utf8(&bytes).unwrap(), "Initial");
-
-    clear_world_ptr();
+        let mut bytes = [0_u8; 7];
+        let written = unsafe {
+            acacia_window_get_title_by_id(
+                PRIMARY_WINDOW_ID.0,
+                bytes.as_mut_ptr(),
+                bytes.len() as i32,
+            )
+        };
+        assert_eq!(written, 7);
+        assert_eq!(std::str::from_utf8(&bytes).unwrap(), "Initial");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_setters_update_state_and_queue_backend_commands() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let title = b"Game";
+        assert_eq!(
+            unsafe {
+                acacia_window_set_title_by_id(
+                    PRIMARY_WINDOW_ID.0,
+                    title.as_ptr(),
+                    title.len() as i32,
+                )
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_size_by_id(PRIMARY_WINDOW_ID.0, 800, 600),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_resizable_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_vsync_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_set_cursor_lock_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
+            StatusCode::Ok
+        );
 
-    let title = b"Game";
-    assert_eq!(
-        unsafe {
-            acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, title.as_ptr(), title.len() as i32)
-        },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_size_by_id(PRIMARY_WINDOW_ID.0, 800, 600),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_resizable_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_vsync_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_cursor_visible_by_id(PRIMARY_WINDOW_ID.0, 0),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_set_cursor_lock_mode_by_id(PRIMARY_WINDOW_ID.0, 1),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
-        StatusCode::Ok
-    );
-
-    let state = world.resource::<WindowState>();
-    assert_eq!(state.title, "Game");
-    assert_eq!(state.width, 800);
-    assert_eq!(state.height, 600);
-    assert_eq!(state.fullscreen, FullscreenMode::Borderless);
-    assert!(!state.resizable);
-    assert!(!state.vsync);
-    // Queue acceptance is not evidence that the OS applied the request.
-    assert!(state.cursor_visible);
-    assert_eq!(state.cursor_grab, CursorLockMode::None);
-    assert!(state.close_requested);
-    let windows = world.resource::<Windows>();
-    let primary = windows.primary().unwrap();
-    assert_eq!(primary.title, "Game");
-    assert_eq!(primary.width, 800);
-    assert!(primary.close_requested);
-    assert!(primary.cursor_visible);
-    assert_eq!(primary.cursor_grab, CursorLockMode::None);
-    assert_eq!(world.resource::<WindowCommands>().queue.len(), 8);
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let state = world.resource::<WindowState>();
+            assert_eq!(state.title, "Game");
+            assert_eq!(state.width, 800);
+            assert_eq!(state.height, 600);
+            assert_eq!(state.fullscreen, FullscreenMode::Borderless);
+            assert!(!state.resizable);
+            assert!(!state.vsync);
+            // Queue acceptance is not evidence that the OS applied the request.
+            assert!(state.cursor_visible);
+            assert_eq!(state.cursor_grab, CursorLockMode::None);
+            assert!(state.close_requested);
+        });
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let primary = windows.primary().unwrap();
+            assert_eq!(primary.title, "Game");
+            assert_eq!(primary.width, 800);
+            assert!(primary.close_requested);
+            assert!(primary.cursor_visible);
+            assert_eq!(primary.cursor_grab, CursorLockMode::None);
+        });
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowCommands>().queue.len(), 8));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn window_create_allocates_id_lists_state_and_queues_create() {
     let mut world = setup_world();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let title = b"Tool";
+        let descriptor = FfiWindowDescriptor {
+            title_ptr: title.as_ptr(),
+            title_len: title.len() as i32,
+            width: 640,
+            height: 480,
+            resizable: 1,
+            transparent: 1,
+            decorations: 0,
+            click_through: 1,
+            fit_primary_monitor: 1,
+            always_on_top: 1,
+            mode: 0,
+            vsync: 1,
+            cursor_visible: 1,
+            cursor_lock_mode: 0,
+        };
+        let mut window_id = 0_u64;
 
-    let title = b"Tool";
-    let descriptor = FfiWindowDescriptor {
-        title_ptr: title.as_ptr(),
-        title_len: title.len() as i32,
-        width: 640,
-        height: 480,
-        resizable: 1,
-        transparent: 1,
-        decorations: 0,
-        click_through: 1,
-        fit_primary_monitor: 1,
-        always_on_top: 1,
-        mode: 0,
-        vsync: 1,
-        cursor_visible: 1,
-        cursor_lock_mode: 0,
-    };
-    let mut window_id = 0_u64;
+        assert_eq!(
+            unsafe { acacia_window_create(&descriptor, &mut window_id) },
+            StatusCode::Ok
+        );
 
-    assert_eq!(
-        unsafe { acacia_window_create(&descriptor, &mut window_id) },
-        StatusCode::Ok
-    );
+        assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
+        assert_eq!(acacia_window_exists(window_id), 1);
+        assert_eq!(acacia_windows_count(), 2);
+        assert_eq!(acacia_window_get_width_by_id(window_id), 640);
+        assert_eq!(acacia_window_get_height_by_id(window_id), 480);
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let created = windows.get(WindowId(window_id)).unwrap();
+            assert!(created.transparent);
+            assert!(!created.decorations);
+            assert!(created.click_through);
+            assert!(created.fit_primary_monitor);
+            assert!(created.always_on_top);
+        });
 
-    assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
-    assert_eq!(acacia_window_exists(window_id), 1);
-    assert_eq!(acacia_windows_count(), 2);
-    assert_eq!(acacia_window_get_width_by_id(window_id), 640);
-    assert_eq!(acacia_window_get_height_by_id(window_id), 480);
-    let windows = world.resource::<Windows>();
-    let created = windows.get(WindowId(window_id)).unwrap();
-    assert!(created.transparent);
-    assert!(!created.decorations);
-    assert!(created.click_through);
-    assert!(created.fit_primary_monitor);
-    assert!(created.always_on_top);
+        let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
+        assert_eq!(required, -2);
+        let mut ids = [0_u64; 2];
+        let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
+        assert_eq!(written, 2);
+        assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
 
-    let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
-    assert_eq!(required, -2);
-    let mut ids = [0_u64; 2];
-    let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
-    assert_eq!(written, 2);
-    assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
-
-    let commands = world.resource::<WindowCommands>();
-    assert!(matches!(
-        &commands.queue[0],
-        WindowCommand::Create { id, descriptor }
-            if *id == WindowId(window_id) && descriptor.title == "Tool"
-    ));
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let commands = world.resource::<WindowCommands>();
+            assert!(matches!(
+                &commands.queue[0],
+                WindowCommand::Create { id, descriptor }
+                    if *id == WindowId(window_id) && descriptor.title == "Tool"
+            ));
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -229,35 +241,38 @@ fn targeted_window_setters_update_target_state_and_queue_targeted_commands() {
         ..WindowDescriptor::default()
     };
     let id = world.resource_mut::<Windows>().create(&descriptor);
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        assert_eq!(acacia_window_set_size_by_id(id.0, 320, 200), StatusCode::Ok);
+        assert_eq!(acacia_window_set_resizable_by_id(id.0, 0), StatusCode::Ok);
+        assert_eq!(acacia_window_request_close_by_id(id.0), StatusCode::Ok);
 
-    assert_eq!(acacia_window_set_size_by_id(id.0, 320, 200), StatusCode::Ok);
-    assert_eq!(acacia_window_set_resizable_by_id(id.0, 0), StatusCode::Ok);
-    assert_eq!(acacia_window_request_close_by_id(id.0), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let windows = world.resource::<Windows>();
+            let state = windows.get(id).unwrap();
+            assert_eq!(state.width, 320);
+            assert_eq!(state.height, 200);
+            assert!(!state.resizable);
+            assert!(state.close_requested);
+        });
+        scope.with_mut(|world| assert_eq!(world.resource::<WindowState>().title, "Initial"));
 
-    let windows = world.resource::<Windows>();
-    let state = windows.get(id).unwrap();
-    assert_eq!(state.width, 320);
-    assert_eq!(state.height, 200);
-    assert!(!state.resizable);
-    assert!(state.close_requested);
-    assert_eq!(world.resource::<WindowState>().title, "Initial");
-
-    let commands = world.resource::<WindowCommands>();
-    assert!(matches!(
-        commands.queue[0],
-        WindowCommand::SetSize {
-            id: command_id,
-            width: 320,
-            height: 200
-        } if command_id == id
-    ));
-    assert!(matches!(
-        commands.queue[2],
-        WindowCommand::RequestClose { id: command_id } if command_id == id
-    ));
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let commands = world.resource::<WindowCommands>();
+            assert!(matches!(
+                commands.queue[0],
+                WindowCommand::SetSize {
+                    id: command_id,
+                    width: 320,
+                    height: 200
+                } if command_id == id
+            ));
+            assert!(matches!(
+                commands.queue[2],
+                WindowCommand::RequestClose { id: command_id } if command_id == id
+            ));
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]

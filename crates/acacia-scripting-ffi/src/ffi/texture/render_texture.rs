@@ -32,6 +32,7 @@ pub unsafe extern "C" fn acacia_render_texture_create(
 
     match with_world_mut(|world| {
         let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+        let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<RenderTextureRegistry>();
         let created = if let (Some(gpu), Some(texture_store)) = (
             gpu_resources.gpu.as_ref(),
@@ -65,6 +66,7 @@ pub unsafe extern "C" fn acacia_render_texture_create(
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+        let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<RenderTextureRegistry>();
         let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
         let destroyed = if let Some(texture_store) = gpu_resources.texture_store.as_mut() {

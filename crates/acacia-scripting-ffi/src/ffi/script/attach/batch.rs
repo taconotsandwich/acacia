@@ -27,23 +27,11 @@ pub(super) enum AttachPanicCleanup {
     ReleaseManaged,
 }
 
-/// # Safety
-///
-/// `world` must be null or a valid, exclusively-borrowable pointer to a live
-/// `World` for the duration of the call.
-pub unsafe fn acacia_script_attach_batch_to_world(
-    world: *mut acacia_ecs::World,
+pub fn acacia_script_attach_batch_to_world(
+    world: &mut acacia_ecs::World,
     requests: &[(FfiEntity, FfiScriptTypeId, FfiGCHandle)],
 ) -> Result<(), (usize, StatusCode)> {
-    if world.is_null() {
-        set_last_error("no world pointer set");
-        return Err((0, StatusCode::InternalError));
-    }
-    attach_script_requests(
-        unsafe { &mut *world },
-        requests,
-        AttachPanicCleanup::ManagedResponse,
-    )
+    attach_script_requests(world, requests, AttachPanicCleanup::ManagedResponse)
 }
 
 pub(super) fn attach_script_requests(

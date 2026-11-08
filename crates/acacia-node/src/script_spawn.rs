@@ -62,7 +62,7 @@ pub fn enqueue_node_file(
     file: NodeFile,
     options: SpawnOptions,
 ) -> Result<Entity, StatusCode> {
-    if !script_commands::is_deferred_for(world as *const World as *mut World) {
+    if !script_commands::is_deferred_for(world) {
         return Err(failure(
             StatusCode::InvalidArgument,
             "node spawning requires a deferred world scope",

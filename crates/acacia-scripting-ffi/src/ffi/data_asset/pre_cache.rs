@@ -58,25 +58,26 @@ pub fn pre_cache_acaciadata(
         return Ok(0);
     }
 
-    let world_raw = world as *mut acacia_ecs::World;
-    let _guard = world_ptr::enter_world_ptr(world_raw).ok_or_else(|| {
-        "pre_cache_acaciadata must run outside every script dispatch window".to_string()
-    })?;
-
     let total = ids.len();
-    let mut count = 0;
-    for id in ids {
-        let bytes = id.uuid().into_bytes();
-        let status = unsafe { acacia_data_load_ref(bytes.as_ptr()) };
-        if status != StatusCode::Ok {
-            return Err(data_load_failure(
-                "pre_cache_acaciadata",
-                &id.to_string(),
-                status,
-            ));
+    let count = world_ptr::enter_world(world, |_| {
+        let mut count = 0;
+        for id in ids {
+            let bytes = id.uuid().into_bytes();
+            let status = unsafe { acacia_data_load_ref(bytes.as_ptr()) };
+            if status != StatusCode::Ok {
+                return Err(data_load_failure(
+                    "pre_cache_acaciadata",
+                    &id.to_string(),
+                    status,
+                ));
+            }
+            count += 1;
         }
-        count += 1;
-    }
+        Ok(count)
+    })
+    .ok_or_else(|| {
+        "pre_cache_acaciadata must run outside every script dispatch window".to_string()
+    })??;
 
     tracing::info!(
         "pre_cache_acaciadata: cached {count}/{total} .acaciadata asset(s){}",
@@ -176,32 +177,33 @@ pub fn pre_cache_project_settings(
         return Ok(0);
     }
 
-    let world_raw = world as *mut acacia_ecs::World;
-    let _guard = world_ptr::enter_world_ptr(world_raw).ok_or_else(|| {
-        "pre_cache_project_settings must run outside every script dispatch window".to_string()
-    })?;
-
-    let mut count = 0;
-    for (key, payload) in managed_files {
-        let asset_id =
-            acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
-        let status = unsafe {
-            acacia_data_load(
-                asset_id.as_ptr(),
-                asset_id.len() as i32,
-                payload.as_ptr(),
-                payload.len() as i32,
-            )
-        };
-        if status != StatusCode::Ok {
-            return Err(data_load_failure(
-                "pre_cache_project_settings",
-                &key,
-                status,
-            ));
+    let count = world_ptr::enter_world(world, |_| {
+        let mut count = 0;
+        for (key, payload) in managed_files {
+            let asset_id =
+                acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
+            let status = unsafe {
+                acacia_data_load(
+                    asset_id.as_ptr(),
+                    asset_id.len() as i32,
+                    payload.as_ptr(),
+                    payload.len() as i32,
+                )
+            };
+            if status != StatusCode::Ok {
+                return Err(data_load_failure(
+                    "pre_cache_project_settings",
+                    &key,
+                    status,
+                ));
+            }
+            count += 1;
         }
-        count += 1;
-    }
+        Ok(count)
+    })
+    .ok_or_else(|| {
+        "pre_cache_project_settings must run outside every script dispatch window".to_string()
+    })??;
 
     tracing::info!(
         "pre_cache_project_settings: cached {count} project settings asset(s) into DataBridge"

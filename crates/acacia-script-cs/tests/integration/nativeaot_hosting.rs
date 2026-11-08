@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::hosting::abi::{MANAGED_ABI_V1, ManagedHostKind};
 use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
@@ -212,12 +212,13 @@ fn nativeaot_load_and_init() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
     let mut world = World::new();
-    let world_guard =
-        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
-    let (dispatcher, data_dispatcher) = runtime
-        .initialize(ManagedHostKind::Player)
-        .expect("managed init should succeed");
-    drop(world_guard);
+    let (data_dispatcher, dispatcher) = enter_world(&mut world, |_| {
+        let (dispatcher, data_dispatcher) = runtime
+            .initialize(ManagedHostKind::Player)
+            .expect("managed init should succeed");
+        (data_dispatcher, dispatcher)
+    })
+    .expect("no world is bound");
     assert!(
         world
             .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()

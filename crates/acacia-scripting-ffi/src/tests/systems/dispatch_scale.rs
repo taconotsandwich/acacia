@@ -37,7 +37,6 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
     }
 
     for entity_count in [64usize, 256, 1_024] {
-        clear_world_ptr();
         reset_counts();
 
         let mut world = setup_world_with_dispatcher();
@@ -207,7 +206,6 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
 #[test]
 fn script_update_world_ptr_cleared_after_call() {
-    clear_world_ptr();
     reset_counts();
     let mut world = setup_world_with_dispatcher();
 
@@ -222,7 +220,6 @@ fn script_update_world_ptr_cleared_after_call() {
 
 #[test]
 fn script_update_skips_when_mask_missing_update_bit() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -252,7 +249,6 @@ fn script_update_skips_when_mask_missing_update_bit() {
 
 #[test]
 fn script_fixed_update_skips_when_mask_missing_fixed_bit() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -273,7 +269,6 @@ fn script_fixed_update_skips_when_mask_missing_fixed_bit() {
 
 #[test]
 fn script_late_update_skips_when_mask_missing_late_bit() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();

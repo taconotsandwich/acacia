@@ -35,7 +35,6 @@ fn register_field_blob(
 
 #[test]
 fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();

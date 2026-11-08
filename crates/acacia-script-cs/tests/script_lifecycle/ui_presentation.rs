@@ -206,13 +206,14 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
     for stage in 0..4 {
         {
-            let _world = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut app.world)
-                .expect("managed callback owns the FFI dispatch window");
-            assert_eq!(
-                unsafe { step(stage, bits[0], bits[1]) },
-                0,
-                "managed stage {stage}"
-            );
+            acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |_| {
+                assert_eq!(
+                    unsafe { step(stage, bits[0], bits[1]) },
+                    0,
+                    "managed stage {stage}"
+                );
+            })
+            .expect("no world is bound");
         }
         app.update();
         assert_native_state(&app, canvases, stage);

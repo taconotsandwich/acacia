@@ -4,21 +4,25 @@ use super::support::*;
 fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
     let mut fixture = Fixture::new(false);
     let initial_fixed = fixture.fixed_a();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepare = exchange(prepare_packet(fixture.owner_a, 1, 14, 512));
+    let prepare = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 1, 14, 512),
+    );
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     let transaction_id = prepare.header().transaction_id;
     let receipt = prepare
         .records::<PrepareReceipt>(64, 1, "prepare receipt")
         .unwrap()[0];
-    let fetched = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        15,
-        transaction_id,
-        receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let fetched = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            15,
+            transaction_id,
+            receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(fetched.header().status, PacketStatus::Ok);
 
     let original_attachment = fixture
@@ -46,10 +50,12 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
             8,
         )
         .unwrap();
-    let store = fixture.world.resource::<ManagedScriptStore>();
-    let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
-    assert_ne!(replacement.attachment_identity(), original_attachment);
-    assert_eq!(replacement.fixed_fields(), initial_fixed);
+    {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        assert_ne!(replacement.attachment_identity(), original_attachment);
+        assert_eq!(replacement.fixed_fields(), initial_fixed);
+    }
 
     let retirement_digest = fixture
         .world
@@ -58,17 +64,20 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let rejected = exchange(commit_packet(
-        receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        transaction_id,
-        16,
-        0,
-        &[],
-    ));
+    let rejected = exchange(
+        &mut fixture.world,
+        commit_packet(
+            receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            transaction_id,
+            16,
+            0,
+            &[],
+        ),
+    );
     assert_eq!(rejected.header().status, PacketStatus::RevisionConflict);
     assert_eq!(fixture.fixed_a(), initial_fixed);
     assert_eq!(
@@ -98,21 +107,25 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         .resource_mut::<ManagedScriptStore>()
         .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
         .unwrap();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepare = exchange(prepare_packet(fixture.owner_a, 1, 17, 512));
+    let prepare = exchange(
+        &mut fixture.world,
+        prepare_packet(fixture.owner_a, 1, 17, 512),
+    );
     assert_eq!(prepare.header().status, PacketStatus::Ok);
     let transaction_id = prepare.header().transaction_id;
     let receipt = prepare
         .records::<PrepareReceipt>(64, 1, "prepare receipt")
         .unwrap()[0];
-    let fetched = exchange(transaction_header(
-        Opcode::FetchPrepared,
-        18,
-        transaction_id,
-        receipt.fetch_prepared_required_bytes as usize,
-    ));
+    let fetched = exchange(
+        &mut fixture.world,
+        transaction_header(
+            Opcode::FetchPrepared,
+            18,
+            transaction_id,
+            receipt.fetch_prepared_required_bytes as usize,
+        ),
+    );
     assert_eq!(fetched.header().status, PacketStatus::Ok);
 
     fixture
@@ -137,17 +150,20 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         .unwrap()
         .transaction
         .retirement_digest();
-    let rejected = exchange(commit_packet(
-        receipt.plan_digest,
-        Digest128 {
-            low: retirement_digest.low(),
-            high: retirement_digest.high(),
-        },
-        transaction_id,
-        19,
-        0,
-        &[],
-    ));
+    let rejected = exchange(
+        &mut fixture.world,
+        commit_packet(
+            receipt.plan_digest,
+            Digest128 {
+                low: retirement_digest.low(),
+                high: retirement_digest.high(),
+            },
+            transaction_id,
+            19,
+            0,
+            &[],
+        ),
+    );
     assert_eq!(rejected.header().status, PacketStatus::RevisionConflict);
     assert!(
         fixture
@@ -184,36 +200,35 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
         .get();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepared = exchange(prepare_adoption_packet(
-        fixture.owner_a,
-        1,
-        graph_revision,
-        1,
-        reference_layout,
-        20,
-    ));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet(fixture.owner_a, 1, graph_revision, 1, reference_layout, 20),
+    );
     assert_eq!(prepared.header().status, PacketStatus::Ok);
     let transaction_id = prepared.header().transaction_id;
     let receipt = prepared
         .records::<PrepareReceipt>(64, 1, "pending sibling receipt")
         .unwrap()[0];
     assert_eq!(receipt.retirement_count, 0);
-    let registry = fixture.world.resource::<PreparedTransactionRegistry>();
-    let staged = registry
-        .get(transaction_id)
-        .unwrap()
-        .transaction
-        .staged_table();
-    assert!(
-        staged
-            .get(ReferenceId::new(retained.reference_id).unwrap())
-            .is_some()
-    );
+    {
+        let registry = fixture.world.resource::<PreparedTransactionRegistry>();
+        let staged = registry
+            .get(transaction_id)
+            .unwrap()
+            .transaction
+            .staged_table();
+        assert!(
+            staged
+                .get(ReferenceId::new(retained.reference_id).unwrap())
+                .is_some()
+        );
+    }
 
-    let aborted = exchange(transaction_header(Opcode::Abort, 21, transaction_id, 64));
+    let aborted = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::Abort, 21, transaction_id, 64),
+    );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
 }
 
@@ -245,35 +260,34 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
         .get();
-    let world_ptr = &mut fixture.world as *mut World;
-    let _guard = enter_world_ptr(world_ptr).unwrap();
 
-    let prepared = exchange(prepare_adoption_packet(
-        fixture.owner_a,
-        1,
-        graph_revision,
-        1,
-        reference_layout,
-        22,
-    ));
+    let prepared = exchange(
+        &mut fixture.world,
+        prepare_adoption_packet(fixture.owner_a, 1, graph_revision, 1, reference_layout, 22),
+    );
     assert_eq!(prepared.header().status, PacketStatus::Ok);
     let transaction_id = prepared.header().transaction_id;
     let receipt = prepared
         .records::<PrepareReceipt>(64, 1, "neutral sibling receipt")
         .unwrap()[0];
     assert_eq!(receipt.retirement_count, 0);
-    let registry = fixture.world.resource::<PreparedTransactionRegistry>();
-    let staged = registry
-        .get(transaction_id)
-        .unwrap()
-        .transaction
-        .staged_table();
-    assert!(
-        staged
-            .get(ReferenceId::new(retained.reference_id).unwrap())
-            .is_some()
-    );
+    {
+        let registry = fixture.world.resource::<PreparedTransactionRegistry>();
+        let staged = registry
+            .get(transaction_id)
+            .unwrap()
+            .transaction
+            .staged_table();
+        assert!(
+            staged
+                .get(ReferenceId::new(retained.reference_id).unwrap())
+                .is_some()
+        );
+    }
 
-    let aborted = exchange(transaction_header(Opcode::Abort, 23, transaction_id, 64));
+    let aborted = exchange(
+        &mut fixture.world,
+        transaction_header(Opcode::Abort, 23, transaction_id, 64),
+    );
     assert_eq!(aborted.header().status, PacketStatus::Ok);
 }

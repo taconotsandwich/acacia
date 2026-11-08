@@ -5,7 +5,7 @@
 /// error and that `re_resolve_callbacks` returns fresh function pointers.
 #[test]
 fn hot_reload_alc() {
-    use acacia_script_cs::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
+    use acacia_script_cs::hosting::reload::{ReloadCallbacks, full_reload, re_resolve_callbacks};
 
     let (assembly_dll, _) = build_and_get_paths();
     let engine_dll = engine_dll_path();
@@ -67,12 +67,14 @@ fn nativeaot_parity_scenario() {
     let nativeaot_runtime = NativeAotRuntime::load(&lib_path).expect("NativeAOT library must load");
     let mut world = World::new();
     world.insert_resource(ScriptTypeMap::new());
-    let world_guard = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-        .expect("NativeAOT initialization world context");
-    let (dispatcher, data_dispatcher) = nativeaot_runtime
-        .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
-        .expect("NativeAOT initialize must succeed");
-    drop(world_guard);
+    let (data_dispatcher, dispatcher) =
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+            let (dispatcher, data_dispatcher) = nativeaot_runtime
+                .initialize(acacia_script_cs::hosting::abi::ManagedHostKind::Player)
+                .expect("NativeAOT initialize must succeed");
+            (data_dispatcher, dispatcher)
+        })
+        .expect("no world is bound");
 
     assert!(
         world
@@ -187,7 +189,7 @@ fn position_trace_snapshot() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn hot_reload_preserves_state_and_applies_new_speed() {
-    use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
 
     let (assembly_dll, _) = build_and_get_paths();
 
@@ -325,12 +327,13 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // world pointer; outside `script_update` the test installs it explicitly,
     // exactly like the dispatch loop does.
     {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        assert!(
-            (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
-            "woven Speed must read the store-seeded 5.0 after attach"
-        );
+        enter_world(&mut world, |_| {
+            assert!(
+                (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
+                "woven Speed must read the store-seeded 5.0 after attach"
+            );
+        })
+        .expect("no world is bound");
     }
 
     // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
@@ -347,13 +350,14 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // Step 2: Mutate Speed through the woven property (writes fixed store bytes).
     let mutated_speed: f32 = 10.0;
     {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        set_speed_fn(gc_mover, mutated_speed);
-        assert!(
-            (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
-            "speed must be 10.0 after mutation"
-        );
+        enter_world(&mut world, |_| {
+            set_speed_fn(gc_mover, mutated_speed);
+            assert!(
+                (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
+                "speed must be 10.0 after mutation"
+            );
+        })
+        .expect("no world is bound");
     }
 
     // Step 3: Deserialize. The snapshot has no woven fields, so the mutated
@@ -362,11 +366,8 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let rc = deserialize_fn();
     assert_eq!(rc, 0, "DeserializeTracked must succeed");
 
-    let speed_after_deserialize = {
-        let _world_scope =
-            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
-        get_speed_fn(gc_mover)
-    };
+    let speed_after_deserialize =
+        { enter_world(&mut world, |_| get_speed_fn(gc_mover)).expect("no world is bound") };
     assert!(
         (speed_after_deserialize - mutated_speed).abs() < f32::EPSILON,
         "woven Speed is store-owned; deserialize must not clobber it: expected {} got {}",

@@ -3,7 +3,7 @@ use acacia_app::FrameExecution;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -11,7 +11,6 @@ mod mount;
 mod text_renderer;
 
 fn setup() -> World {
-    clear_world_ptr();
     let mut world = World::new();
     world.register_component::<acacia_ui::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui::UiDocumentStore::new());
@@ -75,7 +74,9 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
     assert_eq!(
-        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+        cross_world(world, || unsafe {
+            acacia_ui_canvas_add(FfiEntity::from(canvas), &data)
+        }),
         StatusCode::Ok
     );
 
@@ -97,7 +98,6 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
 
 #[test]
 fn canvas_get_no_world() {
-    clear_world_ptr();
     let mut out = default_ffi_canvas();
     let status = unsafe { acacia_ui_canvas_get(FfiEntity(1), &mut out) };
     assert_eq!(status, StatusCode::InternalError);
@@ -106,12 +106,11 @@ fn canvas_get_no_world() {
 #[test]
 fn canvas_get_null_ptr() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity(1), std::ptr::null_mut()) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let status = unsafe { acacia_ui_canvas_get(FfiEntity(1), std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -124,72 +123,71 @@ fn canvas_add_get_set_round_trips_target_camera() {
     let mut camera_providers = acacia_render::CameraViewportProviders::new();
     camera_providers.register_target_validator(acacia_render3d::is_camera3d_target);
     world.insert_resource(camera_providers);
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let camera_entity = scope.with_mut(|world| world.spawn());
+        scope.with_mut(|world| {
+            world.add_component(camera_entity, acacia_render3d::Camera3D::default())
+        });
 
-    let canvas_entity = world.spawn();
-    let camera_entity = world.spawn();
-    world.add_component(camera_entity, acacia_render3d::Camera3D::default());
+        let mut data = default_ffi_canvas();
+        data.document_id = [3; 16];
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
+        data.sort_order = 7;
+        data.target_camera = FfiEntity::from(camera_entity).0;
 
-    let mut data = default_ffi_canvas();
-    data.document_id = [3; 16];
-    data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
-    data.sort_order = 7;
-    data.target_camera = FfiEntity::from(camera_entity).0;
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::Ok);
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::Ok);
+        let mut out = default_ffi_canvas();
+        let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.target_camera, FfiEntity::from(camera_entity).0);
+        assert_eq!(out.sort_order, 7);
 
-    let mut out = default_ffi_canvas();
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(out.target_camera, FfiEntity::from(camera_entity).0);
-    assert_eq!(out.sort_order, 7);
+        data.target_camera = 0;
+        let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
-    data.target_camera = 0;
-    let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::InvalidArgument);
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceOverlay);
+        let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::Ok);
 
-    data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceOverlay);
-    let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::Ok);
-
-    let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(out.target_camera, 0);
-
-    clear_world_ptr();
+        let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.target_camera, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn canvas_add_rejects_screen_space_camera_without_target_camera() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let mut data = default_ffi_canvas();
+        data.document_id = [4; 16];
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
 
-    let canvas_entity = world.spawn();
-    let mut data = default_ffi_canvas();
-    data.document_id = [4; 16];
-    data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
-
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-
-    clear_world_ptr();
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn canvas_add_rejects_world_space_without_world_placement() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let mut data = default_ffi_canvas();
+        data.document_id = [5; 16];
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::WorldSpace);
 
-    let canvas_entity = world.spawn();
-    let mut data = default_ffi_canvas();
-    data.document_id = [5; 16];
-    data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::WorldSpace);
-
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::InvalidArgument);
-
-    clear_world_ptr();
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -204,37 +202,37 @@ fn canvas_add_loads_document_through_asset_server() {
     );
     assert!(loaded.get().is_some());
     world.insert_resource(server);
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let mut data = default_ffi_canvas();
+        data.document_id = *document_id.uuid().as_bytes();
 
-    let canvas_entity = world.spawn();
-    let mut data = default_ffi_canvas();
-    data.document_id = *document_id.uuid().as_bytes();
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::Ok);
 
-    let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
-    assert_eq!(status, StatusCode::Ok);
-
-    let canvas = world
-        .get_component::<acacia_ui::UICanvas>(canvas_entity)
-        .expect("canvas should be added");
-    assert!(
-        canvas.document.get().is_some(),
-        "managed UICanvas document handles should use the AssetServer handle"
-    );
-
-    clear_world_ptr();
+        scope.with_mut(|world| {
+            let canvas = world
+                .get_component::<acacia_ui::UICanvas>(canvas_entity)
+                .expect("canvas should be added");
+            assert!(
+                canvas.document.get().is_some(),
+                "managed UICanvas document handles should use the AssetServer handle"
+            );
+        });
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn canvas_remove_no_component() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let e = world.spawn();
-    let ffi_e = FfiEntity::from(e);
-    let status = unsafe { acacia_ui_canvas_remove(ffi_e) };
-    assert_eq!(status, StatusCode::ComponentNotFound);
-
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        let e = scope.with_mut(|world| world.spawn());
+        let ffi_e = FfiEntity::from(e);
+        let status = unsafe { acacia_ui_canvas_remove(ffi_e) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+    })
+    .expect("no world is bound");
 }
 
 /// Read one canvas's batch through the FFI exactly the way a managed caller
@@ -279,99 +277,110 @@ fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui::UiActionEvent>, u64) {
 #[test]
 fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-    let (canvas, child, source) = mount_test_document(&mut world);
-    let stream = world.resource_mut::<acacia_ui::UiActionStream>();
-    assert!(stream.push(
-        canvas,
-        acacia_ui::UiActionSource {
-            node: child,
-            element: source,
-            ..Default::default()
-        },
-        0,
-        acacia_ui::UiActionKind::Command,
-        acacia_ui::UiActionModifiers::EMPTY,
-        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
-            acacia_ui::UiActionCommand {
-                action: acacia_ui::UiActionId::from_name("play"),
-                argument: acacia_ui::UiOptionValue::none(),
-            }
-        )),
-    ));
+    enter_world(&mut world, |scope| {
+        let (canvas, child, source) = scope.with_mut(mount_test_document);
+        scope.with_mut(|world| {
+            let stream = world.resource_mut::<acacia_ui::UiActionStream>();
+            assert!(stream.push(
+                canvas,
+                acacia_ui::UiActionSource {
+                    node: child,
+                    element: source,
+                    ..Default::default()
+                },
+                0,
+                acacia_ui::UiActionKind::Command,
+                acacia_ui::UiActionModifiers::EMPTY,
+                acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
+                    acacia_ui::UiActionCommand {
+                        action: acacia_ui::UiActionId::from_name("play"),
+                        argument: acacia_ui::UiOptionValue::none(),
+                    }
+                )),
+            ));
+        });
 
-    let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
-    assert_eq!(events.len(), 1);
-    assert_eq!(events[0].kind, acacia_ui::UiActionKind::Command);
-    assert_eq!(
-        events[0].source, source,
-        "an action is addressed by element identity, never by a DOM index"
-    );
-    match events[0].payload.data().expect("the payload decodes") {
-        acacia_ui::UiActionPayloadData::Command(command) => assert_eq!(
-            command.action,
-            acacia_ui::UiActionId::from_name("play"),
-            "the authored action name survives the crossing"
-        ),
-        other => panic!("a command carries command facts, got {other:?}"),
-    }
+        let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].kind, acacia_ui::UiActionKind::Command);
+        assert_eq!(
+            events[0].source, source,
+            "an action is addressed by element identity, never by a DOM index"
+        );
+        match events[0].payload.data().expect("the payload decodes") {
+            acacia_ui::UiActionPayloadData::Command(command) => assert_eq!(
+                command.action,
+                acacia_ui::UiActionId::from_name("play"),
+                "the authored action name survives the crossing"
+            ),
+            other => panic!("a command carries command facts, got {other:?}"),
+        }
 
-    // The same cursor answers the same batch: reads do not drain.
-    let (again, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
-    assert_eq!(again.len(), 1);
-    let (empty, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), next));
-    assert!(
-        empty.is_empty(),
-        "resuming at the reported cursor is caught up"
-    );
-    clear_world_ptr();
+        // The same cursor answers the same batch: reads do not drain.
+        let (again, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        assert_eq!(again.len(), 1);
+        let (empty, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), next));
+        assert!(
+            empty.is_empty(),
+            "resuming at the reported cursor is caught up"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-    let (canvas, child, source) = mount_test_document(&mut world);
-    assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
-        canvas,
-        acacia_ui::UiActionSource {
-            node: child,
-            element: source,
-            ..Default::default()
-        },
-        0,
-        acacia_ui::UiActionKind::Command,
-        acacia_ui::UiActionModifiers::EMPTY,
-        acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
-            acacia_ui::UiActionCommand {
-                action: acacia_ui::UiActionId::from_name("play"),
-                argument: acacia_ui::UiOptionValue::none(),
-            }
-        )),
-    ));
+    enter_world(&mut world, |scope| {
+        let (canvas, child, source) = scope.with_mut(mount_test_document);
+        scope.with_mut(|world| {
+            assert!(world.resource_mut::<acacia_ui::UiActionStream>().push(
+                canvas,
+                acacia_ui::UiActionSource {
+                    node: child,
+                    element: source,
+                    ..Default::default()
+                },
+                0,
+                acacia_ui::UiActionKind::Command,
+                acacia_ui::UiActionModifiers::EMPTY,
+                acacia_ui::UiActionPayload::new(acacia_ui::UiActionPayloadData::Command(
+                    acacia_ui::UiActionCommand {
+                        action: acacia_ui::UiActionId::from_name("play"),
+                        argument: acacia_ui::UiOptionValue::none(),
+                    }
+                )),
+            ));
+        });
 
-    let required = unsafe {
-        acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, core::ptr::null_mut(), 0)
-    };
-    assert!(required < -1);
-    let mut small = vec![0u8; (-required) as usize - 1];
-    let refused = unsafe {
-        acacia_ui_presentation_actions_read(
-            FfiEntity::from(canvas),
-            0,
-            small.as_mut_ptr(),
-            small.len() as i32,
-        )
-    };
-    assert_eq!(
-        refused, required,
-        "a buffer one byte short is refused with the length it needs"
-    );
-    assert!(
-        small.iter().all(|byte| *byte == 0),
-        "a refused read writes nothing"
-    );
-    clear_world_ptr();
+        let required = unsafe {
+            acacia_ui_presentation_actions_read(
+                FfiEntity::from(canvas),
+                0,
+                core::ptr::null_mut(),
+                0,
+            )
+        };
+        assert!(required < -1);
+        let mut small = vec![0u8; (-required) as usize - 1];
+        let refused = unsafe {
+            acacia_ui_presentation_actions_read(
+                FfiEntity::from(canvas),
+                0,
+                small.as_mut_ptr(),
+                small.len() as i32,
+            )
+        };
+        assert_eq!(
+            refused, required,
+            "a buffer one byte short is refused with the length it needs"
+        );
+        assert!(
+            small.iter().all(|byte| *byte == 0),
+            "a refused read writes nothing"
+        );
+    })
+    .expect("no world is bound");
 }
 
 /// Markup whose only interactive element carries an authored action name, laid
@@ -407,12 +416,13 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
     let canvas = app.world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = *document_id.uuid().as_bytes();
-    set_world_ptr(&mut app.world as *mut World);
-    assert_eq!(
-        unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
-        StatusCode::Ok
-    );
-    clear_world_ptr();
+    enter_world(&mut app.world, |_| {
+        assert_eq!(
+            unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas), &data) },
+            StatusCode::Ok
+        );
+    })
+    .expect("no world is bound");
     (app, canvas)
 }
 
@@ -429,7 +439,6 @@ fn drive_pointer(app: &mut acacia_app::App, position: [f32; 2], buttons: &[&str]
 /// next one.
 #[test]
 fn presentation_actions_read_sees_this_frame_input_from_update() {
-    clear_world_ptr();
     let (mut app, canvas) = action_app();
 
     // `None` for a frame whose `Update` found no mounted canvas to read.
@@ -439,8 +448,6 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let sink = Arc::clone(&reads);
     let cursor_sink = Arc::clone(&cursor);
     app.add_exclusive_system(Phase::Update, move |world: &mut World| {
-        let _guard = acacia_scripting_core::ffi::world_ptr::enter_world_ptr(world as *mut World)
-            .expect("the scripting runtime owns the world pointer during Update");
         let canvas = FfiEntity::from(canvas);
         if world
             .resource::<acacia_ui::UiDocumentStore>()
@@ -450,14 +457,17 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             sink.lock().unwrap().push(None);
             return;
         }
-        // A managed consumer keeps its own cursor and resumes from it, which is
-        // what makes the read non-draining across frames.
-        let mut cursor = cursor_sink.lock().unwrap();
-        let (events, next) = decode_actions(&read_action_message(canvas, *cursor));
-        *cursor = next;
-        sink.lock()
-            .unwrap()
-            .push(Some(events.iter().map(|event| event.kind).collect()));
+        acacia_scripting_core::ffi::world_ptr::enter_world(world, |_| {
+            // A managed consumer keeps its own cursor and resumes from it, which is
+            // what makes the read non-draining across frames.
+            let mut cursor = cursor_sink.lock().unwrap();
+            let (events, next) = decode_actions(&read_action_message(canvas, *cursor));
+            *cursor = next;
+            sink.lock()
+                .unwrap()
+                .push(Some(events.iter().map(|event| event.kind).collect()));
+        })
+        .expect("the scripting runtime owns the world pointer during Update");
     });
 
     // Frame one mounts and lays the canvas out, frame two presses on the action
@@ -503,17 +513,18 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     );
     let play = acacia_ui::UiActionId::from_name("play");
     drop(reads);
-    set_world_ptr(&mut app.world as *mut World);
-    let (events, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
-    assert!(
-        events
-            .iter()
-            .filter(|event| event.kind == acacia_ui::UiActionKind::Command)
-            .all(|event| matches!(
-                event.payload.data(),
-                Ok(acacia_ui::UiActionPayloadData::Command(command)) if command.action == play
-            )),
-        "actions stay addressed by authored name, never by DOM index"
-    );
-    clear_world_ptr();
+    enter_world(&mut app.world, |_| {
+        let (events, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        assert!(
+            events
+                .iter()
+                .filter(|event| event.kind == acacia_ui::UiActionKind::Command)
+                .all(|event| matches!(
+                    event.payload.data(),
+                    Ok(acacia_ui::UiActionPayloadData::Command(command)) if command.action == play
+                )),
+            "actions stay addressed by authored name, never by DOM index"
+        );
+    })
+    .expect("no world is bound");
 }

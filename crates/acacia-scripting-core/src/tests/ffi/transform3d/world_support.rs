@@ -1,5 +1,5 @@
     use super::*;
-    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
@@ -9,7 +9,6 @@
 
     /// Build a world with the transform + hierarchy components registered.
     fn fresh_world() -> World {
-        clear_world_ptr();
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();

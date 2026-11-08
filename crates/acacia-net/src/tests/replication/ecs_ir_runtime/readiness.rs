@@ -59,16 +59,9 @@ fn empty_world_completes_readiness_and_disconnect_resets_it() {
 
 #[cfg(feature = "ffi")]
 fn ffi_ready(app: &mut App) -> u8 {
-    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-    struct Binding;
-    impl Drop for Binding {
-        fn drop(&mut self) {
-            clear_world_ptr();
-        }
-    }
-    set_world_ptr(&mut app.world);
-    let _binding = Binding;
-    crate::ffi::acacia_net_peer_ready(7)
+    use acacia_scripting_core::ffi::world_ptr::enter_world;
+    enter_world(&mut app.world, |_| crate::ffi::acacia_net_peer_ready(7))
+        .expect("no world is bound")
 }
 
 #[test]

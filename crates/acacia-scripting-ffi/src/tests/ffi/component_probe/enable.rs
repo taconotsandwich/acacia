@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{self, DeferredCommandScope};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
@@ -9,49 +9,55 @@ fn transform_enablement_is_rejected_immediately_and_when_deferred() {
     let id = world.register_component::<LocalTransform3D>("LocalTransform3D");
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let ffi = FfiEntity::from(entity);
-    for deferred in [false, true] {
-        let scope = deferred.then(|| unsafe { DeferredCommandScope::enter_raw(&mut world) });
-        script_commands::begin_script_overlay();
-        for enabled in [FfiBool::FALSE, FfiBool::TRUE] {
-            let mut output = FfiBool::TRUE;
-            assert_eq!(
-                unsafe { acacia_component_get_enabled(ffi, TRANSFORM_3D_KIND, &mut output) },
-                StatusCode::InvalidArgument
-            );
-            assert!(bool::from(output));
-            assert_eq!(
-                acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, enabled),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                script_commands::overlay_get_component_enabled(entity, id),
-                None
-            );
+    enter_world(&mut world, |scope| {
+        let ffi = FfiEntity::from(entity);
+        for deferred in [false, true] {
+            let commands = deferred.then(|| {
+                scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world))
+            });
+            script_commands::begin_script_overlay();
+            for enabled in [FfiBool::FALSE, FfiBool::TRUE] {
+                let mut output = FfiBool::TRUE;
+                assert_eq!(
+                    unsafe { acacia_component_get_enabled(ffi, TRANSFORM_3D_KIND, &mut output) },
+                    StatusCode::InvalidArgument
+                );
+                assert!(bool::from(output));
+                assert_eq!(
+                    acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, enabled),
+                    StatusCode::InvalidArgument
+                );
+                assert_eq!(
+                    script_commands::overlay_get_component_enabled(entity, id),
+                    None
+                );
+            }
+            if let Some(commands) = commands {
+                commands.commit();
+            }
+            scope.with_mut(script_commands::flush_core_commands);
+            script_commands::end_script_overlay();
+            scope.with_mut(|world| {
+                assert!(world.get_component::<LocalTransform3D>(entity).is_some());
+                assert!(world.is_active_in_hierarchy(entity));
+            });
         }
-        if let Some(scope) = scope {
-            scope.commit();
-        }
-        script_commands::flush_core_commands(&mut world);
-        script_commands::end_script_overlay();
-        assert!(world.get_component::<LocalTransform3D>(entity).is_some());
-        assert!(world.is_active_in_hierarchy(entity));
-    }
-    assert_eq!(
-        acacia_component_set_enabled(ffi, 999, FfiBool::TRUE),
-        StatusCode::InvalidArgument
-    );
-    let bare = world.spawn();
-    assert_eq!(
-        acacia_component_set_enabled(bare.into(), TRANSFORM_3D_KIND, FfiBool::TRUE),
-        StatusCode::ComponentNotFound
-    );
-    world.despawn(entity);
-    assert_eq!(
-        acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, FfiBool::TRUE),
-        StatusCode::EntityDead
-    );
+        assert_eq!(
+            acacia_component_set_enabled(ffi, 999, FfiBool::TRUE),
+            StatusCode::InvalidArgument
+        );
+        let bare = scope.with_mut(|world| world.spawn());
+        assert_eq!(
+            acacia_component_set_enabled(bare.into(), TRANSFORM_3D_KIND, FfiBool::TRUE),
+            StatusCode::ComponentNotFound
+        );
+        scope.with_mut(|world| world.despawn(entity));
+        assert_eq!(
+            acacia_component_set_enabled(ffi, TRANSFORM_3D_KIND, FfiBool::TRUE),
+            StatusCode::EntityDead
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -67,28 +73,31 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
     let entity = world.spawn();
     world.add_component(entity, Camera3D::default());
     world.set_active(entity, false);
-    let _context = enter_world_ptr(&mut world).unwrap();
-    let scope = unsafe { DeferredCommandScope::enter_raw(&mut world) };
-    script_commands::begin_script_overlay();
-    for enabled in [false, true, false] {
-        assert_eq!(
-            acacia_component_set_enabled(entity.into(), 12, enabled.into()),
-            StatusCode::Ok
-        );
-        let mut output = FfiBool::FALSE;
-        assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), 12, &mut output) },
-            StatusCode::Ok
-        );
-        assert_eq!(bool::from(output), enabled);
-        assert!(world.is_component_enabled::<Camera3D>(entity));
-    }
-    scope.commit();
-    script_commands::flush_core_commands(&mut world);
-    script_commands::end_script_overlay();
-    assert!(!world.is_component_enabled::<Camera3D>(entity));
-    assert!(world.get_component::<Camera3D>(entity).is_some());
-    assert!(!world.is_active_in_hierarchy(entity));
+    enter_world(&mut world, |scope| {
+        let commands =
+            scope.with_mut(|world| DeferredCommandScope::enter_without_write_access(world));
+        script_commands::begin_script_overlay();
+        for enabled in [false, true, false] {
+            assert_eq!(
+                acacia_component_set_enabled(entity.into(), 12, enabled.into()),
+                StatusCode::Ok
+            );
+            let mut output = FfiBool::FALSE;
+            assert_eq!(
+                unsafe { acacia_component_get_enabled(entity.into(), 12, &mut output) },
+                StatusCode::Ok
+            );
+            assert_eq!(bool::from(output), enabled);
+            scope.with_mut(|world| assert!(world.is_component_enabled::<Camera3D>(entity)));
+        }
+        commands.commit();
+        scope.with_mut(script_commands::flush_core_commands);
+        script_commands::end_script_overlay();
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<Camera3D>(entity)));
+        scope.with_mut(|world| assert!(world.get_component::<Camera3D>(entity).is_some()));
+        scope.with_mut(|world| assert!(!world.is_active_in_hierarchy(entity)));
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -104,8 +113,48 @@ fn line_and_trail_enable_use_the_common_component_api() {
     let entity = world.spawn();
     world.add_component(entity, acacia_line::LineRendererData::default());
     world.add_component(entity, acacia_line::TrailRendererData::default());
-    let _context = enter_world_ptr(&mut world).unwrap();
-    for kind in [16, 17] {
+    enter_world(&mut world, |scope| {
+        for kind in [16, 17] {
+            let mut enabled = FfiBool::FALSE;
+            assert_eq!(
+                unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+                StatusCode::Ok
+            );
+            assert!(bool::from(enabled));
+            assert_eq!(
+                acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
+                StatusCode::Ok
+            );
+            assert!(!bool::from(enabled));
+            assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
+        }
+        scope.with_mut(|world| {
+            assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity))
+        });
+        scope.with_mut(|world| {
+            assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity))
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test checks the enable bit the FFI sets"
+)]
+fn zone_enablement_uses_the_common_component_api<Z>(name: &'static str, kind: u32)
+where
+    Z: acacia_ecs::EnableableComponent + Default,
+{
+    let mut world = World::new();
+    world.register_component::<Z>(name);
+    let entity = world.spawn();
+    world.add_component(entity, Z::default());
+    enter_world(&mut world, |scope| {
         let mut enabled = FfiBool::FALSE;
         assert_eq!(
             unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
@@ -121,43 +170,10 @@ fn line_and_trail_enable_use_the_common_component_api() {
             StatusCode::Ok
         );
         assert!(!bool::from(enabled));
-        assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
-    }
-    assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity));
-    assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity));
-}
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test checks the enable bit the FFI sets"
-)]
-fn zone_enablement_uses_the_common_component_api<Z>(name: &'static str, kind: u32)
-where
-    Z: acacia_ecs::EnableableComponent + Default,
-{
-    let mut world = World::new();
-    world.register_component::<Z>(name);
-    let entity = world.spawn();
-    world.add_component(entity, Z::default());
-    let _context = enter_world_ptr(&mut world).unwrap();
-
-    let mut enabled = FfiBool::FALSE;
-    assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert!(bool::from(enabled));
-    assert_eq!(
-        acacia_component_set_enabled(entity.into(), kind, FfiBool::FALSE),
-        StatusCode::Ok
-    );
-    assert_eq!(
-        unsafe { acacia_component_get_enabled(entity.into(), kind, &mut enabled) },
-        StatusCode::Ok
-    );
-    assert!(!bool::from(enabled));
-    assert!(!world.is_component_enabled::<Z>(entity));
-    assert!(world.get_component::<Z>(entity).is_some());
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<Z>(entity)));
+        scope.with_mut(|world| assert!(world.get_component::<Z>(entity).is_some()));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -196,24 +212,30 @@ fn terrain_enable_bit_round_trips_through_the_managed_kind() {
             streaming_config: StreamingConfig::default(),
         },
     );
-    let _context = enter_world_ptr(&mut world).unwrap();
-    assert_eq!(
-        acacia_component_exists(entity.into(), TERRAIN_3D_KIND),
-        StatusCode::Ok
-    );
-    for enabled in [false, true] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_component_set_enabled(entity.into(), TERRAIN_3D_KIND, enabled.into()),
+            acacia_component_exists(entity.into(), TERRAIN_3D_KIND),
             StatusCode::Ok
         );
-        let mut output = FfiBool::from(!enabled);
-        assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output) },
-            StatusCode::Ok
-        );
-        assert_eq!(bool::from(output), enabled);
-        assert_eq!(world.is_component_enabled::<Terrain3D>(entity), enabled);
-    }
+        for enabled in [false, true] {
+            assert_eq!(
+                acacia_component_set_enabled(entity.into(), TERRAIN_3D_KIND, enabled.into()),
+                StatusCode::Ok
+            );
+            let mut output = FfiBool::from(!enabled);
+            assert_eq!(
+                unsafe {
+                    acacia_component_get_enabled(entity.into(), TERRAIN_3D_KIND, &mut output)
+                },
+                StatusCode::Ok
+            );
+            assert_eq!(bool::from(output), enabled);
+            scope.with_mut(|world| {
+                assert_eq!(world.is_component_enabled::<Terrain3D>(entity), enabled);
+            });
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "acacia-terrain3d")]
@@ -229,38 +251,42 @@ fn terrain_streaming_source_is_a_listed_enableable_managed_kind() {
     world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     let entity = world.spawn();
     world.add_component(entity, TerrainStreamingSource {});
-    let _context = enter_world_ptr(&mut world).unwrap();
-    assert_eq!(
-        acacia_component_exists(entity.into(), STREAMING_SOURCE_KIND),
-        StatusCode::Ok
-    );
-    let mut first = u32::MAX;
-    assert_eq!(
-        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        first, STREAMING_SOURCE_KIND,
-        "GetComponents<Component>() must list the source"
-    );
-    for enabled in [false, true] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_component_set_enabled(entity.into(), STREAMING_SOURCE_KIND, enabled.into()),
+            acacia_component_exists(entity.into(), STREAMING_SOURCE_KIND),
             StatusCode::Ok
         );
-        let mut output = FfiBool::from(!enabled);
+        let mut first = u32::MAX;
         assert_eq!(
-            unsafe {
-                acacia_component_get_enabled(entity.into(), STREAMING_SOURCE_KIND, &mut output)
-            },
+            unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
             StatusCode::Ok
         );
-        assert_eq!(bool::from(output), enabled);
         assert_eq!(
-            world.is_component_enabled::<TerrainStreamingSource>(entity),
-            enabled
+            first, STREAMING_SOURCE_KIND,
+            "GetComponents<Component>() must list the source"
         );
-    }
+        for enabled in [false, true] {
+            assert_eq!(
+                acacia_component_set_enabled(entity.into(), STREAMING_SOURCE_KIND, enabled.into()),
+                StatusCode::Ok
+            );
+            let mut output = FfiBool::from(!enabled);
+            assert_eq!(
+                unsafe {
+                    acacia_component_get_enabled(entity.into(), STREAMING_SOURCE_KIND, &mut output)
+                },
+                StatusCode::Ok
+            );
+            assert_eq!(bool::from(output), enabled);
+            scope.with_mut(|world| {
+                assert_eq!(
+                    world.is_component_enabled::<TerrainStreamingSource>(entity),
+                    enabled
+                );
+            });
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[cfg(feature = "acacia-tilemap3d")]
@@ -276,31 +302,37 @@ fn tilemap3d_is_a_listed_enableable_managed_kind() {
     world.register_component::<Tilemap3D>("Tilemap3D");
     let entity = world.spawn();
     world.add_component(entity, Tilemap3D::new());
-    let _context = enter_world_ptr(&mut world).unwrap();
-    assert_eq!(
-        acacia_component_exists(entity.into(), TILEMAP_3D_KIND),
-        StatusCode::Ok
-    );
-    let mut first = u32::MAX;
-    assert_eq!(
-        unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
-        StatusCode::Ok
-    );
-    assert_eq!(
-        first, TILEMAP_3D_KIND,
-        "GetComponents<Component>() must list the tilemap"
-    );
-    for enabled in [false, true] {
+    enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_component_set_enabled(entity.into(), TILEMAP_3D_KIND, enabled.into()),
+            acacia_component_exists(entity.into(), TILEMAP_3D_KIND),
             StatusCode::Ok
         );
-        let mut output = FfiBool::from(!enabled);
+        let mut first = u32::MAX;
         assert_eq!(
-            unsafe { acacia_component_get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output) },
+            unsafe { acacia_component_first(entity.into(), COMPONENT_CATEGORY, &mut first) },
             StatusCode::Ok
         );
-        assert_eq!(bool::from(output), enabled);
-        assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);
-    }
+        assert_eq!(
+            first, TILEMAP_3D_KIND,
+            "GetComponents<Component>() must list the tilemap"
+        );
+        for enabled in [false, true] {
+            assert_eq!(
+                acacia_component_set_enabled(entity.into(), TILEMAP_3D_KIND, enabled.into()),
+                StatusCode::Ok
+            );
+            let mut output = FfiBool::from(!enabled);
+            assert_eq!(
+                unsafe {
+                    acacia_component_get_enabled(entity.into(), TILEMAP_3D_KIND, &mut output)
+                },
+                StatusCode::Ok
+            );
+            assert_eq!(bool::from(output), enabled);
+            scope.with_mut(|world| {
+                assert_eq!(world.is_component_enabled::<Tilemap3D>(entity), enabled);
+            });
+        }
+    })
+    .expect("no world is bound");
 }

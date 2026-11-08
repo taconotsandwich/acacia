@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_video::{
     BackendId, PlaybackError, VideoError, VideoErrorCategory, VideoSurfaceId, VideoSurfaceToken,
 };
@@ -59,28 +59,27 @@ fn read_message(index: i32) -> String {
 #[test]
 fn read_drains_lifecycle_events() {
     let (mut world, entity) = world_with_event(VideoEventKind::Looped);
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    let count =
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) };
-    assert_eq!(count, 1);
-    assert_eq!(out[0].entity, FfiEntity::from(entity).0);
-    assert_eq!(out[0].abi_version, VIDEO_ABI_V1);
-    assert_eq!(out[0].event_type, FfiVideoEventType::LOOPED);
-    assert_eq!(
-        out[0].surface,
-        token_for(entity, "intro"),
-        "the token an event carries is the one an authored id resolves to"
-    );
-    assert_eq!(out[0].surface_stable, 1);
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        0,
-        "events are drained"
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        let count =
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) };
+        assert_eq!(count, 1);
+        assert_eq!(out[0].entity, FfiEntity::from(entity).0);
+        assert_eq!(out[0].abi_version, VIDEO_ABI_V1);
+        assert_eq!(out[0].event_type, FfiVideoEventType::LOOPED);
+        assert_eq!(
+            out[0].surface,
+            token_for(entity, "intro"),
+            "the token an event carries is the one an authored id resolves to"
+        );
+        assert_eq!(out[0].surface_stable, 1);
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            0,
+            "events are drained"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -114,23 +113,22 @@ fn abi_mismatch_is_rejected_before_touching_the_event_buffer() {
 #[test]
 fn a_lifecycle_event_carries_no_failure() {
     let (mut world, _) = world_with_event(VideoEventKind::Started);
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    assert_eq!(
-        out[0].error_category,
-        FfiVideoErrorCategory(0),
-        "the unused zero is what says 'this is not a failure'"
-    );
-    assert_eq!(out[0].error_backend, FfiVideoBackend(0));
-    assert_eq!(out[0].error_retryable, 0);
-    assert_eq!(read_message(0), "", "a lifecycle event has nothing to say");
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        assert_eq!(
+            out[0].error_category,
+            FfiVideoErrorCategory(0),
+            "the unused zero is what says 'this is not a failure'"
+        );
+        assert_eq!(out[0].error_backend, FfiVideoBackend(0));
+        assert_eq!(out[0].error_retryable, 0);
+        assert_eq!(read_message(0), "", "a lifecycle event has nothing to say");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -140,32 +138,31 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
         &error,
         Some(BackendId::Vulkan),
     )));
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    assert_eq!(out[0].event_type, FfiVideoEventType::ERROR);
-    assert_eq!(
-        out[0].error_category,
-        FfiVideoErrorCategory(VideoErrorCategory::Decode.code())
-    );
-    assert_eq!(
-        out[0].error_backend,
-        FfiVideoBackend(BackendId::Vulkan.code())
-    );
-    assert_eq!(
-        out[0].error_retryable, 0,
-        "a rejected bitstream fails again"
-    );
-    assert!(
-        read_message(0).contains("frame 4 rejected"),
-        "the text the decoder produced is no longer dropped"
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        assert_eq!(out[0].event_type, FfiVideoEventType::ERROR);
+        assert_eq!(
+            out[0].error_category,
+            FfiVideoErrorCategory(VideoErrorCategory::Decode.code())
+        );
+        assert_eq!(
+            out[0].error_backend,
+            FfiVideoBackend(BackendId::Vulkan.code())
+        );
+        assert_eq!(
+            out[0].error_retryable, 0,
+            "a rejected bitstream fails again"
+        );
+        assert!(
+            read_message(0).contains("frame 4 rejected"),
+            "the text the decoder produced is no longer dropped"
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -173,66 +170,63 @@ fn a_load_failure_is_retryable_and_names_no_backend() {
     let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source(
         "clip.webm not found",
     )));
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    assert_eq!(
-        out[0].error_category,
-        FfiVideoErrorCategory(VideoErrorCategory::Source.code())
-    );
-    assert_eq!(
-        out[0].error_backend,
-        FfiVideoBackend(0),
-        "nothing was opened, so no backend produced it"
-    );
-    assert_eq!(out[0].error_retryable, 1);
-    assert_eq!(read_message(0), "clip.webm not found");
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        assert_eq!(
+            out[0].error_category,
+            FfiVideoErrorCategory(VideoErrorCategory::Source.code())
+        );
+        assert_eq!(
+            out[0].error_backend,
+            FfiVideoBackend(0),
+            "nothing was opened, so no backend produced it"
+        );
+        assert_eq!(out[0].error_retryable, 1);
+        assert_eq!(read_message(0), "clip.webm not found");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn a_short_buffer_reports_the_size_it_needs_without_writing() {
     let (mut world, _) = world_with_event(VideoEventKind::Error(PlaybackError::source("too long")));
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    let mut buf = [0xABu8; 4];
-    let required = unsafe { acacia_video_event_message(0, buf.as_mut_ptr(), buf.len() as i32) };
-    assert_eq!(required, "too long".len() as i32 + 1);
-    assert_eq!(buf, [0xAB; 4], "nothing is written into a buffer too small");
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        let mut buf = [0xABu8; 4];
+        let required = unsafe { acacia_video_event_message(0, buf.as_mut_ptr(), buf.len() as i32) };
+        assert_eq!(required, "too long".len() as i32 + 1);
+        assert_eq!(buf, [0xAB; 4], "nothing is written into a buffer too small");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn a_message_index_outside_the_last_drain_is_rejected() {
     let (mut world, _) = world_with_event(VideoEventKind::Started);
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    assert_eq!(
-        unsafe { acacia_video_event_message(1, std::ptr::null_mut(), 0) },
-        -1
-    );
-    assert_eq!(
-        unsafe { acacia_video_event_message(-1, std::ptr::null_mut(), 0) },
-        -1
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        assert_eq!(
+            unsafe { acacia_video_event_message(1, std::ptr::null_mut(), 0) },
+            -1
+        );
+        assert_eq!(
+            unsafe { acacia_video_event_message(-1, std::ptr::null_mut(), 0) },
+            -1
+        );
+    })
+    .expect("no world is bound");
 }
 
 /// The schema declares the categories a second time so the managed side gets a
@@ -385,20 +379,19 @@ fn a_positional_surface_reports_that_its_token_will_move() {
         |entity, _| VideoSurfaceId::positional(entity, 12),
         VideoEventKind::Started,
     );
-    set_world_ptr(&mut world);
-
-    let mut out = [blank_event()];
-    assert_eq!(
-        unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
-        1
-    );
-    assert_ne!(out[0].surface, 0, "it is still a surface");
-    assert_eq!(out[0].surface_stable, 0);
-    assert_ne!(
-        out[0].surface,
-        token_for(entity, "12"),
-        "a position must not collide with the id that spells it"
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut out = [blank_event()];
+        assert_eq!(
+            unsafe { acacia_video_events_read(VIDEO_ABI_V1, out.as_mut_ptr(), out.len() as i32) },
+            1
+        );
+        assert_ne!(out[0].surface, 0, "it is still a surface");
+        assert_eq!(out[0].surface_stable, 0);
+        assert_ne!(
+            out[0].surface,
+            token_for(entity, "12"),
+            "a position must not collide with the id that spells it"
+        );
+    })
+    .expect("no world is bound");
 }

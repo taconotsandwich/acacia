@@ -18,24 +18,27 @@ fn type_text(world: &mut World, queue: &InputQueue, text: &str) -> String {
 fn injected_text_reaches_the_game_only_while_a_text_session_is_open() {
     let mut world = setup_world_with_input();
     let queue = InputQueue::install(world.resource_mut::<InputResource>());
-    set_world_ptr(&mut world);
-    assert_eq!(
-        type_text(&mut world, &queue, "a"),
-        "",
-        "no session, no text"
-    );
-    let session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
-    assert_ne!(session, 0);
-    assert_eq!(
-        type_text(&mut world, &queue, "b"),
-        "b",
-        "an open session takes it"
-    );
-    assert_eq!(acacia_input_text_session_end(session), StatusCode::Ok);
-    assert_eq!(
-        type_text(&mut world, &queue, "c"),
-        "",
-        "ending it turns text off"
-    );
-    clear_world_ptr();
+    enter_world(&mut world, |scope| {
+        scope.with_mut(|world| {
+            assert_eq!(type_text(world, &queue, "a"), "", "no session, no text");
+        });
+        let session = acacia_input_text_session_begin(1, 0.0, 0.0, 0.0, 0.0, 0, 0);
+        assert_ne!(session, 0);
+        scope.with_mut(|world| {
+            assert_eq!(
+                type_text(world, &queue, "b"),
+                "b",
+                "an open session takes it"
+            );
+        });
+        assert_eq!(acacia_input_text_session_end(session), StatusCode::Ok);
+        scope.with_mut(|world| {
+            assert_eq!(
+                type_text(world, &queue, "c"),
+                "",
+                "ending it turns text off"
+            );
+        });
+    })
+    .expect("no world is bound");
 }

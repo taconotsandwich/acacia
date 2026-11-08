@@ -52,7 +52,7 @@ pub fn invoke_native_rpc(
     };
     let timing = crate::invoke::FrameTiming::read(world);
     let seams = registry.seams();
-    let owns_scope = !script_commands::is_deferred_for(world as *mut acacia_ecs::World);
+    let owns_scope = !script_commands::is_deferred_for(world);
     let mut scope = script_commands::DeferredWorldScope::enter(world);
     let completed = crate::invoke::invoke_instance(
         scope.world(),

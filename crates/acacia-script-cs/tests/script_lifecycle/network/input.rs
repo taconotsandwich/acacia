@@ -194,13 +194,17 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         client.update();
     }
     {
-        let _binding = enter_world_ptr(&mut server.world).unwrap();
-        server.world.despawn(entity);
+        enter_world(&mut server.world, |scope| {
+            scope.with_mut(|world| world.despawn(entity));
+        })
+        .expect("no world is bound");
     }
     verify_compiled_client_prediction(&mut client, &mut server, &registry, probe);
     *source = server.world;
-    let _binding = enter_world_ptr(source as *mut World).unwrap();
-    assert_eq!(source.alive_count(), 0);
+    enter_world(source, |scope| {
+        scope.with_mut(|world| assert_eq!(world.alive_count(), 0));
+    })
+    .expect("no world is bound");
 }
 
 fn verify_compiled_client_prediction(
@@ -271,17 +275,19 @@ fn verify_compiled_client_prediction(
             let mut scope = acacia_scripting_core::script_commands::DeferredWorldScope::enter(
                 &mut client.world,
             );
-            {
-                let _binding = enter_world_ptr(scope.world()).unwrap();
+            enter_world(scope.world(), |_| {
                 assert_eq!((probe.send_input)(handle, predicted), 0);
-            }
+            })
+            .expect("no world is bound");
             scope.commit();
             acacia_scripting_core::script_commands::flush_core_commands(&mut client.world);
         }
         client.update();
         {
-            let _binding = enter_world_ptr(&mut client.world).unwrap();
-            assert_eq!((probe.verify_input)(handle, predicted, 1), 0);
+            enter_world(&mut client.world, |_| {
+                assert_eq!((probe.verify_input)(handle, predicted, 1), 0);
+            })
+            .expect("no world is bound");
         }
         for _ in 0..24 {
             server.update();
@@ -300,8 +306,10 @@ fn verify_compiled_client_prediction(
         assert_eq!(ack.sequence.0, tick);
         assert_eq!(ack.server_tick, 400);
         {
-            let _binding = enter_world_ptr(&mut client.world).unwrap();
-            assert_eq!((probe.verify_input)(handle, authoritative, 1), 0);
+            enter_world(&mut client.world, |_| {
+                assert_eq!((probe.verify_input)(handle, authoritative, 1), 0);
+            })
+            .expect("no world is bound");
         }
     }
     interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);

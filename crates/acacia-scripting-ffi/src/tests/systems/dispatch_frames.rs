@@ -7,7 +7,6 @@ use super::*;
 
 #[test]
 fn dispatch_phases_noop_without_type_map_and_rebuild_when_map_appears() {
-    clear_world_ptr();
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     world.remove_resource::<ScriptTypeMap>();
@@ -45,7 +44,6 @@ fn dispatch_phases_noop_without_type_map_and_rebuild_when_map_appears() {
 
 #[test]
 fn script_update_brackets_all_callbacks_with_one_managed_frame() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -93,7 +91,6 @@ fn script_update_brackets_all_callbacks_with_one_managed_frame() {
 
 #[test]
 fn steady_state_makes_one_crossing_per_phase() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -133,7 +130,6 @@ fn steady_state_makes_one_crossing_per_phase() {
 
 #[test]
 fn batch_entries_are_cleared_after_every_crossing() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -162,7 +158,6 @@ fn batch_entries_are_cleared_after_every_crossing() {
 
 #[test]
 fn script_update_calls_start_then_update() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -184,7 +179,6 @@ fn script_update_calls_start_then_update() {
 
 #[test]
 fn active_hierarchy_transition_dispatches_enable_disable_once() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -212,7 +206,6 @@ fn active_hierarchy_transition_dispatches_enable_disable_once() {
 
 #[test]
 fn despawn_after_hierarchy_deactivation_does_not_disable_twice() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -242,7 +235,6 @@ fn despawn_after_hierarchy_deactivation_does_not_disable_twice() {
 
 #[test]
 fn active_transitions_steady_state_makes_no_managed_crossings() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -275,7 +267,6 @@ fn active_transitions_steady_state_makes_no_managed_crossings() {
 
 #[test]
 fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
-    clear_world_ptr();
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
@@ -297,7 +288,6 @@ fn active_transitions_steady_state_does_not_mark_script_slots_changed() {
 
 #[test]
 fn component_enable_bits_gate_each_script_and_defer_inactive_lifecycle() {
-    clear_world_ptr();
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");

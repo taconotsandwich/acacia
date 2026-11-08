@@ -21,7 +21,6 @@ fn acacia_net_standalone_create_tick_destroy_drives_idle_world() {
     // Make sure no stale world ptr from another test in this binary
     // is lingering on this thread; `_create` would otherwise hit the
     // can_set guard and return Conflict.
-    clear_world_ptr();
     acacia_clear_error();
 
     // 1) Create an idle standalone session.
@@ -94,7 +93,6 @@ fn acacia_net_standalone_create_tick_destroy_drives_idle_world() {
 
 #[test]
 fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
-    clear_world_ptr();
     acacia_clear_error();
     let mut handle = 0;
     assert_eq!(call_standalone_create(&mut handle), StatusCode::Ok as u32);
@@ -118,13 +116,11 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
     );
     assert_eq!(call_standalone_destroy(&mut handle), StatusCode::Ok as u32);
     assert_eq!(handle, 0);
-    clear_world_ptr();
     acacia_clear_error();
 }
 
 #[test]
 fn standalone_registry_ids_are_not_reused_after_destroy() {
-    clear_world_ptr();
     let mut first = 0;
     assert_eq!(call_standalone_create(&mut first), StatusCode::Ok as u32);
     let first_id = first;
@@ -140,6 +136,5 @@ fn standalone_registry_ids_are_not_reused_after_destroy() {
     );
     assert_eq!(call_standalone_destroy(&mut second), StatusCode::Ok as u32);
     assert_eq!(second, 0);
-    clear_world_ptr();
     acacia_clear_error();
 }

@@ -1,16 +1,14 @@
 use acacia_ecs::world::World;
 
 use super::*;
-use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use crate::ffi::world_ptr::enter_world;
 
 fn setup() -> World {
-    clear_world_ptr();
     World::new()
 }
 
 #[test]
 fn create_entity_no_world_returns_zero() {
-    clear_world_ptr();
     let e = acacia_entity_create();
     assert_eq!(e, FfiEntity(0));
 }
@@ -18,36 +16,33 @@ fn create_entity_no_world_returns_zero() {
 #[test]
 fn create_entity_with_world() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let e = acacia_entity_create();
-    assert_ne!(e, FfiEntity(0));
-    assert_eq!(acacia_entity_is_alive(e), FfiBool::TRUE);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let e = acacia_entity_create();
+        assert_ne!(e, FfiEntity(0));
+        assert_eq!(acacia_entity_is_alive(e), FfiBool::TRUE);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn create_entity_batch_with_world() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let mut entities = [FfiEntity(0); 3];
-    let status = unsafe { acacia_entity_create_batch(entities.as_mut_ptr(), entities.len()) };
-    assert_eq!(status, StatusCode::Ok);
-    assert!(entities.iter().all(|&entity| entity != FfiEntity(0)));
-    assert!(
-        entities
-            .iter()
-            .all(|&entity| acacia_entity_is_alive(entity) == FfiBool::TRUE)
-    );
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let mut entities = [FfiEntity(0); 3];
+        let status = unsafe { acacia_entity_create_batch(entities.as_mut_ptr(), entities.len()) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(entities.iter().all(|&entity| entity != FfiEntity(0)));
+        assert!(
+            entities
+                .iter()
+                .all(|&entity| acacia_entity_is_alive(entity) == FfiBool::TRUE)
+        );
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn create_entity_batch_validates_pointer_and_world() {
-    clear_world_ptr();
     assert_eq!(
         unsafe { acacia_entity_create_batch(std::ptr::null_mut(), 0) },
         StatusCode::Ok
@@ -67,44 +62,41 @@ fn create_entity_batch_validates_pointer_and_world() {
 #[test]
 fn destroy_entity_success() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let e = acacia_entity_create();
-    let status = acacia_entity_destroy(e);
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(acacia_entity_is_alive(e), FfiBool::FALSE);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let e = acacia_entity_create();
+        let status = acacia_entity_destroy(e);
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_entity_is_alive(e), FfiBool::FALSE);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn destroy_entity_batch_reports_partial_statuses() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        let first = acacia_entity_create();
+        let second = acacia_entity_create();
+        let dead = acacia_entity_create();
+        assert_eq!(acacia_entity_destroy(dead), StatusCode::Ok);
+        let entities = [first, dead, second];
+        let mut statuses = [StatusCode::Ok; 3];
 
-    let first = acacia_entity_create();
-    let second = acacia_entity_create();
-    let dead = acacia_entity_create();
-    assert_eq!(acacia_entity_destroy(dead), StatusCode::Ok);
-    let entities = [first, dead, second];
-    let mut statuses = [StatusCode::Ok; 3];
-
-    let status =
-        unsafe { acacia_entity_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 3) };
-    assert_eq!(status, StatusCode::EntityDead);
-    assert_eq!(
-        statuses,
-        [StatusCode::Ok, StatusCode::EntityDead, StatusCode::Ok]
-    );
-    assert_eq!(acacia_entity_is_alive(first), FfiBool::FALSE);
-    assert_eq!(acacia_entity_is_alive(second), FfiBool::FALSE);
-
-    clear_world_ptr();
+        let status =
+            unsafe { acacia_entity_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 3) };
+        assert_eq!(status, StatusCode::EntityDead);
+        assert_eq!(
+            statuses,
+            [StatusCode::Ok, StatusCode::EntityDead, StatusCode::Ok]
+        );
+        assert_eq!(acacia_entity_is_alive(first), FfiBool::FALSE);
+        assert_eq!(acacia_entity_is_alive(second), FfiBool::FALSE);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn destroy_entity_batch_validates_pointer_and_world() {
-    clear_world_ptr();
     assert_eq!(
         unsafe { acacia_entity_destroy_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
         StatusCode::Ok
@@ -125,52 +117,47 @@ fn destroy_entity_batch_validates_pointer_and_world() {
 #[test]
 fn destroy_dead_entity_returns_entity_dead() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let e = acacia_entity_create();
-    acacia_entity_destroy(e);
-    let status = acacia_entity_destroy(e);
-    assert_eq!(status, StatusCode::EntityDead);
-
-    clear_world_ptr();
+    enter_world(&mut world, |_| {
+        let e = acacia_entity_create();
+        acacia_entity_destroy(e);
+        let status = acacia_entity_destroy(e);
+        assert_eq!(status, StatusCode::EntityDead);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn destroy_no_world_returns_internal_error() {
-    clear_world_ptr();
     let status = acacia_entity_destroy(FfiEntity(1));
     assert_eq!(status, StatusCode::InternalError);
 }
 
 #[test]
 fn is_alive_no_world_returns_false() {
-    clear_world_ptr();
     assert_eq!(acacia_entity_is_alive(FfiEntity(1)), FfiBool::FALSE);
 }
 
 #[test]
 fn is_alive_batch_reads_mixed_entities() {
     let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
+        let alive = acacia_entity_create();
+        let dead = acacia_entity_create();
+        assert_eq!(acacia_entity_destroy(dead), StatusCode::Ok);
+        let entities = [alive, dead, FfiEntity(0)];
+        let mut values = [FfiBool::TRUE; 3];
 
-    let alive = acacia_entity_create();
-    let dead = acacia_entity_create();
-    assert_eq!(acacia_entity_destroy(dead), StatusCode::Ok);
-    let entities = [alive, dead, FfiEntity(0)];
-    let mut values = [FfiBool::TRUE; 3];
-
-    let status = unsafe {
-        acacia_entity_is_alive_batch(entities.as_ptr(), values.as_mut_ptr(), entities.len())
-    };
-    assert_eq!(status, StatusCode::Ok);
-    assert_eq!(values, [FfiBool::TRUE, FfiBool::FALSE, FfiBool::FALSE]);
-
-    clear_world_ptr();
+        let status = unsafe {
+            acacia_entity_is_alive_batch(entities.as_ptr(), values.as_mut_ptr(), entities.len())
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(values, [FfiBool::TRUE, FfiBool::FALSE, FfiBool::FALSE]);
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn is_alive_batch_validates_pointer_and_world() {
-    clear_world_ptr();
     assert_eq!(
         unsafe { acacia_entity_is_alive_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
         StatusCode::Ok

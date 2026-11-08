@@ -60,25 +60,26 @@ fn bytes_of(floats: &[f32]) -> Vec<u8> {
 fn create_rotation_drives_rotation_to_target() {
     let mut world = make_world(4);
     let entity = spawn_with_transform(&mut world);
-    let _guard = enter(&mut world);
+    enter_world(&mut world, |scope| {
+        let to = Quat::from_rotation_y(FRAC_PI_2);
+        let status = call(|i, g| {
+            acacia_tween_create_rotation(ffi_entity(entity), to.x, to.y, to.z, to.w, 1.0, i, g)
+        });
+        assert_eq!(status, StatusCode::Ok);
 
-    let to = Quat::from_rotation_y(FRAC_PI_2);
-    let status = call(|i, g| {
-        acacia_tween_create_rotation(ffi_entity(entity), to.x, to.y, to.z, to.w, 1.0, i, g)
-    });
-    assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let half = scope.with_mut(|world| transform(world, entity).rotation);
+        let expected = Quat::from_rotation_y(FRAC_PI_4);
+        assert!(
+            half.abs_diff_eq(expected, EPS),
+            "got {half:?} want {expected:?}"
+        );
 
-    tween_system_tick(&mut world, 0.5);
-    let half = transform(&world, entity).rotation;
-    let expected = Quat::from_rotation_y(FRAC_PI_4);
-    assert!(
-        half.abs_diff_eq(expected, EPS),
-        "got {half:?} want {expected:?}"
-    );
-
-    tween_system_tick(&mut world, 0.5);
-    let end = transform(&world, entity).rotation;
-    assert!(end.abs_diff_eq(to, EPS), "got {end:?} want {to:?}");
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let end = scope.with_mut(|world| transform(world, entity).rotation);
+        assert!(end.abs_diff_eq(to, EPS), "got {end:?} want {to:?}");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -87,41 +88,43 @@ fn create_rotation_reports_dead_entity_and_missing_transform() {
     let dead = spawn_with_transform(&mut world);
     assert!(world.despawn(dead));
     let bare = world.spawn();
-    let _guard = enter(&mut world);
-
-    for (entity, want) in [
-        (dead, StatusCode::EntityDead),
-        (bare, StatusCode::ComponentNotFound),
-    ] {
-        let status = call(|i, g| {
-            acacia_tween_create_rotation(ffi_entity(entity), 0.0, 0.0, 0.0, 1.0, 1.0, i, g)
-        });
-        assert_eq!(status, want);
-    }
+    enter_world(&mut world, |_| {
+        for (entity, want) in [
+            (dead, StatusCode::EntityDead),
+            (bare, StatusCode::ComponentNotFound),
+        ] {
+            let status = call(|i, g| {
+                acacia_tween_create_rotation(ffi_entity(entity), 0.0, 0.0, 0.0, 1.0, 1.0, i, g)
+            });
+            assert_eq!(status, want);
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn create_scale_drives_scale_to_target() {
     let mut world = make_world(4);
     let entity = spawn_with_transform(&mut world);
-    let _guard = enter(&mut world);
+    enter_world(&mut world, |scope| {
+        let to = Vec3::new(2.0, 4.0, 0.5);
+        let status =
+            call(|i, g| acacia_tween_create_scale(ffi_entity(entity), to.x, to.y, to.z, 1.0, i, g));
+        assert_eq!(status, StatusCode::Ok);
 
-    let to = Vec3::new(2.0, 4.0, 0.5);
-    let status =
-        call(|i, g| acacia_tween_create_scale(ffi_entity(entity), to.x, to.y, to.z, 1.0, i, g));
-    assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let half = scope.with_mut(|world| transform(world, entity).scale);
+        let expected = Vec3::new(1.5, 2.5, 0.75);
+        assert!(
+            half.abs_diff_eq(expected, EPS),
+            "got {half:?} want {expected:?}"
+        );
 
-    tween_system_tick(&mut world, 0.5);
-    let half = transform(&world, entity).scale;
-    let expected = Vec3::new(1.5, 2.5, 0.75);
-    assert!(
-        half.abs_diff_eq(expected, EPS),
-        "got {half:?} want {expected:?}"
-    );
-
-    tween_system_tick(&mut world, 0.5);
-    let end = transform(&world, entity).scale;
-    assert!(end.abs_diff_eq(to, EPS), "got {end:?} want {to:?}");
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let end = scope.with_mut(|world| transform(world, entity).scale);
+        assert!(end.abs_diff_eq(to, EPS), "got {end:?} want {to:?}");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -130,34 +133,38 @@ fn create_scale_reports_dead_entity_and_missing_transform() {
     let dead = spawn_with_transform(&mut world);
     assert!(world.despawn(dead));
     let bare = world.spawn();
-    let _guard = enter(&mut world);
-
-    for (entity, want) in [
-        (dead, StatusCode::EntityDead),
-        (bare, StatusCode::ComponentNotFound),
-    ] {
-        let status =
-            call(|i, g| acacia_tween_create_scale(ffi_entity(entity), 2.0, 2.0, 2.0, 1.0, i, g));
-        assert_eq!(status, want);
-    }
+    enter_world(&mut world, |_| {
+        for (entity, want) in [
+            (dead, StatusCode::EntityDead),
+            (bare, StatusCode::ComponentNotFound),
+        ] {
+            let status = call(|i, g| {
+                acacia_tween_create_scale(ffi_entity(entity), 2.0, 2.0, 2.0, 1.0, i, g)
+            });
+            assert_eq!(status, want);
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[test]
 fn create_uniform_scale_drives_every_axis_to_target() {
     let mut world = make_world(4);
     let entity = spawn_with_transform(&mut world);
-    let _guard = enter(&mut world);
+    enter_world(&mut world, |scope| {
+        let status =
+            call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 3.0, 1.0, i, g));
+        assert_eq!(status, StatusCode::Ok);
 
-    let status = call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 3.0, 1.0, i, g));
-    assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let half = scope.with_mut(|world| transform(world, entity).scale);
+        assert!(half.abs_diff_eq(Vec3::splat(2.0), EPS), "got {half:?}");
 
-    tween_system_tick(&mut world, 0.5);
-    let half = transform(&world, entity).scale;
-    assert!(half.abs_diff_eq(Vec3::splat(2.0), EPS), "got {half:?}");
-
-    tween_system_tick(&mut world, 0.5);
-    let end = transform(&world, entity).scale;
-    assert!(end.abs_diff_eq(Vec3::splat(3.0), EPS), "got {end:?}");
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        let end = scope.with_mut(|world| transform(world, entity).scale);
+        assert!(end.abs_diff_eq(Vec3::splat(3.0), EPS), "got {end:?}");
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -166,16 +173,17 @@ fn create_uniform_scale_reports_dead_entity_and_missing_transform() {
     let dead = spawn_with_transform(&mut world);
     assert!(world.despawn(dead));
     let bare = world.spawn();
-    let _guard = enter(&mut world);
-
-    for (entity, want) in [
-        (dead, StatusCode::EntityDead),
-        (bare, StatusCode::ComponentNotFound),
-    ] {
-        let status =
-            call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 2.0, 1.0, i, g));
-        assert_eq!(status, want);
-    }
+    enter_world(&mut world, |_| {
+        for (entity, want) in [
+            (dead, StatusCode::EntityDead),
+            (bare, StatusCode::ComponentNotFound),
+        ] {
+            let status =
+                call(|i, g| acacia_tween_create_uniform_scale(ffi_entity(entity), 2.0, 1.0, i, g));
+            assert_eq!(status, want);
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -186,16 +194,18 @@ fn create_float_drives_field_at_byte_offset_to_target() {
     world
         .add_component_by_id(entity, id, &bytes_of(&[-1.0, 2.0, -1.0]))
         .unwrap();
-    let _guard = enter(&mut world);
+    enter_world(&mut world, |scope| {
+        let status =
+            call(|i, g| acacia_tween_create_float(ffi_entity(entity), raw, 4, 6.0, 1.0, i, g));
+        assert_eq!(status, StatusCode::Ok);
 
-    let status = call(|i, g| acacia_tween_create_float(ffi_entity(entity), raw, 4, 6.0, 1.0, i, g));
-    assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 4.0, -1.0]));
 
-    tween_system_tick(&mut world, 0.5);
-    assert_eq!(floats(&world, entity, id), [-1.0, 4.0, -1.0]);
-
-    tween_system_tick(&mut world, 0.5);
-    assert_eq!(floats(&world, entity, id), [-1.0, 6.0, -1.0]);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 6.0, -1.0]));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -207,32 +217,33 @@ fn create_float_reports_dead_entity_and_missing_field() {
     let target = world.spawn();
     world.add_component_by_id(target, id, &[0; 8]).unwrap();
     let bare = world.spawn();
-    let _guard = enter(&mut world);
-
-    // Type id 0 is the sentinel the managed side passes for an unregistered
-    // component type.
-    for (entity, component_type, byte_offset, want) in [
-        (dead, raw, 0, StatusCode::EntityDead),
-        (bare, raw, 0, StatusCode::ComponentNotFound),
-        (target, 0, 0, StatusCode::ComponentNotFound),
-        (target, raw, 5, StatusCode::ComponentNotFound),
-    ] {
-        let status = call(|i, g| {
-            acacia_tween_create_float(
-                ffi_entity(entity),
-                component_type,
-                byte_offset,
-                1.0,
-                1.0,
-                i,
-                g,
-            )
-        });
-        assert_eq!(
-            status, want,
-            "component {component_type} offset {byte_offset}"
-        );
-    }
+    enter_world(&mut world, |_| {
+        // Type id 0 is the sentinel the managed side passes for an unregistered
+        // component type.
+        for (entity, component_type, byte_offset, want) in [
+            (dead, raw, 0, StatusCode::EntityDead),
+            (bare, raw, 0, StatusCode::ComponentNotFound),
+            (target, 0, 0, StatusCode::ComponentNotFound),
+            (target, raw, 5, StatusCode::ComponentNotFound),
+        ] {
+            let status = call(|i, g| {
+                acacia_tween_create_float(
+                    ffi_entity(entity),
+                    component_type,
+                    byte_offset,
+                    1.0,
+                    1.0,
+                    i,
+                    g,
+                )
+            });
+            assert_eq!(
+                status, want,
+                "component {component_type} offset {byte_offset}"
+            );
+        }
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -243,30 +254,31 @@ fn create_color_drives_field_at_byte_offset_to_target() {
     world
         .add_component_by_id(entity, id, &bytes_of(&[-1.0, 1.0, 0.0, 0.0, 1.0]))
         .unwrap();
-    let _guard = enter(&mut world);
+    enter_world(&mut world, |scope| {
+        let to = Vec4::new(0.0, 0.0, 1.0, 0.5);
+        let status = call(|i, g| {
+            acacia_tween_create_color(
+                ffi_entity(entity),
+                raw,
+                4,
+                to.x,
+                to.y,
+                to.z,
+                to.w,
+                1.0,
+                i,
+                g,
+            )
+        });
+        assert_eq!(status, StatusCode::Ok);
 
-    let to = Vec4::new(0.0, 0.0, 1.0, 0.5);
-    let status = call(|i, g| {
-        acacia_tween_create_color(
-            ffi_entity(entity),
-            raw,
-            4,
-            to.x,
-            to.y,
-            to.z,
-            to.w,
-            1.0,
-            i,
-            g,
-        )
-    });
-    assert_eq!(status, StatusCode::Ok);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 0.5, 0.0, 0.5, 0.75]));
 
-    tween_system_tick(&mut world, 0.5);
-    assert_eq!(floats(&world, entity, id), [-1.0, 0.5, 0.0, 0.5, 0.75]);
-
-    tween_system_tick(&mut world, 0.5);
-    assert_eq!(floats(&world, entity, id), [-1.0, 0.0, 0.0, 1.0, 0.5]);
+        scope.with_mut(|world| tween_system_tick(world, 0.5));
+        scope.with_mut(|world| assert_eq!(floats(world, entity, id), [-1.0, 0.0, 0.0, 1.0, 0.5]));
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -278,33 +290,34 @@ fn create_color_reports_dead_entity_and_missing_field() {
     let target = world.spawn();
     world.add_component_by_id(target, id, &[0; 16]).unwrap();
     let bare = world.spawn();
-    let _guard = enter(&mut world);
-
-    // Type id 0 is the sentinel the managed side passes for an unregistered
-    // component type.
-    for (entity, component_type, byte_offset, want) in [
-        (dead, raw, 0, StatusCode::EntityDead),
-        (bare, raw, 0, StatusCode::ComponentNotFound),
-        (target, 0, 0, StatusCode::ComponentNotFound),
-        (target, raw, 4, StatusCode::ComponentNotFound),
-    ] {
-        let status = call(|i, g| {
-            acacia_tween_create_color(
-                ffi_entity(entity),
-                component_type,
-                byte_offset,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-                1.0,
-                i,
-                g,
-            )
-        });
-        assert_eq!(
-            status, want,
-            "component {component_type} offset {byte_offset}"
-        );
-    }
+    enter_world(&mut world, |_| {
+        // Type id 0 is the sentinel the managed side passes for an unregistered
+        // component type.
+        for (entity, component_type, byte_offset, want) in [
+            (dead, raw, 0, StatusCode::EntityDead),
+            (bare, raw, 0, StatusCode::ComponentNotFound),
+            (target, 0, 0, StatusCode::ComponentNotFound),
+            (target, raw, 4, StatusCode::ComponentNotFound),
+        ] {
+            let status = call(|i, g| {
+                acacia_tween_create_color(
+                    ffi_entity(entity),
+                    component_type,
+                    byte_offset,
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0,
+                    i,
+                    g,
+                )
+            });
+            assert_eq!(
+                status, want,
+                "component {component_type} offset {byte_offset}"
+            );
+        }
+    })
+    .expect("no world is bound");
 }

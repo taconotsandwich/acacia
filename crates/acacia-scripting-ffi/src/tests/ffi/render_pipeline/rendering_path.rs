@@ -84,43 +84,44 @@ fn plugin_pipeline() -> RenderPipeline {
 fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
     let mut world = setup_empty();
     world.insert_resource(plugin_pipeline());
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
 
-    let status = unsafe {
-        acacia_render_pipeline_apply_config(
-            FORWARD_DECAL_RENDERER.as_ptr(),
-            FORWARD_DECAL_RENDERER.len() as i32,
-        )
-    };
-
-    assert_eq!(status, StatusCode::Ok);
-    let drawn: Vec<(String, u8)> = (0..acacia_render_pipeline_get_feature_count())
-        .map(|index| {
-            (
-                feature_id(index),
-                acacia_render_pipeline_get_feature_enabled(index),
+        let status = unsafe {
+            acacia_render_pipeline_apply_config(
+                FORWARD_DECAL_RENDERER.as_ptr(),
+                FORWARD_DECAL_RENDERER.len() as i32,
             )
-        })
-        .collect();
-    let drawn: Vec<(&str, u8)> = drawn.iter().map(|(id, on)| (id.as_str(), *on)).collect();
-    assert_eq!(
-        drawn,
-        [
-            ("acacia::light_clusters", 1),
-            ("acacia::gbuffer", 0),
-            // Carried over, and drawn for the depth copy.
-            ("acacia::depth_normal_prepass", 1),
-            ("acacia::depth_copy", 1),
-            ("acacia::decals", 0),
-            ("acacia::ssao", 0),
-            ("acacia::deferred_lighting", 0),
-            ("acacia::opaque_unlit", 1),
-            ("acacia::tonemap", 1),
-            ("acacia::composite", 1),
-        ]
-    );
+        };
 
-    clear_world_ptr();
+        assert_eq!(status, StatusCode::Ok);
+        let drawn: Vec<(String, u8)> = (0..acacia_render_pipeline_get_feature_count())
+            .map(|index| {
+                (
+                    feature_id(index),
+                    acacia_render_pipeline_get_feature_enabled(index),
+                )
+            })
+            .collect();
+        let drawn: Vec<(&str, u8)> = drawn.iter().map(|(id, on)| (id.as_str(), *on)).collect();
+        assert_eq!(
+            drawn,
+            [
+                ("acacia::light_clusters", 1),
+                ("acacia::gbuffer", 0),
+                // Carried over, and drawn for the depth copy.
+                ("acacia::depth_normal_prepass", 1),
+                ("acacia::depth_copy", 1),
+                ("acacia::decals", 0),
+                ("acacia::ssao", 0),
+                ("acacia::deferred_lighting", 0),
+                ("acacia::opaque_unlit", 1),
+                ("acacia::tonemap", 1),
+                ("acacia::composite", 1),
+            ]
+        );
+
+    })
+    .expect("no world is bound");
 }
 
 #[test]
@@ -161,18 +162,19 @@ fn apply_config_reports_each_deferred_feature_a_forward_renderer_turns_on() {
 #[test]
 fn apply_config_rejects_a_forward_renderer_whose_depth_copy_has_no_prepass() {
     let mut world = setup_empty();
-    set_world_ptr(&mut world as *mut World);
+    enter_world(&mut world, |_| {
 
-    let status = unsafe {
-        acacia_render_pipeline_apply_config(
-            FORWARD_DECAL_RENDERER.as_ptr(),
-            FORWARD_DECAL_RENDERER.len() as i32,
-        )
-    };
+        let status = unsafe {
+            acacia_render_pipeline_apply_config(
+                FORWARD_DECAL_RENDERER.as_ptr(),
+                FORWARD_DECAL_RENDERER.len() as i32,
+            )
+        };
 
-    // Nothing before the depth copy draws the depth it copies.
-    assert_eq!(status, StatusCode::InvalidArgument);
-    assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
+        // Nothing before the depth copy draws the depth it copies.
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 0);
 
-    clear_world_ptr();
+    })
+    .expect("no world is bound");
 }

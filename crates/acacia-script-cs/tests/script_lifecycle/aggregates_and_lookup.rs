@@ -103,36 +103,37 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     let source_node_id = world.assign_id(entity);
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let source_handle;
-    {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("ambient source world must install");
-        let register_status = unsafe {
-            acacia_script_cs::ffi::script::acacia_script_register_type(
+    let source_handle = {
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+            let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+            let register_status = unsafe {
+                acacia_script_cs::ffi::script::acacia_script_register_type(
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                    fingerprint,
+                    type_name.as_ptr(),
+                    type_name.len() as i32,
+                    mask.0,
+                )
+            };
+            assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+            reset();
+            let source_handle = create();
+            assert_ne!(source_handle, 0);
+            let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+                acacia_script_cs::types::FfiEntity(entity_bits),
                 acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-                script_layout_fingerprint(&world, type_id),
-                type_name.as_ptr(),
-                type_name.len() as i32,
-                mask.0,
-            )
-        };
-        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
-        reset();
-        source_handle = create();
-        assert_ne!(source_handle, 0);
-        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-            acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            acacia_script_cs::types::FfiGCHandle(source_handle),
-        );
-        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-        assert_eq!(
-            observed(),
-            0,
-            "Awake must run before authored references exist"
-        );
-    }
+                acacia_script_cs::types::FfiGCHandle(source_handle),
+            );
+            assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+            assert_eq!(
+                observed(),
+                0,
+                "Awake must run before authored references exist"
+            );
+            source_handle
+        })
+        .expect("no world is bound")
+    };
 
     script_update(&mut world, 0.016);
     assert_eq!(
@@ -142,16 +143,18 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     );
 
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("ambient source world must reinstall");
-        let before = script_storage_snapshot(&world, entity, type_id, &field_entry);
-        assert_eq!(try_subtype(source_handle), 1);
-        let after = script_storage_snapshot(&world, entity, type_id, &field_entry);
-        assert_eq!(
-            after, before,
-            "a rejected runtime subtype must not change fixed or dynamic native storage"
-        );
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
+            let before = scope
+                .with_mut(|world| script_storage_snapshot(world, entity, type_id, &field_entry));
+            assert_eq!(try_subtype(source_handle), 1);
+            let after = scope
+                .with_mut(|world| script_storage_snapshot(world, entity, type_id, &field_entry));
+            assert_eq!(
+                after, before,
+                "a rejected runtime subtype must not change fixed or dynamic native storage"
+            );
+        })
+        .expect("no world is bound");
     }
 
     let registry = acacia_node::NodeComponentRegistry::default();
@@ -211,12 +214,8 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         "clone must begin with an independent deep copy of fixed and dynamic storage"
     );
     let clone_bits = (clone.generation() as u64) << 32 | clone.index() as u64;
-    let clone_handle;
-    {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("ambient clone world must install");
-        clone_handle = create();
+    acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+        let clone_handle = create();
         assert_ne!(clone_handle, 0);
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(clone_bits),
@@ -225,7 +224,8 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
         assert_eq!(mutate(clone_handle, 111), 1);
-    }
+    })
+    .expect("no world is bound");
     assert_eq!(
         script_storage_snapshot(&world, entity, type_id, &field_entry),
         source_before_clone,
@@ -234,10 +234,10 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let clone_after_mutation = script_storage_snapshot(&world, clone, type_id, &field_entry);
     assert_ne!(clone_after_mutation, source_before_clone);
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("ambient source world must reinstall for mutation");
-        assert_eq!(mutate(source_handle, 222), 1);
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+            assert_eq!(mutate(source_handle, 222), 1);
+        })
+        .expect("no world is bound");
     }
     assert_eq!(
         script_storage_snapshot(&world, clone, type_id, &field_entry),
@@ -246,16 +246,16 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     );
 
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
-                .expect("ambient source world must reinstall for detach");
-        for bits in [clone_bits, entity_bits] {
-            let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-                acacia_script_cs::types::FfiEntity(bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            );
-            assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
-        }
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
+            for bits in [clone_bits, entity_bits] {
+                let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+                    acacia_script_cs::types::FfiEntity(bits),
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                );
+                assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+            }
+        })
+        .expect("no world is bound");
     }
     world.despawn(clone);
 
@@ -269,19 +269,20 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     );
     acacia_node::register_node_runtime_components(&mut loaded_world);
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
-                .expect("ambient instantiated world must install for type registration");
-        let register_status = unsafe {
-            acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-                script_layout_fingerprint(&loaded_world, type_id),
-                type_name.as_ptr(),
-                type_name.len() as i32,
-                mask.0,
-            )
-        };
-        assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut loaded_world, |scope| {
+            let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
+            let register_status = unsafe {
+                acacia_script_cs::ffi::script::acacia_script_register_type(
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                    fingerprint,
+                    type_name.as_ptr(),
+                    type_name.len() as i32,
+                    mask.0,
+                )
+            };
+            assert_eq!(register_status, acacia_script_cs::StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
     let loaded = acacia_node::instantiate_node_file(&mut loaded_world, &registry, &saved, None)
         .expect("saved aggregate lifecycle node must instantiate with fresh node IDs");
@@ -295,23 +296,23 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     );
     let loaded_bits = (loaded_entity.generation() as u64) << 32 | loaded_entity.index() as u64;
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
-                .expect("ambient instantiated world must install");
-        reset();
-        let loaded_handle = create();
-        assert_ne!(loaded_handle, 0);
-        let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
-            acacia_script_cs::types::FfiEntity(loaded_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-            acacia_script_cs::types::FfiGCHandle(loaded_handle),
-        );
-        assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
-        assert_eq!(
-            observed(),
-            1u64 << 21,
-            "Awake must observe every aggregate Node reference after fresh-ID remapping and before Start"
-        );
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut loaded_world, |_| {
+            reset();
+            let loaded_handle = create();
+            assert_ne!(loaded_handle, 0);
+            let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
+                acacia_script_cs::types::FfiEntity(loaded_bits),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiGCHandle(loaded_handle),
+            );
+            assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
+            assert_eq!(
+                observed(),
+                1u64 << 21,
+                "Awake must observe every aggregate Node reference after fresh-ID remapping and before Start"
+            );
+        })
+        .expect("no world is bound");
     }
 
     script_update(&mut loaded_world, 0.016);
@@ -321,14 +322,14 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         "fresh instantiation must preserve aggregate state and then run Awake, Start, and Update in order"
     );
     {
-        let _world_scope =
-            acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
-                .expect("ambient instantiated world must reinstall for detach");
-        let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
-            acacia_script_cs::types::FfiEntity(loaded_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
-        );
-        assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        acacia_script_cs::ffi::world_ptr::enter_world(&mut loaded_world, |_| {
+            let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
+                acacia_script_cs::types::FfiEntity(loaded_bits),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            );
+            assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
 }
 
