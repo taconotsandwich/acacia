@@ -2,11 +2,13 @@ use super::*;
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId,
     WindowSafeArea, WindowState, Windows,
 };
+use std::mem::MaybeUninit;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -180,12 +182,15 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
         cursor_visible: 1,
         cursor_lock_mode: 0,
     };
-    let mut window_id = 0_u64;
+    let mut window_id = MaybeUninit::<u64>::uninit();
 
     assert_eq!(
-        unsafe { acacia_window_create(&descriptor, &mut window_id) },
+        // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
+        unsafe { acacia_window_create(Some(&descriptor), Some(&mut window_id)) },
         StatusCode::Ok
     );
+    // SAFETY: the export returned Ok, so it wrote the slot.
+    let window_id = unsafe { window_id.assume_init() };
 
     assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
     assert_eq!(acacia_window_exists(window_id), 1);
@@ -289,6 +294,44 @@ fn invalid_window_values_return_errors() {
         unsafe { acacia_window_set_title_by_id(PRIMARY_WINDOW_ID.0, blank.as_ptr(), -1) },
         StatusCode::InvalidArgument
     );
+}
+
+#[test]
+fn window_create_names_a_null_argument() {
+    let descriptor = tool_descriptor(b"Tool");
+    let mut window_id = MaybeUninit::<u64>::uninit();
+
+    assert_eq!(
+        // SAFETY: `descriptor.title_ptr` spans `title_len` readable bytes.
+        unsafe { acacia_window_create(Some(&descriptor), None) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "out_window_id: null pointer");
+    assert_eq!(
+        // SAFETY: there is no descriptor to read.
+        unsafe { acacia_window_create(None, Some(&mut window_id)) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "descriptor: null pointer");
+}
+
+fn tool_descriptor(title: &'static [u8]) -> FfiWindowDescriptor {
+    FfiWindowDescriptor {
+        title_ptr: title.as_ptr(),
+        title_len: title.len() as i32,
+        width: 320,
+        height: 240,
+        resizable: 1,
+        transparent: 0,
+        decorations: 1,
+        click_through: 0,
+        fit_primary_monitor: 0,
+        always_on_top: 0,
+        mode: 0,
+        vsync: 1,
+        cursor_visible: 1,
+        cursor_lock_mode: 0,
+    }
 }
 
 mod pointer;
