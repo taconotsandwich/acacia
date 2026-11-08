@@ -1097,6 +1097,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer3d_set_use_world_space();
         fn acacia_managed_report_bootstrap_error();
+        fn acacia_managed_report_play_load_error();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_material_asset_base_color();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3365,6 +3366,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer3d_set_use_world_space as *const () as usize);
     black_box(acacia_managed_report_bootstrap_error as *const () as usize);
+    black_box(acacia_managed_report_play_load_error as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_material_asset_base_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

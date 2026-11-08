@@ -7,6 +7,7 @@ pub use acacia_scripting_core::error_buffer;
 pub use acacia_scripting_core::field_map;
 pub use acacia_scripting_core::generated;
 pub use acacia_scripting_core::host_marker;
+pub use acacia_scripting_core::play_load_error;
 pub use acacia_scripting_core::script_commands;
 pub use acacia_scripting_core::status;
 pub use acacia_scripting_core::time;

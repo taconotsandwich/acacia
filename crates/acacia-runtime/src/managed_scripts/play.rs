@@ -168,14 +168,10 @@ pub fn setup_managed_play(
 fn managed_load_error(
     fallback: acacia_script_cs::hosting::runtime::ScriptingError,
 ) -> acacia_script_cs::hosting::runtime::ScriptingError {
-    std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR")
-        .ok()
-        .map(|detail| detail.trim().to_owned())
-        .filter(|detail| !detail.is_empty())
-        .map_or(
-            fallback,
-            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed,
-        )
+    acacia_script_cs::play_load_error::take().map_or(
+        fallback,
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed,
+    )
 }
 
 #[cfg(not(target_arch = "wasm32"))]

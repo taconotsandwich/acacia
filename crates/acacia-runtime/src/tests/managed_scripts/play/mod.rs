@@ -72,3 +72,37 @@ fn rollback_test_reload(
 fn entity_bits(entity: acacia_core::Entity) -> u64 {
     (u64::from(entity.generation()) << 32) | u64::from(entity.index())
 }
+
+/// The play host reports the managed load failure the reload bridge handed it,
+/// once, and falls back to the status error when there is none.
+#[test]
+fn play_load_error_reports_the_managed_message_once() {
+    use acacia_script_cs::hosting::runtime::ScriptingError;
+    use acacia_script_cs::play_load_error;
+
+    play_load_error::take();
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::LoadFailed(-2).to_string()
+    );
+
+    let message = "System.BadImageFormatException: Moment.Gameplay.dll\n";
+    // SAFETY: `message` is a live UTF-8 buffer of its length.
+    unsafe {
+        play_load_error::acacia_managed_report_play_load_error(
+            message.as_ptr(),
+            message.len() as i32,
+        )
+    };
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::ManagedLoadFailed(
+            "System.BadImageFormatException: Moment.Gameplay.dll".to_owned()
+        )
+        .to_string()
+    );
+    assert_eq!(
+        super::managed_load_error(ScriptingError::LoadFailed(-2)).to_string(),
+        ScriptingError::LoadFailed(-2).to_string()
+    );
+}

@@ -31,7 +31,7 @@ public static partial class ReloadBridge
     {
         try
         {
-            NativeProcessEnvironment.Set("ACACIA_MANAGED_PLAY_LOAD_ERROR", null);
+            ReportPlayLoadError(null);
             if (assemblyPathPtr == null || assemblyPathLen <= 0)
                 return -1;
 
@@ -44,10 +44,43 @@ public static partial class ReloadBridge
         catch (Exception ex)
         {
             var message = ex.ToString();
-            NativeProcessEnvironment.Set("ACACIA_MANAGED_PLAY_LOAD_ERROR", message);
+            ReportPlayLoadError(message);
             Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + message);
             return -2;
         }
+    }
+
+    /// <summary>
+    /// Hands the native host why the gameplay assembly failed to load, or
+    /// clears an earlier message when <paramref name="message"/> is null.
+    /// </summary>
+    private static unsafe void ReportPlayLoadError(string? message)
+    {
+#if !ACACIA_BROWSER
+        try
+        {
+            if (message is null)
+            {
+                NativeMethods.acacia_managed_report_play_load_error(IntPtr.Zero, 0);
+                return;
+            }
+
+            var bytes = System.Text.Encoding.UTF8.GetBytes(message);
+            fixed (byte* ptr = bytes)
+            {
+                NativeMethods.acacia_managed_report_play_load_error((IntPtr)ptr, bytes.Length);
+            }
+        }
+        catch (DllNotFoundException)
+        {
+            // Callers report from a catch block reached through
+            // [UnmanagedCallersOnly]; an escaping exception there aborts the
+            // process and loses the original error.
+        }
+        catch (EntryPointNotFoundException)
+        {
+        }
+#endif
     }
 
     /// <summary>Unloads the editor gameplay assembly context after play mode stops.</summary>

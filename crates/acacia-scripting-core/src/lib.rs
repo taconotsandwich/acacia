@@ -67,6 +67,8 @@ pub mod native_script_claims;
 pub mod native_script_fields;
 pub mod node_guard;
 pub mod pending_script_fields;
+#[cfg(feature = "managed")]
+pub mod play_load_error;
 #[cfg(feature = "managed-data")]
 pub mod reference_table;
 mod replication_policy;

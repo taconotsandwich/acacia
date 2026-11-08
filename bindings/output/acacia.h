@@ -1931,6 +1931,7 @@ acacia_status_code acacia_environment_fog_set(acacia_entity entity, const acacia
 int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
 void acacia_clear_error(void);
 void acacia_managed_report_bootstrap_error(const uint8_t* message, int32_t message_len);
+void acacia_managed_report_play_load_error(const uint8_t* message, int32_t message_len);
 acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);
 int32_t acacia_graphics_snapshot(uint8_t* out_buf, int32_t buf_len);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);
