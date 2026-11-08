@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::containment::{
     ProcessContainment, ProcessSpawnStage, child_has_exited, wait_error_means_reaped,
 };
-use super::executable::{WORKER_SESSION_TOKEN_ENV, validate_worker_executable};
+use super::executable::validate_worker_executable;
 use super::process_error::{InvocationError, WorkerStartupError, WorkerTransportError};
 use super::process_retirement::ProcessRetirement;
 
@@ -117,7 +117,7 @@ impl WorkerProcess {
             sha256,
         };
         let token = random_session_token();
-        let (process, stdin, stdout, process_id) = spawn_contained(&executable, &token)?;
+        let (process, stdin, stdout, process_id) = spawn_contained(&executable)?;
         let stdin = Arc::new(Mutex::new(stdin));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
@@ -359,11 +359,9 @@ struct ReapCommand {
 
 fn spawn_contained(
     executable: &Path,
-    token: &SessionToken,
 ) -> Result<(SharedProcess, ChildStdin, ChildStdout, u32), WorkerStartupError> {
     let mut command = Command::new(executable);
     command
-        .env(WORKER_SESSION_TOKEN_ENV, token.to_hex())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());

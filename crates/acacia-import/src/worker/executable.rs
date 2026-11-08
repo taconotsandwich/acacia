@@ -2,8 +2,6 @@ use std::path::{Path, PathBuf};
 
 use acacia_paths::install::{InstallLayout, Tool};
 
-pub(crate) const WORKER_SESSION_TOKEN_ENV: &str = "ACACIA_IMPORT_WORKER_SESSION_TOKEN";
-
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum WorkerExecutableError {
     #[error("import worker path `{path}` is not absolute")]

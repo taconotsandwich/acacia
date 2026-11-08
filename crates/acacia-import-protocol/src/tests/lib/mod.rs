@@ -570,19 +570,3 @@ fn failed_response_must_match_the_active_request() {
 fn token_debug_output_is_redacted() {
     assert_eq!(format!("{:?}", token(9)), "SessionToken([REDACTED])");
 }
-
-#[test]
-fn token_hex_is_exact_lowercase_and_roundtrips() {
-    let expected = token(0xab);
-    let encoded = expected.to_hex();
-    assert_eq!(encoded, "ab".repeat(32));
-    assert_eq!(SessionToken::from_hex(&encoded).unwrap(), expected);
-    assert_eq!(
-        SessionToken::from_hex(&encoded[..63]).unwrap_err(),
-        SessionTokenError::Length { actual: 63 }
-    );
-    assert_eq!(
-        SessionToken::from_hex(&encoded.to_ascii_uppercase()).unwrap_err(),
-        SessionTokenError::NonCanonicalHex { index: 0 }
-    );
-}

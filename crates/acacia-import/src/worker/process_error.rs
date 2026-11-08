@@ -49,6 +49,8 @@ pub enum WorkerStartupError {
     DriverStopped { path: PathBuf },
     #[error("import worker `{path}` did not become ready within {timeout:?}")]
     TimedOut { path: PathBuf, timeout: Duration },
+    #[error("failed to send import worker `{path}` its session token: {source}")]
+    WriteSessionToken { path: PathBuf, source: FrameError },
     #[error("failed to read import worker `{path}` hello: {source}")]
     ReadHello { path: PathBuf, source: FrameError },
     #[error("import worker `{path}` failed hello authentication: {source}")]
