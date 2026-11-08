@@ -20,22 +20,27 @@ fn test_lookup(world: &World, entity: Entity) -> Option<u8> {
 }
 
 /// Stand-in for `acacia_node::validate_dimension_edge_kinds`, which this crate
-/// cannot name, for the tests that install a test lookup: a 2D and a 3D node
-/// never parent each other. Every test installs this same rule, so the shared
-/// slot reads the same whichever test ran first.
-pub(crate) fn install_stand_in_edge_rule() {
-    install_dimension_edge_rule(|child, parent| {
-        !matches!(
-            (child, parent),
-            (DIMENSION_2D, DIMENSION_3D) | (DIMENSION_3D, DIMENSION_2D)
-        )
-    });
+/// cannot name, for the tests that insert test hooks: a 2D and a 3D node never
+/// parent each other.
+pub(crate) fn stand_in_edge_rule(child: u8, parent: u8) -> bool {
+    !matches!(
+        (child, parent),
+        (DIMENSION_2D, DIMENSION_3D) | (DIMENSION_3D, DIMENSION_2D)
+    )
+}
+
+/// Hooks that read dimensions through `lookup` and decide edges with
+/// [`stand_in_edge_rule`].
+pub(crate) fn test_hooks(lookup: NodeDimensionLookupFn) -> NodeGuardHooks {
+    NodeGuardHooks {
+        dimension_lookup: lookup,
+        edge_rule: stand_in_edge_rule,
+    }
 }
 
 fn fresh_world() -> World {
-    install_dimension_lookup(test_lookup);
-    install_stand_in_edge_rule();
     let mut world = World::new();
+    world.insert_resource(test_hooks(test_lookup));
     world.register_component::<TestDim>("TestDim");
     world
 }
@@ -97,4 +102,42 @@ fn edge_allowed_asks_the_installed_rule() {
     assert!(edge_allowed(&world, d3, d3b));
     assert!(!edge_allowed(&world, d3, d2));
     assert!(!edge_allowed(&world, d2, d3));
+}
+
+/// Each world answers with its own hooks: a world without them allows every
+/// write while another world in the process holds hooks, and a world with a
+/// different rule does not change what the first world answers.
+#[test]
+fn hooks_belong_to_the_world_that_holds_them() {
+    fn refuse_every_edge(_child: u8, _parent: u8) -> bool {
+        false
+    }
+
+    let mut guarded = fresh_world();
+    let general = spawn_dim(&mut guarded, DIMENSION_GENERAL);
+    let d3 = spawn_dim(&mut guarded, DIMENSION_3D);
+    let d2 = spawn_dim(&mut guarded, DIMENSION_2D);
+    assert!(!transform_insert_allowed(&guarded, general, DIMENSION_3D));
+    assert!(!edge_allowed(&guarded, d3, d2));
+    assert!(edge_allowed(&guarded, d3, general));
+
+    let mut bare = World::new();
+    bare.register_component::<TestDim>("TestDim");
+    let bare_general = spawn_dim(&mut bare, DIMENSION_GENERAL);
+    let bare_d3 = spawn_dim(&mut bare, DIMENSION_3D);
+    let bare_d2 = spawn_dim(&mut bare, DIMENSION_2D);
+    assert_eq!(entity_dimension(&bare, bare_d3), None);
+    assert!(transform_insert_allowed(&bare, bare_general, DIMENSION_3D));
+    assert!(edge_allowed(&bare, bare_d3, bare_d2));
+
+    let mut strict = World::new();
+    strict.insert_resource(NodeGuardHooks {
+        dimension_lookup: test_lookup,
+        edge_rule: refuse_every_edge,
+    });
+    strict.register_component::<TestDim>("TestDim");
+    let strict_d3 = spawn_dim(&mut strict, DIMENSION_3D);
+    let strict_general = spawn_dim(&mut strict, DIMENSION_GENERAL);
+    assert!(!edge_allowed(&strict, strict_d3, strict_general));
+    assert!(edge_allowed(&guarded, d3, general));
 }

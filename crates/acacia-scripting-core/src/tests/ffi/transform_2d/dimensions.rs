@@ -13,14 +13,14 @@
         exit_deferred();
         let _ = take_commands();
         end_script_overlay();
-        crate::node_guard::install_dimension_lookup(|world, entity| {
+
+        let mut world = World::new();
+        world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
             if !world.is_alive(entity) {
                 return None;
             }
             world.get_component::<TestDim>(entity).map(|d| d.0)
-        });
-
-        let mut world = World::new();
+        }));
         world.register_component::<LocalTransform2D>("LocalTransform2D");
         world.register_component::<TestDim>("TestDim2D");
         let e = world.spawn();
