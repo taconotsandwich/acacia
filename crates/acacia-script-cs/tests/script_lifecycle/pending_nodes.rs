@@ -10,9 +10,18 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
     const KEEP_LOCAL_POSE: i32 = 0;
     const KEEP_WORLD_POSE: i32 = 1;
 
-    with_pending_spawn_fixture("ReparentUnderPendingSpawn", |world, fixture| {
-        let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 =
-            unsafe { std::mem::transmute(fixture.entry_point) };
+    with_pending_spawn_fixture(|world, fixture| {
+        // SAFETY: `TestHelper.ReparentUnderPendingSpawn` is an
+        // `[UnmanagedCallersOnly]` method with exactly this signature, and the
+        // shared runtime stays loaded.
+        let reparent: unsafe extern "C" fn(u64, *const u8, u64, i32, *mut u64) -> i32 = unsafe {
+            shared_host().runtime().get_function_pointer(
+                &fixture.assembly_dll,
+                "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+                "ReparentUnderPendingSpawn",
+            )
+        }
+        .expect("ReparentUnderPendingSpawn must be resolvable");
 
         // Live nodes, created outside any deferred scope.
         let keeps_world = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
@@ -77,9 +86,18 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
             .count()
     }
 
-    with_pending_spawn_fixture("CloneUnderPendingSpawn", |world, fixture| {
-        let clone_under: unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32 =
-            unsafe { std::mem::transmute(fixture.entry_point) };
+    with_pending_spawn_fixture(|world, fixture| {
+        // SAFETY: `TestHelper.CloneUnderPendingSpawn` is an
+        // `[UnmanagedCallersOnly]` method with exactly this signature, and the
+        // shared runtime stays loaded.
+        let clone_under: unsafe extern "C" fn(u64, *const u8, u64, *mut u64) -> i32 = unsafe {
+            shared_host().runtime().get_function_pointer(
+                &fixture.assembly_dll,
+                "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+                "CloneUnderPendingSpawn",
+            )
+        }
+        .expect("CloneUnderPendingSpawn must be resolvable");
 
         // A live source, created outside any deferred scope.
         let source = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
@@ -112,8 +130,8 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
 
 /// The attached spawner and loaded asset a pending-node test drives.
 struct PendingSpawnFixture {
-    /// The resolved `TestHelper` entry point the test calls.
-    entry_point: *mut std::ffi::c_void,
+    /// The built test assembly, whose `TestHelper` entry point the test calls.
+    assembly_dll: std::path::PathBuf,
     /// The attached `SerializedNodeSpawner` the entry point spawns through.
     gc_handle: u64,
     /// The loaded one-node 3D asset the entry point spawns.
@@ -123,10 +141,7 @@ struct PendingSpawnFixture {
 /// Runs `body` over a world holding the loaded asset and an attached
 /// `SerializedNodeSpawner`, with the world pointer entered. The world lives
 /// here, so it cannot move while the pointer guard is alive.
-fn with_pending_spawn_fixture(
-    entry_point: &str,
-    body: impl FnOnce(&mut World, &PendingSpawnFixture),
-) {
+fn with_pending_spawn_fixture(body: impl FnOnce(&mut World, &PendingSpawnFixture)) {
     use acacia_loader::{AssetServer, HandleState};
     use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
     use acacia_script_cs::types::FfiEntity;
@@ -138,13 +153,13 @@ fn with_pending_spawn_fixture(
     initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-    let entry_point_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, entry_point)
-        .unwrap_or_else(|error| panic!("{entry_point} must be resolvable: {error:?}"));
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
-        .expect("CreateSerializedNodeSpawner must be resolvable");
-    let create: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreateSerializedNodeSpawner` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
+    let create: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateSerializedNodeSpawner")
+    }
+    .expect("CreateSerializedNodeSpawner must be resolvable");
 
     let asset_id = acacia_core::AssetId::new();
     let toml = format!(
@@ -213,7 +228,7 @@ scale = [1.0, 1.0, 1.0]
     body(
         &mut world,
         &PendingSpawnFixture {
-            entry_point: entry_point_ptr,
+            assembly_dll,
             gc_handle,
             asset_id,
         },

@@ -43,14 +43,13 @@ impl acacia_ecs::Component for TestDim {
     }
 }
 
-fn install_flush_dim_lookup() {
-    crate::node_guard::install_dimension_lookup(|world, entity| {
+fn insert_flush_dim_hooks(world: &mut World) {
+    world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
         if !world.is_alive(entity) {
             return None;
         }
         world.get_component::<TestDim>(entity).map(|d| d.0)
-    });
-    crate::node_guard::tests::install_stand_in_edge_rule();
+    }));
 }
 
 fn identity_ffi_transform_3d() -> FfiTransform3D {
@@ -78,8 +77,8 @@ fn identity_ffi_transform_3d() -> FfiTransform3D {
 /// entity inserts no transform at flush.
 #[test]
 fn flush_set_transform_on_general_node_inserts_nothing() {
-    install_flush_dim_lookup();
     let mut world = setup();
+    insert_flush_dim_hooks(&mut world);
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
@@ -100,8 +99,8 @@ fn flush_set_transform_on_general_node_inserts_nothing() {
 /// A SetTransform command targeting a 3D-marked entity still inserts.
 #[test]
 fn flush_set_transform_on_3d_node_inserts() {
-    install_flush_dim_lookup();
     let mut world = setup();
+    insert_flush_dim_hooks(&mut world);
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
@@ -120,8 +119,8 @@ fn flush_set_transform_on_3d_node_inserts() {
 /// is dropped at flush -- no parent edge is created.
 #[test]
 fn flush_set_parent_rejects_mismatched_edge() {
-    install_flush_dim_lookup();
     let mut world = setup();
+    insert_flush_dim_hooks(&mut world);
     world.register_component::<TestDim>("TestDimFlush");
     let parent = world.spawn();
     world.add_component(parent, TestDim(crate::node_guard::DIMENSION_2D));

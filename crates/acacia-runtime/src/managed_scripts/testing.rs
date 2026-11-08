@@ -63,6 +63,8 @@ fn dispatch_native(dispatch: ManagedTestDispatchFn, request: &str) -> Result<Str
         i32::try_from(request.len()).map_err(|_| "managed test request is too large")?;
     // A nonempty request executes once and caches the response. Copying the
     // cached response uses a null request, never a second invocation.
+    // SAFETY: `request` is live for `input_len` bytes, and a null response
+    // with no capacity only asks for the response size.
     let required = unsafe { dispatch(request.as_ptr(), input_len, std::ptr::null_mut(), 0) };
     if required <= 0 || required as usize > MAX_RESPONSE_BYTES {
         return Err(format!(
@@ -70,6 +72,7 @@ fn dispatch_native(dispatch: ManagedTestDispatchFn, request: &str) -> Result<Str
         ));
     }
     let mut bytes = vec![0; required as usize];
+    // SAFETY: `bytes` holds `required` writable bytes, the capacity passed.
     let copied = unsafe { dispatch(std::ptr::null(), 0, bytes.as_mut_ptr(), required) };
     if copied != required {
         return Err(format!(
@@ -106,14 +109,16 @@ fn resolve_dispatch(world: &World) -> Result<ManagedTestDispatchFn, String> {
         };
         // Player resolves against the exact assembly used by the production
         // bootstrap. Editor forwards into its existing collectible gameplay ALC.
-        let pointer = runtime
-            .host
-            .runtime()
-            .get_function_pointer(assembly, &type_name, method)
-            .map_err(|error| format!("resolve managed test bridge: {error}"))?;
-        return Ok(unsafe {
-            std::mem::transmute::<*mut std::ffi::c_void, ManagedTestDispatchFn>(pointer)
-        });
+        // SAFETY: `ReloadBridge.DispatchTests` and the generated
+        // `GeneratedTestBootstrap.Dispatch` are `UnmanagedCallersOnly` methods
+        // with the `ManagedTestDispatchFn` request/response signature.
+        return unsafe {
+            runtime
+                .host
+                .runtime()
+                .get_function_pointer(assembly, &type_name, method)
+        }
+        .map_err(|error| format!("resolve managed test bridge: {error}"));
     }
     if let Some(runtime) = world.get_resource::<super::nativeaot::ManagedNativeRuntimeResource>() {
         #[cfg(not(target_os = "ios"))]

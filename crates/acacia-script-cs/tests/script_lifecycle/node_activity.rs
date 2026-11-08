@@ -8,24 +8,20 @@ struct ActivityFixture {
 impl ActivityFixture {
     fn resolve(runtime: &CoreClrRuntime, assembly_dll: &Path) -> Self {
         let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-        let pointer = |name: &str| {
-            runtime
-                .get_function_pointer(assembly_dll, helper_type, name)
-                .unwrap_or_else(|error| panic!("{name} must be resolvable: {error:?}"))
-        };
-        // SAFETY: each pointer is the `UnmanagedCallersOnly` export of the same
-        // name, whose signature the binding's type matches.
+        // SAFETY: each field names the `UnmanagedCallersOnly` export of the
+        // same name, whose signature the field's type matches. The safe ones
+        // take only plain values, and the shared runtime stays loaded.
         unsafe {
-            let create: extern "C" fn(i32) -> u64 =
-                std::mem::transmute(pointer("CreateActivityScript"));
-            let request: extern "C" fn(u64, i32) =
-                std::mem::transmute(pointer("RequestActivityToggle"));
-            let take: unsafe extern "C" fn(*mut u8, i32) -> i32 =
-                std::mem::transmute(pointer("TakeActivityLog"));
             Self {
-                create,
-                request,
-                take,
+                create: runtime
+                    .get_function_pointer(assembly_dll, helper_type, "CreateActivityScript")
+                    .expect("CreateActivityScript must be resolvable"),
+                request: runtime
+                    .get_function_pointer(assembly_dll, helper_type, "RequestActivityToggle")
+                    .expect("RequestActivityToggle must be resolvable"),
+                take: runtime
+                    .get_function_pointer(assembly_dll, helper_type, "TakeActivityLog")
+                    .expect("TakeActivityLog must be resolvable"),
             }
         }
     }

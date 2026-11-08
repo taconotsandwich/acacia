@@ -92,16 +92,16 @@ pub fn ensure_node_runtime(world: &mut World) {
     world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     DynamicComponents::register(world);
 
-    // Install the authoritative dimension lookup and edge rule so the
+    // Give this world the authoritative dimension lookup and edge rule so the
     // scripting-core write paths (deferred flush, immediate transform/parent
     // setters) consult the marker before inserting a transform or wiring a
     // parent edge. Idempotent. Without the `scripting` feature there are no
-    // scripting-core write paths to guard, so nothing is installed.
+    // scripting-core write paths to guard, so nothing is inserted.
     #[cfg(feature = "scripting")]
-    {
-        acacia_scripting_core::node_guard::install_dimension_lookup(lookup_node_dimension_code);
-        acacia_scripting_core::node_guard::install_dimension_edge_rule(dimension_edge_allowed);
-    }
+    world.insert_resource(acacia_scripting_core::node_guard::NodeGuardHooks {
+        dimension_lookup: lookup_node_dimension_code,
+        edge_rule: dimension_edge_allowed,
+    });
 
     let mut registry = world
         .remove_resource::<NodeComponentRegistry>()

@@ -67,7 +67,7 @@ pub use project::{
 pub use rust_producer::RustDeclarationProducer;
 
 use bootstrap::{
-    StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn, resolve_callback,
+    BOOTSTRAP_TYPE, StartupResultFn, StartupShutdownFn, StartupStringFn, StartupStringResultFn,
 };
 use paths::resolve_dotnet_dir;
 
@@ -275,13 +275,18 @@ pub fn raise_editor_event(event_json: &str) -> Result<(), ManagedEditorInvokeErr
 /// disable.
 pub fn disabled_commands() -> Result<Vec<String>, ManagedEditorInvokeError> {
     let (host, editor_dll) = bound_editor_host()?;
-    let read = resolve_callback::<StartupResultFn>(
-        host.runtime(),
-        &editor_dll,
-        "ReadStartupDisabledCommands",
-    )?;
+    // SAFETY: `EditorPluginBootstrap.ReadStartupDisabledCommands` writes a
+    // pinned UTF-8 result, the `StartupResultFn` signature.
+    let read: StartupResultFn = unsafe {
+        host.runtime().get_function_pointer(
+            &editor_dll,
+            BOOTSTRAP_TYPE,
+            "ReadStartupDisabledCommands",
+        )
+    }?;
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
+    // SAFETY: both out-parameters point to live locals.
     let rc = unsafe { read(&mut ptr, &mut len) };
     startup_json(rc, ptr, len, host, &editor_dll)
 }
@@ -310,9 +315,16 @@ fn invoke_startup_json<T: serde::de::DeserializeOwned>(
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
-    let run = resolve_callback::<StartupStringResultFn>(host.runtime(), &editor_dll, entry)?;
+    // SAFETY: every `entry` passed here is an `EditorPluginBootstrap` method
+    // that takes a UTF-8 string and writes a pinned UTF-8 result.
+    let run: StartupStringResultFn = unsafe {
+        host.runtime()
+            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, entry)
+    }?;
     let mut ptr: *mut u8 = std::ptr::null_mut();
     let mut len: i32 = 0;
+    // SAFETY: `bytes` is live for `bytes_len` bytes and both out-parameters
+    // point to live locals.
     let rc = unsafe { run(bytes.as_ptr(), bytes_len, &mut ptr, &mut len) };
     startup_json(rc, ptr, len, host, &editor_dll)
 }
@@ -336,7 +348,8 @@ fn startup_json<T: serde::de::DeserializeOwned>(
         .ok()
         .filter(|_| !ptr.is_null())
         .ok_or_else(|| ManagedEditorInvokeError::InvalidResult("no buffer".into()))?;
-    // The managed side keeps the buffer pinned until its next call.
+    // SAFETY: the call succeeded and `ptr` is not null; the managed side
+    // keeps its `len`-byte buffer pinned until its next call.
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
     serde_json::from_slice(bytes)
         .map_err(|error| ManagedEditorInvokeError::InvalidResult(error.to_string()))
@@ -352,11 +365,13 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
     let host = shared_managed_editor_host(&runtime_config)?;
     live_host::bind(host.runtime(), &editor_dll)?;
-    let shutdown = resolve_callback::<StartupShutdownFn>(
-        host.runtime(),
-        &editor_dll,
-        "ShutdownStartupSession",
-    )?;
+    // SAFETY: `EditorPluginBootstrap.ShutdownStartupSession` takes no
+    // arguments and returns nothing.
+    let shutdown: StartupShutdownFn = unsafe {
+        host.runtime()
+            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ShutdownStartupSession")
+    }?;
+    // SAFETY: the shutdown entry takes no arguments.
     unsafe { shutdown() };
     Ok(())
 }
@@ -376,7 +391,13 @@ fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorIn
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let (host, editor_dll) = bound_editor_host()?;
-    let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
+    // SAFETY: every `method` passed here is an `EditorPluginBootstrap` method
+    // that takes one UTF-8 string and returns `int`.
+    let invoke: StartupStringFn = unsafe {
+        host.runtime()
+            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, method)
+    }?;
+    // SAFETY: `bytes` is live for `bytes_len` bytes.
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc < 0 {
         return Err(ManagedEditorInvokeError::BootstrapFailed {

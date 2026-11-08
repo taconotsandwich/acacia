@@ -108,10 +108,12 @@ fn position_trace_snapshot() {
     let frames: u32 = 10;
     let speed: f32 = 10.0;
 
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
-        .expect("CreatePlayerMover must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreatePlayerMover` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover") }
+            .expect("CreatePlayerMover must be resolvable");
 
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
@@ -201,49 +203,64 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
     // Resolve hot-reload round-trip helpers
-    let create_tracked_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
-        .expect("CreateTrackedPlayerMover");
-    let create_tracked_fn: extern "C" fn() -> u64 =
-        unsafe { std::mem::transmute(create_tracked_ptr) };
+    // SAFETY: `CreateTrackedPlayerMover` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let create_tracked_fn: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
+    }
+    .expect("CreateTrackedPlayerMover");
 
-    let serialize_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "SerializeTracked")
-        .expect("SerializeTracked");
-    let serialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(serialize_ptr) };
+    // SAFETY: `SerializeTracked` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let serialize_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "SerializeTracked") }
+            .expect("SerializeTracked");
 
-    let deserialize_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "DeserializeTracked")
-        .expect("DeserializeTracked");
-    let deserialize_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(deserialize_ptr) };
+    // SAFETY: `DeserializeTracked` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let deserialize_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "DeserializeTracked") }
+            .expect("DeserializeTracked");
 
-    let set_speed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "SetPlayerMoverSpeed")
-        .expect("SetPlayerMoverSpeed");
-    let set_speed_fn: extern "C" fn(u64, f32) = unsafe { std::mem::transmute(set_speed_ptr) };
+    // SAFETY: `SetPlayerMoverSpeed` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let set_speed_fn: extern "C" fn(u64, f32) =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "SetPlayerMoverSpeed") }
+            .expect("SetPlayerMoverSpeed");
 
-    let get_speed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetPlayerMoverSpeed")
-        .expect("GetPlayerMoverSpeed");
-    let get_speed_fn: extern "C" fn(u64) -> f32 = unsafe { std::mem::transmute(get_speed_ptr) };
+    // SAFETY: `GetPlayerMoverSpeed` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_speed_fn: extern "C" fn(u64) -> f32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetPlayerMoverSpeed") }
+            .expect("GetPlayerMoverSpeed");
 
     // Resolve start-counter helpers to verify Start() is not re-called
-    let create_tracked_counter_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedStartCounter")
-        .expect("CreateTrackedStartCounter");
-    let create_tracked_counter_fn: extern "C" fn() -> u64 =
-        unsafe { std::mem::transmute(create_tracked_counter_ptr) };
+    // SAFETY: `CreateTrackedStartCounter` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
+    let create_tracked_counter_fn: extern "C" fn() -> u64 = unsafe {
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateTrackedStartCounter")
+    }
+    .expect("CreateTrackedStartCounter");
 
-    let reset_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ResetStartCount")
-        .expect("ResetStartCount");
-    let reset_start_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_start_ptr) };
+    // SAFETY: `ResetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset_start_fn: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetStartCount") }
+            .expect("ResetStartCount");
 
-    let get_start_count_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetStartCount")
-        .expect("GetStartCount");
+    // SAFETY: `GetStartCount` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
     let get_start_count_fn: extern "C" fn() -> i32 =
-        unsafe { std::mem::transmute(get_start_count_ptr) };
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetStartCount") }
+            .expect("GetStartCount");
 
     // --- Setup ---
 

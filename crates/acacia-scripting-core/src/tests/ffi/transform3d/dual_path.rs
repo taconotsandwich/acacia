@@ -206,13 +206,13 @@ mod dual_path_tests {
         }
     }
 
-    fn install_test_dim_lookup() {
-        crate::node_guard::install_dimension_lookup(|world, entity| {
+    fn insert_test_dim_hooks(world: &mut World) {
+        world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
             if !world.is_alive(entity) {
                 return None;
             }
             world.get_component::<TestDim>(entity).map(|d| d.0)
-        });
+        }));
     }
 
     fn spawn_dim(world: &mut World, dim: u8) -> FfiEntity {
@@ -226,8 +226,8 @@ mod dual_path_tests {
     /// DimensionMismatch and inserts nothing.
     #[test]
     fn immediate_set_transform_on_general_node_is_rejected() {
-        install_test_dim_lookup();
         let mut world = fresh_world();
+        insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
         set_world_ptr(&mut world as *mut World);
 
@@ -247,8 +247,8 @@ mod dual_path_tests {
     /// transform's dimension disagrees with the marker.
     #[test]
     fn immediate_set_transform_on_2d_node_is_rejected() {
-        install_test_dim_lookup();
         let mut world = fresh_world();
+        insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
         set_world_ptr(&mut world as *mut World);
 
@@ -264,8 +264,8 @@ mod dual_path_tests {
     /// A 3D-marked node still accepts a 3D transform insert.
     #[test]
     fn immediate_set_transform_on_3d_node_is_allowed() {
-        install_test_dim_lookup();
         let mut world = fresh_world();
+        insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
         set_world_ptr(&mut world as *mut World);
 
@@ -282,8 +282,8 @@ mod dual_path_tests {
     /// enqueues nothing.
     #[test]
     fn deferred_set_transform_on_general_node_is_rejected_and_enqueues_nothing() {
-        install_test_dim_lookup();
         let mut world = fresh_world();
+        insert_test_dim_hooks(&mut world);
         let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
         set_world_ptr(&mut world as *mut World);
         enter_deferred();
@@ -344,13 +344,13 @@ mod dual_path_tests {
     }
     #[test]
     fn teleport_rejects_wrong_dimension_without_a_command_or_reset() {
-        install_test_dim_lookup();
         for deferred in [false, true] {
             for dim in [
                 crate::node_guard::DIMENSION_GENERAL,
                 crate::node_guard::DIMENSION_2D,
             ] {
                 let mut world = fresh_world();
+                insert_test_dim_hooks(&mut world);
                 let entity = spawn_dim(&mut world, dim);
                 set_world_ptr(&mut world as *mut World);
                 if deferred {

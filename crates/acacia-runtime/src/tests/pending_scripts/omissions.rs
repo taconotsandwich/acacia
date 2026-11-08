@@ -1,9 +1,6 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use acacia_scripting_core::script_packet::{
-    PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, PacketView,
-};
 use acacia_scripting_core::{
     CallbackMask, ManagedScriptStore, ScriptDispatcher, ScriptTypeId, ScriptTypeMap,
     managed_dispatch::ManagedDispatchState,
@@ -111,29 +108,6 @@ unsafe extern "C" fn noop_managed_play_transition() -> i32 {
     0
 }
 
-unsafe extern "C" fn accept_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
-    let request = PacketView::decode_request(packet).unwrap().header();
-    packet.fill(0);
-    PacketHeader {
-        opcode: request.opcode,
-        flags: PACKET_FLAG_RESPONSE,
-        status: PacketStatus::Ok,
-        used_bytes: PACKET_HEADER_BYTES as u32,
-        required_bytes: PACKET_HEADER_BYTES as u32,
-        record_count: 0,
-        records_offset: 0,
-        payload_offset: 0,
-        payload_length: 0,
-        request_id: request.request_id,
-        transaction_id: 0,
-        storage_epoch: request.storage_epoch,
-    }
-    .encode(packet)
-    .unwrap();
-    u32::from(PacketStatus::Ok)
-}
-
 fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
     FREED_HANDLES.lock().unwrap().clear();
     let mut world = acacia_ecs::World::new();
@@ -148,7 +122,7 @@ fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
         acacia_script_cs::systems::run_script_dispatch_scope_dyn,
     ));
     let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.dispatch_packet = Some(accept_dispatch);
+    dispatcher.dispatch_packet = Some(crate::managed_scripts::test_support::accept_dispatch_packet);
     world.insert_resource(dispatcher);
     world.insert_resource(ManagedDispatchState::default());
     world.insert_resource(ManagedScriptStore::new());

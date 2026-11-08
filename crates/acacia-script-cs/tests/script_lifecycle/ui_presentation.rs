@@ -193,15 +193,16 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
 fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
-    let pointer = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature and the shared runtime stays loaded.
+    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
+        shared_host().runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProbe, ScriptTestAssembly",
             "Step",
         )
-        .expect("managed presentation callback resolves in the existing host");
-    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("managed presentation callback resolves in the existing host");
     let (mut app, canvases) = app_with_two_mounts();
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
     for stage in 0..4 {
@@ -265,15 +266,16 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
-    let pointer = shared_host()
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
+    // signature and the shared runtime stays loaded.
+    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
+        shared_host().runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
             "Step",
         )
-        .expect("managed proxy callback resolves in the existing host");
-    let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("managed proxy callback resolves in the existing host");
     let (mut app, canvases) = app_with_two_mounts();
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
 

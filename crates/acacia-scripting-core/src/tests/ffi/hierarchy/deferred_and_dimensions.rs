@@ -41,13 +41,12 @@
     fn setup_marked() -> World {
         let mut world = setup();
         world.register_component::<TestDim>("TestDimHierarchy");
-        crate::node_guard::install_dimension_lookup(|world, entity| {
+        world.insert_resource(crate::node_guard::tests::test_hooks(|world, entity| {
             if !world.is_alive(entity) {
                 return None;
             }
             world.get_component::<TestDim>(entity).map(|d| d.0)
-        });
-        crate::node_guard::tests::install_stand_in_edge_rule();
+        }));
         world
     }
 

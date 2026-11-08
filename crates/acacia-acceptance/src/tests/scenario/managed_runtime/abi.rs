@@ -90,15 +90,18 @@ fn managed_abi_readiness_worker() {
     .expect("reuse the production CoreCLR host");
     let engine = acacia_runtime::shared_coreclr_engine_bridge_dll(&harness.fixture.engine())
         .expect("reuse the production editor engine assembly");
-    let pointer = host
-        .runtime()
-        .get_function_pointer(
+    // SAFETY: `NativeEntry.GetVersion` is a parameterless
+    // `UnmanagedCallersOnly` method returning `int`, the `ManagedVersionFn`
+    // signature, and the shared host stays loaded for the process.
+    let version: ManagedVersionFn = unsafe {
+        host.runtime().get_function_pointer(
             &engine,
             "Acacia.Engine.NativeEntry, Acacia.Engine",
             "GetVersion",
         )
-        .expect("resolve the public managed ABI marker");
-    let version: ManagedVersionFn = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("resolve the public managed ABI marker");
+    // SAFETY: the version entry takes no arguments and only returns a value.
     let abi_version = unsafe { version() };
     let engine_assembly = resolved_engine_provenance(&root, &engine, &producer);
     let (managed_play_loaded, script_dispatch_ready, data_dispatch_ready, play_dispatch_ready) =

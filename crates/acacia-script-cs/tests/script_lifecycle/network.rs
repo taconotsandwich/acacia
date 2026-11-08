@@ -33,71 +33,38 @@ impl Probe {
     fn load(runtime: &CoreClrRuntime, assembly: &Path) -> Self {
         acacia_net::ffi::retain_managed_exports();
         let name = "ScriptTestAssembly.NetworkActorProbe, ScriptTestAssembly";
+        // SAFETY: each field names an `[UnmanagedCallersOnly]` method of
+        // `NetworkActorProbe` whose signature is the field's type. They take
+        // only plain values, and the shared runtime stays loaded.
         unsafe {
             Self {
-                send_input: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, i32) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "SendInput")
-                        .unwrap(),
-                ),
-                verify_input: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, i32, u32) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "VerifyInput")
-                        .unwrap(),
-                ),
-                set_position: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, f32) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "SetPosition")
-                        .unwrap(),
-                ),
-                verify_position: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, f32, f32) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "VerifyPosition")
-                        .unwrap(),
-                ),
-                register: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, u64, u16) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "RegisterNetworkActor")
-                        .unwrap(),
-                ),
-                clock: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn(u64, f64) -> i32>(
-                    runtime
-                        .get_function_pointer(assembly, name, "VerifyClock")
-                        .unwrap(),
-                ),
-                create: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn() -> u64>(
-                    runtime
-                        .get_function_pointer(assembly, name, "Create")
-                        .unwrap(),
-                ),
-                set: std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn(u64, i32) -> i32>(
-                    runtime
-                        .get_function_pointer(assembly, name, "SetState")
-                        .unwrap(),
-                ),
-                verify: std::mem::transmute::<
-                    *mut std::ffi::c_void,
-                    extern "C" fn(u64, i32, i32) -> i32,
-                >(
-                    runtime
-                        .get_function_pointer(assembly, name, "Verify")
-                        .unwrap(),
-                ),
+                send_input: runtime
+                    .get_function_pointer(assembly, name, "SendInput")
+                    .unwrap(),
+                verify_input: runtime
+                    .get_function_pointer(assembly, name, "VerifyInput")
+                    .unwrap(),
+                set_position: runtime
+                    .get_function_pointer(assembly, name, "SetPosition")
+                    .unwrap(),
+                verify_position: runtime
+                    .get_function_pointer(assembly, name, "VerifyPosition")
+                    .unwrap(),
+                register: runtime
+                    .get_function_pointer(assembly, name, "RegisterNetworkActor")
+                    .unwrap(),
+                clock: runtime
+                    .get_function_pointer(assembly, name, "VerifyClock")
+                    .unwrap(),
+                create: runtime
+                    .get_function_pointer(assembly, name, "Create")
+                    .unwrap(),
+                set: runtime
+                    .get_function_pointer(assembly, name, "SetState")
+                    .unwrap(),
+                verify: runtime
+                    .get_function_pointer(assembly, name, "Verify")
+                    .unwrap(),
             }
         }
     }

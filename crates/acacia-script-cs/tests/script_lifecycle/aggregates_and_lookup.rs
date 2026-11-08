@@ -5,45 +5,45 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let runtime = shared_host().runtime();
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // SAFETY: `CreateAggregateLifecycleScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let create: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "CreateAggregateLifecycleScript")
-                .expect("CreateAggregateLifecycleScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "CreateAggregateLifecycleScript")
+    }
+    .expect("CreateAggregateLifecycleScript must be resolvable");
+    // SAFETY: `ResetAggregateLifecycleScript` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let reset: extern "C" fn() = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "ResetAggregateLifecycleScript")
-                .expect("ResetAggregateLifecycleScript must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "ResetAggregateLifecycleScript")
+    }
+    .expect("ResetAggregateLifecycleScript must be resolvable");
+    // SAFETY: `AggregateLifecycleScriptObserved` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let observed: extern "C" fn() -> u64 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(
-                    &assembly_dll,
-                    helper_type,
-                    "AggregateLifecycleScriptObserved",
-                )
-                .expect("AggregateLifecycleScriptObserved must be resolvable"),
+        runtime.get_function_pointer(
+            &assembly_dll,
+            helper_type,
+            "AggregateLifecycleScriptObserved",
         )
-    };
+    }
+    .expect("AggregateLifecycleScriptObserved must be resolvable");
+    // SAFETY: `AggregateLifecycleTrySubtype` is an `[UnmanagedCallersOnly]`
+    // method with exactly this signature, takes only plain values, and the
+    // shared runtime stays loaded.
     let try_subtype: extern "C" fn(u64) -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleTrySubtype")
-                .expect("AggregateLifecycleTrySubtype must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleTrySubtype")
+    }
+    .expect("AggregateLifecycleTrySubtype must be resolvable");
+    // SAFETY: `AggregateLifecycleMutate` is an `[UnmanagedCallersOnly]` method
+    // with exactly this signature, takes only plain values, and the shared
+    // runtime stays loaded.
     let mutate: extern "C" fn(u64, i32) -> i32 = unsafe {
-        std::mem::transmute(
-            runtime
-                .get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleMutate")
-                .expect("AggregateLifecycleMutate must be resolvable"),
-        )
-    };
+        runtime.get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleMutate")
+    }
+    .expect("AggregateLifecycleMutate must be resolvable");
 
     let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
     let type_id = managed_script_type_id(type_name);
@@ -341,26 +341,33 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let reset_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe")
-        .expect("ResetLookupProbe must be resolvable");
-    let reset_fn: extern "C" fn() = unsafe { std::mem::transmute(reset_ptr) };
+    // SAFETY: `ResetLookupProbe` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let reset_fn: extern "C" fn() =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe") }
+            .expect("ResetLookupProbe must be resolvable");
 
-    let get_flags_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags")
-        .expect("GetLookupProbeFlags must be resolvable");
-    let get_flags_fn: extern "C" fn() -> i32 = unsafe { std::mem::transmute(get_flags_ptr) };
+    // SAFETY: `GetLookupProbeFlags` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let get_flags_fn: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags") }
+            .expect("GetLookupProbeFlags must be resolvable");
 
-    let create_target_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateLookupTarget")
-        .expect("CreateLookupTarget must be resolvable");
+    // SAFETY: `CreateLookupTarget` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
     let create_target_fn: extern "C" fn() -> u64 =
-        unsafe { std::mem::transmute(create_target_ptr) };
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateLookupTarget") }
+            .expect("CreateLookupTarget must be resolvable");
 
-    let create_probe_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreateLookupProbe")
-        .expect("CreateLookupProbe must be resolvable");
-    let create_probe_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_probe_ptr) };
+    // SAFETY: `CreateLookupProbe` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_probe_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreateLookupProbe") }
+            .expect("CreateLookupProbe must be resolvable");
 
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 
@@ -446,10 +453,12 @@ fn player_mover_60_frames() {
     let delta_time: f32 = 1.0 / 60.0;
     let frames: u32 = 60;
 
-    let create_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
-        .expect("CreatePlayerMover must be resolvable");
-    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    // SAFETY: `CreatePlayerMover` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature, takes only plain values, and the shared runtime
+    // stays loaded.
+    let create_fn: extern "C" fn() -> u64 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover") }
+            .expect("CreatePlayerMover must be resolvable");
 
     let dispatcher = proxy_dispatcher(runtime, &assembly_dll);
 

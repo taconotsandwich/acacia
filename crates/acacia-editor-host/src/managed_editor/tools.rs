@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use acacia_editor_protocol::viewport::ToolPointerButton;
 
+use super::bootstrap::BOOTSTRAP_TYPE;
 use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
 use crate::viewport_contract::{ToolShape, ToolView};
 
@@ -80,16 +81,26 @@ pub(super) fn tool_query(
     request: &acacia_editor_protocol::EditorHostRequest,
 ) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let invoke = editor.callback::<DrawStartupToolFn>(callback)?;
+    // SAFETY: every `callback` passed here is an `EditorPluginBootstrap` tool
+    // query with the `DrawStartupToolFn` request/result signature.
+    let invoke: DrawStartupToolFn = unsafe {
+        editor
+            .host
+            .runtime()
+            .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, callback)
+    }?;
     let request =
         serde_json::to_vec(request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let length =
         i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    // SAFETY: `request` is live for `length` bytes, and a null result with no
+    // capacity only asks for the result size.
     let size = unsafe { invoke(request.as_ptr(), length, std::ptr::null_mut(), 0) };
     if !(1..=MAX_DRAWING_BYTES).contains(&size) {
         return Err(editor.failed(size));
     }
     let mut bytes = vec![0; size as usize];
+    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
     let copied = unsafe { invoke(std::ptr::null(), 0, bytes.as_mut_ptr(), size) };
     if copied != size {
         return Err(editor.failed(copied));
@@ -115,9 +126,17 @@ pub fn tool_available(id: &str) -> Result<bool, ManagedEditorInvokeError> {
 
 fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let activate = editor.callback::<unsafe extern "C" fn(*const u8, i32) -> i32>(method)?;
+    // SAFETY: every `method` passed here is an `EditorPluginBootstrap` tool
+    // call that takes one UTF-8 id and returns `int`.
+    let activate: unsafe extern "C" fn(*const u8, i32) -> i32 = unsafe {
+        editor
+            .host
+            .runtime()
+            .get_function_pointer(&editor.assembly, BOOTSTRAP_TYPE, method)
+    }?;
     let bytes = id.as_bytes();
     let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    // SAFETY: `bytes` is live for `length` bytes.
     match unsafe { activate(bytes.as_ptr(), length) } {
         1 => Ok(true),
         0 => Ok(false),
@@ -127,8 +146,15 @@ fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
 
 pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let send = editor
-        .callback::<unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32>("PointerStartupTool")?;
+    // SAFETY: `EditorPluginBootstrap.PointerStartupTool` takes the phase,
+    // button and modifiers and a pointer to 26 floats, and returns `int`.
+    let send: unsafe extern "C" fn(i32, i32, i32, *const f32) -> i32 = unsafe {
+        editor.host.runtime().get_function_pointer(
+            &editor.assembly,
+            BOOTSTRAP_TYPE,
+            "PointerStartupTool",
+        )
+    }?;
     let phase = match pointer.phase {
         ToolPointerPhase::Down => 0,
         ToolPointerPhase::Move => 1,
@@ -142,6 +168,7 @@ pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditor
     values[..8].copy_from_slice(&[x, y, ox, oy, oz, dx, dy, dz]);
     values[8..24].copy_from_slice(&pointer.view_projection);
     values[24..].copy_from_slice(&pointer.view_size);
+    // SAFETY: `values` holds the 26 floats the tool reads.
     let code = unsafe {
         send(
             phase,
@@ -161,10 +188,18 @@ pub fn tool_key(
     modifiers: ToolModifiers,
 ) -> Result<ToolResponse, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let send = editor
-        .callback::<unsafe extern "C" fn(*const u8, i32, i32, i32) -> i32>("KeyStartupTool")?;
+    // SAFETY: `EditorPluginBootstrap.KeyStartupTool` takes a UTF-8 key name,
+    // the pressed flag and the modifiers, and returns `int`.
+    let send: unsafe extern "C" fn(*const u8, i32, i32, i32) -> i32 = unsafe {
+        editor.host.runtime().get_function_pointer(
+            &editor.assembly,
+            BOOTSTRAP_TYPE,
+            "KeyStartupTool",
+        )
+    }?;
     let bytes = key.as_bytes();
     let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    // SAFETY: `bytes` is live for `length` bytes.
     let code = unsafe { send(bytes.as_ptr(), length, i32::from(pressed), modifiers.bits()) };
     editor.response(code)
 }
@@ -173,15 +208,26 @@ pub fn tool_key(
 /// drew.
 pub fn draw_tool(view: &ToolView) -> Result<Vec<ToolShape>, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
-    let draw = editor.callback::<DrawStartupToolFn>("DrawStartupTool")?;
+    // SAFETY: `EditorPluginBootstrap.DrawStartupTool` has the
+    // `DrawStartupToolFn` request/result signature.
+    let draw: DrawStartupToolFn = unsafe {
+        editor.host.runtime().get_function_pointer(
+            &editor.assembly,
+            BOOTSTRAP_TYPE,
+            "DrawStartupTool",
+        )
+    }?;
     let request = serde_json::to_vec(view).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
     let length =
         i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    // SAFETY: `request` is live for `length` bytes, and a null result with no
+    // capacity only asks for the result size.
     let size = unsafe { draw(request.as_ptr(), length, std::ptr::null_mut(), 0) };
     if !(1..=MAX_DRAWING_BYTES).contains(&size) {
         return Err(editor.failed(size));
     }
     let mut bytes = vec![0; size as usize];
+    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
     let copied = unsafe { draw(std::ptr::null(), 0, bytes.as_mut_ptr(), size) };
     if copied != size {
         return Err(editor.failed(copied));
@@ -206,14 +252,6 @@ impl Editor {
         let host = shared_managed_editor_host(&config)?;
         super::live_host::bind(host.runtime(), &assembly)?;
         Ok(Self { host, assembly })
-    }
-
-    fn callback<T>(&self, method: &str) -> Result<T, ManagedEditorInvokeError> {
-        Ok(super::bootstrap::resolve_callback::<T>(
-            self.host.runtime(),
-            &self.assembly,
-            method,
-        )?)
     }
 
     fn response(&self, code: i32) -> Result<ToolResponse, ManagedEditorInvokeError> {

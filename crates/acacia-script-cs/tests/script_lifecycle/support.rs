@@ -266,6 +266,10 @@ fn shared_host() -> &'static CoreClrHost {
 
 #[test]
 fn string_resolved_managed_types_resolve_through_the_production_host() {
+    use acacia_script_cs::data_dispatch::DataLoadFn;
+    use acacia_script_cs::dispatch::{ManagedPlayEnterFn, ManagedScriptDispatchPacketFn};
+    use acacia_script_cs::hosting::reload::GetReloadModeFn;
+
     let (project_dll, _) = build_and_get_paths();
     let _serial = serial();
     let runtime = shared_host().runtime();
@@ -274,33 +278,34 @@ fn string_resolved_managed_types_resolve_through_the_production_host() {
         "{}, ScriptTestAssembly",
         managed_types::GENERATED_RUNTIME_BOOTSTRAP
     );
-    let pins = [
-        (&engine_dll, managed_types::NATIVE_ENTRY, "GetVersion"),
-        (
-            &engine_dll,
-            managed_types::SCRIPT_BRIDGE,
-            "DispatchPacket",
-        ),
-        (&engine_dll, managed_types::DATA_BRIDGE, "LoadDataAsset"),
-        (
-            &engine_dll,
-            managed_types::RELOAD_BRIDGE,
-            "GetReloadMode",
-        ),
-        (&engine_dll, managed_types::PLAY_MODE_RUNTIME, "Enter"),
-        (&project_dll, bootstrap_type.as_str(), "NativeVersion"),
-    ];
-
-    for (assembly, type_name, method_name) in pins {
-        runtime
-            .get_function_pointer(assembly, type_name, method_name)
-            .unwrap_or_else(|error| {
+    // Each pin resolves its entry point as its exact native signature and
+    // drops the pointer without calling it.
+    macro_rules! pin {
+        ($assembly:expr, $type_name:expr, $method_name:expr, $signature:ty) => {{
+            let (assembly, type_name) = ($assembly, $type_name);
+            // SAFETY: each pin names the native signature of its entry
+            // point, and the resolved pointer is never called.
+            let resolved: Result<$signature, _> =
+                unsafe { runtime.get_function_pointer(assembly, type_name, $method_name) };
+            if let Err(error) = resolved {
                 panic!(
                     "managed type pin {type_name} did not resolve from {}: {error}",
                     assembly.display()
-                )
-            });
+                );
+            }
+        }};
     }
+    pin!(&engine_dll, managed_types::NATIVE_ENTRY, "GetVersion", ManagedVersionFn);
+    pin!(
+        &engine_dll,
+        managed_types::SCRIPT_BRIDGE,
+        "DispatchPacket",
+        ManagedScriptDispatchPacketFn
+    );
+    pin!(&engine_dll, managed_types::DATA_BRIDGE, "LoadDataAsset", DataLoadFn);
+    pin!(&engine_dll, managed_types::RELOAD_BRIDGE, "GetReloadMode", GetReloadModeFn);
+    pin!(&engine_dll, managed_types::PLAY_MODE_RUNTIME, "Enter", ManagedPlayEnterFn);
+    pin!(&project_dll, bootstrap_type.as_str(), "NativeVersion", ManagedVersionFn);
 }
 
 #[test]
@@ -313,15 +318,13 @@ fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
         "editor-flavored engine assembly must exist at {}",
         engine_dll.display()
     );
-    let pointer = host
-        .runtime()
-        .get_function_pointer(
-            &engine_dll,
-            managed_types::NATIVE_ENTRY,
-            "GetVersion",
-        )
-        .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
-    let get_version: ManagedVersionFn = unsafe { std::mem::transmute(pointer) };
+    // SAFETY: `GetVersion` is an `[UnmanagedCallersOnly]` method with exactly
+    // this signature and the shared runtime stays loaded.
+    let get_version: ManagedVersionFn = unsafe {
+        host.runtime()
+            .get_function_pointer(&engine_dll, managed_types::NATIVE_ENTRY, "GetVersion")
+    }
+    .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");
 
     assert_eq!(
         unsafe { get_version() },
@@ -345,10 +348,17 @@ fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) 
     static INIT: OnceLock<()> = OnceLock::new();
     INIT.get_or_init(|| {
         let bootstrap_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
-        let init_ptr = runtime
-            .get_function_pointer(assembly_dll, bootstrap_type, "InitializeTestSerialization")
-            .expect("TestHelper.InitializeTestSerialization must be resolvable");
-        let init: TestSerializationInitFn = unsafe { std::mem::transmute(init_ptr) };
+        // SAFETY: `InitializeTestSerialization` is an `[UnmanagedCallersOnly]`
+        // method with exactly this signature and the shared runtime stays
+        // loaded.
+        let init: TestSerializationInitFn = unsafe {
+            runtime.get_function_pointer(
+                assembly_dll,
+                bootstrap_type,
+                "InitializeTestSerialization",
+            )
+        }
+        .expect("TestHelper.InitializeTestSerialization must be resolvable");
         let rc = unsafe { init() };
         assert_eq!(rc, 0, "generated test serializer initialization failed");
     });
@@ -360,27 +370,31 @@ fn entry_and_package_generated_serializers_compose() {
     let _serial = serial();
     let runtime = shared_host().runtime();
     initialize_test_serialization(runtime, &assembly_dll);
-    let pointer = runtime
-        .get_function_pointer(
+    // SAFETY: `VerifyEntryPackageSerializerComposition` is an
+    // `[UnmanagedCallersOnly]` method with exactly this signature and the
+    // shared runtime stays loaded.
+    let verify: VerifySerializerCompositionFn = unsafe {
+        runtime.get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "VerifyEntryPackageSerializerComposition",
         )
-        .expect("entry/package serializer composition helper must resolve");
-    let verify: VerifySerializerCompositionFn = unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("entry/package serializer composition helper must resolve");
     assert_eq!(unsafe { verify() }, 0);
 }
 
 fn proxy_dispatcher(runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {
-    let pointer = runtime
-        .get_function_pointer(
+    // SAFETY: `ProxyDispatchPacket` is an `[UnmanagedCallersOnly]` method with
+    // exactly this signature and the shared runtime stays loaded.
+    let dispatch_packet: acacia_script_cs::dispatch::ManagedScriptDispatchPacketFn = unsafe {
+        runtime.get_function_pointer(
             assembly_dll,
             "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
             "ProxyDispatchPacket",
         )
-        .expect("ProxyDispatchPacket must be resolvable");
-    let dispatch_packet: acacia_script_cs::dispatch::ManagedScriptDispatchPacketFn =
-        unsafe { std::mem::transmute(pointer) };
+    }
+    .expect("ProxyDispatchPacket must be resolvable");
     ScriptDispatcher {
         dispatch_packet: Some(dispatch_packet),
     }

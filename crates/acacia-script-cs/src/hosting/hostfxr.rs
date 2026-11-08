@@ -1,6 +1,7 @@
 use std::ffi::{c_int, c_void};
 use std::path::{Path, PathBuf};
 
+use super::managed_fn::resolve;
 use super::strings::{HostChar, HostString};
 
 /// Errors from hostfxr operations.
@@ -218,22 +219,14 @@ impl Hostfxr {
         unsafe { (self.close)(handle) };
 
         // Same convention: negative rc is a failure.
-        if rc < 0 || delegate.is_null() {
+        if rc < 0 {
             return Err(HostfxrError::DelegateFailed(rc));
         }
 
-        assert!(
-            std::mem::size_of::<LoadAssemblyAndGetFunctionPointerFn>()
-                == std::mem::size_of::<*mut c_void>(),
-            "LoadAssemblyAndGetFunctionPointerFn size must match pointer size"
-        );
-
-        // Safety: The runtime guarantees that the pointer returned for delegate
-        // type 5 points to a function with the LoadAssemblyAndGetFunctionPointerFn
-        // signature as documented in the .NET hosting spec.
-        let load_fn: LoadAssemblyAndGetFunctionPointerFn = unsafe { std::mem::transmute(delegate) };
-
-        Ok(load_fn)
+        // SAFETY: the .NET hosting spec documents delegate type 5 as a
+        // function with the `LoadAssemblyAndGetFunctionPointerFn` signature.
+        // It lives in the initialized runtime, which is never unloaded.
+        unsafe { resolve(delegate) }.ok_or(HostfxrError::DelegateFailed(rc))
     }
 }
 
