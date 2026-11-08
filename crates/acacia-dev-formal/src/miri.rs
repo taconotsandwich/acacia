@@ -1,6 +1,7 @@
-//! Interpret the supported script dispatch suites with a pinned Miri toolchain.
-//! A failed interpreter run, unavailable toolchain, or unsupported operation is
-//! reported as incomplete validation. Undefined behavior always fails the run.
+//! Interpret the listed packages' unsafe-bearing suites with a pinned Miri
+//! toolchain, one `cargo miri test` per package. A failed interpreter run,
+//! unavailable toolchain, or unsupported operation is reported as incomplete
+//! validation. Undefined behavior in any package always fails the run.
 //! Linker-generated distributed slices and real-thread rendezvous remain outside
 //! this interpreter selection; native integration and parallel tests cover them.
 
@@ -10,9 +11,6 @@ use std::{
 };
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
-
-/// The crate under interpretation.
-const PACKAGE: &str = "acacia-script-rs";
 
 /// Miri's flags.
 ///
@@ -24,10 +22,31 @@ const PACKAGE: &str = "acacia-script-rs";
 /// dozens of `memory leaked` errors.
 const MIRIFLAGS: &str = "-Zmiri-disable-isolation -Zmiri-ignore-leaks";
 
-/// The libtest filters naming the suites Miri interprets. Sorted, and no entry
-/// may name `parallel::`; see the module note for the exclusions and why they
-/// are exclusions.
-const SUITES: &[&str] = &[
+/// A crate under interpretation and the library tests Miri runs for it.
+#[derive(Debug)]
+struct Package {
+    name: &'static str,
+    /// The libtest filters naming the suites to interpret; empty runs every
+    /// library test.
+    suites: &'static [&'static str],
+}
+
+/// The crates under interpretation, sorted by name. Every one must pass.
+const PACKAGES: &[Package] = &[
+    Package {
+        name: "acacia-ffi-abi",
+        suites: &[],
+    },
+    Package {
+        name: "acacia-script-rs",
+        suites: SCRIPT_RS_SUITES,
+    },
+];
+
+/// The script dispatch suites of `acacia-script-rs`. Sorted, and no entry may
+/// name `parallel::`; see the module note for the exclusions and why they are
+/// exclusions.
+const SCRIPT_RS_SUITES: &[&str] = &[
     "access::",
     "application::",
     "attach::",
@@ -47,9 +66,11 @@ const SUITES: &[&str] = &[
 /// The header Miri opens every undefined-behaviour report with.
 const FINDING: &str = "error: Undefined Behavior";
 
-/// A finished interpretation: everything Miri printed, plus what it means.
+/// One package's finished interpretation: everything Miri printed, plus what
+/// it means.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Report {
+    package: &'static str,
     output: String,
     findings: usize,
     success: bool,
@@ -65,29 +86,39 @@ pub(super) fn miri(args: Vec<String>) -> Result<(), String> {
     report(interpret(&root))
 }
 
-fn report(run: Result<Report, String>) -> Result<(), String> {
-    let report = run.map_err(|reason| format!("miri: not run ({reason}); {INSTALL_HINT}"))?;
-    print!("{}", report.output);
-    if report.findings != 0 {
+fn report(run: Result<Vec<Report>, String>) -> Result<(), String> {
+    let reports = run.map_err(|reason| format!("miri: not run ({reason}); {INSTALL_HINT}"))?;
+    for report in &reports {
+        print!("{}", report.output);
+    }
+    let findings: usize = reports.iter().map(|report| report.findings).sum();
+    if findings != 0 {
+        return Err(format!("miri: {findings} undefined-behavior finding(s)"));
+    }
+    if let Some(report) = reports.iter().find(|report| report.unsupported) {
         return Err(format!(
-            "miri: {} undefined-behavior finding(s)",
-            report.findings
+            "miri: validation incomplete because the interpreter encountered an unsupported operation in {}",
+            report.package
         ));
     }
-    if report.unsupported {
-        return Err("miri: validation incomplete because the interpreter encountered an unsupported operation".to_owned());
+    if let Some(report) = reports
+        .iter()
+        .find(|report| !report.success || report.tests == 0)
+    {
+        return Err(format!(
+            "miri: the selected suites of {} did not complete successfully",
+            report.package
+        ));
     }
-    if !report.success || report.tests == 0 {
-        return Err("miri: selected suites did not complete successfully".to_owned());
-    }
+    let tests: usize = reports.iter().map(|report| report.tests).sum();
     println!(
-        "miri: {} tests passed across the selected suites; no undefined behavior reported",
-        report.tests
+        "miri: {tests} tests passed across {} packages; no undefined behavior reported",
+        reports.len()
     );
     Ok(())
 }
 
-fn interpret(root: &Path) -> Result<Report, String> {
+fn interpret(root: &Path) -> Result<Vec<Report>, String> {
     let probe = run("cargo", root, &probe_args())
         .map_err(|error| format!("miri is unavailable: {error}"))?;
     if !probe.status.success() {
@@ -107,14 +138,19 @@ fn interpret(root: &Path) -> Result<Report, String> {
         ));
     }
     let (runner, cargo_miri) = runner(&String::from_utf8_lossy(&host.stdout))?;
-    let run = command("cargo", root, &test_args())
-        .env(runner, cargo_miri)
-        .output()
-        .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
-    Ok(read(&combined(&run), run.status.success()))
+    PACKAGES
+        .iter()
+        .map(|package| {
+            let run = command("cargo", root, &test_args(package))
+                .env(&runner, &cargo_miri)
+                .output()
+                .map_err(|error| format!("miri could not start: failed to start cargo: {error}"))?;
+            Ok(read(package.name, &combined(&run), run.status.success()))
+        })
+        .collect()
 }
 
-fn read(output: &str, success: bool) -> Report {
+fn read(package: &'static str, output: &str, success: bool) -> Report {
     let tests = output
         .lines()
         .filter_map(|line| {
@@ -126,6 +162,7 @@ fn read(output: &str, success: bool) -> Report {
         })
         .sum();
     Report {
+        package,
         findings: output.matches(FINDING).count(),
         success,
         tests,
@@ -208,12 +245,12 @@ fn runner(host: &str) -> Result<(String, String), String> {
     Ok((variable, format!("{} runner", cargo_miri.display())))
 }
 
-fn test_args() -> Vec<String> {
+fn test_args(package: &Package) -> Vec<String> {
     let mut args = vec![toolchain()];
     args.extend(
-        ["miri", "test", "-p", PACKAGE, "--lib", "--"]
+        ["miri", "test", "-p", package.name, "--lib", "--"]
             .into_iter()
-            .chain(SUITES.iter().copied())
+            .chain(package.suites.iter().copied())
             .map(str::to_owned),
     );
     args
