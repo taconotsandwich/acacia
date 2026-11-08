@@ -256,6 +256,7 @@ warnings-runtime:
         --features acacia-model-import/animation \
         --features acacia-model-import/mesh \
         --features acacia-navigation-core/ffi \
+        --features acacia-navigation-core/test-fixtures \
         --features acacia-navigation2d/ffi \
         --features acacia-net/authority \
         --features acacia-net/insecure-skip-verify \
