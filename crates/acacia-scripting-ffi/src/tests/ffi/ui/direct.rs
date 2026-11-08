@@ -219,6 +219,43 @@ fn direct_transport_checks_buffers_and_world_presence() {
 }
 
 #[test]
+fn direct_input_errors_name_the_argument() {
+    clear_world_ptr();
+    let mut message = MaybeUninit::uninit();
+    let mut len = MaybeUninit::uninit();
+    for (input_len, error) in [
+        (5, "input: null pointer with length 5"),
+        (-1, "input: negative length -1"),
+    ] {
+        // SAFETY: a null input with a nonzero length is refused before it is
+        // read.
+        let status = unsafe {
+            acacia_ui_presentation_execute(
+                std::ptr::null(),
+                input_len,
+                Some(&mut message),
+                Some(&mut len),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_scripting_core::error_buffer::peek_last_error(),
+            error
+        );
+    }
+    // SAFETY: a zero length never reads the input.
+    let status = unsafe {
+        acacia_ui_presentation_execute(std::ptr::null(), 0, Some(&mut message), Some(&mut len))
+    };
+    assert_eq!(
+        status,
+        execute(&[]).0,
+        "a null input of length 0 is the empty batch"
+    );
+    assert_eq!(status, StatusCode::InternalError, "and finds no world");
+}
+
+#[test]
 fn direct_collection_projection_and_typed_selection_share_document_scoped_bindings() {
     let mut world = setup();
     let markup = r#"<html><head><ui-template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></ui-template></head><body><select id="pick" multiple data-bind-selected-keys="chosen" data-items="choices" data-item-template="choice"></select></body></html>"#;

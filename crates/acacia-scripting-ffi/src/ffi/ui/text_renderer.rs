@@ -159,24 +159,16 @@ pub extern "C" fn acacia_ui_text_renderer_set(
     )
 }
 
-unsafe fn read_text(pointer: *const u8, len: i32) -> Result<String, StatusCode> {
-    if !(0..=1_048_576).contains(&len) || (pointer.is_null() && len != 0) {
-        set_last_error("text requires valid UTF-8 of at most 1 MiB");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if len == 0 {
-        return Ok(String::new());
-    }
-    std::str::from_utf8(unsafe { std::slice::from_raw_parts(pointer, len as usize) })
-        .map(str::to_owned)
-        .map_err(|_| {
-            set_last_error("text is not valid UTF-8");
-            StatusCode::InvalidArgument
-        })
+/// The longest text a renderer takes, in bytes.
+const MAX_TEXT_BYTES: i32 = 1_048_576;
+
+fn text_too_long() -> StatusCode {
+    set_last_error("text requires valid UTF-8 of at most 1 MiB");
+    StatusCode::InvalidArgument
 }
 
 /// # Safety
-/// `text` must be readable for `text_len` bytes.
+/// `text` points to `text_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     entity: FfiEntity,
@@ -188,9 +180,13 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
         Ok(data) => *data,
         Err(err) => return report("data", err),
     };
-    let text = match unsafe { read_text(text, text_len) } {
-        Ok(text) => text,
-        Err(status) => return status,
+    if text_len > MAX_TEXT_BYTES {
+        return text_too_long();
+    }
+    // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
+    let text = match unsafe { utf8(text, text_len) } {
+        Ok(text) => text.to_owned(),
+        Err(err) => return report("text", err),
     };
     let renderer = match data.renderer(text) {
         Ok(renderer) => renderer,
@@ -214,39 +210,43 @@ pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCod
 }
 
 /// # Safety
-/// When non-null, `out_text` must be writable for `out_capacity` bytes.
+/// `out_text` is null or points to `out_capacity` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
     entity: FfiEntity,
     out_text: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    if out_capacity < 0 {
-        return -1;
-    }
+    // SAFETY: C# passes `out_text` as `out_capacity` writable bytes, or null to query the length.
+    let out = match unsafe { query_out_slice(out_text, out_capacity) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_text", err);
+            return -1;
+        }
+    };
     let Ok(renderer) = read_renderer(Entity::from(entity)) else {
         return -1;
     };
-    let bytes = renderer.text.as_bytes();
-    if !out_text.is_null() && out_capacity as usize >= bytes.len() {
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_text, bytes.len());
-        }
-    }
-    i32::try_from(bytes.len()).unwrap_or(-1)
+    let copied = copy_exact(out, renderer.text.as_bytes());
+    i32::try_from(copied.required).unwrap_or(-1)
 }
 
 /// # Safety
-/// `text` must be readable for `text_len` bytes.
+/// `text` points to `text_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
     entity: FfiEntity,
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    let text = match unsafe { read_text(text, text_len) } {
-        Ok(text) => text,
-        Err(status) => return status,
+    if text_len > MAX_TEXT_BYTES {
+        return text_too_long();
+    }
+    // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
+    let text = match unsafe { utf8(text, text_len) } {
+        Ok(text) => text.to_owned(),
+        Err(err) => return report("text", err),
     };
     let entity = Entity::from(entity);
     let mut renderer = match read_renderer(entity) {

@@ -1,10 +1,10 @@
 use acacia_behavior::{BehaviorVm, LayerStatus, LeafResult, VmError, VmYield};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, required, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBehaviorYield, FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance_mut};
-use super::input::{graph_from_raw, map_vm_error, utf8_from_raw};
+use super::input::{map_vm_error, parse_graph};
 use super::wire::encode_yield;
 
 fn advance(
@@ -171,8 +171,8 @@ pub extern "C" fn acacia_behavior_reset(
 
 /// # Safety
 ///
-/// When non-null, `region_ptr` and `state_ptr` must point to `region_len` and
-/// `state_len` readable UTF-8 bytes respectively.
+/// `region_ptr` and `state_ptr` point to `region_len` and `state_len` readable
+/// bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_force_state(
     entity: FfiEntity,
@@ -185,13 +185,15 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
     state_len: i32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    let region = match unsafe { utf8_from_raw(region_ptr, region_len, "behavior region name") } {
+    // SAFETY: C# passes `region_ptr` as `region_len` readable UTF-8 bytes.
+    let region = match unsafe { utf8(region_ptr, region_len) } {
         Ok(region) => region,
-        Err(status) => return status,
+        Err(err) => return report("region_ptr", err),
     };
-    let state = match unsafe { utf8_from_raw(state_ptr, state_len, "behavior state name") } {
+    // SAFETY: C# passes `state_ptr` as `state_len` readable UTF-8 bytes.
+    let state = match unsafe { utf8(state_ptr, state_len) } {
         Ok(state) => state,
-        Err(status) => return status,
+        Err(err) => return report("state_ptr", err),
     };
     advance(
         entity,
@@ -205,7 +207,7 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
 
 /// # Safety
 ///
-/// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
+/// `graph_ptr` points to `graph_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_swap(
     entity: FfiEntity,
@@ -217,7 +219,12 @@ pub unsafe extern "C" fn acacia_behavior_swap(
     preserve_state: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    let graph = match unsafe { graph_from_raw(graph_ptr, graph_len) } {
+    // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
+    let graph = match unsafe { slice(graph_ptr, graph_len) } {
+        Ok(graph) => graph,
+        Err(err) => return report("graph_ptr", err),
+    };
+    let graph = match parse_graph(graph) {
         Ok(graph) => graph,
         Err(status) => return status,
     };

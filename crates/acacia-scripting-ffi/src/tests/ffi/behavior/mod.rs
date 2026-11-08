@@ -15,9 +15,9 @@ use super::access::remove_owner_instances;
 use super::snapshot::encode_snapshot;
 use super::wire::encode_yield;
 use super::{
-    acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_get_state,
-    acacia_behavior_resume_condition, acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len,
-    acacia_behavior_tick,
+    acacia_behavior_create, acacia_behavior_destroy, acacia_behavior_force_state,
+    acacia_behavior_get_state, acacia_behavior_resume_condition, acacia_behavior_snapshot_copy,
+    acacia_behavior_snapshot_len, acacia_behavior_tick,
 };
 
 #[test]
@@ -252,6 +252,23 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
     let written = unsafe { written.assume_init() };
     assert_eq!(written, snapshot_len);
     assert_eq!(&snapshot[..4], b"ACBS");
+    let mut written = MaybeUninit::uninit();
+    assert_eq!(
+        // SAFETY: a zero length never touches the buffer.
+        unsafe {
+            acacia_behavior_snapshot_copy(
+                ffi_entity,
+                script_type_id.0,
+                attachment_identity,
+                handle,
+                std::ptr::null_mut(),
+                0,
+                Some(&mut written),
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(peek_last_error(), "behavior snapshot buffer is too small");
 
     assert_eq!(
         acacia_behavior_destroy(ffi_entity, script_type_id.0, attachment_identity, handle),
@@ -290,6 +307,59 @@ fn null_outputs_name_the_argument() {
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_len: null pointer");
+}
+
+#[test]
+fn bad_buffers_name_the_argument() {
+    let entity = FfiEntity(1);
+    let mut handle = MaybeUninit::uninit();
+    // SAFETY: a null graph with a length is refused before it is read.
+    let status =
+        unsafe { acacia_behavior_create(entity, 1, 1, std::ptr::null(), 4, Some(&mut handle)) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "graph_ptr: null pointer with length 4");
+    // SAFETY: a zero length never reads the graph.
+    let status =
+        unsafe { acacia_behavior_create(entity, 1, 1, std::ptr::null(), 0, Some(&mut handle)) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert!(
+        peek_last_error().starts_with("invalid behavior graph: "),
+        "a null graph of length 0 is the empty graph, which does not parse"
+    );
+
+    let mut written = MaybeUninit::uninit();
+    // SAFETY: a negative length is refused before the buffer is touched.
+    let status = unsafe {
+        acacia_behavior_snapshot_copy(
+            entity,
+            1,
+            1,
+            1,
+            std::ptr::null_mut(),
+            -1,
+            Some(&mut written),
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "buffer: negative length -1");
+
+    let mut yielded = MaybeUninit::uninit();
+    // SAFETY: a null name with a length is refused before it is read.
+    let status = unsafe {
+        acacia_behavior_force_state(
+            entity,
+            1,
+            1,
+            1,
+            std::ptr::null(),
+            2,
+            std::ptr::null(),
+            0,
+            Some(&mut yielded),
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "region_ptr: null pointer with length 2");
 }
 
 fn condition_vm() -> BehaviorVm {

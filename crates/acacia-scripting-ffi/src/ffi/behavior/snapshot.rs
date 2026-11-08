@@ -1,5 +1,5 @@
 use acacia_behavior::BehaviorSnapshot;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_behavior_snapshot_len(
 
 /// # Safety
 ///
-/// `buffer` must point to at least `buffer_len` writable bytes.
+/// `buffer` points to `buffer_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     entity: FfiEntity,
@@ -134,24 +134,23 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
         Err(err) => return report("out_written", err),
     };
     out_written.write(0);
-    if buffer_len < 0 {
-        set_last_error("behavior snapshot buffer length must be non-negative");
-        return StatusCode::InvalidArgument;
+    // SAFETY: C# passes `buffer` as `buffer_len` writable bytes.
+    let buffer = unsafe { out_slice(buffer, buffer_len) };
+    // A bad length is refused before the snapshot is taken, a bad pointer after.
+    if let Err(err @ ArgError::NegativeLength { .. }) = buffer {
+        return report("buffer", err);
     }
     let bytes = match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
         Ok(bytes) => bytes,
         Err(status) => return status,
     };
-    if buffer.is_null() {
-        set_last_error("behavior snapshot buffer pointer is null");
-        return StatusCode::InvalidArgument;
-    }
-    if (buffer_len as usize) < bytes.len() {
+    let buffer = match buffer {
+        Ok(buffer) => buffer,
+        Err(err) => return report("buffer", err),
+    };
+    if !copy_exact(buffer, &bytes).is_complete() {
         set_last_error("behavior snapshot buffer is too small");
         return StatusCode::InvalidArgument;
-    }
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len());
     }
     out_written.write(bytes.len() as i32);
     StatusCode::Ok

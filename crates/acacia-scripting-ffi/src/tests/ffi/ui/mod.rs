@@ -261,6 +261,7 @@ fn canvas_remove_no_component() {
 /// Read one canvas's batch through the FFI exactly the way a managed caller
 /// does: probe for the size, allocate it, then read.
 fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
+    // SAFETY: a zero capacity never touches the buffer.
     let required =
         unsafe { acacia_ui_presentation_actions_read(canvas, cursor, core::ptr::null_mut(), 0) };
     assert!(
@@ -269,6 +270,7 @@ fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
         acacia_scripting_core::error_buffer::peek_last_error()
     );
     let mut buffer = vec![0u8; (-required) as usize];
+    // SAFETY: `buffer` is writable for its whole length.
     let written = unsafe {
         acacia_ui_presentation_actions_read(
             canvas,
@@ -279,6 +281,26 @@ fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
     };
     assert_eq!(written, -required, "the reported length is the written one");
     buffer
+}
+
+#[test]
+fn presentation_actions_read_names_a_bad_output_buffer() {
+    clear_world_ptr();
+    for (capacity, error) in [
+        (-1, "out_message: negative length -1"),
+        (4, "out_message: null pointer with length 4"),
+    ] {
+        // SAFETY: a null buffer with a nonzero capacity is refused before it
+        // is touched.
+        let read = unsafe {
+            acacia_ui_presentation_actions_read(FfiEntity(1), 0, core::ptr::null_mut(), capacity)
+        };
+        assert_eq!(read, -1);
+        assert_eq!(
+            acacia_scripting_core::error_buffer::peek_last_error(),
+            error
+        );
+    }
 }
 
 /// The events one batch message carries, with the cursor to resume from.
@@ -371,11 +393,13 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
         )),
     ));
 
+    // SAFETY: a zero capacity never touches the buffer.
     let required = unsafe {
         acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, core::ptr::null_mut(), 0)
     };
     assert!(required < -1);
     let mut small = vec![0u8; (-required) as usize - 1];
+    // SAFETY: `small` is writable for its whole length.
     let refused = unsafe {
         acacia_ui_presentation_actions_read(
             FfiEntity::from(canvas),

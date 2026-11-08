@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::types::FfiColor;
 
 /// What the FFI reports for the text renderer on `entity`.
@@ -29,6 +30,27 @@ fn data() -> FfiTextRenderer {
 }
 
 #[test]
+fn text_arguments_name_the_parameter() {
+    let entity = FfiEntity(1);
+    // SAFETY: a null text with a length is refused before it is read.
+    let status = unsafe { acacia_ui_text_renderer_add(entity, Some(&data()), std::ptr::null(), 3) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "text: null pointer with length 3");
+    // SAFETY: a negative length is refused before the text is read.
+    let status = unsafe { acacia_ui_text_renderer_text_set(entity, std::ptr::null(), -1) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "text: negative length -1");
+    // SAFETY: `[0xff]` is readable for its one byte.
+    let status = unsafe { acacia_ui_text_renderer_text_set(entity, [0xff].as_ptr(), 1) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "text: invalid UTF-8 at byte 0");
+    // SAFETY: a negative capacity is refused before the buffer is touched.
+    let len = unsafe { acacia_ui_text_renderer_text_read(entity, std::ptr::null_mut(), -1) };
+    assert_eq!(len, -1);
+    assert_eq!(peek_last_error(), "out_text: negative length -1");
+}
+
+#[test]
 fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() {
     let mut world = setup();
     world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
@@ -37,25 +59,30 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
     let mut config = data();
     let text = "Score 120 — 好";
     assert_eq!(
+        // SAFETY: `text` is readable for its whole length.
         unsafe {
             acacia_ui_text_renderer_add(entity, Some(&config), text.as_ptr(), text.len() as i32)
         },
         StatusCode::Ok
     );
     assert_eq!(
+        // SAFETY: a zero length never reads the text.
         unsafe { acacia_ui_text_renderer_add(entity, Some(&config), std::ptr::null(), 0) },
         StatusCode::AlreadyExists
     );
+    // SAFETY: a null buffer is a size query and is never written.
     let len = unsafe { acacia_ui_text_renderer_text_read(entity, std::ptr::null_mut(), 0) };
     assert_eq!(len, text.len() as i32);
     let mut short = [17; 2];
     assert_eq!(
+        // SAFETY: `short` is writable for its 2 bytes.
         unsafe { acacia_ui_text_renderer_text_read(entity, short.as_mut_ptr(), 2) },
         len
     );
     assert_eq!(short, [17; 2]);
     let mut bytes = vec![0; len as usize];
     assert_eq!(
+        // SAFETY: `bytes` is writable for `len` bytes.
         unsafe { acacia_ui_text_renderer_text_read(entity, bytes.as_mut_ptr(), len) },
         len
     );
@@ -76,19 +103,23 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
     assert_eq!(config.color.a, 0.5);
     assert_eq!(config.sorting_order, -4);
     assert_eq!(
+        // SAFETY: `bytes` is writable for `len` bytes.
         unsafe { acacia_ui_text_renderer_text_read(entity, bytes.as_mut_ptr(), len) },
         len
     );
     assert_eq!(bytes, text.as_bytes());
     assert_eq!(
+        // SAFETY: `[0xff]` is readable for its one byte.
         unsafe { acacia_ui_text_renderer_text_set(entity, [0xff].as_ptr(), 1) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
+        // SAFETY: a zero length never reads the text.
         unsafe { acacia_ui_text_renderer_text_set(entity, std::ptr::null(), 0) },
         StatusCode::Ok
     );
     assert_eq!(
+        // SAFETY: a null buffer is a size query and is never written.
         unsafe { acacia_ui_text_renderer_text_read(entity, std::ptr::null_mut(), 0) },
         0
     );
@@ -118,6 +149,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         begin_script_overlay();
         let mut config = data();
         assert_eq!(
+            // SAFETY: a zero length never reads the text.
             unsafe { acacia_ui_text_renderer_add(entity, Some(&config), std::ptr::null(), 0) },
             StatusCode::Ok
         );
@@ -129,6 +161,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         );
         let text = "Score 42";
         assert_eq!(
+            // SAFETY: `text` is readable for its whole length.
             unsafe { acacia_ui_text_renderer_text_set(entity, text.as_ptr(), text.len() as i32) },
             StatusCode::Ok
         );
@@ -143,6 +176,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
         assert_eq!(config.sorting_order, 7);
         let mut output = [0; 8];
         assert_eq!(
+            // SAFETY: `output` is writable for its 8 bytes.
             unsafe { acacia_ui_text_renderer_text_read(entity, output.as_mut_ptr(), 8) },
             8
         );
@@ -157,6 +191,7 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
             Some(StatusCode::ComponentNotFound)
         );
         assert_eq!(
+            // SAFETY: `b"new"` is readable for its 3 bytes.
             unsafe { acacia_ui_text_renderer_add(entity, Some(&data()), b"new".as_ptr(), 3) },
             StatusCode::Ok
         );

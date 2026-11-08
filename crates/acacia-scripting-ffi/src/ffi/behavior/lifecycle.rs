@@ -1,15 +1,15 @@
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, BehaviorVm};
 use acacia_core::ComponentTypeId;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{invalid_handle, owner, validate_live_owner, with_bound_world_mut};
-use super::input::graph_from_raw;
+use super::input::parse_graph;
 
 /// # Safety
 ///
-/// When non-null, `graph_ptr` must point to `graph_len` readable bytes.
+/// `graph_ptr` points to `graph_len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_create(
     entity: FfiEntity,
@@ -24,8 +24,12 @@ pub unsafe extern "C" fn acacia_behavior_create(
         Err(err) => return report("out_handle", err),
     };
     out_handle.write(0);
-
-    let graph = match unsafe { graph_from_raw(graph_ptr, graph_len) } {
+    // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
+    let graph = match unsafe { slice(graph_ptr, graph_len) } {
+        Ok(graph) => graph,
+        Err(err) => return report("graph_ptr", err),
+    };
+    let graph = match parse_graph(graph) {
         Ok(graph) => graph,
         Err(status) => return status,
     };
