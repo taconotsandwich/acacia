@@ -38,14 +38,15 @@ impl ManagedScriptTopology {
     }
 }
 
-struct ManagedPlayTeardownGuard {
-    world: *mut acacia_ecs::World,
-    active: bool,
+/// Holds the world borrow for the length of a play teardown, so every
+/// teardown step reaches the world through this guard.
+struct ManagedPlayTeardownGuard<'w> {
+    world: Option<&'w mut acacia_ecs::World>,
 }
 
-impl ManagedPlayTeardownGuard {
+impl<'w> ManagedPlayTeardownGuard<'w> {
     fn enter(
-        world: &mut acacia_ecs::World,
+        world: &'w mut acacia_ecs::World,
         targets: &[(acacia_core::Entity, acacia_scripting_core::ScriptTypeId)],
     ) -> Result<Self, String> {
         if let Some(active) = world
@@ -58,22 +59,29 @@ impl ManagedPlayTeardownGuard {
         }
         acacia_script_cs::systems::begin_managed_play_teardown(world, targets)
             .map_err(str::to_owned)?;
-        Ok(Self {
-            world,
-            active: true,
-        })
+        Ok(Self { world: Some(world) })
     }
 
-    fn finish(mut self) {
-        acacia_script_cs::systems::end_managed_play_teardown(unsafe { &mut *self.world });
-        self.active = false;
+    fn world(&mut self) -> &mut acacia_ecs::World {
+        self.world
+            .as_deref_mut()
+            .expect("managed play teardown guard holds its world until it ends")
+    }
+
+    fn finish(mut self) -> &'w mut acacia_ecs::World {
+        let world = self
+            .world
+            .take()
+            .expect("managed play teardown guard holds its world until it ends");
+        acacia_script_cs::systems::end_managed_play_teardown(world);
+        world
     }
 }
 
-impl Drop for ManagedPlayTeardownGuard {
+impl Drop for ManagedPlayTeardownGuard<'_> {
     fn drop(&mut self) {
-        if self.active {
-            acacia_script_cs::systems::end_managed_play_teardown(unsafe { &mut *self.world });
+        if let Some(world) = self.world.take() {
+            acacia_script_cs::systems::end_managed_play_teardown(world);
         }
     }
 }
@@ -266,9 +274,9 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
         .iter()
         .map(|intent| (intent.entity, intent.script_type_id))
         .collect::<Vec<_>>();
-    let teardown_guard = ManagedPlayTeardownGuard::enter(world, &targets)?;
+    let mut teardown_guard = ManagedPlayTeardownGuard::enter(world, &targets)?;
     let mut detach_result = None;
-    super::super::run_registered_script_dispatch_scope(world, |world| {
+    super::super::run_registered_script_dispatch_scope(teardown_guard.world(), |world| {
         let mut result = scripts.iter().try_for_each(|intent| {
             validate_managed_script_topology(world, intent.topology(), false)?;
             let status = if intent.is_live {
@@ -315,7 +323,7 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
     .map_err(str::to_owned)?;
     detach_result.expect("script dispatch scope omitted managed script detach")?;
 
-    teardown_guard.finish();
+    let world = teardown_guard.finish();
     world.remove_resource::<acacia_script_cs::systems::ScriptDispatchIndex>();
     Ok(scripts.len())
 }
@@ -329,9 +337,9 @@ pub(super) fn detach_managed_script_topologies(
         .iter()
         .map(|topology| (topology.entity, topology.script_type_id))
         .collect::<Vec<_>>();
-    let teardown_guard = ManagedPlayTeardownGuard::enter(world, &targets)?;
+    let mut teardown_guard = ManagedPlayTeardownGuard::enter(world, &targets)?;
     let mut detach_result = None;
-    super::super::run_registered_script_dispatch_scope(world, |world| {
+    super::super::run_registered_script_dispatch_scope(teardown_guard.world(), |world| {
         let mut result = topologies.iter().try_for_each(|topology| {
             validate_managed_script_topology(world, *topology, true)?;
             let status = acacia_script_cs::ffi::script::acacia_script_detach_for_reload_from_world(
