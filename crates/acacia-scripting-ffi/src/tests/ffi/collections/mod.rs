@@ -86,6 +86,60 @@ fn kd_tree_build_negative_count_returns_null() {
         let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), -1);
         assert!(tree.is_null());
     }
+    assert_eq!(peek_last_error(), "points: negative length -1");
+}
+
+#[test]
+fn collections_buffers_name_a_bad_argument() {
+    let fake = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+    let values = [1u64];
+    let floats = [0.0f32; 4];
+    let misaligned_points = floats.as_ptr().cast::<u8>().wrapping_add(1).cast::<Vec3>();
+    let mut words = [0u64; 4];
+    let misaligned_hits = words
+        .as_mut_ptr()
+        .cast::<u8>()
+        .wrapping_add(4)
+        .cast::<FfiRayHit>();
+    let mut nearest = MaybeUninit::uninit();
+
+    // SAFETY: every call rejects its buffer before reading or writing it or
+    // dereferencing `fake`.
+    unsafe {
+        assert!(acacia_collections_kd_tree_build(std::ptr::null(), values.as_ptr(), 1).is_null());
+        assert_eq!(peek_last_error(), "points: null pointer with length 1");
+        assert!(acacia_collections_kd_tree_build(misaligned_points, values.as_ptr(), 1).is_null());
+        assert_eq!(
+            peek_last_error(),
+            "points: misaligned pointer for alignment 4"
+        );
+        assert!(acacia_collections_bvh_tree_build(std::ptr::null(), values.as_ptr(), 1).is_null());
+        assert_eq!(peek_last_error(), "aabbs: null pointer with length 1");
+
+        assert_eq!(
+            acacia_collections_kd_tree_k_nearest(fake, Vec3::ZERO, 1, nearest.as_mut_ptr(), -1),
+            0
+        );
+        assert_eq!(peek_last_error(), "out_buf: negative length -1");
+        assert_eq!(
+            acacia_collections_spatial_map_query_aabb(
+                fake,
+                unit_aabb_at(Vec3::ZERO),
+                std::ptr::null_mut(),
+                2,
+            ),
+            0
+        );
+        assert_eq!(peek_last_error(), "out_buf: null pointer with length 2");
+        assert_eq!(
+            acacia_collections_bvh_tree_raycast(fake, Vec3::ZERO, Vec3::X, 1.0, misaligned_hits, 1),
+            0
+        );
+        assert_eq!(
+            peek_last_error(),
+            "out_buf: misaligned pointer for alignment 8"
+        );
+    }
 }
 
 #[test]

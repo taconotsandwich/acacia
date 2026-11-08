@@ -1,16 +1,16 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, query_out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{decode_fields, encode_fields};
 
-use super::{ensure_manager, map_error, read_data, read_metadata, write_output};
+use super::{ensure_manager, map_error, read_metadata, write_output};
 
 /// # Safety
 ///
-/// `data` must point to `data_len` readable bytes, or be null when `data_len`
-/// is zero. `metadata_keys` and `metadata_values` must each point to
-/// `metadata_count` NUL-terminated UTF-8 string pointers, or be null when zero.
+/// `data` is null or points to `data_len` readable bytes. `metadata_keys` and
+/// `metadata_values` are each null or point to `metadata_count` pointers, each
+/// to a NUL-terminated UTF-8 string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_write(
     slot_index: u32,
@@ -20,15 +20,30 @@ pub unsafe extern "C" fn acacia_save_write(
     metadata_values: *const *const u8,
     metadata_count: u32,
 ) -> StatusCode {
-    let data = match unsafe { read_data(data, data_len) } {
+    // SAFETY: C# passes `data` as `data_len` readable bytes.
+    let data = match unsafe { slice(data, data_len) } {
         Ok(data) => data,
-        Err(status) => return status,
+        Err(err) => return report("data", err),
+    };
+    // SAFETY: C# passes `metadata_keys` as `metadata_count` readable string
+    // pointers.
+    let keys = match unsafe { slice(metadata_keys, metadata_count) } {
+        Ok(keys) => keys,
+        Err(err) => return report("metadata_keys", err),
+    };
+    // SAFETY: C# passes `metadata_values` as `metadata_count` readable string
+    // pointers.
+    let values = match unsafe { slice(metadata_values, metadata_count) } {
+        Ok(values) => values,
+        Err(err) => return report("metadata_values", err),
     };
     let fields = match decode_fields(data) {
         Ok(fields) => fields,
         Err(error) => return map_error(error),
     };
-    let metadata = match unsafe { read_metadata(metadata_keys, metadata_values, metadata_count) } {
+    // SAFETY: C# passes every metadata key and value as a NUL-terminated
+    // string that outlives this call.
+    let metadata = match unsafe { read_metadata(keys, values) } {
         Ok(metadata) => metadata,
         Err(status) => return status,
     };
@@ -51,7 +66,7 @@ pub unsafe extern "C" fn acacia_save_write(
 
 /// # Safety
 ///
-/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
+/// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_read(
     slot_index: u32,
@@ -60,6 +75,12 @@ pub unsafe extern "C" fn acacia_save_read(
     out_written: Out<'_, u32>,
     out_schema_version: Out<'_, u32>,
 ) -> StatusCode {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+    // query the size.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
     let out_schema_version = match required(out_schema_version) {
         Ok(out) => out,
         Err(err) => return report("out_schema_version", err),
@@ -84,8 +105,7 @@ pub unsafe extern "C" fn acacia_save_read(
             Err(error) => return map_error(error),
         };
         out_schema_version.write(document.schema_version);
-        // SAFETY: the export's contract covers `out_buf` for `buf_len` bytes.
-        unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
+        write_output(&encoded, out, out_written)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
@@ -95,13 +115,19 @@ pub unsafe extern "C" fn acacia_save_read(
 
 /// # Safety
 ///
-/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
+/// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_list_slots(
     out_buf: *mut u8,
     buf_len: u32,
     out_written: Out<'_, u32>,
 ) -> StatusCode {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+    // query the size.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
     with_world_mut(|world| {
         let manager = match ensure_manager(world) {
             Ok(manager) => manager,
@@ -118,8 +144,7 @@ pub unsafe extern "C" fn acacia_save_list_slots(
                 return StatusCode::InternalError;
             }
         };
-        // SAFETY: the export's contract covers `out_buf` for `buf_len` bytes.
-        unsafe { write_output(&encoded, out_buf, buf_len, out_written) }
+        write_output(&encoded, out, out_written)
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");

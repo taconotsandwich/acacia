@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 use std::ffi::CStr;
+use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, copy_exact, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -65,39 +66,25 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
     status
 }
 
-unsafe fn read_data<'a>(data: *const u8, data_len: u32) -> Result<&'a [u8], StatusCode> {
-    if data_len == 0 {
-        return Ok(&[]);
-    }
-    if data.is_null() {
-        set_last_error("null data pointer");
-        return Err(StatusCode::InvalidArgument);
-    }
-    Ok(unsafe { std::slice::from_raw_parts(data, data_len as usize) })
-}
-
+/// Pairs each metadata key with the value at the same index.
+///
+/// # Safety
+///
+/// Every non-null pointer in `keys` and `values` points to a NUL-terminated
+/// string that stays valid for the call.
 unsafe fn read_metadata(
-    metadata_keys: *const *const u8,
-    metadata_values: *const *const u8,
-    metadata_count: u32,
+    keys: &[*const u8],
+    values: &[*const u8],
 ) -> Result<BTreeMap<String, String>, StatusCode> {
     let mut metadata = BTreeMap::new();
-    if metadata_count == 0 {
-        return Ok(metadata);
-    }
-    if metadata_keys.is_null() || metadata_values.is_null() {
-        set_last_error("null metadata key or value array");
-        return Err(StatusCode::InvalidArgument);
-    }
-
-    for index in 0..metadata_count as usize {
-        let key_ptr = unsafe { *metadata_keys.add(index) };
-        let value_ptr = unsafe { *metadata_values.add(index) };
+    for (&key_ptr, &value_ptr) in keys.iter().zip(values) {
         if key_ptr.is_null() || value_ptr.is_null() {
             set_last_error("null metadata key or value");
             return Err(StatusCode::InvalidArgument);
         }
 
+        // SAFETY: `key_ptr` is non-null, so the contract makes it a
+        // NUL-terminated string that outlives this call.
         let key = unsafe { CStr::from_ptr(key_ptr.cast()) }
             .to_str()
             .map_err(|_| {
@@ -105,6 +92,8 @@ unsafe fn read_metadata(
                 StatusCode::InvalidArgument
             })?
             .to_string();
+        // SAFETY: `value_ptr` is non-null, so the contract makes it a
+        // NUL-terminated string that outlives this call.
         let value = unsafe { CStr::from_ptr(value_ptr.cast()) }
             .to_str()
             .map_err(|_| {
@@ -119,31 +108,18 @@ unsafe fn read_metadata(
     Ok(metadata)
 }
 
-/// # Safety
-///
-/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
-unsafe fn write_output(
+/// Reports the length of `bytes` through `out_written` and copies them into
+/// `out` when they all fit. A shorter `out` is a size query and gets nothing.
+fn write_output(
     bytes: &[u8],
-    out_buf: *mut u8,
-    buf_len: u32,
+    out: &mut [MaybeUninit<u8>],
     out_written: Out<'_, u32>,
 ) -> StatusCode {
     let out_written = match required(out_written) {
         Ok(out) => out,
         Err(err) => return report("out_written", err),
     };
-    out_written.write(bytes.len() as u32);
-    if bytes.is_empty() {
-        return StatusCode::Ok;
-    }
-    if out_buf.is_null() || buf_len < bytes.len() as u32 {
-        return StatusCode::Ok;
-    }
-    // SAFETY: `out_buf` is non-null and holds `buf_len >= bytes.len()`
-    // writable bytes by this function's contract.
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-    }
+    out_written.write(copy_exact(out, bytes).required as u32);
     StatusCode::Ok
 }
 

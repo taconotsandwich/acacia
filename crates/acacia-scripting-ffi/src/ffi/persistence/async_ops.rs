@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo, decode_fields, encode_fields};
 
-use super::{async_manager, map_error, map_error_ref, read_data, read_metadata};
+use super::{async_manager, map_error, map_error_ref, read_metadata};
 
 enum SaveAsyncResult {
     Write(Result<(), PersistenceError>),
@@ -65,9 +65,9 @@ fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) 
 
 /// # Safety
 ///
-/// `data` must point to `data_len` readable bytes, or be null when `data_len`
-/// is zero. `metadata_keys` and `metadata_values` must each point to
-/// `metadata_count` NUL-terminated UTF-8 string pointers, or be null when zero.
+/// `data` is null or points to `data_len` readable bytes. `metadata_keys` and
+/// `metadata_values` are each null or point to `metadata_count` pointers, each
+/// to a NUL-terminated UTF-8 string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_write_async(
     slot_index: u32,
@@ -77,9 +77,31 @@ pub unsafe extern "C" fn acacia_save_write_async(
     metadata_values: *const *const u8,
     metadata_count: u32,
 ) -> u64 {
-    let data = match unsafe { read_data(data, data_len) } {
+    // SAFETY: C# passes `data` as `data_len` readable bytes.
+    let data = match unsafe { slice(data, data_len) } {
         Ok(data) => data,
-        Err(_) => return 0,
+        Err(err) => {
+            report("data", err);
+            return 0;
+        }
+    };
+    // SAFETY: C# passes `metadata_keys` as `metadata_count` readable string
+    // pointers.
+    let keys = match unsafe { slice(metadata_keys, metadata_count) } {
+        Ok(keys) => keys,
+        Err(err) => {
+            report("metadata_keys", err);
+            return 0;
+        }
+    };
+    // SAFETY: C# passes `metadata_values` as `metadata_count` readable string
+    // pointers.
+    let values = match unsafe { slice(metadata_values, metadata_count) } {
+        Ok(values) => values,
+        Err(err) => {
+            report("metadata_values", err);
+            return 0;
+        }
     };
     let fields = match decode_fields(data) {
         Ok(fields) => fields,
@@ -88,7 +110,9 @@ pub unsafe extern "C" fn acacia_save_write_async(
             return 0;
         }
     };
-    let metadata = match unsafe { read_metadata(metadata_keys, metadata_values, metadata_count) } {
+    // SAFETY: C# passes every metadata key and value as a NUL-terminated
+    // string that outlives this call.
+    let metadata = match unsafe { read_metadata(keys, values) } {
         Ok(metadata) => metadata,
         Err(_) => return 0,
     };
@@ -200,7 +224,7 @@ pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
 
 /// # Safety
 ///
-/// When non-null, `out_buf` must point to at least `buf_len` writable bytes.
+/// `out_buf` is null or points to `buf_len` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_async_take(
     handle: u64,
@@ -210,6 +234,12 @@ pub unsafe extern "C" fn acacia_save_async_take(
     out_schema_version: Out<'_, u32>,
     out_bool: Out<'_, u8>,
 ) -> StatusCode {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+    // query the size.
+    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => return report("out_buf", err),
+    };
     let out_written = match required(out_written) {
         Ok(out) => out,
         Err(err) => return report("out_written", err),
@@ -283,15 +313,8 @@ pub unsafe extern "C" fn acacia_save_async_take(
     out_schema_version.write(schema_version);
     out_bool.write(bool_value);
 
-    if !bytes.is_empty() {
-        if out_buf.is_null() || buf_len < bytes.len() as u32 {
-            return StatusCode::Ok;
-        }
-        // SAFETY: `out_buf` is non-null and the export's contract makes it
-        // `buf_len >= bytes.len()` writable bytes.
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-        }
+    if !copy_exact(out, &bytes).is_complete() {
+        return StatusCode::Ok;
     }
 
     ops.remove(&handle);

@@ -1,12 +1,12 @@
 use std::ffi::c_void;
 
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{Out, out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle, report};
 use glam::Vec3;
 
-use super::{aabb_from_ffi, validate_aabb, validate_non_negative_radius, vec3_is_finite};
+use super::{aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
     SpatialHandle::from_raw_parts(h.index, h.generation)
@@ -198,13 +198,14 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) 
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` on null
-/// pointers or non-positive `buf_len`.
+/// values to `out_buf`; returns the number written. Returns `0` on a null
+/// `map` or an empty buffer, and `0` with the last error set when `buf_len` is
+/// negative or `out_buf` is null or misaligned while `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `u64` elements.
+/// `map` must point to a live `SpatialMap<u64>`; `out_buf` is null or points
+/// to `buf_len` writable `u64` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     map: *const c_void,
@@ -212,7 +213,15 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    if map.is_null() || out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if map.is_null() || out.is_empty() {
         return 0;
     }
     if !validate_aabb(query) {
@@ -220,28 +229,18 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     }
     // SAFETY: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
     let map = unsafe { &*map.cast::<SpatialMap<u64>>() };
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `u64` elements.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let mut count = 0usize;
-    for v in map.query_aabb(aabb_from_ffi(query)) {
-        if count >= slice.len() {
-            break;
-        }
-        slice[count] = *v;
-        count += 1;
-    }
-    count as i32
+    fill(out, map.query_aabb(aabb_from_ffi(query)).copied())
 }
 
 /// Find all elements whose AABBs overlap a sphere. Writes up to `buf_len`
-/// values to `out_buf`; returns the number written. Returns `0` on null
-/// pointers or non-positive `buf_len`.
+/// values to `out_buf`; returns the number written. Returns `0` on a null
+/// `map` or an empty buffer, and `0` with the last error set when `buf_len` is
+/// negative or `out_buf` is null or misaligned while `buf_len > 0`.
 ///
 /// # Safety
 ///
-/// `map` must point to a live `SpatialMap<u64>`; `out_buf` must point to a
-/// writable array of at least `buf_len` `u64` elements.
+/// `map` must point to a live `SpatialMap<u64>`; `out_buf` is null or points
+/// to `buf_len` writable `u64` slots.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     map: *const c_void,
@@ -250,7 +249,15 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    if map.is_null() || out_buf.is_null() || buf_len <= 0 {
+    // SAFETY: C# passes `out_buf` as `buf_len` writable values.
+    let out = match unsafe { out_slice(out_buf, buf_len) } {
+        Ok(out) => out,
+        Err(err) => {
+            report("out_buf", err);
+            return 0;
+        }
+    };
+    if map.is_null() || out.is_empty() {
         return 0;
     }
     if !vec3_is_finite(center) {
@@ -262,16 +269,5 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     }
     // SAFETY: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
     let map = unsafe { &*map.cast::<SpatialMap<u64>>() };
-    // SAFETY: caller guarantees `out_buf` has at least `buf_len` writable
-    // `u64` elements.
-    let slice = unsafe { std::slice::from_raw_parts_mut(out_buf, buf_len as usize) };
-    let mut count = 0usize;
-    for v in map.query_sphere(center, radius) {
-        if count >= slice.len() {
-            break;
-        }
-        slice[count] = *v;
-        count += 1;
-    }
-    count as i32
+    fill(out, map.query_sphere(center, radius).copied())
 }
