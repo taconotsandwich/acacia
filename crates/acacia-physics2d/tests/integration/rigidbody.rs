@@ -20,9 +20,12 @@ use acacia_physics2d::ffi::types::{
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, flush_core_commands, take_commands};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+
+use crate::written;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -57,13 +60,8 @@ fn rigidbody_2d_set_and_get_round_trip() {
             has_mass_override: 1,
             interpolation: 1,
         };
-        assert_eq!(unsafe { acacia_rigidbody2d_set(e, &rb) }, StatusCode::Ok);
-        let mut out = rb;
-        out.gravity_scale = 0.0;
-        assert_eq!(
-            unsafe { acacia_rigidbody2d_get(e, &mut out) },
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_rigidbody2d_set(e, Some(&rb)), StatusCode::Ok);
+        let out = written(|out| acacia_rigidbody2d_get(e, out)).expect("the rigidbody reads back");
         assert_eq!(out.gravity_scale, 0.5);
         assert_eq!(out.linear_damping, 0.1);
         assert_eq!(out.angular_damping, 0.2);
@@ -88,20 +86,20 @@ fn rigidbody_2d_set_rejects_invalid_ffi_values() {
         let mut rb = rb_2d(1.0);
         rb.body_type = 255;
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            acacia_rigidbody2d_set(e, Some(&rb)),
             StatusCode::InvalidArgument
         );
 
         rb = rb_2d(1.0);
         rb.interpolation = 255;
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            acacia_rigidbody2d_set(e, Some(&rb)),
             StatusCode::InvalidArgument
         );
 
         rb = rb_2d(f32::NAN);
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            acacia_rigidbody2d_set(e, Some(&rb)),
             StatusCode::InvalidArgument
         );
 
@@ -109,7 +107,7 @@ fn rigidbody_2d_set_rejects_invalid_ffi_values() {
         rb.has_mass_override = 1;
         rb.mass_override = 0.0;
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(e, &rb) },
+            acacia_rigidbody2d_set(e, Some(&rb)),
             StatusCode::InvalidArgument
         );
     })
@@ -124,7 +122,7 @@ fn apply_force_buffer_round_trip() {
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force(e, &f, FORCE_MODE_2D_IMPULSE) },
+            acacia_rigidbody2d_apply_force(e, Some(&f), FORCE_MODE_2D_IMPULSE),
             StatusCode::Ok
         );
         scope.with_mut(|world| {
@@ -145,15 +143,15 @@ fn rigidbody_2d_operations_reject_invalid_values_before_world_lookup() {
     let valid_vec = FfiVec2 { x: 1.0, y: 0.0 };
 
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_force(entity, &invalid_vec, FORCE_MODE_2D_FORCE) },
+        acacia_rigidbody2d_apply_force(entity, Some(&invalid_vec), FORCE_MODE_2D_FORCE),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_force(entity, &valid_vec, 255) },
+        acacia_rigidbody2d_apply_force(entity, Some(&valid_vec), 255),
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        unsafe { acacia_rigidbody2d_set_linear_velocity(entity, &invalid_vec) },
+        acacia_rigidbody2d_set_linear_velocity(entity, Some(&invalid_vec)),
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -201,12 +199,7 @@ fn rb_2d(gravity_scale: f32) -> FfiRigidbody2D {
 }
 
 fn get_rb_2d(entity: FfiEntity) -> FfiRigidbody2D {
-    let mut out = rb_2d(f32::NAN);
-    assert_eq!(
-        unsafe { acacia_rigidbody2d_get(entity, &mut out) },
-        StatusCode::Ok
-    );
-    out
+    written(|out| acacia_rigidbody2d_get(entity, out)).expect("the rigidbody reads back")
 }
 
 /// Read-your-writes: in deferred mode, `acacia_rigidbody2d_set` then
@@ -225,7 +218,7 @@ fn deferred_read_your_writes_gravity_scale_2d() {
         begin_script_overlay();
 
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(9.0)) },
+            acacia_rigidbody2d_set(entity, Some(&rb_2d(9.0))),
             StatusCode::Ok
         );
         assert_eq!(
@@ -263,7 +256,7 @@ fn deferred_cross_script_rigidbody_sees_snapshot_2d() {
 
         begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(42.0)) },
+            acacia_rigidbody2d_set(entity, Some(&rb_2d(42.0))),
             StatusCode::Ok
         );
         assert_eq!(
@@ -304,7 +297,7 @@ fn deferred_rigidbody_write_becomes_live_after_flush_2d() {
 
         begin_script_overlay();
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(9.0)) },
+            acacia_rigidbody2d_set(entity, Some(&rb_2d(9.0))),
             StatusCode::Ok
         );
         end_script_overlay();
@@ -350,7 +343,7 @@ fn non_deferred_rigidbody_2d_writes_are_immediate() {
         // Deferred is OFF (editor path).
 
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set(entity, &rb_2d(6.0)) },
+            acacia_rigidbody2d_set(entity, Some(&rb_2d(6.0))),
             StatusCode::Ok
         );
         assert_eq!(get_rb_2d(entity).gravity_scale, 6.0);
@@ -382,11 +375,11 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force(entity, &f, FORCE_MODE_2D_IMPULSE) },
+            acacia_rigidbody2d_apply_force(entity, Some(&f), FORCE_MODE_2D_IMPULSE),
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_impulse(entity, &f) },
+            acacia_rigidbody2d_apply_impulse(entity, Some(&f)),
             StatusCode::Ok
         );
         assert_eq!(acacia_rigidbody2d_apply_torque(entity, 3.0), StatusCode::Ok);
@@ -396,7 +389,7 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
         );
         let v = FfiVec2 { x: 5.0, y: 6.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_set_linear_velocity(entity, &v) },
+            acacia_rigidbody2d_set_linear_velocity(entity, Some(&v)),
             StatusCode::Ok
         );
         assert_eq!(
@@ -442,9 +435,10 @@ fn apply_force_at_point_null_force_returns_invalid_argument() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let point = FfiVec2 { x: 0.0, y: 0.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force_at_point(entity, std::ptr::null(), &point) },
+            acacia_rigidbody2d_apply_force_at_point(entity, None, Some(&point)),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "force: null pointer");
     })
     .expect("no world is bound");
 }
@@ -456,9 +450,10 @@ fn apply_force_at_point_null_point_returns_invalid_argument() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let force = FfiVec2 { x: 1.0, y: 0.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force_at_point(entity, &force, std::ptr::null()) },
+            acacia_rigidbody2d_apply_force_at_point(entity, Some(&force), None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "point: null pointer");
     })
     .expect("no world is bound");
 }
@@ -470,9 +465,10 @@ fn apply_impulse_at_point_null_impulse_returns_invalid_argument() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let point = FfiVec2 { x: 0.0, y: 0.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_impulse_at_point(entity, std::ptr::null(), &point) },
+            acacia_rigidbody2d_apply_impulse_at_point(entity, None, Some(&point)),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "impulse: null pointer");
     })
     .expect("no world is bound");
 }
@@ -484,11 +480,10 @@ fn apply_impulse_at_point_null_point_returns_invalid_argument() {
         let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
         let impulse = FfiVec2 { x: 1.0, y: 0.0 };
         assert_eq!(
-            unsafe {
-                acacia_rigidbody2d_apply_impulse_at_point(entity, &impulse, std::ptr::null())
-            },
+            acacia_rigidbody2d_apply_impulse_at_point(entity, Some(&impulse), None),
             StatusCode::InvalidArgument
         );
+        assert_eq!(peek_last_error(), "point: null pointer");
     })
     .expect("no world is bound");
 }
@@ -502,7 +497,7 @@ fn apply_force_at_point_non_finite_force_returns_invalid_argument() {
     };
     let point = FfiVec2 { x: 0.0, y: 0.0 };
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_force_at_point(entity, &nan_force, &point) },
+        acacia_rigidbody2d_apply_force_at_point(entity, Some(&nan_force), Some(&point)),
         StatusCode::InvalidArgument
     );
 }
@@ -516,7 +511,7 @@ fn apply_force_at_point_non_finite_point_returns_invalid_argument() {
         y: 0.0,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_force_at_point(entity, &force, &inf_point) },
+        acacia_rigidbody2d_apply_force_at_point(entity, Some(&force), Some(&inf_point)),
         StatusCode::InvalidArgument
     );
 }
@@ -530,7 +525,7 @@ fn apply_impulse_at_point_non_finite_impulse_returns_invalid_argument() {
     };
     let point = FfiVec2 { x: 0.0, y: 0.0 };
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_impulse_at_point(entity, &nan_impulse, &point) },
+        acacia_rigidbody2d_apply_impulse_at_point(entity, Some(&nan_impulse), Some(&point)),
         StatusCode::InvalidArgument
     );
 }
@@ -544,7 +539,7 @@ fn apply_impulse_at_point_non_finite_point_returns_invalid_argument() {
         y: f32::NAN,
     };
     assert_eq!(
-        unsafe { acacia_rigidbody2d_apply_impulse_at_point(entity, &impulse, &nan_point) },
+        acacia_rigidbody2d_apply_impulse_at_point(entity, Some(&impulse), Some(&nan_point)),
         StatusCode::InvalidArgument
     );
 }
@@ -558,7 +553,7 @@ fn apply_force_at_point_immediate_writes_to_buffer() {
         let force = FfiVec2 { x: 1.0, y: 2.0 };
         let point = FfiVec2 { x: 3.0, y: 4.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force_at_point(entity, &force, &point) },
+            acacia_rigidbody2d_apply_force_at_point(entity, Some(&force), Some(&point)),
             StatusCode::Ok
         );
         scope.with_mut(|world| assert_eq!(world.get_resource::<ForceBuffer2D>().unwrap().len(), 1));
@@ -575,7 +570,7 @@ fn apply_impulse_at_point_immediate_writes_to_buffer() {
         let impulse = FfiVec2 { x: 1.0, y: 2.0 };
         let point = FfiVec2 { x: 3.0, y: 4.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_impulse_at_point(entity, &impulse, &point) },
+            acacia_rigidbody2d_apply_impulse_at_point(entity, Some(&impulse), Some(&point)),
             StatusCode::Ok
         );
         scope.with_mut(|world| assert_eq!(world.get_resource::<ForceBuffer2D>().unwrap().len(), 1));
@@ -597,11 +592,11 @@ fn deferred_at_point_commands_enqueue_and_flush_2d() {
         let impulse = FfiVec2 { x: 0.0, y: 1.0 };
         let point = FfiVec2 { x: 5.0, y: 5.0 };
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_force_at_point(entity, &force, &point) },
+            acacia_rigidbody2d_apply_force_at_point(entity, Some(&force), Some(&point)),
             StatusCode::Ok
         );
         assert_eq!(
-            unsafe { acacia_rigidbody2d_apply_impulse_at_point(entity, &impulse, &point) },
+            acacia_rigidbody2d_apply_impulse_at_point(entity, Some(&impulse), Some(&point)),
             StatusCode::Ok
         );
 

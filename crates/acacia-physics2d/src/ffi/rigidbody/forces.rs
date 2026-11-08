@@ -1,7 +1,8 @@
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
 use super::{finite_scalar, force_mode_from_ffi, vec2_from_ffi_checked};
 use crate::resources::ForceBuffer2D;
@@ -55,21 +56,17 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
 /// `mode` is one of:
 /// * 0 - `ForceMode2D::Force` (continuous force).
 /// * 1 - `ForceMode2D::Impulse` (instant impulse).
-///
-/// # Safety
-///
-/// `force` must point to a valid, readable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
+pub extern "C" fn acacia_rigidbody2d_apply_force(
     entity: FfiEntity,
-    force: *const FfiVec2,
+    force: In<'_, FfiVec2>,
     mode: u8,
 ) -> StatusCode {
-    if force.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let f = unsafe { *force };
+    let force = match required(force) {
+        Ok(force) => force,
+        Err(err) => return report("force", err),
+    };
+    let f = *force;
     let f_vec = match vec2_from_ffi_checked(f, "force") {
         Ok(value) => value,
         Err(status) => return status,
@@ -88,20 +85,16 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
 }
 
 /// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
-///
-/// # Safety
-///
-/// `impulse` must point to a valid, readable `FfiVec2`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
+pub extern "C" fn acacia_rigidbody2d_apply_impulse(
     entity: FfiEntity,
-    impulse: *const FfiVec2,
+    impulse: In<'_, FfiVec2>,
 ) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i = unsafe { *impulse };
+    let impulse = match required(impulse) {
+        Ok(impulse) => impulse,
+        Err(err) => return report("impulse", err),
+    };
+    let i = *impulse;
     let i_vec = match vec2_from_ffi_checked(i, "impulse") {
         Ok(value) => value,
         Err(status) => return status,
@@ -151,27 +144,22 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
 }
 
 /// Apply a continuous force at a world-space point on the 2D rigidbody.
-///
-/// # Safety
-///
-/// `force` and `point` must each point to a valid, readable `FfiVec2`. Neither
-/// may be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
+pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
     entity: FfiEntity,
-    force: *const FfiVec2,
-    point: *const FfiVec2,
+    force: In<'_, FfiVec2>,
+    point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    if force.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if point.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let f = unsafe { *force };
-    let p = unsafe { *point };
+    let force = match required(force) {
+        Ok(force) => force,
+        Err(err) => return report("force", err),
+    };
+    let point = match required(point) {
+        Ok(point) => point,
+        Err(err) => return report("point", err),
+    };
+    let f = *force;
+    let p = *point;
     let f_vec = match vec2_from_ffi_checked(f, "force") {
         Ok(value) => value,
         Err(status) => return status,
@@ -190,27 +178,22 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
 }
 
 /// Apply an instant impulse at a world-space point on the 2D rigidbody.
-///
-/// # Safety
-///
-/// `impulse` and `point` must each point to a valid, readable `FfiVec2`.
-/// Neither may be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
+pub extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
     entity: FfiEntity,
-    impulse: *const FfiVec2,
-    point: *const FfiVec2,
+    impulse: In<'_, FfiVec2>,
+    point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    if impulse.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    if point.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let i = unsafe { *impulse };
-    let p = unsafe { *point };
+    let impulse = match required(impulse) {
+        Ok(impulse) => impulse,
+        Err(err) => return report("impulse", err),
+    };
+    let point = match required(point) {
+        Ok(point) => point,
+        Err(err) => return report("point", err),
+    };
+    let i = *impulse;
+    let p = *point;
     let i_vec = match vec2_from_ffi_checked(i, "impulse") {
         Ok(value) => value,
         Err(status) => return status,

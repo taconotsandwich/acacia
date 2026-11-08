@@ -3,10 +3,11 @@
 //! colliders live in [`super::extended_colliders`].
 
 use acacia_core::Entity;
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use crate::components::{Collider2D, ColliderProps2D};
 
@@ -23,19 +24,12 @@ use super::types::{
 // ---------------------------------------------------------------------------
 
 /// Write the variant discriminant of the entity's `Collider2D` to `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `u8`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_2d_get_type(
-    entity: FfiEntity,
-    out: *mut u8,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+pub extern "C" fn acacia_collider_2d_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -43,28 +37,28 @@ pub unsafe extern "C" fn acacia_collider_2d_get_type(
             return StatusCode::EntityDead;
         }
         if let Some(kind) = pending_collider_2d_kind(e) {
-            unsafe { *out = kind };
+            out.write(kind);
             return StatusCode::Ok;
         }
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Circle { .. }) => {
-                unsafe { *out = COLLIDER_2D_TYPE_CIRCLE };
+                out.write(COLLIDER_2D_TYPE_CIRCLE);
                 StatusCode::Ok
             }
             Some(Collider2D::Box { .. }) => {
-                unsafe { *out = COLLIDER_2D_TYPE_BOX };
+                out.write(COLLIDER_2D_TYPE_BOX);
                 StatusCode::Ok
             }
             Some(Collider2D::Capsule { .. }) => {
-                unsafe { *out = COLLIDER_2D_TYPE_CAPSULE };
+                out.write(COLLIDER_2D_TYPE_CAPSULE);
                 StatusCode::Ok
             }
             Some(Collider2D::Polygon { .. }) => {
-                unsafe { *out = COLLIDER_2D_TYPE_POLYGON };
+                out.write(COLLIDER_2D_TYPE_POLYGON);
                 StatusCode::Ok
             }
             Some(Collider2D::Edge { .. }) => {
-                unsafe { *out = COLLIDER_2D_TYPE_EDGE };
+                out.write(COLLIDER_2D_TYPE_EDGE);
                 StatusCode::Ok
             }
             None => {
@@ -82,19 +76,15 @@ pub unsafe extern "C" fn acacia_collider_2d_get_type(
 }
 
 /// Copy the entity's `ColliderProps2D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiColliderProps2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_props_2d_get(
+pub extern "C" fn acacia_collider_props_2d_get(
     entity: FfiEntity,
-    out: *mut FfiColliderProps2D,
+    out: Out<'_, FfiColliderProps2D>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -102,12 +92,12 @@ pub unsafe extern "C" fn acacia_collider_props_2d_get(
             return StatusCode::EntityDead;
         }
         if let Some(props) = script_commands::overlay_get_value(e, COLLIDER_2D_PROPS_KEY) {
-            unsafe { *out = props };
+            out.write(props);
             return StatusCode::Ok;
         }
         match world.get_component::<ColliderProps2D>(e) {
             Some(props) => {
-                unsafe { *out = collider_props_to_ffi(*props) };
+                out.write(collider_props_to_ffi(*props));
                 StatusCode::Ok
             }
             None => {
@@ -125,20 +115,16 @@ pub unsafe extern "C" fn acacia_collider_props_2d_get(
 }
 
 /// Write the entity's `ColliderProps2D` (added if missing).
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiColliderProps2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_collider_props_2d_set(
+pub extern "C" fn acacia_collider_props_2d_set(
     entity: FfiEntity,
-    data: *const FfiColliderProps2D,
+    data: In<'_, FfiColliderProps2D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -188,19 +174,15 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
 
 /// Read the entity's `Collider2D::Circle` data into `out`.
 /// Returns `ComponentNotFound` if the collider is not a Circle.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiCircleCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_circle_collider_2d_get(
+pub extern "C" fn acacia_circle_collider_2d_get(
     entity: FfiEntity,
-    out: *mut FfiCircleCollider2D,
+    out: Out<'_, FfiCircleCollider2D>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -211,7 +193,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
             if kind == COLLIDER_2D_TYPE_CIRCLE
                 && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_CIRCLE_KEY)
             {
-                unsafe { *out = data };
+                out.write(data);
                 return StatusCode::Ok;
             }
             set_last_error("collider is not a Circle");
@@ -219,7 +201,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
         }
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Circle { radius }) => {
-                unsafe { *out = FfiCircleCollider2D { radius: *radius } };
+                out.write(FfiCircleCollider2D { radius: *radius });
                 StatusCode::Ok
             }
             Some(_) => {
@@ -241,20 +223,16 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Circle`.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiCircleCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_circle_collider_2d_set(
+pub extern "C" fn acacia_circle_collider_2d_set(
     entity: FfiEntity,
-    data: *const FfiCircleCollider2D,
+    data: In<'_, FfiCircleCollider2D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
@@ -297,19 +275,15 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_set(
 
 /// Read the entity's `Collider2D::Box` data into `out`.
 /// Returns `ComponentNotFound` if the collider is not a Box.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiBoxCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_box_collider_2d_get(
+pub extern "C" fn acacia_box_collider_2d_get(
     entity: FfiEntity,
-    out: *mut FfiBoxCollider2D,
+    out: Out<'_, FfiBoxCollider2D>,
 ) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
+    let out = match required(out) {
+        Ok(out) => out,
+        Err(err) => return report("out", err),
+    };
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -320,7 +294,7 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
             if kind == COLLIDER_2D_TYPE_BOX
                 && let Some(data) = script_commands::overlay_get_value(e, COLLIDER_2D_BOX_KEY)
             {
-                unsafe { *out = data };
+                out.write(data);
                 return StatusCode::Ok;
             }
             set_last_error("collider is not a Box");
@@ -328,11 +302,9 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
         }
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Box { half_extents }) => {
-                unsafe {
-                    *out = FfiBoxCollider2D {
-                        half_extents: vec2_to_ffi(*half_extents),
-                    }
-                };
+                out.write(FfiBoxCollider2D {
+                    half_extents: vec2_to_ffi(*half_extents),
+                });
                 StatusCode::Ok
             }
             Some(_) => {
@@ -354,20 +326,16 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Box`.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiBoxCollider2D`. Must not be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_box_collider_2d_set(
+pub extern "C" fn acacia_box_collider_2d_set(
     entity: FfiEntity,
-    data: *const FfiBoxCollider2D,
+    data: In<'_, FfiBoxCollider2D>,
 ) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
+    let data = match required(data) {
+        Ok(data) => data,
+        Err(err) => return report("data", err),
+    };
+    let ffi = *data;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = Entity::from(entity);
