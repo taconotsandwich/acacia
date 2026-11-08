@@ -105,7 +105,7 @@ fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
     }
     assert!(boot_data_src.contains("project_setting_identity"));
     assert!(settings_src.contains("fn project_setting_identity"));
-    for token in ["fetch_text", "fetch_optional_bytes", "fetch_response"] {
+    for token in ["fetch_bytes", "fetch_optional_bytes", "fetch_response"] {
         assert!(
             fetch_src.contains(token),
             "web fetch module must own `{token}`"
