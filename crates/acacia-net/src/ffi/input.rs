@@ -1,4 +1,5 @@
-use super::common::{status_invalid, status_ok, write_out};
+use super::support::{bad_arg, status_invalid, status_ok};
+use acacia_scripting_core::abi::{Out, required};
 use acacia_scripting_core::{FfiEntity, ManagedScriptStore, ScriptTypeId, ffi::access::read_world};
 
 #[repr(C)]
@@ -27,17 +28,18 @@ pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
 }
 
 /// Read the processed input bound to a live managed script's current authoritative state.
-///
-/// # Safety
-/// `out_ack` must be aligned and writable for one record. It is not retained.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_input_ack(
+pub extern "C" fn acacia_net_input_ack(
     entity: FfiEntity,
     script_type: u64,
     attachment: u64,
-    out_ack: *mut FfiNetworkInputAck,
+    out_ack: Out<'_, FfiNetworkInputAck>,
 ) -> u32 {
-    if out_ack.is_null() || attachment == 0 {
+    let out_ack = match required(out_ack) {
+        Ok(out) => out,
+        Err(err) => return bad_arg("out_ack", err),
+    };
+    if attachment == 0 {
         return status_invalid("invalid input acknowledgment query");
     }
     let Some(ack) = read_world(|world| {
@@ -62,10 +64,7 @@ pub unsafe extern "C" fn acacia_net_input_ack(
         server_tick: ack.server_tick,
         valid: 1,
     });
-    // SAFETY: Caller supplies one writable record and null was rejected above.
-    unsafe {
-        write_out(out_ack, value);
-    }
+    out_ack.write(value);
     status_ok()
 }
 
@@ -80,6 +79,12 @@ pub(crate) fn take_acknowledgments() -> Vec<u32> {
     ACKNOWLEDGMENTS.take()
 }
 
+/// Acknowledges the current input, then records the packet like
+/// [`capture_script_rpc`](crate::ffi::capture_script_rpc).
+///
+/// # Safety
+///
+/// The contract of [`capture_script_rpc`](crate::ffi::capture_script_rpc).
 #[cfg(test)]
 pub(crate) unsafe extern "C" fn acknowledge_and_capture(packet: *mut u8, length: u32) -> u32 {
     assert!(acacia_scripting_core::script_commands::is_deferred());

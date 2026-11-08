@@ -1,4 +1,4 @@
-use super::{common::status_invalid, net_status};
+use super::{net_status, support::status_invalid};
 use crate::core::net::ConnectionId;
 use crate::interest::{InterestError, InterestTracker, NetworkInterestExt, NetworkRelevancy};
 use acacia_scripting_core::{

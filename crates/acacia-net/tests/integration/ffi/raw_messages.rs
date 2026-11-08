@@ -19,7 +19,39 @@ fn message_type_id_rejects_bad_utf8() {
     let mut out: u64 = 0;
     let st = call_message_type_id_from_path(&bad, &mut out);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
-    assert!(read_error().contains("UTF-8"));
+    assert_eq!(read_error(), "path: invalid UTF-8 at byte 0");
+}
+
+#[test]
+fn ffi_argument_errors_name_the_rejected_argument() {
+    let mut out: u64 = 0;
+    assert_eq!(
+        call_message_type_id_from_path(b"", &mut out),
+        StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(read_error(), "path_ptr: null pointer");
+
+    let path = b"integration::ffi::ProbeMsg";
+    // SAFETY: `path` is readable for its length; the null output is rejected
+    // before the export hashes it.
+    let status = unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, None) };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert_eq!(read_error(), "out_id: null pointer");
+
+    // SAFETY: the null payload with a positive length is rejected before any
+    // read.
+    let status = unsafe {
+        ffi::acacia_net_send_bytes(
+            1,
+            1,
+            ChannelKind::ReliableOrdered as u8,
+            std::ptr::null(),
+            4,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert_eq!(read_error(), "bytes_ptr: null pointer with length 4");
+    acacia_clear_error();
 }
 
 #[test]

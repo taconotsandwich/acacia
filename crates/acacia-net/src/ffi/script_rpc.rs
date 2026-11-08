@@ -1,10 +1,12 @@
 use acacia_scripting_core::{
     FfiEntity, ManagedScriptStore, ScriptTypeId, StatusCode,
+    abi::{self, ArgError, Len},
     error_buffer::set_last_error,
     ffi::access::{read_world, write_world},
     script_commands::is_deferred,
 };
 
+use super::support::bad_arg;
 use crate::{
     core::net::ConnectionId,
     replication::NetworkScriptCommands,
@@ -28,8 +30,9 @@ pub struct FfiScriptRpcRequest {
 /// Queue an entity method on the world session.
 ///
 /// # Safety
-/// The request must be readable for one record. The payload must be readable
-/// for length bytes, or null when the length is zero.
+/// A non-null `request` must point to one readable record; it need not be
+/// aligned. When `length` is above zero, `payload` must point to that many
+/// initialized bytes that stay unmutated for this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_script_rpc_send(
     request: *const FfiScriptRpcRequest,
@@ -37,9 +40,10 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     length: i32,
 ) -> u32 {
     if request.is_null() {
-        return invalid("script RPC request is null");
+        return bad_arg("request", ArgError::Null { len: None });
     }
-    // SAFETY: The caller supplies one readable record; no alignment is required.
+    // SAFETY: C# passes `request` as one `ScriptRpcRequest` record; it is read
+    // unaligned, so it need not be aligned.
     let FfiScriptRpcRequest {
         entity,
         script_type,
@@ -48,13 +52,19 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
         recipient,
         target,
     } = unsafe { request.read_unaligned() };
-    if length < 0
-        || length as usize > MAX_SCRIPT_RPC_PAYLOAD_BYTES
-        || (length > 0 && payload.is_null())
-        || attachment == 0
-    {
+    let length = match length.to_usize() {
+        Ok(length) => length,
+        Err(err) => return bad_arg("length", err),
+    };
+    if length > MAX_SCRIPT_RPC_PAYLOAD_BYTES || attachment == 0 {
         return invalid("invalid script RPC arguments");
     }
+    // SAFETY: C# passes `payload` as an argument byte array of `length` bytes
+    // that stays unmutated during the call.
+    let bytes = match unsafe { abi::slice(payload, length) } {
+        Ok(bytes) => bytes.to_vec(),
+        Err(err) => return bad_arg("payload", err),
+    };
     let target = match (target, recipient) {
         (255, 0) => None,
         (0, 0) => Some(RpcTarget::All),
@@ -63,12 +73,6 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
         (3, peer) => Some(RpcTarget::Single(ConnectionId(peer))),
         (4, 0) => Some(RpcTarget::Observers),
         _ => return invalid("invalid script RPC target"),
-    };
-    let bytes = if length == 0 {
-        Vec::new()
-    } else {
-        // SAFETY: The caller guarantees a readable range; null and the bound were checked above.
-        unsafe { std::slice::from_raw_parts(payload, length as usize) }.to_vec()
     };
     let entity = FfiEntity(entity).into();
     let prepared = read_world(|world| {

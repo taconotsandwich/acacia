@@ -15,8 +15,9 @@
 //!   `Resource` instead of taking a `NetworkSession*` handle.
 //! - Buffer marshalling: `*const u8 + i32` length, UTF-8 for strings.
 //!
-//! Entry points with raw-pointer contracts carry Rust's caller-safety
-//! qualifier; pointer-free entry points use plain `extern "C"`.
+//! Scalar and identifier pointers are typed `acacia_ffi_abi` references, so
+//! those entry points are plain `extern "C"`; entry points that read or write
+//! a raw buffer carry Rust's caller-safety qualifier.
 //!
 //! The implementation lives behind `#[cfg(feature = "ffi")]`. Default
 //! builds do not link it.
@@ -58,7 +59,6 @@ mod clock;
 pub use clock::{FfiNetworkTime, acacia_net_time};
 mod retain;
 pub use retain::retain_managed_exports;
-mod common;
 mod ecs_ir;
 mod events;
 mod identity;
@@ -77,13 +77,13 @@ pub(crate) use script_rpc::{
     test_send as send_script_rpc_test,
 };
 mod standalone;
+mod support;
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod validator;
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub use server::{FfiServerListener, acacia_net_server_start};
 
-pub use common::{acacia_net_authenticated_abi_v1, acacia_net_message_type_id_from_path};
 pub use ecs_ir::{
     acacia_net_ecs_ir_disconnect_complete, acacia_net_ecs_ir_disconnect_lease,
     acacia_net_ecs_ir_message_type_id, acacia_net_ecs_ir_outbound_complete,
@@ -102,8 +102,8 @@ pub use interest::{
 };
 pub use messaging::{
     acacia_net_broadcast_bytes, acacia_net_inbox_drain, acacia_net_inbox_len,
-    acacia_net_inbox_next_payload_len, acacia_net_register_recv, acacia_net_register_send,
-    acacia_net_rpc_send, acacia_net_send_bytes,
+    acacia_net_inbox_next_payload_len, acacia_net_message_type_id_from_path,
+    acacia_net_register_recv, acacia_net_register_send, acacia_net_rpc_send, acacia_net_send_bytes,
 };
 #[cfg(feature = "quic")]
 pub use quic::{
@@ -114,9 +114,9 @@ pub use quic::{
     acacia_net_quic_listen_authenticated_v1,
 };
 pub use session::{
-    acacia_net_authenticated_identity_v1, acacia_net_connections, acacia_net_disconnect,
-    acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status,
-    acacia_net_stop,
+    acacia_net_authenticated_abi_v1, acacia_net_authenticated_identity_v1, acacia_net_connections,
+    acacia_net_disconnect, acacia_net_local_client_id, acacia_net_session_stats,
+    acacia_net_session_status, acacia_net_stop,
 };
 #[cfg(feature = "quic")]
 pub use standalone::acacia_net_standalone_create_quic_server_authenticated_v1;
@@ -129,14 +129,14 @@ pub use standalone::{
 pub use validator::acacia_net_managed_validator_revoke_v1;
 
 #[cfg(test)]
-use common::status_ok;
-#[cfg(test)]
 use events::encode_event;
 #[cfg(test)]
 use standalone::{
     ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS,
     StandaloneSession, next_standalone_session_id, restore_standalone_session,
 };
+#[cfg(test)]
+use support::status_ok;
 #[cfg(all(test, feature = "quic"))]
 use validator::{ManagedValidatorLease, register_managed_validator_lease};
 

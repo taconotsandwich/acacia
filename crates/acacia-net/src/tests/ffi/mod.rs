@@ -1,3 +1,5 @@
+use std::mem::MaybeUninit;
+
 use super::*;
 #[cfg(feature = "quic")]
 use crate::AuthHandler;
@@ -18,8 +20,12 @@ fn reset_standalone_test_state() {
 }
 
 pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
-    unsafe { acacia_net_standalone_create(handle) }
+    let mut out = MaybeUninit::new(*handle);
+    let status = acacia_net_standalone_create(Some(&mut out));
+    // SAFETY: `out` starts initialized from `*handle` and the export only
+    // overwrites it.
+    *handle = unsafe { out.assume_init() };
+    status
 }
 
 fn call_standalone_tick(handle: u64) -> u32 {
@@ -27,8 +33,7 @@ fn call_standalone_tick(handle: u64) -> u32 {
 }
 
 pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
-    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
-    unsafe { acacia_net_standalone_destroy(handle) }
+    acacia_net_standalone_destroy(Some(handle))
 }
 
 fn read_last_error(buffer: &mut [u8]) -> usize {
@@ -46,6 +51,11 @@ struct BlockingValidatorState {
     release: std::sync::atomic::AtomicBool,
 }
 
+/// Blocks until the test releases the validator.
+///
+/// # Safety
+///
+/// `context` is the address of a live `BlockingValidatorState`.
 #[cfg(feature = "quic")]
 unsafe extern "C" fn blocking_validator(
     context: usize,
@@ -82,9 +92,10 @@ fn call_quic_listen_authenticated(
         ptr: certificate.as_ptr(),
         len: certificate_len,
     };
-    // SAFETY: every pointer has its exact checked length, all buffers and outputs outlive the
-    // synchronous call, and `accept_validator` does not dereference its opaque context or ticket.
-    unsafe {
+    let mut out = MaybeUninit::new(*lease);
+    // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
+    // call, and `accept_validator` does not dereference its opaque context or ticket.
+    let status = unsafe {
         acacia_net_quic_listen_authenticated_v1(
             address.as_ptr(),
             address_len,
@@ -94,9 +105,13 @@ fn call_quic_listen_authenticated(
             private_key_len,
             Some(accept_validator),
             1,
-            lease,
+            Some(&mut out),
         )
-    }
+    };
+    // SAFETY: `out` starts initialized from `*lease` and the export only
+    // overwrites it.
+    *lease = unsafe { out.assume_init() };
+    status
 }
 
 #[cfg(feature = "quic")]
@@ -195,22 +210,22 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
         .resource::<crate::core::net::NetworkSession>()
         .runtime
         .record_stats(|stats| *stats = expected_stats);
-    let (actual, status) = enter_world(&mut app.world, |_| {
-        let mut actual = FfiNetStats::default();
-        // SAFETY: `actual` is aligned, writable, and exclusively borrowed for the call.
-        let status = unsafe { acacia_net_session_stats(&mut actual) };
-        (actual, status)
+    let actual = enter_world(&mut app.world, |_| {
+        let mut actual = MaybeUninit::uninit();
+        assert_eq!(acacia_net_session_stats(Some(&mut actual)), status_ok());
+        // SAFETY: `acacia_net_session_stats` writes the stats when it returns Ok.
+        unsafe { actual.assume_init() }
     })
     .expect("no world is bound");
-    // SAFETY: The null pointer is intentionally rejected before any access.
-    let null_status = unsafe { acacia_net_session_stats(std::ptr::null_mut()) };
+    let null_status = acacia_net_session_stats(None);
+    let null_error = peek_last_error();
     app.shutdown().expect("network test app shutdown");
     reset_standalone_test_state();
     acacia_scripting_core::error_buffer::acacia_clear_error();
 
-    assert_eq!(status, status_ok());
     assert_eq!(actual, expected_ffi);
     assert_eq!(null_status, StatusCode::InvalidArgument as u32);
+    assert_eq!(null_error, "out_stats: null pointer");
 }
 
 #[test]

@@ -8,8 +8,8 @@ use acacia_scripting_core::ffi::world_ptr::{
     current_world_address, enter_world, with_world, with_world_mut,
 };
 
-use super::super::super::common::status_ok;
 use super::super::super::net_status;
+use super::super::super::support::status_ok;
 use super::super::super::tests::{
     STANDALONE_TEST_GATE, call_standalone_create, call_standalone_destroy,
 };
