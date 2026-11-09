@@ -78,6 +78,13 @@ public sealed class NetworkAbiTests
     }
 
     [Fact]
+    public void StandaloneQuicServerAbi_ReturnsHandleAndLeaseInOneStruct()
+    {
+        Assert.Equal(16, Marshal.SizeOf<FfiStandaloneQuicServer>());
+        Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiStandaloneQuicServer>(nameof(FfiStandaloneQuicServer.ValidatorLease)));
+    }
+
+    [Fact]
     public void NetworkInputAckAbi_BindsFullWidthSnapshotsToInputSequences()
     {
         Assert.Equal(32, Marshal.SizeOf<FfiNetworkInputAck>());

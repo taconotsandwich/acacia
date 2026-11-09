@@ -129,7 +129,6 @@ fn round_trip_serialize() {
             namespace: String::new(),
             csharp_name: String::new(),
             skip_csharp: false,
-            web_byte_slices: vec![],
         }],
         functions: vec![],
         managed_components: vec![],

@@ -618,8 +618,6 @@ struct acacia_audio_play_options {
     float occlusion;
     float obstruction;
     uint64_t start_sample;
-    const uint8_t* spatializer_name;
-    uint32_t spatializer_length;
 };
 
 struct acacia_ffi_network_identity {
@@ -1500,8 +1498,6 @@ struct acacia_ffi_buoyancy {
 };
 
 struct acacia_window_descriptor {
-    const uint8_t* title_ptr;
-    int32_t title_len;
     int32_t width;
     int32_t height;
     uint8_t resizable;
@@ -2096,18 +2092,18 @@ acacia_status_code acacia_line_renderer3d_set_end_cap_vertices(acacia_entity ent
 acacia_status_code acacia_line_renderer3d_set_use_world_space(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_alignment(acacia_entity entity, int32_t value);
 acacia_status_code acacia_line_renderer3d_set_texture_mode(acacia_entity entity, int32_t value);
-acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source3d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source3d_has_sound(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_pause_all(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_resume_all(acacia_entity entity);
 acacia_status_code acacia_audio_source2d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source2d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source2d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source2d_has_sound(acacia_entity entity);
@@ -2279,7 +2275,7 @@ acacia_status_code acacia_nav_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_nav_debug_get_flags(uint32_t* out_flags);
 acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
-int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
+acacia_status_code acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
 uint32_t acacia_net_interest_view(uint64_t peer, uint8_t spatial, float x, float y, float z, float radius);
 uint32_t acacia_net_interest_track(acacia_entity entity, float x, float y, float z, uint8_t visibility);
@@ -2736,7 +2732,7 @@ uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
 int32_t acacia_windows_count(void);
 int32_t acacia_windows_get_ids(uint64_t* out_ids, int32_t out_len);
-acacia_status_code acacia_window_create(const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
+acacia_status_code acacia_window_create(const uint8_t* title_ptr, int32_t title_len, const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
 int32_t acacia_window_get_width_by_id(uint64_t window_id);
 int32_t acacia_window_get_height_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_size_by_id(uint64_t window_id, int32_t width, int32_t height);

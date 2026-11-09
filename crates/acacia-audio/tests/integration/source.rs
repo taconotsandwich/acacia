@@ -28,16 +28,16 @@ use super::support::{
 /// The voice the entity's 3D source starts for `asset`.
 fn play3d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: null options carry no pointer to read.
-        unsafe { acacia_audio_source3d_play(entity, asset, None, out) }
+        // SAFETY: the spatializer name is null with a zero length.
+        unsafe { acacia_audio_source3d_play(entity, asset, None, std::ptr::null(), 0, out) }
     })
 }
 
 /// The voice the entity's 2D source starts for `asset`.
 fn play2d(entity: FfiEntity, asset: u64) -> Result<u32, StatusCode> {
     written(|out| {
-        // SAFETY: null options carry no pointer to read.
-        unsafe { acacia_audio_source2d_play(entity, asset, None, out) }
+        // SAFETY: the spatializer name is null with a zero length.
+        unsafe { acacia_audio_source2d_play(entity, asset, None, std::ptr::null(), 0, out) }
     })
 }
 
@@ -588,12 +588,12 @@ fn a_disabled_source_refuses_to_play_in_both_domains() {
 
         let handle = make_audio_handle();
         let played3d = kept(u32::MAX, |out| {
-            // SAFETY: null options carry no pointer to read.
-            unsafe { acacia_audio_source3d_play(entity3d, handle, None, out) }
+            // SAFETY: the spatializer name is null with a zero length.
+            unsafe { acacia_audio_source3d_play(entity3d, handle, None, std::ptr::null(), 0, out) }
         });
         let played2d = kept(u32::MAX, |out| {
-            // SAFETY: null options carry no pointer to read.
-            unsafe { acacia_audio_source2d_play(entity2d, handle, None, out) }
+            // SAFETY: the spatializer name is null with a zero length.
+            unsafe { acacia_audio_source2d_play(entity2d, handle, None, std::ptr::null(), 0, out) }
         });
 
         assert_eq!(played3d, (StatusCode::InvalidArgument, u32::MAX));

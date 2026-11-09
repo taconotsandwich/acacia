@@ -1336,8 +1336,6 @@ pub struct FfiVideoEvent {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiWindowDescriptor {
-    pub title_ptr: *const u8,
-    pub title_len: i32,
     pub width: i32,
     pub height: i32,
     pub resizable: u8,

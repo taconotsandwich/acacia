@@ -13,11 +13,9 @@ fn play_at(
     position: FfiVec3,
     options: &FfiAudioPlayOptions,
 ) -> Result<u32, StatusCode> {
-    assert!(options.spatializer_name.is_null());
     written(|out| {
-        // SAFETY: `options` names no spatializer, so the export reads no
-        // further pointer.
-        unsafe { acacia_audio_play_at(asset, position, Some(options), out) }
+        // SAFETY: the spatializer name is null with a zero length.
+        unsafe { acacia_audio_play_at(asset, position, Some(options), std::ptr::null(), 0, out) }
     })
 }
 
@@ -163,12 +161,26 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
             });
             assert_eq!(output, Ok(data));
             let voice = written(|out| {
-                // SAFETY: null options carry no pointer to read.
+                // SAFETY: the spatializer name is null with a zero length.
                 unsafe {
                     if is_3d {
-                        acacia_audio_source3d_play(ffi_entity, asset, None, out)
+                        acacia_audio_source3d_play(
+                            ffi_entity,
+                            asset,
+                            None,
+                            std::ptr::null(),
+                            0,
+                            out,
+                        )
                     } else {
-                        acacia_audio_source2d_play(ffi_entity, asset, None, out)
+                        acacia_audio_source2d_play(
+                            ffi_entity,
+                            asset,
+                            None,
+                            std::ptr::null(),
+                            0,
+                            out,
+                        )
                     }
                 }
             });

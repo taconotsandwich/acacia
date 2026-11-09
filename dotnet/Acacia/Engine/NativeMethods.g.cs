@@ -16141,21 +16141,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
+    /// <summary>Copy the loaded navmesh agent type ids into the caller buffer and write the total count to `out_required`. Grow and retry while the total exceeds the capacity; a null buffer asks only for the count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_loaded_agent_types")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_nav_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity);
+    private static partial StatusCode acacia_nav_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity, IntPtr out_required);
 
-    internal static int acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity)
+    internal static StatusCode acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity, IntPtr out_required)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity);
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity);
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity, out_required);
         }
         finally
         {
@@ -25622,21 +25622,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>Create a runtime window from a descriptor and return its id.</summary>
+    /// <summary>Create a runtime window with a UTF-8 title from a descriptor and return its id.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_window_create_native(IntPtr descriptor, IntPtr out_window_id);
+    private static partial StatusCode acacia_window_create_native(IntPtr title_ptr, int title_len, IntPtr descriptor, IntPtr out_window_id);
 
-    internal static StatusCode acacia_window_create(IntPtr descriptor, IntPtr out_window_id)
+    internal static StatusCode acacia_window_create(IntPtr title_ptr, int title_len, IntPtr descriptor, IntPtr out_window_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_window_create_native(descriptor, out_window_id);
+            return acacia_window_create_native(title_ptr, title_len, descriptor, out_window_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_window_create_native(descriptor, out_window_id);
+            return acacia_window_create_native(title_ptr, title_len, descriptor, out_window_id);
         }
         finally
         {

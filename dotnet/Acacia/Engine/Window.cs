@@ -157,8 +157,6 @@ public sealed class Window
         {
             var ffi = new FfiWindowDescriptor
             {
-                TitlePtr = (IntPtr)titlePtr,
-                TitleLen = titleBytes.Length,
                 Width = descriptor.Size.Width,
                 Height = descriptor.Size.Height,
                 Resizable = descriptor.Resizable ? (byte)1 : (byte)0,
@@ -174,7 +172,7 @@ public sealed class Window
             };
             ulong id = 0;
             ThrowIfFailed(
-                NativeMethods.acacia_window_create((IntPtr)(&ffi), (IntPtr)(&id)),
+                NativeMethods.acacia_window_create((IntPtr)titlePtr, titleBytes.Length, (IntPtr)(&ffi), (IntPtr)(&id)),
                 "failed to create window");
             return new Window(new WindowId(id));
         }

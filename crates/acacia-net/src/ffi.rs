@@ -119,7 +119,9 @@ pub use session::{
     acacia_net_session_status, acacia_net_stop,
 };
 #[cfg(feature = "quic")]
-pub use standalone::acacia_net_standalone_create_quic_server_authenticated_v1;
+pub use standalone::{
+    FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated_v1,
+};
 pub use standalone::{
     acacia_net_standalone_create, acacia_net_standalone_destroy, acacia_net_standalone_tick,
     begin_managed_play_session, finish_managed_play_session,

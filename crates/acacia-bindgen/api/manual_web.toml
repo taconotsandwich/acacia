@@ -2,7 +2,6 @@
 name = "AudioPlayOptions"
 kind = "struct"
 skip_csharp = true
-web_byte_slices = [{ pointer = "spatializer_name", length = "spatializer_length" }]
 fields = [
     { name = "flags", type = "u32" },
     { name = "bus_id", type = "u32" },
@@ -26,9 +25,6 @@ fields = [
     { name = "occlusion", type = "f32" },
     { name = "obstruction", type = "f32" },
     { name = "start_sample", type = "u64" },
-    { name = "spatializer_name", type = "*const u8" },
-    { name = "spatializer_length", type = "u32" },
-
 ]
 
 [[types]]
@@ -53,7 +49,9 @@ returns = "StatusCode"
 skip_csharp = true
 params = [
     { name = "asset_handle", type = "u64" },
-    { name = "options", type = "*const AudioPlayOptions" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -64,7 +62,9 @@ skip_csharp = true
 params = [
     { name = "asset_handle", type = "u64" },
     { name = "position", type = "Vec3" },
-    { name = "options", type = "*const AudioPlayOptions" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -75,7 +75,9 @@ skip_csharp = true
 params = [
     { name = "asset_handle", type = "u64" },
     { name = "position", type = "Vec2" },
-    { name = "options", type = "*const AudioPlayOptions" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -92,7 +94,9 @@ skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "asset_handle", type = "u64" },
-    { name = "options", type = "*const AudioPlayOptions" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 
@@ -142,7 +146,9 @@ skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "asset_handle", type = "u64" },
-    { name = "options", type = "*const AudioPlayOptions" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
 

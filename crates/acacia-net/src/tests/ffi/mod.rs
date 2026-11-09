@@ -6,7 +6,7 @@ use crate::AuthHandler;
 
 pub(super) static STANDALONE_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn reset_standalone_test_state() {
+pub(super) fn reset_standalone_test_state() {
     let registered = STANDALONE_SESSIONS.with(|sessions| sessions.borrow_mut().take());
     if let Some((handle, session)) = registered {
         let mut failures = Vec::new();

@@ -110,11 +110,9 @@ pub fn kept<T>(before: T, export: impl FnOnce(Out<'_, T>) -> StatusCode) -> (Sta
 /// The voice `acacia_audio_play` starts for `asset`, or the status it failed
 /// with.
 pub fn play(asset: u64, options: Option<&FfiAudioPlayOptions>) -> Result<u32, StatusCode> {
-    assert!(options.is_none_or(|options| options.spatializer_name.is_null()));
     written(|out| {
-        // SAFETY: `options` is null or names no spatializer, so the export
-        // reads no further pointer.
-        unsafe { acacia_audio_play(asset, options, out) }
+        // SAFETY: the spatializer name is null with a zero length.
+        unsafe { acacia_audio_play(asset, options, std::ptr::null(), 0, out) }
     })
 }
 

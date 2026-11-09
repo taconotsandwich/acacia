@@ -19,12 +19,13 @@ public static partial class Audio
             fixed (byte* spatializerName = spatializerBytes)
             {
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                ffiOptions.SpatializerName = (IntPtr)spatializerName;
                 uint voiceId;
 
                 StatusCode status = NativeMethods.acacia_audio_play(
                     sound.Handle,
                     (IntPtr)(&ffiOptions),
+                    (IntPtr)spatializerName,
+                    (uint)(spatializerBytes?.Length ?? 0),
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play failed", status));
@@ -49,7 +50,6 @@ public static partial class Audio
             fixed (byte* spatializerName = spatializerBytes)
             {
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                ffiOptions.SpatializerName = (IntPtr)spatializerName;
                 uint voiceId;
                 var ffiPosition = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
 
@@ -57,6 +57,8 @@ public static partial class Audio
                     sound.Handle,
                     ffiPosition,
                     (IntPtr)(&ffiOptions),
+                    (IntPtr)spatializerName,
+                    (uint)(spatializerBytes?.Length ?? 0),
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 3D failed", status));
@@ -81,7 +83,6 @@ public static partial class Audio
             fixed (byte* spatializerName = spatializerBytes)
             {
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                ffiOptions.SpatializerName = (IntPtr)spatializerName;
                 uint voiceId;
                 var ffiPosition = new Vec2 { X = position.X, Y = position.Y };
 
@@ -89,6 +90,8 @@ public static partial class Audio
                     sound.Handle,
                     ffiPosition,
                     (IntPtr)(&ffiOptions),
+                    (IntPtr)spatializerName,
+                    (uint)(spatializerBytes?.Length ?? 0),
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio play-at 2D failed", status));
@@ -267,7 +270,13 @@ public static partial class Audio
         return PlayOnSource(entity, sound, options, NativeMethods.acacia_audio_source2d_play, "Audio source 2D play failed");
     }
 
-    private delegate StatusCode SourcePlayFn(Entity entity, ulong assetHandle, IntPtr options, IntPtr outVoiceId);
+    private delegate StatusCode SourcePlayFn(
+        Entity entity,
+        ulong assetHandle,
+        IntPtr options,
+        IntPtr spatializerPtr,
+        uint spatializerLen,
+        IntPtr outVoiceId);
 
     private static AudioVoice PlayOnSource(
         Entity entity,
@@ -286,13 +295,14 @@ public static partial class Audio
             fixed (byte* spatializerName = spatializerBytes)
             {
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                ffiOptions.SpatializerName = (IntPtr)spatializerName;
                 uint voiceId;
 
                 StatusCode status = play(
                     entity,
                     sound.Handle,
                     (IntPtr)(&ffiOptions),
+                    (IntPtr)spatializerName,
+                    (uint)(spatializerBytes?.Length ?? 0),
                     (IntPtr)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe(errorPrefix, status));
