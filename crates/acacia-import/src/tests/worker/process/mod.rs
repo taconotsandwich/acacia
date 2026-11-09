@@ -199,7 +199,7 @@ fn ready_worker(initialization: &WorkerInitialization) -> (Child, ChildStdin, Ch
     hello.validate(&token, child_id).unwrap();
     write_coordinator_frame(
         &mut stdin,
-        &CoordinatorFrame::Initialize(initialization.clone()),
+        &CoordinatorFrame::Initialize(Box::new(initialization.clone())),
     )
     .unwrap();
     let ready = match read_worker_frame(&mut stdout).unwrap() {

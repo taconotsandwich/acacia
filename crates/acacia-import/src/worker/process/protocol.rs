@@ -221,12 +221,14 @@ fn startup_handshake(
             path: executable.to_path_buf(),
             source,
         })?;
-    write_shared_frame(stdin, &CoordinatorFrame::Initialize(initialization.clone())).map_err(
-        |source| WorkerStartupError::WriteInitialization {
-            path: executable.to_path_buf(),
-            source,
-        },
-    )?;
+    write_shared_frame(
+        stdin,
+        &CoordinatorFrame::Initialize(Box::new(initialization.clone())),
+    )
+    .map_err(|source| WorkerStartupError::WriteInitialization {
+        path: executable.to_path_buf(),
+        source,
+    })?;
     let ready = match read_worker_frame(stdout).map_err(|source| WorkerStartupError::ReadReady {
         path: executable.to_path_buf(),
         source,
