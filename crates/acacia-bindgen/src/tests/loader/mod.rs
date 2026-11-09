@@ -390,3 +390,83 @@ fn subfolder_mapping() {
         "Engine/Input"
     );
 }
+
+fn load_callback_param(ty: &str) -> Result<ApiModel, LoadError> {
+    ApiModel::load_str(&format!(
+        r#"
+        [[types]]
+        name = "u8"
+        kind = "primitive"
+
+        [[types]]
+        name = "u64"
+        kind = "primitive"
+
+        [[types]]
+        name = "i32"
+        kind = "primitive"
+
+        [[types]]
+        name = "Point"
+        kind = "struct"
+        fields = [{{ name = "x", type = "i32" }}]
+
+        [[functions]]
+        name = "acacia_listen"
+        returns = "u64"
+        params = [{{ name = "callback", type = "{ty}" }}]
+    "#
+    ))
+}
+
+#[test]
+fn a_function_pointer_of_primitive_types_loads() {
+    let model = load_callback_param("fn(u64, i32) -> u8").unwrap();
+    assert_eq!(model.functions[0].params[0].ty, "fn(u64, i32) -> u8");
+}
+
+#[test]
+fn a_function_pointer_of_other_types_is_rejected() {
+    for ty in [
+        "fn(u64, Point) -> u8",
+        "fn(u64, *const u8) -> u8",
+        "fn(u64, i32) -> Point",
+        "fn(u64, i32) -> void",
+        "fn(u64, Missing) -> u8",
+    ] {
+        let error = load_callback_param(ty).unwrap_err();
+        assert!(
+            matches!(&error, LoadError::InvalidFnPointer { ty: found, .. } if found == ty),
+            "{ty}: {error}"
+        );
+    }
+}
+
+#[test]
+fn a_function_pointer_is_only_a_parameter_type() {
+    let returned = ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "u8"
+        kind = "primitive"
+
+        [[functions]]
+        name = "acacia_listener"
+        returns = "fn(u8) -> u8"
+    "#,
+    );
+    assert!(matches!(returned, Err(LoadError::UndefinedType(ty)) if ty == "fn(u8) -> u8"));
+    let field = ApiModel::load_str(
+        r#"
+        [[types]]
+        name = "u8"
+        kind = "primitive"
+
+        [[types]]
+        name = "Listener"
+        kind = "struct"
+        fields = [{ name = "callback", type = "fn(u8) -> u8" }]
+    "#,
+    );
+    assert!(matches!(field, Err(LoadError::UndefinedType(ty)) if ty == "fn(u8) -> u8"));
+}

@@ -11,6 +11,9 @@ enum JsParamSpec {
     Scalar { ty: String },
     ValuePtr { size: usize, align: usize },
     Pointer(PointerSpec),
+    /// A function pointer, which the bridge refuses: managed code and Rust
+    /// keep separate function tables in the browser.
+    FnPointer,
 }
 
 #[derive(Debug)]
@@ -33,7 +36,15 @@ fn lowered_params(model: &ApiModel, func: &FunctionDesc) -> Vec<LoweredParam> {
     let mut lowered = Vec::with_capacity(func.params.len());
     for (index, param) in func.params.iter().enumerate() {
         let js = lowered_js_param(model, func, index, param);
-        let (c_ty, c_name, call_arg) = if is_pointer(&param.ty) {
+        let (c_ty, c_name, call_arg) = if parse_fn_pointer(&param.ty).is_some() {
+            // EM_JS splits its parameter list at commas, so the pointer
+            // crosses as an address.
+            (
+                "uintptr_t".to_string(),
+                param.name.clone(),
+                format!("(uintptr_t){}", param.name),
+            )
+        } else if is_pointer(&param.ty) {
             (
                 c_type(model, &param.ty),
                 param.name.clone(),
@@ -77,6 +88,9 @@ fn lowered_js_param(
 ) -> JsParamSpec {
     // The address of a Rust allocation that managed code only holds and hands back: there is
     // nothing to copy, and it means nothing but unchanged.
+    if parse_fn_pointer(&param.ty).is_some() {
+        return JsParamSpec::FnPointer;
+    }
     if matches!(param.ty.as_str(), "*const void" | "*mut void") {
         return JsParamSpec::Scalar {
             ty: js_scalar_type(model, &param.ty),

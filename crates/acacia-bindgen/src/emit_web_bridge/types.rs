@@ -113,6 +113,18 @@ fn c_type(model: &ApiModel, ty: &str) -> String {
     if parse_asset_ref(ty).is_some() {
         return "acacia_asset_ref_t".to_string();
     }
+    if let Some(callback) = parse_fn_pointer(ty) {
+        let params: Vec<String> = callback
+            .params
+            .iter()
+            .map(|param| c_type(model, param))
+            .collect();
+        return format!(
+            "{} (*)({})",
+            c_type(model, callback.returns),
+            params.join(", ")
+        );
+    }
     if let Some(inner) = ty.strip_prefix("*const *const ") {
         return format!("const {}* const*", c_type(model, inner));
     }

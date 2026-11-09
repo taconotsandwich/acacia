@@ -6,7 +6,7 @@ use super::{
     count_runtime_marshalling_declarations, scan_blittable_types, validate_import_marshalling,
     validate_runtime_marshalling_disabled,
 };
-use crate::managed_abi_contract::managed_imports::parse_managed_imports;
+use crate::managed_abi_contract::managed_imports::{AbiSignature, AbiType, parse_managed_imports};
 
 const CDECL: &str = "[UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]";
 
@@ -263,4 +263,48 @@ fn marshalling_validator_fails_closed_on_unmodelled_constructs() {
             "expected `{expected}`, got {error}"
         );
     }
+}
+
+#[test]
+fn marshalling_validator_reads_function_pointer_parameters() {
+    let declaration = |pointer: &str| {
+        format!(
+            "[LibraryImport(\"acacia_ffi\")]\n{CDECL}\n\
+             internal static unsafe partial ulong acacia_listen(byte mode, {pointer} callback);\n"
+        )
+    };
+    let parsed = |source: &str| {
+        let mut imports = Vec::new();
+        parse_managed_imports(Path::new("fixture.cs"), source, &mut imports)
+            .expect("parse function pointer fixture");
+        imports.remove(0).signature.params
+    };
+
+    let accepted = declaration("delegate* unmanaged[Cdecl]<ulong, int, byte>");
+    assert!(marshalling_errors(&accepted).is_empty(), "{accepted}");
+    assert_eq!(
+        parsed(&accepted),
+        [
+            AbiType::U8,
+            AbiType::FnPointer(Box::new(AbiSignature {
+                returns: AbiType::U8,
+                params: vec![AbiType::U64, AbiType::I32],
+            })),
+        ]
+    );
+
+    // Another calling convention is not the C ABI the export takes.
+    let other_convention = parsed(&declaration("delegate* unmanaged<ulong, int, byte>"));
+    assert!(
+        matches!(other_convention[1], AbiType::Named(_)),
+        "{other_convention:?}"
+    );
+
+    let unmarshalled = declaration("delegate* unmanaged[Cdecl]<ulong, char, byte>");
+    let errors = marshalling_errors(&unmarshalled);
+    assert!(
+        errors.iter().any(|error| error
+            .contains("non-blittable delegate* unmanaged[Cdecl]<ulong, char, byte> parameter")),
+        "{errors:#?}"
+    );
 }

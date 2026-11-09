@@ -76,6 +76,15 @@ pub enum LoadError {
     },
     #[error("undefined type reference: {0}")]
     UndefinedType(String),
+    #[error(
+        "{function}.{parameter} has function pointer type {ty}; \
+         its parameters and return must be primitive types"
+    )]
+    InvalidFnPointer {
+        function: String,
+        parameter: String,
+        ty: String,
+    },
     #[error("invalid web length multiplier {multiplier} for {function}.{parameter}")]
     InvalidWebLengthMultiplier {
         function: String,
@@ -235,8 +244,22 @@ impl ApiModel {
                 return Err(LoadError::UndefinedType(func.returns.clone()));
             }
             for (index, param) in func.params.iter().enumerate() {
-                let ty = strip_pointer(&param.ty);
-                if !known_types.contains(ty) {
+                if let Some(callback) = parse_fn_pointer(&param.ty) {
+                    let primitive = |ty: &str| {
+                        self.types
+                            .iter()
+                            .any(|def| def.name == ty && def.kind == TypeKind::Primitive)
+                    };
+                    if !callback.params.iter().all(|ty| primitive(ty))
+                        || !primitive(callback.returns)
+                    {
+                        return Err(LoadError::InvalidFnPointer {
+                            function: func.name.clone(),
+                            parameter: param.name.clone(),
+                            ty: param.ty.clone(),
+                        });
+                    }
+                } else if !known_types.contains(strip_pointer(&param.ty)) {
                     return Err(LoadError::UndefinedType(param.ty.clone()));
                 }
                 let is_pointer = param.ty.starts_with("*const ") || param.ty.starts_with("*mut ");
