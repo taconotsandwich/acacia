@@ -31,7 +31,7 @@ use crate::FrameDescriptor;
 pub const FRAME_RING_SLOTS: usize = 3;
 
 const MAGIC: [u8; 8] = *b"ACAFRING";
-const VERSION: u32 = 3;
+const VERSION: u32 = 1;
 const STORAGE_OFFSET: usize = 4096;
 
 const FREE: u32 = 0;
