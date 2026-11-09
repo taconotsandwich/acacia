@@ -1,13 +1,13 @@
 use super::*;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_storage::{
     PersistenceFields, PersistenceManager, PersistenceValue, decode_fields, encode_fields,
 };
 use std::ffi::CString;
-use std::mem::MaybeUninit;
 
 fn with_temp_manager<T>(f: impl FnOnce() -> T) -> T {
     let dir = tempfile::tempdir().unwrap();
@@ -37,43 +37,51 @@ fn save_exists_reports_written_slot() {
         };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut exists = MaybeUninit::uninit();
-        let status = acacia_save_exists(0, Some(&mut exists));
+        let (status, exists) = out_value(|out| acacia_save_exists(0, out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { exists.assume_init() }, 1);
+        assert_eq!(exists, 1);
     });
 }
 
 #[test]
 fn save_outputs_name_a_null_argument() {
     with_temp_manager(|| {
-        assert_eq!(acacia_save_exists(0, None), StatusCode::InvalidArgument);
+        assert_eq!(
+            acacia_save_exists(0, Out::null()),
+            StatusCode::InvalidArgument
+        );
         assert_eq!(peek_last_error(), "out_exists: null pointer");
 
-        let mut written = MaybeUninit::uninit();
+        let mut written = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status =
-            unsafe { acacia_save_read(0, std::ptr::null_mut(), 0, Some(&mut written), None) };
+        let status = unsafe {
+            acacia_save_read(
+                0,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut written),
+                Out::null(),
+            )
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_schema_version: null pointer");
 
         // SAFETY: `out_buf` is null, so only the size is reported.
-        let status = unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, None) };
+        let status = unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_written: null pointer");
 
-        let mut schema_version = MaybeUninit::uninit();
-        let mut bool_value = MaybeUninit::uninit();
+        let mut schema_version = 0_u32;
+        let mut bool_value = 0_u8;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe {
             acacia_save_async_take(
                 0,
                 std::ptr::null_mut(),
                 0,
-                None,
-                Some(&mut schema_version),
-                Some(&mut bool_value),
+                Out::null(),
+                Out::from(&mut schema_version),
+                Out::from(&mut bool_value),
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -191,10 +199,12 @@ fn save_metadata_names_a_bad_key_or_value() {
             assert_eq!(peek_last_error(), error);
         }
 
-        let mut exists = MaybeUninit::uninit();
-        assert_eq!(acacia_save_exists(0, Some(&mut exists)), StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { exists.assume_init() }, 0);
+        let mut exists = u8::MAX;
+        assert_eq!(
+            acacia_save_exists(0, Out::from(&mut exists)),
+            StatusCode::Ok
+        );
+        assert_eq!(exists, 0);
     });
 }
 
@@ -236,20 +246,23 @@ fn options_ffi_round_trips_and_resets_type_data() {
         let status = unsafe { acacia_options_save(44, encoded.as_ptr(), encoded.len() as u32) };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut required = MaybeUninit::uninit();
+        let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status =
-            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Some(&mut required)) };
+            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut required)) };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let required = unsafe { required.assume_init() };
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
-        let mut written = MaybeUninit::uninit();
+        let mut written = 0_u32;
         // SAFETY: `out` is a live buffer of `out.len()` writable bytes.
         let status = unsafe {
-            acacia_options_load(44, out.as_mut_ptr(), out.len() as u32, Some(&mut written))
+            acacia_options_load(
+                44,
+                out.as_mut_ptr(),
+                out.len() as u32,
+                Out::from(&mut written),
+            )
         };
         assert_eq!(status, StatusCode::Ok);
         let decoded = decode_fields(&out).unwrap();
@@ -260,10 +273,10 @@ fn options_ffi_round_trips_and_resets_type_data() {
 
         let status = acacia_options_reset(44);
         assert_eq!(status, StatusCode::Ok);
-        let mut written = MaybeUninit::uninit();
+        let mut written = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status =
-            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Some(&mut written)) };
+            unsafe { acacia_options_load(44, std::ptr::null_mut(), 0, Out::from(&mut written)) };
         assert_eq!(status, StatusCode::ComponentNotFound);
     });
 }
@@ -294,55 +307,49 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
         };
         assert_eq!(status, StatusCode::Ok);
 
-        let mut required = MaybeUninit::uninit();
-        let mut schema_version = MaybeUninit::uninit();
+        let mut required = 0_u32;
+        let mut schema_version = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status = unsafe {
             acacia_save_read(
                 1,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
-                Some(&mut schema_version),
+                Out::from(&mut required),
+                Out::from(&mut schema_version),
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote both slots.
-        let (required, schema_version) =
-            unsafe { (required.assume_init(), schema_version.assume_init()) };
         assert_eq!(schema_version, 1);
         assert!(required > 0);
 
         let mut out = vec![0u8; required as usize];
-        let mut written = MaybeUninit::uninit();
-        let mut schema_version = MaybeUninit::uninit();
+        let mut written = 0_u32;
+        let mut schema_version = 0_u32;
         // SAFETY: `out` is a live buffer of `out.len()` writable bytes.
         let status = unsafe {
             acacia_save_read(
                 1,
                 out.as_mut_ptr(),
                 out.len() as u32,
-                Some(&mut written),
-                Some(&mut schema_version),
+                Out::from(&mut written),
+                Out::from(&mut schema_version),
             )
         };
         assert_eq!(status, StatusCode::Ok);
         let decoded = decode_fields(&out).unwrap();
         assert_eq!(decoded.get("score"), Some(&PersistenceValue::Integer(42)));
 
-        let mut required = MaybeUninit::uninit();
+        let mut required = 0_u32;
         // SAFETY: `out_buf` is null, so only the size is reported.
         let status =
-            unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Some(&mut required)) };
+            unsafe { acacia_save_list_slots(std::ptr::null_mut(), 0, Out::from(&mut required)) };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let required = unsafe { required.assume_init() };
         let mut list = vec![0u8; required as usize];
-        let mut written = MaybeUninit::uninit();
         // SAFETY: `list` is a live buffer of `list.len()` writable bytes.
-        let status = unsafe {
-            acacia_save_list_slots(list.as_mut_ptr(), list.len() as u32, Some(&mut written))
-        };
+        let (status, _) = out_value(|out| unsafe {
+            acacia_save_list_slots(list.as_mut_ptr(), list.len() as u32, out)
+        });
         assert_eq!(status, StatusCode::Ok);
         let slots: serde_json::Value = serde_json::from_slice(&list).unwrap();
         assert_eq!(slots[0]["slot_index"], 1);
@@ -351,11 +358,9 @@ fn save_ffi_round_trips_reads_lists_and_deletes_slot() {
 
         let status = acacia_save_delete(1);
         assert_eq!(status, StatusCode::Ok);
-        let mut exists = MaybeUninit::uninit();
-        let status = acacia_save_exists(1, Some(&mut exists));
+        let (status, exists) = out_value(|out| acacia_save_exists(1, out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { exists.assume_init() }, 0);
+        assert_eq!(exists, 0);
     });
 }
 
@@ -408,23 +413,22 @@ fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
     } else {
         out.as_mut_ptr()
     };
-    let mut written = MaybeUninit::uninit();
-    let mut schema_version = MaybeUninit::uninit();
-    let mut bool_value = MaybeUninit::uninit();
+    let mut written = u32::MAX;
+    let mut schema_version = u32::MAX;
+    let mut bool_value = 0_u8;
     // SAFETY: `out_buf` is null or the live `out` buffer of `out.len()` bytes.
     let status = unsafe {
         acacia_save_async_take(
             handle,
             out_buf,
             out.len() as u32,
-            Some(&mut written),
-            Some(&mut schema_version),
-            Some(&mut bool_value),
+            Out::from(&mut written),
+            Out::from(&mut schema_version),
+            Out::from(&mut bool_value),
         )
     };
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote all three slots.
-    unsafe { (status, written.assume_init(), schema_version.assume_init()) }
+    (status, written, schema_version)
 }
 
 fn wait_for_async(handle: u64) {

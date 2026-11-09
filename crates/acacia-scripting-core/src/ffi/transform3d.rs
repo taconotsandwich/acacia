@@ -1,6 +1,6 @@
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 
-use crate::abi::{In, Out, out_slice, query_out_slice, required, slice};
+use crate::abi::{ArgError, In, Out, out_slice, query_out_slice, required, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::batch::{each_status, write_result};
 use crate::ffi::{

@@ -12,6 +12,7 @@ use acacia_audio::{
     AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
 };
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -21,8 +22,8 @@ use acacia_scripting_core::{FfiAudioSource, FfiEntity, StatusCode};
 use glam::{Vec2, Vec3};
 
 use super::support::{
-    kept, make_audio_handle, reset_dispatch_state, source_world, source_world_with_queue_capacity,
-    written,
+    blank_source_data, kept, make_audio_handle, reset_dispatch_state, source_world,
+    source_world_with_queue_capacity, written,
 };
 
 /// The voice the entity's 3D source starts for `asset`.
@@ -51,26 +52,6 @@ fn ffi_source_data() -> FfiAudioSource {
         max_distance: 40.0,
         falloff_model: 2,
         loop_enabled: 1,
-        is_playing: 0,
-        cone_enabled: 0,
-        cone_inner_angle: 360.0,
-        cone_outer_angle: 360.0,
-        cone_outer_gain: 1.0,
-        occlusion: 0.0,
-        obstruction: 0.0,
-    }
-}
-
-fn blank_source_data() -> FfiAudioSource {
-    FfiAudioSource {
-        bus_id: 0,
-        volume: 0.0,
-        pitch: 0.0,
-        pan: 0.0,
-        min_distance: 0.0,
-        max_distance: 0.0,
-        falloff_model: 0,
-        loop_enabled: 0,
         is_playing: 0,
         cone_enabled: 0,
         cone_inner_angle: 360.0,
@@ -125,7 +106,7 @@ fn source_set_missing_component_returns_not_found_for_both_domains() {
         );
         assert_eq!(peek_last_error(), "data: null pointer");
         assert_eq!(
-            acacia_audio_source2d_get(entity, None),
+            acacia_audio_source2d_get(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

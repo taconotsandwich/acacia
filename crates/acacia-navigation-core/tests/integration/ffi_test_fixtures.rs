@@ -1,8 +1,6 @@
 //! The bake/free helpers and the transient world the managed test suite uses
 //! as fixtures.
 
-use std::mem::MaybeUninit;
-
 use acacia_navigation_core::NavigationWorld;
 use acacia_navigation_core::ffi::{
     acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
@@ -10,14 +8,12 @@ use acacia_navigation_core::ffi::{
     acacia_tiled_nav_free_test_bytes, acacia_tiled_nav_load_tile_from_bytes,
 };
 use acacia_scripting_core::FfiVec3;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::access::read_world;
 
 /// Bakes the test grid tile at `(x, z)` and returns its pointer and length.
 fn bake(x: i32, z: i32) -> (*mut u8, u32) {
-    let mut len = MaybeUninit::uninit();
-    let ptr = acacia_tiled_nav_bake_test_grid_tile(x, z, Some(&mut len));
-    // SAFETY: the bake helper writes `out_len` on every path.
-    (ptr, unsafe { len.assume_init() })
+    out_value(|out| acacia_tiled_nav_bake_test_grid_tile(x, z, out))
 }
 
 /// Round-trip the test bake helper: it must return a non-empty buffer
@@ -43,7 +39,7 @@ fn bake_test_grid_tile_loads_into_tiled_nav() {
 fn bake_test_grid_tile_refuses_out_of_range_coords() {
     assert_eq!(bake(-1, 0), (std::ptr::null_mut(), 0));
     assert_eq!(bake(0, 8), (std::ptr::null_mut(), 0));
-    assert!(acacia_tiled_nav_bake_test_grid_tile(8, 0, None).is_null());
+    assert!(acacia_tiled_nav_bake_test_grid_tile(8, 0, Out::null()).is_null());
 }
 
 /// Two adjacent tiles produced by the bake helper must support a path
@@ -67,8 +63,8 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
         y: 0.0,
         z: 0.0,
     }; 64];
-    let mut complete = MaybeUninit::uninit();
-    let mut length = MaybeUninit::uninit();
+    let mut complete = 0_u8;
+    let mut length = 0.0_f32;
     // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
     let rc = unsafe {
         acacia_tiled_nav_find_path(
@@ -85,14 +81,12 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
             },
             waypoints.as_mut_ptr(),
             waypoints.len() as u32,
-            None,
-            Some(&mut complete),
-            Some(&mut length),
+            Out::null(),
+            Out::from(&mut complete),
+            Out::from(&mut length),
         )
     };
     assert!(rc > 0, "cross-tile path failed: rc={}", rc);
-    // SAFETY: a found path writes every out parameter it was given.
-    let (complete, length): (u8, f32) = unsafe { (complete.assume_init(), length.assume_init()) };
     assert_eq!(complete, 1);
     assert!(length > 10.0);
 

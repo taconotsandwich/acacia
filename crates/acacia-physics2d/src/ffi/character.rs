@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -56,10 +56,9 @@ pub extern "C" fn acacia_character_controller2d_get_is_grounded(
     entity: FfiEntity,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -91,10 +90,9 @@ pub extern "C" fn acacia_character_controller2d_get_ground_normal(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
@@ -126,10 +124,9 @@ pub extern "C" fn acacia_character_controller2d_get_velocity(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {

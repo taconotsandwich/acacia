@@ -10,7 +10,7 @@ use crate::{
     MAX_BASE_RESOLUTION, MAX_CLIPMAP_LEVELS, MAX_RESOLUTION, MIN_BASE_RESOLUTION, StreamingConfig,
     Terrain3D,
 };
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -96,10 +96,9 @@ pub extern "C" fn acacia_terrain_get_settings(
     entity: FfiEntity,
     out: Out<'_, FfiTerrainSettings>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {

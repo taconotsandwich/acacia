@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -50,10 +50,9 @@ pub extern "C" fn acacia_tilemap3d_get_cell_bounds(
     entity: FfiEntity,
     out_bounds: Out<'_, [i32; 6]>,
 ) -> StatusCode {
-    let out_bounds = match required(out_bounds) {
-        Ok(out) => out,
-        Err(err) => return report("out_bounds", err),
-    };
+    if out_bounds.is_null() {
+        return report("out_bounds", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, _, tilemap| {
         out_bounds.write(bounds_out(tilemap.cell_bounds()));
         StatusCode::Ok
@@ -116,14 +115,12 @@ pub extern "C" fn acacia_tilemap3d_get_tile(
     out_tile: Out<'_, i32>,
     out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    let out_tile = match required(out_tile) {
-        Ok(out) => out,
-        Err(err) => return report("out_tile", err),
-    };
-    let out_orientation = match required(out_orientation) {
-        Ok(out) => out,
-        Err(err) => return report("out_orientation", err),
-    };
+    if out_tile.is_null() {
+        return report("out_tile", ArgError::Null { len: None });
+    }
+    if out_orientation.is_null() {
+        return report("out_orientation", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, e, tilemap| {
         let tile = observed_tile(e, tilemap, IVec3::new(x, y, z));
         write_tile(tile, out_tile, out_orientation);
@@ -216,10 +213,9 @@ pub extern "C" fn acacia_tilemap3d_get_used_cell_count(
     entity: FfiEntity,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, _, tilemap| {
         let Ok(count) = i32::try_from(tilemap.used_cell_count()) else {
             set_last_error("the used cell count does not fit an i32");
@@ -247,10 +243,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
     // of `i32`, or null with a zero capacity.
     let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
@@ -280,10 +275,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells_by_tile(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
     // of `i32`, or null with a zero capacity.
     let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {

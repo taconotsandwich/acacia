@@ -64,8 +64,8 @@ fn deferred_joint_reads_through_and_flushes() {
         let joint = sample_joint(5.0);
         assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
 
-        let out =
-            written(|out| acacia_joint_get(entity, out)).expect("the deferred joint reads through");
+        let out = written(seed, |out| acacia_joint_get(entity, out))
+            .expect("the deferred joint reads through");
         assert_eq!(out.max_limit, 5.0);
 
         scope.with_mut(|world| {

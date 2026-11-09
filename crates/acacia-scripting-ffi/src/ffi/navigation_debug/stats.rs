@@ -1,5 +1,5 @@
 use acacia_navigation_core::NavigationWorld;
-use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
@@ -22,16 +22,16 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    let out_required = match required(out_required) {
-        Ok(out) => out,
-        Err(err) => return report("out_required", err),
-    };
+    if out_required.is_null() {
+        return report("out_required", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_ids` as `out_capacity` writable ids, or null.
     let out_ids = match unsafe { query_out_slice(out_ids, out_capacity) } {
         Ok(out) => out,
         Err(err) => return report("out_ids", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     let ids = match read_resource_optional::<NavigationWorld, _>(|nav| nav.loaded_agent_types()) {
         Some(Some(ids)) => ids,
         Some(None) => {
@@ -60,13 +60,10 @@ pub extern "C" fn acacia_nav_debug_get_stats(
     agent_type_id: u32,
     out_stats: Out<'_, FfiNavMeshStats>,
 ) -> u8 {
-    let out_stats = match required(out_stats) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_stats", err);
-            return 0;
-        }
-    };
+    if out_stats.is_null() {
+        report("out_stats", ArgError::Null { len: None });
+        return 0;
+    }
     let stats = match read_resource_optional::<NavigationWorld, _>(|nav| {
         nav.navmesh_stats(agent_type_id)
     }) {

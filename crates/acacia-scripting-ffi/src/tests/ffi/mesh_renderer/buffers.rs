@@ -50,30 +50,18 @@
             let mut name = [0u8; 4];
             // SAFETY: `name` holds four writable bytes; the negative length is rejected first.
             let written = unsafe {
-                acacia_skinned_mesh_renderer_get_blend_shape_name(
-                    entity,
-                    0,
-                    name.as_mut_ptr(),
-                    -1,
-                )
+                acacia_skinned_mesh_renderer_get_blend_shape_name(entity, 0, name.as_mut_ptr(), -1)
             };
             assert_eq!(written, FFI_ERROR_I32);
             assert_eq!(peek_last_error(), "out_buf: negative length -1");
 
             // A null name of length 0 is the empty name, which matches no target.
-            let mut index = MaybeUninit::<i32>::uninit();
             // SAFETY: a zero-length name is never read.
-            let status = unsafe {
-                acacia_skinned_mesh_renderer_find_blend_shape(
-                    entity,
-                    std::ptr::null(),
-                    0,
-                    Some(&mut index),
-                )
-            };
+            let (status, index) = out_value(|out| unsafe {
+                acacia_skinned_mesh_renderer_find_blend_shape(entity, std::ptr::null(), 0, out)
+            });
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { index.assume_init() }, -1);
+            assert_eq!(index, -1);
         })
         .expect("no world is bound");
     }

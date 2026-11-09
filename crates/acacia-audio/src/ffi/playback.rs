@@ -6,7 +6,7 @@ use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
@@ -28,10 +28,9 @@ pub unsafe extern "C" fn acacia_audio_play(
     spatializer_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    let out_voice_id = match required(out_voice_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_voice_id", err),
-    };
+    if out_voice_id.is_null() {
+        return report("out_voice_id", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
     // or a zero length.
     let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
@@ -72,10 +71,9 @@ fn play_spatial_audio_at(
     spatializer: &[u8],
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    let out_voice_id = match required(out_voice_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_voice_id", err),
-    };
+    if out_voice_id.is_null() {
+        return report("out_voice_id", ArgError::Null { len: None });
+    }
     let clip = match resolve_audio_clip_handle(asset_handle) {
         Ok(clip) => clip,
         Err(status) => return status,

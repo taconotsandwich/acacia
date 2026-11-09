@@ -11,7 +11,6 @@
 //! sources whether or not they are compiled, so only the configuration that
 //! compiles all of them can prove the table complete.
 
-use std::mem::MaybeUninit;
 use std::path::Path;
 
 use acacia_core::{AssetId, Entity};
@@ -134,21 +133,19 @@ fn spawn_active_tile(world: &mut World, parent: Entity) {
 
 /// One export output that starts initialized, so a test can read it back
 /// whether or not the export wrote it.
-struct Slot<T>(MaybeUninit<T>);
+struct Slot<T>(T);
 
 impl<T: Copy> Slot<T> {
     fn new(value: T) -> Self {
-        Self(MaybeUninit::new(value))
+        Self(value)
     }
 
     fn out(&mut self) -> Out<'_, T> {
-        Some(&mut self.0)
+        Out::from(&mut self.0)
     }
 
     fn get(&self) -> T {
-        // SAFETY: the slot starts initialized, and the terrain exports only
-        // store whole values into it through `MaybeUninit::write`.
-        unsafe { self.0.assume_init() }
+        self.0
     }
 }
 

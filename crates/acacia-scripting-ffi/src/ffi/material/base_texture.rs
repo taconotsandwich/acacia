@@ -7,14 +7,12 @@ pub extern "C" fn acacia_material_get_tiling(
     out_x: Out<'_, f32>,
     out_y: Out<'_, f32>,
 ) -> StatusCode {
-    let out_x = match required(out_x) {
-        Ok(out) => out,
-        Err(err) => return report("out_x", err),
-    };
-    let out_y = match required(out_y) {
-        Ok(out) => out,
-        Err(err) => return report("out_y", err),
-    };
+    if out_x.is_null() {
+        return report("out_x", ArgError::Null { len: None });
+    }
+    if out_y.is_null() {
+        return report("out_y", ArgError::Null { len: None });
+    }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(tiling) = material_tiling(store, mat_id) else {
@@ -66,14 +64,12 @@ pub extern "C" fn acacia_material_get_offset(
     out_x: Out<'_, f32>,
     out_y: Out<'_, f32>,
 ) -> StatusCode {
-    let out_x = match required(out_x) {
-        Ok(out) => out,
-        Err(err) => return report("out_x", err),
-    };
-    let out_y = match required(out_y) {
-        Ok(out) => out,
-        Err(err) => return report("out_y", err),
-    };
+    if out_x.is_null() {
+        return report("out_x", ArgError::Null { len: None });
+    }
+    if out_y.is_null() {
+        return report("out_y", ArgError::Null { len: None });
+    }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(offset) = material_offset(store, mat_id) else {
@@ -124,10 +120,9 @@ pub extern "C" fn acacia_material_get_base_runtime_texture(
     id_hi: u64,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {

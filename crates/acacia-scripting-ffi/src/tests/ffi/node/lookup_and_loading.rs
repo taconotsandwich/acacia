@@ -56,42 +56,54 @@ fn node_find_by_name_rejects_invalid_search_text() {
 
 #[test]
 fn node_find_by_id_rejects_empty_id_before_world_access() {
-    let mut out = MaybeUninit::uninit();
+    let mut out = FfiEntity(0);
     let empty = uuid::Uuid::nil();
 
-    let status = acacia_node_find_by_id(Some(empty.as_bytes()), Some(&mut out));
+    let status = acacia_node_find_by_id(Some(empty.as_bytes()), Out::from(&mut out));
 
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_load_null_ptr_returns_invalid_argument() {
-    let mut root = MaybeUninit::uninit();
-    let mut out = MaybeUninit::uninit();
+    let mut root = FfiEntity(0);
+    let mut out = [0_u8; 16];
     // SAFETY: null with length 0 is an empty buffer.
-    let status =
-        unsafe { acacia_node_load(std::ptr::null(), 0, Some(&mut root), Some(&mut out)) };
+    let status = unsafe {
+        acacia_node_load(
+            std::ptr::null(),
+            0,
+            Out::from(&mut root),
+            Out::from(&mut out),
+        )
+    };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_load_negative_len_returns_invalid_argument() {
     let path = "test";
-    let mut root = MaybeUninit::uninit();
-    let mut out = MaybeUninit::uninit();
+    let mut root = FfiEntity(0);
+    let mut out = [0_u8; 16];
     // SAFETY: the export rejects the negative length before reading `path`.
-    let status = unsafe { acacia_node_load(path.as_ptr(), -1, Some(&mut root), Some(&mut out)) };
+    let status =
+        unsafe { acacia_node_load(path.as_ptr(), -1, Out::from(&mut root), Out::from(&mut out)) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_load_blank_path_returns_invalid_argument() {
     let path = " ";
-    let mut root = MaybeUninit::uninit();
-    let mut out = MaybeUninit::uninit();
+    let mut root = FfiEntity(0);
+    let mut out = [0_u8; 16];
     // SAFETY: `path` is a live str of `path.len()` readable bytes.
     let status = unsafe {
-        acacia_node_load(path.as_ptr(), path.len() as i32, Some(&mut root), Some(&mut out))
+        acacia_node_load(
+            path.as_ptr(),
+            path.len() as i32,
+            Out::from(&mut root),
+            Out::from(&mut out),
+        )
     };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
@@ -100,18 +112,24 @@ fn node_load_blank_path_returns_invalid_argument() {
 fn node_load_null_out_returns_invalid_argument() {
     let path = "test.acacia";
     // SAFETY: `path` is a live str of `path.len()` readable bytes.
-    let status = unsafe { acacia_node_load(path.as_ptr(), path.len() as i32, None, None) };
+    let status =
+        unsafe { acacia_node_load(path.as_ptr(), path.len() as i32, Out::null(), Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_load_valid_returns_error_without_world() {
     let path = "Nodes/Main.acacia";
-    let mut root = MaybeUninit::uninit();
-    let mut out = MaybeUninit::uninit();
+    let mut root = FfiEntity(0);
+    let mut out = [0_u8; 16];
     // SAFETY: `path` is a live str of `path.len()` readable bytes.
     let status = unsafe {
-        acacia_node_load(path.as_ptr(), path.len() as i32, Some(&mut root), Some(&mut out))
+        acacia_node_load(
+            path.as_ptr(),
+            path.len() as i32,
+            Out::from(&mut root),
+            Out::from(&mut out),
+        )
     };
     assert_eq!(status, StatusCode::InternalError);
 }
@@ -182,14 +200,13 @@ fn node_get_loaded_ids_null_returns_negative() {
 
 #[test]
 fn node_load_get_node_id_invalid_handle() {
-    let mut out = MaybeUninit::uninit();
-    let status = acacia_node_load_get_node_id(99999, Some(&mut out));
+    let (status, _) = out_value(|out| acacia_node_load_get_node_id(99999, out));
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_load_get_node_id_null_out() {
-    let status = acacia_node_load_get_node_id(99999, None);
+    let status = acacia_node_load_get_node_id(99999, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -243,14 +260,14 @@ fn node_clone_null_out_returns_invalid_argument() {
         0.0,
         1.0,
         0,
-        None,
+        Out::null(),
     );
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn node_clone_rejects_invalid_transform_before_world_access() {
-    let mut out = MaybeUninit::uninit();
+    let mut out = FfiEntity(0);
     let status = acacia_node_clone(
         FfiEntity(1),
         FfiEntity(0),
@@ -263,7 +280,7 @@ fn node_clone_rejects_invalid_transform_before_world_access() {
         0.0,
         1.0,
         1,
-        Some(&mut out),
+        Out::from(&mut out),
     );
     assert_eq!(status, StatusCode::InvalidArgument);
 
@@ -279,7 +296,7 @@ fn node_clone_rejects_invalid_transform_before_world_access() {
         0.0,
         0.0,
         1,
-        Some(&mut out),
+        Out::from(&mut out),
     );
     assert_eq!(status, StatusCode::InvalidArgument);
 }

@@ -6,12 +6,24 @@ use crate::mixer::reclaim::reclaim_channel;
 use crate::state::AudioRuntimeControl;
 use crate::{AudioConfig, AudioState, DspClock};
 use acacia_ecs::world::World;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioDiagnostics, StatusCode};
-use std::mem::MaybeUninit;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+
+const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
+    voices_rejected: 17,
+    scheduled_rejected: 17,
+    commands_dropped: 17,
+    callback_deadline_misses: 17,
+    output_starvations: 17,
+    output_underrun_frames: 17,
+    stream_starvations: 17,
+    stream_underrun_frames: 17,
+    reclaim_overflow: 17,
+};
 
 #[test]
 fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
@@ -47,10 +59,11 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.record_output_underrun(underrun + 5);
         diagnostics.record_stream_underrun(underrun);
         diagnostics.record_reclaim_overflow();
-        let mut out = MaybeUninit::<FfiAudioDiagnostics>::uninit();
-        assert_eq!(acacia_audio_get_diagnostics(Some(&mut out)), StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the diagnostics.
-        let out = unsafe { out.assume_init() };
+        let mut out = SENTINEL;
+        assert_eq!(
+            acacia_audio_get_diagnostics(Out::from(&mut out)),
+            StatusCode::Ok
+        );
         assert_eq!(out.voices_rejected, 1);
         assert_eq!(out.scheduled_rejected, 1);
         assert_eq!(out.commands_dropped, 1);
@@ -68,29 +81,16 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
 fn unavailable_status_and_invalid_storage_report_failure_without_writing() {
     assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);
     assert_eq!(
-        acacia_audio_get_diagnostics(None),
+        acacia_audio_get_diagnostics(Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out: null pointer");
-    let sentinel = FfiAudioDiagnostics {
-        voices_rejected: 17,
-        scheduled_rejected: 17,
-        commands_dropped: 17,
-        callback_deadline_misses: 17,
-        output_starvations: 17,
-        output_underrun_frames: 17,
-        stream_starvations: 17,
-        stream_underrun_frames: 17,
-        reclaim_overflow: 17,
-    };
-    let mut storage = MaybeUninit::new(sentinel);
+    let mut storage = SENTINEL;
     assert_eq!(
-        acacia_audio_get_diagnostics(Some(&mut storage)),
+        acacia_audio_get_diagnostics(Out::from(&mut storage)),
         StatusCode::InternalError
     );
-    // SAFETY: `MaybeUninit::new` initialized the storage, and the export only
-    // ever writes whole diagnostics to it.
-    assert_eq!(unsafe { storage.assume_init() }, sentinel);
+    assert_eq!(storage, SENTINEL);
     let mut world = World::new();
     enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_get_web_autoplay_resumed(), FFI_ERROR_BOOL);

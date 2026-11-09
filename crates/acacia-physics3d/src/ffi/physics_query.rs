@@ -1,7 +1,7 @@
 use crate::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use crate::{PhysicsConfig3D, PhysicsHit3D};
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
@@ -156,10 +156,9 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 /// Get the current physics gravity vector.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
-    let out_gravity = match required(out_gravity) {
-        Ok(out_gravity) => out_gravity,
-        Err(err) => return report("out_gravity", err),
-    };
+    if out_gravity.is_null() {
+        return report("out_gravity", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         world

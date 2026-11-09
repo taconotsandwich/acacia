@@ -1,7 +1,7 @@
 //! Cell, tilemap-local and world coordinates, and raycasts through the
 //! cells. These read the committed component during deferred dispatch.
 
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::IVec3;
@@ -18,10 +18,9 @@ pub extern "C" fn acacia_tilemap3d_world_to_tile(
     world_position: FfiVec3,
     out_cell: Out<'_, [i32; 3]>,
 ) -> StatusCode {
-    let out_cell = match required(out_cell) {
-        Ok(out) => out,
-        Err(err) => return report("out_cell", err),
-    };
+    if out_cell.is_null() {
+        return report("out_cell", ArgError::Null { len: None });
+    }
     let world_position = match finite(world_position, "world position") {
         Ok(position) => position,
         Err(status) => return status,
@@ -51,10 +50,9 @@ pub extern "C" fn acacia_tilemap3d_tile_to_world(
     z: i32,
     out_world_position: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let out_world_position = match required(out_world_position) {
-        Ok(out) => out,
-        Err(err) => return report("out_world_position", err),
-    };
+    if out_world_position.is_null() {
+        return report("out_world_position", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |world, e, tilemap| {
         let transform = match global_transform(world, e) {
             Ok(transform) => transform,
@@ -74,10 +72,9 @@ pub extern "C" fn acacia_tilemap3d_local_to_tile(
     local_position: FfiVec3,
     out_cell: Out<'_, [i32; 3]>,
 ) -> StatusCode {
-    let out_cell = match required(out_cell) {
-        Ok(out) => out,
-        Err(err) => return report("out_cell", err),
-    };
+    if out_cell.is_null() {
+        return report("out_cell", ArgError::Null { len: None });
+    }
     let local_position = match finite(local_position, "local position") {
         Ok(position) => position,
         Err(status) => return status,
@@ -97,10 +94,9 @@ pub extern "C" fn acacia_tilemap3d_tile_to_local(
     z: i32,
     out_local_position: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let out_local_position = match required(out_local_position) {
-        Ok(out) => out,
-        Err(err) => return report("out_local_position", err),
-    };
+    if out_local_position.is_null() {
+        return report("out_local_position", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, _, tilemap| {
         let centre = tilemap.tile_to_local(IVec3::new(x, y, z));
         out_local_position.write(ffi_vec3(centre));

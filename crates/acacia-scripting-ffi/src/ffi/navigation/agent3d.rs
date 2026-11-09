@@ -1,6 +1,6 @@
 use acacia_ecs::LocalTransform3D;
 use acacia_navigation3d::NavMeshAgent3D;
-use acacia_scripting_core::abi::{copy_truncating, query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 
 use super::*;
@@ -89,13 +89,10 @@ pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> 
 /// Read the current velocity of the entity's NavMeshAgent3D.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
@@ -126,13 +123,10 @@ pub extern "C" fn acacia_nav_agent_get_desired_velocity(
     entity: FfiEntity,
     out: Out<'_, FfiVec3>,
 ) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
@@ -228,13 +222,10 @@ pub extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     entity: FfiEntity,
     out_data: Out<'_, FfiOffMeshLinkData>,
 ) -> u8 {
-    let out_data = match required(out_data) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_data", err);
-            return FFI_ERROR;
-        }
-    };
+    if out_data.is_null() {
+        report("out_data", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     let snapshot = with_world(|world| {
         world
@@ -349,13 +340,10 @@ pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
 /// `out` if a destination is set.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     let destination = with_world(|world| {
         world

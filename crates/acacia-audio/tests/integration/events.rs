@@ -5,6 +5,7 @@ use acacia_audio::*;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -77,7 +78,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
     let id = enter_world(&mut world, |scope| {
         let definition = asset();
         assert_eq!(
-            acacia_audio_event_create(definition, None),
+            acacia_audio_event_create(definition, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

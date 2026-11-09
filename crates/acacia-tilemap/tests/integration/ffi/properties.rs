@@ -121,11 +121,11 @@ fn tile_property_lookups_name_the_bad_argument() {
 
         let mut found = Slot::new(u8::MAX);
         // SAFETY: `key` holds 4 readable bytes.
-        let status = unsafe { bool_of(entity, 0, key.as_ptr(), 4, None, found.out()) };
+        let status = unsafe { bool_of(entity, 0, key.as_ptr(), 4, Out::null(), found.out()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_value: null pointer");
         assert_eq!(
-            acacia_tilemap_tile_has_collision(entity, 0, None),
+            acacia_tilemap_tile_has_collision(entity, 0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_has_collision: null pointer");

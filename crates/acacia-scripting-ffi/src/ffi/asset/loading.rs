@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{IdIn, Out, required, slice, utf8};
+use acacia_scripting_core::abi::{ArgError, IdIn, Out, slice, utf8};
 use acacia_scripting_core::assets::{load_by_id, load_by_key, reload_from_bytes};
 use acacia_scripting_core::{StatusCode, report};
 
@@ -20,10 +20,9 @@ pub unsafe extern "C" fn acacia_asset_load(
         Ok(key) => key,
         Err(err) => return report("key_ptr", err),
     };
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     let Some(key) = non_blank(key, "key") else {
         return StatusCode::InvalidArgument;
     };
@@ -43,10 +42,9 @@ pub extern "C" fn acacia_asset_load_ref(
     asset_id_ptr: IdIn<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
 
     let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
         return StatusCode::InvalidArgument;

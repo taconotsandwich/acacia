@@ -2,6 +2,7 @@ use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -16,7 +17,7 @@ fn effect_controls_preserve_mirror_under_backpressure_and_reuse_vacant_slots() {
     world.insert_resource(AudioMixer::new(&audio, &config).unwrap());
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, None),
+            acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

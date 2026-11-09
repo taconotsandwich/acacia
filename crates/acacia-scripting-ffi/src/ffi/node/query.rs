@@ -1,6 +1,6 @@
 use acacia_ecs::tags::Name;
 use acacia_ecs::{ActivityPolicyKind, Parent};
-use acacia_scripting_core::abi::{IdIn, Out, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, IdIn, Out, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::report;
@@ -70,10 +70,9 @@ pub extern "C" fn acacia_node_find_by_id(
         Ok(bytes) => bytes,
         Err(err) => return report("node_id_ptr", err),
     };
-    let out_entity = match required(out_entity) {
-        Ok(out) => out,
-        Err(err) => return report("out_entity", err),
-    };
+    if out_entity.is_null() {
+        return report("out_entity", ArgError::Null { len: None });
+    }
     let node_id = match parse_node_id(node_id_ptr) {
         Ok(node_id) => node_id,
         Err(status) => return status,

@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_ecs::world::World;
 use acacia_line::LineRendererData;
 use acacia_line::ffi::{
@@ -9,6 +7,7 @@ use acacia_line::ffi::{
     acacia_line_renderer3d_set_positions, acacia_line_renderer3d_set_start_color,
     acacia_line_renderer3d_set_start_width, acacia_line_renderer3d_set_texture_mode,
 };
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
@@ -43,19 +42,17 @@ fn with_line_entity(body: impl FnOnce(FfiEntity)) {
 
 /// Read point `index` through the FFI getter.
 fn get_position(entity: FfiEntity, index: i32) -> Option<glam::Vec3> {
-    let mut x = MaybeUninit::uninit();
-    let mut y = MaybeUninit::uninit();
-    let mut z = MaybeUninit::uninit();
+    let mut x = f32::NAN;
+    let mut y = f32::NAN;
+    let mut z = f32::NAN;
     let status = acacia_line_renderer3d_get_position(
         entity,
         index,
-        Some(&mut x),
-        Some(&mut y),
-        Some(&mut z),
+        Out::from(&mut x),
+        Out::from(&mut y),
+        Out::from(&mut z),
     );
-    // SAFETY: the export writes all three slots before it returns Ok.
-    (status == StatusCode::Ok)
-        .then(|| unsafe { glam::Vec3::new(x.assume_init(), y.assume_init(), z.assume_init()) })
+    (status == StatusCode::Ok).then(|| glam::Vec3::new(x, y, z))
 }
 
 fn reset_dispatch_state() {
@@ -152,10 +149,15 @@ fn bulk_set_positions_rejects_bad_buffers() {
 fn get_position_rejects_null_outputs() {
     with_line_entity(|entity| {
         acacia_line_renderer3d_set_point_count(entity, 1);
-        let mut x = MaybeUninit::uninit();
-        let mut y = MaybeUninit::uninit();
-        let status =
-            acacia_line_renderer3d_get_position(entity, 0, Some(&mut x), Some(&mut y), None);
+        let mut x = 0.0_f32;
+        let mut y = 0.0_f32;
+        let status = acacia_line_renderer3d_get_position(
+            entity,
+            0,
+            Out::from(&mut x),
+            Out::from(&mut y),
+            Out::null(),
+        );
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_z: null pointer");
     });

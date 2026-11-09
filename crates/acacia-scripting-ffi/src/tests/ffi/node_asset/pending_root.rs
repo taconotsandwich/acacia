@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use super::{acacia_node_asset_instantiate, identity_transform, load_handle, spawn_options};
 use crate::ffi::entity_ext::{acacia_entity_get_render_layers, acacia_entity_set_render_layers};
 use crate::ffi::node::{
@@ -11,6 +9,7 @@ use acacia_core::Entity;
 use acacia_ecs::RenderLayers;
 use acacia_ecs::World;
 use acacia_ecs::disable::Disabled;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::active::acacia_entity_set_active;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -82,7 +81,7 @@ fn has_tag(entity: FfiEntity) -> bool {
 }
 
 fn clone_node(source: FfiEntity, parent: Option<FfiEntity>) -> (StatusCode, FfiEntity) {
-    let mut out = MaybeUninit::new(FfiEntity(0));
+    let mut out = FfiEntity(0);
     let status = acacia_node_clone(
         source,
         parent.unwrap_or(FfiEntity(0)),
@@ -95,10 +94,9 @@ fn clone_node(source: FfiEntity, parent: Option<FfiEntity>) -> (StatusCode, FfiE
         0.0,
         1.0,
         0,
-        Some(&mut out),
+        Out::from(&mut out),
     );
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    (status, unsafe { out.assume_init() })
+    (status, out)
 }
 
 #[test]
@@ -183,12 +181,12 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
         &mut world,
         acacia_node::NodeDimension::General,
     ));
-    let mut id = MaybeUninit::new([0u8; 16]);
+    let mut id = [0u8; 16];
     let root = in_deferred_scope(&mut world, || {
         let root = spawn(handle);
         assert_eq!(acacia_node_is_node(root), FfiBool::FALSE);
         assert_eq!(
-            acacia_node_get_id(root, Some(&mut id)),
+            acacia_node_get_id(root, Out::from(&mut id)),
             StatusCode::NotReady
         );
         assert_eq!(clone_node(root, None), (StatusCode::NotReady, FfiEntity(0)));
@@ -202,11 +200,9 @@ fn identity_and_clone_of_a_pending_root_are_not_ready_until_the_flush() {
     assert_eq!(world.get_entity_id(root.into()), None);
     assert_eq!(flush_core_commands(&mut world), StatusCode::Ok);
     assert_eq!(
-        bound(&mut world, || acacia_node_get_id(root, Some(&mut id))),
+        bound(&mut world, || acacia_node_get_id(root, Out::from(&mut id))),
         StatusCode::Ok
     );
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    let id = unsafe { id.assume_init() };
     assert_eq!(
         world.get_entity_id(root.into()),
         Some(uuid::Uuid::from_bytes(id))

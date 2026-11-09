@@ -111,9 +111,7 @@ pub extern "C" fn acacia_terrain_raycast(
                 (out_distance, dist),
             ];
             for (out, value) in outputs {
-                if let Some(out) = out {
-                    out.write(value);
-                }
+                out.write(value);
             }
             1
         }

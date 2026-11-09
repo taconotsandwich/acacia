@@ -13,12 +13,10 @@ unsafe fn u8_ffi_sample(
     payload_capacity: i32,
     tick: &mut u32,
 ) -> (i32, u8, i32) {
-    let mut tick_slot = MaybeUninit::new(*tick);
-    let mut overrun = MaybeUninit::new(0);
-    let mut required = MaybeUninit::new(0);
+    let mut overrun = 0;
+    let mut required = 0;
     // SAFETY: `output` with `capacity` and `payload` with `payload_capacity` are handed through
-    // unchanged from this function's contract, which is the export's own; the tick, overrun and
-    // required slots are live MaybeUninit locals borrowed for the call.
+    // unchanged from this function's contract, which is the export's own.
     let count = unsafe {
         acacia_input_fixed_reader_sample(
             reader,
@@ -26,16 +24,12 @@ unsafe fn u8_ffi_sample(
             capacity,
             payload,
             payload_capacity,
-            Some(&mut tick_slot),
-            Some(&mut overrun),
-            Some(&mut required),
+            Out::from(tick),
+            Out::from(&mut overrun),
+            Out::from(&mut required),
         )
     };
-    // SAFETY: the slots start initialized and the export only stores whole values.
-    unsafe {
-        *tick = tick_slot.assume_init();
-        (count, overrun.assume_init(), required.assume_init())
-    }
+    (count, overrun, required)
 }
 
 #[test]
@@ -82,7 +76,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             },
             (1, 0, 0)
@@ -100,7 +94,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             }
             .0,
@@ -116,7 +110,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     1,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             }
             .0,
@@ -141,7 +135,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     1,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             }
             .0,
@@ -160,7 +154,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     1,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             }
             .0,
@@ -180,7 +174,7 @@ fn fixed_reader_ffi_uses_world_tick_and_size_queries_do_not_consume() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             }
             .0,
@@ -213,7 +207,7 @@ fn fixed_reader_ffi_samples_tick_zero_without_a_fixed_clock() {
                     1,
                     std::ptr::null_mut(),
                     0,
-                    &mut tick
+                    &mut tick,
                 )
             },
             (1, 0, 0)
@@ -282,7 +276,7 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
                     1,
                     payload.as_mut_ptr(),
                     3,
-                    &mut tick
+                    &mut tick,
                 )
             },
             (1, 0, 4)
@@ -299,7 +293,7 @@ fn fixed_reader_ffi_preserves_custom_payloads_and_does_not_consume_small_buffers
                     1,
                     payload.as_mut_ptr(),
                     4,
-                    &mut tick
+                    &mut tick,
                 )
             },
             (1, 0, 4)

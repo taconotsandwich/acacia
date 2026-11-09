@@ -4,7 +4,7 @@ use super::common::{
 };
 use super::user_access::read_user;
 use acacia_input::ActionValue;
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode, report};
 
@@ -57,11 +57,11 @@ pub extern "C" fn acacia_input_get_value(
     action_id: u64,
     out_value: Out<'_, f32>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    out_value.write(0.0);
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    let mut out_value = out_value;
+    out_value.reborrow().write(0.0);
     read_user(user_index, |_, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             out_value.write(user.intent_log.current_value(action).as_f32());
@@ -88,11 +88,11 @@ pub extern "C" fn acacia_input_get_value_vec2(
     action_id: u64,
     out_value: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    out_value.write(FfiVec2 { x: 0.0, y: 0.0 });
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    let mut out_value = out_value;
+    out_value.reborrow().write(FfiVec2 { x: 0.0, y: 0.0 });
     read_user(user_index, |_, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             let [x, y] = user.intent_log.current_value(action).as_vec2();
@@ -109,11 +109,11 @@ pub extern "C" fn acacia_input_get_value_tagged(
     action_id: u64,
     out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
-    out_value.write(ffi_control_value_none());
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
+    let mut out_value = out_value;
+    out_value.reborrow().write(ffi_control_value_none());
     read_user(user_index, |input, user| {
         if let Some(action) = action_id_from_ffi(action_id) {
             let value =
@@ -140,10 +140,9 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
     out_capacity: i32,
     out_required: Out<'_, i32>,
 ) -> StatusCode {
-    let out_required = match required(out_required) {
-        Ok(out) => out,
-        Err(err) => return report("out_required", err),
-    };
+    if out_required.is_null() {
+        return report("out_required", ArgError::Null { len: None });
+    }
     // A null buffer is a size query; a non-null one must hold the whole payload.
     let size_query = out_ptr.is_null();
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the size.
@@ -151,7 +150,8 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
         Ok(out) => out,
         Err(err) => return report("out_ptr", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     read_user(user_index, |input, user| {
         let Some(action) = action_id_from_ffi(action_id) else {
             set_last_error("invalid action id");

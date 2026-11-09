@@ -5,9 +5,15 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 fn get_color_null_out_names_the_slot() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let mut out = [MaybeUninit::uninit(); 3];
-        let [r, g, a] = &mut out;
-        let status = acacia_material_get_color(0, 0, Some(r), Some(g), None, Some(a));
+        let (mut r, mut g, mut a) = (-1.0, -1.0, -1.0);
+        let status = acacia_material_get_color(
+            0,
+            0,
+            Out::from(&mut r),
+            Out::from(&mut g),
+            Out::null(),
+            Out::from(&mut a),
+        );
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_b: null pointer");
     })

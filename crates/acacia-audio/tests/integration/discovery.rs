@@ -3,9 +3,23 @@ use acacia_audio::config::VcaConfig;
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioConfig, AudioMixer, AudioState, BusConfig, Fade};
 use acacia_ecs::World;
-use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiAudioBusInfo, FfiAudioBusMeter, StatusCode};
+
+/// The info `acacia_audio_mixer_get_bus_info` writes for `bus`.
+fn bus_info(bus: u32) -> FfiAudioBusInfo {
+    let blank = FfiAudioBusInfo {
+        id: u32::MAX,
+        parent: u32::MAX,
+        vca: u32::MAX,
+        flags: u8::MAX,
+    };
+    let (status, info) = kept(blank, |out| acacia_audio_mixer_get_bus_info(bus, out));
+    assert_eq!(status, StatusCode::Ok);
+    info
+}
 
 #[test]
 fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
@@ -43,11 +57,11 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
             kept(701, |out| acacia_audio_mixer_get_bus_at(3, out)),
             (StatusCode::InvalidArgument, 701)
         );
-        let info = written(|out| acacia_audio_mixer_get_bus_info(701, out)).unwrap();
+        let info = bus_info(701);
         assert_eq!((info.id, info.parent, info.flags), (701, 42, 1));
-        let info = written(|out| acacia_audio_mixer_get_bus_info(42, out)).unwrap();
+        let info = bus_info(42);
         assert_eq!((info.parent, info.vca, info.flags), (0, 0, 3));
-        let info = written(|out| acacia_audio_mixer_get_bus_info(0, out)).unwrap();
+        let info = bus_info(0);
         assert_eq!(info.flags, 0);
         assert_eq!(
             written(|out| {
@@ -104,12 +118,18 @@ fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
             panic!("expected VCA command")
         };
         assert_eq!((vca, volume, fade), (0, 0.5, Fade::ease_out(0.2)));
-        let meter = written(|out| acacia_audio_mixer_get_bus_meter(42, out)).unwrap();
+        let blank_meter = FfiAudioBusMeter {
+            channels: u32::MAX,
+            peak: [1.0; 8],
+            rms: [1.0; 8],
+        };
+        let (status, meter) = kept(blank_meter, |out| acacia_audio_mixer_get_bus_meter(42, out));
+        assert_eq!(status, StatusCode::Ok);
         assert_eq!(meter.peak, [0.0; 8]);
         assert_eq!(meter.rms, [0.0; 8]);
         assert_eq!(
-            written(|out| acacia_audio_mixer_get_bus_meter(1, out)),
-            Err(StatusCode::InvalidArgument)
+            kept(blank_meter, |out| acacia_audio_mixer_get_bus_meter(1, out)).0,
+            StatusCode::InvalidArgument
         );
     })
     .expect("no world is bound");
@@ -141,7 +161,7 @@ fn discovery_reports_missing_resources_and_rejects_invalid_pointer_arguments() {
     );
     assert_eq!(peek_last_error(), "name: invalid UTF-8 at byte 0");
     assert_eq!(
-        acacia_audio_mixer_get_bus_info(0, None),
+        acacia_audio_mixer_get_bus_info(0, Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out: null pointer");

@@ -1,11 +1,10 @@
 //! Streaming policy, tile source installation and the streaming tick.
 
-use std::mem::MaybeUninit;
-
 use acacia_navigation_core::ffi::{
     acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_set_filesystem_source,
     acacia_tiled_nav_set_streaming_policy, acacia_tiled_nav_tick_streaming,
 };
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::grid_tile_bytes;
@@ -23,28 +22,24 @@ struct TickCounts {
 /// Ticks `handle` once and returns its counters, or `None` when the tick
 /// fails.
 fn tick(handle: u64) -> Option<TickCounts> {
-    let mut slots = [MaybeUninit::<u32>::uninit(); 5];
-    let [loaded, unloaded, pending, failed, excess_in_range] = &mut slots;
+    let mut counts = TickCounts {
+        loaded: u32::MAX,
+        unloaded: u32::MAX,
+        pending: u32::MAX,
+        failed: u32::MAX,
+        excess_in_range: u32::MAX,
+    };
     if !acacia_tiled_nav_tick_streaming(
         handle,
-        Some(loaded),
-        Some(unloaded),
-        Some(pending),
-        Some(failed),
-        Some(excess_in_range),
+        Out::from(&mut counts.loaded),
+        Out::from(&mut counts.unloaded),
+        Out::from(&mut counts.pending),
+        Out::from(&mut counts.failed),
+        Out::from(&mut counts.excess_in_range),
     ) {
         return None;
     }
-    // SAFETY: a successful tick writes every counter it was given.
-    let [loaded, unloaded, pending, failed, excess_in_range] =
-        slots.map(|slot| unsafe { slot.assume_init() });
-    Some(TickCounts {
-        loaded,
-        unloaded,
-        pending,
-        failed,
-        excess_in_range,
-    })
+    Some(counts)
 }
 
 #[test]
@@ -127,7 +122,12 @@ fn tick_streaming_reports_zeros_without_policy() {
 #[test]
 fn tick_streaming_rejects_invalid_handle() {
     assert!(!acacia_tiled_nav_tick_streaming(
-        0, None, None, None, None, None
+        0,
+        Out::null(),
+        Out::null(),
+        Out::null(),
+        Out::null(),
+        Out::null(),
     ));
 }
 

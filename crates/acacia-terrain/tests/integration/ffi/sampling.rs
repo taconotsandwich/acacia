@@ -102,7 +102,7 @@ fn try_sample_height_rejects_invalid_native_shape() {
         let status = acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, height.out());
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, None);
+        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     });
 }
@@ -249,7 +249,7 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_terrain_get_physics(terrain, None),
+            acacia_terrain_get_physics(terrain, Out::null()),
             StatusCode::InvalidArgument
         );
     });
@@ -491,8 +491,22 @@ fn raycast_upward_miss_returns_zero() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         let result = acacia_terrain_raycast(
-            entity, 2.0, -100.0, 2.0, 0.0, 1.0, 0.0, 200.0, 0.5, None, None, None, None, None,
-            None, None,
+            entity,
+            2.0,
+            -100.0,
+            2.0,
+            0.0,
+            1.0,
+            0.0,
+            200.0,
+            0.5,
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
         );
         assert_eq!(result, 0, "upward ray from below should miss");
     });
@@ -505,8 +519,22 @@ fn raycast_dead_entity_returns_error() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(Entity::new(99_999, 1));
         let result = acacia_terrain_raycast(
-            entity, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 100.0, 0.5, None, None, None, None, None, None,
-            None,
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            100.0,
+            0.5,
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
+            Out::null(),
         );
         assert_eq!(result, -1);
     });

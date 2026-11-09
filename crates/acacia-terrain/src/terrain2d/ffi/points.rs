@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 
 use super::access::{mutate, read};
@@ -18,10 +18,9 @@ pub extern "C" fn acacia_terrain2d_get_point(
     index: i32,
     out_point: Out<'_, FfiShapePoint>,
 ) -> StatusCode {
-    let out_point = match required(out_point) {
-        Ok(out_point) => out_point,
-        Err(err) => return report("out_point", err),
-    };
+    if out_point.is_null() {
+        return report("out_point", ArgError::Null { len: None });
+    }
     if index < 0 {
         return invalid("invalid shape point output or index");
     }
@@ -171,10 +170,9 @@ pub extern "C" fn acacia_terrain2d_get_local_bounds(
     entity: FfiEntity,
     out_bounds: Out<'_, [f32; 4]>,
 ) -> StatusCode {
-    let out_bounds = match required(out_bounds) {
-        Ok(out_bounds) => out_bounds,
-        Err(err) => return report("out_bounds", err),
-    };
+    if out_bounds.is_null() {
+        return report("out_bounds", ArgError::Null { len: None });
+    }
     let terrain = match read(entity) {
         Ok(terrain) => terrain,
         Err(status) => return status,

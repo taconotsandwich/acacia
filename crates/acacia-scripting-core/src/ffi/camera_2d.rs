@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use acacia_core::Entity;
 use acacia_ecs::World;
 
-use crate::abi::{In, Out, required};
+use crate::abi::{ArgError, In, Out, required};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
 use crate::ffi::batch::write_result;
@@ -113,10 +113,10 @@ fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
 /// Read the entity's Camera2D component.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2D>) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, camera_2d(entity)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, camera_2d(entity))
 }
 
 /// Write the entity's Camera2D component.

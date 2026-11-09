@@ -5,7 +5,7 @@
 //! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
 //! live.
 
-use acacia_scripting_core::abi::{Out, copy_exact, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 use glam::IVec3;
@@ -83,10 +83,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    let out_len = match required(out_len) {
-        Ok(out) => out,
-        Err(err) => return report("out_len", err),
-    };
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
     // zero length.
     let out_buf = match unsafe { out_slice(out_buf, buf_len) } {
@@ -115,10 +114,9 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
     data: u64,
     out_bounds: Out<'_, [i32; 6]>,
 ) -> StatusCode {
-    let out_bounds = match required(out_bounds) {
-        Ok(out) => out,
-        Err(err) => return report("out_bounds", err),
-    };
+    if out_bounds.is_null() {
+        return report("out_bounds", ArgError::Null { len: None });
+    }
     match TILE_DATA.with(data, |data| data.cell_bounds()) {
         Ok(bounds) => {
             out_bounds.write(bounds_out(bounds));
@@ -134,10 +132,9 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
     data: u64,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     let used = match TILE_DATA.with(data, |data| data.used_cell_count()) {
         Ok(used) => used,
         Err(status) => return status,
@@ -165,10 +162,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
     // of `i32`, or null with a zero capacity.
     let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
@@ -196,14 +192,12 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_tile(
     out_tile: Out<'_, i32>,
     out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    let out_tile = match required(out_tile) {
-        Ok(out) => out,
-        Err(err) => return report("out_tile", err),
-    };
-    let out_orientation = match required(out_orientation) {
-        Ok(out) => out,
-        Err(err) => return report("out_orientation", err),
-    };
+    if out_tile.is_null() {
+        return report("out_tile", ArgError::Null { len: None });
+    }
+    if out_orientation.is_null() {
+        return report("out_orientation", ArgError::Null { len: None });
+    }
     match TILE_DATA.with(data, |data| data.get_tile(IVec3::new(x, y, z))) {
         Ok(tile) => {
             write_tile(tile, out_tile, out_orientation);

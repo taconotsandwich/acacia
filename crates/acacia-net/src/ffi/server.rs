@@ -3,7 +3,7 @@ use crate::core::transport::listeners::{MAX_SERVER_LISTENERS, ServerListener, Se
 #[cfg(feature = "websocket")]
 use crate::core::transport::websocket::WebSocketServerConfig;
 
-use acacia_scripting_core::abi::{self, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 
 use super::authority::start_authority;
 use super::support::{bad_arg, reject_managed_play_service_start, status_invalid};
@@ -41,11 +41,11 @@ pub unsafe extern "C" fn acacia_net_server_start(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    let out_validator_lease = match required(out_validator_lease) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_validator_lease", err),
-    };
-    out_validator_lease.write(0);
+    if out_validator_lease.is_null() {
+        return bad_arg("out_validator_lease", ArgError::Null { len: None });
+    }
+    let mut out_validator_lease = out_validator_lease;
+    out_validator_lease.reborrow().write(0);
     if listeners.is_null()
         || listener_count <= 0
         || listener_count as usize > MAX_SERVER_LISTENERS

@@ -265,7 +265,7 @@ fn single_value_arguments_report_uniform_errors() {
     let (mut world, entity) = setup();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_entity_get_transform_3d(entity, None),
+            acacia_entity_get_transform_3d(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");
@@ -286,7 +286,7 @@ fn single_value_arguments_report_uniform_errors() {
             "transform: null pointer"
         );
         assert_eq!(
-            acacia_entity_get_global_rotation_3d(entity, None),
+            acacia_entity_get_global_rotation_3d(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(crate::error_buffer::peek_last_error(), "out: null pointer");

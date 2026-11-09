@@ -3,7 +3,9 @@ use acacia_image::Texture;
 use acacia_material::{
     AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
 };
-use acacia_scripting_core::abi::{IdIn, IdOut, copy_truncating, out_slice, required, slice};
+use acacia_scripting_core::abi::{
+    ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -196,10 +198,9 @@ pub extern "C" fn acacia_project_material_get_texture(
     property_key: u64,
     out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id = match required(out_asset_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id", err),
-    };
+    if out_asset_id.is_null() {
+        return report("out_asset_id", ArgError::Null { len: None });
+    }
     let material = material_id_from_halves(id_lo, id_hi);
 
     read_world(|world| {

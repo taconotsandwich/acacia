@@ -2,7 +2,7 @@ use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_render3d::SkinnedMeshRenderer3D;
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -276,10 +276,9 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     name_len: i32,
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    let out_weight = match required(out_weight) {
-        Ok(out) => out,
-        Err(err) => return report("out_weight", err),
-    };
+    if out_weight.is_null() {
+        return report("out_weight", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -330,10 +329,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     entity: FfiEntity,
     out_state: Out<'_, u8>,
 ) -> StatusCode {
-    let out_state = match required(out_state) {
-        Ok(out) => out,
-        Err(err) => return report("out_state", err),
-    };
+    if out_state.is_null() {
+        return report("out_state", ArgError::Null { len: None });
+    }
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let state = match blend_shape_load_state(world, e) {
@@ -356,10 +354,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {
@@ -429,10 +426,9 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     name_len: i32,
     out_index: Out<'_, i32>,
 ) -> StatusCode {
-    let out_index = match required(out_index) {
-        Ok(out) => out,
-        Err(err) => return report("out_index", err),
-    };
+    if out_index.is_null() {
+        return report("out_index", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
     let name = match unsafe { utf8(name_ptr, name_len) } {
         Ok(name) => name,
@@ -494,10 +490,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     index: u32,
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    let out_weight = match required(out_weight) {
-        Ok(out) => out,
-        Err(err) => return report("out_weight", err),
-    };
+    if out_weight.is_null() {
+        return report("out_weight", ArgError::Null { len: None });
+    }
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {

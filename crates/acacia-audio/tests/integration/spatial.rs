@@ -1,5 +1,6 @@
 use super::support::{
-    audio_world_with_queue_capacity, make_audio_handle, reset_dispatch_state, source_world, written,
+    audio_world_with_queue_capacity, blank_source_data, kept, make_audio_handle,
+    reset_dispatch_state, source_world, written,
 };
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioSource2D, AudioSource3D};
@@ -152,14 +153,14 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 acacia_audio_source2d_set(ffi_entity, Some(&data))
             };
             assert_eq!(status, StatusCode::Ok);
-            let output = written(|out| {
+            let output = kept(blank_source_data(), |out| {
                 if is_3d {
                     acacia_audio_source3d_get(ffi_entity, out)
                 } else {
                     acacia_audio_source2d_get(ffi_entity, out)
                 }
             });
-            assert_eq!(output, Ok(data));
+            assert_eq!(output, (StatusCode::Ok, data));
             let voice = written(|out| {
                 // SAFETY: the spatializer name is null with a zero length.
                 unsafe {

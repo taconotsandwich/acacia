@@ -11,7 +11,7 @@ use acacia_mesh::Mesh;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "acacia-rendering3d")]
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 #[cfg(any(
     feature = "acacia-animation3d",
@@ -189,10 +189,9 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 #[cfg(feature = "acacia-rendering3d")]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6]>) -> StatusCode {
-    let out_ptr = match required(out_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_ptr", err),
-    };
+    if out_ptr.is_null() {
+        return report("out_ptr", ArgError::Null { len: None });
+    }
     let Some(asset) = loaded_asset::<Mesh>(handle) else {
         set_last_error("handle is not a loaded MeshAsset");
         return StatusCode::InvalidArgument;
@@ -264,10 +263,9 @@ pub extern "C" fn acacia_material_asset_base_color(
     handle: u64,
     out_ptr: Out<'_, [f32; 4]>,
 ) -> StatusCode {
-    let out_ptr = match required(out_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_ptr", err),
-    };
+    if out_ptr.is_null() {
+        return report("out_ptr", ArgError::Null { len: None });
+    }
 
     let color = match loaded_asset::<UnlitMaterial>(handle) {
         Some(asset) => asset.base_color,
@@ -333,10 +331,9 @@ pub extern "C" fn acacia_material_diffusion_profile_values(
     handle: u64,
     out_ptr: Out<'_, [f32; 10]>,
 ) -> StatusCode {
-    let out_ptr = match required(out_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_ptr", err),
-    };
+    if out_ptr.is_null() {
+        return report("out_ptr", ArgError::Null { len: None });
+    }
     let Some(profile) = loaded_asset::<DiffusionProfile>(handle) else {
         set_last_error("handle is not a loaded DiffusionProfileAsset");
         return StatusCode::InvalidArgument;

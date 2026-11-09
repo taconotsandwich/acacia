@@ -1,6 +1,6 @@
 use crate::{BeatClock, Quantization};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
@@ -92,14 +92,12 @@ pub extern "C" fn acacia_audio_clock_quantize(
     sample: Out<'_, u64>,
     seconds: Out<'_, f64>,
 ) -> StatusCode {
-    let sample = match required(sample) {
-        Ok(sample) => sample,
-        Err(err) => return report("sample", err),
-    };
-    let seconds = match required(seconds) {
-        Ok(seconds) => seconds,
-        Err(err) => return report("seconds", err),
-    };
+    if sample.is_null() {
+        return report("sample", ArgError::Null { len: None });
+    }
+    if seconds.is_null() {
+        return report("seconds", ArgError::Null { len: None });
+    }
     let quantization = match quantization(kind, multiple) {
         Ok(value) => value,
         Err(status) => return status,

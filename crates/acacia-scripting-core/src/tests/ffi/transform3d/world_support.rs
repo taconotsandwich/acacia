@@ -1,4 +1,5 @@
     use super::*;
+    use crate::abi::Out;
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -49,29 +50,27 @@
     }
 
     fn get_global_position(entity: FfiEntity) -> Vec3 {
-        let mut out = MaybeUninit::uninit();
-        let status = acacia_entity_get_global_position_3d(entity, Some(&mut out));
+        let mut out = FfiVec3::from(Vec3::NAN);
+        let status = acacia_entity_get_global_position_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let out = unsafe { out.assume_init() };
         Vec3::new(out.x, out.y, out.z)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> Quat {
-        let mut out = MaybeUninit::uninit();
-        let status = acacia_entity_get_global_rotation_3d(entity, Some(&mut out));
+        let mut out = FfiQuat::from(Quat::NAN);
+        let status = acacia_entity_get_global_rotation_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let out = unsafe { out.assume_init() };
         Quat::from_xyzw(out.x, out.y, out.z, out.w)
     }
 
     fn get_global_transform(entity: FfiEntity) -> (Vec3, Quat, Vec3) {
-        let mut out = MaybeUninit::uninit();
-        let status = acacia_entity_get_global_transform_3d(entity, Some(&mut out));
+        let mut out = FfiTransform3D {
+            position: Vec3::NAN.into(),
+            rotation: Quat::NAN.into(),
+            scale: Vec3::NAN.into(),
+        };
+        let status = acacia_entity_get_global_transform_3d(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let out = unsafe { out.assume_init() };
         (
             Vec3::new(out.position.x, out.position.y, out.position.z),
             Quat::from_xyzw(

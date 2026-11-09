@@ -9,6 +9,7 @@ use acacia_audio::ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_pl
 use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -60,7 +61,7 @@ fn play_null_out_returns_invalid() {
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
         // SAFETY: the spatializer name is null with a zero length.
-        let status = unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, None) };
+        let status = unsafe { acacia_audio_play(handle, None, std::ptr::null(), 0, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_voice_id: null pointer");
     })

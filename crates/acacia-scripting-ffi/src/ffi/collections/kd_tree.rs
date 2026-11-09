@@ -1,5 +1,5 @@
 use acacia_collections::{KdTree, NearestResult};
-use acacia_scripting_core::abi::{Out, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiNearestResult, report};
 use glam::Vec3;
@@ -83,13 +83,10 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
 ) -> bool {
     TREES
         .with(tree, |tree| {
-            let out_result = match required(out_result) {
-                Ok(out) => out,
-                Err(err) => {
-                    report("out_result", err);
-                    return false;
-                }
-            };
+            if out_result.is_null() {
+                report("out_result", ArgError::Null { len: None });
+                return false;
+            }
             if !vec3_is_finite(query) {
                 set_last_error("kd-tree query must contain only finite values");
                 return false;

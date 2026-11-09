@@ -2,7 +2,7 @@ use super::gpu_resources::RemovedTextureGpuResources;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -15,10 +15,9 @@ pub extern "C" fn acacia_texture2d_create(
     format: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     let fmt = match RuntimeTextureFormat::from_u8(format) {
         Some(f) => f,
         None => {

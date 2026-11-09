@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_loader::AssetServer;
 use acacia_loader::handle::UntypedHandle;
 
-use acacia_scripting_core::abi::{IdIn, Out, required};
+use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
@@ -64,10 +64,9 @@ pub extern "C" fn acacia_node_asset_root_dimension(
     handle: u64,
     out_dimension: Out<'_, u8>,
 ) -> StatusCode {
-    let out_dimension = match required(out_dimension) {
-        Ok(out) => out,
-        Err(err) => return report("out_dimension", err),
-    };
+    if out_dimension.is_null() {
+        return report("out_dimension", ArgError::Null { len: None });
+    }
 
     let (_, tree_file) = match loaded_node_asset(handle) {
         Ok(tree_file) => tree_file,

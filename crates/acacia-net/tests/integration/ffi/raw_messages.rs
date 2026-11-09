@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 
 #[test]
 fn message_type_id_round_trips_through_ffi() {
@@ -34,7 +35,8 @@ fn ffi_argument_errors_name_the_rejected_argument() {
     let path = b"integration::ffi::ProbeMsg";
     // SAFETY: `path` is readable for its length; the null output is rejected
     // before the export hashes it.
-    let status = unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, None) };
+    let status =
+        unsafe { ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 26, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "out_id: null pointer");
 

@@ -1,6 +1,6 @@
 use super::types::{vec2_from_ffi_checked, vec2_to_ffi};
 use crate::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiVec2, StatusCode, report};
@@ -11,10 +11,9 @@ pub extern "C" fn acacia_physics_2d_get_gravity(
     world_id: u32,
     out_gravity: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    let out_gravity = match required(out_gravity) {
-        Ok(out_gravity) => out_gravity,
-        Err(err) => return report("out_gravity", err),
-    };
+    if out_gravity.is_null() {
+        return report("out_gravity", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let id = WorldId2D(world_id);
         if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()

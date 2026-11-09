@@ -9,10 +9,9 @@ pub extern "C" fn acacia_ui_canvas_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiUiCanvas>,
 ) -> StatusCode {
-    let out_data = match required(out_data) {
-        Ok(out) => out,
-        Err(err) => return report("out_data", err),
-    };
+    if out_data.is_null() {
+        return report("out_data", ArgError::Null { len: None });
+    }
 
     let e = acacia_core::Entity::from(entity);
     read_component_or_report::<acacia_ui::UICanvas, _>(e, "entity has no UICanvas", |canvas| {

@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_ecs::World;
 use acacia_gpu::compute_buffer::ComputeBufferRegistry;
 use acacia_gpu::compute_shader::ComputeShaderRegistry;
@@ -11,6 +9,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Mutex;
 
 use super::*;
+use acacia_scripting_core::abi::{Out, out_value};
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 
@@ -24,11 +23,9 @@ fn setup_world() -> World {
 
 /// Create a raw buffer of `count` bytes and return its handle.
 fn create_buffer(count: i32) -> u64 {
-    let mut handle = MaybeUninit::<u64>::uninit();
-    let status = acacia_compute_buffer_create(count, 1, 2, Some(&mut handle));
+    let (status, handle) = out_value(|out| acacia_compute_buffer_create(count, 1, 2, out));
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { handle.assume_init() }
+    handle
 }
 
 fn set_data(handle: u64, data: &[u8]) -> StatusCode {
@@ -82,7 +79,7 @@ fn compute_shader_names_are_checked_as_buffers() {
         let name = b"main";
         // SAFETY: `name` is `name.len()` readable bytes.
         let status = unsafe {
-            acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, None)
+            acacia_compute_shader_find_kernel(123, name.as_ptr(), name.len() as i32, Out::null())
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_index: null pointer");
@@ -96,7 +93,7 @@ fn compute_buffer_arguments_name_the_argument() {
     let _lock = WORLD_PTR_LOCK.lock().unwrap();
     enter_world(&mut world, |_| {
         assert_eq!(
-            acacia_compute_buffer_create(4, 1, 2, None),
+            acacia_compute_buffer_create(4, 1, 2, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_handle: null pointer");
@@ -116,7 +113,7 @@ fn compute_buffer_arguments_name_the_argument() {
         );
 
         assert_eq!(
-            acacia_compute_buffer_get_stride(handle, None),
+            acacia_compute_buffer_get_stride(handle, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_stride: null pointer");
@@ -141,13 +138,12 @@ fn compute_buffer_data_copies_what_fits() {
         let status = unsafe { acacia_compute_buffer_get_data(handle, std::ptr::null_mut(), 0) };
         assert_eq!(status, StatusCode::Ok, "a null empty buffer reads nothing");
 
-        let mut count = MaybeUninit::<i32>::uninit();
+        let mut count = 0_i32;
         assert_eq!(
-            acacia_compute_buffer_get_count(handle, Some(&mut count)),
+            acacia_compute_buffer_get_count(handle, Out::from(&mut count)),
             StatusCode::Ok
         );
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { count.assume_init() }, 4);
+        assert_eq!(count, 4);
     })
     .expect("no world is bound");
 }
@@ -160,11 +156,10 @@ fn readback_ffi_requires_gpu_resources() {
         let buffer_handle = create_buffer(4);
         assert_eq!(set_data(buffer_handle, &[9, 8, 7, 6]), StatusCode::Ok);
 
-        let mut readback_handle = MaybeUninit::new(0_u64);
-        let status = acacia_readback_request_buffer(buffer_handle, Some(&mut readback_handle));
+        let mut readback_handle = 0_u64;
+        let status = acacia_readback_request_buffer(buffer_handle, Out::from(&mut readback_handle));
         assert_eq!(status, StatusCode::InternalError);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { readback_handle.assume_init() }, 0);
+        assert_eq!(readback_handle, 0);
     })
     .expect("no world is bound");
 }
@@ -176,20 +171,18 @@ fn readback_ffi_rejects_invalid_arguments() {
     enter_world(&mut world, |_| {
         let mut output = [0_u8; 4];
 
-        let status = acacia_readback_request_buffer(123, None);
+        let status = acacia_readback_request_buffer(123, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
 
-        let mut readback_handle = MaybeUninit::<u64>::uninit();
-        let status = acacia_readback_request_buffer(123, Some(&mut readback_handle));
+        let (status, _) = out_value(|out| acacia_readback_request_buffer(123, out));
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let status = acacia_readback_poll(123, None);
+        let status = acacia_readback_poll(123, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_status: null pointer");
 
-        let mut readback_status = MaybeUninit::<u8>::uninit();
-        let status = acacia_readback_poll(123, Some(&mut readback_status));
+        let (status, _) = out_value(|out| acacia_readback_poll(123, out));
         assert_eq!(status, StatusCode::InvalidArgument);
 
         // SAFETY: a null buffer with a length is rejected before anything is written.
@@ -226,11 +219,10 @@ fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
             let source = [4_u8, 5, 6];
             assert_eq!(set_data(buffer_handle, &source), StatusCode::Ok);
 
-            let mut readback_handle = MaybeUninit::<u64>::uninit();
-            let status = acacia_readback_request_buffer(buffer_handle, Some(&mut readback_handle));
+            let mut readback_handle = 0_u64;
+            let status =
+                acacia_readback_request_buffer(buffer_handle, Out::from(&mut readback_handle));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            let readback_handle = unsafe { readback_handle.assume_init() };
             scope.with_mut(|world| assert!(world.get_resource::<GpuDevice>().is_some()));
             scope.with_mut(|world| assert!(world.get_resource::<BufferStore>().is_some()));
 
@@ -246,11 +238,9 @@ fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
                         .poll_wait()
                         .expect("readback submission completes")
                 });
-                let mut polled = MaybeUninit::<u8>::uninit();
-                let status = acacia_readback_poll(readback_handle, Some(&mut polled));
+                let mut polled = 0_u8;
+                let status = acacia_readback_poll(readback_handle, Out::from(&mut polled));
                 assert_eq!(status, StatusCode::Ok);
-                // SAFETY: the export returned Ok, so it wrote the slot.
-                let polled = unsafe { polled.assume_init() };
                 scope.with_mut(|world| {
                     assert!(world.get_resource::<GpuDevice>().is_some());
                     assert!(world.get_resource::<BufferStore>().is_some());

@@ -1,8 +1,7 @@
-use std::mem::MaybeUninit;
-
 use acacia_ecs::world::World;
 
 use super::*;
+use acacia_scripting_core::abi::out_value;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn setup_world() -> World {
@@ -12,29 +11,35 @@ fn setup_world() -> World {
 }
 
 /// Calls a getter with one out slot and returns the value it wrote.
-fn read_out<T>(get: impl FnOnce(Out<'_, T>) -> StatusCode) -> T {
-    let mut slot = MaybeUninit::uninit();
-    assert_eq!(get(Some(&mut slot)), StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { slot.assume_init() }
+fn read_out<T: Copy + Default>(get: impl FnOnce(Out<'_, T>) -> StatusCode) -> T {
+    let (status, value) = out_value(get);
+    assert_eq!(status, StatusCode::Ok);
+    value
 }
 
 /// Calls a getter with two out slots and returns the values it wrote.
-fn read_out2<A, B>(get: impl FnOnce(Out<'_, A>, Out<'_, B>) -> StatusCode) -> (A, B) {
-    let mut a = MaybeUninit::uninit();
-    let mut b = MaybeUninit::uninit();
-    assert_eq!(get(Some(&mut a), Some(&mut b)), StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote both slots.
-    unsafe { (a.assume_init(), b.assume_init()) }
+fn read_out2<A: Copy + Default, B: Copy + Default>(
+    get: impl FnOnce(Out<'_, A>, Out<'_, B>) -> StatusCode,
+) -> (A, B) {
+    let mut a = A::default();
+    let mut b = B::default();
+    assert_eq!(get(Out::from(&mut a), Out::from(&mut b)), StatusCode::Ok);
+    (a, b)
 }
 
 fn color(lo: u64, hi: u64) -> [f32; 4] {
-    let mut out = [MaybeUninit::uninit(); 4];
+    let mut out = [0.0; 4];
     let [r, g, b, a] = &mut out;
-    let status = acacia_material_get_color(lo, hi, Some(r), Some(g), Some(b), Some(a));
+    let status = acacia_material_get_color(
+        lo,
+        hi,
+        Out::from(r),
+        Out::from(g),
+        Out::from(b),
+        Out::from(a),
+    );
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote every slot.
-    unsafe { out.map(|slot| slot.assume_init()) }
+    out
 }
 
 mod args;
@@ -269,9 +274,10 @@ fn create_duplicate_fails() {
 
 #[test]
 fn get_color_no_world() {
-    let mut out = [MaybeUninit::uninit(); 4];
+    let mut out = [0.0_f32; 4];
     let [r, g, b, a] = &mut out;
-    let status = acacia_material_get_color(0, 0, Some(r), Some(g), Some(b), Some(a));
+    let status =
+        acacia_material_get_color(0, 0, Out::from(r), Out::from(g), Out::from(b), Out::from(a));
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -354,12 +360,11 @@ fn offset_defaults_to_zero_zero() {
 
         acacia_material_create_unlit(lo, hi, 1.0, 1.0, 1.0, 1.0);
 
-        let mut x = MaybeUninit::new(1.0);
-        let mut y = MaybeUninit::new(1.0);
-        let status = acacia_material_get_offset(lo, hi, Some(&mut x), Some(&mut y));
+        let mut x = 1.0_f32;
+        let mut y = 1.0_f32;
+        let status = acacia_material_get_offset(lo, hi, Out::from(&mut x), Out::from(&mut y));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the slots start initialized and the export only stores whole values.
-        assert_eq!(unsafe { (x.assume_init(), y.assume_init()) }, (0.0, 0.0));
+        assert_eq!((x, y), (0.0, 0.0));
     })
     .expect("no world is bound");
 }

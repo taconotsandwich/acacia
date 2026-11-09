@@ -1,6 +1,6 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use acacia_input::{ActionValue, InputResource};
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
@@ -22,10 +22,9 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
     out_capacity: i32,
     out_required: Out<'_, i32>,
 ) -> StatusCode {
-    let out_required = match required(out_required) {
-        Ok(out) => out,
-        Err(err) => return report("out_required", err),
-    };
+    if out_required.is_null() {
+        return report("out_required", ArgError::Null { len: None });
+    }
     // A null buffer is a size query; a non-null one must hold the whole payload.
     let size_query = out_ptr.is_null();
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the size.
@@ -33,7 +32,8 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
         Ok(out) => out,
         Err(err) => return report("out_ptr", err),
     };
-    out_required.write(0);
+    let mut out_required = out_required;
+    out_required.reborrow().write(0);
     // SAFETY: C# passes `path_ptr` as `path_len` readable UTF-8 bytes.
     let path = match unsafe { utf8(path_ptr, path_len) } {
         Ok(path) => path,
@@ -97,31 +97,25 @@ pub unsafe extern "C" fn acacia_input_read_control(
     path_len: i32,
     out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    let out_value = match required(out_value) {
-        Ok(out) => out,
-        Err(err) => return report("out_value", err),
-    };
+    if out_value.is_null() {
+        return report("out_value", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `path_ptr` as `path_len` readable UTF-8 bytes.
     let path = match unsafe { utf8(path_ptr, path_len) } {
         Ok(path) => path,
         Err(err) => return report("path_ptr", err),
     };
 
-    match with_world(|world| {
+    let value = with_world(|world| {
         let input = world.resource::<InputResource>();
         let value = acacia_input::raw_control::resolve_control_value(
             path,
             &input.raw_state,
             &input.interner,
         );
-        let value = validated_control_value(&input, value);
-        out_value.write(action_value_to_ffi_control_value(&value));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            out_value.write(action_value_to_ffi_control_value(&ActionValue::default()));
-            StatusCode::Ok
-        }
-    }
+        validated_control_value(&input, value)
+    })
+    .unwrap_or_default();
+    out_value.write(action_value_to_ffi_control_value(&value));
+    StatusCode::Ok
 }

@@ -151,9 +151,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     payload_capacity: i32,
     mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if let Some(out) = out_payload_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_payload_required.reborrow().write(0);
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -199,9 +197,7 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     payload_capacity: i32,
     mut out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    if let Some(out) = out_payload_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_payload_required.reborrow().write(0);
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -238,9 +234,7 @@ fn copy_intents(
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
     let payload_required = custom_payload_required(history.iter().map(|intent| &intent.value));
-    if let Some(out) = out_payload_required {
-        out.write(payload_required);
-    }
+    out_payload_required.write(payload_required);
     let mut payload_cursor = 0i32;
     for (slot, intent) in out.iter_mut().zip(history) {
         let mut entry = crate::conversions::intent_to_ffi_entry(intent);

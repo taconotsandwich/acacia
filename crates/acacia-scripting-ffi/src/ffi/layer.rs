@@ -1,5 +1,5 @@
 use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
 use acacia_scripting_core::{StatusCode, report};
@@ -121,14 +121,12 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
         Ok(name) => name,
         Err(err) => return report("ptr", err),
     };
-    let membership = match required(membership) {
-        Ok(out) => out,
-        Err(err) => return report("membership", err),
-    };
-    let mask = match required(mask) {
-        Ok(out) => out,
-        Err(err) => return report("mask", err),
-    };
+    if membership.is_null() {
+        return report("membership", ArgError::Null { len: None });
+    }
+    if mask.is_null() {
+        return report("mask", ArgError::Null { len: None });
+    }
     acacia_scripting_core::ffi::access::read_world(|world| {
         let settings = world.get_resource::<acacia_app::CollisionSettings>();
         let Some(filter) = settings

@@ -8,6 +8,7 @@ use acacia_physics3d::ffi::collider::{
     acacia_trimesh_collider_set,
 };
 use acacia_physics3d::{Collider3D, ColliderProps3D};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -17,7 +18,15 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 
-use crate::written;
+use crate::{ZERO, written};
+
+/// A box no case sets: every half extent is zero.
+const EMPTY_BOX: FfiBoxCollider = FfiBoxCollider { half_extents: ZERO };
+
+/// The props a collider starts with; every case sets a nonzero offset.
+fn default_props() -> FfiColliderProps {
+    ColliderProps3D::default().into()
+}
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -58,8 +67,10 @@ fn collider_props_round_trip() {
         let status = acacia_collider_props_set(entity, Some(&props));
         assert_eq!(status, StatusCode::Ok);
 
-        let out =
-            written(|out| acacia_collider_props_get(entity, out)).expect("the props were just set");
+        let out = written(default_props(), |out| {
+            acacia_collider_props_get(entity, out)
+        })
+        .expect("the props were just set");
         assert_eq!(out.offset.x, 1.0);
         assert_eq!(out.offset.y, 2.0);
         assert_eq!(out.offset.z, 3.0);
@@ -132,8 +143,8 @@ fn box_collider_round_trip() {
         let status = acacia_box_collider_set(entity, Some(&data));
         assert_eq!(status, StatusCode::Ok);
 
-        let out =
-            written(|out| acacia_box_collider_get(entity, out)).expect("the box was just set");
+        let out = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out))
+            .expect("the box was just set");
         assert_eq!(out.half_extents.x, 1.0);
         assert_eq!(out.half_extents.y, 2.0);
         assert_eq!(out.half_extents.z, 3.0);
@@ -164,11 +175,11 @@ fn deferred_box_collider_reads_through_and_flushes() {
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
-            written(|out| acacia_collider_get_type(entity, out)),
+            written(u8::MAX, |out| acacia_collider_get_type(entity, out)),
             Ok(COLLIDER_TYPE_BOX)
         );
 
-        let out = written(|out| acacia_box_collider_get(entity, out))
+        let out = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out))
             .expect("the deferred box reads through");
         assert_eq!(out.half_extents.x, 2.0);
 
@@ -209,7 +220,7 @@ fn collider_get_type_returns_correct_discriminant() {
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
-            written(|out| acacia_collider_get_type(entity, out)),
+            written(u8::MAX, |out| acacia_collider_get_type(entity, out)),
             Ok(COLLIDER_TYPE_SPHERE)
         );
     })
@@ -226,7 +237,7 @@ fn wrong_variant_returns_component_not_found() {
         let status = acacia_sphere_collider_set(entity, Some(&sphere));
         assert_eq!(status, StatusCode::Ok);
 
-        let status = written(|out| acacia_box_collider_get(entity, out));
+        let status = written(EMPTY_BOX, |out| acacia_box_collider_get(entity, out));
         assert_eq!(status, Err(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
@@ -237,7 +248,9 @@ fn collider_props_get_no_component_returns_not_found() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = written(|out| acacia_collider_props_get(entity, out));
+        let status = written(default_props(), |out| {
+            acacia_collider_props_get(entity, out)
+        });
         assert_eq!(status, Err(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
@@ -248,7 +261,7 @@ fn collider_props_get_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_collider_props_get(entity, None);
+        let status = acacia_collider_props_get(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
@@ -274,7 +287,7 @@ fn collider_get_type_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = written(|out| acacia_collider_get_type(entity, out));
+        let status = written(u8::MAX, |out| acacia_collider_get_type(entity, out));
         assert_eq!(status, Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
@@ -282,7 +295,7 @@ fn collider_get_type_dead_entity_returns_entity_dead() {
 
 #[test]
 fn collider_get_type_no_world_returns_internal_error() {
-    let status = written(|out| acacia_collider_get_type(FfiEntity(1), out));
+    let status = written(u8::MAX, |out| acacia_collider_get_type(FfiEntity(1), out));
     assert_eq!(status, Err(StatusCode::InternalError));
 }
 
@@ -303,7 +316,7 @@ fn trimesh_collider_set_stores_component() {
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
-            written(|out| acacia_collider_get_type(entity, out)),
+            written(u8::MAX, |out| acacia_collider_get_type(entity, out)),
             Ok(COLLIDER_TYPE_TRIMESH)
         );
     })
@@ -343,7 +356,7 @@ fn heightfield_collider_set_stores_component() {
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
-            written(|out| acacia_collider_get_type(entity, out)),
+            written(u8::MAX, |out| acacia_collider_get_type(entity, out)),
             Ok(COLLIDER_TYPE_HEIGHTFIELD)
         );
     })

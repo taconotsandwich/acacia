@@ -4,7 +4,7 @@ use acacia_gpu::compute_shader::{
 };
 use acacia_gpu::handle::Handle;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderModuleStore};
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -82,10 +82,9 @@ pub extern "C" fn acacia_compute_shader_instantiate(
         set_last_error("invalid compute shader asset arguments");
         return StatusCode::InvalidArgument;
     }
-    let out_handle = match required(out_handle) {
-        Ok(out) => out,
-        Err(err) => return report("out_handle", err),
-    };
+    if out_handle.is_null() {
+        return report("out_handle", ArgError::Null { len: None });
+    }
     let Some(asset) = loaded_asset::<Shader>(asset_handle) else {
         set_last_error("handle is not a loaded baked shader asset");
         return StatusCode::InvalidArgument;
@@ -189,10 +188,9 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out_index = match required(out_index) {
-        Ok(out) => out,
-        Err(err) => return report("out_index", err),
-    };
+    if out_index.is_null() {
+        return report("out_index", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let reg = world.resource::<ComputeShaderRegistry>();

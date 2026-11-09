@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -60,10 +60,9 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
         Ok(point) => *point,
         Err(err) => return report("world_point", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -135,10 +134,9 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
         Ok(point) => *point,
         Err(err) => return report("screen_point", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -203,14 +201,12 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     out_origin: Out<'_, FfiVec3>,
     out_direction: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let out_origin = match required(out_origin) {
-        Ok(out) => out,
-        Err(err) => return report("out_origin", err),
-    };
-    let out_direction = match required(out_direction) {
-        Ok(out) => out,
-        Err(err) => return report("out_direction", err),
-    };
+    if out_origin.is_null() {
+        return report("out_origin", ArgError::Null { len: None });
+    }
+    if out_direction.is_null() {
+        return report("out_direction", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{IdIn, IdOut, required};
+use acacia_scripting_core::abi::{ArgError, IdIn, IdOut};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_commands::{
@@ -44,10 +44,10 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_sprite(
     entity: FfiEntity,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
+    let out = out_asset_id_ptr;
     match read_sprite_renderer(entity) {
         Ok(renderer) => {
             out.write(*renderer.sprite.id().uuid().as_bytes());

@@ -1,5 +1,5 @@
 use crate::Collider3D;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -22,10 +22,9 @@ pub extern "C" fn acacia_box_collider_get(
     entity: FfiEntity,
     out: Out<'_, FfiBoxCollider>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -148,10 +147,9 @@ pub extern "C" fn acacia_sphere_collider_get(
     entity: FfiEntity,
     out: Out<'_, FfiSphereCollider>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -253,10 +251,9 @@ pub extern "C" fn acacia_capsule_collider_get(
     entity: FfiEntity,
     out: Out<'_, FfiCapsuleCollider>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -373,10 +370,9 @@ pub extern "C" fn acacia_cylinder_collider_get(
     entity: FfiEntity,
     out: Out<'_, FfiCylinderCollider>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);

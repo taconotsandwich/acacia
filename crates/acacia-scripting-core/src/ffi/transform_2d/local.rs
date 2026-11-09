@@ -45,10 +45,10 @@ pub extern "C" fn acacia_entity_get_transform_2d(
     out: Out<'_, FfiTransform2D>,
 ) -> StatusCode {
     tracing::trace!("acacia_entity_get_transform_2d called entity={:?}", entity);
-    match required(out) {
-        Ok(out) => write_result(out, local_transform_2d(entity).map(ffi_transform_2d)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, local_transform_2d(entity).map(ffi_transform_2d))
 }
 
 /// Overwrite the entity's `LocalTransform2D`. Adds the component if absent.
@@ -144,10 +144,10 @@ pub extern "C" fn acacia_entity_get_position_2d(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, local_position_2d(entity)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, local_position_2d(entity))
 }
 
 /// Write the position component of the entity's `LocalTransform2D`. The entity
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, local_position_2d(entity))
+        write_result(Out::from(slot), local_position_2d(entity))
     })
 }
 
@@ -278,16 +278,21 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
         Err(err) => return report("statuses", err),
     };
     let items = entities.iter().copied().zip(positions.iter().copied());
-    each_status(items, statuses, |(entity, value)| set_position_2d(entity, value))
+    each_status(items, statuses, |(entity, value)| {
+        set_position_2d(entity, value)
+    })
 }
 
 /// Read the entity's local 2D rotation (radians).
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_rotation_2d(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    match required(out) {
-        Ok(out) => write_result(out, local_rotation_2d(entity)),
-        Err(err) => report("out", err),
+pub extern "C" fn acacia_entity_get_rotation_2d(
+    entity: FfiEntity,
+    out: Out<'_, f32>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, local_rotation_2d(entity))
 }
 
 /// Write the entity's local 2D rotation (radians).
@@ -314,10 +319,8 @@ fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
         return StatusCode::Ok;
     }
 
-    if let Some(lt) = with_world(|w| {
-        w.get_component::<LocalTransform2D>(e).map(|value| *value)
-    })
-    .flatten()
+    if let Some(lt) =
+        with_world(|w| w.get_component::<LocalTransform2D>(e).map(|value| *value)).flatten()
     {
         let mut updated = lt;
         updated.rotation = new_rot;
@@ -365,7 +368,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, local_rotation_2d(entity))
+        write_result(Out::from(slot), local_rotation_2d(entity))
     })
 }
 
@@ -405,5 +408,7 @@ pub unsafe extern "C" fn acacia_entity_set_rotation_2d_batch(
         Err(err) => return report("statuses", err),
     };
     let items = entities.iter().copied().zip(rotations.iter().copied());
-    each_status(items, statuses, |(entity, value)| set_rotation_2d(entity, value))
+    each_status(items, statuses, |(entity, value)| {
+        set_rotation_2d(entity, value)
+    })
 }

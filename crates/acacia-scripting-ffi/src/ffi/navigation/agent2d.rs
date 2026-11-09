@@ -1,6 +1,6 @@
 use acacia_ecs::LocalTransform2D;
 use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
-use acacia_scripting_core::abi::{query_out_slice, required};
+use acacia_scripting_core::abi::{ArgError, query_out_slice};
 use acacia_scripting_core::report;
 
 use super::*;
@@ -19,15 +19,9 @@ fn write_path2d_into_buffer(
     for (slot, &point) in out_waypoints.iter_mut().zip(waypoints) {
         slot.write(vec2_to_ffi(point));
     }
-    if let Some(out) = out_count {
-        out.write(waypoints.len() as u32);
-    }
-    if let Some(out) = out_is_complete {
-        out.write(path.is_complete() as u8);
-    }
-    if let Some(out) = out_total_length {
-        out.write(path.total_length());
-    }
+    out_count.write(waypoints.len() as u32);
+    out_is_complete.write(path.is_complete() as u8);
+    out_total_length.write(path.total_length());
     if waypoints.len() > capacity as usize {
         return TRUNCATED;
     }
@@ -103,13 +97,10 @@ pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) 
 /// Read the current velocity of the entity's NavMeshAgent2D.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
@@ -137,13 +128,10 @@ pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
@@ -236,13 +224,10 @@ pub extern "C" fn acacia_nav_agent2d_get_destination(
     entity: FfiEntity,
     out: Out<'_, FfiVec2>,
 ) -> u8 {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return FFI_ERROR;
-        }
-    };
+    if out.is_null() {
+        report("out", ArgError::Null { len: None });
+        return FFI_ERROR;
+    }
     let e = entity_or_default(entity);
     let destination = with_world(|world| {
         world

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{error_buffer::set_last_error, ffi::access::read_world};
 
 use crate::core::net::ConnectionId;
@@ -20,10 +20,9 @@ pub struct FfiNetworkTime {
 /// Read the current authority clock; valid is zero until a fresh sample is available.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_time(peer: u64, out_time: Out<'_, FfiNetworkTime>) -> u32 {
-    let out_time = match required(out_time) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_time", err),
-    };
+    if out_time.is_null() {
+        return bad_arg("out_time", ArgError::Null { len: None });
+    }
     let Some(sample) = read_world(|world| network_time(world, ConnectionId(peer))) else {
         set_last_error("world is unavailable");
         return super::net_status::WorldUnavailable;

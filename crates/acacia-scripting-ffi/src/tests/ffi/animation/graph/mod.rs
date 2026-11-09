@@ -1,4 +1,3 @@
-use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 use acacia_animation3d::graph::parameter::ParameterLayout;
@@ -8,6 +7,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 
 use super::*;
+use acacia_scripting_core::abi::Out;
 
 struct DispatchStateGuard;
 
@@ -76,16 +76,15 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     assert_eq!(Arc::strong_count(&old_graph), 1);
     drop(animator);
 
-    let mut out = MaybeUninit::<[u8; 16]>::uninit();
+    let mut out = [0_u8; 16];
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
+            acacia_animator3d_graph(FfiEntity::from(entity), Out::from(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::Ok
     );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    assert_eq!(unsafe { out.assume_init() }, *new_id.uuid().as_bytes());
+    assert_eq!(out, *new_id.uuid().as_bytes());
 }
 
 #[test]
@@ -134,17 +133,16 @@ fn graph_writes_nil_for_an_unbound_animator() {
         entity,
         Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
     );
-    let mut out = MaybeUninit::new([0xff; 16]);
+    let mut out = [0xff; 16];
 
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
+            acacia_animator3d_graph(FfiEntity::from(entity), Out::from(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::Ok
     );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    assert_eq!(unsafe { out.assume_init() }, [0; 16]);
+    assert_eq!(out, [0; 16]);
 }
 
 #[test]
@@ -158,7 +156,7 @@ fn graph_ids_must_not_be_null() {
     );
     assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
     assert_eq!(
-        acacia_animator3d_graph(FfiEntity(1), None),
+        acacia_animator3d_graph(FfiEntity(1), Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_asset_id_ptr: null pointer");
@@ -172,7 +170,7 @@ fn graph_calls_reject_dead_entities() {
     let entity = world.spawn();
     assert!(world.despawn(entity));
     let id = AssetId::new();
-    let mut out = MaybeUninit::<[u8; 16]>::uninit();
+    let mut out = [0_u8; 16];
 
     assert_eq!(
         enter_world(&mut world, |_| {
@@ -183,7 +181,7 @@ fn graph_calls_reject_dead_entities() {
     );
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
+            acacia_animator3d_graph(FfiEntity::from(entity), Out::from(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
@@ -208,7 +206,7 @@ fn graph_calls_report_a_missing_animator() {
     let _guard = DispatchStateGuard;
     let entity = world.spawn();
     let id = AssetId::new();
-    let mut out = MaybeUninit::<[u8; 16]>::uninit();
+    let mut out = [0_u8; 16];
 
     assert_eq!(
         enter_world(&mut world, |_| {
@@ -219,7 +217,7 @@ fn graph_calls_report_a_missing_animator() {
     );
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_graph(FfiEntity::from(entity), Some(&mut out))
+            acacia_animator3d_graph(FfiEntity::from(entity), Out::from(&mut out))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
@@ -242,14 +240,14 @@ fn graph_calls_report_a_missing_world() {
     reset_dispatch_state();
     let _guard = DispatchStateGuard;
     let id = AssetId::new();
-    let mut out = MaybeUninit::<[u8; 16]>::uninit();
+    let mut out = [0_u8; 16];
 
     assert_eq!(
         acacia_animator3d_set_graph(FfiEntity(1), Some(id.uuid().as_bytes())),
         StatusCode::InternalError
     );
     assert_eq!(
-        acacia_animator3d_graph(FfiEntity(1), Some(&mut out)),
+        acacia_animator3d_graph(FfiEntity(1), Out::from(&mut out)),
         StatusCode::InternalError
     );
 

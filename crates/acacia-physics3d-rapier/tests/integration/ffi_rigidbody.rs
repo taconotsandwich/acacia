@@ -7,8 +7,6 @@
 //! dev-dependency from the API crate onto its backend) would reintroduce
 //! exactly the cycle shape the physics API crates were split to remove.
 
-use std::mem::MaybeUninit;
-
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::ffi::rigidbody::{
@@ -28,16 +26,6 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
-
-/// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut slot = MaybeUninit::uninit();
-    match call(Some(&mut slot)) {
-        // SAFETY: the rigidbody exports write their output before returning Ok.
-        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
-        status => Err(status),
-    }
-}
 
 fn setup_world_with_physics() -> World {
     let mut world = World::new();
@@ -157,8 +145,11 @@ fn center_of_mass_reads_live_physics_body() {
             );
         });
 
-        let out = written(|out| acacia_rigidbody3d_get_center_of_mass(entity, out))
-            .expect("the body has a center of mass");
+        let mut out = FfiVec3::from(Vec3::ZERO);
+        assert_eq!(
+            acacia_rigidbody3d_get_center_of_mass(entity, Out::from(&mut out)),
+            StatusCode::Ok
+        );
         assert_eq!((out.x, out.y, out.z), (2.0, 3.0, 4.0));
     })
     .expect("no world is bound");

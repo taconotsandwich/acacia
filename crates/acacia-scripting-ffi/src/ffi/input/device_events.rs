@@ -70,9 +70,7 @@ pub unsafe extern "C" fn acacia_input_drain_device_events(
     utf8_capacity: i32,
     mut out_utf8_required: Out<'_, i32>,
 ) -> i32 {
-    if let Some(out) = out_utf8_required.as_deref_mut() {
-        out.write(0);
-    }
+    out_utf8_required.reborrow().write(0);
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable events, or null to query the count.
     let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
         Ok(out) => out,
@@ -98,9 +96,7 @@ pub unsafe extern "C" fn acacia_input_drain_device_events(
         let Ok(required) = i32::try_from(names.len()) else {
             return 0;
         };
-        if let Some(out) = out_utf8_required {
-            out.write(required);
-        }
+        out_utf8_required.write(required);
         if count == 0
             || out.len() < events.len()
             || !copy_exact(utf8, names.as_bytes()).is_complete()

@@ -189,7 +189,7 @@ fn settings_report_missing_terrain_dead_entity_and_null_pointers() {
         );
         let entity = FfiEntity::from(terrain);
         assert_eq!(
-            acacia_terrain_get_settings(entity, None),
+            acacia_terrain_get_settings(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -239,8 +239,5 @@ fn deferred_settings_write_reads_through_and_lands_on_flush() {
     let (levels, base, collision, streaming) = component_settings(&world, terrain);
     assert_eq!((levels, base, collision), (3, 48, 32));
     assert_eq!(streaming.load_distance, 250.0);
-    assert!(
-        streaming.auto_save,
-        "the flushed write must keep auto_save"
-    );
+    assert!(streaming.auto_save, "the flushed write must keep auto_save");
 }

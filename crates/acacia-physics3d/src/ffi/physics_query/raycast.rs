@@ -1,5 +1,5 @@
 use crate::PhysicsWorld3D;
-use acacia_scripting_core::abi::{Out, out_slice, required};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
 use super::{
@@ -19,13 +19,10 @@ pub extern "C" fn acacia_physics_raycast(
     query: FfiPhysicsQuery,
     out_hit: Out<'_, FfiRaycastHit>,
 ) -> FfiBool {
-    let out_hit = match required(out_hit) {
-        Ok(out_hit) => out_hit,
-        Err(err) => {
-            report("out_hit", err);
-            return FfiBool::FALSE;
-        }
-    };
+    if out_hit.is_null() {
+        report("out_hit", ArgError::Null { len: None });
+        return FfiBool::FALSE;
+    }
 
     let origin = match vec3_from_ffi_checked(origin, "ray origin") {
         Ok(value) => value,

@@ -182,7 +182,7 @@ fn ffi_collision_queries_read_the_tileset_defs() {
             );
         }
         assert_eq!(
-            acacia_tilemap3d_tile_has_collision(entity, 0, None),
+            acacia_tilemap3d_tile_has_collision(entity, 0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_has_collision: null pointer");
@@ -269,7 +269,7 @@ fn ffi_tile_property_lookups_enforce_exact_types() {
         assert_eq!(peek_last_error(), "out_buf: null pointer with length 4");
         let (key, mut value) = ("damage", Slot::new(0i64));
         // SAFETY: `key` holds 6 readable bytes.
-        let status = unsafe { i64_of(entity, 4, key.as_ptr(), 6, value.out(), None) };
+        let status = unsafe { i64_of(entity, 4, key.as_ptr(), 6, value.out(), Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_found: null pointer");
     })

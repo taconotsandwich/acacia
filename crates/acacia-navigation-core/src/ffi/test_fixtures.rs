@@ -37,9 +37,7 @@ pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     out_len: Out<'_, u32>,
 ) -> *mut u8 {
     let (ptr, len) = bake_test_grid_tile(x, z);
-    if let Some(out_len) = out_len {
-        out_len.write(len);
-    }
+    out_len.write(len);
     ptr
 }
 

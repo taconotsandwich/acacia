@@ -12,6 +12,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -287,17 +288,17 @@ fn ffi_cell_writes_reject_bad_ids_orientations_and_pointers() {
 
         let mut turn = Slot::new(0u8);
         assert_eq!(
-            acacia_tilemap3d_get_tile(entity, 0, 0, 0, None, turn.out()),
+            acacia_tilemap3d_get_tile(entity, 0, 0, 0, Out::null(), turn.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_tile: null pointer");
         assert_eq!(
-            acacia_tilemap3d_get_cell_bounds(entity, None),
+            acacia_tilemap3d_get_cell_bounds(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_bounds: null pointer");
         assert_eq!(
-            acacia_tilemap3d_get_used_cell_count(entity, None),
+            acacia_tilemap3d_get_used_cell_count(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_count: null pointer");

@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_core::AssetId;
@@ -9,6 +7,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
 use crate::ffi::animation::acacia_animator3d_get_speed;
+use acacia_scripting_core::abi::Out;
 
 fn world_with_animator() -> (World, FfiEntity) {
     let mut world = World::new();
@@ -57,19 +56,19 @@ fn parameter_getter_null_out_reports_the_argument() {
     let len = name.len() as i32;
     enter_world(&mut world, |_| {
         // SAFETY: `name` holds `len` readable bytes.
-        let status = unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, None) };
+        let status =
+            unsafe { acacia_animator3d_get_float(entity, name.as_ptr(), len, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
 
-        let mut speed = MaybeUninit::<f32>::uninit();
+        let mut speed = 0.0_f32;
         assert_eq!(
-            acacia_animator3d_get_speed(entity, Some(&mut speed)),
+            acacia_animator3d_get_speed(entity, Out::from(&mut speed)),
             StatusCode::Ok
         );
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { speed.assume_init() }, 1.0);
+        assert_eq!(speed, 1.0);
         assert_eq!(
-            acacia_animator3d_get_speed(entity, None),
+            acacia_animator3d_get_speed(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out: null pointer");

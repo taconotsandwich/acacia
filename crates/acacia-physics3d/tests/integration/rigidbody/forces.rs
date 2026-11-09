@@ -404,7 +404,7 @@ fn get_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_rigidbody3d_get_velocity(entity, None);
+        let status = acacia_rigidbody3d_get_velocity(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
@@ -427,7 +427,7 @@ fn get_angular_velocity_null_pointer_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_rigidbody3d_get_angular_velocity(entity, None);
+        let status = acacia_rigidbody3d_get_angular_velocity(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -469,7 +469,7 @@ fn get_velocity_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = written(|out| acacia_rigidbody3d_get_velocity(entity, out));
+        let status = written(ZERO, |out| acacia_rigidbody3d_get_velocity(entity, out));
         assert_eq!(status, Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
@@ -506,6 +506,8 @@ fn add_force_no_world_returns_internal_error() {
 
 #[test]
 fn get_velocity_no_world_returns_internal_error() {
-    let status = written(|out| acacia_rigidbody3d_get_velocity(FfiEntity(1), out));
+    let status = written(ZERO, |out| {
+        acacia_rigidbody3d_get_velocity(FfiEntity(1), out)
+    });
     assert_eq!(status, Err(StatusCode::InternalError));
 }

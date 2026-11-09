@@ -32,18 +32,24 @@ fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode>
 
 /// Copy the entity's `LocalTransform3D` into `out`.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
+pub extern "C" fn acacia_entity_get_transform_3d(
+    entity: FfiEntity,
+    out: Out<'_, FfiTransform3D>,
+) -> StatusCode {
     tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
-    match required(out) {
-        Ok(out) => write_result(out, local_transform_3d(entity).map(FfiTransform3D::from)),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(out, local_transform_3d(entity).map(FfiTransform3D::from))
 }
 
 /// Overwrite the entity's `LocalTransform3D` with the value at `transform`.
 /// If the entity does not have a `LocalTransform3D`, one is added.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
+pub extern "C" fn acacia_entity_set_transform_3d(
+    entity: FfiEntity,
+    transform: In<'_, FfiTransform3D>,
+) -> StatusCode {
     tracing::trace!("acacia_entity_set_transform_3d called entity={:?}", entity);
     match required(transform) {
         Ok(&transform) => set_transform_3d(entity, transform),
@@ -86,7 +92,10 @@ fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
 
 /// Set the entity's local pose without its jump contributing object motion.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_teleport_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
+pub extern "C" fn acacia_entity_teleport_transform_3d(
+    entity: FfiEntity,
+    transform: In<'_, FfiTransform3D>,
+) -> StatusCode {
     match required(transform) {
         Ok(&transform) => teleport_transform_3d(entity, transform),
         Err(err) => report("transform", err),
@@ -109,7 +118,10 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
     }
     if crate::script_commands::is_deferred() {
         crate::script_commands::overlay_record_transform(entity, transform);
-        access::enqueue(crate::script_commands::CoreCommand::TeleportTransform { entity, transform });
+        access::enqueue(crate::script_commands::CoreCommand::TeleportTransform {
+            entity,
+            transform,
+        });
         return StatusCode::Ok;
     }
     with_world_mut(|world| teleport_status(world.teleport_transform_3d(entity, transform.into())))
@@ -156,23 +168,34 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
         Err(err) => return report("statuses", err),
     };
     let items = entities.iter().copied().zip(transforms.iter().copied());
-    each_status(items, statuses, |(entity, value)| set_transform_3d(entity, value))
+    each_status(items, statuses, |(entity, value)| {
+        set_transform_3d(entity, value)
+    })
 }
 
 /// Copy the entity's position (from its `LocalTransform3D`) into `out`.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_position_3d(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
+pub extern "C" fn acacia_entity_get_position_3d(
+    entity: FfiEntity,
+    out: Out<'_, FfiVec3>,
+) -> StatusCode {
     tracing::trace!("acacia_entity_get_position_3d called entity={:?}", entity);
-    match required(out) {
-        Ok(out) => write_result(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position))),
-        Err(err) => report("out", err),
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    write_result(
+        out,
+        local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)),
+    )
 }
 
 /// Set only the position field of the entity's `LocalTransform3D`.
 /// The entity must already have a `LocalTransform3D` component.
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_position_3d(entity: FfiEntity, position: In<'_, FfiVec3>) -> StatusCode {
+pub extern "C" fn acacia_entity_set_position_3d(
+    entity: FfiEntity,
+    position: In<'_, FfiVec3>,
+) -> StatusCode {
     tracing::trace!("acacia_entity_set_position_3d called entity={:?}", entity);
     match required(position) {
         Ok(&position) => set_position_3d(entity, position),
@@ -249,7 +272,10 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
     };
     let items = entities.iter().copied().zip(out);
     each_status(items, statuses, |(entity, slot)| {
-        write_result(slot, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
+        write_result(
+            Out::from(slot),
+            local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)),
+        )
     })
 }
 
@@ -289,5 +315,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
         Err(err) => return report("statuses", err),
     };
     let items = entities.iter().copied().zip(positions.iter().copied());
-    each_status(items, statuses, |(entity, value)| set_position_3d(entity, value))
+    each_status(items, statuses, |(entity, value)| {
+        set_position_3d(entity, value)
+    })
 }

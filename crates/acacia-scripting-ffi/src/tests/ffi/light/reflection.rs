@@ -1,16 +1,30 @@
-use std::mem::MaybeUninit;
-
 use super::*;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn get_probe(entity: FfiEntity) -> FfiReflectionProbe {
-    let mut out = MaybeUninit::<FfiReflectionProbe>::uninit();
+    let mut probe = FfiReflectionProbe {
+        mode: FfiReflectionProbeMode::BAKED,
+        update: FfiReflectionProbeUpdate::ON_LOAD,
+        time_sliced: 0,
+        influence: FfiReflectionProbeInfluence::BOX,
+        center_x: 0.0,
+        center_y: 0.0,
+        center_z: 0.0,
+        size_x: 0.0,
+        size_y: 0.0,
+        size_z: 0.0,
+        radius: 0.0,
+        blend_distance: 0.0,
+        box_projection: 0,
+        importance: 0,
+        culling_mask: 0,
+    };
     assert_eq!(
-        acacia_reflection_probe_get(entity, Some(&mut out)),
+        acacia_reflection_probe_get(entity, Out::from(&mut probe)),
         StatusCode::Ok
     );
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    probe
 }
 
 #[test]
@@ -124,30 +138,24 @@ fn reflection_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     assert!(handle.set_loaded(data));
     let handle =
         acacia_scripting_core::assets::alloc_asset_handle(UntypedHandle::from_typed(&handle));
-    let mut dimensions = MaybeUninit::<[u32; 2]>::uninit();
     // SAFETY: a null value buffer is a size query; nothing is written there.
-    let count = unsafe {
-        acacia_reflection_probe_data_values(handle, Some(&mut dimensions), std::ptr::null_mut(), 0)
-    };
-    // SAFETY: the export returned a count, so it wrote the dimensions.
-    assert_eq!(unsafe { dimensions.assume_init() }, [1, 1]);
+    let (count, dimensions) = out_value(|out| unsafe {
+        acacia_reflection_probe_data_values(handle, out, std::ptr::null_mut(), 0)
+    });
+    assert_eq!(dimensions, [1, 1]);
     assert_eq!(count as usize, expected.len());
     let mut values = vec![0; count as usize];
     // SAFETY: `values` holds `count` writable u16 slots.
-    let written = unsafe {
-        acacia_reflection_probe_data_values(
-            handle,
-            Some(&mut dimensions),
-            values.as_mut_ptr(),
-            count,
-        )
-    };
+    let (written, _) = out_value(|out| unsafe {
+        acacia_reflection_probe_data_values(handle, out, values.as_mut_ptr(), count)
+    });
     assert_eq!(written, count);
     assert_eq!(values, expected);
     let mut too_small = [0xbeef];
     // SAFETY: `too_small` holds one writable u16 slot.
-    let status =
-        unsafe { acacia_reflection_probe_data_values(handle, None, too_small.as_mut_ptr(), 1) };
+    let status = unsafe {
+        acacia_reflection_probe_data_values(handle, Out::null(), too_small.as_mut_ptr(), 1)
+    };
     assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(

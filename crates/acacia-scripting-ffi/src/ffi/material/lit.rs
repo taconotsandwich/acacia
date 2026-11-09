@@ -1,5 +1,5 @@
 use acacia_material::{LitMaterial, MaterialStore};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};
@@ -12,10 +12,9 @@ pub extern "C" fn acacia_material_get_shininess(
     id_hi: u64,
     out_shininess: Out<'_, f32>,
 ) -> StatusCode {
-    let out_shininess = match required(out_shininess) {
-        Ok(out) => out,
-        Err(err) => return report("out_shininess", err),
-    };
+    if out_shininess.is_null() {
+        return report("out_shininess", ArgError::Null { len: None });
+    }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(mat) = store.get::<LitMaterial>(mat_id) else {

@@ -215,10 +215,12 @@ fn ffi_tile_data_names_the_bad_argument() {
     let junk = [0u8; 4];
     // SAFETY: a null pointer with a nonzero length is refused before it is
     // read.
-    assert_eq!(unsafe { acacia_tilemap_tile_data_decode(std::ptr::null(), 4) }, 0);
+    let handle = unsafe { acacia_tilemap_tile_data_decode(std::ptr::null(), 4) };
+    assert_eq!(handle, 0);
     assert_eq!(peek_last_error(), "bytes_ptr: null pointer with length 4");
     // SAFETY: a negative length is refused before `junk` is read.
-    assert_eq!(unsafe { acacia_tilemap_tile_data_decode(junk.as_ptr(), -1) }, 0);
+    let handle = unsafe { acacia_tilemap_tile_data_decode(junk.as_ptr(), -1) };
+    assert_eq!(handle, 0);
     assert_eq!(peek_last_error(), "bytes_ptr: negative length -1");
 
     let data = acacia_tilemap_tile_data_new();
@@ -233,10 +235,10 @@ fn ffi_tile_data_names_the_bad_argument() {
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_buf: negative length -1");
     // SAFETY: `buf` holds 4 writable bytes.
-    let status = unsafe { acacia_tilemap_tile_data_encode(data, buf.as_mut_ptr(), 4, None) };
+    let status = unsafe { acacia_tilemap_tile_data_encode(data, buf.as_mut_ptr(), 4, Out::null()) };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_len: null pointer");
-    let status = acacia_tilemap_tile_data_get_tile(data, 0, 0, None);
+    let status = acacia_tilemap_tile_data_get_tile(data, 0, 0, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_tile: null pointer");
 

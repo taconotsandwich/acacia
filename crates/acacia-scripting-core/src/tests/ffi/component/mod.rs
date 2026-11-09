@@ -2,6 +2,7 @@ use acacia_ecs::{transform3d::LocalTransform3D, world::World};
 use std::alloc::Layout;
 
 use super::*;
+use crate::abi::Out;
 use crate::ffi::entity::acacia_entity_create;
 use crate::ffi::transform3d::acacia_entity_set_transform_3d;
 use crate::ffi::world_ptr::enter_world;
@@ -227,7 +228,7 @@ fn add_and_get_instance_round_trip() {
         let entity = acacia_entity_create();
         let base = 1u32.to_ne_bytes();
         let extra = 2u32.to_ne_bytes();
-        let mut index = std::mem::MaybeUninit::uninit();
+        let mut index = -1_i32;
         for bytes in [base, extra] {
             // SAFETY: each pointer is a live local buffer of the length passed with it.
             let status = unsafe {
@@ -236,13 +237,12 @@ fn add_and_get_instance_round_trip() {
                     type_id,
                     bytes.as_ptr(),
                     bytes.len(),
-                    Some(&mut index),
+                    Out::from(&mut index),
                 )
             };
             assert_eq!(status, StatusCode::Ok);
         }
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        assert_eq!(unsafe { index.assume_init() }, 1);
+        assert_eq!(index, 1);
         assert_eq!(acacia_entity_get_instance_count(entity, type_id), 2);
 
         let mut out = [0u8; 4];
@@ -264,7 +264,7 @@ fn add_instance_null_out_index_reports_the_argument() {
         let bytes = 1u32.to_ne_bytes();
         // SAFETY: each pointer is a live local buffer of the length passed with it.
         let status = unsafe {
-            acacia_entity_add_instance(entity, type_id, bytes.as_ptr(), bytes.len(), None)
+            acacia_entity_add_instance(entity, type_id, bytes.as_ptr(), bytes.len(), Out::null())
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(

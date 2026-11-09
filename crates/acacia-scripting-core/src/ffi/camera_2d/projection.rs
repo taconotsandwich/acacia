@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use acacia_core::Entity;
 
-use crate::abi::{In, Out, required};
+use crate::abi::{ArgError, In, Out, required};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
 use crate::ffi::batch::write_result;
@@ -56,10 +56,9 @@ fn project_camera2d_point(
         Ok(&point) => point,
         Err(err) => return report(input_name, err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let Some(project) = adapter else {
         set_last_error(missing_adapter_message);
         return StatusCode::InternalError;
@@ -130,10 +129,9 @@ pub extern "C" fn acacia_camera2d_fit_zoom(
         Ok(&size) => size,
         Err(err) => return report("world_size", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     let Some(fit) = CAMERA2D_FIT_ZOOM.get() else {
         set_last_error("Camera2D.FitViewport adapter is not installed (add SpritePlugin)");
         return StatusCode::InternalError;

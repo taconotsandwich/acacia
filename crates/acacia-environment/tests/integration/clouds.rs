@@ -1,11 +1,10 @@
-use std::mem::MaybeUninit;
-
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::VolumetricClouds;
 use acacia_environment::ffi::{
     FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set,
 };
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -28,10 +27,12 @@ fn authored() -> VolumetricClouds {
 }
 
 fn get(entity: Entity) -> Result<VolumetricClouds, StatusCode> {
-    let mut data = MaybeUninit::<FfiVolumetricClouds>::uninit();
-    match acacia_environment_clouds_get(entity.into(), Some(&mut data)) {
-        // SAFETY: the getter wrote `data` before it returned `Ok`.
-        StatusCode::Ok => Ok(unsafe { data.assume_init() }.into()),
+    let mut data = FfiVolumetricClouds {
+        coverage: 1.01,
+        ..FfiVolumetricClouds::from(&VolumetricClouds::default())
+    };
+    match acacia_environment_clouds_get(entity.into(), Out::from(&mut data)) {
+        StatusCode::Ok => Ok(data.into()),
         status => Err(status),
     }
 }
@@ -110,7 +111,7 @@ fn clouds_ffi_checks_pointers_and_boolean_before_world_access() {
     );
     assert_eq!(peek_last_error(), "data: null pointer");
     assert_eq!(
-        acacia_environment_clouds_get(FfiEntity(1), None),
+        acacia_environment_clouds_get(FfiEntity(1), Out::null()),
         StatusCode::InvalidArgument
     );
     assert_eq!(peek_last_error(), "out_data: null pointer");

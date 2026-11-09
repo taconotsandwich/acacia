@@ -1,9 +1,9 @@
 use super::*;
-use std::mem::MaybeUninit;
 
-use acacia_ecs::tags::Name;
 use acacia_ecs::World;
+use acacia_ecs::tags::Name;
 use acacia_node::LoadedNodeOwner;
+use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
@@ -54,7 +54,6 @@ fn node_create_without_world_returns_null_entity() {
 fn node_create_marks_entity_as_node() {
     let mut world = setup_node_world();
     enter_world(&mut world, |_| {
-
         let entity = create_3d_node_ffi();
 
         assert_ne!(entity, FfiEntity(0));
@@ -67,7 +66,6 @@ fn node_create_marks_entity_as_node() {
 fn node_create_with_dimension_rejects_invalid_code() {
     let mut world = setup_node_world();
     enter_world(&mut world, |_| {
-
         let entity = acacia_node_create_with_dimension(99);
 
         assert_eq!(entity, FfiEntity(0));
@@ -80,7 +78,6 @@ fn node_is_node_rejects_raw_live_entity() {
     let mut world = setup_node_world();
     let raw = world.spawn();
     enter_world(&mut world, |_| {
-
         assert_eq!(acacia_node_is_node(FfiEntity::from(raw)), FfiBool::FALSE);
     })
     .expect("no world is bound");
@@ -91,12 +88,9 @@ fn node_get_loaded_root_id_only_accepts_loaded_root() {
     let mut world = setup_node_world();
     let (root, child, node_id) = add_loaded_graph(&mut world);
     enter_world(&mut world, |_| {
-
-        let mut out = MaybeUninit::new([0u8; 16]);
-        let root_status = acacia_node_get_loaded_root_id(root, Some(&mut out));
-        let child_status = acacia_node_get_loaded_root_id(child, Some(&mut out));
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        let out = unsafe { out.assume_init() };
+        let mut out = [0u8; 16];
+        let root_status = acacia_node_get_loaded_root_id(root, Out::from(&mut out));
+        let child_status = acacia_node_get_loaded_root_id(child, Out::from(&mut out));
 
         assert_eq!(root_status, StatusCode::Ok);
         assert_eq!(&out, node_id.as_bytes());
@@ -112,7 +106,6 @@ fn node_unload_rejects_duplicate_request() {
     let mut world = setup_node_world();
     let (_root, _child, node_id) = add_loaded_graph(&mut world);
     enter_world(&mut world, |_| {
-
         let first = acacia_node_unload(Some(node_id.as_bytes()));
         let second = acacia_node_unload(Some(node_id.as_bytes()));
 
@@ -127,7 +120,6 @@ fn node_clone_strips_loaded_owner_from_clone() {
     let mut world = setup_node_world();
     let (root, _child, _node_id) = add_loaded_graph(&mut world);
     let (out, status) = enter_world(&mut world, |_| {
-
         let (status, out) = clone_node(root, None);
         (out, status)
     })
@@ -143,9 +135,11 @@ fn node_clone_strips_loaded_owner_from_clone() {
         .get_component::<acacia_ecs::hierarchy::Children>(cloned)
         .and_then(|children| children.0.first().copied())
         .expect("clone should preserve child hierarchy");
-    assert!(world
-        .get_component::<LoadedNodeOwner>(cloned_child)
-        .is_none());
+    assert!(
+        world
+            .get_component::<LoadedNodeOwner>(cloned_child)
+            .is_none()
+    );
 }
 
 #[test]
@@ -159,7 +153,6 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
     let before_entities = world.entities().collect::<Vec<_>>();
     let before_epoch = world.structural_epoch();
     let (error, out, status) = enter_world(&mut world, |_| {
-
         let (status, out) = clone_node(FfiEntity::from(source), None);
         let error = acacia_scripting_core::error_buffer::peek_last_error();
         (error, out, status)
@@ -170,10 +163,7 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
     assert_eq!(out, FfiEntity(0));
     assert!(error.contains("UnclonableNodeComponent"));
     assert!(error.contains("World::register_clonable_component"));
-    assert_eq!(
-        world.entities().collect::<Vec<_>>(),
-        before_entities
-    );
+    assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     assert_eq!(world.structural_epoch(), before_epoch);
 }
 
@@ -181,7 +171,7 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
 /// transform override. Returns the status and the cloned entity
 /// (`FfiEntity(0)` when the export did not write one).
 fn clone_node(source: FfiEntity, parent: Option<FfiEntity>) -> (StatusCode, FfiEntity) {
-    let mut out = MaybeUninit::new(FfiEntity(0));
+    let mut out = FfiEntity(0);
     let status = acacia_node_clone(
         source,
         parent.unwrap_or(FfiEntity(0)),
@@ -194,10 +184,9 @@ fn clone_node(source: FfiEntity, parent: Option<FfiEntity>) -> (StatusCode, FfiE
         0.0,
         1.0,
         0, // has_transform_3d
-        Some(&mut out),
+        Out::from(&mut out),
     );
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    (status, unsafe { out.assume_init() })
+    (status, out)
 }
 
 /// Cloning a 3D node under a 2D parent is rejected with DimensionMismatch
@@ -209,7 +198,6 @@ fn node_clone_under_mismatched_parent_rejected_no_orphan() {
     let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
     let before = world.alive_count();
     let (out, status) = enter_world(&mut world, |_| {
-
         let (status, out) = clone_node(FfiEntity::from(source), Some(FfiEntity::from(parent)));
         (out, status)
     })
@@ -232,7 +220,6 @@ fn node_clone_dimensional_under_general_allowed() {
     let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
     let (out, status) = enter_world(&mut world, |_| {
-
         let (status, out) = clone_node(FfiEntity::from(source), Some(FfiEntity::from(parent)));
         (out, status)
     })
@@ -267,11 +254,12 @@ fn node_clone_valid_edges_allowed() {
         assert_ne!(d3_out, FfiEntity(0));
 
         // A general node clones under a 3D parent.
-        let (general_status, general_out) =
-            clone_node(FfiEntity::from(general_source), Some(FfiEntity::from(d3_parent)));
+        let (general_status, general_out) = clone_node(
+            FfiEntity::from(general_source),
+            Some(FfiEntity::from(d3_parent)),
+        );
         assert_eq!(general_status, StatusCode::Ok);
         assert_ne!(general_out, FfiEntity(0));
-
     })
     .expect("no world is bound");
 }
@@ -293,7 +281,6 @@ fn node_clone_2d_preserves_2d_transform() {
     };
     world.add_component(source, local);
     let (out, status) = enter_world(&mut world, |_| {
-
         // `clone_node` never sets has_transform_3d, as a 2D clone requires.
         let (status, out) = clone_node(FfiEntity::from(source), None);
         (out, status)
@@ -326,7 +313,6 @@ fn node_clone_general_has_no_transforms() {
     let mut world = setup_node_world();
     let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
     let (out, status) = enter_world(&mut world, |_| {
-
         let (status, out) = clone_node(FfiEntity::from(source), None);
         (out, status)
     })

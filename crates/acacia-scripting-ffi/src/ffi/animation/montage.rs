@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiMontageHandle, StatusCode, report};
@@ -31,10 +31,9 @@ pub extern "C" fn acacia_animator3d_play_montage(
     speed: f32,
     out: Out<'_, FfiMontageHandle>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     // Look up the montage asset via the FFI handle table.
     let montage_result = resolve_montage_asset(montage_handle);
@@ -107,10 +106,9 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
         Ok(slot) => slot,
         Err(err) => return report("slot_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     with_animator!(entity, |animator| {
         out.write(animator.is_montage_active(slot) as u8);

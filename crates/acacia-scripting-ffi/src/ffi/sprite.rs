@@ -8,7 +8,7 @@
 
 use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{IdOut, copy_truncating, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, IdOut, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
@@ -77,10 +77,9 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
         return StatusCode::InvalidArgument;
@@ -116,10 +115,9 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
         return StatusCode::InvalidArgument;
@@ -147,10 +145,9 @@ pub extern "C" fn acacia_texture_atlas_image_id(
     handle: u64,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
         set_last_error("handle is not a loaded TextureAtlas");
         return StatusCode::InvalidArgument;
@@ -171,10 +168,9 @@ pub extern "C" fn acacia_texture_atlas_image_id(
 /// big-endian UUID buffer.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     let Some(sprite) = loaded_asset::<Sprite>(handle) else {
         set_last_error("handle is not a loaded Sprite");
         return StatusCode::InvalidArgument;

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{IdOut, Out, required};
+use acacia_scripting_core::abi::{ArgError, IdOut, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -36,10 +36,9 @@ pub extern "C" fn acacia_node_get_dimension(
     entity: FfiEntity,
     out_dimension: Out<'_, u8>,
 ) -> StatusCode {
-    let out_dimension = match required(out_dimension) {
-        Ok(out) => out,
-        Err(err) => return report("out_dimension", err),
-    };
+    if out_dimension.is_null() {
+        return report("out_dimension", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -97,10 +96,9 @@ pub extern "C" fn acacia_node_get_loaded_root_id(
     entity: FfiEntity,
     out_node_id: IdOut<'_>,
 ) -> StatusCode {
-    let out_node_id = match required(out_node_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_node_id", err),
-    };
+    if out_node_id.is_null() {
+        return report("out_node_id", ArgError::Null { len: None });
+    }
 
     match with_world(|world| {
         let entity = acacia_core::Entity::from(entity);
@@ -132,10 +130,9 @@ pub extern "C" fn acacia_node_get_loaded_root_id(
 /// applies at the flush, so it returns `NotReady` instead.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
-    let out_node_id = match required(out_node_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_node_id", err),
-    };
+    if out_node_id.is_null() {
+        return report("out_node_id", ArgError::Null { len: None });
+    }
 
     match with_world_mut(|world| {
         let entity = acacia_core::Entity::from(entity);

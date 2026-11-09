@@ -107,7 +107,7 @@ fn resize_bounds_rejects_bounds_it_cannot_hold() {
 
         let [mut x, mut y, mut width] = [Slot::new(0), Slot::new(0), Slot::new(0)];
         assert_eq!(
-            acacia_tilemap_get_cell_bounds(entity, x.out(), y.out(), width.out(), None),
+            acacia_tilemap_get_cell_bounds(entity, x.out(), y.out(), width.out(), Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_height: null pointer");

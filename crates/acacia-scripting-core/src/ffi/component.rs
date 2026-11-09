@@ -1,6 +1,6 @@
 use acacia_core::ComponentTypeId;
 
-use crate::abi::{ArgError, Out, out_slice, required, slice};
+use crate::abi::{ArgError, Out, out_slice, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, DeferredComponentValue, is_deferred};
@@ -266,10 +266,9 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
             },
         );
     }
-    let out_index = match required(out_index) {
-        Ok(out_index) => out_index,
-        Err(err) => return report("out_index", err),
-    };
+    if out_index.is_null() {
+        return report("out_index", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `data` as `data_len` bytes of one component value,
     // unchanged for the call.
     let bytes = match unsafe { slice(data, data_len) } {

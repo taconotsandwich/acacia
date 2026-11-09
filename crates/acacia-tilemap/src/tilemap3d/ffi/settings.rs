@@ -2,10 +2,8 @@
 //! casting. A set defers during script dispatch, and the calling script
 //! reads its own pending value back.
 
-use std::mem::MaybeUninit;
-
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_value, overlay_record_value,
@@ -67,7 +65,7 @@ fn read_vec3(
     entity: FfiEntity,
     key: &'static str,
     read: fn(&Tilemap3D) -> Vec3,
-    out: &mut MaybeUninit<FfiVec3>,
+    out: Out<'_, FfiVec3>,
 ) -> StatusCode {
     with_tilemap(entity, |_, e, tilemap| {
         out.write(ffi_vec3(observed(e, key, read(tilemap))));
@@ -81,10 +79,10 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(
     entity: FfiEntity,
     out_cell_size: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    match required(out_cell_size) {
-        Ok(out) => read_vec3(entity, CELL_SIZE, Tilemap3D::cell_size, out),
-        Err(err) => report("out_cell_size", err),
+    if out_cell_size.is_null() {
+        return report("out_cell_size", ArgError::Null { len: None });
     }
+    read_vec3(entity, CELL_SIZE, Tilemap3D::cell_size, out_cell_size)
 }
 
 /// Set the size of one cell; every component must be finite and above
@@ -107,10 +105,10 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
     entity: FfiEntity,
     out_tile_anchor: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    match required(out_tile_anchor) {
-        Ok(out) => read_vec3(entity, TILE_ANCHOR, Tilemap3D::tile_anchor, out),
-        Err(err) => report("out_tile_anchor", err),
+    if out_tile_anchor.is_null() {
+        return report("out_tile_anchor", ArgError::Null { len: None });
     }
+    read_vec3(entity, TILE_ANCHOR, Tilemap3D::tile_anchor, out_tile_anchor)
 }
 
 /// Set where a tile sits in its cell; every component must be finite.
@@ -132,10 +130,9 @@ pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
     entity: FfiEntity,
     out_cast_shadows: Out<'_, u8>,
 ) -> StatusCode {
-    let out_cast_shadows = match required(out_cast_shadows) {
-        Ok(out) => out,
-        Err(err) => return report("out_cast_shadows", err),
-    };
+    if out_cast_shadows.is_null() {
+        return report("out_cast_shadows", ArgError::Null { len: None });
+    }
     with_tilemap(entity, |_, e, tilemap| {
         let cast = observed(e, CAST_SHADOWS, tilemap.cast_shadows());
         out_cast_shadows.write(u8::from(cast));

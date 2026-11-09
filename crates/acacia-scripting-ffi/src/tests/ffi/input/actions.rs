@@ -169,7 +169,7 @@ fn was_released_no_world_returns_false() {
 
 #[test]
 fn get_value_null_returns_invalid_argument() {
-    let status = acacia_input_get_value(0, 1, None);
+    let status = acacia_input_get_value(0, 1, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
@@ -179,11 +179,10 @@ fn get_value_null_returns_invalid_argument() {
 
 #[test]
 fn get_value_no_world_writes_zero() {
-    let mut value = MaybeUninit::new(999.0f32);
-    let status = acacia_input_get_value(0, 1, Some(&mut value));
+    let mut value = 999.0f32;
+    let status = acacia_input_get_value(0, 1, Out::from(&mut value));
     assert_eq!(status, StatusCode::InternalError);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    assert_eq!(unsafe { value.assume_init() }, 0.0);
+    assert_eq!(value, 0.0);
 }
 
 #[test]
@@ -204,11 +203,9 @@ fn get_value_with_axis_intent() {
             });
     }
     enter_world(&mut world, |_| {
-        let mut value = MaybeUninit::<f32>::uninit();
-        let status = acacia_input_get_value(0, action_id, Some(&mut value));
+        let mut value = 0.0_f32;
+        let status = acacia_input_get_value(0, action_id, Out::from(&mut value));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let value = unsafe { value.assume_init() };
         assert!((value - 0.75).abs() < 1e-6);
     })
     .expect("no world is bound");
@@ -226,47 +223,48 @@ fn get_value_bool_no_world_returns_false() {
 
 #[test]
 fn get_value_vec2_null_returns_invalid_argument() {
-    let status = acacia_input_get_value_vec2(0, 1, None);
+    let status = acacia_input_get_value_vec2(0, 1, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
 #[test]
 fn get_value_vec2_no_world_writes_zero() {
-    let mut v = MaybeUninit::new(FfiVec2 { x: 99.0, y: 99.0 });
-    let status = acacia_input_get_value_vec2(0, 1, Some(&mut v));
+    let mut v = FfiVec2 { x: 99.0, y: 99.0 };
+    let status = acacia_input_get_value_vec2(0, 1, Out::from(&mut v));
     assert_eq!(status, StatusCode::InternalError);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    let v = unsafe { v.assume_init() };
     assert_eq!(v.x, 0.0);
     assert_eq!(v.y, 0.0);
 }
 
 #[test]
 fn get_value_tagged_null_returns_invalid_argument() {
-    let status = acacia_input_get_value_tagged(0, 1, None);
+    let status = acacia_input_get_value_tagged(0, 1, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
-#[test]
-fn get_value_tagged_no_world_writes_none() {
-    let mut value = MaybeUninit::new(FfiControlValue {
+/// A control value whose fields differ from every value the exports write.
+fn unwritten_control_value() -> FfiControlValue {
+    FfiControlValue {
         value_type: 99,
-        value_f0: 1.0,
-        value_f1: 1.0,
-        value_f2: 1.0,
-        value_f3: 1.0,
-        value_f4: 1.0,
-        value_f5: 1.0,
-        value_f6: 1.0,
+        value_f0: f32::NAN,
+        value_f1: f32::NAN,
+        value_f2: f32::NAN,
+        value_f3: f32::NAN,
+        value_f4: f32::NAN,
+        value_f5: f32::NAN,
+        value_f6: f32::NAN,
         custom_type_id: 99,
         custom_schema_hash: 99,
         custom_actuated: 99,
         payload_len: 99,
-    });
-    let status = acacia_input_get_value_tagged(0, 1, Some(&mut value));
+    }
+}
+
+#[test]
+fn get_value_tagged_no_world_writes_none() {
+    let mut value = unwritten_control_value();
+    let status = acacia_input_get_value_tagged(0, 1, Out::from(&mut value));
     assert_eq!(status, StatusCode::InternalError);
-    // SAFETY: the slot starts initialized and the export only stores whole values.
-    let value = unsafe { value.assume_init() };
     assert_eq!(value.value_type, 0);
     assert_eq!(value.payload_len, 0);
 }
@@ -293,11 +291,9 @@ fn get_value_tagged_reads_pose_value() {
             });
     }
     enter_world(&mut world, |_| {
-        let mut value = MaybeUninit::uninit();
-        let status = acacia_input_get_value_tagged(0, action_id, Some(&mut value));
+        let mut value = unwritten_control_value();
+        let status = acacia_input_get_value_tagged(0, action_id, Out::from(&mut value));
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let value: FfiControlValue = unsafe { value.assume_init() };
         assert_eq!(value.value_type, 6);
         assert_eq!(value.value_f0, 1.0);
         assert_eq!(value.value_f1, 2.0);
@@ -331,10 +327,10 @@ fn get_value_custom_reads_matching_payload() {
             });
     }
     enter_world(&mut world, |_| {
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
         // SAFETY: A null `out_ptr` is one of the two cases `acacia_input_get_value_custom`
         // documents, so with capacity 0 this is a size query that writes no payload bytes;
-        // `required` is a local `MaybeUninit<i32>` borrowed exclusively for the out slot.
+        // `required` is a local `i32` borrowed exclusively for the out slot.
         let status = unsafe {
             acacia_input_get_value_custom(
                 0,
@@ -343,12 +339,11 @@ fn get_value_custom_reads_matching_payload() {
                 acacia_input_action_value_schema_hash(0, action_id),
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 4);
+        assert_eq!(required, 4);
 
         let mut payload = [0u8; 4];
         // SAFETY: `payload` is a live, unaliased 4-byte array on this frame and `payload.len()` is
@@ -361,12 +356,11 @@ fn get_value_custom_reads_matching_payload() {
                 acacia_input_action_value_schema_hash(0, action_id),
                 payload.as_mut_ptr(),
                 payload.len() as i32,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 4);
+        assert_eq!(required, 4);
         assert_eq!(payload, [1, 2, 3, 4]);
     })
     .expect("no world is bound");
@@ -381,7 +375,7 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
         .action_maps
         .custom_value_schema_hash(type_id);
     enter_world(&mut world, |_| {
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
         // SAFETY: `out_ptr` is null, which the export's contract allows, so this size query writes
         // no payload; only the local `required` slot is written, through its exclusive borrow.
         let status = unsafe {
@@ -392,12 +386,11 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
                 schema_hash,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(status, StatusCode::ComponentNotFound);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 0);
+        assert_eq!(required, 0);
     })
     .expect("no world is bound");
     {
@@ -415,7 +408,7 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
             });
     }
     enter_world(&mut world, |_| {
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
         // SAFETY: Null `out_ptr` with capacity 0 is the documented size query, so after the empty
         // payload was pushed the export still writes no payload bytes, only `required`.
         let status = unsafe {
@@ -426,12 +419,11 @@ fn get_value_custom_distinguishes_empty_payload_from_missing_value() {
                 schema_hash,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(status, StatusCode::Ok);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 0);
+        assert_eq!(required, 0);
     })
     .expect("no world is bound");
 }
@@ -513,7 +505,7 @@ fn read_history_with_payloads_copies_custom_payload() {
     enter_world(&mut world, |_| {
         let schema_hash = acacia_input_action_value_schema_hash(0, action_id);
 
-        let mut payload_required = MaybeUninit::new(0);
+        let mut payload_required = 0;
         // SAFETY: Both `out_ptr` and `payload_ptr` are null, the size query the contract allows, so
         // no entry or payload byte is written; `payload_required` is an exclusive borrow of a local
         // slot.
@@ -526,12 +518,11 @@ fn read_history_with_payloads_copies_custom_payload() {
                 0,
                 std::ptr::null_mut(),
                 0,
-                Some(&mut payload_required),
+                Out::from(&mut payload_required),
             )
         };
         assert_eq!(count, 1);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { payload_required.assume_init() }, 4);
+        assert_eq!(payload_required, 4);
 
         let mut entry = FfiIntentEntry {
             action_id: 0,
@@ -568,7 +559,7 @@ fn read_history_with_payloads_copies_custom_payload() {
                 1,
                 payload.as_mut_ptr(),
                 payload.len() as i32,
-                Some(&mut payload_required),
+                Out::from(&mut payload_required),
             )
         };
         assert_eq!(count, 1);
@@ -591,7 +582,7 @@ fn read_history_with_payloads_copies_custom_payload() {
                 1,
                 payload.as_mut_ptr(),
                 4,
-                Some(&mut payload_required),
+                Out::from(&mut payload_required),
             )
         };
         assert_eq!(count, 1);
@@ -611,13 +602,12 @@ fn read_history_with_payloads_copies_custom_payload() {
                     0,
                     std::ptr::null_mut(),
                     0,
-                    Some(&mut payload_required),
+                    Out::from(&mut payload_required),
                 )
             },
             0
         );
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { payload_required.assume_init() }, 0);
+        assert_eq!(payload_required, 0);
     })
     .expect("no world is bound");
 }

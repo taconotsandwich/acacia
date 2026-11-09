@@ -1,19 +1,23 @@
 use super::support::{audio_world, make_audio_handle, play};
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioClock, AudioCommand, BeatClock};
-use std::mem::MaybeUninit;
 
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// The sample and seconds the clock quantizes `kind` and `multiple` to.
 fn quantize(kind: u8, multiple: u8) -> Result<(u64, f64), StatusCode> {
-    let mut sample = MaybeUninit::uninit();
-    let mut seconds = MaybeUninit::uninit();
-    match acacia_audio_clock_quantize(kind, multiple, Some(&mut sample), Some(&mut seconds)) {
-        // SAFETY: the export writes both outputs before it returns `Ok`.
-        StatusCode::Ok => Ok(unsafe { (sample.assume_init(), seconds.assume_init()) }),
+    let mut sample = 0_u64;
+    let mut seconds = 0.0_f64;
+    match acacia_audio_clock_quantize(
+        kind,
+        multiple,
+        Out::from(&mut sample),
+        Out::from(&mut seconds),
+    ) {
+        StatusCode::Ok => Ok((sample, seconds)),
         status => Err(status),
     }
 }
@@ -50,14 +54,13 @@ fn managed_clock_controls_preserve_tempo_continuity_and_quantize_to_exact_sample
         assert_eq!(quantize(3, 1).map(|(sample, _)| sample), Ok(120_000));
         assert_eq!(quantize(255, 1), Err(StatusCode::InvalidArgument));
         assert_eq!(quantize(4, 0), Err(StatusCode::InvalidArgument));
-        let mut seconds = MaybeUninit::new(-1.0);
+        let mut seconds = -1.0_f64;
         assert_eq!(
-            acacia_audio_clock_quantize(0, 1, None, Some(&mut seconds)),
+            acacia_audio_clock_quantize(0, 1, Out::null(), Out::from(&mut seconds)),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "sample: null pointer");
-        // SAFETY: `seconds` started initialized.
-        assert_eq!(unsafe { seconds.assume_init() }, -1.0);
+        assert_eq!(seconds, -1.0);
         for bpm in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MAX] {
             assert_eq!(acacia_audio_clock_set_bpm(bpm), StatusCode::InvalidArgument);
         }

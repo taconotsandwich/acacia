@@ -22,10 +22,7 @@
             let entity = acacia_entity_create();
 
             let ffi = automatic_camera();
-            assert_eq!(
-                acacia_camera3d_set(entity, Some(&ffi)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&ffi)), StatusCode::Ok);
             let camera = scope.with_mut(|world| {
                 world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
@@ -55,10 +52,7 @@
                 has_exposure_mode: 0,
                 ..ffi
             };
-            assert_eq!(
-                acacia_camera3d_set(entity, Some(&unset)),
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_camera3d_set(entity, Some(&unset)), StatusCode::Ok);
             let camera = scope.with_mut(|world| {
                 world
                     .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
@@ -67,7 +61,6 @@
             });
             assert_eq!(camera.exposure.mode, None);
             assert_eq!(get_cam(entity).exposure_mode, FfiExposureMode::FIXED);
-
         })
         .expect("no world is bound");
     }
@@ -130,7 +123,6 @@
                         .is_none()
                 );
             });
-
         })
         .expect("no world is bound");
     }
@@ -143,14 +135,13 @@
             let entity = acacia_entity_create();
             let e = acacia_core::Entity::from(entity);
             let read = || {
-                let mut ev100 = MaybeUninit::new(f32::NAN);
-                let status = acacia_camera3d_get_exposure_ev100(entity, Some(&mut ev100));
-                // SAFETY: the slot starts initialized and the export only stores whole values.
-                (status, unsafe { ev100.assume_init() })
+                let mut ev100 = f32::NAN;
+                let status = acacia_camera3d_get_exposure_ev100(entity, Out::from(&mut ev100));
+                (status, ev100)
             };
             assert_eq!(read().0, StatusCode::ComponentNotFound);
             assert_eq!(
-                acacia_camera3d_get_exposure_ev100(entity, None),
+                acacia_camera3d_get_exposure_ev100(entity, Out::null()),
                 StatusCode::InvalidArgument
             );
 
@@ -171,7 +162,6 @@
             adapted.set(e, 6.5);
             scope.with_mut(|world| world.insert_resource(adapted));
             assert_eq!(read(), (StatusCode::Ok, 6.5));
-
         })
         .expect("no world is bound");
     }

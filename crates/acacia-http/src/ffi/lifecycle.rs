@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use acacia_scripting_core::abi::{self, In, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
@@ -58,10 +58,9 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     execution: u8,
     out_route_id: Out<'_, u64>,
 ) -> u32 {
-    let out_route_id = match required(out_route_id) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_route_id", err),
-    };
+    if out_route_id.is_null() {
+        return bad_arg("out_route_id", ArgError::Null { len: None });
+    }
     let method_len = match text_len("method", method_len, 32) {
         Ok(len) => len,
         Err(code) => return code,
@@ -125,10 +124,9 @@ pub unsafe extern "C" fn acacia_http_server_start(
         Ok(config) => config,
         Err(err) => return bad_arg("config", err),
     };
-    let out_info = match required(out_info) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_info", err),
-    };
+    if out_info.is_null() {
+        return bad_arg("out_info", ArgError::Null { len: None });
+    }
     let bind_addr_len = match text_len("bind_addr", bind_addr_len, 128) {
         Ok(len) => len,
         Err(code) => return code,
@@ -216,10 +214,9 @@ pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_status(out_status: Out<'_, FfiHttpServerStatus>) -> u32 {
-    let out_status = match required(out_status) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_status", err),
-    };
+    if out_status.is_null() {
+        return bad_arg("out_status", ArgError::Null { len: None });
+    }
     match with_server(|server| Ok(server.status())) {
         Ok(status) => {
             out_status.write(FfiHttpServerStatus {
@@ -249,10 +246,9 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
     output_capacity: u64,
     out_required: Out<'_, u64>,
 ) -> u32 {
-    let out_required = match required(out_required) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_required", err),
-    };
+    if out_required.is_null() {
+        return bad_arg("out_required", ArgError::Null { len: None });
+    }
     let address = match with_server(|server| {
         server
             .status()
@@ -281,10 +277,9 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> u32 {
-    let out_stats = match required(out_stats) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_stats", err),
-    };
+    if out_stats.is_null() {
+        return bad_arg("out_stats", ArgError::Null { len: None });
+    }
     match with_server(|server| Ok(server.stats())) {
         Ok(stats) => {
             out_stats.write(stats.into());

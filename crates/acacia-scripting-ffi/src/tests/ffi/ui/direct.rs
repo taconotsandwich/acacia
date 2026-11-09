@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 use acacia_ui_api::*;
 
 fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> {
@@ -25,20 +26,18 @@ fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> 
 /// Run one encoded batch through the export, returning its status and both
 /// outputs.
 fn execute(input: &[u8]) -> (StatusCode, *mut u8, i32) {
-    let mut message = MaybeUninit::uninit();
-    let mut len = MaybeUninit::uninit();
+    let mut message = std::ptr::NonNull::dangling().as_ptr();
+    let mut len = 0_i32;
     // SAFETY: `input` is readable for its whole length.
     let status = unsafe {
         acacia_ui_presentation_execute(
             input.as_ptr(),
             input.len() as i32,
-            Some(&mut message),
-            Some(&mut len),
+            Out::from(&mut message),
+            Out::from(&mut len),
         )
     };
-    // SAFETY: with both outputs present, the export writes them before any
-    // other check.
-    unsafe { (status, message.assume_init(), len.assume_init()) }
+    (status, message, len)
 }
 
 fn results(bytes: &[u8]) -> Vec<UiCommandResult> {
@@ -214,10 +213,10 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
 #[test]
 fn direct_transport_checks_buffers_and_world_presence() {
     assert_eq!(
-        // SAFETY: `out_message` and `out_len` are `None`, so `required(out_message)` returns before
+        // SAFETY: `out_message` and `out_len` are null, so `required(out_message)` returns before
         // `input` is read; the null `input` comes with length 0, which `slice` would also accept as
         // empty.
-        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, None, None) },
+        unsafe { acacia_ui_presentation_execute(std::ptr::null(), 0, Out::null(), Out::null()) },
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -235,8 +234,8 @@ fn direct_transport_checks_buffers_and_world_presence() {
 
 #[test]
 fn direct_input_errors_name_the_argument() {
-    let mut message = MaybeUninit::uninit();
-    let mut len = MaybeUninit::uninit();
+    let mut message = std::ptr::null_mut::<u8>();
+    let mut len = 0_i32;
     for (input_len, error) in [
         (5, "input: null pointer with length 5"),
         (-1, "input: negative length -1"),
@@ -247,8 +246,8 @@ fn direct_input_errors_name_the_argument() {
             acacia_ui_presentation_execute(
                 std::ptr::null(),
                 input_len,
-                Some(&mut message),
-                Some(&mut len),
+                Out::from(&mut message),
+                Out::from(&mut len),
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);
@@ -259,7 +258,12 @@ fn direct_input_errors_name_the_argument() {
     }
     // SAFETY: a zero length never reads the input.
     let status = unsafe {
-        acacia_ui_presentation_execute(std::ptr::null(), 0, Some(&mut message), Some(&mut len))
+        acacia_ui_presentation_execute(
+            std::ptr::null(),
+            0,
+            Out::from(&mut message),
+            Out::from(&mut len),
+        )
     };
     assert_eq!(
         status,

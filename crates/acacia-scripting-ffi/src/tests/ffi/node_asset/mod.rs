@@ -2,11 +2,11 @@ use super::{
     acacia_node_asset_instantiate, acacia_node_asset_load_ref, acacia_node_asset_root_dimension,
     acacia_node_asset_unload,
 };
-use std::mem::MaybeUninit;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, HandleState};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode};
 
@@ -107,7 +107,7 @@ fn node_asset_load_ref_no_world_returns_zero() {
 
 #[test]
 fn node_asset_root_dimension_rejects_null_output() {
-    let status = acacia_node_asset_root_dimension(1, None);
+    let status = acacia_node_asset_root_dimension(1, Out::null());
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
@@ -126,12 +126,10 @@ fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
         &general_root_toml(uuid::Uuid::new_v4(), uuid::Uuid::new_v4()),
     );
 
-    let mut dimension = MaybeUninit::<u8>::uninit();
-    let status = acacia_node_asset_root_dimension(handle, Some(&mut dimension));
+    let mut dimension = 0_u8;
+    let status = acacia_node_asset_root_dimension(handle, Out::from(&mut dimension));
 
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    let dimension = unsafe { dimension.assume_init() };
     assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
 }
 
@@ -345,13 +343,11 @@ fn node_asset_ffi_reserves_until_flush_and_keeps_data_after_unload() {
     let root = enter_world(scope.world(), |_| {
         let root = acacia_node_asset_instantiate(handle, spawn_options(identity_transform(), 0));
         assert_ne!(root.0, 0);
-        let mut dimension = MaybeUninit::<u8>::uninit();
+        let mut dimension = 0_u8;
         assert_eq!(
-            crate::ffi::node::acacia_node_get_dimension(root, Some(&mut dimension)),
+            crate::ffi::node::acacia_node_get_dimension(root, Out::from(&mut dimension)),
             StatusCode::Ok
         );
-        // SAFETY: the export returned Ok, so it wrote the slot.
-        let dimension = unsafe { dimension.assume_init() };
         assert_eq!(dimension, acacia_node::NodeDimension::General.as_u8());
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
         root

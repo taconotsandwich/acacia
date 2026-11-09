@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{FfiBehaviorState, FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance};
@@ -12,10 +12,9 @@ pub extern "C" fn acacia_behavior_get_state(
     handle: u64,
     out_state: Out<'_, FfiBehaviorState>,
 ) -> StatusCode {
-    let out_state = match required(out_state) {
-        Ok(out) => out,
-        Err(err) => return report("out_state", err),
-    };
+    if out_state.is_null() {
+        return report("out_state", ArgError::Null { len: None });
+    }
     let owner = owner(entity, script_type_id, attachment_identity);
     match with_instance(owner, handle, encode_state) {
         Ok(state) => {

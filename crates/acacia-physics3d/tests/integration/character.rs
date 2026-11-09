@@ -6,12 +6,13 @@ use acacia_physics3d::ffi::character::{
     acacia_character_controller3d_set_step_height,
 };
 use acacia_physics3d::{CharacterController3D, CharacterMotionBuffer3D};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::written;
+use crate::{ZERO, written};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -67,7 +68,10 @@ fn get_is_grounded_default_false() {
         scope.with_mut(|world| world.add_component(e, CharacterController3D::default()));
 
         assert_eq!(
-            written(|out| acacia_character_controller3d_get_is_grounded(entity, out)),
+            written(
+                u8::MAX,
+                |out| acacia_character_controller3d_get_is_grounded(entity, out)
+            ),
             Ok(0)
         );
     })
@@ -87,7 +91,10 @@ fn get_is_grounded_returns_1_when_grounded() {
         scope.with_mut(|world| world.add_component(e, cc));
 
         assert_eq!(
-            written(|out| acacia_character_controller3d_get_is_grounded(entity, out)),
+            written(
+                u8::MAX,
+                |out| acacia_character_controller3d_get_is_grounded(entity, out)
+            ),
             Ok(1)
         );
     })
@@ -99,7 +106,7 @@ fn get_is_grounded_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_character_controller3d_get_is_grounded(entity, None);
+        let status = acacia_character_controller3d_get_is_grounded(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out: null pointer");
     })
@@ -111,7 +118,9 @@ fn get_is_grounded_no_component_returns_not_found() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = written(|out| acacia_character_controller3d_get_is_grounded(entity, out));
+        let status = written(u8::MAX, |out| {
+            acacia_character_controller3d_get_is_grounded(entity, out)
+        });
         assert_eq!(status, Err(StatusCode::ComponentNotFound));
     })
     .expect("no world is bound");
@@ -129,8 +138,10 @@ fn get_ground_normal_round_trip() {
         };
         scope.with_mut(|world| world.add_component(e, cc));
 
-        let out = written(|out| acacia_character_controller3d_get_ground_normal(entity, out))
-            .expect("the controller has a ground normal");
+        let out = written(ZERO, |out| {
+            acacia_character_controller3d_get_ground_normal(entity, out)
+        })
+        .expect("the controller has a ground normal");
         assert_eq!(out.y, 1.0);
     })
     .expect("no world is bound");
@@ -141,7 +152,7 @@ fn get_ground_normal_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_character_controller3d_get_ground_normal(entity, None);
+        let status = acacia_character_controller3d_get_ground_normal(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -159,8 +170,10 @@ fn get_velocity_round_trip() {
         };
         scope.with_mut(|world| world.add_component(e, cc));
 
-        let out = written(|out| acacia_character_controller3d_get_velocity(entity, out))
-            .expect("the controller has a velocity");
+        let out = written(ZERO, |out| {
+            acacia_character_controller3d_get_velocity(entity, out)
+        })
+        .expect("the controller has a velocity");
         assert_eq!(out.x, 1.0);
         assert_eq!(out.y, 2.0);
         assert_eq!(out.z, 3.0);
@@ -173,7 +186,7 @@ fn get_velocity_null_ptr_returns_invalid_argument() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_character_controller3d_get_velocity(entity, None);
+        let status = acacia_character_controller3d_get_velocity(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -273,7 +286,9 @@ fn get_is_grounded_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = written(|out| acacia_character_controller3d_get_is_grounded(entity, out));
+        let status = written(u8::MAX, |out| {
+            acacia_character_controller3d_get_is_grounded(entity, out)
+        });
         assert_eq!(status, Err(StatusCode::EntityDead));
     })
     .expect("no world is bound");
@@ -281,6 +296,8 @@ fn get_is_grounded_dead_entity_returns_entity_dead() {
 
 #[test]
 fn get_is_grounded_no_world_returns_internal_error() {
-    let status = written(|out| acacia_character_controller3d_get_is_grounded(FfiEntity(1), out));
+    let status = written(u8::MAX, |out| {
+        acacia_character_controller3d_get_is_grounded(FfiEntity(1), out)
+    });
     assert_eq!(status, Err(StatusCode::InternalError));
 }

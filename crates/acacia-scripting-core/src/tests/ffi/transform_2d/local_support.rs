@@ -1,5 +1,5 @@
 use super::*;
-use std::mem::MaybeUninit;
+use crate::abi::out_value;
 use crate::ffi::world_ptr::enter_world;
 use crate::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
@@ -27,28 +27,35 @@ fn setup() -> (World, FfiEntity) {
     (world, FfiEntity::from(entity))
 }
 
+/// A sentinel the getters overwrite; any field left unwritten fails later
+/// comparisons.
+const NAN_VEC2: FfiVec2 = FfiVec2 {
+    x: f32::NAN,
+    y: f32::NAN,
+};
+
 fn get_position(entity: FfiEntity) -> FfiVec2 {
-    let mut out = MaybeUninit::uninit();
-    let status = acacia_entity_get_position_2d(entity, Some(&mut out));
+    let mut out = NAN_VEC2;
+    let status = acacia_entity_get_position_2d(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    out
 }
 
 fn get_rotation(entity: FfiEntity) -> f32 {
-    let mut out = MaybeUninit::uninit();
-    let status = acacia_entity_get_rotation_2d(entity, Some(&mut out));
+    let (status, out) = out_value(|out| acacia_entity_get_rotation_2d(entity, out));
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    out
 }
 
 fn get_transform(entity: FfiEntity) -> FfiTransform2D {
-    let mut out = MaybeUninit::uninit();
-    let status = acacia_entity_get_transform_2d(entity, Some(&mut out));
+    let mut out = FfiTransform2D {
+        position: NAN_VEC2,
+        rotation: f32::NAN,
+        scale: NAN_VEC2,
+    };
+    let status = acacia_entity_get_transform_2d(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
-    // SAFETY: the export returned Ok, so it wrote the slot.
-    unsafe { out.assume_init() }
+    out
 }
 
 fn set_position(entity: FfiEntity, x: f32, y: f32) {

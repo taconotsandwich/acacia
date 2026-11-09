@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::{FfiColor, FfiEntity, FfiParticle, StatusCode, report};
 use acacia_vfx::Particle;
 
@@ -53,10 +53,9 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `out_particles` as `capacity` writable records.
     let out_particles = match unsafe { out_slice(out_particles, capacity) } {
         Ok(out) => out,
@@ -96,9 +95,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_particles(
     };
     with_cpu_particle_system!(write_component_or_report, entity, system_kind, |system| {
         let written = system.write_particles_from(written.iter().map(decode));
-        if let Some(out_written) = out_written {
-            out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
-        }
+        out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         StatusCode::Ok
     })
 }

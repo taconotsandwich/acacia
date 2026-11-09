@@ -19,17 +19,6 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
-use std::mem::MaybeUninit;
-
-/// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T>(call: impl FnOnce(Out<'_, T>) -> StatusCode) -> Result<T, StatusCode> {
-    let mut slot = MaybeUninit::uninit();
-    match call(Some(&mut slot)) {
-        // SAFETY: the physics2d exports write their output before returning Ok.
-        StatusCode::Ok => Ok(unsafe { slot.assume_init() }),
-        status => Err(status),
-    }
-}
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -52,7 +41,11 @@ fn gravity_get_set_default_world() {
             acacia_physics_2d_set_gravity(0, Some(&new_gravity)),
             StatusCode::Ok
         );
-        let out = written(|out| acacia_physics_2d_get_gravity(0, out)).expect("gravity reads back");
+        let mut out = FfiVec2 { x: 0.0, y: 0.0 };
+        assert_eq!(
+            acacia_physics_2d_get_gravity(0, Out::from(&mut out)),
+            StatusCode::Ok
+        );
         assert_eq!(out.y, -42.0);
     })
     .expect("no world is bound");

@@ -1,6 +1,6 @@
 use super::helpers::control_id_for;
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
@@ -97,62 +97,41 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let p = input.raw_state.mouse.position;
-        out.write(FfiVec2 { x: p[0], y: p[1] });
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            out.write(FfiVec2 { x: 0.0, y: 0.0 });
-            StatusCode::Ok
-        }
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    let p = with_world(|world| world.resource::<InputResource>().raw_state.mouse.position)
+        .unwrap_or([0.0, 0.0]);
+    out.write(FfiVec2 { x: p[0], y: p[1] });
+    StatusCode::Ok
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let d = input.raw_state.mouse.delta;
-        out.write(FfiVec2 { x: d[0], y: d[1] });
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            out.write(FfiVec2 { x: 0.0, y: 0.0 });
-            StatusCode::Ok
-        }
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    let d = with_world(|world| world.resource::<InputResource>().raw_state.mouse.delta)
+        .unwrap_or([0.0, 0.0]);
+    out.write(FfiVec2 { x: d[0], y: d[1] });
+    StatusCode::Ok
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
-    match with_world(|world| {
-        let input = world.resource::<InputResource>();
-        let s = input.raw_state.mouse.scroll_delta;
-        out.write(FfiVec2 { x: s[0], y: s[1] });
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            out.write(FfiVec2 { x: 0.0, y: 0.0 });
-            StatusCode::Ok
-        }
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
     }
+    let s = with_world(|world| {
+        world
+            .resource::<InputResource>()
+            .raw_state
+            .mouse
+            .scroll_delta
+    })
+    .unwrap_or([0.0, 0.0]);
+    out.write(FfiVec2 { x: s[0], y: s[1] });
+    StatusCode::Ok
 }
 
 #[unsafe(no_mangle)]

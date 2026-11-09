@@ -200,9 +200,7 @@ pub extern "C" fn acacia_tiled_nav_tick_streaming(
         (out_failed, result.failed),
         (out_excess_in_range, result.excess_in_range),
     ] {
-        if let Some(out) = out {
-            out.write(value);
-        }
+        out.write(value);
     }
     true
 }

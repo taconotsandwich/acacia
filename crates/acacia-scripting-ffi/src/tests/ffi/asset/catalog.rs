@@ -1,5 +1,3 @@
-use std::mem::MaybeUninit;
-
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
@@ -11,6 +9,7 @@ use crate::ffi::asset::{
     acacia_asset_add_catalog, acacia_asset_resident_count, acacia_asset_resolve_key,
     acacia_asset_type_compatible_ref, acacia_asset_type_name_ref, acacia_asset_unload_label,
 };
+use acacia_scripting_core::abi::Out;
 
 /// Call the resident-count entry point for a catalog type name (lives outside
 /// any world borrow so a body can mutate the server between counts).
@@ -164,28 +163,27 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     server.add_catalog(catalog);
     world.insert_resource(server);
     with_bound_world(&mut world, || {
-        let mut output = MaybeUninit::new([0xA5; 16]);
-        assert_eq!(resolve_key(key, Some(&mut output)), StatusCode::Ok);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { output.assume_init() }, *id.uuid().as_bytes());
+        let mut output = [0xA5; 16];
+        assert_eq!(resolve_key(key, Out::from(&mut output)), StatusCode::Ok);
+        assert_eq!(output, *id.uuid().as_bytes());
         assert_eq!(resident_count("acacia.render2d.sprite"), 0);
 
-        let mut untouched = MaybeUninit::new([0xA5; 16]);
+        let mut untouched = [0xA5; 16];
         let missing = "project://assets/missing.png";
         assert_eq!(
-            resolve_key(missing, Some(&mut untouched)),
+            resolve_key(missing, Out::from(&mut untouched)),
             StatusCode::InvalidArgument
         );
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { untouched.assume_init() }, [0xA5; 16]);
+        assert_eq!(untouched, [0xA5; 16]);
         // SAFETY: a null pointer with length 0 is the empty buffer.
-        let status = unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, Some(&mut untouched)) };
+        let status =
+            unsafe { acacia_asset_resolve_key(std::ptr::null(), 0, Out::from(&mut untouched)) };
         assert_eq!(status, StatusCode::InvalidArgument);
         // SAFETY: the export rejects the negative length before reading `key`.
-        let status = unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, Some(&mut untouched)) };
+        let status =
+            unsafe { acacia_asset_resolve_key(key.as_ptr(), -1, Out::from(&mut untouched)) };
         assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(resolve_key(key, None), StatusCode::InvalidArgument);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { untouched.assume_init() }, [0xA5; 16]);
+        assert_eq!(resolve_key(key, Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(untouched, [0xA5; 16]);
     });
 }

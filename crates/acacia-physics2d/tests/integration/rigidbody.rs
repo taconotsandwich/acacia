@@ -20,12 +20,11 @@ use acacia_physics2d::ffi::types::{
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, flush_core_commands, take_commands};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-
-use crate::written;
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -61,7 +60,7 @@ fn rigidbody_2d_set_and_get_round_trip() {
             interpolation: 1,
         };
         assert_eq!(acacia_rigidbody2d_set(e, Some(&rb)), StatusCode::Ok);
-        let out = written(|out| acacia_rigidbody2d_get(e, out)).expect("the rigidbody reads back");
+        let out = get_rb_2d(e);
         assert_eq!(out.gravity_scale, 0.5);
         assert_eq!(out.linear_damping, 0.1);
         assert_eq!(out.angular_damping, 0.2);
@@ -199,7 +198,12 @@ fn rb_2d(gravity_scale: f32) -> FfiRigidbody2D {
 }
 
 fn get_rb_2d(entity: FfiEntity) -> FfiRigidbody2D {
-    written(|out| acacia_rigidbody2d_get(entity, out)).expect("the rigidbody reads back")
+    let mut out = rb_2d(0.0);
+    assert_eq!(
+        acacia_rigidbody2d_get(entity, Out::from(&mut out)),
+        StatusCode::Ok
+    );
+    out
 }
 
 /// Read-your-writes: in deferred mode, `acacia_rigidbody2d_set` then

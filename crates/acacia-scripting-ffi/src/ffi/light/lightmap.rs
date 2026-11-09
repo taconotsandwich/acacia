@@ -30,9 +30,7 @@ pub unsafe extern "C" fn acacia_lightmap_data_values(
         set_last_error("lighting data output is too small");
         return -1;
     }
-    if let Some(out_dimensions) = out_dimensions {
-        out_dimensions.write(data.size());
-    }
+    out_dimensions.write(data.size());
     copy_exact(out, channels).required as i32
 }
 

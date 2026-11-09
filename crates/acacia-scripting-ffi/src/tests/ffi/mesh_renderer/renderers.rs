@@ -1,3 +1,23 @@
+    fn blank_mesh_renderer() -> FfiMeshRenderer {
+        FfiMeshRenderer {
+            material: [0; 16],
+            sort_order: 0,
+            sort_layer: 0,
+            casts_shadows: 0,
+            lightmap_scale: 0.0,
+            global_illumination: 0,
+        }
+    }
+
+    fn blank_decal() -> FfiDecal {
+        FfiDecal {
+            material: [0; 16],
+            priority: 0,
+            layer_mask: 0,
+            channels: 0,
+        }
+    }
+
     #[test]
     fn mesh_renderer_round_trip() {
         let mut world = setup_world();
@@ -17,11 +37,9 @@
             let status = acacia_mesh_renderer_set(entity, Some(&mr));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiMeshRenderer>::uninit();
-            let status = acacia_mesh_renderer_get(entity, Some(&mut out));
+            let mut out = blank_mesh_renderer();
+            let status = acacia_mesh_renderer_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            let out = unsafe { out.assume_init() };
             assert_eq!(out.material, *uuid.as_bytes());
             assert_eq!(out.sort_layer, 3);
             assert_eq!(out.sort_order, 42);
@@ -58,11 +76,10 @@
             let status = acacia_mesh_renderer_set(entity, Some(&mr));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiMeshRenderer>::uninit();
-            let status = acacia_mesh_renderer_get(entity, Some(&mut out));
+            let mut out = blank_mesh_renderer();
+            let status = acacia_mesh_renderer_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { out.assume_init() }, mr);
+            assert_eq!(out, mr);
             scope.with_mut(|world| assert!(world.get_component::<MeshRenderer3D>(e).is_none()));
 
             end_script_overlay();
@@ -88,8 +105,7 @@
         let mut world = setup_world();
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
-            let mut out = MaybeUninit::<FfiMeshRenderer>::uninit();
-            let status = acacia_mesh_renderer_get(entity, Some(&mut out));
+            let status = acacia_mesh_renderer_get(entity, Out::from(&mut blank_mesh_renderer()));
             assert_eq!(status, StatusCode::ComponentNotFound);
         })
         .expect("no world is bound");
@@ -130,11 +146,10 @@
             let status = acacia_mesh_filter_set(entity, Some(&filter));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiMeshFilter>::uninit();
-            let status = acacia_mesh_filter_get(entity, Some(&mut out));
+            let mut out = FfiMeshFilter { mesh: [0; 16] };
+            let status = acacia_mesh_filter_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { out.assume_init() }.mesh, *uuid.as_bytes());
+            assert_eq!(out.mesh, *uuid.as_bytes());
         })
         .expect("no world is bound");
     }
@@ -163,11 +178,10 @@
             let status = acacia_decal_set(entity, Some(&decal));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiDecal>::uninit();
-            let status = acacia_decal_get(entity, Some(&mut out));
+            let mut out = blank_decal();
+            let status = acacia_decal_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { out.assume_init() }, decal);
+            assert_eq!(out, decal);
             scope.with_mut(|world| assert!(world.get_component::<Decal>(e).is_none()));
 
             end_script_overlay();
@@ -226,21 +240,18 @@
             };
             assert_eq!(status, StatusCode::Ok);
 
-            let mut matrix_count = MaybeUninit::<u32>::uninit();
-            let status =
-                acacia_skinned_mesh_renderer_get_skin_matrix_count(entity, Some(&mut matrix_count));
-            assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { matrix_count.assume_init() }, 2);
-
-            let mut influence_count = MaybeUninit::<u32>::uninit();
-            let status = acacia_skinned_mesh_renderer_get_skin_influence_count(
+            let mut matrix_count = 0_u32;
+            let status = acacia_skinned_mesh_renderer_get_skin_matrix_count(
                 entity,
-                Some(&mut influence_count),
+                Out::from(&mut matrix_count),
             );
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            assert_eq!(unsafe { influence_count.assume_init() }, 2);
+            assert_eq!(matrix_count, 2);
+
+            let (status, influence_count) =
+                out_value(|out| acacia_skinned_mesh_renderer_get_skin_influence_count(entity, out));
+            assert_eq!(status, StatusCode::Ok);
+            assert_eq!(influence_count, 2);
         })
         .expect("no world is bound");
     }

@@ -3,11 +3,17 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 #[test]
 fn find_by_id_null_required_args_name_the_argument() {
     let id = *uuid::Uuid::new_v4().as_bytes();
-    let mut out = MaybeUninit::uninit();
+    let mut out = FfiEntity(0);
 
-    assert_eq!(acacia_node_find_by_id(None, Some(&mut out)), StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_node_find_by_id(None, Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
     assert_eq!(peek_last_error(), "node_id_ptr: null pointer");
-    assert_eq!(acacia_node_find_by_id(Some(&id), None), StatusCode::InvalidArgument);
+    assert_eq!(
+        acacia_node_find_by_id(Some(&id), Out::null()),
+        StatusCode::InvalidArgument
+    );
     assert_eq!(peek_last_error(), "out_entity: null pointer");
 }
 

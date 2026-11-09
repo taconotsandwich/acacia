@@ -1,17 +1,15 @@
-use std::mem::MaybeUninit;
-
 use super::*;
 use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession};
 use acacia_ecs::World;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
     error_buffer::peek_last_error, ffi::world_ptr::enter_world, time::TimeResource,
 };
 
 fn time_sample() -> FfiNetworkTime {
-    let mut sample = MaybeUninit::uninit();
-    assert_eq!(acacia_net_time(0, Some(&mut sample)), 0);
-    // SAFETY: `acacia_net_time` writes the sample when it returns Ok.
-    unsafe { sample.assume_init() }
+    let mut sample = FfiNetworkTime::default();
+    assert_eq!(acacia_net_time(0, Out::from(&mut sample)), 0);
+    sample
 }
 
 #[test]
@@ -37,7 +35,7 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
         let sample = time_sample();
         assert_eq!(sample.valid, 0);
         assert_eq!(sample.server_tick, 0);
-        assert_ne!(acacia_net_time(0, None), 0);
+        assert_ne!(acacia_net_time(0, Out::null()), 0);
         assert_eq!(peek_last_error(), "out_time: null pointer");
     })
     .expect("no world is bound");

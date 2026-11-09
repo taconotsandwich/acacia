@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Out, required};
+use acacia_scripting_core::abi::{self, ArgError, Out};
 use bytes::Bytes;
 use http::StatusCode;
 
@@ -10,10 +10,9 @@ use super::{FfiHttpRequestAborted, FfiHttpRequestProbe};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_request_probe(out_probe: Out<'_, FfiHttpRequestProbe>) -> u32 {
-    let out_probe = match required(out_probe) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_probe", err),
-    };
+    if out_probe.is_null() {
+        return bad_arg("out_probe", ArgError::Null { len: None });
+    }
     match with_server(|server| server.request_probe()?.ok_or(HttpError::NoRequest)) {
         Ok(probe) => {
             out_probe.write(FfiHttpRequestProbe {
@@ -44,10 +43,9 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
     if output_ptr.is_null() {
         return bad_arg("output_ptr", ArgError::Null { len: None });
     }
-    let out_written = match required(out_written) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_written", err),
-    };
+    if out_written.is_null() {
+        return bad_arg("out_written", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `output_ptr` as a managed byte array of
     // `output_capacity` elements, so the bytes are initialized and nothing
     // else touches them during the call.
@@ -76,10 +74,9 @@ pub unsafe extern "C" fn acacia_http_server_aborted_drain(
     output_capacity: u64,
     out_written: Out<'_, u64>,
 ) -> u32 {
-    let out_written = match required(out_written) {
-        Ok(out) => out,
-        Err(err) => return bad_arg("out_written", err),
-    };
+    if out_written.is_null() {
+        return bad_arg("out_written", ArgError::Null { len: None });
+    }
     // SAFETY: C# passes `output_ptr` as a managed array of `output_capacity`
     // records, so they are initialized and nothing else touches them during
     // the call.

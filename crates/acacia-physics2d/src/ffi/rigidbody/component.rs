@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -15,10 +15,9 @@ pub extern "C" fn acacia_rigidbody2d_get(
     entity: FfiEntity,
     out: Out<'_, FfiRigidbody2D>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     match with_world(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {

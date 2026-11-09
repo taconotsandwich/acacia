@@ -1,5 +1,5 @@
 use acacia_material::{AlphaMode, MaterialStore};
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_resource, read_resource_optional, write_resource_optional,
@@ -20,22 +20,18 @@ pub extern "C" fn acacia_material_get_color(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    let out_r = match required(out_r) {
-        Ok(out) => out,
-        Err(err) => return report("out_r", err),
-    };
-    let out_g = match required(out_g) {
-        Ok(out) => out,
-        Err(err) => return report("out_g", err),
-    };
-    let out_b = match required(out_b) {
-        Ok(out) => out,
-        Err(err) => return report("out_b", err),
-    };
-    let out_a = match required(out_a) {
-        Ok(out) => out,
-        Err(err) => return report("out_a", err),
-    };
+    if out_r.is_null() {
+        return report("out_r", ArgError::Null { len: None });
+    }
+    if out_g.is_null() {
+        return report("out_g", ArgError::Null { len: None });
+    }
+    if out_b.is_null() {
+        return report("out_b", ArgError::Null { len: None });
+    }
+    if out_a.is_null() {
+        return report("out_a", ArgError::Null { len: None });
+    }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(base_color) = material_base_color(store, mat_id) else {
@@ -96,14 +92,12 @@ pub extern "C" fn acacia_material_get_alpha_mode(
     out_mode: Out<'_, u8>,
     out_cutoff: Out<'_, f32>,
 ) -> StatusCode {
-    let out_mode = match required(out_mode) {
-        Ok(out) => out,
-        Err(err) => return report("out_mode", err),
-    };
-    let out_cutoff = match required(out_cutoff) {
-        Ok(out) => out,
-        Err(err) => return report("out_cutoff", err),
-    };
+    if out_mode.is_null() {
+        return report("out_mode", ArgError::Null { len: None });
+    }
+    if out_cutoff.is_null() {
+        return report("out_cutoff", ArgError::Null { len: None });
+    }
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {
         let Some(info) = store.pass_info(mat_id) else {
@@ -180,10 +174,9 @@ pub extern "C" fn acacia_material_get_pipeline_kind(
     id_hi: u64,
     out_kind: Out<'_, u8>,
 ) -> StatusCode {
-    let out_kind = match required(out_kind) {
-        Ok(out) => out,
-        Err(err) => return report("out_kind", err),
-    };
+    if out_kind.is_null() {
+        return report("out_kind", ArgError::Null { len: None });
+    }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {

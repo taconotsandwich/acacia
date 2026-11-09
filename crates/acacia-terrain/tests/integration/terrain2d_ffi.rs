@@ -1,9 +1,8 @@
-use std::mem::MaybeUninit;
-
 use acacia_app::App;
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::script_commands::{
@@ -236,13 +235,16 @@ fn consecutive_callbacks_preserve_point_and_color_writes_when_flushed() {
                     acacia_terrain2d_set_color(ffi_entity, Some(&color)),
                     StatusCode::Ok
                 );
-                let mut observed = MaybeUninit::uninit();
+                let mut observed = FfiColor {
+                    r: -1.0,
+                    g: -1.0,
+                    b: -1.0,
+                    a: -1.0,
+                };
                 assert_eq!(
-                    acacia_terrain2d_get_color(ffi_entity, Some(&mut observed)),
+                    acacia_terrain2d_get_color(ffi_entity, Out::from(&mut observed)),
                     StatusCode::Ok
                 );
-                // SAFETY: get_color wrote the color before it returned Ok.
-                let observed: FfiColor = unsafe { observed.assume_init() };
                 assert_eq!(
                     [observed.r, observed.g, observed.b, observed.a],
                     expected_color

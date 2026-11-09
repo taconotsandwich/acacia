@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -34,10 +34,9 @@ pub extern "C" fn acacia_node_clone(
     use acacia_core::Entity;
     use acacia_scripting_core::{FfiEntity, StatusCode};
 
-    let out_entity = match required(out_entity) {
-        Ok(out) => out,
-        Err(err) => return report("out_entity", err),
-    };
+    if out_entity.is_null() {
+        return report("out_entity", ArgError::Null { len: None });
+    }
 
     if has_transform_3d != 0 {
         let values = [pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w];

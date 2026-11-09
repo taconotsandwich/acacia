@@ -4,7 +4,7 @@ use acacia_loader::binary_catalog::BinaryCatalog;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_scripting_core::abi::{
-    IdIn, IdOut, copy_truncating, query_out_slice, required, slice, utf8,
+    ArgError, IdIn, IdOut, copy_truncating, query_out_slice, slice, utf8,
 };
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
@@ -104,10 +104,9 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
         Ok(key) => key,
         Err(err) => return report("key_ptr", err),
     };
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     let Some(key) = non_blank(key, "asset key") else {
         return StatusCode::InvalidArgument;
     };
@@ -286,10 +285,9 @@ pub extern "C" fn acacia_asset_dependency_ref(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     if index < 0 {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
@@ -327,10 +325,9 @@ pub extern "C" fn acacia_asset_dependent_ref(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id_ptr = match required(out_asset_id_ptr) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id_ptr", err),
-    };
+    if out_asset_id_ptr.is_null() {
+        return report("out_asset_id_ptr", ArgError::Null { len: None });
+    }
     if index < 0 {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;

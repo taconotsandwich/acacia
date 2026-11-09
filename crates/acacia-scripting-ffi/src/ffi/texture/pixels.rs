@@ -1,7 +1,7 @@
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, copy_truncating, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -50,22 +50,18 @@ pub extern "C" fn acacia_texture2d_get_pixel(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    let out_r = match required(out_r) {
-        Ok(out) => out,
-        Err(err) => return report("out_r", err),
-    };
-    let out_g = match required(out_g) {
-        Ok(out) => out,
-        Err(err) => return report("out_g", err),
-    };
-    let out_b = match required(out_b) {
-        Ok(out) => out,
-        Err(err) => return report("out_b", err),
-    };
-    let out_a = match required(out_a) {
-        Ok(out) => out,
-        Err(err) => return report("out_a", err),
-    };
+    if out_r.is_null() {
+        return report("out_r", ArgError::Null { len: None });
+    }
+    if out_g.is_null() {
+        return report("out_g", ArgError::Null { len: None });
+    }
+    if out_b.is_null() {
+        return report("out_b", ArgError::Null { len: None });
+    }
+    if out_a.is_null() {
+        return report("out_a", ArgError::Null { len: None });
+    }
     if x < 0 || y < 0 {
         set_last_error("pixel coordinates must be non-negative");
         return StatusCode::InvalidArgument;

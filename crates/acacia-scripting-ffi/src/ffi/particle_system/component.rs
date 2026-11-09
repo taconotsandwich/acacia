@@ -1,5 +1,5 @@
 use acacia_core::AssetRef;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{
     FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode, report,
@@ -111,10 +111,9 @@ pub extern "C" fn acacia_particle_system_get(
     system_kind: u8,
     out: Out<'_, FfiParticleSystem>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         out.write(encode_system!(system));
         StatusCode::Ok
@@ -158,10 +157,9 @@ pub extern "C" fn acacia_particle_system_get_status(
     system_kind: u8,
     out: Out<'_, FfiParticleSystemStatus>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     with_particle_system!(read_component_or_report, entity, system_kind, |system| {
         let status = FfiParticleSystemStatus {
             particle_count: system.particle_count(),

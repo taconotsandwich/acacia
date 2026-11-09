@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -9,10 +9,9 @@ pub extern "C" fn acacia_camera3d_get_convergence(
     entity: FfiEntity,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
     read_world(|world| {
         let entity = acacia_core::Entity::from(entity);
         if !world.is_alive(entity) {

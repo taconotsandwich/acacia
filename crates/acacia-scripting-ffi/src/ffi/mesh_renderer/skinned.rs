@@ -1,5 +1,5 @@
 use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
-use acacia_scripting_core::abi::{Out, required, slice};
+use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -76,10 +76,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
 
     let e = acacia_core::Entity::from(entity);
     read_component_or_report::<SkinnedMeshRenderer3D, _>(
@@ -139,10 +138,9 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    let out_count = match required(out_count) {
-        Ok(out) => out,
-        Err(err) => return report("out_count", err),
-    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
 
     let e = acacia_core::Entity::from(entity);
     read_component_or_report::<SkinnedMeshRenderer3D, _>(

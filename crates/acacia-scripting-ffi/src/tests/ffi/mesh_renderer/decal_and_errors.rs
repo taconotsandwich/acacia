@@ -14,11 +14,9 @@
             let status = acacia_decal_set(entity, Some(&decal));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiDecal>::uninit();
-            let status = acacia_decal_get(entity, Some(&mut out));
+            let mut out = blank_decal();
+            let status = acacia_decal_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            let out = unsafe { out.assume_init() };
             assert_eq!(out.material, *uuid.as_bytes());
             assert_eq!(out.priority, 7);
             assert_eq!(out.layer_mask, 0b1010);
@@ -42,7 +40,10 @@
                 channels: DecalChannels::ALBEDO.bits(),
             };
             decal.channels = DecalChannels::ALL.bits() | 0b1000;
-            assert_eq!(acacia_decal_set(entity, Some(&decal)), StatusCode::InvalidArgument);
+            assert_eq!(
+                acacia_decal_set(entity, Some(&decal)),
+                StatusCode::InvalidArgument
+            );
         })
         .expect("no world is bound");
     }
@@ -64,11 +65,15 @@
             let status = acacia_billboard_renderer_set(entity, Some(&billboard));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = MaybeUninit::<FfiBillboardRenderer>::uninit();
-            let status = acacia_billboard_renderer_get(entity, Some(&mut out));
+            let mut out = FfiBillboardRenderer {
+                material: [0; 16],
+                size_x: 0.0,
+                size_y: 0.0,
+                sort_order: 0,
+                sort_layer: 0,
+            };
+            let status = acacia_billboard_renderer_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            // SAFETY: the export returned Ok, so it wrote the slot.
-            let out = unsafe { out.assume_init() };
             assert_eq!(out.material, *uuid.as_bytes());
             assert_eq!(out.size_x, 2.0);
             assert_eq!(out.size_y, 3.0);
@@ -110,7 +115,7 @@
         let mut world = setup_world();
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
-            let status = acacia_mesh_renderer_get(entity, None);
+            let status = acacia_mesh_renderer_get(entity, Out::null());
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(peek_last_error(), "out: null pointer");
 
@@ -128,8 +133,7 @@
             let entity = acacia_entity_create();
             acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-            let mut out = MaybeUninit::<FfiMeshRenderer>::uninit();
-            let status = acacia_mesh_renderer_get(entity, Some(&mut out));
+            let status = acacia_mesh_renderer_get(entity, Out::from(&mut blank_mesh_renderer()));
             assert_eq!(status, StatusCode::EntityDead);
         })
         .expect("no world is bound");
@@ -137,7 +141,6 @@
 
     #[test]
     fn mesh_renderer_get_no_world() {
-        let mut out = MaybeUninit::<FfiMeshRenderer>::uninit();
-        let status = acacia_mesh_renderer_get(FfiEntity(1), Some(&mut out));
+        let status = acacia_mesh_renderer_get(FfiEntity(1), Out::from(&mut blank_mesh_renderer()));
         assert_eq!(status, StatusCode::InternalError);
     }

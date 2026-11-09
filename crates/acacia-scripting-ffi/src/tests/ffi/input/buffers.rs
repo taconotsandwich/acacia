@@ -1,4 +1,5 @@
 use super::*;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 /// A world whose primary user holds one custom-valued intent for the returned action.
@@ -47,7 +48,7 @@ fn history_and_trace_with_payloads_reject_negative_capacities() {
     enter_world(&mut world, |_| {
         let mut entry = untouched_entry();
         let mut payload = [0u8; 4];
-        let mut required = MaybeUninit::new(-1);
+        let mut required = -1;
 
         // SAFETY: `entry` is one writable entry and `payload` four writable bytes.
         let count = unsafe {
@@ -59,7 +60,7 @@ fn history_and_trace_with_payloads_reject_negative_capacities() {
                 -1,
                 payload.as_mut_ptr(),
                 4,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(count, 0);
@@ -74,7 +75,7 @@ fn history_and_trace_with_payloads_reject_negative_capacities() {
                 1,
                 payload.as_mut_ptr(),
                 -1,
-                Some(&mut required),
+                Out::from(&mut required),
             )
         };
         assert_eq!(count, 0);
@@ -82,8 +83,7 @@ fn history_and_trace_with_payloads_reject_negative_capacities() {
 
         assert_eq!(entry, untouched_entry());
         assert_eq!(payload, [0; 4]);
-        // SAFETY: the slot starts initialized and the export only stores whole values.
-        assert_eq!(unsafe { required.assume_init() }, 0);
+        assert_eq!(required, 0);
     })
     .expect("no world is bound");
 }
@@ -105,7 +105,7 @@ fn drain_events_and_fixed_sample_reject_negative_capacities() {
                 0,
                 std::ptr::null_mut(),
                 -1,
-                None,
+                Out::null(),
             )
         };
         assert_eq!(count, 0);
@@ -119,9 +119,9 @@ fn drain_events_and_fixed_sample_reject_negative_capacities() {
                 -1,
                 std::ptr::null_mut(),
                 0,
-                None,
-                None,
-                None,
+                Out::null(),
+                Out::null(),
+                Out::null(),
             )
         };
         assert_eq!(count, -1);
@@ -190,7 +190,7 @@ fn size_queries_reject_negative_capacities() {
         );
         assert_eq!(peek_last_error(), negative);
         assert_eq!(
-            acacia_input_text_composition(std::ptr::null_mut(), -1, None),
+            acacia_input_text_composition(std::ptr::null_mut(), -1, Out::null()),
             0
         );
         assert_eq!(peek_last_error(), negative);
@@ -202,7 +202,7 @@ fn size_queries_reject_negative_capacities() {
                 -1,
                 std::ptr::null_mut(),
                 0,
-                None
+                Out::null()
             ),
             0
         );
@@ -214,7 +214,7 @@ fn size_queries_reject_negative_capacities() {
                 0,
                 std::ptr::null_mut(),
                 -1,
-                None
+                Out::null()
             ),
             0
         );
@@ -229,23 +229,35 @@ fn size_queries_reject_negative_capacities() {
 
 #[test]
 fn custom_reads_and_override_issues_name_negative_capacities() {
-    let mut required = MaybeUninit::new(-1);
+    let mut required = -1;
     // SAFETY: the null buffer is rejected by length before it is touched.
     let status = unsafe {
-        acacia_input_get_value_custom(0, 1, 0, 0, std::ptr::null_mut(), -1, Some(&mut required))
+        acacia_input_get_value_custom(
+            0,
+            1,
+            0,
+            0,
+            std::ptr::null_mut(),
+            -1,
+            Out::from(&mut required),
+        )
     };
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 
     let mut world = setup_world_with_input();
     let status = enter_world(&mut world, |_| {
-        let mut summary = MaybeUninit::uninit();
+        let mut summary = acacia_scripting_core::FfiInputOverrideSummary {
+            toml: 0,
+            count: 0,
+            issues: 0,
+        };
         // SAFETY: the empty text is never read; the null issue buffer is rejected by length.
         unsafe {
             acacia_input_binding_overrides_parse(
                 std::ptr::null(),
                 0,
-                Some(&mut summary),
+                Out::from(&mut summary),
                 std::ptr::null_mut(),
                 -1,
             )

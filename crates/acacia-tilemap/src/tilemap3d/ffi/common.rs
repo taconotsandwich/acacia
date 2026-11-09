@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{Out, copy_exact, required};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -224,11 +224,7 @@ pub(super) fn tile_id_out(tile: TileCell3D) -> i32 {
 }
 
 /// Write a cell value as its tile id (`-1` empty) and orientation index.
-pub(super) fn write_tile(
-    tile: TileCell3D,
-    out_tile: &mut MaybeUninit<i32>,
-    out_orientation: &mut MaybeUninit<u8>,
-) {
+pub(super) fn write_tile(tile: TileCell3D, out_tile: Out<'_, i32>, out_orientation: Out<'_, u8>) {
     out_tile.write(tile_id_out(tile));
     out_orientation.write(tile.orientation().index());
 }
@@ -245,7 +241,7 @@ pub(super) fn bounds_out(bounds: BoundsInt) -> [i32; 6] {
 pub(super) fn write_cells(
     cells: impl Iterator<Item = IVec3>,
     out_cells: &mut [MaybeUninit<[i32; 3]>],
-    out_count: &mut MaybeUninit<i32>,
+    out_count: Out<'_, i32>,
 ) -> StatusCode {
     let cells: Vec<[i32; 3]> = cells.map(<[i32; 3]>::from).collect();
     let Ok(count) = i32::try_from(cells.len()) else {
@@ -263,12 +259,12 @@ pub(super) fn write_cells(
 /// The outputs of a raycast: the hit cell and face normal, the distance,
 /// the cell value, and whether anything was hit.
 pub(super) struct HitOutputs<'a> {
-    cell: &'a mut MaybeUninit<[i32; 3]>,
-    normal: &'a mut MaybeUninit<[i32; 3]>,
-    distance: &'a mut MaybeUninit<f32>,
-    tile: &'a mut MaybeUninit<i32>,
-    orientation: &'a mut MaybeUninit<u8>,
-    found: &'a mut MaybeUninit<u8>,
+    cell: Out<'a, [i32; 3]>,
+    normal: Out<'a, [i32; 3]>,
+    distance: Out<'a, f32>,
+    tile: Out<'a, i32>,
+    orientation: Out<'a, u8>,
+    found: Out<'a, u8>,
 }
 
 impl<'a> HitOutputs<'a> {
@@ -281,13 +277,24 @@ impl<'a> HitOutputs<'a> {
         orientation: Out<'a, u8>,
         found: Out<'a, u8>,
     ) -> Result<Self, StatusCode> {
+        let nulls = [
+            (cell.is_null(), "out_cell"),
+            (normal.is_null(), "out_normal"),
+            (distance.is_null(), "out_distance"),
+            (tile.is_null(), "out_tile"),
+            (orientation.is_null(), "out_orientation"),
+            (found.is_null(), "out_found"),
+        ];
+        if let Some((_, name)) = nulls.into_iter().find(|&(null, _)| null) {
+            return Err(report(name, ArgError::Null { len: None }));
+        }
         Ok(Self {
-            cell: required(cell).map_err(|err| report("out_cell", err))?,
-            normal: required(normal).map_err(|err| report("out_normal", err))?,
-            distance: required(distance).map_err(|err| report("out_distance", err))?,
-            tile: required(tile).map_err(|err| report("out_tile", err))?,
-            orientation: required(orientation).map_err(|err| report("out_orientation", err))?,
-            found: required(found).map_err(|err| report("out_found", err))?,
+            cell,
+            normal,
+            distance,
+            tile,
+            orientation,
+            found,
         })
     }
 

@@ -2,7 +2,9 @@ use super::provider_state::{Providers, lock};
 use acacia_input::{
     ActionId, ActionValue, DeviceId, InputResolution, InputResource, ProviderActionEvent,
 };
-use acacia_scripting_core::abi::{In, Out, copy_truncating, query_out_slice, required, slice};
+use acacia_scripting_core::abi::{
+    ArgError, In, Out, copy_truncating, query_out_slice, required, slice,
+};
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
@@ -158,7 +160,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
             return -1;
         };
         let count = maps.len() as i32;
-        let Some(out_user) = out_user else {
+        if out_user.is_null() {
             return count;
         };
         // A bad buffer answers like one that is too small, plus the last error.
@@ -224,10 +226,9 @@ pub extern "C" fn acacia_input_open_binding_panel(
     user: i32,
     out_opened: Out<'_, u8>,
 ) -> StatusCode {
-    let out_opened = match required(out_opened) {
-        Ok(out) => out,
-        Err(err) => return report("out_opened", err),
-    };
+    if out_opened.is_null() {
+        return report("out_opened", ArgError::Null { len: None });
+    }
     let prepared = write_resource::<InputResource, _>(|input| {
         let user = u32::try_from(user)
             .ok()

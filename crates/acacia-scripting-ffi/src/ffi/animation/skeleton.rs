@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -10,10 +10,9 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// Get the number of bones in the entity's skeleton.
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     let e = acacia_core::Entity::from(entity);
     read_component_or_report::<acacia_animation3d::components::SkeletonRef, _>(
@@ -49,10 +48,9 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
         Ok(name) => name,
         Err(err) => return report("name_ptr", err),
     };
-    let out = match required(out) {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
 
     let e = acacia_core::Entity::from(entity);
     read_component_or_report::<acacia_animation3d::components::SkeletonRef, _>(

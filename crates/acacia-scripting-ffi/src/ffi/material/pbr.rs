@@ -46,10 +46,9 @@ pub extern "C" fn acacia_material_get_base_texture(
     id_hi: u64,
     out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    let out_asset_id = match required(out_asset_id) {
-        Ok(out) => out,
-        Err(err) => return report("out_asset_id", err),
-    };
+    if out_asset_id.is_null() {
+        return report("out_asset_id", ArgError::Null { len: None });
+    }
 
     let mat_id = material_id_from_halves(id_lo, id_hi);
     match read_resource_optional::<MaterialStore, _>(|store| {

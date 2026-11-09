@@ -1,7 +1,7 @@
 use super::bindings::{intern, status};
 use acacia_input::InputResource;
 use acacia_input::rebind::BindingOverrides;
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, required, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{
     FfiInputBindingOverrideIssue, FfiInputOverrideSummary, StatusCode, report,
@@ -18,10 +18,9 @@ fn copy(
     out_summary: Out<'_, FfiInputOverrideSummary>,
     out_issues: IssueSlots<'_>,
 ) -> StatusCode {
-    let out_summary = match required(out_summary) {
-        Ok(out) => out,
-        Err(err) => return report("out_summary", err),
-    };
+    if out_summary.is_null() {
+        return report("out_summary", ArgError::Null { len: None });
+    }
     let out_issues = match out_issues {
         Ok(out) => out,
         Err(err) => return report("out_issues", err),

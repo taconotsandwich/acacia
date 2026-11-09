@@ -108,7 +108,7 @@ fn invalid_color_and_missing_renderer_never_enqueue_a_write() {
         );
         assert_eq!(peek_last_error(), "color: null pointer");
         assert_eq!(
-            acacia_render2d_sprite_renderer_get_color(entity, None),
+            acacia_render2d_sprite_renderer_get_color(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_color: null pointer");
