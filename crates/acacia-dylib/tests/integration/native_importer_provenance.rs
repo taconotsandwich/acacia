@@ -10,8 +10,8 @@ fn verified_load_rejects_a_library_digest_mismatch() {
     let wrong_digest = hash_bytes(b"not the fixture library");
     let mut registry = FunctionRegistry::new();
 
-    let error = registry
-        .load_verified(&dylib_path, &wrong_digest)
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let error = unsafe { registry.load_verified(&dylib_path, &wrong_digest) }
         .expect_err("mismatched library digest must fail before registration");
 
     assert!(matches!(
@@ -30,7 +30,8 @@ fn native_importer_capability_requires_a_verified_library() {
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("test-plugin");
     let mut registry = FunctionRegistry::new();
-    let library = registry.load(&dylib_path).expect("load fixture plugin");
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load(&dylib_path) }.expect("load fixture plugin");
 
     let error = library
         .native_importers("engine-2026.07", "fixture-package")
@@ -51,8 +52,8 @@ fn native_importer_capability_rejects_a_package_mismatch() {
     let dylib_path = build_fixture("test-plugin");
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
     let mut registry = FunctionRegistry::new();
-    let library = registry
-        .load_verified(&dylib_path, &library_sha256)
+    // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_lib!` code.
+    let library = unsafe { registry.load_verified(&dylib_path, &library_sha256) }
         .expect("load verified fixture plugin");
 
     let error = library

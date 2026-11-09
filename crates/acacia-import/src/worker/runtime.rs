@@ -331,14 +331,20 @@ impl WorkerRuntime {
     ) -> Result<(), WorkerRuntimeInitializationError> {
         for artifact in artifacts {
             let library_path = exact_artifact_path(artifact)?;
-            let library = self
-                ._libraries
-                .load_verified(&library_path, artifact.sha256())
-                .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
-                    artifact_key: artifact.artifact_key().to_string(),
-                    path: library_path.clone(),
-                    source: Box::new(source),
-                })?;
+            // SAFETY: `artifact` is a native importer the host built for this
+            // project and attested by digest. `load_verified` maps only a file
+            // with that digest, so the initializers that run are the attested
+            // project importer's, which the worker trusts like the project's
+            // other plugins.
+            let library = unsafe {
+                self._libraries
+                    .load_verified(&library_path, artifact.sha256())
+            }
+            .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
+                artifact_key: artifact.artifact_key().to_string(),
+                path: library_path.clone(),
+                source: Box::new(source),
+            })?;
             let importers = library
                 .native_importers(&self.engine_identity, artifact.package())
                 .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {

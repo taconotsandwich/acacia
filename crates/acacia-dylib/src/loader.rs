@@ -11,13 +11,17 @@ type ManifestFn = unsafe extern "C-unwind" fn() -> LibManifest;
 /// Load a dynamic library, validate its manifest, and resolve all declared exports.
 ///
 /// Returns the library handle, metadata, and list of validated export names.
-pub(crate) fn load_library(
+///
+/// # Safety
+///
+/// Loading runs the library's initializers and its `_acacia_manifest` function. `path` must name
+/// a trusted acacia native plugin whose initializers and manifest function are sound to run now.
+pub(crate) unsafe fn load_library(
     path: &Path,
 ) -> Result<(DynamicLibrary, LibMeta, Vec<String>), DylibError> {
-    // SAFETY: `path` names a native plugin the registry was asked to load, and loading it trusts
-    // that plugin's code, including its initializers: nothing here can check that, so the
-    // registry's callers must only hand it trusted acacia plugins (`load_verified` additionally
-    // pins the file digest). The path is only borrowed for the call.
+    // SAFETY: the caller vouches that `path` is a trusted acacia plugin whose initializers are
+    // sound to run, which is all `DynamicLibrary::load` asks; the path is only borrowed for the
+    // call.
     let lib = unsafe { DynamicLibrary::load(path) }.map_err(|source| DylibError::LoadFailed {
         path: path.to_path_buf(),
         source,

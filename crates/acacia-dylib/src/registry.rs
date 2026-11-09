@@ -138,8 +138,9 @@ impl LoadedLibrary {
     /// library.
     ///
     /// # Safety
-    /// `T` must match the actual symbol type. Values remain valid while this
-    /// shared library handle is alive.
+    /// `T` must match the actual symbol type. The value, and any pointer it
+    /// holds, is valid only while this library stays loaded, that is while this
+    /// handle or another clone of its `Arc` is alive.
     pub(crate) unsafe fn symbol_value<T: Copy>(
         &self,
         symbol: &[u8],
@@ -190,27 +191,50 @@ impl FunctionRegistry {
 
     /// Load and register a native plugin, returning a shared handle that keeps
     /// all resolved code and static manifest data resident.
-    pub fn load(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
-        #[cfg(feature = "native-importer")]
-        {
-            self.load_inner(path, path, None, None)
-        }
-        #[cfg(not(feature = "native-importer"))]
-        {
-            self.load_inner(path, path, None)
+    ///
+    /// # Safety
+    ///
+    /// Loading runs the library's initializers and its `_acacia_manifest`
+    /// function inside this process, and nothing here can check what they do.
+    /// `path` must name a trusted acacia native plugin, built by `export_lib!`,
+    /// whose initializers and manifest function are sound to run now.
+    pub unsafe fn load(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
+        // SAFETY: the caller upholds this function's `# Safety` contract for
+        // `path`, which is the one `load_inner` requires.
+        unsafe {
+            self.load_inner(
+                path,
+                path,
+                None,
+                #[cfg(feature = "native-importer")]
+                None,
+            )
         }
     }
 
     /// Load an immutable generation for consumers that retain native imports.
-    pub fn load_generation(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
+    ///
+    /// # Safety
+    ///
+    /// The contract of [`load`](Self::load): loading runs the initializers and
+    /// the manifest function of the library at `path`, which must be a trusted
+    /// acacia native plugin that is sound to run now.
+    pub unsafe fn load_generation(
+        &mut self,
+        path: &Path,
+    ) -> Result<Arc<LoadedLibrary>, DylibError> {
         let load_path = shadow_copy_for_reload(path)?;
-        let result = self.load_inner(
-            &load_path,
-            path,
-            Some(TemporaryLibraryImage::ReloadShadow(load_path.clone())),
-            #[cfg(feature = "native-importer")]
-            None,
-        );
+        // SAFETY: `load_path` is a byte copy of `path`, so the caller's
+        // contract for `path` covers it.
+        let result = unsafe {
+            self.load_inner(
+                &load_path,
+                path,
+                Some(TemporaryLibraryImage::ReloadShadow(load_path.clone())),
+                #[cfg(feature = "native-importer")]
+                None,
+            )
+        };
         if result.is_err() {
             let _ = std::fs::remove_file(load_path);
         }
@@ -219,8 +243,15 @@ impl FunctionRegistry {
 
     /// Load a native plugin only when the file matches the host-attested
     /// library digest.
+    ///
+    /// # Safety
+    ///
+    /// The contract of [`load`](Self::load). The digest check proves the file
+    /// is the one the host attested, not that its code is sound: the library
+    /// with `expected_library_sha256` must be a trusted acacia native plugin
+    /// whose initializers and manifest function are sound to run now.
     #[cfg(feature = "native-importer")]
-    pub fn load_verified(
+    pub unsafe fn load_verified(
         &mut self,
         path: &Path,
         expected_library_sha256: &Sha256Digest,
@@ -229,22 +260,31 @@ impl FunctionRegistry {
         verify_library_digest(snapshot.path(), path, expected_library_sha256)?;
         crate::importer_dependencies::validate_importer_dependencies(snapshot.path())?;
         let load_path = snapshot.path().to_path_buf();
-        self.load_inner(
-            &load_path,
-            path,
-            Some(TemporaryLibraryImage::VerifiedSnapshot(snapshot)),
-            Some(expected_library_sha256.clone()),
-        )
+        // SAFETY: the snapshot at `load_path` has the digest the caller vouched
+        // for under this function's `# Safety` contract.
+        unsafe {
+            self.load_inner(
+                &load_path,
+                path,
+                Some(TemporaryLibraryImage::VerifiedSnapshot(snapshot)),
+                Some(expected_library_sha256.clone()),
+            )
+        }
     }
 
-    fn load_inner(
+    /// # Safety
+    ///
+    /// The contract of [`load`](Self::load) for the library at `load_path`.
+    unsafe fn load_inner(
         &mut self,
         load_path: &Path,
         source_path: &Path,
         temporary_image: Option<TemporaryLibraryImage>,
         #[cfg(feature = "native-importer")] library_sha256: Option<Sha256Digest>,
     ) -> Result<Arc<LoadedLibrary>, DylibError> {
-        let (library, meta, exports) = loader::load_library(load_path)?;
+        // SAFETY: the caller upholds the `load` contract for `load_path`, which
+        // is the one `load_library` requires.
+        let (library, meta, exports) = unsafe { loader::load_library(load_path) }?;
         if self.libraries.contains_key(&meta.name) {
             return Err(DylibError::DuplicateName {
                 name: meta.name.clone(),
@@ -308,8 +348,18 @@ impl FunctionRegistry {
     ///
     /// The library must already be loaded under `name`. If loading or
     /// validation fails, the previous library remains registered.
+    ///
+    /// # Safety
+    ///
+    /// The contract of [`load`](Self::load): loading runs the initializers and
+    /// the manifest function of the library at `path`, which must be a trusted
+    /// acacia native plugin that is sound to run now.
     #[cfg(feature = "hot-reload")]
-    pub fn reload(&mut self, name: &str, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
+    pub unsafe fn reload(
+        &mut self,
+        name: &str,
+        path: &Path,
+    ) -> Result<Arc<LoadedLibrary>, DylibError> {
         if !self.libraries.contains_key(name) {
             return Err(DylibError::NotLoaded {
                 name: name.to_owned(),
@@ -317,7 +367,9 @@ impl FunctionRegistry {
         }
 
         let load_path = shadow_copy_for_reload(path)?;
-        let (library, meta, exports) = match loader::load_library(&load_path) {
+        // SAFETY: `load_path` is a byte copy of `path`, so the caller's
+        // contract for `path` covers it.
+        let (library, meta, exports) = match unsafe { loader::load_library(&load_path) } {
             Ok(loaded) => loaded,
             Err(err) => {
                 let _ = std::fs::remove_file(&load_path);
