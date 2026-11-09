@@ -219,26 +219,13 @@ fn global_json_dir_entries(dir: &std::path::Path) -> Vec<String> {
         .collect()
 }
 
+/// An older engine's pin is a mismatch like any other: it is refused, left as
+/// it is, and the error names the SDK this engine expects.
 #[test]
-fn older_engine_dotnet_sdk_pin_moves_to_the_current_pin() {
+fn older_engine_dotnet_sdk_pin_is_rejected_and_preserved() {
     // 9.0.900 is older by number though newer by text.
     for older in ["10.0.400", "9.0.900"] {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("global.json");
-        std::fs::write(&path, engine_dotnet_sdk_pin(older)).unwrap();
-
-        write_dotnet_global_json(dir.path()).unwrap();
-
-        assert_eq!(
-            std::fs::read(&path).unwrap(),
-            include_bytes!("../../../../../global.json"),
-            "{older}"
-        );
-        assert_eq!(
-            global_json_dir_entries(dir.path()),
-            ["global.json"],
-            "the rewrite must not leave a temporary file behind"
-        );
+        assert_dotnet_global_json_rejected_and_preserved(older, &engine_dotnet_sdk_pin(older));
     }
 }
 
