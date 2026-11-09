@@ -1,7 +1,7 @@
 use std::{
     future::Future,
     pin::pin,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     task::{Context, Poll, Wake, Waker},
     thread::{self, Thread},
 };
@@ -18,6 +18,21 @@ use acacia_rhi::{
 };
 
 use crate::{WgpuBackendAbi, WgpuBackendFactory, encode_wgpu_backend_abi, graphics_api};
+
+/// The backend factory every test opens its adapters through: one wgpu
+/// instance for the whole test process.
+///
+/// The first adapter enumeration on a new Vulkan instance makes the loader
+/// unload every driver that exposes no physical device. That unload does not
+/// exclude device calls on other live instances: wgpu names objects through
+/// `vkSetDebugUtilsObjectNameEXT`, whose loader terminator walks the drivers of
+/// every instance, so it faulted on a driver that another test's fresh instance
+/// was unloading. With one instance the loader drops those drivers once, while
+/// no test can hold a device yet, and no instance is destroyed mid-run.
+pub(crate) fn test_factory() -> &'static WgpuBackendFactory {
+    static FACTORY: OnceLock<WgpuBackendFactory> = OnceLock::new();
+    FACTORY.get_or_init(WgpuBackendFactory::new)
+}
 
 pub(crate) fn reserve_native_device() -> Option<std::sync::MutexGuard<'static, ()>> {
     // Concurrent fresh Metal devices can exhaust native resources and leave
@@ -239,7 +254,7 @@ fn open_test_device() -> Result<Arc<dyn RhiDevice>, String> {
 fn open_test_adapter() -> Result<(AdapterInfo, OpenedDevice), String> {
     let requirements = data_path_requirements();
     let require_software = required_software_adapter();
-    let factory = WgpuBackendFactory::new();
+    let factory = test_factory();
     let adapters = block_on(factory.enumerate_adapters(None))
         .map_err(|error| format!("adapter enumeration failed: {error}"))?;
     let adapter_index = adapters

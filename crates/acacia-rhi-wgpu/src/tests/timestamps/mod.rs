@@ -11,9 +11,10 @@ use acacia_rhi::{
 };
 
 use crate::{
-    WgpuBackendFactory,
     device::WgpuDevice,
-    headless_tests::{block_on, gpu_is_required, required_software_adapter, reserve_native_device},
+    headless_tests::{
+        block_on, gpu_is_required, required_software_adapter, reserve_native_device, test_factory,
+    },
 };
 
 #[test]
@@ -284,7 +285,7 @@ fn write_timestamps(device: &dyn RhiDevice) -> TimestampReadback {
 }
 
 fn timestamp_device() -> Option<Arc<dyn RhiDevice>> {
-    let factory = WgpuBackendFactory::new();
+    let factory = test_factory();
     let require_software = required_software_adapter();
     let required = GraphicsFeatures::TIMESTAMP_QUERY;
     let adapters = block_on(factory.enumerate_adapters(None)).expect("enumerate adapters");
