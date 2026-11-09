@@ -258,21 +258,9 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
     std::fs::write(host_dir.join("Cargo.toml"), render::cargo_toml(spec))?;
     match spec.shape {
         NoStdHostShape::DesktopShell => {
-            let obsolete_lib = src_dir.join("lib.rs");
-            if obsolete_lib.exists() {
-                std::fs::remove_file(obsolete_lib)?;
-            }
-            let obsolete_bins = src_dir.join("bin");
-            if obsolete_bins.is_dir() {
-                std::fs::remove_dir_all(obsolete_bins)?;
-            }
             std::fs::write(src_dir.join("main.rs"), render::main_rs(&spec.plugins))?;
         }
         NoStdHostShape::BareStaticlib => {
-            let obsolete_main = src_dir.join("main.rs");
-            if obsolete_main.exists() {
-                std::fs::remove_file(obsolete_main)?;
-            }
             let bin_dir = src_dir.join("bin");
             std::fs::create_dir_all(&bin_dir)?;
             std::fs::write(src_dir.join("lib.rs"), render::lib_rs(spec))?;
