@@ -331,9 +331,7 @@ impl<'a> Builder<'a> {
                     ));
                 }
             }
-            let has_transmission_semantics =
-                shader_type_has_transmission_semantics(material.shader_type);
-            if has_transmission_semantics
+            if shader_type_has_transmission_semantics(material.shader_type)
                 && features.transmission.enabled
                 && pbr.transmission_factor.has_value
             {
@@ -349,14 +347,6 @@ impl<'a> Builder<'a> {
                 if pbr.transmission_depth.has_value {
                     ext.attenuation_distance = Some(pbr.transmission_depth.value_vec4.x as f32);
                 }
-            } else if !has_transmission_semantics
-                && pbr.transmission_factor.has_value
-                && pbr.transmission_factor.value_vec4.x != 0.0
-            {
-                self.doc.diagnostics.push(format!(
-                    "material '{name}': legacy FBX transparency value was not imported as a \
-                     transmission lobe"
-                ));
             }
             if features.coat.enabled && pbr.coat_factor.has_value {
                 ext.clearcoat = Some(pbr.coat_factor.value_vec4.x as f32);
