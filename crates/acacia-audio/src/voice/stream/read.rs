@@ -178,15 +178,16 @@ impl StreamingVoiceSource {
         }
 
         let published_write = self.ring.write_position.load(Ordering::Acquire);
-        let available_frames = published_write
-            .wrapping_sub(self.read_position)
-            .min(self.ring.capacity_frames)
+        let available_frames = self
+            .ring
+            .queued_frames(self.read_position, published_write)
             .min(stored_frames);
 
         let mut after_first_frame = Some(after_first_frame);
         for frame in 0..available_frames {
-            let ring_frame = self.read_position.wrapping_add(frame) % self.ring.capacity_frames;
-            let ring_start = ring_frame * channels;
+            let ring_start = self
+                .ring
+                .slot_start(self.read_position.wrapping_add(frame as u64));
             let output_start = frame * channels;
             for channel in 0..channels {
                 // The Acquire load published this frame and the active control
@@ -199,7 +200,7 @@ impl StreamingVoiceSource {
             }
         }
 
-        let new_read_position = self.read_position.wrapping_add(available_frames);
+        let new_read_position = self.read_position.wrapping_add(available_frames as u64);
         self.ring
             .read_position
             .store(new_read_position, Ordering::Release);

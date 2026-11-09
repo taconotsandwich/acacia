@@ -62,9 +62,9 @@ pub fn streaming_voice_with_latency(
         capacity_frames,
         sample_rate,
         channels,
-        read_position: AtomicUsize::new(0),
-        write_position: AtomicUsize::new(0),
-        flush_position: AtomicUsize::new(0),
+        read_position: AtomicU64::new(0),
+        write_position: AtomicU64::new(0),
+        flush_position: AtomicU64::new(0),
         control: AtomicU64::new(INITIAL_GENERATION),
         ended_generation: AtomicU64::new(0),
         consumer_ended_generation: AtomicU64::new(0),
@@ -104,9 +104,12 @@ struct StreamingVoiceRing {
     capacity_frames: usize,
     sample_rate: u32,
     channels: u16,
-    read_position: AtomicUsize,
-    write_position: AtomicUsize,
-    flush_position: AtomicUsize,
+    /// Frame positions count every frame the stream has carried. They are u64
+    /// on every target, so a 32-bit `usize` cannot wrap them mid-stream and
+    /// move the slot a position maps to.
+    read_position: AtomicU64,
+    write_position: AtomicU64,
+    flush_position: AtomicU64,
     control: AtomicU64,
     ended_generation: AtomicU64,
     consumer_ended_generation: AtomicU64,
@@ -126,9 +129,20 @@ impl StreamingVoiceRing {
         // snapshot; it cannot combine a newer read with an older write.
         let read_position = self.read_position.load(Ordering::Acquire);
         let write_position = self.write_position.load(Ordering::Acquire);
-        write_position
-            .wrapping_sub(read_position)
-            .min(self.capacity_frames)
+        self.queued_frames(read_position, write_position)
+    }
+
+    /// Complete frames from `read` to `write`, capped at the capacity so a
+    /// stale pair never reports more than the ring holds.
+    fn queued_frames(&self, read: u64, write: u64) -> usize {
+        // The cap is a `usize`, so the capped count fits one.
+        write.wrapping_sub(read).min(self.capacity_frames as u64) as usize
+    }
+
+    /// The first sample slot of the frame at `position`.
+    fn slot_start(&self, position: u64) -> usize {
+        // The remainder is below the `usize` capacity, so it fits one.
+        (position % self.capacity_frames as u64) as usize * usize::from(self.channels)
     }
 
     fn cursor(&self) -> Option<StreamingVoiceCursor> {
@@ -159,7 +173,7 @@ impl StreamingVoiceRing {
 
 pub struct StreamingVoiceProducer {
     ring: Arc<StreamingVoiceRing>,
-    write_position: usize,
+    write_position: u64,
     generation: u64,
     finished: bool,
 }
@@ -184,16 +198,14 @@ impl StreamingVoiceProducer {
         let channels = usize::from(self.ring.channels);
         let input_frames = samples.len() / channels;
         let read_position = self.ring.read_position.load(Ordering::Acquire);
-        let buffered_frames = self
-            .write_position
-            .wrapping_sub(read_position)
-            .min(self.ring.capacity_frames);
+        let buffered_frames = self.ring.queued_frames(read_position, self.write_position);
         let writable_frames = self.ring.capacity_frames - buffered_frames;
         let frames_to_write = input_frames.min(writable_frames);
 
         for frame in 0..frames_to_write {
-            let ring_frame = self.write_position.wrapping_add(frame) % self.ring.capacity_frames;
-            let ring_start = ring_frame * channels;
+            let ring_start = self
+                .ring
+                .slot_start(self.write_position.wrapping_add(frame as u64));
             let input_start = frame * channels;
             for channel in 0..channels {
                 // This frame is outside the consumer's published read range;
@@ -203,7 +215,7 @@ impl StreamingVoiceProducer {
             }
         }
 
-        self.write_position = self.write_position.wrapping_add(frames_to_write);
+        self.write_position = self.write_position.wrapping_add(frames_to_write as u64);
         self.ring
             .write_position
             .store(self.write_position, Ordering::Release);
@@ -313,6 +325,21 @@ impl StreamingVoiceProducer {
     #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
         std::mem::size_of_val(&*self.ring.slots)
+    }
+
+    /// Starts this empty, unclaimed ring at `position` instead of 0, as if
+    /// that many frames had already streamed through it.
+    #[cfg(test)]
+    pub(crate) fn seed_position(&mut self, position: u64) {
+        assert_eq!(self.buffered_frames(), 0, "only an empty ring is seeded");
+        assert!(
+            !self.ring.consumer_claimed.load(Ordering::Acquire),
+            "the ring is seeded before its consumer is claimed"
+        );
+        self.write_position = position;
+        self.ring.read_position.store(position, Ordering::Relaxed);
+        self.ring.flush_position.store(position, Ordering::Relaxed);
+        self.ring.write_position.store(position, Ordering::Release);
     }
 }
 
@@ -485,7 +512,7 @@ impl fmt::Debug for StreamingVoiceConsumer {
 pub struct StreamingVoiceSource {
     ring: Arc<StreamingVoiceRing>,
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
-    read_position: usize,
+    read_position: u64,
     generation: u64,
     decoded: Box<[f32]>,
     decoded_frames: usize,
