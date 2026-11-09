@@ -3,12 +3,7 @@ use std::{
     path::Path,
 };
 
-use acacia_dev_fixtures::{
-    fixtures::{
-        ACCEPTANCE_ACACIA_CLI, ACCEPTANCE_EDITOR_UI_DRIVER, FIXTURE_DEBUGINFO_ENV, PLAY_CHILD,
-    },
-    import_artifacts::IMPORT_FIXTURE_WORKER,
-};
+use acacia_dev_fixtures::{fixtures::PLAY_CHILD, import_artifacts::IMPORT_FIXTURE_WORKER};
 use acacia_dev_support::cargo_target::CargoTestTarget;
 
 use crate::{
@@ -79,10 +74,13 @@ impl Fixture {
                 &[IMPORT_WORKER_FIXTURE, "editor.managed-declarations"]
             }
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
+            // Its tests find these where the fixture steps publish them in
+            // the checkout, so the row sets no paths of its own.
             Self::AcceptanceExecutables => &[
                 IMPORT_WORKER_FIXTURE,
                 "acceptance.fixture-acacia-cli",
                 "acceptance.fixture-editor-ui-driver",
+                "acceptance.fixture-test-worker",
             ],
         }
     }
@@ -560,7 +558,7 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         }),
     };
     match first.fixture {
-        Fixture::None | Fixture::SiblingImportWorker => {}
+        Fixture::None | Fixture::SiblingImportWorker | Fixture::AcceptanceExecutables => {}
         Fixture::ImportWorker
         | Fixture::ImportWorkerAndPlayChild
         | Fixture::ImportWorkerAndManagedEditor => {
@@ -576,26 +574,6 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
                 row.workspace_env
                     .push(("ACACIA_EDITOR_DOTNET_DIR", MANAGED_EDITOR_OUTPUT));
             }
-        }
-        Fixture::AcceptanceExecutables => {
-            // Its tests capture their own executable under the acceptance size
-            // cap, which measures a binary without the dev profile's debuginfo.
-            row.env.push((FIXTURE_DEBUGINFO_ENV, "0"));
-            with_executable(
-                &mut row,
-                "ACACIA_ACCEPTANCE_ACACIA_PATH",
-                ACCEPTANCE_ACACIA_CLI,
-            );
-            with_executable(
-                &mut row,
-                "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
-                IMPORT_FIXTURE_WORKER,
-            );
-            with_executable(
-                &mut row,
-                "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-                ACCEPTANCE_EDITOR_UI_DRIVER,
-            );
         }
     }
     row

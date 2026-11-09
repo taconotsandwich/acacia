@@ -82,7 +82,7 @@ quality-cargo-deny:
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver")]
-quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver
+quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver acceptance-fixture-test-worker
     just coverage-check
 
 # ratcheted mutation-score floor for the pinned render scope
