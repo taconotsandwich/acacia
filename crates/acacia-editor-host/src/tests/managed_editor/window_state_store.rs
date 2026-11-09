@@ -64,7 +64,7 @@ fn rust_providers_keep_their_own_windows_under_one_instance_id() {
 }
 
 #[test]
-fn invalid_or_old_entries_are_ignored_once_without_loading_their_payload() {
+fn invalid_or_unsupported_entries_are_ignored_once_without_loading_their_payload() {
     let directory = tempfile::tempdir().unwrap();
     let location = EditorWindowStateLocation {
         project_identity: "project".into(),
@@ -76,7 +76,7 @@ fn invalid_or_old_entries_are_ignored_once_without_loading_their_payload() {
             .unwrap()
             .into(),
     };
-    for payload in [vec![1, 2], b"ARWS\x00\x00".to_vec()] {
+    for payload in [vec![1, 2], b"ARWS\xff\xff".to_vec()] {
         write_entries(
             &location,
             &[Entry {
@@ -117,9 +117,11 @@ fn checksum_project_identity_and_file_version_are_checked_before_entries() {
         .unwrap_err()
         .contains("another project")
     );
-    for index in [4, valid.len() - 1] {
-        let mut bytes = valid.clone();
-        bytes[index] ^= 1;
+    let mut unsupported_version = valid.clone();
+    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let mut bad_checksum = valid.clone();
+    *bad_checksum.last_mut().unwrap() ^= 1;
+    for bytes in [unsupported_version, bad_checksum] {
         std::fs::write(&location.file, bytes).unwrap();
         assert!(read_entries(&location).is_err());
     }

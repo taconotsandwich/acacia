@@ -5,7 +5,7 @@ use std::{collections::BTreeSet, io::Write, path::Path};
 
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WINDOWS: usize = 4096;
-const VERSION: u16 = 2;
+const VERSION: u16 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
