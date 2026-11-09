@@ -1,9 +1,9 @@
 schema = 1
-registry_sha256 = "01d35bdb48672900af9da8ccdb48caad2006e59c0d39a478dca33a8bcd211e1b"
+registry_sha256 = "5e434cb4bf1a68588b8ffa6913d30e09fed1a3e90ad45e73218f756ca49197da"
 
 [[manifests]]
 target_key = "p3_web-a6_wasm32-rclient-foriginal-m4096"
-manifest_sha256 = "181c043688465952846ecb3ad3bc490efb93a26a8454947b0c4e16b49e6eaec5"
+manifest_sha256 = "71e7d694303100bd1d2647138c8e7b0d2515317260881c52d47c0adbc76b7124"
 
 [manifests.target]
 platform = "web"

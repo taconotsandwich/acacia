@@ -3,7 +3,7 @@ registry_sha256 = "177ac7d3634f2b077f8259de77e8820f7001413fad8d2ff1604dd45d53592
 
 [[manifests]]
 target_key = "p3_web-a6_wasm32-rclient-foriginal-m4096"
-manifest_sha256 = "181c043688465952846ecb3ad3bc490efb93a26a8454947b0c4e16b49e6eaec5"
+manifest_sha256 = "1ca0a14552aaaed0216fd08ebb0ed0e2a256770771a48f82ed1906718ec3ea18"
 
 [manifests.target]
 platform = "web"
