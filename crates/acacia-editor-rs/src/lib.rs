@@ -31,7 +31,7 @@ pub use acacia_ui_api as ui;
 pub use gui::{EditorGui, UiAction, UiPresentation};
 #[cfg(feature = "plugin")]
 pub use window::{
-    DeclaredEditorWindow, EditorWindow, EditorWindowDescriptor, EditorWindowInstances,
+    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances,
     EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
 };
 pub use window_state::WindowStateValue;
