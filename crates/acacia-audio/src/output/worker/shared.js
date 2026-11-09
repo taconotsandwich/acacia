@@ -16,10 +16,10 @@ const STOPPED = 2;
  * @param {WebAssembly.Module} module
  * @param {WebAssembly.Memory} memory
  * @param {{ __wbindgen_thread_destroy(tls: number, stack: number, size: number): void }} exports
- * @param {number} address
+ * @param {number} slot
  * @returns {{ ready: Promise<void>, done: Promise<void>, stop(): void }}
  */
-export function run_audio_producer(url, module, memory, exports, address) {
+export function run_audio_producer(url, module, memory, exports, slot) {
     const source = `
         import { initSync, pump_audio_producer } from ${JSON.stringify(url)};
         self.onmessage = ({ data }) => {
@@ -30,7 +30,7 @@ export function run_audio_producer(url, module, memory, exports, address) {
             // It leaves and reenters WASM only through the state word.
             const state = data.state;
             do {
-                pump_audio_producer(data.address);
+                pump_audio_producer(data.slot);
                 if (Atomics.compareExchange(state, 0, ${RUNNING}, ${SLEEPING}) !== ${RUNNING}) break;
                 Atomics.wait(state, 0, ${SLEEPING}, 1);
             } while (Atomics.compareExchange(state, 0, ${SLEEPING}, ${RUNNING}) === ${SLEEPING});
@@ -82,7 +82,7 @@ export function run_audio_producer(url, module, memory, exports, address) {
         worker.onerror = event => fail(new Error(event.message));
         worker.onmessageerror = () => fail(new Error("audio worker message failed"));
         try {
-            worker.postMessage({ module, memory, address, state });
+            worker.postMessage({ module, memory, slot, state });
         } catch (error) {
             fail(error);
         }
