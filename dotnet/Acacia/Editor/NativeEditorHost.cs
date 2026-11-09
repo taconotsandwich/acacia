@@ -196,7 +196,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         }
         finally
         {
-            NativeMethods.acacia_editor_host_free_buffer(response);
+            NativeMethods.acacia_editor_host_free_buffer(response.Id);
         }
     }
 
@@ -242,6 +242,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativeBuffer
     {
+        public ulong Id;
         public nint Ptr;
         public UIntPtr Len;
     }
@@ -265,7 +266,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-        internal static partial void acacia_editor_host_free_buffer(NativeBuffer buffer);
+        internal static partial void acacia_editor_host_free_buffer(ulong id);
     }
 
     private sealed class RegisteredLibraryPath : IDisposable

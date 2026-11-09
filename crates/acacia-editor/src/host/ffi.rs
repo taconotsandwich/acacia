@@ -1,9 +1,11 @@
+use std::sync::{Mutex, PoisonError};
 use std::{ptr, slice, str};
 
 use crate::session::EditorSession;
 
 use super::EditorHost;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
+use acacia_scripting_core::abi::HandleTable;
 
 #[repr(C)]
 pub struct AcaciaEditorHostHandle {
@@ -11,20 +13,29 @@ pub struct AcaciaEditorHostHandle {
     session: EditorSession,
 }
 
+/// A response from `acacia_editor_host_dispatch_json`. Rust owns the bytes
+/// under `id`: `ptr` stays readable for `len` bytes until the caller passes
+/// `id` to `acacia_editor_host_free_buffer`. An empty response has id `0` and
+/// a null `ptr`.
 #[repr(C)]
 pub struct AcaciaEditorHostBuffer {
-    pub ptr: *mut u8,
+    pub id: u64,
+    pub ptr: *const u8,
     pub len: usize,
 }
 
 impl AcaciaEditorHostBuffer {
     fn empty() -> Self {
         Self {
-            ptr: ptr::null_mut(),
+            id: 0,
+            ptr: ptr::null(),
             len: 0,
         }
     }
 }
+
+/// The response bytes handed out and not yet freed, by buffer id.
+static RESPONSES: Mutex<HandleTable<Box<[u8]>>> = Mutex::new(HandleTable::new());
 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
@@ -53,7 +64,7 @@ pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostH
 }
 
 /// Dispatch a JSON request against the editor host, returning a JSON response
-/// buffer that the caller must release with `acacia_editor_host_free_buffer`.
+/// buffer whose id the caller must pass to `acacia_editor_host_free_buffer`.
 ///
 /// # Safety
 ///
@@ -105,23 +116,16 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
     string_buffer(handle.host.dispatch_json(&mut handle.session, request_json))
 }
 
-/// Release a buffer previously returned by `acacia_editor_host_dispatch_json`.
-///
-/// # Safety
-///
-/// `buffer` must be a buffer returned by `acacia_editor_host_dispatch_json`
-/// that has not already been freed. An empty (null-pointer) buffer is a no-op.
+/// Release the response bytes behind `id`, a buffer id from
+/// `acacia_editor_host_dispatch_json`. The buffer's `ptr` dangles afterwards.
+/// An id that is not live, `0` or one already freed included, is a no-op.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHostBuffer) {
-    if buffer.ptr.is_null() {
-        return;
-    }
-
-    let bytes = ptr::slice_from_raw_parts_mut(buffer.ptr, buffer.len);
-    // SAFETY: the caller passes a buffer from
-    // `acacia_editor_host_dispatch_json` that has not been freed yet, so
-    // `bytes` is the boxed slice `string_buffer` leaked; null returned above.
-    drop(unsafe { Box::from_raw(bytes) });
+pub extern "C" fn acacia_editor_host_free_buffer(id: u64) {
+    let freed = RESPONSES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(id);
+    drop(freed);
 }
 
 fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
@@ -130,10 +134,15 @@ fn string_buffer(value: String) -> AcaciaEditorHostBuffer {
     }
 
     let bytes = value.into_bytes().into_boxed_slice();
-    let buffer = AcaciaEditorHostBuffer {
-        ptr: bytes.as_ptr() as *mut u8,
-        len: bytes.len(),
-    };
-    std::mem::forget(bytes);
-    buffer
+    let (ptr, len) = (bytes.as_ptr(), bytes.len());
+    // Moving the box into the table leaves its heap bytes where they are, so
+    // `ptr` stays valid until the id is freed.
+    match RESPONSES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(bytes)
+    {
+        Some(id) => AcaciaEditorHostBuffer { id, ptr, len },
+        None => AcaciaEditorHostBuffer::empty(),
+    }
 }
