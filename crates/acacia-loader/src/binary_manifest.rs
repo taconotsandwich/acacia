@@ -21,8 +21,7 @@ use alloc::vec::Vec;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-// Version 5 bakes every camera renderer by id, with a default per camera kind.
-const RUNTIME_MANIFEST_VERSION: u32 = 5;
+const RUNTIME_MANIFEST_VERSION: u32 = 1;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -70,14 +69,14 @@ impl SoftwareAdapterPolicy {
     fn as_u8(self) -> u8 {
         match self {
             SoftwareAdapterPolicy::Forbid => 0,
-            SoftwareAdapterPolicy::Require => 2,
+            SoftwareAdapterPolicy::Require => 1,
         }
     }
 
     fn from_u8(value: u8) -> Result<Self, AssetError> {
         match value {
             0 => Ok(SoftwareAdapterPolicy::Forbid),
-            2 => Ok(SoftwareAdapterPolicy::Require),
+            1 => Ok(SoftwareAdapterPolicy::Require),
             _ => Err(AssetError::Deserialize(format!(
                 "binary manifest: unknown software adapter policy tag: {value}"
             ))),

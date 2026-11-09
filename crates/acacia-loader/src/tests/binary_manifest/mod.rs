@@ -125,16 +125,16 @@ fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
 }
 
 #[test]
-fn older_manifest_version_is_a_typed_error() {
+fn unsupported_manifest_version_is_a_typed_error() {
     let mut bytes = encode(&minimal_manifest());
-    bytes[4..8].copy_from_slice(&4u32.to_le_bytes());
-    let err = from_bytes(&bytes).expect_err("a version 4 manifest must not decode");
+    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let err = from_bytes(&bytes).expect_err("an unsupported manifest version must not decode");
     assert!(
         matches!(
             err,
             AssetError::UnsupportedManifestVersion {
-                found: 4,
-                expected: 5
+                found: u32::MAX,
+                expected: 1
             }
         ),
         "{err:?}"
@@ -240,7 +240,7 @@ fn unknown_enum_tag_returns_error() {
 }
 
 #[test]
-fn removed_software_fallback_tag_is_rejected() {
+fn unknown_software_adapter_policy_tag_is_rejected() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&MAGIC);
     write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
@@ -250,8 +250,8 @@ fn removed_software_fallback_tag_is_rejected() {
     write_str_vec(&mut bytes, &[]);
     write_str_vec(&mut bytes, &[]);
     bytes.push(GraphicsPreference::Auto.as_u8());
-    bytes.push(1);
+    bytes.push(u8::MAX);
 
-    let err = from_bytes(&bytes).expect_err("removed fallback tag should fail");
+    let err = from_bytes(&bytes).expect_err("unknown software adapter policy tag should fail");
     assert!(err.to_string().contains("software adapter policy"));
 }
