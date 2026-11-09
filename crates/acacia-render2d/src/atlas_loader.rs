@@ -59,7 +59,6 @@ impl AssetLoader for TextureAtlasLoader {
             texture: Some(Handle::<Texture>::new(stored.texture)),
             #[cfg(feature = "render")]
             gpu_texture: None,
-            #[cfg(not(feature = "render"))]
             source_texture: stored.texture,
             sprites,
             sprites_by_name,

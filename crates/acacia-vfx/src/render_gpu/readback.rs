@@ -30,15 +30,16 @@ struct ReadbackResult {
 /// in the frame's submission; a persistent worker thread waits for that
 /// submission and maps the staging buffer, so the frame never blocks. At
 /// most one readback is in flight, one every [`READBACK_INTERVAL`] frames, so
-/// a count can lag by a few frames. The web has no blocking map: there a
-/// finishing emitter falls back to the longest lifetime any of its particles
-/// can have.
+/// a count can lag by a few frames. The web has no blocking map, so it has
+/// no readback: there a finishing emitter falls back to the longest lifetime
+/// any of its particles can have.
 #[derive(Default)]
 struct AliveReadback {
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Frames executed, for the readback cadence.
+    frame: u64,
     worker: Option<ReadbackWorker>,
     in_flight: bool,
-    /// Off, as on the web ([`GpuReadbackOff`]).
+    /// Off, as the web is ([`GpuReadbackOff`]).
     off: bool,
 }
 
@@ -48,7 +49,6 @@ pub(crate) struct GpuReadbackOff;
 
 impl Resource for GpuReadbackOff {}
 
-#[cfg(not(target_arch = "wasm32"))]
 struct ReadbackJob {
     gpu: GpuDevice,
     staging: acacia_gpu::api::Buffer,
@@ -57,13 +57,11 @@ struct ReadbackJob {
     entries: Vec<ReadbackEntry>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct ReadbackWorker {
     jobs: std::sync::mpsc::Sender<ReadbackJob>,
     results: std::sync::Mutex<std::sync::mpsc::Receiver<ReadbackResult>>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl ReadbackWorker {
     fn spawn() -> Option<Self> {
         let (jobs, job_receiver) = std::sync::mpsc::channel::<ReadbackJob>();
@@ -101,43 +99,34 @@ impl ReadbackWorker {
 
 impl AliveReadback {
     /// Whether this frame should copy the counts out.
-    fn due(&self, frame: u64) -> bool {
-        cfg!(not(target_arch = "wasm32"))
-            && !self.off
-            && !self.in_flight
-            && frame.is_multiple_of(READBACK_INTERVAL)
+    fn due(&self) -> bool {
+        !self.off && !self.in_flight && self.frame.is_multiple_of(READBACK_INTERVAL)
     }
 
     /// The samples of a finished readback, if one finished.
     fn drain(&mut self) -> Vec<(GpuEmitterId, AliveSample)> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let Some(worker) = self.worker.as_ref() else {
+        let Some(worker) = self.worker.as_ref() else {
+            return Vec::new();
+        };
+        let received = match worker.results.lock() {
+            Ok(results) => results.try_recv().ok(),
+            Err(_) => None,
+        };
+        let Some(result) = received else {
+            return Vec::new();
+        };
+        self.in_flight = false;
+        let counts = match result.counts {
+            Ok(counts) => counts,
+            Err(error) => {
+                tracing::debug!(%error, "particle alive readback failed");
                 return Vec::new();
-            };
-            let received = match worker.results.lock() {
-                Ok(results) => results.try_recv().ok(),
-                Err(_) => None,
-            };
-            let Some(result) = received else {
-                return Vec::new();
-            };
-            self.in_flight = false;
-            let counts = match result.counts {
-                Ok(counts) => counts,
-                Err(error) => {
-                    tracing::debug!(%error, "particle alive readback failed");
-                    return Vec::new();
-                }
-            };
-            samples(&result.entries, &counts)
-        }
-        #[cfg(target_arch = "wasm32")]
-        Vec::new()
+            }
+        };
+        samples(&result.entries, &counts)
     }
 
     /// Hand a copied-out staging buffer to the worker.
-    #[cfg(not(target_arch = "wasm32"))]
     fn submit(
         &mut self,
         gpu: &GpuDevice,
@@ -161,6 +150,76 @@ impl AliveReadback {
         };
         self.in_flight = worker.jobs.send(job).is_ok();
     }
+}
+
+/// Submit the frame, first copying every executed pool's live count out
+/// when a readback is due, and hand that copy to the worker.
+fn submit_with_readback(
+    gpu: &GpuDevice,
+    mut encoder: acacia_gpu::api::CommandEncoder,
+    state: &mut GpuParticleState,
+    scripts: &[SlotScript],
+) -> Result<(), GpuError> {
+    let readback = if state.readback.due() {
+        copy_alive_counts(gpu, &mut encoder, state, scripts)?
+    } else {
+        None
+    };
+    let submission = gpu.submit(encoder.finish())?;
+    if let Some((staging, bytes, entries)) = readback {
+        state
+            .readback
+            .submit(gpu, staging, bytes, submission, entries);
+    }
+    Ok(())
+}
+
+/// Copy every executed pool's live count into a fresh staging buffer.
+fn copy_alive_counts(
+    gpu: &GpuDevice,
+    encoder: &mut acacia_gpu::api::CommandEncoder,
+    state: &GpuParticleState,
+    scripts: &[SlotScript],
+) -> Result<Option<(acacia_gpu::api::Buffer, u64, Vec<ReadbackEntry>)>, GpuError> {
+    let mut entries = Vec::new();
+    let mut pools: Vec<&acacia_gpu::api::Buffer> = Vec::new();
+    for script in scripts {
+        let Some(slot) = state
+            .slots
+            .get(&script.id)
+            .filter(|slot| slot.last_frame > 0)
+        else {
+            continue;
+        };
+        let children: Vec<&acacia_gpu::api::Buffer> = slot
+            .children
+            .iter()
+            .flatten()
+            .map(|child| &*child.slot.pool.indirect)
+            .collect();
+        entries.push(ReadbackEntry {
+            id: script.id,
+            clear_generation: slot.clear_generation,
+            frame: slot.last_frame,
+            children: children.len() as u32,
+        });
+        pools.push(&*slot.main.pool.indirect);
+        pools.extend(children);
+    }
+    if pools.is_empty() {
+        return Ok(None);
+    }
+    let bytes = pools.len() as u64 * 4;
+    let staging = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
+        label: Some("acacia.particles.gpu.alive_readback"),
+        size: bytes,
+        usage: acacia_gpu::api::BufferUsages::MAP_READ | acacia_gpu::api::BufferUsages::COPY_DST,
+    })?;
+    for (index, indirect) in pools.into_iter().enumerate() {
+        // `instance_count`, the pool's live particles after the frame.
+        encoder.copy_buffer_to_buffer(indirect, 4, &staging, index as u64 * 4, 4);
+    }
+    Ok(Some((staging, bytes, entries)))
 }
 
 /// Split a readback's counts into per-emitter samples. Counts above a

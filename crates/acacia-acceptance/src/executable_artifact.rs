@@ -20,6 +20,8 @@ use capture::{MAX_EXECUTABLE_BYTES, PermissionIdentity, PlatformFileIdentity, ca
 pub(crate) use error::ExecutableArtifactError;
 use host_destination::{prepare_host_destination, validate_hosted_path};
 pub(crate) use locations::ExecutableLocations;
+#[cfg(test)]
+pub(crate) use locations::acceptance_test_worker;
 
 impl std::error::Error for ExecutableArtifactError {}
 

@@ -14,7 +14,9 @@ pub(super) use self::child::build_and_publish;
 pub(super) use self::output::{
     drain_worker_processes, path_entry_exists, read_bounded_regular_file, wait_for_worker_exit,
 };
-use super::super::executable_artifacts::{ExecutableLocations, ExecutableRole};
+use super::super::executable_artifacts::{
+    ExecutableLocations, ExecutableRole, acceptance_test_worker,
+};
 use super::super::{metadata_with, test_evidence_authority};
 use super::artifact::{PlatformBuildArtifact, PlatformBuildCase};
 use crate::{
@@ -157,12 +159,8 @@ pub(super) fn run_platform_build_scenario(
     let worker = worker_root
         .path()
         .join(ExecutableRole::AcceptanceTest.file_name());
-    fs::copy(
-        std::env::current_exe()
-            .map_err(|error| format!("resolve platform-build test executable: {error}"))?,
-        &worker,
-    )
-    .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
+    fs::copy(acceptance_test_worker(), &worker)
+        .map_err(|error| format!("copy platform-build acceptance worker: {error}"))?;
     let worker = worker
         .canonicalize()
         .map_err(|error| format!("canonicalize platform-build acceptance worker: {error}"))?;

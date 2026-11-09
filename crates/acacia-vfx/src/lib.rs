@@ -71,13 +71,12 @@ pub use budget::{
 };
 pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
-    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier,
-    EffectDecodeError, EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier,
-    InheritModeDesc, InheritVelocityModifier, InitialValues, LifecycleConfig,
-    LimitVelocityModifier, MeshRef, ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig,
-    RenderMode, RotationModifier, ShapeOptions, SimulationSpace, SizeModifier, SortMode,
-    StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
-    VelocityModifier, decode_effect,
+    BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier, EffectDecodeError,
+    EmissionConfig, EmitFrom, EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc,
+    InheritVelocityModifier, InitialValues, LifecycleConfig, LimitVelocityModifier, MeshRef,
+    ModifierDesc, NoiseModifier, ParticleEffect, RenderConfig, RenderMode, RotationModifier,
+    ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig, SubEmitterDesc,
+    SubEmitterEventDesc, TextureSheetModifier, TrailConfig, VelocityModifier, decode_effect,
 };
 #[cfg(feature = "particles2d")]
 pub use emitter::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
@@ -130,7 +129,10 @@ pub mod unstable {
     /// Turn the GPU particle alive-count readback off (or back on), as it is
     /// on the web: a finishing GPU system then waits out the longest lifetime
     /// its particles can have. For the completion tests.
-    #[cfg(any(feature = "particles2d", feature = "particles3d"))]
+    #[cfg(all(
+        any(feature = "particles2d", feature = "particles3d"),
+        not(target_arch = "wasm32")
+    ))]
     pub fn set_gpu_particle_readback(world: &mut acacia_ecs::world::World, enabled: bool) {
         if enabled {
             world.remove_resource::<crate::render_gpu::GpuReadbackOff>();

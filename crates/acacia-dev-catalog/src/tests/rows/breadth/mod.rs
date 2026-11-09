@@ -349,27 +349,19 @@ fn rows_carry_fixture_and_capability_wiring() {
         Capability::None,
     )])
     .unwrap();
-    assert_eq!(
-        acceptance[0].workspace_env,
-        vec![
-            ("ACACIA_ACCEPTANCE_ACACIA_PATH", ACCEPTANCE_ACACIA_CLI),
-            ("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER),
-            (
-                "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-                ACCEPTANCE_EDITOR_UI_DRIVER
-            ),
-        ]
-    );
+    // The acceptance lib tests find their fixtures in the checkout and host
+    // the test-worker fixture, not their own build, so nothing is overridden.
+    assert!(acceptance[0].workspace_env.is_empty());
+    assert!(acceptance[0].env.is_empty());
     assert_eq!(
         acceptance[0].waits,
         [
             IMPORT_WORKER_FIXTURE,
             "acceptance.fixture-acacia-cli",
-            "acceptance.fixture-editor-ui-driver"
+            "acceptance.fixture-editor-ui-driver",
+            "acceptance.fixture-test-worker"
         ]
     );
-    assert!(acceptance[0].env.contains(&(FIXTURE_DEBUGINFO_ENV, "0")));
-    assert!(!sibling[0].env.contains(&(FIXTURE_DEBUGINFO_ENV, "0")));
 
     let gpu = build_rows(&[fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
     assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));

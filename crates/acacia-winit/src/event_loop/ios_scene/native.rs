@@ -157,7 +157,7 @@ pub(in super::super) fn snapshot() -> SceneState {
 }
 
 pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result<(), &'static str> {
-    MainThreadMarker::new().ok_or("UIKit window attachment requires the main thread")?;
+    let mtm = MainThreadMarker::new().ok_or("UIKit window attachment requires the main thread")?;
     // Clone outside the borrow: UIKit calls can synchronously invoke delegates.
     let scene = HOST
         .with_borrow(|host| host.scene.clone())
@@ -173,7 +173,7 @@ pub(in super::super) fn attach_window(window: &Window, make_key: bool) -> Result
         return Ok(());
     }
     native.setWindowScene(Some(&scene));
-    native.setFrame(scene.coordinateSpace().bounds());
+    native.setFrame(scene.effectiveGeometry().coordinateSpace(mtm).bounds());
     if attachment == super::WindowAttachment::KeyAndVisible {
         native.makeKeyAndVisible();
     } else {

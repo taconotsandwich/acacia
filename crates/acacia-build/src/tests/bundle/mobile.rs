@@ -80,9 +80,9 @@ fn ios_bundles_pin_one_deployment_target_in_project_and_plist() {
         plist.as_dictionary().unwrap()["MinimumOSVersion"].as_string(),
         Some(floor)
     );
-    // Xcode 26 and 27 SDKs accept deployment targets of 15.0 and newer only.
-    let major: u32 = floor.split('.').next().unwrap().parse().unwrap();
-    assert!(major >= 15, "floor {floor} is below the SDK minimum");
+    // The window scene reads `UIWindowSceneGeometry.coordinateSpace`, which
+    // iOS 26 added; an older floor would install where that selector is missing.
+    assert_eq!(floor, "26.0");
 }
 
 #[test]

@@ -6,7 +6,7 @@ use std::{
 };
 
 use super::*;
-use crate::executable_artifact::ExecutableLocations;
+use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
     AcceptanceEnvironment, AutomationMode, CapabilityPreflightOutcome, ExecutionTarget,
     GherkinScenarioId, ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
@@ -191,7 +191,7 @@ fn available_gpu_lease() -> Option<CapabilityProbeLease> {
 }
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = std::env::current_exe().unwrap().canonicalize().unwrap();
+    let source = acceptance_test_worker();
     let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
