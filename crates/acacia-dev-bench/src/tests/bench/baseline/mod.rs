@@ -182,19 +182,17 @@ fn missing_case_errors_name_the_case_and_recovery() {
 }
 
 #[test]
-fn old_schemas_tell_user_to_rerecord() {
+fn unsupported_schema_tells_user_to_rerecord() {
     let path = Path::new("baseline.json");
-    for version in [1, 2] {
-        let text = format!(
-            r#"{{"schema_version":{version},"cases":{{"old.case":{{"median_ns":10.0}}}}}}"#
-        );
-        let error = parse_baseline(path, &text).unwrap_err();
+    let version = u32::MAX;
+    let text =
+        format!(r#"{{"schema_version":{version},"cases":{{"old.case":{{"median_ns":10.0}}}}}}"#);
+    let error = parse_baseline(path, &text).unwrap_err();
 
-        assert_eq!(
-            error,
-            format!(
-                "unsupported benchmark baseline schema {version}; expected 3; remove the old baseline, then re-record it with --baseline record"
-            )
-        );
-    }
+    assert_eq!(
+        error,
+        format!(
+            "unsupported benchmark baseline schema {version}; expected 1; remove the old baseline, then re-record it with --baseline record"
+        )
+    );
 }
