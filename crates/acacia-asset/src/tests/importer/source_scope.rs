@@ -189,3 +189,46 @@ fn player_validation_excludes_only_editor_folder_bindings() {
         );
     }
 }
+
+#[test]
+fn no_importer_owns_a_cargo_manifest() {
+    let catalog =
+        ImporterCatalog::new(vec![catalog_entry("copy", "1", "acacia-core", &["toml"])]).unwrap();
+    for path in [
+        "Cargo.toml",
+        "assets/scripts/rust/Cargo.toml",
+        "pkg://tools/Cargo.toml",
+    ] {
+        assert!(catalog.entry_for_source(Path::new(path)).is_none(), "{path}");
+        assert!(!catalog.importers()[0].owns_source(Path::new(path)), "{path}");
+        assert!(
+            catalog.default_binding_for_source(Path::new(path)).is_err(),
+            "{path}"
+        );
+    }
+    assert!(
+        catalog
+            .entry_for_source(Path::new("assets/config/Cargo-settings.toml"))
+            .is_some()
+    );
+
+    let manifest = "assets/scripts/rust/Cargo.toml";
+    let mut unbound = AssetRegistry::new();
+    unbound
+        .register_authored_source(manifest, "acacia.loader.text")
+        .unwrap();
+    assert!(catalog.validate_registry(&unbound).is_ok());
+
+    let bound = registry_with_importer_binding(manifest, "copy", ImporterSettings::empty());
+    assert_eq!(
+        catalog.validate_registry_tolerating_unbound(&bound).unwrap(),
+        [manifest]
+    );
+    assert!(
+        catalog
+            .validate_registry(&bound)
+            .unwrap_err()
+            .to_string()
+            .contains("source is not importable")
+    );
+}
