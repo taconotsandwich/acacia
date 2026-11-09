@@ -369,11 +369,11 @@ opt-level = 3
 [profile.dev.package.acacia-animation2d]
 opt-level = 3
 
-# Release: the single size-tuned shipping profile (the former `dist` profile,
-# absorbed). `opt-level = "s"` + fat LTO + a single codegen unit + stripped
-# symbols squeeze the shipped executable; game builds can override the knobs
-# through `[build.release]` in the project's acacia.toml (acacia-build injects
-# cargo profile overrides for non-default values).
+# Release: the single size-tuned shipping profile. `opt-level = "s"`, fat LTO,
+# a single codegen unit and stripped symbols squeeze the shipped executable;
+# game builds can override the knobs through `[build.release]` in the
+# project's acacia.toml (acacia-build injects cargo profile overrides for
+# non-default values).
 #
 # We use "s" rather than "z": "z" additionally disables loop vectorization,
 # which regresses the hot render/physics/ECS paths for only a marginal extra

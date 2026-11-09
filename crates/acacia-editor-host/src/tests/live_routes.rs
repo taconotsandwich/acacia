@@ -230,15 +230,9 @@ fn registry_validates_select_and_timeline_scrub_arguments() {
 }
 
 #[test]
-fn live_control_decoder_rejects_incomplete_and_old_envelopes() {
+fn live_control_decoder_rejects_incomplete_envelopes() {
     assert!(
         acacia_editor_protocol::decode_request(r#"{"api":"Acacia.Editor.GameView.Play"}"#).is_err()
-    );
-    assert!(
-        acacia_editor_protocol::decode_request(
-            r#"{"protocolVersion":1,"api":"Acacia.Editor.GameView.Play","arguments":{}}"#
-        )
-        .is_err()
     );
 }
 

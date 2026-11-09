@@ -39,9 +39,6 @@ pub enum ManifestError {
     #[error("acacia.toml must declare [engine.packages]")]
     MissingEnginePackages,
 
-    #[error("[plugins] has been removed; declare engine packages under [engine.packages]")]
-    PluginsRemoved,
-
     #[error("invalid {field} path '{path}': {reason}")]
     InvalidBundlePath {
         field: String,
@@ -290,7 +287,7 @@ pub struct BuildSection {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScriptingSection {
-    /// Desktop release/dist managed-runtime selector (`coreclr` | `nativeaot`).
+    /// Desktop release managed-runtime selector (`coreclr` | `nativeaot`).
     /// Unset (the common case) means the build's default, CoreCLR — NativeAOT is
     /// strictly opt-in. The value is validated and resolved by the build's
     /// managed-host resolver, not here, so an unknown value fails at build time
@@ -446,9 +443,6 @@ pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSectio
 impl ProjectManifest {
     pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
         let raw: toml::Value = toml::from_str(s)?;
-        if raw.get("plugins").is_some() {
-            return Err(ManifestError::PluginsRemoved);
-        }
         let has_packages = raw
             .get("engine")
             .and_then(|engine| engine.get("packages"))

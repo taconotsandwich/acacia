@@ -15,9 +15,7 @@ mod registry;
 mod transport;
 pub(crate) use registry::Windows;
 
-pub use acacia_script_manifest::editor::{
-    EditorWindowDeclaration as EditorWindowDescriptor, EditorWindowInstances,
-};
+pub use acacia_script_manifest::editor::{EditorWindowDeclaration, EditorWindowInstances};
 
 #[derive(Clone, Debug)]
 pub struct WindowProperties {
@@ -278,7 +276,7 @@ impl EditorWindows {
 pub struct EditorWindowRegistry;
 impl EditorWindowRegistry {
     pub fn register<T: EditorWindow>(
-        descriptor: EditorWindowDescriptor,
+        descriptor: EditorWindowDeclaration,
         factory: impl Fn() -> T + 'static,
     ) -> Result<(), String> {
         EditorContext::current()?.windows()?.register(
@@ -288,7 +286,7 @@ impl EditorWindowRegistry {
             Rc::new(move |window, gui| instance(factory(), window, gui)),
         )
     }
-    pub fn get_registered_windows() -> Result<Vec<EditorWindowDescriptor>, String> {
+    pub fn get_registered_windows() -> Result<Vec<EditorWindowDeclaration>, String> {
         Ok(EditorContext::current()?.windows()?.registered())
     }
     pub fn get_open_windows() -> Result<Vec<String>, String> {

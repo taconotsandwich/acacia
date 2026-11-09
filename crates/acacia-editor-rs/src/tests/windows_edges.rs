@@ -1,4 +1,4 @@
-use crate::window::{EditorWindowDescriptor, EditorWindowInstances};
+use crate::window::{EditorWindowDeclaration, EditorWindowInstances};
 use crate::{
     EditorContext, EditorGui, EditorPluginSession, EditorWindow, EditorWindowRegistry,
     EditorWindows, Value, WindowHandle, editor_window, json,
@@ -22,7 +22,7 @@ impl EditorWindow for Reserved {}
 #[acacia_script_rs::editor::menu_item("Tests/Reserved Window Id")]
 fn reserved_window_id() {
     EditorWindowRegistry::register(
-        EditorWindowDescriptor {
+        EditorWindowDeclaration {
             id: "retained:2".into(),
             title: "Reserved".into(),
             category: "Tests".into(),
@@ -95,7 +95,7 @@ fn runtime_window() {
 fn register_runtime(instances: EditorWindowInstances) {
     let seed = 7;
     EditorWindowRegistry::register(
-        EditorWindowDescriptor {
+        EditorWindowDeclaration {
             id: "runtime.generic".into(),
             title: "Runtime".into(),
             category: "Tests".into(),

@@ -183,42 +183,6 @@ fn manifest_is_parseable() {
 }
 
 #[test]
-fn scaffold_build_section_only_writes_consumed_keys() {
-    // Regression: the scaffold used to emit `[build].targets` and
-    // `[build].aot`, but `acacia build` derives target and AOT from CLI
-    // flags and never reads those keys. Scaffolding them advertised
-    // configuration the engine silently ignores. The only `[build]` key
-    // the engine consumes is `startup_world`, so that is the only one the
-    // scaffold writes.
-    let dir = tempfile::tempdir().unwrap();
-    let project_path = dir.path().join("build-keys");
-
-    create_project(
-        &project_path,
-        "build-keys",
-        ScaffoldOptions {
-            skip_git_init: true,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-
-    let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
-    assert!(
-        manifest.contains("startup_world = \"assets/worlds/main.acacia\""),
-        "scaffold must keep the consumed [build].startup_world key"
-    );
-    assert!(
-        !manifest.contains("targets ="),
-        "scaffold must not write the ignored [build].targets key"
-    );
-    assert!(
-        !manifest.contains("aot ="),
-        "scaffold must not write the ignored [build].aot key"
-    );
-}
-
-#[test]
 fn world_file_is_valid_toml() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("toml-test");

@@ -43,7 +43,7 @@ fn relative_tree(root: &Path) -> Vec<String> {
     entries
 }
 
-fn legacy_info_plist(app_name: &str) -> String {
+fn default_info_plist(app_name: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -339,7 +339,7 @@ fn zero_declarations_preserve_existing_desktop_bundle_layouts() {
     );
     assert_eq!(
         std::fs::read_to_string(app.join("Contents/Info.plist")).unwrap(),
-        legacy_info_plist("TestGame")
+        default_info_plist("TestGame")
     );
 
     let windows_output = temp.path().join("windows-bundle");

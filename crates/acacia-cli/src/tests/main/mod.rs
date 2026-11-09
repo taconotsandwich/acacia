@@ -125,24 +125,14 @@ fn import_role_flag_and_default_select_the_target_texture_policy() {
     );
 }
 
-#[cfg(feature = "import")]
-#[test]
-fn import_fbx_subcommand_is_gone() {
-    // The old `import-fbx` name was folded into `import-model` (no alias), so
-    // it must no longer parse as a known subcommand.
-    assert!(Cli::try_parse_from(["acacia", "import-fbx", "model.fbx"]).is_err());
-}
-
 #[test]
 #[cfg(all(feature = "build", feature = "run"))]
-fn build_server_flag_replaces_headless_flag() {
+fn build_server_flag_selects_server_mode() {
     let cli = Cli::try_parse_from(["acacia", "build", "--server"]).unwrap();
     match cli.command {
         Commands::Build { server, .. } => assert!(server),
         _ => panic!("expected build command"),
     }
-
-    assert!(Cli::try_parse_from(["acacia", "build", "--headless"]).is_err());
 }
 
 #[test]

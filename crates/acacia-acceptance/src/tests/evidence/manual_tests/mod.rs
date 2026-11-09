@@ -391,16 +391,6 @@ fn strict_manual_codec_rejects_unknown_fields_and_noncanonical_bytes() {
 }
 
 #[test]
-fn legacy_tsv_manual_evidence_is_rejected_without_fallback() {
-    let legacy = b"acacia-acceptance-manual-evidence\tschema=legacy\nreviewer\talice\n";
-    let error = ManualEvidenceSubmission::parse(legacy).unwrap_err();
-    assert!(
-        error.contains("canonical NDJSON") || error.contains("parse canonical NDJSON"),
-        "{error}"
-    );
-}
-
-#[test]
 fn artifact_transplants_and_run_replays_are_rejected() {
     let first_corpus = corpus(&[(
         TestAuthorityScenario::ManualHeadless,

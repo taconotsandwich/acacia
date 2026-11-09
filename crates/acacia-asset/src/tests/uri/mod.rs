@@ -90,7 +90,7 @@ fn rejects_path_traversal() {
 
 #[test]
 #[cfg(feature = "std")]
-fn resolves_new_project_uri() {
+fn resolves_project_uri() {
     let root = Path::new("/home/user/my_project");
     let result = resolve_assets_uri(root, "project://assets/textures/grass.png").unwrap();
     assert_eq!(
@@ -101,7 +101,10 @@ fn resolves_new_project_uri() {
 
 #[test]
 #[cfg(feature = "std")]
-fn rejects_legacy_assets_uri() {
+fn resolve_rejects_package_uri() {
     let root = Path::new("/home/user/my_project");
-    assert!(resolve_assets_uri(root, "assets://textures/grass.png").is_err());
+    assert!(matches!(
+        resolve_assets_uri(root, "pkg://pixel-fx/effects/bloom.wgsl"),
+        Err(AssetUriError::MissingScheme(_))
+    ));
 }

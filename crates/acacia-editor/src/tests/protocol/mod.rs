@@ -2,16 +2,10 @@ use super::*;
 use acacia_editor_protocol::EditorHostValue;
 
 #[test]
-fn session_dispatch_rejects_old_and_bad_shapes() {
+fn session_dispatch_rejects_bad_shapes() {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    for line in [
-        "[]",
-        r#"{"api":42,"arguments":{}}"#,
-        r#"{"api":"X"}"#,
-        r#"{"protocolVersion":1,"api":"X","arguments":{},"command":true}"#,
-        r#"{"api":"X","arguments":{},"expects_result":true}"#,
-    ] {
+    for line in ["[]", r#"{"api":42,"arguments":{}}"#, r#"{"api":"X"}"#] {
         let outcome = dispatch_session_line(&host, &mut session, line);
         let response = acacia_editor_protocol::decode_response(&outcome.json).unwrap();
         assert_eq!(

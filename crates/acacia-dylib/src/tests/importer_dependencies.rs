@@ -89,20 +89,39 @@ fn macho_checks_dependencies_and_embedded_search_paths() {
     for is_64 in [false, true] {
         std::fs::write(
             &path,
-            macho_image(is_64, false, "/usr/lib/libSystem.B.dylib"),
+            macho_image(is_64, macho::LC_LOAD_DYLIB, "/usr/lib/libSystem.B.dylib"),
         )
         .unwrap();
         validate_importer_dependencies(&path).unwrap();
         std::fs::write(
             &path,
-            macho_image(is_64, false, "@loader_path/libprivate.dylib"),
+            macho_image(is_64, macho::LC_LOAD_DYLIB, "@loader_path/libprivate.dylib"),
         )
         .unwrap();
         assert_private_dependency(&path, "@loader_path/libprivate.dylib");
-        std::fs::write(&path, macho_image(is_64, true, "@loader_path")).unwrap();
+        std::fs::write(&path, macho_image(is_64, macho::LC_RPATH, "@loader_path")).unwrap();
         assert!(
             matches!(validate_importer_dependencies(&path), Err(ImporterDependencyError::UnsupportedSearchPath { search_path, .. }) if search_path == "@loader_path")
         );
+    }
+}
+
+#[test]
+fn macho_accepts_legacy_library_and_loader_environment_commands() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dylib");
+    for is_64 in [false, true] {
+        for (command, name) in [
+            (macho::LC_LOADFVMLIB, "/usr/lib/libfvm.dylib"),
+            (macho::LC_PREBOUND_DYLIB, "/usr/lib/libprebound.dylib"),
+            (
+                macho::LC_DYLD_ENVIRONMENT,
+                "DYLD_LIBRARY_PATH=@loader_path/private",
+            ),
+        ] {
+            std::fs::write(&path, macho_image(is_64, command, name)).unwrap();
+            validate_importer_dependencies(&path).unwrap();
+        }
     }
 }
 
@@ -311,9 +330,13 @@ fn pe_forwarded_image(is_64: bool, target: &str) -> Vec<u8> {
     data
 }
 
-fn macho_image(is_64: bool, rpath: bool, name: &str) -> Vec<u8> {
+fn macho_image(is_64: bool, command: macho::LoadCommandType, name: &str) -> Vec<u8> {
     let header_size = if is_64 { 32 } else { 28 };
-    let name_offset = if rpath { 12 } else { 24 };
+    let name_offset = match command {
+        macho::LC_LOAD_DYLIB => 24,
+        macho::LC_LOADFVMLIB | macho::LC_PREBOUND_DYLIB => 20,
+        _ => 12,
+    };
     let command_size = (name_offset + name.len() + 1 + 7) & !7;
     let mut data = vec![0; header_size + command_size];
     u32_at(&mut data, 0, if is_64 { 0xfeedfacf } else { 0xfeedface });
@@ -321,7 +344,7 @@ fn macho_image(is_64: bool, rpath: bool, name: &str) -> Vec<u8> {
     u32_at(&mut data, 12, 6);
     u32_at(&mut data, 16, 1);
     u32_at(&mut data, 20, command_size as u32);
-    u32_at(&mut data, header_size, if rpath { 0x8000001c } else { 0xc });
+    u32_at(&mut data, header_size, command.0);
     u32_at(&mut data, header_size + 4, command_size as u32);
     u32_at(&mut data, header_size + 8, name_offset as u32);
     let start = header_size + name_offset;

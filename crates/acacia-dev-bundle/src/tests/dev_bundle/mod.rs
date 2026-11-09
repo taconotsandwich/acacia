@@ -290,12 +290,7 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
     let app_dir = macos_app_dir(root);
     let stale_macos_dir = app_dir.join("Contents/MacOS");
     std::fs::create_dir_all(&stale_macos_dir).unwrap();
-    std::fs::write(stale_macos_dir.join("acacia-editor"), b"OLD-DISPATCHER").unwrap();
-    std::fs::write(
-        stale_macos_dir.join("acacia-launcher-app-bin"),
-        b"OLD-WRAPPER-TARGET",
-    )
-    .unwrap();
+    std::fs::write(stale_macos_dir.join("stale-executable"), b"STALE").unwrap();
 
     stage_macos_acacia_bundle(
         &app_dir,
@@ -332,22 +327,8 @@ fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
         "the app entry must not be a shell script"
     );
 
-    // The obsolete wrapper indirection target must be gone.
-    assert!(
-        !macos_dir.join("acacia-launcher-app-bin").exists(),
-        "the wrapper's `acacia-launcher-app-bin` exec target must no longer be staged"
-    );
-
-    // The redundant `acacia-editor` dispatcher binary must no longer be
-    // staged: the launcher is the sole front door and spawns the editor
-    // shell directly.
-    assert!(
-        !macos_dir.join("acacia-editor").exists(),
-        "the removed `acacia-editor` dispatcher binary must not be staged"
-    );
-
     // The CLI and the import worker are the entry's only siblings, named as
-    // in every other install.
+    // in every other install; a stale file from an earlier staging is gone.
     let mut staged: Vec<_> = std::fs::read_dir(&macos_dir)
         .unwrap()
         .map(|entry| entry.unwrap().file_name())

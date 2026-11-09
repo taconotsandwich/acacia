@@ -36,22 +36,15 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void DataBridge_RejectsLegacyIdAndBehaviorGraphTypeAliases()
+    public void DataBridge_RejectsMalformedAssetIds()
     {
         DataBridge.ClearCache();
 
         Assert.Throws<FormatException>(() =>
             DataBridge.CacheDataAsset(
-                "legacy/settings-name",
+                "not-an-asset-id",
                 TestDataPayload.Encode(
                     "type = \"InputSettings\"")));
-
-        Assert.Equal(
-            -1,
-            DataBridge.CacheDataAsset(
-                AssetId.New(),
-                TestDataPayload.Encode(
-                    "type = \"Acacia.Engine.Behavior.BehaviorGraphAsset\"")));
     }
 
     [Fact]

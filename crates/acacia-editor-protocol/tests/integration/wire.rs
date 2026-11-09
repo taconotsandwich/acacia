@@ -62,30 +62,27 @@ fn failure_uses_the_canonical_envelope() {
 }
 
 #[test]
-fn old_and_incomplete_request_envelopes_are_rejected() {
-    for old in [
-        r#"{"api":"X"}"#,
-        r#"{"api":"X","arguments":null}"#,
-        r#"{"protocolVersion":1,"api":"X","arguments":{"path":{"String":"x"}},"command":true}"#,
-        r#"{"api":"X","arguments":{"path":{"String":"x"}},"expects_result":true}"#,
-    ] {
-        assert!(decode_request(old).is_err(), "accepted old request: {old}");
+fn incomplete_request_envelopes_are_rejected() {
+    for incomplete in [r#"{"api":"X"}"#, r#"{"api":"X","arguments":null}"#] {
+        assert!(
+            decode_request(incomplete).is_err(),
+            "accepted incomplete request: {incomplete}"
+        );
     }
 }
 
 #[test]
-fn old_and_incomplete_response_envelopes_are_rejected() {
-    for old in [
+fn malformed_response_envelopes_are_rejected() {
+    for malformed in [
         r#"{"error":null,"message":"","refreshHints":[]}"#,
         r#"{"value":null,"message":"","refreshHints":[]}"#,
         r#"{"value":null,"error":null,"message":""}"#,
         r#"{"value":null,"error":null,"refreshHints":[]}"#,
-        r#"{"value":{"String":"x"},"error":null,"message":"","refresh_hints":[]}"#,
         r#"{"value":null,"error":null,"message":"","refreshHints":[],"extra":true}"#,
     ] {
         assert!(
-            decode_response(old).is_err(),
-            "accepted old response: {old}"
+            decode_response(malformed).is_err(),
+            "accepted malformed response: {malformed}"
         );
     }
 }

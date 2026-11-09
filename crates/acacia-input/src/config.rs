@@ -207,9 +207,6 @@ fn parse_composite(
     parts: Option<&TomlCompositeParts>,
 ) -> Result<CompositeBinding, InputConfigError> {
     match name {
-        "Wasd" | "ArrowKeys" | "DpadButtons" | "Custom" => Err(InputConfigError::UnknownComposite(
-            format!("{name} was removed; use Directions with explicit parts.up/down/left/right"),
-        )),
         "TwoKey" => {
             let p = parts.ok_or_else(|| {
                 InputConfigError::UnknownComposite(

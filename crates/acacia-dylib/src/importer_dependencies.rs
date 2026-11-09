@@ -277,15 +277,6 @@ fn validate_macho<Mach: MachHeader>(
                 search_path: String::from_utf8_lossy(search_path).into_owned(),
             });
         }
-        if matches!(
-            command.cmd(),
-            macho::LC_LOADFVMLIB | macho::LC_PREBOUND_DYLIB | macho::LC_DYLD_ENVIRONMENT
-        ) {
-            return Err(invalid(
-                path,
-                "legacy Mach-O library commands and loader environment overrides are unsupported; statically link private dependencies",
-            ));
-        }
     }
     Ok(())
 }

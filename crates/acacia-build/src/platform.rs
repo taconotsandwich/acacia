@@ -266,9 +266,9 @@ impl TargetPlatform {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuildProfile {
     Dev,
-    /// The single shipping profile: size-tuned by default (the former `dist`
-    /// values), with its cargo knobs configurable through `[build.release]`
-    /// in the project's acacia.toml.
+    /// The single shipping profile: size-tuned by default, with its cargo
+    /// knobs configurable through `[build.release]` in the project's
+    /// acacia.toml.
     Release,
 }
 
