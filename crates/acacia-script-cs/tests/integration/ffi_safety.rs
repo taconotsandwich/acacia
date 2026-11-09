@@ -201,7 +201,7 @@ fn get_component_dead_entity() {
 fn hot_reload_non_serializable() {
     use acacia_script_cs::hosting::reload::{ReloadCallbacks, full_reload};
 
-    unsafe extern "C" fn mock_prepare() -> i32 {
+    extern "C" fn mock_prepare() -> i32 {
         0
     }
     unsafe extern "C" fn mock_serialize(buf: *mut *mut u8, len: *mut i32) -> i32 {
@@ -213,16 +213,16 @@ fn hot_reload_non_serializable() {
         }
         0
     }
-    unsafe extern "C" fn mock_complete() -> i32 {
+    extern "C" fn mock_complete() -> i32 {
         0
     }
-    unsafe extern "C" fn mock_deserialize(_buf: *const u8, _len: i32) -> i32 {
+    extern "C" fn mock_deserialize(_buf: *const u8, _len: i32) -> i32 {
         panic!("deserialize_all should not be called when buffer is empty");
     }
-    unsafe extern "C" fn mock_get_mode() -> i32 {
+    extern "C" fn mock_get_mode() -> i32 {
         1
     }
-    unsafe extern "C" fn mock_apply_patch(
+    extern "C" fn mock_apply_patch(
         _: *const u8,
         _: i32,
         _: *const u8,
