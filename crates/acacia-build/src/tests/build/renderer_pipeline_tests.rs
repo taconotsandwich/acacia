@@ -70,7 +70,7 @@ fn write_renderer_registry(
         })
         .collect::<String>();
     let registry =
-        acacia_asset::AssetRegistry::from_toml(&format!("schema = 2\n{registry}")).unwrap();
+        acacia_asset::AssetRegistry::from_toml(&format!("schema = 1\n{registry}")).unwrap();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
     *write.registry_mut() = registry;
     write.manifest_mut(target);

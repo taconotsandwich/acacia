@@ -17,7 +17,7 @@ fn binding(importer_id: &str) -> ImporterBinding {
 #[test]
 fn imported_registry_round_trip_preserves_binding() {
     let toml_str = r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"
@@ -111,10 +111,23 @@ fn empty_registry_round_trip() {
 }
 
 #[test]
+fn registry_from_another_schema_version_is_refused() {
+    let source = format!("schema = {}\nassets = []\n", u32::MAX);
+    assert!(matches!(
+        AssetRegistry::from_toml(&source),
+        Err(AssetRegistryError::UnsupportedSchema {
+            version: u32::MAX,
+            expected: REGISTRY_SCHEMA,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn canonical_serialization_ignores_entry_and_label_insertion_order() {
     let first = AssetRegistry::from_toml(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440001"
@@ -134,7 +147,7 @@ labels = ["stable"]
     .expect("first registry");
     let second = AssetRegistry::from_toml(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"
@@ -275,7 +288,7 @@ fn persisted_generated_subasset_requires_imported_source_and_derived_identity() 
     let subasset_id = AssetId::subasset(source_id, fragment);
     let valid = format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{source_id}"
@@ -377,7 +390,7 @@ fn canonical_path_is_required_for_semantic_registration() {
 #[test]
 fn persisted_path_matches_canonical_key_path() {
     let source = r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"

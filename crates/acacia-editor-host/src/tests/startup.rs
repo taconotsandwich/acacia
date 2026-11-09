@@ -316,7 +316,7 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
         )
     };
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n{}{}{}",
+        "schema = 1\n{}{}{}",
         entry(
             RENDERER,
             "assets/rendering/renderer.acaciadata",

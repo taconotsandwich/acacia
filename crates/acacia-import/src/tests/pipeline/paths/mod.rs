@@ -7,7 +7,7 @@ fn asset_path_lookup_contains_only_canonical_project_keys() {
     let sprite_id = AssetId::subasset(source_id, "sprite/idle_down_0");
     let registry = AssetRegistry::from_toml(&format!(
         r#"
-schema = 2
+schema = 1
 
 [[assets]]
 id = "{source_id}"

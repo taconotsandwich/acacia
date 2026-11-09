@@ -284,7 +284,7 @@ fn write_ui_fixture(project: &std::path::Path) {
     let mut write =
         acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        r#"schema = 2
+        r#"schema = 1
 
 [[assets]]
 id = "{UI_DOCUMENT_ID}"

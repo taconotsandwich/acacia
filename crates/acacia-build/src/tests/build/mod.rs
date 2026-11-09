@@ -286,7 +286,7 @@ fn write_project_registry(project_root: &Path, registry_toml: &str) {
 }
 
 fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
-    let mut registry = String::from("schema = 2\n\n");
+    let mut registry = String::from("schema = 1\n\n");
     for (id, path) in entries {
         let registry_path = if path.starts_with("assets/") {
             (*path).to_string()

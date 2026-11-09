@@ -373,7 +373,11 @@ fn malformed_current_manifest_and_unknown_schema_are_rejected() {
     );
     assert!(ImportManifest::from_toml(&with_unknown).is_err());
     assert!(matches!(
-        ImportManifest::from_toml("schema = 99"),
-        Err(AssetRegistryError::UnsupportedSchema { .. })
+        ImportManifest::from_toml(&format!("schema = {}", u32::MAX)),
+        Err(AssetRegistryError::UnsupportedSchema {
+            version: u32::MAX,
+            expected: IMPORT_MANIFEST_SCHEMA,
+            ..
+        })
     ));
 }
