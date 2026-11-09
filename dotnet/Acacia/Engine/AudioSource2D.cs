@@ -37,12 +37,13 @@ public sealed partial class AudioSource2D : Component2D
             fixed (byte* spatializerName = spatializerBytes)
             {
                 FfiAudioPlayOptions ffiOptions = FfiAudioPlayOptions.From(options);
-                ffiOptions.SpatializerName = (IntPtr)spatializerName;
                 uint voiceId;
                 StatusCode status = NativeMethods.acacia_audio_source2d_play(
                     Entity.Inner,
                     0,
                     (nint)(&ffiOptions),
+                    (nint)spatializerName,
+                    (uint)(spatializerBytes?.Length ?? 0),
                     (nint)(&voiceId));
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D play failed", status));

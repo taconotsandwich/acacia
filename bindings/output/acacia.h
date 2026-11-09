@@ -618,8 +618,6 @@ struct acacia_audio_play_options {
     float occlusion;
     float obstruction;
     uint64_t start_sample;
-    const uint8_t* spatializer_name;
-    uint32_t spatializer_length;
 };
 
 struct acacia_ffi_network_identity {
@@ -2096,18 +2094,18 @@ acacia_status_code acacia_line_renderer3d_set_end_cap_vertices(acacia_entity ent
 acacia_status_code acacia_line_renderer3d_set_use_world_space(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_alignment(acacia_entity entity, int32_t value);
 acacia_status_code acacia_line_renderer3d_set_texture_mode(acacia_entity entity, int32_t value);
-acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
-acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source3d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source3d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source3d_has_sound(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_pause_all(acacia_entity entity);
 acacia_status_code acacia_audio_source3d_resume_all(acacia_entity entity);
 acacia_status_code acacia_audio_source2d_add(acacia_entity entity);
-acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, const uint8_t* spatializer_ptr, uint32_t spatializer_len, uint32_t* out_voice_id);
 acacia_status_code acacia_audio_source2d_set_sound(acacia_entity entity, uint64_t asset_handle);
 acacia_status_code acacia_audio_source2d_clear_sound(acacia_entity entity);
 uint8_t acacia_audio_source2d_has_sound(acacia_entity entity);

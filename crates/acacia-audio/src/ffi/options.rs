@@ -1,5 +1,5 @@
 use crate::{Attenuation, AttenuationModel, AudioSourceSettings, Fade, PlayOptions};
-use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::abi::In;
 
 const PLAY_OPT_BUS: u32 = 1 << 0;
 const PLAY_OPT_VOLUME: u32 = 1 << 1;
@@ -40,19 +40,15 @@ pub struct FfiAudioPlayOptions {
     pub occlusion: f32,
     pub obstruction: f32,
     pub start_sample: u64,
-    pub spatializer_name: *const u8,
-    pub spatializer_length: u32,
 }
 
 /// Resolves the play options a script passed over `defaults`.
 ///
-/// # Safety
-///
-/// The C# caller's contract: when `options` sets the spatializer flag and a
-/// non-null `spatializer_name`, it points to `spatializer_length` readable
-/// bytes.
-pub(crate) unsafe fn resolve_play_options(
+/// `spatializer` holds the name bytes the play call passed beside `options`.
+/// They are read only when `options` sets the spatializer flag.
+pub(crate) fn resolve_play_options(
     options: In<'_, FfiAudioPlayOptions>,
+    spatializer: &[u8],
     defaults: Option<&AudioSourceSettings>,
     force_spatial: bool,
 ) -> Result<PlayOptions, crate::AudioError> {
@@ -149,14 +145,10 @@ pub(crate) unsafe fn resolve_play_options(
             name: "spatializer",
             reason: "must be a non-empty UTF-8 name of at most 256 bytes",
         };
-        if !(1..=256).contains(&ffi.spatializer_length) {
+        if !(1..=256).contains(&spatializer.len()) {
             return Err(invalid());
         }
-        // SAFETY: the caller passes `spatializer_name` as null or readable for
-        // `spatializer_length` bytes when the spatializer flag is set, as this
-        // function's contract states.
-        let name = unsafe { abi::utf8(ffi.spatializer_name, ffi.spatializer_length) }
-            .map_err(|_| invalid())?;
+        let name = std::str::from_utf8(spatializer).map_err(|_| invalid())?;
         if name.trim().is_empty() {
             return Err(invalid());
         }

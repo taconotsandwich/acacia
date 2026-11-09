@@ -1,12 +1,9 @@
 use super::*;
 
-/// Resolves options that set no spatializer name, so nothing is read through
-/// a pointer.
+/// Resolves options that set no spatializer name.
 fn resolve(options: &FfiAudioPlayOptions) -> Result<PlayOptions, crate::AudioError> {
     assert_eq!(options.flags & PLAY_OPT_SPATIALIZER, 0);
-    // SAFETY: the spatializer flag is clear, so `spatializer_name` is never
-    // read.
-    unsafe { resolve_play_options(Some(options), None, false) }
+    resolve_play_options(Some(options), &[], None, false)
 }
 
 #[test]
