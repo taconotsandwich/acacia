@@ -60,27 +60,27 @@ doc = "Result of a BvhTree raycast query."
 
 [[functions]]
 name = "acacia_collections_spatial_map_new"
-returns = "*mut void"
+returns = "u64"
 params = [
     { name = "bounds", type = "Aabb3D" },
     { name = "max_leaf_elements", type = "u32" },
     { name = "max_depth", type = "u32" },
 ]
-doc = "Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose."
+doc = "Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_spatial_map_dispose."
 
 [[functions]]
 name = "acacia_collections_spatial_map_dispose"
 returns = "void"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
 ]
-doc = "Free a SpatialMap previously returned by acacia_collections_spatial_map_new."
+doc = "Free a SpatialMap previously returned by acacia_collections_spatial_map_new. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
 name = "acacia_collections_spatial_map_insert"
 returns = "bool"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
     { name = "aabb", type = "Aabb3D" },
     { name = "value", type = "u64" },
     { name = "out_handle", type = "*mut SpatialHandle" },
@@ -91,7 +91,7 @@ doc = "Insert an element with its bounding box. Returns true on success; out_han
 name = "acacia_collections_spatial_map_remove"
 returns = "bool"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
     { name = "handle", type = "SpatialHandle" },
     { name = "out_value", type = "*mut u64" },
 ]
@@ -101,7 +101,7 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 name = "acacia_collections_spatial_map_update"
 returns = "void"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
     { name = "handle", type = "SpatialHandle" },
     { name = "new_aabb", type = "Aabb3D" },
 ]
@@ -111,7 +111,7 @@ doc = "Update the AABB of an existing element. No-op for stale handles."
 name = "acacia_collections_spatial_map_clear"
 returns = "void"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
 ]
 doc = "Remove all elements from the SpatialMap."
 
@@ -119,7 +119,7 @@ doc = "Remove all elements from the SpatialMap."
 name = "acacia_collections_spatial_map_rebuild"
 returns = "void"
 params = [
-    { name = "map", type = "*mut void" },
+    { name = "map", type = "u64" },
 ]
 doc = "Rebuild the SpatialMap from its current live element set. Invalidates all outstanding handles."
 
@@ -127,7 +127,7 @@ doc = "Rebuild the SpatialMap from its current live element set. Invalidates all
 name = "acacia_collections_spatial_map_len"
 returns = "i32"
 params = [
-    { name = "map", type = "*const void" },
+    { name = "map", type = "u64" },
 ]
 doc = "Number of elements currently stored in the SpatialMap."
 
@@ -135,7 +135,7 @@ doc = "Number of elements currently stored in the SpatialMap."
 name = "acacia_collections_spatial_map_query_aabb"
 returns = "i32"
 params = [
-    { name = "map", type = "*const void" },
+    { name = "map", type = "u64" },
     { name = "query", type = "Aabb3D" },
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
@@ -146,7 +146,7 @@ doc = "Find all elements whose AABBs overlap the query AABB. Returns the number 
 name = "acacia_collections_spatial_map_query_sphere"
 returns = "i32"
 params = [
-    { name = "map", type = "*const void" },
+    { name = "map", type = "u64" },
     { name = "center", type = "Vec3" },
     { name = "radius", type = "f32" },
     { name = "out_buf", type = "*mut u64" },
@@ -158,27 +158,27 @@ doc = "Find all elements whose AABBs overlap a sphere. Returns the number writte
 
 [[functions]]
 name = "acacia_collections_kd_tree_build"
-returns = "*mut void"
+returns = "u64"
 params = [
     { name = "points", type = "*const Vec3", web_length = "count" },
     { name = "values", type = "*const u64" },
     { name = "count", type = "i32" },
 ]
-doc = "Build a KdTree from parallel arrays of points and values of the given length. Returns an opaque handle; dispose with acacia_collections_kd_tree_dispose."
+doc = "Build a KdTree from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree_dispose."
 
 [[functions]]
 name = "acacia_collections_kd_tree_dispose"
 returns = "void"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
 ]
-doc = "Free a KdTree previously returned by acacia_collections_kd_tree_build."
+doc = "Free a KdTree previously returned by acacia_collections_kd_tree_build. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
 name = "acacia_collections_kd_tree_len"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
 ]
 doc = "Number of points stored in the KdTree."
 
@@ -186,7 +186,7 @@ doc = "Number of points stored in the KdTree."
 name = "acacia_collections_kd_tree_nearest"
 returns = "bool"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
     { name = "query", type = "Vec3" },
     { name = "out_result", type = "*mut NearestResult" },
 ]
@@ -196,7 +196,7 @@ doc = "Find the nearest point to query. Returns true if a result was written (fa
 name = "acacia_collections_kd_tree_k_nearest"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
     { name = "query", type = "Vec3" },
     { name = "k", type = "i32" },
     { name = "out_buf", type = "*mut NearestResult" },
@@ -208,7 +208,7 @@ doc = "Find the k nearest points to query, ordered by ascending squared distance
 name = "acacia_collections_kd_tree_within_radius"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
     { name = "query", type = "Vec3" },
     { name = "radius", type = "f32" },
     { name = "out_buf", type = "*mut NearestResult" },
@@ -220,27 +220,27 @@ doc = "Find all points within radius of query. Returns the number written (cappe
 
 [[functions]]
 name = "acacia_collections_bvh_tree_build"
-returns = "*mut void"
+returns = "u64"
 params = [
     { name = "aabbs", type = "*const Aabb3D", web_length = "count" },
     { name = "values", type = "*const u64" },
     { name = "count", type = "i32" },
 ]
-doc = "Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns an opaque handle; dispose with acacia_collections_bvh_tree_dispose."
+doc = "Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_bvh_tree_dispose."
 
 [[functions]]
 name = "acacia_collections_bvh_tree_dispose"
 returns = "void"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
 ]
-doc = "Free a BvhTree previously returned by acacia_collections_bvh_tree_build."
+doc = "Free a BvhTree previously returned by acacia_collections_bvh_tree_build. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
 name = "acacia_collections_bvh_tree_len"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
 ]
 doc = "Number of elements currently stored in the BvhTree."
 
@@ -248,7 +248,7 @@ doc = "Number of elements currently stored in the BvhTree."
 name = "acacia_collections_bvh_tree_insert"
 returns = "bool"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
     { name = "aabb", type = "Aabb3D" },
     { name = "value", type = "u64" },
     { name = "out_handle", type = "*mut BvhHandle" },
@@ -259,7 +259,7 @@ doc = "Insert an element with its bounding box. Returns true on success; out_han
 name = "acacia_collections_bvh_tree_remove"
 returns = "bool"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
     { name = "handle", type = "BvhHandle" },
     { name = "out_value", type = "*mut u64" },
 ]
@@ -269,7 +269,7 @@ doc = "Remove an element by handle. Returns true if removed; out_value receives 
 name = "acacia_collections_bvh_tree_update"
 returns = "void"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
     { name = "handle", type = "BvhHandle" },
     { name = "new_aabb", type = "Aabb3D" },
 ]
@@ -279,7 +279,7 @@ doc = "Update the AABB of an existing element. No-op for stale handles. Triggers
 name = "acacia_collections_bvh_tree_clear"
 returns = "void"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
 ]
 doc = "Remove all elements from the BvhTree."
 
@@ -287,7 +287,7 @@ doc = "Remove all elements from the BvhTree."
 name = "acacia_collections_bvh_tree_rebuild"
 returns = "void"
 params = [
-    { name = "tree", type = "*mut void" },
+    { name = "tree", type = "u64" },
 ]
 doc = "Rebuild the BvhTree from its current live element set."
 
@@ -295,7 +295,7 @@ doc = "Rebuild the BvhTree from its current live element set."
 name = "acacia_collections_bvh_tree_query_aabb"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
     { name = "query", type = "Aabb3D" },
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
@@ -306,7 +306,7 @@ doc = "Find all elements whose AABBs overlap the query AABB. Returns the number 
 name = "acacia_collections_bvh_tree_raycast"
 returns = "i32"
 params = [
-    { name = "tree", type = "*const void" },
+    { name = "tree", type = "u64" },
     { name = "origin", type = "Vec3" },
     { name = "direction", type = "Vec3" },
     { name = "max_distance", type = "f32" },

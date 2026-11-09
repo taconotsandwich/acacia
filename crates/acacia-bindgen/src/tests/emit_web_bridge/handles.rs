@@ -1,26 +1,21 @@
-/// Every void pointer in the API is the address of a Rust allocation that managed code only
-/// stores and hands back, so it has no size to copy and must reach Rust unchanged.
+/// A void pointer is the address of a Rust allocation that managed code only stores and hands
+/// back, so it has no size to copy and must reach Rust unchanged.
 #[test]
-fn full_api_void_pointers_pass_their_address_by_value() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let model = ApiModel::load_workspace(&root).unwrap();
-    let mut handles = 0;
-    for func in &model.functions {
-        for (index, param) in func.params.iter().enumerate() {
-            if !matches!(param.ty.as_str(), "*const void" | "*mut void") {
-                continue;
-            }
-            handles += 1;
-            let lowered = lowered_js_param(&model, func, index, param);
-            assert!(
-                matches!(&lowered, JsParamSpec::Scalar { ty } if ty == "i32"),
-                "{}.{}: {lowered:?}",
-                func.name,
-                param.name
-            );
-        }
+fn void_pointers_pass_their_address_by_value() {
+    let model = load_params(
+        r#"{ name = "owned", type = "*mut void" }, { name = "borrowed", type = "*const void" }"#,
+    )
+    .unwrap();
+    let func = &model.functions[0];
+    for (index, param) in func.params.iter().enumerate() {
+        let lowered = lowered_js_param(&model, func, index, param);
+        assert!(
+            matches!(&lowered, JsParamSpec::Scalar { ty } if ty == "i32"),
+            "{}.{}: {lowered:?}",
+            func.name,
+            param.name
+        );
     }
-    assert!(handles > 0, "the API has no void pointers left to check");
 }
 
 /// An owned object crosses as a generational `u64` id. Its high half is the generation, so the

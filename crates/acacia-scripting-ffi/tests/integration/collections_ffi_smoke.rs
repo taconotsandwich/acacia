@@ -4,7 +4,6 @@
 //! method or two, and disposes — verifying that the extern wrappers move data
 //! correctly across the boundary and that ownership / disposal is sound.
 
-use std::ffi::c_void;
 use std::mem::MaybeUninit;
 
 use acacia_scripting_core::{FfiAabb3D, FfiNearestResult, FfiRayHit};
@@ -46,7 +45,7 @@ fn spatial_map_insert_query_remove_round_trip() {
     // the end; every buffer is a live local of the stated length.
     unsafe {
         let map = acacia_collections_spatial_map_new(world_bounds(), 8, 4);
-        assert!(!map.is_null());
+        assert_ne!(map, 0);
 
         // Insert three elements clustered around the origin.
         let inputs: [(FfiAabb3D, u64); 3] = [
@@ -156,7 +155,7 @@ fn kd_tree_build_nearest_k_nearest_round_trip() {
     unsafe {
         let tree =
             acacia_collections_kd_tree_build(points.as_ptr(), values.as_ptr(), points.len() as i32);
-        assert!(!tree.is_null());
+        assert_ne!(tree, 0);
         assert_eq!(acacia_collections_kd_tree_len(tree), 5);
 
         // Nearest to (0.1, 0.0, 0.0) should be value 10 (the origin).
@@ -199,7 +198,7 @@ fn kd_tree_nearest_on_empty_returns_false() {
     // SAFETY: `tree` is a live handle from `kd_tree_build`, disposed once.
     unsafe {
         let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), 0);
-        assert!(!tree.is_null());
+        assert_ne!(tree, 0);
         let mut single = MaybeUninit::uninit();
         let ok = acacia_collections_kd_tree_nearest(tree, Vec3::ZERO, Some(&mut single));
         assert!(!ok);
@@ -224,7 +223,7 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
     unsafe {
         let tree =
             acacia_collections_bvh_tree_build(aabbs.as_ptr(), values.as_ptr(), aabbs.len() as i32);
-        assert!(!tree.is_null());
+        assert_ne!(tree, 0);
         assert_eq!(acacia_collections_bvh_tree_len(tree), 2);
 
         // Insert a third box.
@@ -276,14 +275,10 @@ fn bvh_tree_build_insert_query_raycast_round_trip() {
 }
 
 #[test]
-fn double_dispose_is_safe_with_explicit_null() {
-    // Dispose then call dispose on null pointer to verify the no-op path.
-    // SAFETY: `map` is disposed once; the second call passes null.
-    unsafe {
-        let map: *mut c_void = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
-        acacia_collections_spatial_map_dispose(map);
-        // After dispose, the caller should null its handle; we verify the
-        // dispose path on null is harmless.
-        acacia_collections_spatial_map_dispose(std::ptr::null_mut());
-    }
+fn a_second_dispose_is_a_no_op() {
+    let map = acacia_collections_spatial_map_new(world_bounds(), 4, 3);
+    acacia_collections_spatial_map_dispose(map);
+    acacia_collections_spatial_map_dispose(map);
+    acacia_collections_spatial_map_dispose(0);
+    assert_eq!(acacia_collections_spatial_map_len(map), 0);
 }

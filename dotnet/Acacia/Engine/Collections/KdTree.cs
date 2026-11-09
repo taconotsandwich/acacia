@@ -14,18 +14,18 @@ namespace Acacia.Engine.Collections;
 /// </typeparam>
 public sealed class KdTree<T> : IDisposable where T : unmanaged
 {
-    private IntPtr _handle;
+    private ulong _handle;
     private readonly bool _ownsHandle;
 
-    private KdTree(IntPtr handle, bool ownsHandle)
+    private KdTree(ulong handle, bool ownsHandle)
     {
-        if (handle == IntPtr.Zero)
+        if (handle == 0)
             throw new ArgumentException("Handle must not be zero.", nameof(handle));
         _handle = handle;
         _ownsHandle = ownsHandle;
     }
 
-    internal static KdTree<T> WrapBorrowed(IntPtr handle) => new(handle, ownsHandle: false);
+    internal static KdTree<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>
     /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
@@ -42,9 +42,9 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             // Empty trees are valid; native side handles zero-count builds.
             if (count == 0)
             {
-                IntPtr emptyHandle = NativeMethods.acacia_collections_kd_tree_build(
+                ulong emptyHandle = NativeMethods.acacia_collections_kd_tree_build(
                     IntPtr.Zero, IntPtr.Zero, 0);
-                if (emptyHandle == IntPtr.Zero)
+                if (emptyHandle == 0)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
                 return new KdTree<T>(emptyHandle, ownsHandle: true);
             }
@@ -63,9 +63,9 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             fixed (Vec3* pPositions = positions)
             fixed (ulong* pValues = values)
             {
-                IntPtr handle = NativeMethods.acacia_collections_kd_tree_build(
+                ulong handle = NativeMethods.acacia_collections_kd_tree_build(
                     (IntPtr)pPositions, (IntPtr)pValues, count);
-                if (handle == IntPtr.Zero)
+                if (handle == 0)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
                 return new KdTree<T>(handle, ownsHandle: true);
             }
@@ -157,29 +157,29 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     /// <summary>Release the native handle.</summary>
     public void Dispose()
     {
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             if (_ownsHandle)
                 NativeMethods.acacia_collections_kd_tree_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
         GC.SuppressFinalize(this);
     }
 
     ~KdTree()
     {
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             if (_ownsHandle)
                 NativeMethods.acacia_collections_kd_tree_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ThrowIfDisposed()
     {
-        if (_handle == IntPtr.Zero)
+        if (_handle == 0)
             throw new ObjectDisposedException(nameof(KdTree<T>));
     }
 

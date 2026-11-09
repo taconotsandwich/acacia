@@ -6242,12 +6242,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose.</summary>
+    /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_spatial_map_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_collections_spatial_map_new_native(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth);
+    private static partial ulong acacia_collections_spatial_map_new_native(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth);
 
-    internal static IntPtr acacia_collections_spatial_map_new(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth)
+    internal static ulong acacia_collections_spatial_map_new(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6266,12 +6266,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Free a SpatialMap previously returned by acacia_collections_spatial_map_new.</summary>
+    /// <summary>Free a SpatialMap previously returned by acacia_collections_spatial_map_new. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_spatial_map_dispose_native(IntPtr map);
+    private static partial void acacia_collections_spatial_map_dispose_native(ulong map);
 
-    internal static void acacia_collections_spatial_map_dispose(IntPtr map)
+    internal static void acacia_collections_spatial_map_dispose(ulong map)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6294,9 +6294,9 @@ internal static partial class NativeMethods
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_spatial_map_insert_native(IntPtr map, FfiAabb3D aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_spatial_map_insert_native(ulong map, FfiAabb3D aabb, ulong value, IntPtr out_handle);
 
-    internal static byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb3D aabb, ulong value, IntPtr out_handle)
+    internal static byte acacia_collections_spatial_map_insert(ulong map, FfiAabb3D aabb, ulong value, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6318,9 +6318,9 @@ internal static partial class NativeMethods
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_spatial_map_remove_native(IntPtr map, FfiSpatialHandle handle, IntPtr out_value);
+    private static partial byte acacia_collections_spatial_map_remove_native(ulong map, FfiSpatialHandle handle, IntPtr out_value);
 
-    internal static byte acacia_collections_spatial_map_remove(IntPtr map, FfiSpatialHandle handle, IntPtr out_value)
+    internal static byte acacia_collections_spatial_map_remove(ulong map, FfiSpatialHandle handle, IntPtr out_value)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6342,9 +6342,9 @@ internal static partial class NativeMethods
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_spatial_map_update_native(IntPtr map, FfiSpatialHandle handle, FfiAabb3D new_aabb);
+    private static partial void acacia_collections_spatial_map_update_native(ulong map, FfiSpatialHandle handle, FfiAabb3D new_aabb);
 
-    internal static void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb3D new_aabb)
+    internal static void acacia_collections_spatial_map_update(ulong map, FfiSpatialHandle handle, FfiAabb3D new_aabb)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6367,9 +6367,9 @@ internal static partial class NativeMethods
     /// <summary>Remove all elements from the SpatialMap.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_spatial_map_clear_native(IntPtr map);
+    private static partial void acacia_collections_spatial_map_clear_native(ulong map);
 
-    internal static void acacia_collections_spatial_map_clear(IntPtr map)
+    internal static void acacia_collections_spatial_map_clear(ulong map)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6392,9 +6392,9 @@ internal static partial class NativeMethods
     /// <summary>Rebuild the SpatialMap from its current live element set. Invalidates all outstanding handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_spatial_map_rebuild_native(IntPtr map);
+    private static partial void acacia_collections_spatial_map_rebuild_native(ulong map);
 
-    internal static void acacia_collections_spatial_map_rebuild(IntPtr map)
+    internal static void acacia_collections_spatial_map_rebuild(ulong map)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6417,9 +6417,9 @@ internal static partial class NativeMethods
     /// <summary>Number of elements currently stored in the SpatialMap.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_spatial_map_len_native(IntPtr map);
+    private static partial int acacia_collections_spatial_map_len_native(ulong map);
 
-    internal static int acacia_collections_spatial_map_len(IntPtr map)
+    internal static int acacia_collections_spatial_map_len(ulong map)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6441,9 +6441,9 @@ internal static partial class NativeMethods
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_spatial_map_query_aabb_native(IntPtr map, FfiAabb3D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_spatial_map_query_aabb_native(ulong map, FfiAabb3D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb3D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_spatial_map_query_aabb(ulong map, FfiAabb3D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6465,9 +6465,9 @@ internal static partial class NativeMethods
     /// <summary>Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_spatial_map_query_sphere_native(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_spatial_map_query_sphere_native(ulong map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_spatial_map_query_sphere(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_spatial_map_query_sphere(ulong map, Vec3 center, float radius, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6486,12 +6486,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Build a KdTree from parallel arrays of points and values of the given length. Returns an opaque handle; dispose with acacia_collections_kd_tree_dispose.</summary>
+    /// <summary>Build a KdTree from parallel arrays of points and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_kd_tree_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_collections_kd_tree_build_native(IntPtr points, IntPtr values, int count);
+    private static partial ulong acacia_collections_kd_tree_build_native(IntPtr points, IntPtr values, int count);
 
-    internal static IntPtr acacia_collections_kd_tree_build(IntPtr points, IntPtr values, int count)
+    internal static ulong acacia_collections_kd_tree_build(IntPtr points, IntPtr values, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6510,12 +6510,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Free a KdTree previously returned by acacia_collections_kd_tree_build.</summary>
+    /// <summary>Free a KdTree previously returned by acacia_collections_kd_tree_build. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_kd_tree_dispose_native(IntPtr tree);
+    private static partial void acacia_collections_kd_tree_dispose_native(ulong tree);
 
-    internal static void acacia_collections_kd_tree_dispose(IntPtr tree)
+    internal static void acacia_collections_kd_tree_dispose(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6538,9 +6538,9 @@ internal static partial class NativeMethods
     /// <summary>Number of points stored in the KdTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_kd_tree_len_native(IntPtr tree);
+    private static partial int acacia_collections_kd_tree_len_native(ulong tree);
 
-    internal static int acacia_collections_kd_tree_len(IntPtr tree)
+    internal static int acacia_collections_kd_tree_len(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6562,9 +6562,9 @@ internal static partial class NativeMethods
     /// <summary>Find the nearest point to query. Returns true if a result was written (false if the tree is empty).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_kd_tree_nearest_native(IntPtr tree, Vec3 query, IntPtr out_result);
+    private static partial byte acacia_collections_kd_tree_nearest_native(ulong tree, Vec3 query, IntPtr out_result);
 
-    internal static byte acacia_collections_kd_tree_nearest(IntPtr tree, Vec3 query, IntPtr out_result)
+    internal static byte acacia_collections_kd_tree_nearest(ulong tree, Vec3 query, IntPtr out_result)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6586,9 +6586,9 @@ internal static partial class NativeMethods
     /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len)).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_k_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_kd_tree_k_nearest_native(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_kd_tree_k_nearest_native(ulong tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_kd_tree_k_nearest(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_kd_tree_k_nearest(ulong tree, Vec3 query, int k, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6610,9 +6610,9 @@ internal static partial class NativeMethods
     /// <summary>Find all points within radius of query. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_within_radius")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_kd_tree_within_radius_native(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_kd_tree_within_radius_native(ulong tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_kd_tree_within_radius(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_kd_tree_within_radius(ulong tree, Vec3 query, float radius, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6631,12 +6631,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns an opaque handle; dispose with acacia_collections_bvh_tree_dispose.</summary>
+    /// <summary>Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns a handle, or 0 with the reason as the last error; dispose with acacia_collections_bvh_tree_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_collections_bvh_tree_build_native(IntPtr aabbs, IntPtr values, int count);
+    private static partial ulong acacia_collections_bvh_tree_build_native(IntPtr aabbs, IntPtr values, int count);
 
-    internal static IntPtr acacia_collections_bvh_tree_build(IntPtr aabbs, IntPtr values, int count)
+    internal static ulong acacia_collections_bvh_tree_build(IntPtr aabbs, IntPtr values, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6655,12 +6655,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
-    /// <summary>Free a BvhTree previously returned by acacia_collections_bvh_tree_build.</summary>
+    /// <summary>Free a BvhTree previously returned by acacia_collections_bvh_tree_build. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_bvh_tree_dispose_native(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_dispose_native(ulong tree);
 
-    internal static void acacia_collections_bvh_tree_dispose(IntPtr tree)
+    internal static void acacia_collections_bvh_tree_dispose(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6683,9 +6683,9 @@ internal static partial class NativeMethods
     /// <summary>Number of elements currently stored in the BvhTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_bvh_tree_len_native(IntPtr tree);
+    private static partial int acacia_collections_bvh_tree_len_native(ulong tree);
 
-    internal static int acacia_collections_bvh_tree_len(IntPtr tree)
+    internal static int acacia_collections_bvh_tree_len(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6707,9 +6707,9 @@ internal static partial class NativeMethods
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_bvh_tree_insert_native(IntPtr tree, FfiAabb3D aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_bvh_tree_insert_native(ulong tree, FfiAabb3D aabb, ulong value, IntPtr out_handle);
 
-    internal static byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb3D aabb, ulong value, IntPtr out_handle)
+    internal static byte acacia_collections_bvh_tree_insert(ulong tree, FfiAabb3D aabb, ulong value, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6731,9 +6731,9 @@ internal static partial class NativeMethods
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_bvh_tree_remove_native(IntPtr tree, FfiBvhHandle handle, IntPtr out_value);
+    private static partial byte acacia_collections_bvh_tree_remove_native(ulong tree, FfiBvhHandle handle, IntPtr out_value);
 
-    internal static byte acacia_collections_bvh_tree_remove(IntPtr tree, FfiBvhHandle handle, IntPtr out_value)
+    internal static byte acacia_collections_bvh_tree_remove(ulong tree, FfiBvhHandle handle, IntPtr out_value)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6755,9 +6755,9 @@ internal static partial class NativeMethods
     /// <summary>Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_bvh_tree_update_native(IntPtr tree, FfiBvhHandle handle, FfiAabb3D new_aabb);
+    private static partial void acacia_collections_bvh_tree_update_native(ulong tree, FfiBvhHandle handle, FfiAabb3D new_aabb);
 
-    internal static void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb3D new_aabb)
+    internal static void acacia_collections_bvh_tree_update(ulong tree, FfiBvhHandle handle, FfiAabb3D new_aabb)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6780,9 +6780,9 @@ internal static partial class NativeMethods
     /// <summary>Remove all elements from the BvhTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_bvh_tree_clear_native(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_clear_native(ulong tree);
 
-    internal static void acacia_collections_bvh_tree_clear(IntPtr tree)
+    internal static void acacia_collections_bvh_tree_clear(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6805,9 +6805,9 @@ internal static partial class NativeMethods
     /// <summary>Rebuild the BvhTree from its current live element set.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_bvh_tree_rebuild_native(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_rebuild_native(ulong tree);
 
-    internal static void acacia_collections_bvh_tree_rebuild(IntPtr tree)
+    internal static void acacia_collections_bvh_tree_rebuild(ulong tree)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6830,9 +6830,9 @@ internal static partial class NativeMethods
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_bvh_tree_query_aabb_native(IntPtr tree, FfiAabb3D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree_query_aabb_native(ulong tree, FfiAabb3D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb3D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_bvh_tree_query_aabb(ulong tree, FfiAabb3D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -6854,9 +6854,9 @@ internal static partial class NativeMethods
     /// <summary>Cast a ray through the BvhTree and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_bvh_tree_raycast_native(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree_raycast_native(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_bvh_tree_raycast(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_bvh_tree_raycast(ulong tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
