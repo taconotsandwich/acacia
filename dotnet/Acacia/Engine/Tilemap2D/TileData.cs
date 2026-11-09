@@ -13,18 +13,18 @@ namespace Acacia.Engine.Tilemap2D;
 /// </remarks>
 public sealed class TileData : IDisposable
 {
-    private IntPtr _handle;
+    private ulong _handle;
 
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
-    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned no handle.</exception>
     public TileData()
         : this(NativeMethods.acacia_tilemap_tile_data_new())
     {
     }
 
-    private TileData(IntPtr handle)
+    private TileData(ulong handle)
     {
-        if (handle == IntPtr.Zero)
+        if (handle == 0)
             throw new InvalidOperationException("Failed to allocate native TileData.");
         _handle = handle;
     }
@@ -33,10 +33,10 @@ public sealed class TileData : IDisposable
     /// <exception cref="InvalidDataException">The bytes are not a TileData payload.</exception>
     public static unsafe TileData Decode(ReadOnlySpan<byte> bytes)
     {
-        IntPtr handle;
+        ulong handle;
         fixed (byte* ptr = bytes)
             handle = NativeMethods.acacia_tilemap_tile_data_decode((IntPtr)ptr, bytes.Length);
-        if (handle == IntPtr.Zero)
+        if (handle == 0)
             throw new InvalidDataException(NativeErrors.Describe("Invalid TileData bytes"));
         return new TileData(handle);
     }
@@ -115,26 +115,26 @@ public sealed class TileData : IDisposable
     /// <summary>Releases the native handle.</summary>
     public void Dispose()
     {
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
         GC.SuppressFinalize(this);
     }
 
     ~TileData()
     {
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_handle == IntPtr.Zero)
+        if (_handle == 0)
             throw new ObjectDisposedException(nameof(TileData));
     }
 

@@ -249,7 +249,7 @@ fn ffi_handle_owns_the_explicit_host_session_pair() {
         .split_once("pub struct AcaciaEditorHostHandle {")
         .unwrap()
         .1
-        .split_once("}\n\n#[repr(C)]")
+        .split_once("\n}\n")
         .unwrap()
         .0;
     let fields: Vec<_> = body

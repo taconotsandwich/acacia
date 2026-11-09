@@ -1,20 +1,58 @@
 //! FFI wrappers for the spatial container types in `acacia-collections`.
 //!
-//! Each spatial type (`SpatialMap`, `KdTree`, `BvhTree`) is exposed as an
-//! opaque `*mut c_void` handle. The C# side owns the lifetime via the
-//! `*_dispose` calls; calling `*_dispose` exactly once is required to avoid
-//! leaks (or to avoid double-free).
+//! Each spatial type (`SpatialMap`, `KdTree`, `BvhTree`) is handed to C# as a
+//! generational `u64` handle. The C# side owns the lifetime via the
+//! `*_dispose` calls; a container leaks until it is disposed. A handle that
+//! is not live (`0`, disposed, or never issued) finds nothing: every call
+//! treats it as an empty answer, so it returns `0` or `false`, or does
+//! nothing.
 //!
 //! All container methods specialize `T = u64` here. The C# side marshals
 //! generic `T: unmanaged` by reinterpreting the caller-owned buffers as
 //! contiguous `u64` slots; that work lives in the managed wrapper.
 
 use std::mem::MaybeUninit;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use acacia_collections::Aabb3D;
 use acacia_scripting_core::FfiAabb3D;
+use acacia_scripting_core::abi::HandleTable;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
+
+/// The containers of one kind handed to C# by generational id.
+pub(super) struct Containers<T>(Mutex<HandleTable<T>>);
+
+impl<T> Containers<T> {
+    pub(super) const fn new() -> Self {
+        Self(Mutex::new(HandleTable::new()))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HandleTable<T>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Stores `container` and returns its id, or `0` with the reason as the
+    /// last error.
+    pub(super) fn insert(&self, container: T) -> u64 {
+        self.lock().insert(container).unwrap_or_else(|| {
+            set_last_error("every container handle is in use");
+            0
+        })
+    }
+
+    /// Drops the container behind `id`. An id that is not live is a no-op.
+    pub(super) fn remove(&self, id: u64) {
+        let removed = self.lock().remove(id);
+        drop(removed);
+    }
+
+    /// Runs `f` on the container behind `id`, or returns `None` when `id` is
+    /// not live.
+    pub(super) fn with<R>(&self, id: u64, f: impl FnOnce(&mut T) -> R) -> Option<R> {
+        self.lock().get_mut(id).map(f)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Small conversion helpers

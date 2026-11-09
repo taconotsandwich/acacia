@@ -52,7 +52,7 @@ public class CollectionsKdTreeTests
     [Fact]
     public void Queries_RejectInvalidInputsBeforeNativeCall()
     {
-        var tree = KdTree<int>.WrapBorrowed((IntPtr)123);
+        var tree = KdTree<int>.WrapBorrowed(123UL);
         var results = new NearestResult<int>[1];
 
         Assert.Throws<ArgumentOutOfRangeException>(
