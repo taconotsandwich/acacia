@@ -418,20 +418,16 @@ enabled = ["acacia-core"]
 }
 
 #[test]
-fn old_plugins_table_is_rejected() {
-    let toml = r#"
-[project]
-name = "test"
-version = "0.1.0"
-
-[engine.packages]
-enabled = ["acacia-rendering2d"]
-
-[plugins]
-groups = ["2D"]
-"#;
-    let result = ProjectManifest::from_toml(toml);
-    assert!(matches!(result.unwrap_err(), ManifestError::PluginsRemoved));
+fn unknown_top_level_table_is_rejected_by_name() {
+    let error = ProjectManifest::from_toml(&with_engine_packages(
+        "[unexpected]\nenabled = true\n",
+    ))
+    .unwrap_err();
+    assert!(matches!(error, ManifestError::Parse(_)), "{error}");
+    assert!(
+        error.to_string().contains("unknown field `unexpected`"),
+        "{error}"
+    );
 }
 
 #[test]

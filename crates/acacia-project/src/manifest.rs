@@ -39,9 +39,6 @@ pub enum ManifestError {
     #[error("acacia.toml must declare [engine.packages]")]
     MissingEnginePackages,
 
-    #[error("[plugins] has been removed; declare engine packages under [engine.packages]")]
-    PluginsRemoved,
-
     #[error("invalid {field} path '{path}': {reason}")]
     InvalidBundlePath {
         field: String,
@@ -446,9 +443,6 @@ pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSectio
 impl ProjectManifest {
     pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
         let raw: toml::Value = toml::from_str(s)?;
-        if raw.get("plugins").is_some() {
-            return Err(ManifestError::PluginsRemoved);
-        }
         let has_packages = raw
             .get("engine")
             .and_then(|engine| engine.get("packages"))
