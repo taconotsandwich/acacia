@@ -46,9 +46,7 @@ impl LoadedEditorImage {
         .map_err(|error| error.to_string())?;
         // SAFETY: The symbol's signature is fixed by the generated wrapper;
         // its library remains live in this scope.
-        if unsafe { version() } != ABI_VERSION {
-            return Err("The Rust editor image ABI does not match this editor".into());
-        }
+        require_abi(unsafe { version() })?;
         // SAFETY: The checked ABI version defines PluginDispatch exactly.
         let dispatch = unsafe { library.symbol_value(b"acacia_editor_plugin_dispatch\0") }
             .map_err(|error| error.to_string())?;
@@ -122,3 +120,16 @@ impl Drop for LoadedEditorImage {
         let _ = self.call("shutdown", Value::Null, None);
     }
 }
+
+fn require_abi(actual: u32) -> Result<(), String> {
+    if actual != ABI_VERSION {
+        return Err(format!(
+            "Rust editor image ABI: unsupported version {actual}; expected {ABI_VERSION}"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "tests/host.rs"]
+mod tests;

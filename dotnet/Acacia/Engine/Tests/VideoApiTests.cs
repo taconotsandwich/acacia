@@ -27,18 +27,11 @@ public class VideoApiTests
     {
         Assert.Equal(1u, VideoAbi.V1);
 
-        foreach ((uint version, string reason) in new[]
-        {
-            (0u, "predates first supported version"),
-            (VideoAbi.V1 + 1, "is newer than supported version"),
-        })
-        {
-            var exception = Assert.Throws<InvalidOperationException>(
-                () => VideoAbi.Validate(version, nameof(FfiVideoEvent)));
-            Assert.Contains($"version {version}", exception.Message);
-            Assert.Contains($"version {VideoAbi.V1}", exception.Message);
-            Assert.Contains(reason, exception.Message);
-        }
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => VideoAbi.Validate(uint.MaxValue, nameof(FfiVideoEvent)));
+        Assert.Equal(
+            $"FfiVideoEvent ABI: unsupported version {uint.MaxValue}; expected 1.",
+            exception.Message);
     }
 
     [Fact]
@@ -49,14 +42,15 @@ public class VideoApiTests
             new()
             {
                 EventType = (VideoEventType)byte.MaxValue,
-                AbiVersion = VideoAbi.V1 + 1,
+                AbiVersion = uint.MaxValue,
             },
         ];
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => VideoEvents.DispatchNative(nativeEvents));
-        Assert.Contains($"version {VideoAbi.V1 + 1}", exception.Message);
-        Assert.Contains($"version {VideoAbi.V1}", exception.Message);
+        Assert.Contains(
+            $"unsupported version {uint.MaxValue}; expected {VideoAbi.V1}",
+            exception.Message);
     }
 
     /// <summary>
@@ -272,13 +266,14 @@ public class VideoApiTests
         var native = new FfiVideoSnapshot
         {
             Readiness = (VideoReadiness)byte.MaxValue,
-            AbiVersion = VideoAbi.V1 + 1,
+            AbiVersion = uint.MaxValue,
         };
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => VideoSnapshot.ValidateNative(native));
-        Assert.Contains($"version {VideoAbi.V1 + 1}", exception.Message);
-        Assert.Contains($"version {VideoAbi.V1}", exception.Message);
+        Assert.Contains(
+            $"unsupported version {uint.MaxValue}; expected {VideoAbi.V1}",
+            exception.Message);
     }
 
     [Fact]

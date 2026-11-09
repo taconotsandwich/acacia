@@ -181,6 +181,16 @@ public class UIActionBatchDecoderTests
         Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(message));
     }
 
+    [Fact]
+    public void MessagesOfAnotherSchemaVersionAreRejected()
+    {
+        byte[] message = Message(0, 0, Array.Empty<byte[]>(), Array.Empty<byte>());
+        WriteU32(message, 0, uint.MaxValue);
+
+        var error = Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(message));
+        Assert.Equal($"UI message header: unsupported version {uint.MaxValue}; expected 1.", error.Message);
+    }
+
     /// <summary>One action record addressed to element 3, generation 1.</summary>
     private static byte[] ActionRecord(
         ulong frame,

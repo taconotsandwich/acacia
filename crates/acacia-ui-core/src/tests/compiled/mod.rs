@@ -352,12 +352,21 @@ fn bytes_from_another_schema_version_are_refused() {
         },
     );
 
+    let error =
+        CompiledUiDocument::from_bytes(&bytes).expect_err("a stale document is rebuilt, not read");
     assert_eq!(
-        CompiledUiDocument::from_bytes(&bytes).expect_err("a stale document is rebuilt, not read"),
+        error,
         CompiledUiDocumentError::UnsupportedSchemaVersion {
             found: u32::MAX,
             expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
         }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "compiled ui document: unsupported version {}; expected 1",
+            u32::MAX
+        )
     );
 }
 

@@ -520,11 +520,19 @@ fn settings_version_is_checked_before_future_fields() {
     ])
     .expect("canonical future settings");
 
+    let error = schema.validate(&future).unwrap_err();
     assert_eq!(
-        schema.validate(&future).unwrap_err(),
+        error,
         ImporterSettingsError::UnsupportedVersion {
             actual: i64::MAX,
             expected: 1,
         }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "importer settings: unsupported version {}; expected 1",
+            i64::MAX
+        )
     );
 }

@@ -318,7 +318,7 @@ pub enum ImporterSettingsError {
     InvalidSchema { path: String, reason: String },
     #[error("missing importer setting {path}")]
     MissingField { path: String },
-    #[error("importer settings version {actual} is unsupported; expected version {expected}")]
+    #[error("importer settings: unsupported version {actual}; expected {expected}")]
     UnsupportedVersion { actual: i64, expected: i64 },
     #[error("unknown importer setting {path}")]
     UnknownField { path: String },

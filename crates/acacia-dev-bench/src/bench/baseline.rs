@@ -280,7 +280,7 @@ fn parse_baseline(path: &Path, text: &str) -> Result<BaselineFile, String> {
         .map_err(|error| format!("parse benchmark baseline {}: {error}", path.display()))?;
     if header.schema_version != BASELINE_SCHEMA_VERSION {
         return Err(format!(
-            "unsupported benchmark baseline schema {}; expected {}; remove the old baseline, then re-record it with --baseline record",
+            "benchmark baseline: unsupported version {}; expected {}; remove the old baseline, then re-record it with --baseline record",
             header.schema_version, BASELINE_SCHEMA_VERSION
         ));
     }

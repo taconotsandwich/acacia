@@ -76,7 +76,13 @@ fn invalid_or_unsupported_entries_are_ignored_once_without_loading_their_payload
             .unwrap()
             .into(),
     };
-    for payload in [vec![1, 2], b"ARWS\xff\xff".to_vec()] {
+    for (payload, reason) in [
+        (vec![1, 2], None),
+        (
+            b"ARWS\xff\xff".to_vec(),
+            Some("Rust window entry: unsupported version 65535; expected 1"),
+        ),
+    ] {
         write_entries(
             &location,
             &[Entry {
@@ -91,6 +97,9 @@ fn invalid_or_unsupported_entries_are_ignored_once_without_loading_their_payload
         let (state, reports) = read(&location, "Rust").unwrap();
         assert_eq!(state, json!({"windows": []}));
         assert_eq!(reports.len(), 1);
+        if let Some(reason) = reason {
+            assert!(reports[0].ends_with(reason), "{reports:?}");
+        }
     }
 }
 
@@ -119,11 +128,23 @@ fn checksum_project_identity_and_file_version_are_checked_before_entries() {
     );
     let mut unsupported_version = valid.clone();
     unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let mut unsupported_codec = valid.clone();
+    unsupported_codec[6..8].copy_from_slice(&u16::MAX.to_le_bytes());
     let mut bad_checksum = valid.clone();
     *bad_checksum.last_mut().unwrap() ^= 1;
-    for bytes in [unsupported_version, bad_checksum] {
+    for (bytes, error) in [
+        (
+            unsupported_version,
+            "Window state: unsupported version 65535; expected 1",
+        ),
+        (
+            unsupported_codec,
+            "Window state codec: unsupported version 65535; expected 1",
+        ),
+        (bad_checksum, "Window state checksum mismatch"),
+    ] {
         std::fs::write(&location.file, bytes).unwrap();
-        assert!(read_entries(&location).is_err());
+        assert_eq!(read_entries(&location).unwrap_err(), error);
     }
 }
 

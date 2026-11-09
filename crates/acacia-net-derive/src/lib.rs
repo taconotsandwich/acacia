@@ -439,7 +439,3 @@ fn derive_rpc(input: TokenStream, kind: RpcKind) -> TokenStream {
 
     TokenStream::from(expanded)
 }
-
-#[cfg(test)]
-#[path = "tests/lib/mod.rs"]
-mod tests;

@@ -32,7 +32,10 @@ fn unsupported_artifact_versions_name_both_versions() {
         .expect_err("only canonical artifact v1 is supported")
         .to_string();
     assert!(
-        error.contains(&format!("version {} is unsupported; expected 1", u32::MAX)),
+        error.contains(&format!(
+            "canonical video artifact: unsupported version {}; expected 1",
+            u32::MAX
+        )),
         "{error}"
     );
 }

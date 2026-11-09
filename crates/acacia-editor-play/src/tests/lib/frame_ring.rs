@@ -239,10 +239,14 @@ fn mapping_with_a_wrong_magic_or_version_is_rejected() {
     };
 
     patch(8, &u32::MAX.to_ne_bytes());
-    assert!(matches!(
-        FrameRing::open(&path, descriptor(1, 8, 4)),
-        Err(FrameRingError::Version { found: u32::MAX })
-    ));
+    let Err(error) = FrameRing::open(&path, descriptor(1, 8, 4)) else {
+        panic!("only frame ring version 1 opens");
+    };
+    assert!(matches!(error, FrameRingError::Version { found: u32::MAX }));
+    assert_eq!(
+        error.to_string(),
+        format!("frame ring: unsupported version {}; expected 1", u32::MAX)
+    );
     patch(8, &1u32.to_ne_bytes());
     FrameRing::open(&path, descriptor(1, 8, 4)).expect("the restored header");
 

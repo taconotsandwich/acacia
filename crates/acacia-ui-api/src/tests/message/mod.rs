@@ -101,10 +101,17 @@ fn an_overlapping_root_and_arena_are_rejected() {
 fn a_wrong_schema_version_is_rejected() {
     let mut header = UiAbiMessageHeader::new(UiMessageRootKind::DirectResult, 0);
     header.schema_version = u32::MAX;
-    assert!(matches!(
-        header.validate(header.total_byte_len as usize),
-        Err(AbiError::MalformedHeader { .. })
-    ));
+    let error = header
+        .validate(header.total_byte_len as usize)
+        .expect_err("only UI ABI schema 1 is supported");
+    assert_eq!(error, AbiError::UnsupportedVersion { actual: u32::MAX });
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "UI message header: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]

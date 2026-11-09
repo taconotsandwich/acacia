@@ -79,6 +79,9 @@ pub enum AbiError {
         payload: &'static str,
     },
 
+    #[error("UI message header: unsupported version {actual}; expected {UI_ABI_SCHEMA_VERSION}")]
+    UnsupportedVersion { actual: u32 },
+
     #[error("message header is malformed: {reason}")]
     MalformedHeader { reason: &'static str },
 

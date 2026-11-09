@@ -113,14 +113,24 @@ fn empty_registry_round_trip() {
 #[test]
 fn registry_from_another_schema_version_is_refused() {
     let source = format!("schema = {}\nassets = []\n", u32::MAX);
+    let Err(error) = AssetRegistry::from_toml(&source) else {
+        panic!("only registry schema {REGISTRY_SCHEMA} is supported");
+    };
     assert!(matches!(
-        AssetRegistry::from_toml(&source),
-        Err(AssetRegistryError::UnsupportedSchema {
+        error,
+        AssetRegistryError::UnsupportedSchema {
             version: u32::MAX,
             expected: REGISTRY_SCHEMA,
             ..
-        })
+        }
     ));
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "asset registry: unsupported version {}; expected 1",
+            u32::MAX
+        )
+    );
 }
 
 #[test]
