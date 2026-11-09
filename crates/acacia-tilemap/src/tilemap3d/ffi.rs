@@ -8,7 +8,7 @@
 //! and the chunk colliders use. Cells cross the boundary as three `i32`s,
 //! tile ids as `i32` with `-1` meaning "empty cell", and orientations as
 //! their `u8` index. The managed `TileData3D` codec decodes, edits and
-//! encodes `TileData3D` asset bytes through opaque handles.
+//! encodes `TileData3D` asset bytes through generational `u64` handles.
 //!
 //! The descriptors these exports are generated from live in
 //! `api/tilemap3d.toml`. The table below is the `tilemap3d` domain's side of

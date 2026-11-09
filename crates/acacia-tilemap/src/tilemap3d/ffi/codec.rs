@@ -1,16 +1,16 @@
 //! FFI exports for the managed `TileData3D` codec: a script-owned sparse
 //! grid decoded from and encoded to `TileData3D` asset bytes, edited with
-//! the same cell and bounds rules as `Tilemap3D`. Handles are opaque
-//! `TileData3D` boxes; every call but `new`, `decode` and `dispose` fails
-//! with `InvalidArgument` on a null handle.
-
-use std::ffi::c_void;
+//! the same cell and bounds rules as `Tilemap3D`. Handles are generational
+//! `u64` ids; every call but `new`, `decode` and `dispose` fails with
+//! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
+//! live.
 
 use acacia_scripting_core::abi::{Out, copy_exact, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 use glam::IVec3;
 
+use crate::ffi::TileDataTable;
 use crate::tilemap3d::TileData3D;
 
 use super::common::{
@@ -18,45 +18,17 @@ use super::common::{
     write_tile,
 };
 
-fn into_handle(data: TileData3D) -> *mut c_void {
-    Box::into_raw(Box::new(data)).cast::<c_void>()
-}
-
-/// # Safety
-///
-/// `data` must be null or a live handle from
-/// `acacia_tilemap3d_tile_data_new` or `acacia_tilemap3d_tile_data_decode`.
-unsafe fn tile_data<'a>(data: *const c_void) -> Result<&'a TileData3D, StatusCode> {
-    if data.is_null() {
-        set_last_error("null tile data handle");
-        return Err(StatusCode::InvalidArgument);
-    }
-    // SAFETY: `data` is non-null, so the caller's contract makes it a live
-    // `TileData3D` box from `into_handle` that nothing mutates for `'a`.
-    Ok(unsafe { &*data.cast::<TileData3D>() })
-}
-
-/// # Safety
-///
-/// The same contract as [`tile_data`], with no other reference to it alive.
-unsafe fn tile_data_mut<'a>(data: *mut c_void) -> Result<&'a mut TileData3D, StatusCode> {
-    if data.is_null() {
-        set_last_error("null tile data handle");
-        return Err(StatusCode::InvalidArgument);
-    }
-    // SAFETY: `data` is non-null, so the caller's contract makes it a live
-    // `TileData3D` box from `into_handle` that nothing else reaches for `'a`.
-    Ok(unsafe { &mut *data.cast::<TileData3D>() })
-}
+static TILE_DATA: TileDataTable<TileData3D> = TileDataTable::new();
 
 /// Allocate an empty `TileData3D`: no cells and empty bounds at the
-/// origin. Dispose with [`acacia_tilemap3d_tile_data_dispose`].
+/// origin. Returns its handle, or `0` with the reason as the last error.
+/// Dispose with [`acacia_tilemap3d_tile_data_dispose`].
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_tile_data_new() -> *mut c_void {
-    into_handle(TileData3D::new())
+pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
+    TILE_DATA.insert(TileData3D::new())
 }
 
-/// Decode `TileData3D` asset bytes into a new handle, or return null with
+/// Decode `TileData3D` asset bytes into a new handle, or return `0` with
 /// the reason as the last error. Dispose with
 /// [`acacia_tilemap3d_tile_data_dispose`].
 ///
@@ -68,39 +40,31 @@ pub extern "C" fn acacia_tilemap3d_tile_data_new() -> *mut c_void {
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(
     bytes_ptr: *const u8,
     bytes_len: i32,
-) -> *mut c_void {
+) -> u64 {
     // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
     // with a zero length.
     let bytes = match unsafe { slice(bytes_ptr, bytes_len) } {
         Ok(bytes) => bytes,
         Err(err) => {
             report("bytes_ptr", err);
-            return std::ptr::null_mut();
+            return 0;
         }
     };
     match TileData3D::from_bytes(bytes) {
-        Ok(data) => into_handle(data),
+        Ok(data) => TILE_DATA.insert(data),
         Err(err) => {
             set_last_error(&err.to_string());
-            std::ptr::null_mut()
+            0
         }
     }
 }
 
 /// Free a handle from [`acacia_tilemap3d_tile_data_new`] or
-/// [`acacia_tilemap3d_tile_data_decode`]. A null handle is a no-op.
-///
-/// # Safety
-///
-/// `data` must be null or a live handle that is not used again.
+/// [`acacia_tilemap3d_tile_data_decode`]. A handle that is not live, `0`
+/// included, is a no-op.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_dispose(data: *mut c_void) {
-    if data.is_null() {
-        return;
-    }
-    // SAFETY: `data` is non-null, so the caller hands back a `TileData3D`
-    // box from `into_handle` exactly once and never uses it again.
-    drop(unsafe { Box::from_raw(data.cast::<TileData3D>()) });
+pub extern "C" fn acacia_tilemap3d_tile_data_dispose(data: u64) {
+    TILE_DATA.remove(data);
 }
 
 /// Encode the tile data as `TileData3D` asset bytes. `out_len` always
@@ -110,11 +74,11 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_dispose(data: *mut c_void) {
 ///
 /// # Safety
 ///
-/// `data` must be a live handle; `out_buf` must point to at least
-/// `buf_len` writable bytes (it may be null only when `buf_len` is 0).
+/// `out_buf` must point to at least `buf_len` writable bytes (it may be
+/// null only when `buf_len` is 0).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
-    data: *const c_void,
+    data: u64,
     out_buf: *mut u8,
     buf_len: i32,
     out_len: Out<'_, i32>,
@@ -129,12 +93,10 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
         Ok(out) => out,
         Err(err) => return report("out_buf", err),
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    let data = match unsafe { tile_data(data) } {
-        Ok(data) => data,
+    let bytes = match TILE_DATA.with(data, |data| data.to_bytes()) {
+        Ok(bytes) => bytes,
         Err(status) => return status,
     };
-    let bytes = data.to_bytes();
     let Ok(len) = i32::try_from(bytes.len()) else {
         set_last_error(&format!(
             "encoded tile data is {} bytes, more than an i32 length holds",
@@ -148,23 +110,18 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
 }
 
 /// Read the cell bounds as the min cell and the size, six `i32`s.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
-    data: *const c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
+    data: u64,
     out_bounds: Out<'_, [i32; 6]>,
 ) -> StatusCode {
     let out_bounds = match required(out_bounds) {
         Ok(out) => out,
         Err(err) => return report("out_bounds", err),
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    match unsafe { tile_data(data) } {
-        Ok(data) => {
-            out_bounds.write(bounds_out(data.cell_bounds()));
+    match TILE_DATA.with(data, |data| data.cell_bounds()) {
+        Ok(bounds) => {
+            out_bounds.write(bounds_out(bounds));
             StatusCode::Ok
         }
         Err(status) => status,
@@ -172,25 +129,20 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(
 }
 
 /// Read how many cells hold a tile.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
-    data: *const c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
+    data: u64,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
     let out_count = match required(out_count) {
         Ok(out) => out,
         Err(err) => return report("out_count", err),
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    let data = match unsafe { tile_data(data) } {
-        Ok(data) => data,
+    let used = match TILE_DATA.with(data, |data| data.used_cell_count()) {
+        Ok(used) => used,
         Err(status) => return status,
     };
-    let Ok(count) = i32::try_from(data.used_cell_count()) else {
+    let Ok(count) = i32::try_from(used) else {
         set_last_error("the used cell count does not fit an i32");
         return StatusCode::InvalidArgument;
     };
@@ -204,11 +156,11 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(
 ///
 /// # Safety
 ///
-/// `data` must be a live handle; `out_cells` must point to `capacity * 3`
-/// writable `i32`s (it may be null only when `capacity` is 0).
+/// `out_cells` must point to `capacity * 3` writable `i32`s (it may be null
+/// only when `capacity` is 0).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
-    data: *const c_void,
+    data: u64,
     out_cells: *mut i32,
     capacity: i32,
     out_count: Out<'_, i32>,
@@ -223,27 +175,21 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
         Ok(out) => out,
         Err(err) => return report("out_cells", err),
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    let data = match unsafe { tile_data(data) } {
-        Ok(data) => data,
-        Err(status) => return status,
-    };
-    write_cells(
-        data.used_cells().map(|(cell, _)| cell),
-        out_cells,
-        out_count,
-    )
+    let written = TILE_DATA.with(data, |data| {
+        write_cells(
+            data.used_cells().map(|(cell, _)| cell),
+            out_cells,
+            out_count,
+        )
+    });
+    written.unwrap_or_else(|status| status)
 }
 
 /// Read the cell value at `(x, y, z)`: the tile id (`-1` = empty, which
 /// every cell outside the bounds is) and the orientation index.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_tile(
-    data: *const c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_get_tile(
+    data: u64,
     x: i32,
     y: i32,
     z: i32,
@@ -258,14 +204,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_tile(
         Ok(out) => out,
         Err(err) => return report("out_orientation", err),
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    match unsafe { tile_data(data) } {
-        Ok(data) => {
-            write_tile(
-                data.get_tile(IVec3::new(x, y, z)),
-                out_tile,
-                out_orientation,
-            );
+    match TILE_DATA.with(data, |data| data.get_tile(IVec3::new(x, y, z))) {
+        Ok(tile) => {
+            write_tile(tile, out_tile, out_orientation);
             StatusCode::Ok
         }
         Err(status) => status,
@@ -276,13 +217,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_tile(
 /// `orientation` (`tile_id = -1` clears). A tile outside the bounds grows
 /// them to hold the cell. The id is not checked against a tileset: the
 /// data names none.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_set_tile(
-    data: *mut c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
+    data: u64,
     x: i32,
     y: i32,
     z: i32,
@@ -293,25 +230,20 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_set_tile(
         Ok(tile) => tile,
         Err(status) => return status,
     };
-    // SAFETY: C# passes `data` as a live handle that nothing else touches for
-    // the call, or null.
-    match unsafe { tile_data_mut(data) } {
-        Ok(data) => bounds_status(data.set_tile(IVec3::new(x, y, z), tile)),
-        Err(status) => status,
-    }
+    TILE_DATA
+        .with(data, |data| {
+            bounds_status(data.set_tile(IVec3::new(x, y, z), tile))
+        })
+        .unwrap_or_else(|status| status)
 }
 
 /// Write one tile id and orientation to every cell of the box at `(x, y,
 /// z)` of size `(width, height, depth)`. A tile grows the bounds to hold
 /// the box; `tile_id = -1` clears the box's cells inside the bounds.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_box_fill(
-    data: *mut c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_box_fill(
+    data: u64,
     x: i32,
     y: i32,
     z: i32,
@@ -329,24 +261,17 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_box_fill(
         Ok(tile) => tile,
         Err(status) => return status,
     };
-    // SAFETY: C# passes `data` as a live handle that nothing else touches for
-    // the call, or null.
-    match unsafe { tile_data_mut(data) } {
-        Ok(data) => bounds_status(data.box_fill(area, tile)),
-        Err(status) => status,
-    }
+    TILE_DATA
+        .with(data, |data| bounds_status(data.box_fill(area, tile)))
+        .unwrap_or_else(|status| status)
 }
 
 /// Resize the cell bounds to the box at `(x, y, z)` of size `(width,
 /// height, depth)`, keeping the tiles inside both the old and the new
 /// bounds and dropping the rest.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
-    data: *mut c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
+    data: u64,
     x: i32,
     y: i32,
     z: i32,
@@ -358,34 +283,18 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
         Ok(bounds) => bounds,
         Err(status) => return status,
     };
-    // SAFETY: C# passes `data` as a live handle that nothing else touches for
-    // the call, or null.
-    match unsafe { tile_data_mut(data) } {
-        Ok(data) => {
-            data.resize_bounds(bounds);
-            StatusCode::Ok
-        }
+    match TILE_DATA.with(data, |data| data.resize_bounds(bounds)) {
+        Ok(_) => StatusCode::Ok,
         Err(status) => status,
     }
 }
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty
 /// bounds at the origin when none does, and free the chunks left empty.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(
-    data: *mut c_void,
-) -> StatusCode {
-    // SAFETY: C# passes `data` as a live handle that nothing else touches for
-    // the call, or null.
-    match unsafe { tile_data_mut(data) } {
-        Ok(data) => {
-            data.compress_bounds();
-            StatusCode::Ok
-        }
+pub extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(data: u64) -> StatusCode {
+    match TILE_DATA.with(data, TileData3D::compress_bounds) {
+        Ok(_) => StatusCode::Ok,
         Err(status) => status,
     }
 }
@@ -394,14 +303,10 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(
 /// `direction`, for cells of `cell_size`, no further than `max_distance`
 /// local units. Outputs as `acacia_tilemap3d_raycast`; a zero direction or
 /// a cell size that is not positive misses.
-///
-/// # Safety
-///
-/// `data` must be a live handle.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_tilemap3d_tile_data_raycast(
-    data: *const c_void,
+pub extern "C" fn acacia_tilemap3d_tile_data_raycast(
+    data: u64,
     origin: FfiVec3,
     direction: FfiVec3,
     cell_size: FfiVec3,
@@ -437,9 +342,10 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_raycast(
         Ok(ray) => ray,
         Err(status) => return status,
     };
-    // SAFETY: C# passes `data` as a live handle, or null.
-    match unsafe { tile_data(data) } {
-        Ok(data) => outputs.write(data.raycast(origin, direction, cell_size, max_distance)),
+    match TILE_DATA.with(data, |data| {
+        data.raycast(origin, direction, cell_size, max_distance)
+    }) {
+        Ok(hit) => outputs.write(hit),
         Err(status) => status,
     }
 }

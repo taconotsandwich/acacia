@@ -18,10 +18,10 @@ public sealed class TileData3D : IDisposable
     internal static readonly AsyncLocal<Func<byte[]?, ITileData3D>?> Query = new();
     private ITileData3D? editorData;
     private bool disposed;
-    private IntPtr _handle;
+    private ulong _handle;
 
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
-    /// <exception cref="InvalidOperationException">The native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">The native allocator returned no handle.</exception>
     public TileData3D()
     {
         if (Query.Value is { } factory)
@@ -29,16 +29,16 @@ public sealed class TileData3D : IDisposable
         else
         {
             _handle = NativeMethods.acacia_tilemap3d_tile_data_new();
-            if (_handle == IntPtr.Zero)
+            if (_handle == 0)
                 throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate native TileData3D"));
         }
     }
 
     private TileData3D(ITileData3D data) => editorData = data;
 
-    private TileData3D(IntPtr handle)
+    private TileData3D(ulong handle)
     {
-        if (handle == IntPtr.Zero)
+        if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Failed to allocate native TileData3D"));
         _handle = handle;
     }
@@ -49,10 +49,10 @@ public sealed class TileData3D : IDisposable
     {
         if (Query.Value is { } factory)
             return new TileData3D(factory(bytes.ToArray()));
-        IntPtr handle;
+        ulong handle;
         fixed (byte* ptr = bytes)
             handle = NativeMethods.acacia_tilemap3d_tile_data_decode((IntPtr)ptr, bytes.Length);
-        if (handle == IntPtr.Zero)
+        if (handle == 0)
             throw new InvalidDataException(NativeErrors.Describe("Invalid TileData3D bytes"));
         return new TileData3D(handle);
     }
@@ -236,26 +236,26 @@ public sealed class TileData3D : IDisposable
     {
         disposed = true;
         editorData = null;
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             NativeMethods.acacia_tilemap3d_tile_data_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
         GC.SuppressFinalize(this);
     }
 
     ~TileData3D()
     {
-        if (_handle != IntPtr.Zero)
+        if (_handle != 0)
         {
             NativeMethods.acacia_tilemap3d_tile_data_dispose(_handle);
-            _handle = IntPtr.Zero;
+            _handle = 0;
         }
     }
 
     private void ThrowIfDisposed()
     {
-        if (disposed || (_handle == IntPtr.Zero && editorData is null))
+        if (disposed || (_handle == 0 && editorData is null))
             throw new ObjectDisposedException(nameof(TileData3D));
     }
 

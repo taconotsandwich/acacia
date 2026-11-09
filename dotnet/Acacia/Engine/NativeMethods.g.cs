@@ -22294,12 +22294,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap_tile_data_dispose.</summary>
+    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_tilemap_tile_data_new_native();
+    private static partial ulong acacia_tilemap_tile_data_new_native();
 
-    internal static IntPtr acacia_tilemap_tile_data_new()
+    internal static ulong acacia_tilemap_tile_data_new()
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22318,12 +22318,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Decode TileData asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
+    /// <summary>Decode TileData asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_decode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+    private static partial ulong acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
 
-    internal static IntPtr acacia_tilemap_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    internal static ulong acacia_tilemap_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22342,12 +22342,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A null handle is a no-op.</summary>
+    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_tilemap_tile_data_dispose_native(IntPtr data);
+    private static partial void acacia_tilemap_tile_data_dispose_native(ulong data);
 
-    internal static void acacia_tilemap_tile_data_dispose(IntPtr data)
+    internal static void acacia_tilemap_tile_data_dispose(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22370,9 +22370,9 @@ internal static partial class NativeMethods
     /// <summary>Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_encode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_encode_native(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len);
+    private static partial StatusCode acacia_tilemap_tile_data_encode_native(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len);
 
-    internal static StatusCode acacia_tilemap_tile_data_encode(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    internal static StatusCode acacia_tilemap_tile_data_encode(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22394,9 +22394,9 @@ internal static partial class NativeMethods
     /// <summary>Read the cell bounds of a TileData handle: min cell and size.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
 
-    internal static StatusCode acacia_tilemap_tile_data_get_cell_bounds(IntPtr data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    internal static StatusCode acacia_tilemap_tile_data_get_cell_bounds(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22418,9 +22418,9 @@ internal static partial class NativeMethods
     /// <summary>Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(IntPtr data, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile);
 
-    internal static StatusCode acacia_tilemap_tile_data_get_tile(IntPtr data, int x, int y, IntPtr out_tile)
+    internal static StatusCode acacia_tilemap_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22442,9 +22442,9 @@ internal static partial class NativeMethods
     /// <summary>Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(IntPtr data, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(ulong data, int x, int y, int tile_id);
 
-    internal static StatusCode acacia_tilemap_tile_data_set_tile(IntPtr data, int x, int y, int tile_id)
+    internal static StatusCode acacia_tilemap_tile_data_set_tile(ulong data, int x, int y, int tile_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22466,9 +22466,9 @@ internal static partial class NativeMethods
     /// <summary>Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_resize_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(IntPtr data, int x, int y, int width, int height);
+    private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(ulong data, int x, int y, int width, int height);
 
-    internal static StatusCode acacia_tilemap_tile_data_resize_bounds(IntPtr data, int x, int y, int width, int height)
+    internal static StatusCode acacia_tilemap_tile_data_resize_bounds(ulong data, int x, int y, int width, int height)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -22490,9 +22490,9 @@ internal static partial class NativeMethods
     /// <summary>Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_compress_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(IntPtr data);
+    private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(ulong data);
 
-    internal static StatusCode acacia_tilemap_tile_data_compress_bounds(IntPtr data)
+    internal static StatusCode acacia_tilemap_tile_data_compress_bounds(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23159,12 +23159,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Allocate an empty TileData3D (empty cell bounds at the origin). Returns an opaque handle; dispose with acacia_tilemap3d_tile_data_dispose.</summary>
+    /// <summary>Allocate an empty TileData3D (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap3d_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_tilemap3d_tile_data_new_native();
+    private static partial ulong acacia_tilemap3d_tile_data_new_native();
 
-    internal static IntPtr acacia_tilemap3d_tile_data_new()
+    internal static ulong acacia_tilemap3d_tile_data_new()
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23183,12 +23183,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Decode TileData3D asset bytes into a new opaque handle, or return null with the reason as the last error. Dispose with acacia_tilemap3d_tile_data_dispose.</summary>
+    /// <summary>Decode TileData3D asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap3d_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_decode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_tilemap3d_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+    private static partial ulong acacia_tilemap3d_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
 
-    internal static IntPtr acacia_tilemap3d_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    internal static ulong acacia_tilemap3d_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23207,12 +23207,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Free a TileData3D handle from acacia_tilemap3d_tile_data_new or acacia_tilemap3d_tile_data_decode. A null handle is a no-op.</summary>
+    /// <summary>Free a TileData3D handle from acacia_tilemap3d_tile_data_new or acacia_tilemap3d_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_tilemap3d_tile_data_dispose_native(IntPtr data);
+    private static partial void acacia_tilemap3d_tile_data_dispose_native(ulong data);
 
-    internal static void acacia_tilemap3d_tile_data_dispose(IntPtr data)
+    internal static void acacia_tilemap3d_tile_data_dispose(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23235,9 +23235,9 @@ internal static partial class NativeMethods
     /// <summary>Encode a TileData3D handle as TileData3D asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_encode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_encode_native(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len);
+    private static partial StatusCode acacia_tilemap3d_tile_data_encode_native(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_encode(IntPtr data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    internal static StatusCode acacia_tilemap3d_tile_data_encode(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23259,9 +23259,9 @@ internal static partial class NativeMethods
     /// <summary>Read the cell bounds of a TileData3D handle into six i32s: the min cell, then the size.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_get_cell_bounds_native(IntPtr data, IntPtr out_bounds);
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_cell_bounds_native(ulong data, IntPtr out_bounds);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_get_cell_bounds(IntPtr data, IntPtr out_bounds)
+    internal static StatusCode acacia_tilemap3d_tile_data_get_cell_bounds(ulong data, IntPtr out_bounds)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23283,9 +23283,9 @@ internal static partial class NativeMethods
     /// <summary>Read how many cells of a TileData3D handle hold a tile.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_used_cell_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cell_count_native(IntPtr data, IntPtr out_count);
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cell_count_native(ulong data, IntPtr out_count);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cell_count(IntPtr data, IntPtr out_count)
+    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cell_count(ulong data, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23307,9 +23307,9 @@ internal static partial class NativeMethods
     /// <summary>Read the cells of a TileData3D handle that hold a tile as x, y, z triples. out_count always receives the count; the cells are copied only when capacity cells fit them all.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_used_cells")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cells_native(IntPtr data, IntPtr out_cells, int capacity, IntPtr out_count);
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_used_cells_native(ulong data, IntPtr out_cells, int capacity, IntPtr out_count);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cells(IntPtr data, IntPtr out_cells, int capacity, IntPtr out_count)
+    internal static StatusCode acacia_tilemap3d_tile_data_get_used_cells(ulong data, IntPtr out_cells, int capacity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23331,9 +23331,9 @@ internal static partial class NativeMethods
     /// <summary>Read the cell value of a TileData3D handle: the tile id (-1 = empty) and the orientation index.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_get_tile_native(IntPtr data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation);
+    private static partial StatusCode acacia_tilemap3d_tile_data_get_tile_native(ulong data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_get_tile(IntPtr data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation)
+    internal static StatusCode acacia_tilemap3d_tile_data_get_tile(ulong data, int x, int y, int z, IntPtr out_tile, IntPtr out_orientation)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23355,9 +23355,9 @@ internal static partial class NativeMethods
     /// <summary>Write the tile id (-1 clears) and orientation index at a cell of a TileData3D handle. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_set_tile_native(IntPtr data, int x, int y, int z, int tile_id, byte orientation);
+    private static partial StatusCode acacia_tilemap3d_tile_data_set_tile_native(ulong data, int x, int y, int z, int tile_id, byte orientation);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_set_tile(IntPtr data, int x, int y, int z, int tile_id, byte orientation)
+    internal static StatusCode acacia_tilemap3d_tile_data_set_tile(ulong data, int x, int y, int z, int tile_id, byte orientation)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23379,9 +23379,9 @@ internal static partial class NativeMethods
     /// <summary>Write one tile id (-1 clears) and orientation to every cell of a box of a TileData3D handle. A tile grows the bounds to hold the box.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_box_fill")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_box_fill_native(IntPtr data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation);
+    private static partial StatusCode acacia_tilemap3d_tile_data_box_fill_native(ulong data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_box_fill(IntPtr data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation)
+    internal static StatusCode acacia_tilemap3d_tile_data_box_fill(ulong data, int x, int y, int z, int width, int height, int depth, int tile_id, byte orientation)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23403,9 +23403,9 @@ internal static partial class NativeMethods
     /// <summary>Resize the cell bounds of a TileData3D handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_resize_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_resize_bounds_native(IntPtr data, int x, int y, int z, int width, int height, int depth);
+    private static partial StatusCode acacia_tilemap3d_tile_data_resize_bounds_native(ulong data, int x, int y, int z, int width, int height, int depth);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_resize_bounds(IntPtr data, int x, int y, int z, int width, int height, int depth)
+    internal static StatusCode acacia_tilemap3d_tile_data_resize_bounds(ulong data, int x, int y, int z, int width, int height, int depth)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23427,9 +23427,9 @@ internal static partial class NativeMethods
     /// <summary>Shrink the cell bounds of a TileData3D handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_compress_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_compress_bounds_native(IntPtr data);
+    private static partial StatusCode acacia_tilemap3d_tile_data_compress_bounds_native(ulong data);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_compress_bounds(IntPtr data)
+    internal static StatusCode acacia_tilemap3d_tile_data_compress_bounds(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -23451,9 +23451,9 @@ internal static partial class NativeMethods
     /// <summary>Cast a ray in the grid's local space, cells of cell_size, through a TileData3D handle, finding the first cell that holds a tile within max_distance. Writes like acacia_tilemap3d_raycast.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_tile_data_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_tile_data_raycast_native(IntPtr data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap3d_tile_data_raycast_native(ulong data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found);
 
-    internal static StatusCode acacia_tilemap3d_tile_data_raycast(IntPtr data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found)
+    internal static StatusCode acacia_tilemap3d_tile_data_raycast(ulong data, Vec3 origin, Vec3 direction, Vec3 cell_size, float max_distance, IntPtr out_cell, IntPtr out_normal, IntPtr out_distance, IntPtr out_tile, IntPtr out_orientation, IntPtr out_found)
     {
         if (!FfiCallProfiler.Enabled)
         {
