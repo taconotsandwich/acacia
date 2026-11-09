@@ -8,7 +8,7 @@ use std::{
 use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use super::*;
-use crate::executable_artifact::ExecutableLocations;
+use crate::executable_artifact::{ExecutableLocations, acceptance_test_worker};
 use crate::{
     CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
     ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
@@ -34,7 +34,7 @@ fn fixture_workspace() -> FixtureWorkspace {
 }
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = std::env::current_exe().unwrap().canonicalize().unwrap();
+    let source = acceptance_test_worker();
     let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()

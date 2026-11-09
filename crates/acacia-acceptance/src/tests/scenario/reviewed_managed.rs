@@ -11,7 +11,7 @@ use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use acacia_validation::MutationOutcome;
 
 use super::*;
-use crate::executable_artifact::{ExecutableLocations, ExecutableRole};
+use crate::executable_artifact::{ExecutableLocations, ExecutableRole, acceptance_test_worker};
 use crate::{
     AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease,
     FeatureCorpusSnapshot, FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
@@ -324,7 +324,7 @@ fn reviewed_corpus() -> ReviewedFeatureCorpus {
 }
 
 fn exact_worker_copy(parent: &Path) -> PathBuf {
-    let source = std::env::current_exe().unwrap().canonicalize().unwrap();
+    let source = acceptance_test_worker();
     let destination = parent.join(ExecutableRole::AcceptanceTest.file_name());
     fs::copy(source, &destination).unwrap();
     destination.canonicalize().unwrap()
