@@ -370,33 +370,3 @@ pub(super) fn validate_automation_oracle(
         ));
     }
 }
-
-pub(super) fn validate_retry_tags(location: &str, tags: &[String], violations: &mut Vec<String>) {
-    for tag in tags {
-        let normalized = tag.to_ascii_lowercase().replace(['-', '_'], ".");
-        if normalized == "retry"
-            || normalized.starts_with("retry(")
-            || normalized.starts_with("retry.")
-        {
-            violations.push(format!(
-                "{location}: forbidden `@{tag}` retry policy; every scenario has exactly one \
-                 evidence-bearing attempt"
-            ));
-        }
-    }
-}
-
-pub(super) fn validate_allow_skipped(
-    location: &str,
-    tags: &[String],
-    violations: &mut Vec<String>,
-) {
-    for tag in tags {
-        let normalized = tag.to_ascii_lowercase().replace(['-', '_'], ".");
-        if normalized.starts_with("allow.skipped") {
-            violations.push(format!(
-                "{location}: forbidden `@{tag}` escape; skipped scenarios must fail"
-            ));
-        }
-    }
-}

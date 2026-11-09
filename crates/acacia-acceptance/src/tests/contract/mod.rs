@@ -457,7 +457,8 @@ fn retry_and_skip_escapes_are_forbidden() {
     for tag in ["retry", "retry(2)", "allow-skipped", "ALLOW_SKIPPED:reason"] {
         let mut feature = valid_feature();
         feature.scenarios[0].tags.push(tag.to_owned());
-        assert!(validate_feature_schema(&[feature]).is_err());
+        let error = validate_feature_schema(&[feature]).unwrap_err().to_string();
+        assert!(error.contains(&format!("unknown tag `@{tag}`")), "{error}");
     }
 }
 
@@ -488,8 +489,8 @@ fn allow_skipped_is_forbidden_at_feature_and_scenario_scope() {
         .tags
         .push("ALLOW_SKIPPED:reason".to_owned());
     let display = validate_feature_schema(&[feature]).unwrap_err().to_string();
-    assert!(display.contains("@allow-skipped"));
-    assert!(display.contains("@ALLOW_SKIPPED:reason"));
+    assert!(display.contains("unknown tag `@allow-skipped`"), "{display}");
+    assert!(display.contains("unknown tag `@ALLOW_SKIPPED:reason`"), "{display}");
 }
 
 #[test]
@@ -507,7 +508,7 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         validate_feature_schema(&[rule])
             .unwrap_err()
             .to_string()
-            .contains("@allow.skipped.because")
+            .contains("unknown tag `@allow.skipped.because`")
     );
 
     let mut examples = Feature::parse(
@@ -524,7 +525,7 @@ fn allow_skipped_is_forbidden_at_rule_and_examples_scope() {
         validate_feature_schema(&[examples])
             .unwrap_err()
             .to_string()
-            .contains("@allow_skipped")
+            .contains("unknown tag `@allow_skipped`")
     );
 }
 
