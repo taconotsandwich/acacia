@@ -90,7 +90,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
 
     assert!(!monitor.is_claimed());
     assert!(!monitor.is_active());
-    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let mut source = consumer.claim();
     assert!(monitor.is_claimed());
     assert!(monitor.is_active());
 
@@ -215,7 +215,7 @@ fn a_flush_issued_while_the_consumer_is_mid_buffer_does_not_play_a_stale_sample(
     const SAMPLE_RATE: u32 = 48_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
     assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0]), 3);
-    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let mut source = consumer.claim();
     let start_flush = Arc::new(AtomicBool::new(false));
     let flush_published = Arc::new(AtomicBool::new(false));
     let producer_start_flush = Arc::clone(&start_flush);

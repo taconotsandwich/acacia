@@ -58,23 +58,7 @@ impl MixerEngine {
                 release,
                 start,
             } => {
-                let stream = match stream.try_claim() {
-                    Ok(stream) => stream,
-                    Err(stream) => {
-                        self.diagnostics.reject_voice();
-                        if let Some(monitor) = &start.monitor {
-                            monitor.update(PlaybackState::Rejected, self.clock.current_samples());
-                        }
-                        self.reclaimer
-                            .defer(Reclaim::Command(AudioCommand::PlayStream {
-                                voice_id,
-                                stream,
-                                release,
-                                start,
-                            }));
-                        return Ok(());
-                    }
-                };
+                let stream = stream.claim();
                 let sample_rate = stream.sample_rate();
                 let channels = stream.channels();
                 let start_at = start.start_at;
@@ -85,18 +69,7 @@ impl MixerEngine {
                     channels,
                     start,
                 );
-                if let Some(release) = release {
-                    match release.try_claim() {
-                        Ok(release) => voice.release_source = Some(release),
-                        Err(release) => {
-                            self.diagnostics.reject_voice();
-                            voice.report(PlaybackState::Rejected, self.clock.current_samples());
-                            self.reclaimer.defer(Reclaim::StreamConsumer(release));
-                            self.reclaimer.defer(Reclaim::Voice(voice));
-                            return Ok(());
-                        }
-                    }
-                }
+                voice.release_source = release.map(|release| release.claim());
                 self.start_voice_at(voice, start_at);
             }
             AudioCommand::KeyOffVoice { voice_id } => {

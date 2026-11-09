@@ -204,7 +204,7 @@ fn measure_flac_seek(rate: u32, channels: u16) {
         )
         .unwrap();
     let monitor = steady.monitor();
-    let mut reader = steady.claim().unwrap();
+    let mut reader = steady.claim();
     let deadline = Instant::now() + Duration::from_secs(10);
     while monitor.buffered_frames() < 36_000 {
         assert!(Instant::now() < deadline, "steady stream did not fill");

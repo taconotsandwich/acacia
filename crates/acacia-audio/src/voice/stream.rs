@@ -432,44 +432,20 @@ impl StreamingVoiceConsumer {
     }
 
     #[cfg(test)]
-    pub(crate) fn claim(self) -> Option<StreamingVoiceSource> {
-        self.try_claim().ok()
-    }
-
-    #[cfg(test)]
     pub(crate) fn allocated_sample_bytes(&self) -> usize {
         std::mem::size_of_val(&*self.decoded)
     }
 
-    pub(crate) fn try_claim(self) -> Result<StreamingVoiceSource, Self> {
+    /// Turns the one-shot token into the ring's source. Each ring has exactly
+    /// one consumer and claiming consumes it, so a claim always succeeds.
+    pub(crate) fn claim(self) -> StreamingVoiceSource {
         let Self {
             ring,
             delivery,
             decoded,
         } = self;
-        if ring
-            .consumer_active
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Err(Self {
-                ring,
-                delivery,
-                decoded,
-            });
-        }
-        if ring
-            .consumer_claimed
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            ring.consumer_active.store(false, Ordering::Release);
-            return Err(Self {
-                ring,
-                delivery,
-                decoded,
-            });
-        }
+        ring.consumer_active.store(true, Ordering::Release);
+        ring.consumer_claimed.store(true, Ordering::Release);
 
         let control = ring.control.load(Ordering::Acquire);
         let (generation, read_position) = if control & CONTROL_FLAGS == 0 {
@@ -482,17 +458,16 @@ impl StreamingVoiceConsumer {
             // flush position after the producer publishes the stable control.
             (0, 0)
         };
-        Ok(StreamingVoiceSource {
+        StreamingVoiceSource {
             ring,
             delivery,
             read_position,
             generation,
-            owns_activity: true,
             decoded,
             decoded_frames: 0,
             input_ended: false,
             underrun_phase: 0.0,
-        })
+        }
     }
 }
 
@@ -512,7 +487,6 @@ pub struct StreamingVoiceSource {
     delivery: Option<crate::voice::monitor::delivery::DeliveryQueue>,
     read_position: usize,
     generation: u64,
-    owns_activity: bool,
     decoded: Box<[f32]>,
     decoded_frames: usize,
     input_ended: bool,
@@ -542,9 +516,7 @@ impl fmt::Debug for StreamingVoiceSource {
 
 impl Drop for StreamingVoiceSource {
     fn drop(&mut self) {
-        if self.owns_activity {
-            self.ring.consumer_active.store(false, Ordering::Release);
-        }
+        self.ring.consumer_active.store(false, Ordering::Release);
     }
 }
 
