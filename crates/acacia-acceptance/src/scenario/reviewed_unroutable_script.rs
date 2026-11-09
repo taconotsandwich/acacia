@@ -251,7 +251,7 @@ fn install_empty_managed_host(world: &mut World) {
     world.insert_resource(ScriptDispatchScope::new(run_managed_callback));
 }
 
-unsafe extern "C" fn report_zero_managed_scripts(
+extern "C" fn report_zero_managed_scripts(
     _buffer: *const u8,
     _buffer_len: i32,
     _output: *mut *mut u8,
@@ -260,11 +260,11 @@ unsafe extern "C" fn report_zero_managed_scripts(
     0
 }
 
-unsafe extern "C" fn complete_managed_transition() -> i32 {
+extern "C" fn complete_managed_transition() -> i32 {
     0
 }
 
-unsafe extern "C" fn ignore_managed_buffer(_buffer: *mut u8) {}
+extern "C" fn ignore_managed_buffer(_buffer: *mut u8) {}
 
 fn run_managed_callback(world: &mut World, callback: &mut dyn FnMut(&mut World)) -> bool {
     callback(world);
