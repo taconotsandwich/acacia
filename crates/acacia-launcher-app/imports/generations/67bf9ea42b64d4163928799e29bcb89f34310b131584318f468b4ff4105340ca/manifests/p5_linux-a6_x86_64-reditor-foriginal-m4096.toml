@@ -3,44 +3,9 @@ schema = 1
 [target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
-
-[[records]]
-
-[records.action]
-source_inputs = []
-asset_dependencies = []
-
-[records.action.primary]
-asset_id = "7d8f5477-3612-4b0f-a964-c20a21d937ee"
-source_key = "project://assets/scripts/rust/Cargo.toml"
-content_sha256 = "4f40a780e507bd87ee93a6a456c9c30f7e928929ba82a8acc1cb73720ec4144d"
-
-[records.action.settings]
-
-[records.action.target]
-platform = "linux"
-architecture = "x86_64"
-role = "client"
-texture_format = "bc"
-max_texture_size = 4096
-
-[records.action.importer]
-importer_id = "copy"
-algorithm_version = "verbatim-typed-fonts-and-stylesheets"
-action_variant = "verbatim-typed-fonts-and-stylesheets"
-package_identity = "acacia-core"
-engine_identity = "0.1.0"
-
-[records.action.importer.implementation]
-kind = "built_in"
-
-[[records.outputs]]
-asset_id = "7d8f5477-3612-4b0f-a964-c20a21d937ee"
-type_name = "acacia.loader.text"
-object_sha256 = "4f40a780e507bd87ee93a6a456c9c30f7e928929ba82a8acc1cb73720ec4144d"
 
 [[records]]
 
@@ -104,8 +69,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -121,7 +86,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "ac59d37d-1fae-4665-aa49-4ca890fde194"
 type_name = "acacia.image.texture"
-object_sha256 = "368a59e7004bba8ffa9dc48fa14720ff5979d57b01c69f0d3a6ee27714f11505"
+object_sha256 = "a6af1dce74acb5d550e760648c1599423009949070a9410534d65bef68ca8e2a"
 
 [[records]]
 
@@ -185,8 +150,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -202,7 +167,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b2bde883-d17d-478b-a31e-2b64e544dc80"
 type_name = "acacia.image.texture"
-object_sha256 = "8b9537937e4da997b9c57418003651b43862bc17b983a6ec5c8a460a652103ae"
+object_sha256 = "ec35f01d16a372e0edee4a020b624434ed6dca50be625851cf58c9d63cc6c6c8"
 
 [[records]]
 
@@ -266,8 +231,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -283,7 +248,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "5752d3b5-edb4-461c-9adf-e16316bb884c"
 type_name = "acacia.image.texture"
-object_sha256 = "df32a329e52e1edc9c2b7dd6479857611100ac4a45c407c7600fefb80c61f920"
+object_sha256 = "bd09b1a1d141b090b705baff6b31b2a06ce559438ef08efef91a8c203a2d0b12"
 
 [[records]]
 
@@ -347,8 +312,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -364,7 +329,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "dc0ab2e9-5be5-4954-a981-00ec629d160e"
 type_name = "acacia.image.texture"
-object_sha256 = "59efae722288be22d971773c0f2be10826fb200370f6051ca012a296f9b9e5e0"
+object_sha256 = "046386689bbde6ced96b85cb294fdf78f1dc16f117c45f352d35c5e1eab62110"
 
 [[records]]
 
@@ -428,8 +393,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -445,7 +410,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "3105898e-ef3c-4b03-9750-36be1007e83f"
 type_name = "acacia.image.texture"
-object_sha256 = "63218e700c0685a2ca966b5ddf213ef866682ebe2f5a10afe3d11929bf6b73e2"
+object_sha256 = "275554a486803ba992255e16cda892f26b4fdcb299c3a114c6b06947d70d724f"
 
 [[records]]
 
@@ -509,8 +474,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -526,7 +491,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "a9efacd6-47eb-4cef-9cc4-ff940177c263"
 type_name = "acacia.image.texture"
-object_sha256 = "1855ecf14bdbc8823224ac85251086a7b3115d7b70c4f1d16d372dd6f61ef9e6"
+object_sha256 = "ee801aefe5bcbb6080e9087e34b739c05f3ddce7205cbaf1d076d275b2b4c649"
 
 [[records]]
 
@@ -590,8 +555,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -607,7 +572,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "64f9073b-bffe-4091-b842-75b4e00e5212"
 type_name = "acacia.image.texture"
-object_sha256 = "b16680d531b800e06d59cd938b66d70769cad7587f1711c6fb6fc6de1954a81b"
+object_sha256 = "c1f3e5ef5dc8a0628b73d2957c75db991c3a4d598c34715552498e834ad9930b"
 
 [[records]]
 
@@ -671,8 +636,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -688,7 +653,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "daba8013-a9b0-46d6-8656-0ce3c32440e8"
 type_name = "acacia.image.texture"
-object_sha256 = "3b7a93114ec60cc602f82e54b5b67d09fb958a9ce792b552238a93864ed708f8"
+object_sha256 = "d7df1c54ad9b5cf56f116fad7dc76cfc0894b950bdc9b411afc47f80a1844ee4"
 
 [[records]]
 
@@ -752,8 +717,8 @@ wrap = "clamp"
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -769,7 +734,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "372dde3a-8aab-4f83-97d6-a5bd59c31e8f"
 type_name = "acacia.image.texture"
-object_sha256 = "054078cc7ea508f29923735882d2fa3715bc6a7483d0ad01643e9f883546bca2"
+object_sha256 = "3baa092b903355ecb934475151af7772252a20f3a1671af7d752e5dcad490558"
 
 [[records]]
 
@@ -787,8 +752,8 @@ content_sha256 = "5b148e11c96b1d04697365f83c6b18ecd9a8cd3d6341dd7fde7c34341df0c3
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -826,8 +791,8 @@ claimed = false
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -843,7 +808,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "ed061d027008b0fce58466cacb01a4c89349b300e7edc1b2427dfce9d21d6e74"
+object_sha256 = "96dba8fbb93864cb034f5b877fba4400d8b0f2edc6a1977d61492bc3f47d635a"
 
 [[records]]
 
@@ -861,8 +826,8 @@ content_sha256 = "c96514afb7a4fca7c040280cd0d4b102951188f2264212fe9fafcdbe3ff749
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]
@@ -878,7 +843,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "94f2aec6-735d-464c-a9bc-8d0fbca27a24"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "1590812dc76c66b861ef89ebb3f86fe53bfa721b0f087b1492371f804487f2e2"
+object_sha256 = "409faf184b10f2a861287fb53eb4a51a6b02513293660a71e1d7ca78de4c14ee"
 
 [[records]]
 
@@ -896,8 +861,8 @@ content_sha256 = "7b32d1dc79791bea413e9bb588e1231a99aa5134c99a120049acacaf9da77a
 [records.action.target]
 platform = "linux"
 architecture = "x86_64"
-role = "client"
-texture_format = "bc"
+role = "editor"
+texture_format = "original"
 max_texture_size = 4096
 
 [records.action.importer]

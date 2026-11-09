@@ -1,17 +1,6 @@
 schema = 1
 
 [[assets]]
-id = "7d8f5477-3612-4b0f-a964-c20a21d937ee"
-path = "assets/scripts/rust/Cargo.toml"
-key = "project://assets/scripts/rust/Cargo.toml"
-type_name = "acacia.loader.text"
-
-[assets.importer]
-importer_id = "copy"
-
-[assets.importer.settings]
-
-[[assets]]
 id = "ac59d37d-1fae-4665-aa49-4ca890fde194"
 path = "assets/ui/icons/arrow-path.png"
 key = "project://assets/ui/icons/arrow-path.png"

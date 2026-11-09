@@ -4,6 +4,8 @@ use crate::AssetKey;
 
 use super::{ImporterCatalogEntry, ImporterCatalogError, normalize_importer_extension};
 
+const CARGO_MANIFEST: &str = "Cargo.toml";
+
 impl ImporterCatalogEntry {
     pub fn with_editor_only_extensions(
         mut self,
@@ -36,7 +38,14 @@ impl ImporterCatalogEntry {
         &self.editor_only_extensions
     }
 
+    /// Whether this importer claims `path` as one of its sources.
+    ///
+    /// A Cargo manifest is never a source, whatever its extension: it belongs
+    /// to the script crate the build compiles, not to the project's assets.
     pub fn owns_source(&self, path: &Path) -> bool {
+        if path.file_name().is_some_and(|name| name == CARGO_MANIFEST) {
+            return false;
+        }
         let Some(extension) = path
             .extension()
             .and_then(|extension| extension.to_str())

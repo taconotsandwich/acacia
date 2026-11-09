@@ -1,17 +1,6 @@
 schema = 1
 
 [[assets]]
-id = "723d3960-7658-4f47-abdb-033d2b745123"
-path = "assets/scripts/rust/Cargo.toml"
-key = "project://assets/scripts/rust/Cargo.toml"
-type_name = "acacia.loader.text"
-
-[assets.importer]
-importer_id = "copy"
-
-[assets.importer.settings]
-
-[[assets]]
 id = "ebbc3275-fa24-4c05-b3be-33aec27b54f0"
 path = "assets/scripts/rust/examples/editor_perf/baseline.json"
 key = "project://assets/scripts/rust/examples/editor_perf/baseline.json"

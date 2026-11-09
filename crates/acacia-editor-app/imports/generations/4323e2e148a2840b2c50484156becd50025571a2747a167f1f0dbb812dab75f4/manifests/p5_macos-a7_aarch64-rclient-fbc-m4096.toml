@@ -14,41 +14,6 @@ source_inputs = []
 asset_dependencies = []
 
 [records.action.primary]
-asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
-source_key = "project://assets/scripts/rust/Cargo.toml"
-content_sha256 = "2e6c3e55afd1bb61aa7b7b2649f79bd87aa2f9f9015333d31f673b0870f7947a"
-
-[records.action.settings]
-
-[records.action.target]
-platform = "macos"
-architecture = "aarch64"
-role = "client"
-texture_format = "bc"
-max_texture_size = 4096
-
-[records.action.importer]
-importer_id = "copy"
-algorithm_version = "verbatim-typed-fonts-and-stylesheets"
-action_variant = "verbatim-typed-fonts-and-stylesheets"
-package_identity = "acacia-core"
-engine_identity = "0.1.0"
-
-[records.action.importer.implementation]
-kind = "built_in"
-
-[[records.outputs]]
-asset_id = "723d3960-7658-4f47-abdb-033d2b745123"
-type_name = "acacia.loader.text"
-object_sha256 = "2e6c3e55afd1bb61aa7b7b2649f79bd87aa2f9f9015333d31f673b0870f7947a"
-
-[[records]]
-
-[records.action]
-source_inputs = []
-asset_dependencies = []
-
-[records.action.primary]
 asset_id = "ebbc3275-fa24-4c05-b3be-33aec27b54f0"
 source_key = "project://assets/scripts/rust/examples/editor_perf/baseline.json"
 content_sha256 = "996b9b897ea039c54c7e8605bb8a9cc1db45adf4afb76aa729dab970ed69139d"
@@ -110,7 +75,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "6b5ba70c-fb94-407a-bf00-3e61b84a25f5"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "34ab3dee4499cb4440ddd6fa3f00467a191a70855b19f09a1cd9b361befb3e4a"
+object_sha256 = "1efe9f393898f4793958fe9cf8b9a519d2f8eb57f2c2f0e861822474ac1a5c45"
 
 [[records]]
 
@@ -145,7 +110,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "4f68872f-48f8-4069-9ca1-a288de16830f"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "17590271e5a5032539539ed1535b4e7583438d3811749e95d194821e279bfbf3"
+object_sha256 = "418dec1198a79880fc1a7a7f25155b8d2c602cd7558feb3e0a3f3d86c89279d8"
 
 [[records]]
 
@@ -180,7 +145,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "cd4c44dc-e4d4-4633-b8ea-a17d16554386"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "6c0e94878c49dd56dba42d7861e0569d098734db65719c77824b0c0aa3355313"
+object_sha256 = "363a1f328969f27b1412435ea6d5a8b81eadcafac6204874fa5f58c8959f0521"
 
 [[records]]
 
@@ -215,7 +180,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "f0603a93-115a-45d3-9086-5998a029ac44"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "0609394c7e4b9acd6bc0713a503ded8b6fc90f9655d924d6f9b8f3f3d14ff891"
+object_sha256 = "bbf5179138a23b53328d7dbee3a28930b3080fdbe39cc178ac033cc87d39a98c"
 
 [[records]]
 
@@ -254,7 +219,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "d78be58a-5813-4124-a29d-3b57e21ff2c1"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "7462224004d012799f32cda4011ecb25962d8640671135811c3e334a1006c20a"
+object_sha256 = "e473b1d6019673f789b2ce1800bbb0c514eced3ef69201a15a460f6e9c0d1941"
 
 [[records]]
 
@@ -293,7 +258,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "674ced6b-46ee-4f5b-af78-757ff27c4c6e"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "d08e8e796ed5437cd11731c2e58b21e0fba044d52c798f48ba93bdc4139e1bc8"
+object_sha256 = "f28e5c45641e046085f091541f16bfa9f4ea4f692361350832a21003a39ee982"
 
 [[records]]
 
@@ -402,7 +367,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "7075a67a-d608-4b40-8978-314b9e710cdd"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "668e4c8e4778e1ad4f7f32ea841e2085a894675f8fcae4b60ce53942302cf311"
+object_sha256 = "86566574d0c5bbb86afa1bd202c7702bfcae9ba823ca3fe228921d6be66128f1"
 
 [[records]]
 
@@ -446,7 +411,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "d25e4473-5b08-419d-9933-5ec2e5477abf"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "1245eac6523e9d6754552cf74b7ff187b32f90276e264724258c34a9ac1876b8"
+object_sha256 = "9e7445340db6d50b391cfd1d4624acd3e3998b5c73fc570e2a5eac3626d201b3"
 
 [[records]]
 
@@ -490,7 +455,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "de96b9e9-8dbb-4ab8-b18e-9a1e894c29f8"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "8bb7d83d0acc3cec306902c59c12970348366d310c395785b23710b128df8c7b"
+object_sha256 = "f0fdfd3f5a66dff068e02878709f6a466a5e8bcab7e7e2c1b20c998f0a9e1cfb"
 
 [[records]]
 
@@ -6315,7 +6280,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "19a4180c-6913-4ddb-a24c-438a5fc7dd7f"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "f666755bd9fdce74881de7a122531a465343bca7135d5f9eec1ad92d37063025"
+object_sha256 = "46e520ab4608f1bd7b58e2bbe89b17f1614bf24ab51a54cb68c16ba34b9ea81a"
 
 [[records]]
 
@@ -6350,7 +6315,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "000139f6-c688-459c-b471-48a67a370fe9"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "e8522a040afa8abd8ec2b7bdca84dfa06542180c57f12656cf75a323232e39d3"
+object_sha256 = "8ac506016ea74413fb8bfe15dd87ea30f20722cb4c07973377f6b8326c5c0947"
 
 [[records]]
 
@@ -6385,7 +6350,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "719546a9-327c-4769-8bc5-31fa8d694c45"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "7082e7bc9ed69d104ddf3bd9b5a4da535248974556c14a6ef97965ee985d7389"
+object_sha256 = "a9f0f90e461f032c920d2bd075e7898fd2485bc3b1e2aa86901ad472469a65d5"
 
 [[records]]
 
@@ -6424,7 +6389,7 @@ kind = "built_in"
 [[records.outputs]]
 asset_id = "470d99db-c03d-4e75-99c6-955dfc02e2c5"
 type_name = "acacia.uicore.compileduidocument"
-object_sha256 = "ebab70b383a608eb3ed137bf28cd062ed8aeb80c51a7ee35e07709405f550ff3"
+object_sha256 = "c264551b6e1e6198dfd27e3da7ae542cca8eefae55cd4593038d390263355fc9"
 
 [[records]]
 
