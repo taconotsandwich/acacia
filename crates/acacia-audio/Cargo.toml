@@ -97,6 +97,7 @@ symphonia-bundle-mp3.workspace = true
 ogg                         = { workspace = true, optional = true }
 ropus                       = { workspace = true, optional = true }
 crossbeam-channel.workspace = true
+crossbeam-utils.workspace = true
 rtrb.workspace = true
 realfft                     = { workspace = true, optional = true }
 
