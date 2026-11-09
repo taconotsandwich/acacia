@@ -90,7 +90,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
 
     assert!(!monitor.is_claimed());
     assert!(!monitor.is_active());
-    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let mut source = consumer.claim();
     assert!(monitor.is_claimed());
     assert!(monitor.is_active());
 
@@ -215,7 +215,7 @@ fn a_flush_issued_while_the_consumer_is_mid_buffer_does_not_play_a_stale_sample(
     const SAMPLE_RATE: u32 = 48_000;
     let (mut producer, consumer) = streaming_voice(SAMPLE_RATE, 1).expect("valid stream");
     assert_eq!(producer.write_interleaved(&[1.0, 2.0, 3.0]), 3);
-    let mut source = consumer.claim().expect("consumer can be claimed once");
+    let mut source = consumer.claim();
     let start_flush = Arc::new(AtomicBool::new(false));
     let flush_published = Arc::new(AtomicBool::new(false));
     let producer_start_flush = Arc::clone(&start_flush);
@@ -406,4 +406,55 @@ fn a_paused_resampled_stream_does_not_advance_its_consumed_cursor() {
             .consumed_frames
             > before_pause
     );
+}
+
+#[test]
+fn ring_positions_past_two_to_the_thirty_second_play_the_same_samples_as_positions_from_zero() {
+    const SOURCE_RATE: u32 = 44_100;
+    const OUTPUT_RATE: u32 = 48_000;
+    const CALLBACK_FRAMES: usize = 512;
+    const CALLBACKS: usize = 32;
+    const FLUSH_CALLBACK: usize = 16;
+    // A 32-bit position seeded this far below 2^32 wraps inside the first
+    // fill, and the reads cross it before the flush.
+    const BEFORE_WRAP: u64 = 3_001;
+
+    let play = |seed: u64| {
+        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        mixer.prepare_render(RenderLimits::new(CALLBACK_FRAMES, 2), OUTPUT_RATE);
+        let (mut producer, stream) = streaming_voice(SOURCE_RATE, 2).expect("valid stream");
+        producer.seed_position(seed);
+        mixer
+            .apply_command(AudioCommand::PlayStream {
+                voice_id: VoiceId(59),
+                stream,
+                release: None,
+                start: VoiceStart::default(),
+            })
+            .unwrap();
+        let mut written = 0_usize;
+        let mut output = Vec::with_capacity(CALLBACKS * CALLBACK_FRAMES * 2);
+        let mut block = [0.0; CALLBACK_FRAMES * 2];
+        for callback in 0..CALLBACKS {
+            if callback == FLUSH_CALLBACK {
+                let consumed = producer.cursor().expect("stable cursor").consumed_frames;
+                assert!(consumed > BEFORE_WRAP, "reads cross 2^32 before the flush");
+                producer.flush();
+            }
+            let samples: Vec<f32> = (written..written + producer.writable_frames())
+                .flat_map(|frame| {
+                    let value = (frame % 1_000) as f32 / 1_000.0;
+                    [value, -value]
+                })
+                .collect();
+            written += producer.write_interleaved(&samples);
+            mixer.render(&mut block, CALLBACK_FRAMES, 2, OUTPUT_RATE);
+            output.extend_from_slice(&block);
+        }
+        (output, producer.underrun_frames(), producer.cursor())
+    };
+
+    let wrapped = play((1 << 32) - BEFORE_WRAP);
+    assert!(wrapped.0.iter().any(|sample| sample.abs() > 0.1));
+    assert_eq!(wrapped, play(0));
 }
