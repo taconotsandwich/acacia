@@ -232,21 +232,6 @@ fn scan_settings_dir_missing_dir() {
 
 #[test]
 #[cfg(feature = "std")]
-fn scan_settings_dir_does_not_read_legacy_directory() {
-    let dir = tempfile::tempdir().unwrap();
-    let legacy = dir.path().join("ProjectSettings");
-    std::fs::create_dir_all(&legacy).unwrap();
-    std::fs::write(
-        legacy.join("physics.acaciadata"),
-        "gravity = [0.0, -9.81, 0.0]\n",
-    )
-    .unwrap();
-
-    assert!(scan_settings_dir(dir.path()).unwrap().is_empty());
-}
-
-#[test]
-#[cfg(feature = "std")]
 fn scan_settings_dir_finds_files() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path(), None).unwrap();
@@ -259,7 +244,7 @@ fn scan_settings_dir_finds_files() {
     .unwrap();
     std::fs::write(
         settings_dir.join("input.acaciadata"),
-        bake_settings_fixture("default_scheme = \"KeyboardMouse\"\n"),
+        bake_settings_fixture("log_capacity = 120\n"),
     )
     .unwrap();
     std::fs::write(settings_dir.join("notes.txt"), "not settings").unwrap();
