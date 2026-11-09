@@ -12,14 +12,18 @@
 //!   [`query_out_slice`] also treats a null output pointer as a size query;
 //! - NUL-terminated strings: [`c_str`] checks the pointer and the UTF-8;
 //! - results: [`copy_truncating`] and [`copy_exact`] fill an output buffer
-//!   without `unsafe`.
+//!   without `unsafe`;
+//! - owned objects: [`HandleTable`] hands out generational `u64` ids, so a
+//!   stale or forged id is refused instead of dereferenced.
 #![no_std]
 #![warn(missing_docs, clippy::undocumented_unsafe_blocks)]
 
+extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
 mod error;
+mod handle;
 mod len;
 mod read;
 mod write;
@@ -27,6 +31,7 @@ mod write;
 use core::mem::MaybeUninit;
 
 pub use error::ArgError;
+pub use handle::HandleTable;
 pub use len::Len;
 pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};
 pub use write::{Copied, copy_exact, copy_truncating};
