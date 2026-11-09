@@ -42,8 +42,6 @@ struct InputSettingsFields {
     _type_name: Option<String>,
     log_capacity: Option<usize>,
     input: Option<Value>,
-    #[serde(rename = "valueTypes")]
-    _value_types: Option<Value>,
 }
 impl Resource for InputSettings {}
 
@@ -110,9 +108,7 @@ impl SettingsProvider for InputSettings {
         #[cfg(not(feature = "action-maps"))]
         drop(input);
         let settings = Self {
-            log_capacity: fields
-                .log_capacity
-                .unwrap_or(Self::default().log_capacity),
+            log_capacity: fields.log_capacity.unwrap_or(Self::default().log_capacity),
             #[cfg(feature = "action-maps")]
             action_map: input,
             table_order,

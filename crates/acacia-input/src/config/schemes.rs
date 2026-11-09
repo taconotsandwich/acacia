@@ -90,12 +90,6 @@ impl InputConfig {
                 ));
             }
         }
-        let mut value_types = fields.value_types;
-        if let Some(root_types) = root.get("valueTypes") {
-            value_types.extend(acacia_binary::from_value::<
-                StdHashMap<String, TomlValueType>,
-            >(root_types.clone())?);
-        }
         Ok(Self {
             log_capacity: fields.log_capacity,
             simulate_touch: fields.simulate_touch,
@@ -103,7 +97,7 @@ impl InputConfig {
             project_settings: true,
             maps: StdHashMap::new(),
             accessibility: fields.accessibility,
-            value_types,
+            value_types: fields.value_types,
         })
     }
 }
