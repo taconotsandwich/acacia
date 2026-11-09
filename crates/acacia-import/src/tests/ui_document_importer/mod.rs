@@ -161,6 +161,51 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     assert_eq!(imported_text(), ["after"]);
 }
 
+/// Two checkouts of one project publish one baseline, so nothing in the bytes
+/// may depend on where the project lives: every file is named by its key.
+#[test]
+fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
+    let import_from = |checkout: &Path| {
+        let assets = checkout.join("assets");
+        fs::create_dir_all(&assets).unwrap();
+        fs::write(
+            assets.join("main.html"),
+            "<link rel=ui-component href=badge.html>\n<ui-use component=badge></ui-use>",
+        )
+        .unwrap();
+        fs::write(
+            assets.join("badge.html"),
+            "<ui-component name=badge><span>hi</span></ui-component>",
+        )
+        .unwrap();
+        let context = make_ctx(&checkout.join("cache"), &assets.join("main.html"));
+        let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
+        fs::read(&result.outputs[0].output_path).unwrap()
+    };
+    let first = tempfile::tempdir().unwrap();
+    let second = tempfile::tempdir().unwrap();
+    let bytes = import_from(first.path());
+    assert_eq!(bytes, import_from(&second.path().join("another/checkout")));
+
+    let document = CompiledUiDocument::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        document.string(document.source().document),
+        "project://assets/main.html"
+    );
+    let mut names = document
+        .source()
+        .locations
+        .iter()
+        .map(|location| document.string(location.document))
+        .collect::<Vec<_>>();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(
+        names,
+        ["project://assets/badge.html", "project://assets/main.html"]
+    );
+}
+
 /// A build imports every `.html` under an application's `assets/` as its own
 /// entry document, so each shipped document must link every component it uses.
 #[test]
